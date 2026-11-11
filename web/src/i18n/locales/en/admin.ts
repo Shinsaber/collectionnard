@@ -134,7 +134,7 @@ const en: typeof fr = {
     requires: "Requires: {names} (installed with it)",
     requiredFirst: "Required package, installed first: {name}",
     counts:
-      "{items} item types, {relations} relation types, {collections} collection types",
+      "{items} item types, {relations} relation types, {collections} collection types, {reviews} review types",
     simulate: "Simulate",
     install: "Install",
     update: "Update",

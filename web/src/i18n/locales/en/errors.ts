@@ -86,6 +86,7 @@ const en: typeof fr = {
     report_exists: "You already reported this content.",
     own_content: "Not possible on your own content.",
     moderation_state: "This content changed meanwhile: reload the page.",
+    comments_closed: "This comment thread is closed.",
     recommendations_refused: "This member does not accept recommendations.",
     already_recommended: "You already recommended this item to them.",
     friendship_exists:

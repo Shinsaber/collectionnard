@@ -53,6 +53,21 @@ func TestCanView(t *testing.T) {
 	}
 }
 
+// Valid knows the levels of Visibilities and nothing else: anonymous is a
+// visibility of reviews only.
+func TestValid(t *testing.T) {
+	for _, v := range []string{"private", "friends", "members", "public"} {
+		if !Valid(v) {
+			t.Errorf("%s refused", v)
+		}
+	}
+	for _, v := range []string{"", "anonymous", "rating_only", "Public"} {
+		if Valid(v) {
+			t.Errorf("%q accepted", v)
+		}
+	}
+}
+
 func TestLevelsOf(t *testing.T) {
 	owner, me := uuid.New(), uuid.New()
 	if got := LevelsOf(NewViewer(me, []uuid.UUID{owner}), owner); !reflect.DeepEqual(got, []string{Friends, Members, Public}) {

@@ -61,7 +61,8 @@ Exemptés : `main` (câblage du serveur, 1,9 % ; l'arrêt propre a son test, con
 et `model` sont à 90,0 % : la moindre instruction ajoutée sans test y fait échouer la CI.
 
 Après le lot 0 (2026-11-11) : ensemble 79,0 %, avec deux paquets de plus (`guard` 100 %, `tools/covercheck` 98,6 %) ;
-les autres mesures n'ont pas bougé.
+les autres mesures n'ont pas bougé. Lot D : plancher de `handler` relevé à **75 %** (mesure 75,3 %) ; ensemble
+79,6 %, `store` 76,3 %.
 
 `handler` et `store` portent les deux tiers des instructions : ce sont eux qui font l'ensemble.
 
@@ -156,7 +157,7 @@ L'audit relève la taille de chaque liste (`outils.sh`) : elle ne doit que baiss
 | Catalogues i18n | Mêmes clés en `fr` et en `en` | `web/src/i18n/i18n.test.ts` | en place |
 | Composants Element Plus | La liste enregistrée correspond aux gabarits | `web/src/plugins/elementPlus.test.ts` | en place |
 | G1 — routes testées | Chaque route de `Router()` reçoit au moins un succès (statut < 400) et un refus dans les tests de handler ; les serveurs de test enregistrent chaque requête, `TestMain` compare après la suite (pas avec `-run`) | `handler/guards_test.go`, `testutil/routes.go` ; `testdata/untested_routes.txt` | en place (72 exceptions à la pose) |
-| G2 — codes d'erreur | Tout code émis (relevé dans le source par `go/ast`) est traduit en `fr` et `en` et listé dans l'`enum` du schéma `Error`, et l'inverse ; tout statut d'erreur répondu à un test est déclaré par l'opération | `handler/guards_test.go` ; `testdata/error_code_exceptions.txt`, `testdata/undeclared_statuses.txt` | en place (8 et 6 exceptions à la pose) |
+| G2 — codes d'erreur | Tout code émis (relevé dans le source par `go/ast`) est traduit en `fr` et `en` et listé dans l'`enum` du schéma `Error`, et l'inverse ; tout statut d'erreur répondu à un test est déclaré par l'opération, et son code nommé par la réponse de ce statut (entre accents graves dans la description, ou par l'exemple) ; toute réponse d'erreur au schéma `Error` nomme au moins un code ; toute opération déclare 500, et 401 quand le routeur y refuse un jeton invalide | `handler/guards_test.go` (`TestErrorCodes`, `TestSpecErrorResponsesNameACode`, `TestSpecDeclaresCommonErrors`, contrôles de `TestMain`), `testutil/routes.go` ; `testdata/error_code_exceptions.txt`, `undeclared_statuses.txt`, `unnamed_codes.txt` | en place (8 et 6 exceptions à la pose ; étendu au lot D, les trois listes sont vides) |
 | G3 — rien en dur | Aucun nom de type ni UUID des paquets en littéral dans le socle (Go hors connecteurs, TypeScript hors catalogues i18n) ni dans une migration postérieure à 013 | `domains/guards_test.go` (`testdata/hard_coded.txt`), `web/src/conventions.test.ts` | en place (aucune exception) |
 | G4 — paquets de domaine | `x-title` et `x-description` en `fr` et `en`, `x-labels` de chaque propriété, `x-enum-labels` de chaque valeur d'une propriété du type, `x-order` complet, clés et valeurs d'enum en snake_case ASCII, préfixe d'UUID de la sorte, noms uniques | `domains/guards_test.go` ; `testdata/package_conventions.txt` | en place (22 exceptions à la pose, 11 types) |
 | G5 — vues et composants testés | Tout `.vue` de `views/` et `components/` est importé directement par un `*.test.ts` | `web/src/conventions.test.ts` ; `tests/untested.json` | en place (108 exceptions à la pose) |
@@ -168,8 +169,8 @@ L'audit relève la taille de chaque liste (`outils.sh`) : elle ne doit que baiss
 | Pas de secret dans un chemin ni dans un journal | Aucune route ne porte de jeton dans son chemin ; le journal d'accès de nginx n'écrit ni `Referer` ni query string, et tout `access_log` emploie ce format ; `Referrer-Policy` n'envoie jamais un chemin | `handler/guards_test.go` (`TestNoSecretInPathNorLogs`, `TestReferrerPolicySendsNoPath`) | en place |
 | Clés étrangères indexées | Toute clé étrangère a un index dont elle est la première colonne, sauf exception listée avec sa raison | `store/schema_guards_integration_test.go` ; `store/testdata/unindexed_foreign_keys.txt` | en place (17 exceptions à la pose) |
 | `errors.Is` | Aucune comparaison d'erreur par `==`, aucune assertion de type sur une erreur | `errorlint` dans `.golangci.yml` | en place |
-| Variables d'environnement | Toute variable lue par `config` est dans `.env.example` et transmise par les deux fichiers compose, ou listée comme interne | `config` | lot D |
-| Version de Node | Même version majeure dans `web/Dockerfile` et dans le shell Nix | étape de la CI | lot D |
+| Variables d'environnement | Toute variable lue par le serveur (`config.go`, `main.go`) ou par ses sous-commandes (`cmd.go`) est posée par le service `server` ou `migrate` des deux fichiers compose, ou par l'`ENV` de l'image, et nommée dans le README ; toute variable de `.env.example` est lue par un fichier compose, et l'inverse | `config/deploy_test.go` | en place |
+| Version de Node | Même version majeure pour l'image de build (`web/Dockerfile`), `@types/node` et le Node qui lance les tests, celui du shell Nix | `web/src/conventions.test.ts` | en place |
 | Budget du bundle | Taille du chunk d'entrée et du précache sous un plafond | script après `npm run build` | lot G |
 
 ## 5. Ce qu'un changement apporte
@@ -178,7 +179,8 @@ L'audit relève la taille de chaque liste (`outils.sh`) : elle ne doit que baiss
 | --- | --- |
 | Nouvelle route | Cas tabulaires de handler (`runRouteCases`) : succès, 401 / 403, 404, 409 ou 422 selon le cas ; si la réponse dépend du lecteur, un cas par lecteur qui vérifie ce qui est retiré |
 | Nouvelle requête SQL, verrou, déclencheur, migration | Test d'intégration du store ; pour un verrou, un test de concurrence |
-| Nouveau code d'erreur | Réponse nommée dans la spec, traduction `fr` et `en` (garde G2) |
+| Nouveau code d'erreur | Code ajouté à l'`enum` du schéma `Error`, nommé par la réponse de même statut de chaque opération qui l'émet, traduit en `fr` et `en`, et provoqué par un test de handler (garde G2) |
+| Nouvelle variable d'environnement | Transmise par les deux fichiers compose, présentée dans `.env.example` si l'exploitant la règle, décrite dans le README (garde `config/deploy_test.go`) |
 | Règle de visibilité ou de confidentialité | Test qui affirme l'absence, pour chaque lecteur non autorisé |
 | Nouvelle vue, nouveau composant | Test de montage : rendu nominal, une interaction, un cas d'erreur (garde G5) |
 | Fonction de `lib/`, règle pure Go | Tests par cas, bornes comprises |
@@ -212,9 +214,10 @@ L'audit relève la taille de chaque liste (`outils.sh`) : elle ne doit que baiss
 | Tests unitaires Go, gardes G1 à G4 | `go` | `go test -race -shuffle=on ./...` |
 | Intégration et profil de couverture | `go-integration` | `go test -tags integration -coverpkg=./... -coverprofile=cover.out ./...` (tous les paquets, sans `-shuffle` pour l'instant) |
 | Planchers Go | `go-integration` | `go run ./internal/tools/covercheck cover.out` |
-| Tests du front, gardes G5 à G8, planchers | `web` | `npm run test:coverage` (seuils dans `vite.config.ts`) |
+| Tests du front, gardes G5 à G8, version de Node, planchers | `web` | `npm run test:coverage` (seuils dans `vite.config.ts`) |
+| Les deux images se construisent | `images-build`, sur les pull requests | `docker/build-push-action`, sans publication, `linux/amd64` |
 
-Les gardes des lots A, B, C, D et G s'y ajouteront. Hors CI : le modèle de pull request
+Les gardes des lots A à D tournent avec ces suites ; celui du lot G (budget du bundle) s'y ajoutera. Hors CI : le modèle de pull request
 (`.github/pull_request_template.md`) reprend la liste « terminé », et l'audit (`/audit`) compare la couverture aux
 planchers et relève la taille des listes d'exceptions.
 

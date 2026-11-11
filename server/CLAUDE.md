@@ -14,13 +14,13 @@ d'environnement (`config/config.go`) : `DATABASE_URL` et `JWT_SECRET` (≥ 32 ca
 | `handler`    | Handlers HTTP, 1 fichier/domaine ; **toutes les routes** dans `handler.go` → `Router()`              |
 | `middleware` | Cinq niveaux d'accès du `Router()` : public ; `OptionalAuthenticate` (routes `/public/…`, `/share` : anonyme ou jeton valide) ; `Authenticate` (JWT HS256, `exp` obligatoire) ; `RequireRole(admin, contributor)` (écriture du catalogue, modération des propositions, import externe) ; `RequireRole(admin, moderator)` (modération des avis, I-1) ; `RequireAdmin` (méta-types, administration, suppression d'item). Plus `RateLimiter` (`/auth/*`, deux compteurs), `TrustedProxyRealIP`, `RequestLogger` |
 | `validator`  | `ValidateAttributes(schema, data)` + `FormatValidationError`                                         |
-| `testutil`   | `MockStore` (champs `XxxFn`), `NewTestServer`, `AdminToken`/`UserToken`, `AuthHeader` ; `RouteHits` : routes et statuts servis par les serveurs de test (gardes G1 et G2) |
+| `testutil`   | `MockStore` (champs `XxxFn`), `NewTestServer`, `AdminToken`/`UserToken`, `AuthHeader` ; `RouteHits` : ce que chaque route a répondu aux serveurs de test, statut et code d'erreur (`Answer` ; gardes G1 et G2) |
 | `guard`      | Support des tests de garde : listes d'exceptions `écart \| raison` qui ne font que diminuer (`Load`, `Diff`, `Check`) |
 | `tools/covercheck` | Commande de la CI : compare un profil de couverture aux planchers de `coverage-floors.txt` |
 | `label`      | `Render(schema, attrs, lang)` : libellé d'un item via `x-label` (pendant de `web/src/lib/schema.ts`) |
 | `itemquery`  | Recherche avancée de `GET /items` : filtres `attr.<clé>[.<op>]`, tri `attr.<clé>`, requête plein texte — validés contre le schéma du type (pendant de `web/src/lib/itemSearch.ts`) |
 | `collstats`  | Statistiques d'une collection (P4-1) déduites du schéma du CollectionType : nombres, répartitions (enum, booléen), mois des dates, ajouts par mois ; la complétude (relations `x-completeness`) est calculée en SQL dans `store/stats.go` |
-| `privacy`    | Visibilité et champs cachés (P4-2) : `Viewer` (compte + amis, P7-2 ; `h.viewer(r)`), `CanView`, `Levels` / `LevelsOf`, `HiddenFields` (`x-private` ou `hidden_fields`), `StripAttributes`, `StripSchema`. **Toute lecture faite pour un autre que le propriétaire** (routes `/public/…`, `/share`, statistiques) passe par ce filtre, admins compris |
+| `privacy`    | Visibilité et champs cachés (P4-2) : `Visibilities` (les niveaux : `Valid` et les messages qui les nomment en sont construits, audit C-016), `Viewer` (compte + amis, P7-2 ; `h.viewer(r)`), `CanView`, `Levels` / `LevelsOf`, `HiddenFields` (`x-private` ou `hidden_fields`), `StripAttributes`, `StripSchema`. **Toute lecture faite pour un autre que le propriétaire** (routes `/public/…`, `/share`, statistiques) passe par ce filtre, admins compris |
 | `review`     | Règles d'un avis (I-0) : `CheckSchema` (critères = entiers de 0 à 10), `Rate` (moyenne, tous les critères obligatoires), `MinRatings` (seuil d'affichage d'une moyenne), `MaxBody`, `Languages` (pendant de `web/src/i18n/langs.ts`) |
 | `identifier` | Champs `x-identifier` d'un schéma (premier niveau ou un niveau dans un objet) et leurs valeurs : doublons (`POST /items/duplicates`, P4-3b) |
 | `csvexport`  | Mise à plat CSV des attributs (colonnes depuis le schéma, i18n-text → `clé.langue`, BOM, anti-injection de formules) |
@@ -35,7 +35,10 @@ d'environnement (`config/config.go`) : `DATABASE_URL` et `JWT_SECRET` (≥ 32 ca
   `respondValidationError` (422) — pas de `w.Write` à la main. Seules exceptions : les pièces jointes d'export
   (`handler/export.go`, `attachment` + `csv.Writer` ou corps JSON en flux) et `readImport`, qui lit le corps avec sa
   propre limite `MAX_IMPORT_SIZE` au lieu de `decodeJSON` (1 Mio). Tout code d'erreur émis par `respondError` est nommé
-  dans la réponse correspondante d'`api/openapi.yaml` et traduit dans `web/src/i18n/locales/*/errors.ts`.
+  par la réponse de même statut de l'opération dans `api/openapi.yaml` (entre accents graves dans sa description, ou
+  par son exemple ; composants partagés pour les codes des propositions), listé dans l'`enum` du schéma `Error` et
+  traduit dans `web/src/i18n/locales/*/errors.ts` : le garde G2 le vérifie sur chaque code qu'un test provoque
+  (audits C-009 et C-010). Toute opération déclare 500, et 401 dès qu'elle est derrière un jeton, même facultatif.
 - Toute écriture d'attributs dynamiques (item, relation, collection item) doit passer par
   `validator.ValidateAttributes` avec le schéma du méta-type correspondant.
 - Tout `attributes_schema` écrit sur un méta-type passe par `checkAttributesSchema` (→ `validator.CheckSchema` :
@@ -91,7 +94,7 @@ d'environnement (`config/config.go`) : `DATABASE_URL` et `JWT_SECRET` (≥ 32 ca
   suppression d'item, les méta-types et l'administration. Auteurs d'historique résolus par `authors`
   (`handler/history.go`) selon la visibilité **actuelle** du profil ; les admins voient toujours l'auteur.
 - Propositions (`handler/proposal.go`, `store/proposal.go`, P4-3b) : tout changement d'état est gardé en SQL
-  (`WHERE status = ANY`, `ErrConflict` → 409 `proposal_state`) ; modération réservée à `model.CanEditCatalog`, jamais sur
+  (`WHERE status = ANY`, `ErrConflict` → 409 `proposal_state`) ; modération réservée à `model.CanEditCatalog` (`canEditCatalog(r)`, 403 « catalog editors only » : admins et contributeurs, pas le rôle `moderator`), jamais sur
   ses propres propositions (403 `own_proposal`). Acceptation par `AcceptCatalogProposal` : import et état dans une
   transaction (`importCatalog(…, before)`), acteur = **auteur** de la proposition, origine `proposal`. Les images d'une
   proposition non décidée sont gardées par la purge (`ReferencedUploads`). Une proposition ne porte que des items et des
@@ -204,7 +207,7 @@ d'environnement (`config/config.go`) : `DATABASE_URL` et `JWT_SECRET` (≥ 32 ca
 6. Test `internal/handler/<domaine>_test.go` (paquet `handler_test`, via `NewTestServer`
    - `MockStore`) : cas succès, 401/403, 404, 422 si validation — le garde G1 exige au moins un succès et un refus
      par route, le garde G2 que tout code d'erreur soit traduit (`web/src/i18n/locales/*/errors.ts`), listé dans
-     l'`enum` du schéma `Error` et que le statut répondu soit déclaré par l'opération
+     l'`enum` du schéma `Error`, que le statut répondu soit déclaré par l'opération et que sa réponse nomme le code
 7. `go vet ./... && go test -race -shuffle=on ./...`
 
 ## Tests
@@ -214,7 +217,7 @@ Politique commune au projet : [`docs/tests.md`](../docs/tests.md) (règle 8 du `
 - **Planchers de couverture** : `coverage-floors.txt`, vérifié en CI par `internal/tools/covercheck` sur le profil
   fusionné des tests unitaires et d'intégration (PostgreSQL requis) :
   `go test -tags integration -coverpkg=./... -coverprofile=cover.out ./... && go run ./internal/tools/covercheck cover.out`.
-  Ensemble 78 %, `handler` 73 %, `store` 76 %, `connectors` 82 %, `dbmigrate` 70 %, `config` 66 %, tout autre paquet
+  Ensemble 78 %, `handler` 75 %, `store` 76 %, `connectors` 82 %, `dbmigrate` 70 %, `config` 66 %, tout autre paquet
   de `internal/` 90 % (un nouveau paquet aussi ; `domains` et `model` sont à 90,0 % : tout code ajouté sans test y fait
   échouer la CI). Jamais baissés sans décision du mainteneur ; `covercheck` signale un plancher à relever (mesure
   supérieure de 2 points) ; cibles de la branche `correctifs-audit-2026-11` : `handler` et `store` à 80 %.
@@ -227,7 +230,10 @@ Politique commune au projet : [`docs/tests.md`](../docs/tests.md) (règle 8 du `
   écritures en même temps. Pas d'horloge réelle ni d'attente fixe dans un test.
 - **Gardes** (`docs/tests.md` § 4), lancés avec `go test ./...` : `TestRoutesMatchOpenAPI` (routes ↔ spec) ; **G1**
   routes testées et **G2** codes et statuts d'erreur (`handler/guards_test.go` ; les serveurs de test de `testutil`
-  enregistrent chaque requête, `TestMain` compare après la suite, sauf quand `-run` la filtre) ; **G3** « rien en dur »
+  enregistrent chaque requête, `TestMain` compare après la suite, sauf quand `-run` la filtre ; s'y ajoutent, sans
+  dépendre des tests, `TestSpecErrorResponsesNameACode` et `TestSpecDeclaresCommonErrors`) ; variables
+  d'environnement (`config/deploy_test.go` : une variable lue par le serveur est posée par les deux fichiers compose
+  ou par l'image et décrite dans le README, `.env.example` et compose nomment les mêmes) ; **G3** « rien en dur »
   et **G4** conventions des paquets (`domains/guards_test.go`). Écarts connus dans `handler/testdata/*.txt` et
   `domains/testdata/*.txt` (`écart | constat`, lus par `internal/guard`) : une entrée devenue inutile fait échouer le
   garde, en ajouter une est une décision du mainteneur.

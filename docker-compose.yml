@@ -53,6 +53,7 @@ services:
       UPLOAD_RATE_BYTES: ${UPLOAD_RATE_BYTES:-314572800}
       UPLOAD_PURGE_INTERVAL: ${UPLOAD_PURGE_INTERVAL:-24h}
       MAX_IMPORT_SIZE: "20971520" # couvert par nginx (location = /api/v1/import)
+      GRAPH_MAX_NODES: ${GRAPH_MAX_NODES:-500}
       EXTERNAL_USER_AGENT: ${EXTERNAL_USER_AGENT:-} # vide : défaut du serveur (Wikidata, BnF)
       MEMBER_INVITES: ${MEMBER_INVITES:-false}
       PROPOSAL_QUOTA: ${PROPOSAL_QUOTA:-5}

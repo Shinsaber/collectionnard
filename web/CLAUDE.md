@@ -94,7 +94,9 @@ Pinia · Vue Router (lazy imports) · alias `@` → `src/`.
   (`tests/untested.json`) ; **G6** aucun `.vue` au-dessus de 400 lignes, et un fichier en exception ne grandit pas
   (`tests/oversized.json`) ; **G7** `v-html` (dans `review/MarkdownBody.vue` seulement), `axios` hors `isAxiosError`, lecture d'une clé `x-*` et noms ou UUID des
   types des paquets seulement aux endroits prévus (`tests/single-points.json`) ; **G8** la fixture des schémas
-  correspond aux paquets (`tests/fixtures-missing.json`). Chaque liste associe un écart connu à son constat : une
+  correspond aux paquets (`tests/fixtures-missing.json`) ; **version de Node** : l'image de build (`Dockerfile`),
+  `@types/node` et le Node qui lance les tests (celui du flake) ont la même version majeure — une montée se fait
+  aux trois endroits (audit C-011). Chaque liste associe un écart connu à son constat : une
   entrée devenue inutile ou sans raison fait échouer le garde, en ajouter une est une décision du mainteneur.
 - Versions liées : `vitest` et `@vitest/coverage-istanbul` montent ensemble. `vue-tsc` est **épinglé en 3.3.13** :
   la 3.3.14 refuse du code valide (`ArticleSection.vue`, `auth.isAuthenticated` dans un gabarit : TS2339) ; à

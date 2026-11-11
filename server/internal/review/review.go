@@ -31,10 +31,12 @@ var Languages = []string{"fr", "en"}
 // ValidLang tells whether lang is a language of the interface.
 func ValidLang(lang string) bool { return slices.Contains(Languages, lang) }
 
+// Visibilities lists the visibilities of a review: the levels of privacy, and
+// anonymous.
+var Visibilities = append(slices.Clone(privacy.Visibilities), privacy.Anonymous)
+
 // ValidVisibility tells whether v is a visibility of a review.
-func ValidVisibility(v string) bool {
-	return v == privacy.Anonymous || privacy.Valid(v)
-}
+func ValidVisibility(v string) bool { return slices.Contains(Visibilities, v) }
 
 // Round keeps one decimal, like the column reviews.rating.
 func Round(v float64) float64 { return math.Round(v*10) / 10 }

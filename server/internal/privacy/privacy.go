@@ -28,10 +28,13 @@ const (
 	Anonymous = "anonymous"
 )
 
+// Visibilities lists the visibility levels of a collection or of a profile,
+// from the most closed to the most open. Valid and the messages that name the
+// levels are built from it: a level added here is known everywhere (audit C-016).
+var Visibilities = []string{Private, Friends, Members, Public}
+
 // Valid tells whether v is a visibility level.
-func Valid(v string) bool {
-	return v == Private || v == Friends || v == Members || v == Public
-}
+func Valid(v string) bool { return slices.Contains(Visibilities, v) }
 
 // Viewer is who reads: an account (ID uuid.Nil when anonymous) and the members
 // they are friends with (P7-2), loaded once per request.

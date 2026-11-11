@@ -9,6 +9,8 @@ import {
   stripComments,
   withoutReason,
 } from "../tests/conventions";
+import dockerfile from "../Dockerfile?raw";
+import packageJson from "../package.json";
 import fixtureJson from "../tests/fixtures/seed-schemas.json";
 import fixturesMissingJson from "../tests/fixtures-missing.json";
 import oversizedJson from "../tests/oversized.json";
@@ -306,6 +308,31 @@ describe("G8 — fixtures des schémas", () => {
       withoutReason(fixturesMissing),
       "G8 — entrée de tests/fixtures-missing.json sans constat ni raison",
     ).toEqual([]);
+  });
+});
+
+// Audit C-011 : Dependabot avait monté l'image de build d'une version majeure de Node sans le
+// flake ; le bundle publié sortait d'un Node que ni le développement ni la CI ne lançaient. Le Node
+// qui lance ces tests est celui du flake (`nix develop`, en local comme en CI).
+describe("Node — une seule version majeure", () => {
+  const image = dockerfile.match(/^FROM .*\bnode:(\d+)/m)?.[1];
+  // Sans les types de Node : ce fichier se compile avec ceux de l'application.
+  const running = (globalThis as { process?: { versions: { node: string } } })
+    .process?.versions.node;
+
+  it("l'image de build, @types/node et le Node qui lance les tests s'accordent", () => {
+    expect(image, "web/Dockerfile : image node:NN introuvable").toBeDefined();
+    expect(
+      {
+        "package.json (@types/node)":
+          packageJson.devDependencies["@types/node"].match(/\d+/)?.[0],
+        "Node qui lance les tests (flake.nix)": running?.split(".")[0],
+      },
+      `même version majeure que l'image de build (web/Dockerfile : node:${image})`,
+    ).toEqual({
+      "package.json (@types/node)": image,
+      "Node qui lance les tests (flake.nix)": image,
+    });
   });
 });
 

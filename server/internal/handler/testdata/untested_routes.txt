@@ -18,7 +18,6 @@ GET /api/v1/me/blocks sans test                                             | Q-
 DELETE /api/v1/me/blocks/{id} sans test                                     | Q-012
 GET /api/v1/me/friend-links sans test                                       | Q-012
 DELETE /api/v1/me/friend-links/{id} sans test                               | Q-012
-GET /api/v1/me/gifts sans test                                              | Q-012
 GET /api/v1/me/loans sans test                                              | Q-012
 GET /api/v1/me/recommendations sans test                                    | Q-012
 DELETE /api/v1/me/recommendations/{id} sans test                            | Q-012

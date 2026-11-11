@@ -216,7 +216,7 @@ func checkReview(rt *model.ReviewType, in model.ReviewPut) (write *model.ReviewW
 		return nil, "lang", reviewError("lang must be a language of the interface")
 	}
 	if !review.ValidVisibility(in.Visibility) {
-		return nil, "visibility", reviewError("visibility must be private, members, anonymous or public")
+		return nil, "visibility", reviewError("visibility must be one of " + strings.Join(review.Visibilities, ", "))
 	}
 	return write, "", nil
 }

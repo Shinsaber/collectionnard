@@ -1,7 +1,7 @@
 # Correctifs de l'audit du 2026-11-11 — lots 0 et A à G
 
-Branche `correctifs-audit-2026-11`, ouverte le 2026-11-11 depuis `main` (`6e3db72`). **Lots 0, A, B et C livrés le 2026-11-11** ;
-les lots D à G restent à faire, les décisions du mainteneur sont prises (ci-dessous).
+Branche `correctifs-audit-2026-11`, ouverte le 2026-11-11 depuis `main` (`6e3db72`). **Lots 0 et A à D livrés le
+2026-11-11** ; les lots E à G restent à faire, les décisions du mainteneur sont prises (ci-dessous).
 
 Source : le [rapport d'audit du 2026-11-11](../audits/2026-11-11.md), 37 constats ouverts (1 haut, 8 moyens, 28 bas),
 nés pour la plupart des phases 6 et 7, jamais auditées. Le rapport dit ce qui ne va pas ; ce document dit dans quel ordre
@@ -37,7 +37,7 @@ article, il peut toujours fermer le fil. Le masquage par contenu reste une piste
 | A | Anonymat et blocage | S-008, S-011 | moyen | migration 028 (blocages anonymes supprimés, rupture) ; API : 422 sur un blocage depuis un contenu anonyme, sorte `friend_request`, 429 sur la création d'un prêt |
 | B | Durcissement rapide | S-009, S-010, S-012, S-013, S-014 | petit | API : jeton d'un lien d'ami hors du chemin (rupture) |
 | C | Modération et fiabilité | Q-013, Q-016, Q-017, Q-018, Q-019, Q-020, Q-023 | petit à moyen | migration 029 ; API : prêts d'un lot paginés (rupture) |
-| D | Contrat | C-009, C-010, C-011, C-012, C-015, C-016, C-017 | petit | spec seule |
+| D | Contrat | C-009, C-010, C-011, C-012, C-015, C-016, C-017 | petit | spec seule, sans rupture ; Node 26 (flake, `@types/node`) ; `TRUSTED_PROXY` retirée de `.env.example` |
 | E | Tests | Q-005, Q-012, Q-024 | moyen | — |
 | F | Généricité | C-008, C-018, C-019, C-020, C-021, C-022 | moyen | migration 030 ; nouvelle version des paquets ; extension `x-sort` |
 | G | Documentation et dette | C-013, C-014, Q-014, Q-015, Q-021, Q-022, Q-025 | petit à moyen | — |
@@ -386,33 +386,67 @@ fonctions 43 → 45.
 
 ## Lot D — Contrat
 
-Décision 3 : Node 26 partout.
+**Livré le 2026-11-11.** Décision 3 : Node 26 partout. La spec, des messages, la configuration et la CI : aucune
+migration, aucune rupture d'API.
 
-- [ ] **C-009 — codes d'erreur des phases 6 et 7.** Traduction `fr` et `en` de `comments_closed` ; 429 sur
-      `PUT /items/{id}/reviews/mine` ; `invalid_quantity` nommé sur l'ajout et la modification d'un lot ; 400 sur
-      `GET /me/gifts` ; les six codes manquants ajoutés à l'`enum` du schéma `Error`.
-      Garde : `error_code_exceptions.txt` (G2) est vide à la fin du lot.
-- [ ] **Statuts non déclarés, trouvés par G2 au lot 0.** 409 et 422 sur `PUT /item-types/{id}` et
-      `PUT /collection-types/{id}` ; 404 sur `GET /external/{connector}/works` ; 409 sur `POST /collections/{id}/items`
-      (à vérifier d'abord : depuis P7-1 l'ajout crée toujours un lot, le test qui provoque ce 409 est peut-être périmé).
-      Garde : `undeclared_statuses.txt` (G2) est vide à la fin du lot.
-- [ ] **C-010 — réponses nommées des propositions.** Composants de réponse propres (`proposal_state`, `proposal_quota`,
-      `proposal_invalid`, `proposal_conflict`, `proposal_meta_types`, `own_proposal`) ; 401 sur `/share*` ; 500 sur les
-      quatre routes `/external/*`. Garde : G2, par les statuts observés.
-- [ ] **C-015 — `DomainInfo.review_types`.** Champ ajouté à `types.ts`, `required` dans la spec, nombre affiché sur la
-      page « Domaines ». Test : montage de la page avec un paquet qui porte des types d'avis.
-- [ ] **C-016 — messages techniques.** La liste des visibilités d'un message est construite depuis `privacy.Levels`,
-      pas écrite à la main : elle ne peut plus oublier `friends`. « moderators only » devient « catalog editors only » ;
-      `isModerator` est renommé d'après `model.CanEditCatalog`. Pas de test de libellé ([tests.md](../tests.md) § 6).
-- [ ] **C-017 — spec.** Paramètre générique renommé `id` ; descriptions de `ConnectorUnavailable` et de
-      `TooManyRequests` réécrites. Vérifié par `npm run lint:openapi`.
-- [ ] **C-012 — `GRAPH_MAX_NODES` transmise.** Ligne ajoutée aux deux fichiers compose.
-      Garde : un test de `config` relève les variables lues par `Load` et exige chacune dans `.env.example` et dans les
-      deux fichiers compose, ou dans une liste « internes » justifiée. Le défaut est déjà revenu une fois (C-002).
-- [ ] **C-011 — Node 26 partout.** `nodejs_26` dans `flake.nix`, `@types/node` 26, README.
-      Garde : une étape de la CI compare la version majeure de `web/Dockerfile` à `node --version` du shell Nix. Un job
-      construit les deux images sur les pull requests, sans les publier : aujourd'hui l'image n'est construite qu'après
-      la fusion.
+- [x] **C-009 — codes d'erreur des phases 6 et 7.** Traduction `fr` et `en` de `comments_closed` ; 429 déclaré sur
+      `PUT /items/{id}/reviews/mine` ; `invalid_quantity` nommé sur l'ajout et la modification d'un lot ; 400 déclaré
+      sur `GET /me/gifts` ; les six codes manquants ajoutés à l'`enum` du schéma `Error`.
+      Tests écrits d'abord : `TestRateLimit_Reviews` (61e avis de l'heure) et `TestListMyGifts` (statut inconnu)
+      provoquent les deux statuts que la spec taisait, et G2 les refuse tant qu'elle ne les déclare pas.
+      `error_code_exceptions.txt` est vide.
+- [x] **Statuts non déclarés, trouvés par G2 au lot 0.** 409 et 422 déclarés sur `PUT /item-types/{id}` et
+      `PUT /collection-types/{id}` ; 404 sur `GET /external/{connector}/works`, et sur `…/editions` qui a la même
+      cause (connecteur inconnu). Le 409 de `POST /collections/{id}/items` venait bien d'un test périmé : depuis la
+      migration 020 (P7-1) deux lots du même item sont permis et le store ne renvoie plus ce conflit.
+      `TestAddItemToCollection_Conflict` est retiré, et l'exemple du composant `Conflict` ne parle plus d'un item
+      « déjà dans la collection ». `undeclared_statuses.txt` est vide.
+- [x] **C-010 — réponses nommées des propositions.** Cinq composants de réponse (`ProposalState`, `ProposalQuota`,
+      `ProposalInvalid`, `ProposalMetaTypes`, `OwnProposal`) pour les statuts qui ne portent qu'un code ; une
+      description sur place là où un statut en porte deux (`proposal_state` et `proposal_conflict` à l'acceptation,
+      `proposal_state` et `proposal_quota` à la soumission) : `proposal_conflict` n'a donc pas de composant à lui.
+      `POST /external/{connector}/propose` nomme `connector_unavailable`, `proposal_quota` et `proposal_invalid`.
+      401 déclaré sur les trois routes `/share*` ; 500 sur les quatre routes `/external/*` qui ne l'avaient pas.
+- [x] **G2 étendu** (au-delà du plan). Le garde du lot 0 ne comparait que les statuts : une réponse 409 déclarée
+      suffisait, quel que soit le code. Trois contrôles de plus, tous dans `handler/guards_test.go` :
+  - tout **code** répondu à un test est nommé par la réponse de même statut — entre accents graves dans sa
+    description, ou par son exemple (celui du composant pour une réponse partagée). Les serveurs de test
+    enregistrent maintenant le code avec le statut (`testutil.Answer`). 24 écarts à la pose, tous corrigés dans la
+    spec : `testdata/unnamed_codes.txt` naît vide ;
+  - `TestSpecErrorResponsesNameACode` : toute réponse d'erreur au schéma `Error` nomme au moins un code de l'`enum`,
+    qu'un test la provoque ou non. 25 écarts sur la spec d'avant, aucun après ;
+  - `TestSpecDeclaresCommonErrors` : toute opération déclare 500, et 401 dès que le routeur y refuse un jeton
+    invalide (le test envoie un jeton invalide à chaque route, hors des serveurs enregistrés pour ne pas fausser
+    G1). Il retrouve seul les sept écarts de C-010.
+- [x] **C-015 — `DomainInfo.review_types`.** Champ ajouté à `types.ts`, `required` dans la spec, nombre affiché sur la
+      page « Domaines ». Test écrit d'abord : `DomainsView.test.ts`, « affiche le nombre de types d'avis d'un paquet ».
+- [x] **C-016 — messages techniques.** `privacy.Visibilities` et `review.Visibilities` listent les visibilités ;
+      `Valid`, `ValidVisibility` et les trois messages en sont construits, `friends` compris. Le plan nommait
+      `privacy.Levels`, qui répond à une autre question (ce qu'un lecteur peut lire). « moderators only » devient
+      « catalog editors only » (`respondEditorsOnly`) ; `isModerator` devient `canEditCatalog`. Pas de test de
+      libellé ; `TestValid` couvre la liste.
+- [x] **C-017 — spec.** Paramètre générique renommé `id` (54 usages) ; descriptions de `ConnectorUnavailable` (paquet
+      de domaine du connecteur, `details.domain`) et de `TooManyRequests` (limite par IP de `/auth/*` et limites par
+      compte des écritures sociales) réécrites. Vérifié par `npm run lint:openapi`.
+- [x] **C-012 — `GRAPH_MAX_NODES` transmise.** Ligne ajoutée aux deux fichiers compose.
+      Garde écrit d'abord, `config/deploy_test.go` : toute variable lue par le serveur (`config.go`, `main.go`) ou par
+      ses sous-commandes (`cmd.go`) est posée par le service `server` ou `migrate` des deux fichiers compose, ou par
+      l'image, et nommée dans le README ; toute variable de `.env.example` est lue par un fichier compose, et
+      l'inverse. Pas de liste « internes » : `MIGRATIONS_DIR` et `SEED_FILE` sont reconnues par l'`ENV` du Dockerfile.
+      Le garde a trouvé un second cas : `TRUSTED_PROXY`, proposée par `.env.example` alors que compose la fixe à
+      `true`. Elle en est retirée (le README la décrit toujours pour un lancement sans compose).
+- [x] **C-011 — Node 26 partout.** `nodejs_26` dans `flake.nix` (26.12.1, pris dans le cache binaire de nixpkgs),
+      `@types/node` 26.6.6, README et `CLAUDE.md`. Toute la CI du front rejouée sous Node 26.
+      Garde, dans `web/src/conventions.test.ts` plutôt que dans une étape de la CI, pour qu'il tourne aussi en
+      local : l'image de build de `web/Dockerfile`, `@types/node` et le Node qui lance les tests (celui du flake)
+      ont la même version majeure. Vu en échec sous Node 22. Job `images-build` : les deux images sont construites
+      sur chaque pull request, sans publication, en `linux/amd64`.
+      Effet de bord : npm 11 (livré avec Node 26) a réécrit des marques du verrou (`dev` retirée de 72 paquets,
+      `devOptional` posée sur 9). Aucune version ne change hors `@types/node` et `undici-types` ; `npm ci` passe.
+
+Mesures après le lot : Go 79,6 % (plancher 78), `handler` 75,3 % — **plancher relevé de 73 à 75** —, `store` 76,3 % ;
+front inchangé (56,2 / 56,3 / 45,9 / 57,3 %). Listes d'exceptions : G1 70 (une de moins : `GET /me/gifts` a son
+test), G2 vides.
 
 ## Lot E — Tests
 
@@ -540,5 +574,8 @@ Six constats n'ont pas, ou pas entièrement, de test automatique :
   l'image. À traiter avec le cadre légal et le RGPD.
 - **Outillage** : `MockStore` généré depuis l'interface `Store`, `types.ts` généré depuis la spec, catalogue i18n chargé
   à la demande, `article_count` dans le résumé des avis, sens des relations de contexte d'un avis.
+- **Majeures de Node proposées par Dependabot** (constaté au lot D, C-011) : le garde de version fera échouer la
+  pull request mensuelle tant que le flake et `@types/node` ne suivent pas. À trancher : laisser ce signal, ou
+  ignorer les majeures de `node` dans `.github/dependabot.yml`, comme pour `postgres`.
 - **Majeures npm** : TypeScript 7, `vite-plugin-pwa` 2, `jsdom` 31, un lot chacune.
 - **`nix flake update`** : avec le retrait de la surcharge Go 1.27.4.

@@ -3,12 +3,4 @@
 #
 # Une ligne par écart connu : « écart | constat ». La liste ne fait que diminuer : corriger un écart oblige à
 # retirer sa ligne (le garde échoue sinon), en ajouter une est une décision du mainteneur.
-
-already_recommended absent de l'enum du schéma Error     | C-009
-blocked absent de l'enum du schéma Error                 | C-009
-invalid_quantity absent de l'enum du schéma Error        | C-009
-invalid_sort absent de l'enum du schéma Error            | C-009
-lots_not_mergeable absent de l'enum du schéma Error      | C-009
-recommendations_refused absent de l'enum du schéma Error | C-009
-comments_closed sans traduction fr                       | C-009
-comments_closed sans traduction en                       | C-009
+# Vide depuis le lot D (2026-11-11, C-009) : les huit écarts de la pose du garde sont corrigés.

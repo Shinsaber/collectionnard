@@ -2689,13 +2689,19 @@ components:
             d'envoi d'images du compte). Comptes (P4-0) : `account_disabled` (401), `invalid_invitation` (401),
             `invalid_reset_link` (401), `invalid_username`, `invalid_email`, `weak_password` (400),
             `account_exists`, `invitation_used`, `self_lockout`, `last_admin` (409), `wrong_password` (403).
-            Propositions (P4-3) : `proposal_state`, `proposal_quota`, `proposal_invalid`, `proposal_conflict`,
-            `proposal_meta_types`, `own_proposal`. Avis (I-0) : `reviews_closed` (409). Modération (I-1) :
+            Propositions (P4-3) : `proposal_state`, `proposal_quota`, `proposal_conflict` (409), `proposal_invalid`,
+            `proposal_meta_types` (422), `own_proposal` (403). Avis (I-0) : `reviews_closed` (409). Modération (I-1) :
             `report_exists`, `moderation_state` (409), `own_content` (403), `rate_limited` (429). Commentaires (I-2) :
-            `comments_closed` (409). Amis (P7-2) : `friendship_exists`, `member_blocked`, `friend_links_limit` (409). Prêts (P7-3) : `not_lendable`, `borrower_not_friend`, `loan_exceeds_lot` (422). Cadeaux (P7-4) : `reservation_exceeds_lot` (422), `gift_state` (409). Blocages : `author_not_named` (422). Chaque réponse d'erreur d'une opération nomme les codes qu'elle
-            émet. Un client doit prévoir un libellé générique pour un code inconnu.
-            L'`enum` est comparé aux codes émis par le serveur et aux traductions du front par un test de garde
-            (`handler/guards_test.go`).
+            `comments_closed` (409). Recommandations et blocages (I-4) : `recommendations_refused`, `blocked` (403),
+            `already_recommended` (409), `author_not_named` (422). Lots (P7-1) : `invalid_quantity`,
+            `lots_not_mergeable`, `invalid_sort` (422). Amis (P7-2) : `friendship_exists`, `member_blocked`,
+            `friend_links_limit` (409). Prêts (P7-3) : `not_lendable`, `borrower_not_friend`, `loan_exceeds_lot`
+            (422). Cadeaux (P7-4) : `reservation_exceeds_lot` (422), `gift_state` (409).
+
+            Chaque réponse d'erreur d'une opération nomme les codes qu'elle émet : entre accents graves dans sa
+            description, ou par son exemple. Un client doit prévoir un libellé générique pour un code inconnu.
+            Des tests de garde (`handler/guards_test.go`) comparent l'`enum` aux codes émis par le serveur et aux
+            traductions du front, et les codes répondus aux tests à ceux que nomme la réponse de même statut.
           enum:
             - bad_request
             - unauthorized
@@ -2734,6 +2740,13 @@ components:
             - moderation_state
             - own_content
             - comments_closed
+            - recommendations_refused
+            - blocked
+            - already_recommended
+            - author_not_named
+            - invalid_quantity
+            - lots_not_mergeable
+            - invalid_sort
             - friendship_exists
             - member_blocked
             - friend_links_limit
@@ -2742,7 +2755,6 @@ components:
             - loan_exceeds_lot
             - reservation_exceeds_lot
             - gift_state
-            - author_not_named
           example: validation_error
         message:
           type: string
@@ -2828,7 +2840,7 @@ components:
 
     DomainInfo:
       type: object
-      required: [id, title, description, package_version, requires, status, modified_locally, item_types, relation_types, collection_types]
+      required: [id, title, description, package_version, requires, status, modified_locally, item_types, relation_types, collection_types, review_types]
       properties:
         id: { type: string, example: books }
         title:
@@ -3330,10 +3342,11 @@ components:
       in: path
       required: true
       schema: { type: string }
-    collectionId:
+    id:
       name: id
       in: path
       required: true
+      description: Identifiant de la ressource que nomme le chemin (item, collection, avis, prêt, réservation…).
       schema: { type: string, format: uuid }
     friendLinkToken:
       name: token
@@ -3456,22 +3469,29 @@ components:
                 "/start_year": "must be >= 1900 but found 1800"
     Conflict:
       description: |
-        Conflit. L'opération est impossible car elle violerait une contrainte d'unicité
-        (ex: doublon de relation, item déjà dans la collection, nom de type déjà utilisé).
+        Conflit. L'opération est impossible car elle violerait une contrainte d'unicité ou une référence
+        (ex : doublon de relation, nom de type déjà utilisé, type encore employé par des instances).
       content:
         application/json:
           schema:
             $ref: "#/components/schemas/Error"
           example:
             error: conflict
-            message: this item is already in the collection
+            message: resource already exists or is still referenced
     TooManyRequests:
       description: |
-        Trop de requêtes depuis cette adresse IP sur les endpoints `/auth/*`
-        (limite `LOGIN_RATE_LIMIT` par minute, défaut 10). Deux compteurs distincts :
-        l'un pour `login`, `register`, `reset-password` et `invitation` (identifiants et jetons à
-        usage unique), l'autre pour `refresh` et `logout` (appelés par chaque appareil toutes les
-        `ACCESS_TOKEN_TTL`). Le header `Retry-After` indique le délai d'attente en secondes.
+        Trop de requêtes : `rate_limited`, avec l'en-tête `Retry-After` (secondes à attendre). Deux familles
+        de limites :
+
+        - **par adresse IP, sur `/auth/*`** (`LOGIN_RATE_LIMIT` par minute, défaut 10) — deux compteurs
+          distincts : l'un pour `login`, `register`, `reset-password` et `invitation` (identifiants et jetons
+          à usage unique), l'autre pour `refresh` et `logout` (appelés par chaque appareil toutes les
+          `ACCESS_TOKEN_TTL`) ;
+        - **par compte, sur les écritures sociales** (admins exemptés) — par heure : avis 60, signalements 20,
+          réactions 300, commentaires 120, articles 10, réservations de cadeaux 60, prêts à un membre 120 ;
+          par jour : recommandations, demandes d'ami et liens d'ami 20.
+
+        L'envoi d'images a son propre quota (`upload_quota`, décrit sur `POST /uploads`).
       headers:
         Retry-After:
           schema:
@@ -3498,20 +3518,25 @@ components:
 
     ConnectorUnavailable:
       description: |
-        Le catalogue ne contient pas tous les types du domaine BD / Manga que le connecteur écrit
-        (`db/seed_bd_manga.sql`), reconnus par leur nom technique exact : `details.missing` liste
-        les noms introuvables (seed non chargé ou type renommé).
+        `connector_unavailable` : le catalogue ne contient pas tous les types que le connecteur écrit. Ils
+        viennent de son paquet de domaine (`domain` dans `GET /external/connectors`, installé par
+        `POST /domains/{id}/install`) et sont reconnus par leur identifiant de paquet, puis par leur nom
+        technique. `details.domain` nomme le paquet, `details.missing` les types introuvables (domaine non
+        installé, ou type supprimé).
       content:
         application/json:
           schema:
             $ref: "#/components/schemas/Error"
           example:
             error: connector_unavailable
-            message: "BD / Manga types missing from the catalogue: Volume, contains_volume"
+            message: "types missing from the catalogue (domain books): Volume, contains_volume"
             details:
               missing: [Volume, contains_volume]
+              domain: books
     ExternalUnavailable:
-      description: Source externe (Wikidata, BnF) injoignable, trop lente ou réponse illisible.
+      description: |
+        `external_unavailable` : source externe (Wikidata, BnF, MusicBrainz, TVmaze) injoignable, trop lente
+        ou réponse illisible.
       content:
         application/json:
           schema:
@@ -3519,6 +3544,63 @@ components:
           example:
             error: external_unavailable
             message: "external source unavailable: catalogue.bnf.fr answered HTTP 503"
+
+    # Propositions (P4-3) : une réponse par code, pour les statuts qui n'en portent qu'un.
+    ProposalState:
+      description: |
+        `proposal_state` : la proposition n'est pas dans un état qui permet l'opération (déjà soumise, décidée ou
+        retirée), y compris quand une autre requête l'a changée entre-temps.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error: proposal_state
+            message: the proposal is not in a state allowing this
+    ProposalQuota:
+      description: |
+        `proposal_quota` : trop de propositions en attente de relecture, ou trop de créations en 24 heures
+        (`GET /proposals/quota`). Les admins et les contributeurs n'ont pas de quota.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error: proposal_quota
+            message: too many proposals waiting for review
+    ProposalInvalid:
+      description: |
+        `proposal_invalid` : la charge ne s'importe pas. `details` porte le rapport de la simulation d'import
+        (`ImportReport`) et ses erreurs par entité.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error: proposal_invalid
+            message: the proposal does not import
+    ProposalMetaTypes:
+      description: |
+        `proposal_meta_types` : la charge porte autre chose que des items et des relations (un type d'item, de
+        relation, de collection ou d'avis).
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error: proposal_meta_types
+            message: a proposal changes items and relations only
+    OwnProposal:
+      description: |
+        `forbidden` : réservé aux admins et aux contributeurs ; `own_proposal` : on ne modère pas sa propre
+        proposition.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error: own_proposal
+            message: nobody moderates their own proposal
 
     BadRequest:
       description: |
@@ -3629,7 +3711,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/LoginResponse"
         "400":
-          description: JSON invalide ou `username` / `password` manquant.
+          description: "`bad_request` : JSON invalide, ou `username` / `password` manquant."
           content:
             application/json:
               schema:
@@ -3685,7 +3767,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/LoginResponse"
         "400":
-          description: JSON invalide ou `refresh_token` manquant.
+          description: "`bad_request` : JSON invalide, ou `refresh_token` manquant."
           content:
             application/json:
               schema:
@@ -3728,7 +3810,7 @@ paths:
         "204":
           description: Refresh token révoqué.
         "400":
-          description: JSON invalide ou `refresh_token` manquant.
+          description: "`bad_request` : JSON invalide, ou `refresh_token` manquant."
           content:
             application/json:
               schema:
@@ -4162,7 +4244,7 @@ paths:
         "403":
           $ref: "#/components/responses/Forbidden"
         "409":
-          description: Un type avec ce nom existe déjà.
+          description: "`conflict` : un type avec ce nom existe déjà."
           content:
             application/json:
               schema:
@@ -4222,12 +4304,16 @@ paths:
             schema:
               $ref: "#/components/schemas/ItemTypeUpdate"
       responses:
+        "409":
+          $ref: "#/components/responses/Conflict"
         "413":
           $ref: "#/components/responses/PayloadTooLarge"
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "422":
+          $ref: "#/components/responses/ValidationError"
         "500":
           $ref: "#/components/responses/InternalError"
         "200":
@@ -4264,9 +4350,7 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
-          description: |
-            Impossible de supprimer — des items de ce type existent,
-            ou des RelationTypes référencent ce type.
+          description: "`conflict` : des items de ce type existent, ou des RelationTypes référencent ce type."
           content:
             application/json:
               schema:
@@ -4367,7 +4451,7 @@ paths:
         "403":
           $ref: "#/components/responses/Forbidden"
         "409":
-          description: Un type de relation avec ce nom existe déjà.
+          description: "`conflict` : un type de relation avec ce nom existe déjà."
           content:
             application/json:
               schema:
@@ -4462,7 +4546,7 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
-          description: Impossible — des relations de ce type existent.
+          description: "`conflict` : des relations de ce type existent."
           content:
             application/json:
               schema:
@@ -4613,7 +4697,7 @@ paths:
 
   /items/{id}/reviews:
     parameters:
-      - $ref: "#/components/parameters/collectionId"
+      - $ref: "#/components/parameters/id"
     get:
       tags: [Reviews]
       summary: Avis d'un item montrés au lecteur
@@ -4665,7 +4749,7 @@ paths:
 
   /items/{id}/reviews/summary:
     parameters:
-      - $ref: "#/components/parameters/collectionId"
+      - $ref: "#/components/parameters/id"
     get:
       tags: [Reviews]
       summary: Moyennes d'un item
@@ -4690,7 +4774,7 @@ paths:
 
   /items/{id}/reviews/mine:
     parameters:
-      - $ref: "#/components/parameters/collectionId"
+      - $ref: "#/components/parameters/id"
     get:
       tags: [Reviews]
       summary: Mon avis sur un item
@@ -4737,6 +4821,8 @@ paths:
           $ref: "#/components/responses/PayloadTooLarge"
         "422":
           $ref: "#/components/responses/ValidationError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/InternalError"
         "200":
@@ -4813,7 +4899,7 @@ paths:
 
   /reviews/{id}/reactions/{kind}:
     parameters:
-      - $ref: "#/components/parameters/collectionId"
+      - $ref: "#/components/parameters/id"
       - name: kind
         in: path
         required: true
@@ -4958,7 +5044,7 @@ paths:
 
   /moderation/users/{id}/history:
     parameters:
-      - $ref: "#/components/parameters/collectionId"
+      - $ref: "#/components/parameters/id"
     get:
       tags: [Moderation]
       summary: Historique de modération d'un membre
@@ -4984,7 +5070,7 @@ paths:
 
   /moderation/reviews/{id}/hide:
     parameters:
-      - $ref: "#/components/parameters/collectionId"
+      - $ref: "#/components/parameters/id"
     post:
       tags: [Moderation]
       summary: Masquer un avis
@@ -5027,7 +5113,7 @@ paths:
 
   /moderation/reviews/{id}/restore:
     parameters:
-      - $ref: "#/components/parameters/collectionId"
+      - $ref: "#/components/parameters/id"
     post:
       tags: [Moderation]
       summary: Rétablir un avis masqué
@@ -5070,7 +5156,7 @@ paths:
 
   /moderation/reviews/{id}/dismiss:
     parameters:
-      - $ref: "#/components/parameters/collectionId"
+      - $ref: "#/components/parameters/id"
     post:
       tags: [Moderation]
       summary: Classer sans suite les signalements
@@ -5113,7 +5199,7 @@ paths:
 
   /reviews/{id}/comments:
     parameters:
-      - $ref: "#/components/parameters/collectionId"
+      - $ref: "#/components/parameters/id"
     get:
       tags: [Reviews]
       summary: Fil d'un avis
@@ -5197,7 +5283,7 @@ paths:
 
   /reviews/{id}/comments/close:
     parameters:
-      - $ref: "#/components/parameters/collectionId"
+      - $ref: "#/components/parameters/id"
     post:
       tags: [Reviews]
       summary: Fermer le fil de son avis
@@ -5217,7 +5303,7 @@ paths:
 
   /reviews/{id}/comments/open:
     parameters:
-      - $ref: "#/components/parameters/collectionId"
+      - $ref: "#/components/parameters/id"
     post:
       tags: [Reviews]
       summary: Rouvrir le fil de son avis
@@ -5236,7 +5322,7 @@ paths:
 
   /comments/{id}:
     parameters:
-      - $ref: "#/components/parameters/collectionId"
+      - $ref: "#/components/parameters/id"
     put:
       tags: [Reviews]
       summary: Modifier son commentaire
@@ -5284,7 +5370,7 @@ paths:
 
   /moderation/comments/{id}/hide:
     parameters:
-      - $ref: "#/components/parameters/collectionId"
+      - $ref: "#/components/parameters/id"
     post:
       tags: [Moderation]
       summary: Masquer un commentaire
@@ -5327,7 +5413,7 @@ paths:
 
   /moderation/comments/{id}/restore:
     parameters:
-      - $ref: "#/components/parameters/collectionId"
+      - $ref: "#/components/parameters/id"
     post:
       tags: [Moderation]
       summary: Rétablir un commentaire masqué
@@ -5370,7 +5456,7 @@ paths:
 
   /moderation/comments/{id}/dismiss:
     parameters:
-      - $ref: "#/components/parameters/collectionId"
+      - $ref: "#/components/parameters/id"
     post:
       tags: [Moderation]
       summary: Classer sans suite les signalements d\x27un commentaire
@@ -5413,7 +5499,7 @@ paths:
 
   /items/{id}/articles:
     parameters:
-      - $ref: "#/components/parameters/collectionId"
+      - $ref: "#/components/parameters/id"
     get:
       tags: [Articles]
       summary: Articles d'un item
@@ -5484,7 +5570,7 @@ paths:
 
   /articles/{id}:
     parameters:
-      - $ref: "#/components/parameters/collectionId"
+      - $ref: "#/components/parameters/id"
     put:
       tags: [Articles]
       summary: Modifier son article
@@ -5539,7 +5625,7 @@ paths:
 
   /articles/{id}/comments:
     parameters:
-      - $ref: "#/components/parameters/collectionId"
+      - $ref: "#/components/parameters/id"
     get:
       tags: [Articles]
       summary: Fil d'un article
@@ -5619,7 +5705,7 @@ paths:
 
   /articles/{id}/comments/close:
     parameters:
-      - $ref: "#/components/parameters/collectionId"
+      - $ref: "#/components/parameters/id"
     post:
       tags: [Articles]
       summary: Fermer le fil de son article
@@ -5638,7 +5724,7 @@ paths:
 
   /articles/{id}/comments/open:
     parameters:
-      - $ref: "#/components/parameters/collectionId"
+      - $ref: "#/components/parameters/id"
     post:
       tags: [Articles]
       summary: Rouvrir le fil de son article
@@ -5685,7 +5771,7 @@ paths:
 
   /moderation/articles/{id}/publish:
     parameters:
-      - $ref: "#/components/parameters/collectionId"
+      - $ref: "#/components/parameters/id"
     post:
       tags: [Moderation]
       summary: Publier un article en attente
@@ -5728,7 +5814,7 @@ paths:
 
   /moderation/articles/{id}/reject:
     parameters:
-      - $ref: "#/components/parameters/collectionId"
+      - $ref: "#/components/parameters/id"
     post:
       tags: [Moderation]
       summary: Refuser un article en attente
@@ -5771,7 +5857,7 @@ paths:
 
   /moderation/articles/{id}/hide:
     parameters:
-      - $ref: "#/components/parameters/collectionId"
+      - $ref: "#/components/parameters/id"
     post:
       tags: [Moderation]
       summary: Masquer un article publié
@@ -5814,7 +5900,7 @@ paths:
 
   /moderation/articles/{id}/restore:
     parameters:
-      - $ref: "#/components/parameters/collectionId"
+      - $ref: "#/components/parameters/id"
     post:
       tags: [Moderation]
       summary: Rétablir un article masqué
@@ -5857,7 +5943,7 @@ paths:
 
   /moderation/articles/{id}/dismiss:
     parameters:
-      - $ref: "#/components/parameters/collectionId"
+      - $ref: "#/components/parameters/id"
     post:
       tags: [Moderation]
       summary: Classer sans suite les signalements d\x27un article
@@ -6002,7 +6088,7 @@ paths:
         "403":
           $ref: "#/components/responses/Forbidden"
         "409":
-          description: Un type de collection avec ce nom existe déjà.
+          description: "`conflict` : un type de collection avec ce nom existe déjà."
           content:
             application/json:
               schema:
@@ -6052,12 +6138,16 @@ paths:
             schema:
               $ref: "#/components/schemas/CollectionTypeUpdate"
       responses:
+        "409":
+          $ref: "#/components/responses/Conflict"
         "413":
           $ref: "#/components/responses/PayloadTooLarge"
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "422":
+          $ref: "#/components/responses/ValidationError"
         "500":
           $ref: "#/components/responses/InternalError"
         "200":
@@ -6090,7 +6180,7 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
-          description: Impossible — des collections de ce type existent.
+          description: "`conflict` : des collections de ce type existent."
           content:
             application/json:
               schema:
@@ -6714,13 +6804,13 @@ paths:
         "500":
           $ref: "#/components/responses/InternalError"
         "400":
-          description: "`max_depth` hors bornes ou `relation_type_ids` invalide / trop long."
+          description: "`bad_request` : `max_depth` hors bornes, ou `relation_type_ids` invalide ou trop long."
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
         "503":
-          description: Exploration interrompue après 5 s (réduire `max_depth` ou filtrer).
+          description: "`timeout` : exploration interrompue après 5 s (réduire `max_depth` ou filtrer)."
           content:
             application/json:
               schema:
@@ -6847,7 +6937,7 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
-          description: "`collection_type_id` inconnu."
+          description: "`not_found` : `collection_type_id` inconnu."
           content:
             application/json:
               schema:
@@ -6869,7 +6959,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Collection"
         "409":
-          description: Une collection avec ce nom existe déjà pour cet utilisateur.
+          description: "`conflict` : une collection avec ce nom existe déjà pour cet utilisateur."
           content:
             application/json:
               schema:
@@ -6937,7 +7027,7 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
-          description: Une autre collection avec ce nom existe déjà.
+          description: "`conflict` : une autre collection avec ce nom existe déjà."
           content:
             application/json:
               schema:
@@ -7093,15 +7183,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/CollectionItem"
         "404":
-          description: Collection ou item non trouvé.
+          description: "`not_found` : collection ou item non trouvé."
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
         "422":
           description: |
-            Attributs invalides (`validation_error`), ou type d'item non permis par le
-            CollectionType (`item_type_not_allowed`).
+            Attributs invalides (`validation_error`), type d'item que la collection n'accepte pas
+            (`item_type_not_allowed`), ou quantité hors de 1 à 100000 (`invalid_quantity`).
           content:
             application/json:
               schema:
@@ -7157,7 +7247,13 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
         "422":
-          $ref: "#/components/responses/ValidationError"
+          description: |
+            Attributs invalides (`validation_error`), ou quantité refusée (`invalid_quantity`) : hors de 1 à 100000, ou
+            sous le nombre d'exemplaires prêtés.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
     delete:
       tags: [Collections]
       summary: Retirer un lot de la collection
@@ -7276,7 +7372,7 @@ paths:
         "422":
           description: |
             `lots_not_mergeable` : `into` est le lot lui-même ou un lot d'un autre item ; `invalid_quantity` : la
-            quantité cumulée dépasse 100000.
+            quantité cumulée dépasse 100000 ; `validation_error` : `into` manquant.
           content:
             application/json:
               schema:
@@ -7363,7 +7459,7 @@ paths:
 
   /loans/{id}:
     parameters:
-      - $ref: "#/components/parameters/collectionId"
+      - $ref: "#/components/parameters/id"
     put:
       tags: [Loans]
       summary: Modifier ou clore un prêt
@@ -7496,7 +7592,7 @@ paths:
 
   /reservations/{id}:
     parameters:
-      - $ref: "#/components/parameters/collectionId"
+      - $ref: "#/components/parameters/id"
     put:
       tags: [Gifts]
       summary: Modifier ma réservation
@@ -7569,7 +7665,7 @@ paths:
 
   /reservations/{id}/hand-over:
     parameters:
-      - $ref: "#/components/parameters/collectionId"
+      - $ref: "#/components/parameters/id"
     post:
       tags: [Gifts]
       summary: Je l'ai remis
@@ -7612,7 +7708,7 @@ paths:
         in: path
         required: true
         schema: { type: string, format: uuid }
-      - $ref: "#/components/parameters/collectionId"
+      - $ref: "#/components/parameters/id"
     post:
       tags: [Gifts]
       summary: Bien reçu
@@ -7654,7 +7750,7 @@ paths:
         in: path
         required: true
         schema: { type: string, format: uuid }
-      - $ref: "#/components/parameters/collectionId"
+      - $ref: "#/components/parameters/id"
     post:
       tags: [Gifts]
       summary: Pas reçu
@@ -7720,6 +7816,8 @@ paths:
         - $ref: "#/components/parameters/page"
         - $ref: "#/components/parameters/per_page"
       responses:
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "500":
@@ -8370,6 +8468,8 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/InternalError"
 
   /external/{connector}/works:
     parameters:
@@ -8399,7 +8499,9 @@ paths:
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/ConnectorUnavailable" }
+        "500": { $ref: "#/components/responses/InternalError" }
         "502": { $ref: "#/components/responses/ExternalUnavailable" }
   /external/{connector}/editions:
     parameters:
@@ -8453,7 +8555,9 @@ paths:
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/ConnectorUnavailable" }
+        "500": { $ref: "#/components/responses/InternalError" }
         "502": { $ref: "#/components/responses/ExternalUnavailable" }
   /external/{connector}/preview:
     parameters:
@@ -8485,6 +8589,7 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/ConnectorUnavailable" }
         "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "500": { $ref: "#/components/responses/InternalError" }
         "502": { $ref: "#/components/responses/ExternalUnavailable" }
   /external/{connector}/propose:
     parameters:
@@ -8511,17 +8616,19 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
-          $ref: "#/components/responses/Conflict"
-        "422":
-          $ref: "#/components/responses/ValidationError"
-        "500":
-          $ref: "#/components/responses/InternalError"
-        "502":
-          description: Source externe injoignable.
+          description: |
+            `connector_unavailable` : types du domaine absents du catalogue (`details.missing`) ; `proposal_quota` :
+            trop de propositions en attente, ou trop de créations en 24 heures.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "422":
+          $ref: "#/components/responses/ProposalInvalid"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "502":
+          $ref: "#/components/responses/ExternalUnavailable"
         "201":
           description: Proposition créée et soumise.
           content:
@@ -8699,7 +8806,7 @@ paths:
       operationId: getPublicCollection
       security: [{}, { bearerAuth: [] }]
       parameters:
-        - $ref: "#/components/parameters/collectionId"
+        - $ref: "#/components/parameters/id"
       responses:
         "400":
           $ref: "#/components/responses/BadRequest"
@@ -8724,7 +8831,7 @@ paths:
       operationId: listPublicCollectionItems
       security: [{}, { bearerAuth: [] }]
       parameters:
-        - $ref: "#/components/parameters/collectionId"
+        - $ref: "#/components/parameters/id"
         - $ref: "#/components/parameters/page"
         - $ref: "#/components/parameters/per_page"
       responses:
@@ -8747,7 +8854,7 @@ paths:
       operationId: getPublicCollectionStats
       security: [{}, { bearerAuth: [] }]
       parameters:
-        - $ref: "#/components/parameters/collectionId"
+        - $ref: "#/components/parameters/id"
       responses:
         "400":
           $ref: "#/components/responses/BadRequest"
@@ -8778,6 +8885,8 @@ paths:
       responses:
         "400":
           $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
         "500":
@@ -8802,6 +8911,8 @@ paths:
       responses:
         "400":
           $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
         "500":
@@ -8820,6 +8931,8 @@ paths:
       responses:
         "400":
           $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
         "500":
@@ -8838,7 +8951,7 @@ paths:
       description: Collection de l'utilisateur connecté (404 pour celle d'un autre).
       operationId: listShareLinks
       parameters:
-        - $ref: "#/components/parameters/collectionId"
+        - $ref: "#/components/parameters/id"
       responses:
         "400":
           $ref: "#/components/responses/BadRequest"
@@ -8861,7 +8974,7 @@ paths:
       summary: Créer un lien de partage
       operationId: createShareLink
       parameters:
-        - $ref: "#/components/parameters/collectionId"
+        - $ref: "#/components/parameters/id"
       responses:
         "400":
           $ref: "#/components/responses/BadRequest"
@@ -8884,7 +8997,7 @@ paths:
       summary: Révoquer un lien de partage
       operationId: revokeShareLink
       parameters:
-        - $ref: "#/components/parameters/collectionId"
+        - $ref: "#/components/parameters/id"
         - name: linkId
           in: path
           required: true
@@ -8912,7 +9025,7 @@ paths:
       description: Écritures de l'item et des relations dont il est la source ou la cible, avec leur auteur et leur origine.
       operationId: getItemHistory
       parameters:
-        - $ref: "#/components/parameters/collectionId"
+        - $ref: "#/components/parameters/id"
       responses:
         "400":
           $ref: "#/components/responses/BadRequest"
@@ -8936,7 +9049,7 @@ paths:
         sinon) ; l'écriture est historisée avec l'origine `revert`. 400 pour une version de suppression.
       operationId: revertItem
       parameters:
-        - $ref: "#/components/parameters/collectionId"
+        - $ref: "#/components/parameters/id"
       requestBody:
         required: true
         content:
@@ -9054,9 +9167,15 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthorized"
         "409":
-          $ref: "#/components/responses/Conflict"
+          $ref: "#/components/responses/ProposalQuota"
         "422":
-          $ref: "#/components/responses/ValidationError"
+          description: |
+            `proposal_meta_types` : la charge porte autre chose que des items et des relations ; `proposal_invalid`
+            (avec `submit`) : elle ne s'importe pas, `details` porte le rapport de la simulation.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "500":
           $ref: "#/components/responses/InternalError"
         "201":
@@ -9117,7 +9236,7 @@ paths:
       description: Auteur, ou modérateur (sauf brouillon). 404 sinon.
       operationId: getProposal
       parameters:
-        - $ref: "#/components/parameters/collectionId"
+        - $ref: "#/components/parameters/id"
       responses:
         "400":
           $ref: "#/components/responses/BadRequest"
@@ -9139,7 +9258,7 @@ paths:
       description: Auteur, en brouillon ou à corriger (409 `proposal_state` sinon).
       operationId: updateProposal
       parameters:
-        - $ref: "#/components/parameters/collectionId"
+        - $ref: "#/components/parameters/id"
       requestBody:
         required: true
         content:
@@ -9154,9 +9273,9 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
-          $ref: "#/components/responses/Conflict"
+          $ref: "#/components/responses/ProposalState"
         "422":
-          $ref: "#/components/responses/ValidationError"
+          $ref: "#/components/responses/ProposalMetaTypes"
         "500":
           $ref: "#/components/responses/InternalError"
         "200":
@@ -9173,7 +9292,7 @@ paths:
       description: Auteur, depuis brouillon ou à corriger ; l'instantané de départ est (re)pris à ce moment.
       operationId: submitProposal
       parameters:
-        - $ref: "#/components/parameters/collectionId"
+        - $ref: "#/components/parameters/id"
       responses:
         "400":
           $ref: "#/components/responses/BadRequest"
@@ -9182,9 +9301,15 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
-          $ref: "#/components/responses/Conflict"
+          description: |
+            `proposal_state` : ni brouillon ni à corriger ; `proposal_quota` : trop de propositions en attente de
+            relecture.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "422":
-          $ref: "#/components/responses/ValidationError"
+          $ref: "#/components/responses/ProposalInvalid"
         "500":
           $ref: "#/components/responses/InternalError"
         "200":
@@ -9201,7 +9326,7 @@ paths:
       description: Auteur, avant décision.
       operationId: withdrawProposal
       parameters:
-        - $ref: "#/components/parameters/collectionId"
+        - $ref: "#/components/parameters/id"
       responses:
         "400":
           $ref: "#/components/responses/BadRequest"
@@ -9210,7 +9335,7 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
-          $ref: "#/components/responses/Conflict"
+          $ref: "#/components/responses/ProposalState"
         "500":
           $ref: "#/components/responses/InternalError"
         "200":
@@ -9227,7 +9352,7 @@ paths:
       description: Modérateurs ; entités changées depuis la soumission (vide sinon).
       operationId: getProposalConflicts
       parameters:
-        - $ref: "#/components/parameters/collectionId"
+        - $ref: "#/components/parameters/id"
       responses:
         "400":
           $ref: "#/components/responses/BadRequest"
@@ -9259,7 +9384,7 @@ paths:
         `conflicts_resolved` n'est pas vrai.
       operationId: acceptProposal
       parameters:
-        - $ref: "#/components/parameters/collectionId"
+        - $ref: "#/components/parameters/id"
       requestBody:
         content:
           application/json:
@@ -9271,13 +9396,25 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
-          $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/OwnProposal"
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
-          $ref: "#/components/responses/Conflict"
+          description: |
+            `proposal_state` : la proposition n'est pas en attente ; `proposal_conflict` : des entités ont changé depuis
+            la soumission (`details.conflicts`), accepter quand même avec `conflicts_resolved`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "422":
-          $ref: "#/components/responses/ValidationError"
+          description: |
+            `proposal_meta_types` : la charge (ou sa correction) porte autre chose que des items et des relations ;
+            `proposal_invalid` : elle ne s'importe pas, `details` porte le rapport d'import. Rien n'est écrit.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "500":
           $ref: "#/components/responses/InternalError"
         "200":
@@ -9294,7 +9431,7 @@ paths:
       description: Modérateurs, en attente seulement ; commentaire obligatoire.
       operationId: rejectProposal
       parameters:
-        - $ref: "#/components/parameters/collectionId"
+        - $ref: "#/components/parameters/id"
       requestBody:
         required: true
         content:
@@ -9307,11 +9444,11 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
-          $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/OwnProposal"
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
-          $ref: "#/components/responses/Conflict"
+          $ref: "#/components/responses/ProposalState"
         "500":
           $ref: "#/components/responses/InternalError"
         "200":
@@ -9328,7 +9465,7 @@ paths:
       description: Modérateurs, en attente seulement ; la proposition revient à l'auteur (`changes_requested`).
       operationId: requestProposalChanges
       parameters:
-        - $ref: "#/components/parameters/collectionId"
+        - $ref: "#/components/parameters/id"
       requestBody:
         required: true
         content:
@@ -9341,11 +9478,11 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
-          $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/OwnProposal"
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
-          $ref: "#/components/responses/Conflict"
+          $ref: "#/components/responses/ProposalState"
         "500":
           $ref: "#/components/responses/InternalError"
         "200":
@@ -9361,7 +9498,7 @@ paths:
       summary: Discussion d'une proposition
       operationId: listProposalComments
       parameters:
-        - $ref: "#/components/parameters/collectionId"
+        - $ref: "#/components/parameters/id"
       responses:
         "400":
           $ref: "#/components/responses/BadRequest"
@@ -9385,7 +9522,7 @@ paths:
       description: Auteur ou modérateur, tant que la proposition n'est pas acceptée, refusée ni retirée.
       operationId: createProposalComment
       parameters:
-        - $ref: "#/components/parameters/collectionId"
+        - $ref: "#/components/parameters/id"
       requestBody:
         required: true
         content:
@@ -9403,7 +9540,7 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
-          $ref: "#/components/responses/Conflict"
+          $ref: "#/components/responses/ProposalState"
         "500":
           $ref: "#/components/responses/InternalError"
         "201":
@@ -9419,7 +9556,7 @@ paths:
 
   /items/{id}/recommendations:
     parameters:
-      - $ref: "#/components/parameters/collectionId"
+      - $ref: "#/components/parameters/id"
     post:
       tags: [Recommendations]
       summary: Recommander un item à un membre
@@ -9445,7 +9582,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "404":
-          description: Item inconnu, ou destinataire inconnu ou hors de l'annuaire.
+          description: "`not_found` : item inconnu, ou destinataire inconnu ou hors de l'annuaire."
           content:
             application/json:
               schema:
@@ -9533,7 +9670,7 @@ paths:
 
   /me/recommendations/{id}:
     parameters:
-      - $ref: "#/components/parameters/collectionId"
+      - $ref: "#/components/parameters/id"
     delete:
       tags: [Recommendations]
       summary: Écarter une recommandation reçue
@@ -9618,7 +9755,7 @@ paths:
 
   /me/blocks/{id}:
     parameters:
-      - $ref: "#/components/parameters/collectionId"
+      - $ref: "#/components/parameters/id"
     delete:
       tags: [Recommendations]
       summary: Débloquer un membre
@@ -9707,7 +9844,7 @@ paths:
 
   /me/friends/{id}:
     parameters:
-      - $ref: "#/components/parameters/collectionId"
+      - $ref: "#/components/parameters/id"
     delete:
       tags: [Friends]
       summary: Refuser, annuler ou rompre
@@ -9753,7 +9890,7 @@ paths:
 
   /me/friend-requests/{id}/accept:
     parameters:
-      - $ref: "#/components/parameters/collectionId"
+      - $ref: "#/components/parameters/id"
     post:
       tags: [Friends]
       summary: Accepter une demande reçue
@@ -9825,7 +9962,7 @@ paths:
 
   /me/friend-links/{id}:
     parameters:
-      - $ref: "#/components/parameters/collectionId"
+      - $ref: "#/components/parameters/id"
     delete:
       tags: [Friends]
       summary: Révoquer un lien d'ami
@@ -9898,7 +10035,7 @@ paths:
         "413":
           $ref: "#/components/responses/PayloadTooLarge"
         "422":
-          description: Mon propre lien.
+          description: "`validation_error` : mon propre lien."
           content:
             application/json:
               schema:

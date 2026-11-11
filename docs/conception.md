@@ -609,8 +609,10 @@ partout ; planchers de couverture validés.
       cible (migration 029), état des réservations gardé en SQL et verrous dans le même ordre, arrêt du serveur qui
       attend les requêtes en vol, rappels qui ne se bloquent plus entre eux, six index et un garde sur les clés
       étrangères, prêts d'un lot et articles en attente paginés, `errors.Is` vérifié par `errorlint`.
-- [ ] **Lot D — Contrat** (C-009 à C-012, C-015 à C-017) : codes d'erreur traduits et déclarés, réponses nommées,
-      variables transmises par compose, Node 26 partout.
+- [x] **Lot D — Contrat** (C-009 à C-012, C-015 à C-017 ; 2026-11-11) : codes d'erreur traduits et déclarés,
+      réponses nommées des propositions, garde G2 étendu (tout code répondu est nommé par la réponse de même statut,
+      500 partout, 401 où le routeur refuse un jeton), variables transmises par compose et garde de `.env.example`,
+      Node 26 partout avec son garde de version, images construites sur les pull requests.
 - [ ] **Lot E — Tests** (Q-005, Q-012, Q-024) : les 32 routes et les vues sans test ; planchers relevés aux cibles.
 - [ ] **Lot F — Généricité** (C-008, C-018 à C-022) : extension `x-sort` à la place de la clé `order` (migration 030),
       éditeur de schéma sans perte, libellés des paquets complets.

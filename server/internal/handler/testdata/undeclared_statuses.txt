@@ -3,12 +3,4 @@
 #
 # Une ligne par écart connu : « MÉTHODE route statut | constat ». La liste ne fait que diminuer : déclarer le
 # statut oblige à retirer la ligne (le garde échoue sinon), en ajouter une est une décision du mainteneur.
-# Les six écarts ci-dessous ont été trouvés à la pose du garde (lot 0, 2026-11-11), hors du rapport d'audit ;
-# ils se traitent avec C-009 et C-010 au lot D.
-
-POST /api/v1/collections/{id}/items 409            | trouvé à la pose du garde, lot D (C-009)
-PUT /api/v1/collection-types/{id} 409              | trouvé à la pose du garde, lot D (C-009)
-PUT /api/v1/collection-types/{id} 422              | trouvé à la pose du garde, lot D (C-009)
-GET /api/v1/external/{connector}/works 404         | trouvé à la pose du garde, lot D (C-009)
-PUT /api/v1/item-types/{id} 409                    | trouvé à la pose du garde, lot D (C-009)
-PUT /api/v1/item-types/{id} 422                    | trouvé à la pose du garde, lot D (C-009)
+# Vide depuis le lot D (2026-11-11) : les six écarts trouvés à la pose du garde sont corrigés.

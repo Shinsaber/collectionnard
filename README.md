@@ -28,7 +28,7 @@ Séries TV, DVD, livres, cartes à collectionner, vinyles… tout type de collec
 ### Prérequis
 
 - Docker & Docker Compose pour la stack complète ;
-- ou **Nix** (avec `direnv` conseillé) pour le développement : `flake.nix` fournit Go, Node 22, PostgreSQL 16,
+- ou **Nix** (avec `direnv` conseillé) pour le développement : `flake.nix` fournit Go, Node 26, PostgreSQL 16,
   golangci-lint et les commandes `pg-start` / `pg-stop` / `pg-reset`. Sans direnv : `nix develop`, ou préfixer
   chaque commande par `nix develop -c`. Les variables de dev (`DATABASE_URL`, `JWT_SECRET`, `UPLOAD_DIR`,
   `LOG_FORMAT=text`) sont exportées par le shell. Toutes les commandes de ce fichier sont données avec la variante
@@ -94,7 +94,7 @@ export JWT_SECRET="dev-secret-dev-secret-dev-secret-0000"   # 32 caractères min
 go run .
 ```
 
-**Sans Nix, frontend** (Node 22) :
+**Sans Nix, frontend** (Node 26, la version de l'image de build : un test de garde refuse une autre version majeure) :
 
 ```bash
 cd web
@@ -257,7 +257,7 @@ emplacement).
 | [docs/phases/mobile.md](docs/phases/mobile.md)                                               | Phase 5 : photo de couverture, redressement et recadrage, scanner de codes-barres, page « Scanner », retours v0.4.0     |
 | [docs/phases/interactions.md](docs/phases/interactions.md)                                   | Phase 6 (livrée en test) : avis à critères, modération et réactions, commentaires, articles, recommandations et blocage |
 | [docs/phases/exemplaires.md](docs/phases/exemplaires.md)                                     | Phase 7 (en cours, P7-1 livré) : exemplaires multiples (lots avec quantité), amis, prêts, cadeaux réservés              |
-| [docs/phases/correctifs-audit-2026-11.md](docs/phases/correctifs-audit-2026-11.md)           | Correctifs de l'audit du 2026-11-11 (lots 0 et A à C livrés) : décisions prises, lots 0 et A à G, test de chaque constat |
+| [docs/phases/correctifs-audit-2026-11.md](docs/phases/correctifs-audit-2026-11.md)           | Correctifs de l'audit du 2026-11-11 (lots 0 et A à D livrés) : décisions prises, lots 0 et A à G, test de chaque constat |
 | [docs/tests.md](docs/tests.md)                                                               | Politique de tests : niveaux, planchers de couverture, tests de non-régression, tests de garde                          |
 | [docs/idées.md](docs/idées.md)                                                               | Pistes notées mais non retenues : prêts, cadeaux, comparaison de collections, suivi, suppression du compte…             |
 | [docs/audits/suivi.md](docs/audits/suivi.md)                                                 | Audits récurrents (`/audit`, lecture seule) : suivi des constats à identifiant stable et rapports datés `AAAA-MM-DD.md` |

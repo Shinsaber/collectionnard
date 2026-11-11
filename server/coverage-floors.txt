@@ -9,7 +9,7 @@
 # Valeurs de départ : mesures du 2026-11-11, validées par le mainteneur le même jour.
 
 total                          78   # cible de la branche correctifs-audit-2026-11 : 82
-internal/handler               73   # cible : 80
+internal/handler               75   # cible : 80 ; relevé de 73 au lot D (mesure 75,3)
 internal/store                 76   # cible : 80
 internal/external/connectors   82
 internal/dbmigrate             70

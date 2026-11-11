@@ -287,8 +287,7 @@ func (h *Handler) ListMyGifts(w http.ResponseWriter, r *http.Request) {
 }
 
 // remindGifts tells each giver that a lot they reserved left the list, or
-// that a reservation expires soon.
-// remindGifts runs the two reminders of the gifts; one that cannot list its
+// that a reservation expires soon. A reminder that cannot list its
 // reservations does not hold the other back (audit Q-018).
 func (h *Handler) remindGifts(ctx context.Context) (int, error) {
 	n, errLeft := h.remindLeftGifts(ctx)

@@ -1290,6 +1290,7 @@ export interface DomainInfo {
   item_types: number;
   relation_types: number;
   collection_types: number;
+  review_types: number;
 }
 
 export type DomainOutcome =

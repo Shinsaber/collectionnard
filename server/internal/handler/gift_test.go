@@ -612,3 +612,32 @@ func TestGiftReminders_AFailureDoesNotHoldTheOthers(t *testing.T) {
 		t.Errorf("each pass must be bounded, got limits %v", limits)
 	}
 }
+
+// The gifts a member offers: their own list, filtered by status; an unknown
+// status is refused, and the spec declares that 400 (guard G2).
+// Audit C-009
+func TestListMyGifts(t *testing.T) {
+	var status string
+	mock := &testutil.MockStore{
+		ListGiftsFn: func(_ context.Context, giver uuid.UUID, s string, _ model.Pagination) ([]model.GiftReservation, int, error) {
+			if giver != testutil.UserID {
+				t.Errorf("giver %s", giver)
+			}
+			status = s
+			return []model.GiftReservation{{ID: uuid.New(), GiverID: giver, Status: model.GiftReserved, Note: "pour Noël",
+				Giver: &model.ReviewAuthor{Username: "user"}, Owner: &model.ReviewAuthor{Username: "camille"}}}, 1, nil
+		},
+	}
+	resp, body := call(t, mock, "GET", "/api/v1/me/gifts?status=open", testutil.UserToken(), nil)
+	if resp.StatusCode != http.StatusOK || status != "open" || !strings.Contains(body, `"mine":true`) ||
+		!strings.Contains(body, "pour Noël") || !strings.Contains(body, "camille") || strings.Contains(body, `"giver"`) {
+		t.Errorf("%d %s", resp.StatusCode, body)
+	}
+	resp, body = call(t, mock, "GET", "/api/v1/me/gifts?status=given", testutil.UserToken(), nil)
+	if resp.StatusCode != http.StatusBadRequest || !strings.Contains(body, `"bad_request"`) {
+		t.Errorf("unknown status: %d %s", resp.StatusCode, body)
+	}
+	if resp, _ := call(t, mock, "GET", "/api/v1/me/gifts", "", nil); resp.StatusCode != http.StatusUnauthorized {
+		t.Errorf("anonymous: %d", resp.StatusCode)
+	}
+}

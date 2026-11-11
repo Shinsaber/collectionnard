@@ -5,7 +5,8 @@ package handler_test
 // G1: every route of Router() is exercised by the tests of this package, with
 // at least one success and one refusal. G2: every error code is translated by
 // the front in fr and en and listed by the Error schema of the spec, and every
-// error status answered in a test is declared by its operation.
+// error answered in a test is declared by its operation: its status, and its
+// code, named by the response of that status.
 //
 // Known deviations are listed in testdata/*.txt; those lists may only shrink.
 
@@ -16,6 +17,7 @@ import (
 	"go/parser"
 	"go/token"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -26,6 +28,7 @@ import (
 	"testing"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
 	"github.com/shinsaber/colec/internal/guard"
 	"github.com/shinsaber/colec/internal/testutil"
 	"gopkg.in/yaml.v3"
@@ -36,6 +39,7 @@ const (
 	localesDir   = "../../../web/src/i18n/locales"
 	untestedFile = "testdata/untested_routes.txt"
 	statusesFile = "testdata/undeclared_statuses.txt"
+	unnamedFile  = "testdata/unnamed_codes.txt"
 	codesFile    = "testdata/error_code_exceptions.txt"
 )
 
@@ -72,23 +76,27 @@ func routeGuards() []string {
 	if err != nil {
 		return []string{err.Error()}
 	}
-	declared, err := specStatuses()
+	declared, err := specResponses()
 	if err != nil {
 		return []string{err.Error()}
 	}
 	hits := testutil.RouteHits()
 
-	var untested, undeclared []string
+	var untested, undeclared, unnamed []string
 	for _, route := range routes {
 		var success, refusal bool
-		for _, status := range hits[route] {
-			if status < http.StatusBadRequest {
+		for _, answer := range hits[route] {
+			if answer.Status < http.StatusBadRequest {
 				success = true
 				continue
 			}
 			refusal = true
-			if !declared[specKey(route)][strconv.Itoa(status)] {
-				undeclared = append(undeclared, fmt.Sprintf("%s %d", route, status))
+			response, ok := declared[specKey(route)][strconv.Itoa(answer.Status)]
+			switch {
+			case !ok:
+				undeclared = append(undeclared, fmt.Sprintf("%s %d", route, answer.Status))
+			case answer.Code != "" && !response.named[answer.Code]:
+				unnamed = append(unnamed, fmt.Sprintf("%s %d %s", route, answer.Status, answer.Code))
 			}
 		}
 		switch {
@@ -102,7 +110,7 @@ func routeGuards() []string {
 	}
 
 	var problems []string
-	for file, found := range map[string][]string{untestedFile: untested, statusesFile: undeclared} {
+	for file, found := range map[string][]string{untestedFile: untested, statusesFile: undeclared, unnamedFile: unnamed} {
 		list, err := guard.Load(file)
 		if err != nil {
 			return []string{err.Error()}
@@ -141,8 +149,67 @@ type apiSpec struct {
 	} `yaml:"servers"`
 	Paths      map[string]map[string]yaml.Node `yaml:"paths"`
 	Components struct {
-		Schemas map[string]yaml.Node `yaml:"schemas"`
+		Schemas   map[string]yaml.Node    `yaml:"schemas"`
+		Responses map[string]specResponse `yaml:"responses"`
 	} `yaml:"components"`
+}
+
+// specResponse is a response of an operation, or the component it refers to.
+type specResponse struct {
+	Ref         string `yaml:"$ref"`
+	Description string `yaml:"description"`
+	Content     map[string]struct {
+		Schema struct {
+			Ref string `yaml:"$ref"`
+		} `yaml:"schema"`
+		Example struct {
+			Error string `yaml:"error"`
+		} `yaml:"example"`
+	} `yaml:"content"`
+}
+
+// declaredResponse is what the spec says of one status of an operation.
+type declaredResponse struct {
+	named   map[string]bool // what it quotes or gives as an example: the error codes it names
+	isError bool            // its body is the Error schema
+}
+
+var quotedCode = regexp.MustCompile("`([a-z_]+)`")
+
+// read adds to d what a response declares: the error codes it names (the one
+// of its example, those its description quotes) and whether it is an Error.
+func (r specResponse) read(d *declaredResponse) {
+	for _, m := range quotedCode.FindAllStringSubmatch(r.Description, -1) {
+		d.named[m[1]] = true
+	}
+	for _, content := range r.Content {
+		if content.Example.Error != "" {
+			d.named[content.Example.Error] = true
+		}
+		if content.Schema.Ref == "#/components/schemas/Error" {
+			d.isError = true
+		}
+	}
+}
+
+// errorEnum lists the codes of the Error schema.
+func errorEnum(spec *apiSpec) (map[string]bool, error) {
+	var schema struct {
+		Properties struct {
+			Error struct {
+				Enum []string `yaml:"enum"`
+			} `yaml:"error"`
+		} `yaml:"properties"`
+	}
+	node := spec.Components.Schemas["Error"]
+	if err := node.Decode(&schema); err != nil {
+		return nil, fmt.Errorf("%s : schéma Error : %w", specFile, err)
+	}
+	listed := map[string]bool{}
+	for _, code := range schema.Properties.Error.Enum {
+		listed[code] = true
+	}
+	return listed, nil
 }
 
 func readSpec() (*apiSpec, error) {
@@ -160,13 +227,15 @@ func readSpec() (*apiSpec, error) {
 	return &spec, nil
 }
 
-// specStatuses returns the statuses each operation of the spec declares.
-func specStatuses() (map[string]map[string]bool, error) {
+// specResponses returns, for each operation of the spec, the statuses it
+// declares and what each of them says.
+func specResponses() (map[string]map[string]declaredResponse, error) {
 	spec, err := readSpec()
 	if err != nil {
 		return nil, err
 	}
-	out := map[string]map[string]bool{}
+	const refPrefix = "#/components/responses/"
+	out := map[string]map[string]declaredResponse{}
 	for p, ops := range spec.Paths {
 		for method, node := range ops {
 			switch method {
@@ -175,19 +244,107 @@ func specStatuses() (map[string]map[string]bool, error) {
 				continue
 			}
 			var op struct {
-				Responses map[string]yaml.Node `yaml:"responses"`
+				Responses map[string]specResponse `yaml:"responses"`
 			}
 			if err := node.Decode(&op); err != nil {
 				return nil, fmt.Errorf("%s : %s %s : %w", specFile, method, p, err)
 			}
-			statuses := map[string]bool{}
-			for status := range op.Responses {
-				statuses[status] = true
+			statuses := map[string]declaredResponse{}
+			for status, response := range op.Responses {
+				d := declaredResponse{named: map[string]bool{}}
+				response.read(&d)
+				if response.Ref != "" {
+					component, ok := spec.Components.Responses[strings.TrimPrefix(response.Ref, refPrefix)]
+					if !ok {
+						return nil, fmt.Errorf("%s : %s %s %s : réponse %s introuvable", specFile, method, p, status, response.Ref)
+					}
+					component.read(&d)
+				}
+				statuses[status] = d
 			}
 			out[normalize(method, spec.Servers[0].URL+p)] = statuses
 		}
 	}
 	return out, nil
+}
+
+// Two errors need no test of their own to be answered: any operation can fail
+// on the server side, and every route behind a token refuses an invalid one.
+// The spec declares 500 on every operation, and 401 wherever the router
+// answers it (audit C-010: /share* without 401, /external/* without 500).
+func TestSpecDeclaresCommonErrors(t *testing.T) {
+	declared, err := specResponses()
+	if err != nil {
+		t.Fatal(err)
+	}
+	routes, err := routerRoutes()
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Served without the recorder: these requests are no test of their route (G1).
+	router := testutil.NewTestHandler(&testutil.MockStore{}).Router()
+	refused := 0
+	for _, route := range routes {
+		responses, ok := declared[specKey(route)]
+		if !ok {
+			continue // TestRoutesMatchOpenAPI reports it
+		}
+		if _, ok := responses["500"]; !ok {
+			t.Errorf("%s : 500 non déclaré dans la spec", route)
+		}
+		method, pattern, _ := strings.Cut(route, " ")
+		req := httptest.NewRequest(method, pathParam.ReplaceAllString(pattern, uuid.NewString()), nil)
+		req.Header.Set("Authorization", "Bearer invalid")
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+		if rec.Code != http.StatusUnauthorized {
+			continue
+		}
+		refused++
+		if _, ok := responses["401"]; !ok {
+			t.Errorf("%s : refuse un jeton invalide (401), statut non déclaré dans la spec", route)
+		}
+	}
+	if refused < 100 {
+		t.Fatalf("only %d routes refused an invalid token: the guard no longer reaches the router", refused)
+	}
+}
+
+// An error response says which codes it carries, whether a test provokes it or
+// not: every response whose body is the Error schema names at least one code
+// of the enum (audits C-009 and C-010).
+func TestSpecErrorResponsesNameACode(t *testing.T) {
+	spec, err := readSpec()
+	if err != nil {
+		t.Fatal(err)
+	}
+	listed, err := errorEnum(spec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	declared, err := specResponses()
+	if err != nil {
+		t.Fatal(err)
+	}
+	checked := 0
+	for op, responses := range declared {
+		for status, response := range responses {
+			if status < "400" || !response.isError {
+				continue
+			}
+			checked++
+			names := false
+			for code := range response.named {
+				names = names || listed[code]
+			}
+			if !names {
+				t.Errorf("%s %s : la réponse ne nomme aucun code d'erreur (entre accents graves dans sa description, ou par son exemple)", op, status)
+			}
+		}
+	}
+	if checked < 500 {
+		t.Fatalf("only %d error responses read: the guard no longer reads the spec", checked)
+	}
 }
 
 // TestErrorCodes checks every code emitted by the handlers and the middleware
@@ -201,20 +358,9 @@ func TestErrorCodes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var schema struct {
-		Properties struct {
-			Error struct {
-				Enum []string `yaml:"enum"`
-			} `yaml:"error"`
-		} `yaml:"properties"`
-	}
-	node := spec.Components.Schemas["Error"]
-	if err := node.Decode(&schema); err != nil {
-		t.Fatalf("schema Error: %v", err)
-	}
-	listed := map[string]bool{}
-	for _, code := range schema.Properties.Error.Enum {
-		listed[code] = true
+	listed, err := errorEnum(spec)
+	if err != nil {
+		t.Fatal(err)
 	}
 	fr, en := translatedCodes(t, "fr"), translatedCodes(t, "en")
 
