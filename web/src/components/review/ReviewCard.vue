@@ -96,15 +96,7 @@
             <i class="pi pi-eye mr-2" aria-hidden="true"></i>
             {{ t("reviews.showSpoiler") }}
           </ElButton>
-          <!-- Source Markdown rendu puis assaini par lib/markdown.ts. -->
-          <!-- eslint-disable vue/no-v-html -->
-          <div
-            v-else
-            class="review-body"
-            data-test="review-body"
-            v-html="html"
-          />
-          <!-- eslint-enable vue/no-v-html -->
+          <MarkdownBody v-else :source="review.body" data-test="review-body" />
         </div>
         <div
           v-if="reportable || comments || (showReactions && hasReactions)"
@@ -171,7 +163,6 @@ import { useI18n } from "vue-i18n";
 import { useLang } from "@/composables/useLang";
 import { LANG_FLAGS, LANG_NAMES, isLang, DEFAULT_LANG } from "@/i18n/langs";
 import { fieldLabel, itemLabel, type Schema } from "@/lib/schema";
-import { renderMarkdown } from "@/lib/markdown";
 import { criteriaKeys } from "@/lib/reviews";
 import UserAvatar from "@/components/account/UserAvatar.vue";
 import ReviewStars from "./ReviewStars.vue";
@@ -179,6 +170,7 @@ import ReviewReactions from "./ReviewReactions.vue";
 import ReportDialog from "./ReportDialog.vue";
 import CommentThread from "./CommentThread.vue";
 import BlockButton from "./BlockButton.vue";
+import MarkdownBody from "./MarkdownBody.vue";
 import type { Review } from "@/api/types";
 
 const props = defineProps<{
@@ -215,7 +207,6 @@ const revealed = ref(false);
 const reviewLang = computed(() =>
   isLang(props.review.lang) ? props.review.lang : DEFAULT_LANG,
 );
-const html = computed(() => renderMarkdown(props.review.body));
 const date = computed(() =>
   new Date(props.review.updated_at).toLocaleDateString(lang.value),
 );

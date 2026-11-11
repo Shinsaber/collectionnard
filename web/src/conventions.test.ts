@@ -196,12 +196,19 @@ describe("G6 — taille des fichiers .vue", () => {
 });
 
 describe("G7 — points uniques", () => {
-  it("v-html reste dans les fichiers listés", () => {
+  // Un seul `v-html` : le rendu du Markdown des membres, assaini par lib/markdown.ts (audit S-014).
+  it("v-html reste dans review/MarkdownBody.vue", () => {
+    const allowed = "src/components/review/MarkdownBody.vue";
+    const uses = (code: string) => matchLines(code, /\bv-html\b/g);
+    expect(
+      uses(stripComments(vueSources[allowed] ?? "")),
+      "G7, v-html — review/MarkdownBody.vue en porte un, et un seul",
+    ).toHaveLength(1);
     expectSinglePoint(
-      "G7, v-html",
+      "G7, v-html (rendre le texte d'un membre par review/MarkdownBody.vue)",
       "v-html",
       offenders((path, code) =>
-        path.endsWith(".vue") ? matchLines(code, /\bv-html\b/g) : [],
+        path.endsWith(".vue") && path !== allowed ? uses(code) : [],
       ),
     );
   });

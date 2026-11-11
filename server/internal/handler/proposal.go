@@ -70,15 +70,50 @@ func checkInput(w http.ResponseWriter, kind string, in *model.ProposalInput) boo
 	return false
 }
 
+// What a catalog proposal may carry of each field of model.CatalogExport.
+const (
+	payloadRefused = iota // a meta-type: an admin write, never a proposal
+	payloadKept
+	payloadDropped // read from an export file, meaningless in a proposal
+)
+
+// payloadRules classifies every field of model.CatalogExport by its JSON name:
+// a proposal changes items and relations only. A field missing here is refused
+// like a meta-type, so that a field added to the export never slips into a
+// proposal (review_types did, audit S-009); TestPayloadRulesCoverCatalogExport
+// asks for its classification.
+var payloadRules = map[string]int{
+	"format":           payloadKept,
+	"version":          payloadKept,
+	"items":            payloadKept,
+	"relations":        payloadKept,
+	"exported_at":      payloadDropped,
+	"item_types":       payloadRefused,
+	"collection_types": payloadRefused,
+	"relation_types":   payloadRefused,
+	"review_types":     payloadRefused,
+}
+
 // checkPayload: items and relations only (no meta-type), import format.
 func checkPayload(w http.ResponseWriter, p *model.CatalogExport) bool {
 	if p.Format == "" {
 		p.Format, p.Version = model.CatalogFormat, model.ExportVersion
 	}
-	if len(p.ItemTypes) > 0 || len(p.RelationTypes) > 0 || len(p.CollectionTypes) > 0 {
-		respondError(w, http.StatusUnprocessableEntity, "proposal_meta_types",
-			"a proposal changes items and relations only")
-		return false
+	v := reflect.ValueOf(p).Elem()
+	for i := range v.NumField() {
+		name, _, _ := strings.Cut(v.Type().Field(i).Tag.Get("json"), ",")
+		field := v.Field(i)
+		// An empty list is no meta-type: the export of the front carries them.
+		empty := field.IsZero() || (field.Kind() == reflect.Slice && field.Len() == 0)
+		switch rule, known := payloadRules[name]; {
+		case known && rule == payloadKept:
+		case known && rule == payloadDropped:
+			field.SetZero()
+		case !empty:
+			respondError(w, http.StatusUnprocessableEntity, "proposal_meta_types",
+				"a proposal changes items and relations only")
+			return false
+		}
 	}
 	return true
 }
@@ -445,13 +480,15 @@ func (h *Handler) AcceptProposal(w http.ResponseWriter, r *http.Request) {
 	}
 	payload := p.Payload
 	if in.Payload != nil {
-		if !checkPayload(w, in.Payload) {
-			return
-		}
 		payload = in.Payload
 	}
 	if payload == nil {
 		respondError(w, http.StatusBadRequest, "bad_request", "the proposal changes nothing")
+		return
+	}
+	// Checked at acceptance too, whatever its origin: the correction of the moderator, or a payload stored
+	// before a field was refused (audit S-009).
+	if !checkPayload(w, payload) {
 		return
 	}
 	conflicts, err := h.conflicts(r, p, payload)

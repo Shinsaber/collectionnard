@@ -2,6 +2,7 @@ import { defineStore } from "pinia";
 import { ref, shallowRef } from "vue";
 import axios from "axios";
 import { offlineApi } from "@/api/client";
+import { accessTokenSubject } from "@/api/tokens";
 import { clearOfflineData, idbGet, idbSet } from "@/lib/offlineDb";
 import { syncCovers } from "@/lib/offlineCovers";
 import type { OfflineSnapshot } from "@/api/types";
@@ -24,10 +25,22 @@ export const useOfflineStore = defineStore("offline", () => {
   /** Étapes ajoutées après chaque synchro réussie (couvertures, lot E5d). */
   const afterSync: ((snap: OfflineSnapshot) => Promise<void>)[] = [];
 
+  /**
+   * Relit la copie gardée sur l'appareil, si elle est celle du compte de la session (audit S-012). Celle d'un
+   * autre compte — session précédente fermée sans que l'appareil ait pu l'effacer — est ignorée et effacée ;
+   * sans compte reconnu (jeton illisible), elle est ignorée jusqu'à la prochaine synchronisation.
+   */
   async function load() {
-    snapshot.value =
+    const stored =
       (await idbGet<OfflineSnapshot>("snapshot").catch(() => undefined)) ??
       null;
+    const account = accessTokenSubject();
+    if (stored && stored.user?.id !== account) {
+      snapshot.value = null;
+      if (account) await clearOfflineData();
+      return;
+    }
+    snapshot.value = stored;
   }
 
   async function sync(force = false) {

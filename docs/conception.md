@@ -282,10 +282,22 @@ User "shinsaber" :
 
 - **Jetons côté client** (S-005) : l'access token (15 min) et le refresh token (30 jours, à usage unique) sont gardés en
   `localStorage` (`web/src/api/tokens.ts`), lisibles par tout script de l'origine. Compromis assumé : la CSP de nginx
-  n'autorise que les scripts de l'application (`script-src 'self' 'wasm-unsafe-eval'`, aucun `unsafe-inline`), les
-  gabarits n'emploient pas `v-html` et les liens externes sont filtrés (`http(s)` seulement, `rel="noopener noreferrer"`).
-  Durcissement possible si le besoin apparaît : refresh token en cookie `HttpOnly; SameSite=Strict` posé par `/auth/login`
+  n'autorise que les scripts de l'application (`script-src 'self' 'wasm-unsafe-eval'`, aucun `unsafe-inline`) et
+  les liens externes sont filtrés (`http(s)` seulement, `rel="noopener noreferrer"`). Depuis la phase 6, un gabarit
+  emploie `v-html`, et un seul : `components/review/MarkdownBody.vue`, pour le texte des avis et des commentaires
+  (S-014). Il n'injecte que la sortie de `lib/markdown.ts` : markdown-it sans HTML brut, puis DOMPurify en liste
+  blanche de balises (`a`, `blockquote`, `br`, `code`, `em`, `li`, `ol`, `p`, `pre`, `s`, `strong`, `ul`) et
+  d'attributs (`href` en `http(s)` ou `mailto`). Le risque accepté repose donc sur ces deux bibliothèques et sur la
+  CSP ; un test de garde interdit tout autre `v-html` et des entrées hostiles sont rejouées à chaque exécution des
+  tests. La copie hors ligne suit la session : fermée par le serveur, elle quitte l'appareil (S-012).
+  À réévaluer avant l'ouverture publique : refresh token en cookie `HttpOnly; SameSite=Strict` posé par `/auth/login`
   et relu par `/auth/refresh` (touche `client.ts`, `stores/auth.ts`, `handler/auth.go`, OpenAPI).
+- **Jetons dans les liens** (S-003, S-010) : les liens de partage, d'invitation, de réinitialisation et d'ami portent
+  leur jeton dans la chaîne de requête de la page (`?token=…`), jamais dans un chemin, et les appels d'API le passent
+  en paramètre ou dans le corps. Le journal d'accès de nginx n'écrit ni la chaîne de requête ni le `Referer`, et
+  `Referrer-Policy: no-referrer` empêche les pages d'envoyer leur URL avec chaque appel. Limite connue : quand un
+  appel porteur d'un jeton en paramètre tombe en erreur côté serveur (redémarrage, délai dépassé), nginx écrit la
+  requête complète dans son journal d'erreurs, dont le format ne se règle pas.
 - **Images servies sans authentification** (S-006) : `/api/v1/uploads/<sha256>.<ext>` est public, car une balise `<img>`
   n'envoie pas d'en-tête `Authorization`, et nginx le met en cache un an (`immutable`). La protection tient au nom
   (empreinte du contenu, non devinable). Conséquence acceptée : une URL connue (page publique un temps, lien de partage
@@ -589,8 +601,10 @@ partout ; planchers de couverture validés.
       son auteur (422 `author_not_named`, migration 028), un blocage n'agit que sur ce qui nomme le bloqué au
       bloqueur ; il coupe aussi les prêts (rappels, 120 prêts à un membre par heure), les cadeaux (modification et
       remise refusées) et les demandes d'ami (blocage depuis la demande reçue).
-- [ ] **Lot B — Durcissement rapide** (S-009, S-010, S-012, S-013, S-014) : charge d'une proposition en liste blanche,
-      plus de jeton dans les journaux, copie hors ligne purgée avec la session, import respectant les prêts.
+- [x] **Lot B — Durcissement rapide** (S-009, S-010, S-012, S-013, S-014 ; 2026-11-11) : charge d'une proposition
+      en liste blanche, jeton d'un lien d'ami hors du chemin et `Referer` hors du journal d'accès
+      (`Referrer-Policy: no-referrer`), copie hors ligne purgée avec la session, import et réception d'un cadeau
+      respectant les prêts, un seul `v-html` (`MarkdownBody`).
 - [ ] **Lot C — Modération et fiabilité** (Q-013, Q-016 à Q-020, Q-023) : signalements clos à la suppression de leur
       cible (migration 029), états gardés en SQL, arrêt propre du serveur, rappels, index, pagination.
 - [ ] **Lot D — Contrat** (C-009 à C-012, C-015 à C-017) : codes d'erreur traduits et déclarés, réponses nommées,

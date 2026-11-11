@@ -86,7 +86,11 @@ d'environnement (`config/config.go`) : `DATABASE_URL` et `JWT_SECRET` (≥ 32 ca
   (`WHERE status = ANY`, `ErrConflict` → 409 `proposal_state`) ; modération réservée à `model.CanEditCatalog`, jamais sur
   ses propres propositions (403 `own_proposal`). Acceptation par `AcceptCatalogProposal` : import et état dans une
   transaction (`importCatalog(…, before)`), acteur = **auteur** de la proposition, origine `proposal`. Les images d'une
-  proposition non décidée sont gardées par la purge (`ReferencedUploads`).
+  proposition non décidée sont gardées par la purge (`ReferencedUploads`). Une proposition ne porte que des items et des
+  relations : `checkPayload` suit `payloadRules`, qui classe chaque champ de `model.CatalogExport` (gardé, écarté,
+  refusé : 422 `proposal_meta_types`) ; un champ non classé est refusé, et `TestPayloadRulesCoverCatalogExport` exige
+  le classement de tout champ ajouté à l'export (audit S-009). Contrôle à la création, à la modification et à
+  l'acceptation, charge enregistrée comprise.
 - Notifications (`handler/notification.go`, `store/notification.go`, P4-3c) : `notifyProposal` / `notifyComment`
   après une décision ou un message ; l'émetteur n'est jamais notifié, un échec est journalisé sans faire échouer la
   requête.
@@ -105,7 +109,8 @@ d'environnement (`config/config.go`) : `DATABASE_URL` et `JWT_SECRET` (≥ 32 ca
   recommandations, demandes d'ami et liens d'ami 20 par jour ; admins exemptés ; 429 `rate_limited`).
 - Articles (`handler/article.go`, `store/article.go`, I-3) : `pending` pour un membre (et après modification),
   `published` directement pour un admin ou un modérateur ; validation par `ReviewArticle` (jamais son propre article) ;
-  lien `http(s)` vérifié, jamais récupéré. Le fil d'un article n'existe qu'une fois publié (`articleShownTo`).
+  lien `http(s)` vérifié, jamais récupéré ; motif d'un refus : 500 caractères au plus. Le fil d'un article n'existe
+  qu'une fois publié (`articleShownTo`).
 - Commentaires (`handler/comment.go`, `store/comment.go`, I-2) : le fil d'un avis suit sa visibilité (`threadVisibleTo` : pas de
   fil pour une note seule) ; `shapeComments` retire le nom de l'auteur d'un avis anonyme qui répond. Modération commune aux
   avis et commentaires (`Store.Moderate`, `moderationTables`).
@@ -135,7 +140,9 @@ d'environnement (`config/config.go`) : `DATABASE_URL` et `JWT_SECRET` (≥ 32 ca
   exemplaires.
 - Amis (`handler/friend.go`, `store/friend.go`, P7-2, migrations 022–023) : une ligne par paire (`friendships_pair`), demande par
   nom réservée aux profils visibles du demandeur (sinon 404, comme un nom inconnu : rien à deviner), liens d'ami à usage
-  unique pour les autres (`friend_links`, hash seul, `UseFriendLink` en transaction), demande croisée = acceptation, `BlockUser` rompt l'amitié ; la demande
+  unique pour les autres (`friend_links`, hash seul, `UseFriendLink` en transaction ; jeton en paramètre de
+  `GET /friend-links` ou dans le corps de `POST /friend-links/accept`, **jamais dans un chemin**, que les journaux
+  gardent : garde `TestNoSecretInPathNorLogs`, audit S-010), demande croisée = acceptation, `BlockUser` rompt l'amitié ; la demande
   d'un bloqué reste muette (cachée par `notBlockedBy`, jamais notifiée) ; une demande reçue se bloque depuis elle-même
   (`content_kind: friend_request`, `GetFriendRequest`), le demandeur s'y étant nommé même avec un profil privé. Niveau `friends` : toute décision de visibilité
   prend un `privacy.Viewer` chargé par `h.viewer(r)` (`viewerOrStranger` pour les lectures qui ne font que nommer) ;
@@ -145,7 +152,8 @@ d'environnement (`config/config.go`) : `DATABASE_URL` et `JWT_SECRET` (≥ 32 ca
   compris). Emprunteur ami (`viewer.FriendOf`, sinon 422 `borrower_not_friend`) ou simple nom ; `borrower_name` toujours
   figé. Tout ce qui touche la quantité prêtée verrouille le lot (`FOR UPDATE`) et compare `lentCopies` (création,
   modification, quantité du lot, scission ; `ErrInvalidQuantity` → 422 `loan_exceeds_lot` ou `invalid_quantity`) ; la
-  fusion déplace les prêts. Les prêts en cours ne sont joints qu'à la liste du propriétaire (`withActiveLoans`), jamais
+  fusion déplace les prêts ; l'import d'une collection suit la même règle (ligne refusée sous les exemplaires prêtés,
+  lot prêté absent du fichier refusé au lieu d'être supprimé avec ses prêts, audit S-013). Les prêts en cours ne sont joints qu'à la liste du propriétaire (`withActiveLoans`), jamais
   aux lectures publiques ; `forOwner` / `forBorrower` retirent le prêteur ou la note. Les prêts à un membre sont limités (120 par heure, chacun le notifie). `RunReminders` (toutes les heures,
   `main.go`) notifie `loan_overdue` une fois par échéance (`reminded_at`).
 - Cadeaux réservés (`handler/gift.go`, `store/gift.go`, P7-4, migrations 025–027) : une réservation **non remise n'est
@@ -155,7 +163,8 @@ d'environnement (`config/config.go`) : `DATABASE_URL` et `JWT_SECRET` (≥ 32 ca
   lot dans une autre collection qui accepte l'item, attributs validés ; `received`, `lot_id` NULL) ou refus
   (`DeclineGift` : supprimée) ; un lot supprimé vaut réception de ses remises (déclencheur `gift_lot_deleted`). Le
   destinataire lit ses remises et cadeaux reçus par `ListReceivedGifts` (`/me/received-gifts`, P7-4c) ; un cadeau reçu ne
-  se supprime plus (409 `gift_state`). Un ami lisant une liste `x-reservable` (`readable.canReserve`, jamais par lien de
+  se supprime plus (409 `gift_state`). La confirmation ne fait pas descendre le lot sous ses exemplaires prêtés
+  (`ErrInvalidQuantity` → 422 `loan_exceeds_lot`). Un ami lisant une liste `x-reservable` (`readable.canReserve`, jamais par lien de
   partage) reçoit les réservations des lots (`withReservations`, `shapeReservation` : note de l'offrant à lui seul).
   Création verrouille le lot et compare `reservedCopies` (422 `reservation_exceeds_lot`) ; un lot supprimé laisse la
   réservation (`lot_id` NULL), `remindGifts` (dans `RunReminders`) prévient l'offrant une fois (`notified_at`). Durée

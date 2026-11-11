@@ -134,3 +134,27 @@ func TestArticles_PrivateProfile(t *testing.T) {
 		t.Errorf("auteur au profil privé nommé : %s", raw)
 	}
 }
+
+// Le motif d'un refus est montré à l'auteur de l'article : il est borné, comme les autres textes.
+// Audit S-013
+func TestRejectArticle_ReasonLength(t *testing.T) {
+	called := false
+	mock := &testutil.MockStore{
+		GetArticleFn: func(_ context.Context, id uuid.UUID) (*model.Article, error) {
+			return &model.Article{ID: id, AuthorID: authorID, Status: model.ArticlePending}, nil
+		},
+		ReviewArticleFn: func(_ context.Context, id, _ uuid.UUID, _ bool, reason string) (*model.Article, error) {
+			called = true
+			return &model.Article{ID: id, AuthorID: authorID, Status: model.ArticleRejected, RejectReason: &reason}, nil
+		},
+	}
+	path := "/moderation/articles/" + uuid.New().String() + "/reject"
+	long := `{"reason":"` + strings.Repeat("é", 501) + `"}`
+	if resp, raw := callReview(t, mock, "POST", path, testutil.ModeratorToken(), long); resp.StatusCode != http.StatusUnprocessableEntity || called {
+		t.Errorf("motif de 501 caractères : %d %s (store appelé : %v)", resp.StatusCode, raw, called)
+	}
+	ok := `{"reason":"` + strings.Repeat("é", 500) + `"}`
+	if resp, raw := callReview(t, mock, "POST", path, testutil.ModeratorToken(), ok); resp.StatusCode != http.StatusNoContent || !called {
+		t.Errorf("motif de 500 caractères : %d %s", resp.StatusCode, raw)
+	}
+}

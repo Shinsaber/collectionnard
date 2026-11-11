@@ -71,6 +71,8 @@ describe("LoginView", () => {
     });
     for (const [redirect, want] of [
       ["/friend/abc", "/friend/abc"],
+      // Audit S-010 : la chaîne de requête de la page demandée est gardée (jeton d'un lien d'ami).
+      ["/friend?token=abc", "/friend?token=abc"],
       ["//evil.example", "/"],
       ["https://evil.example", "/"],
     ]) {

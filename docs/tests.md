@@ -75,6 +75,9 @@ instructions / branches / fonctions / lignes.
 | Ensemble | 53,9 / 54,4 / 44,0 / 55,0 % | **53 / 54 / 43 / 54 %** | 65 % de lignes, 55 % de fonctions |
 | `src/lib/**` (lecture des schémas, règles du front) | 85,2 / 82,5 / 85,9 / 86,8 % | **85 / 82 / 85 / 86 %** | 90 % de lignes |
 
+Relevés au lot B (2026-11-11), la mesure dépassant le plancher de 2 points : ensemble **55 / 54 / 43 / 56 %**,
+`src/lib/**` **85 / 82 / 87 / 86 %** (mesures : 55,0 / 55,7 / 44,9 / 56,0 % et 86,1 / 82,7 / 87,3 / 87,6 %).
+
 Pour situer le reste (lignes) : `stores` 71 %, `components` 56 %, `composables` 53 %, `views/admin` 45 %, `views` 37 %,
 `api` 28 % (`client.ts` est une suite d'appels que les tests remplacent par des doubles). 42 fichiers sont à 0 %.
 
@@ -161,8 +164,8 @@ L'audit relève la taille de chaque liste (`outils.sh`) : elle ne doit que baiss
 | G7 — points uniques | `v-html`, `axios` (hors `isAxiosError`) et la lecture directe d'une clé `x-*` restent dans les fichiers prévus | idem ; `tests/single-points.json` | en place (3 exceptions à la pose) |
 | G8 — fixtures | `tests/fixtures/seed-schemas.json` correspond aux paquets | idem ; `tests/fixtures-missing.json` | en place (7 exceptions à la pose) |
 | Blocage et anonymat | Toute sorte de contenu acceptée par `POST /me/blocks` (lue dans l'`enum` de la spec) a son cas « auteur non nommé » (422), ou est déclarée toujours nommée | `handler/block_test.go` | en place |
-| Champs d'une proposition | Tout champ de `CatalogExport` est classé « admis » ou « refusé » dans une proposition | `handler` | lot B |
-| Pas de secret dans un chemin | Aucune route ne porte de `{token}` ; le journal nginx n'écrit ni `Referer` ni query string | `handler`, `web/src/conventions.test.ts` | lot B |
+| Champs d'une proposition | Tout champ de `CatalogExport` est classé (gardé, écarté ou refusé) dans une proposition ; un champ non classé est refusé | `handler/proposal_payload_test.go` | en place |
+| Pas de secret dans un chemin ni dans un journal | Aucune route ne porte de jeton dans son chemin ; le journal d'accès de nginx n'écrit ni `Referer` ni query string, et tout `access_log` emploie ce format ; `Referrer-Policy` n'envoie jamais un chemin | `handler/guards_test.go` (`TestNoSecretInPathNorLogs`, `TestReferrerPolicySendsNoPath`) | en place |
 | Clés étrangères indexées | Toute clé étrangère a un index, sauf exception listée | intégration du store | lot C |
 | `errors.Is` | Aucune comparaison d'erreur par `==` | `errorlint` dans `.golangci.yml` | lot C |
 | Variables d'environnement | Toute variable lue par `config` est dans `.env.example` et transmise par les deux fichiers compose, ou listée comme interne | `config` | lot D |

@@ -52,3 +52,9 @@ type FriendLink struct {
 	OwnerID uuid.UUID     `json:"-"`
 	Owner   *ReviewAuthor `json:"user,omitempty"`
 }
+
+// FriendLinkAccept is the body of POST /friend-links/accept: the token goes in
+// the body, never in a path, which the access logs keep (audit S-010).
+type FriendLinkAccept struct {
+	Token string `json:"token"`
+}

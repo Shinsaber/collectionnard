@@ -522,3 +522,23 @@ func TestReservation_GiverBlockedByTheOwner(t *testing.T) {
 		t.Errorf("cancel stays allowed: %d", resp.StatusCode)
 	}
 }
+
+// Confirmer un cadeau ne fait pas descendre le lot sous ses exemplaires prêtés : le store refuse, l'offrant n'est
+// pas prévenu d'une réception qui n'a pas eu lieu.
+// Audit S-013
+func TestReceiveGift_CopiesOnLoan(t *testing.T) {
+	wish, _, giftID, mock := ownerGiftMock()
+	mock.ReceiveGiftFn = func(context.Context, uuid.UUID, *uuid.UUID, json.RawMessage) (*model.GiftReservation, error) {
+		return nil, store.ErrInvalidQuantity
+	}
+	notified := false
+	mock.CreateNotificationsFn = func(context.Context, []uuid.UUID, string, any) error {
+		notified = true
+		return nil
+	}
+	path := "/api/v1/collections/" + wish.ID.String() + "/gifts/" + giftID.String() + "/receive"
+	resp, body := call(t, mock, "POST", path, testutil.UserToken(), strings.NewReader(`{}`))
+	if resp.StatusCode != http.StatusUnprocessableEntity || !strings.Contains(body, `"loan_exceeds_lot"`) || notified {
+		t.Errorf("lot prêté : %d %s (offrant notifié : %v)", resp.StatusCode, body, notified)
+	}
+}

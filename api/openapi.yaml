@@ -1229,6 +1229,14 @@ components:
           enum: [review, comment, article, recommendation, friend_request]
         content_id: { type: string, format: uuid }
 
+    FriendLinkAccept:
+      type: object
+      required: [token]
+      properties:
+        token:
+          type: string
+          description: Jeton du lien d'ami, tel que reçu dans `/friend?token=…`.
+
     Friendship:
       type: object
       description: |
@@ -3329,9 +3337,11 @@ components:
       schema: { type: string, format: uuid }
     friendLinkToken:
       name: token
-      in: path
+      in: query
       required: true
-      description: Jeton d'un lien d'ami.
+      description: |
+        Jeton d'un lien d'ami. Jamais dans le chemin : les journaux gardent le chemin d'une requête, pas sa
+        chaîne de requête (audit S-010).
       schema: { type: string }
     shareToken:
       name: token
@@ -5722,7 +5732,7 @@ paths:
     post:
       tags: [Moderation]
       summary: Refuser un article en attente
-      description: "Motif obligatoire, montré à l'auteur (notifié)."
+      description: "Motif obligatoire (500 caractères au plus), montré à l'auteur (notifié)."
       operationId: rejectArticle
       requestBody:
         content:
@@ -7618,7 +7628,9 @@ paths:
         "413":
           $ref: "#/components/responses/PayloadTooLarge"
         "422":
-          description: "`item_type_not_allowed` : la collection choisie n'accepte pas l'item ; `validation_error`."
+          description: |
+            `item_type_not_allowed` : la collection choisie n'accepte pas l'item ; `loan_exceeds_lot` : le lot
+            descendrait sous ses exemplaires prêtés (terminer les prêts d'abord) ; `validation_error`.
           content:
             application/json:
               schema:
@@ -9777,7 +9789,7 @@ paths:
     post:
       tags: [Friends]
       summary: Créer un lien d'ami
-      description: Le jeton n'est renvoyé qu'ici ; le lien se construit côté client (`/friend/{token}`). 20 par jour.
+      description: Le jeton n'est renvoyé qu'ici ; le lien se construit côté client (`/friend?token=…`). 20 par jour.
       operationId: createFriendLink
       responses:
         "401":
@@ -9822,15 +9834,19 @@ paths:
         "204":
           description: Révoqué.
 
-  /friend-links/{token}:
-    parameters:
-      - $ref: "#/components/parameters/friendLinkToken"
+  /friend-links:
     get:
       tags: [Friends]
       summary: Ouvrir un lien d'ami
-      description: Qui m'invite (`user`). 404 si le lien est inconnu, expiré, déjà utilisé, ou si son auteur m'a bloqué.
+      description: |
+        Qui m'invite (`user`). 404 si le lien est inconnu, expiré, déjà utilisé, ou si son auteur m'a bloqué.
+        L'ouvrir ne le consomme pas.
       operationId: getFriendLink
+      parameters:
+        - $ref: "#/components/parameters/friendLinkToken"
       responses:
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
@@ -9844,17 +9860,23 @@ paths:
               schema:
                 $ref: "#/components/schemas/FriendLink"
 
-  /friend-links/{token}/accept:
-    parameters:
-      - $ref: "#/components/parameters/friendLinkToken"
+  /friend-links/accept:
     post:
       tags: [Friends]
       summary: Accepter un lien d'ami
       description: |
         Je deviens ami de l'auteur du lien, qui est notifié (`friend_accepted`) ; une demande en attente entre nous est
-        acceptée. Le lien est consommé.
+        acceptée. Le lien est consommé. Le jeton est dans le corps, jamais dans le chemin.
       operationId: acceptFriendLink
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FriendLinkAccept"
       responses:
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
@@ -9865,6 +9887,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
         "422":
           description: Mon propre lien.
           content:

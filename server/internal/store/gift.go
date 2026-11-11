@@ -289,7 +289,8 @@ func (s *PgStore) GivenGifts(ctx context.Context, lotIDs []uuid.UUID) (map[uuid.
 // ReceiveGift confirms a gift handed over: its copies leave the list (the lot
 // loses them, or goes), into another collection when into is set (a new lot
 // with attrs), and the reservation is only the giver's history from then on.
-// ErrNotFound unless the gift is handed over.
+// ErrNotFound unless the gift is handed over; ErrInvalidQuantity when the lot
+// would go under its copies on loan.
 func (s *PgStore) ReceiveGift(ctx context.Context, id uuid.UUID, into *uuid.UUID, attrs json.RawMessage) (*model.GiftReservation, error) {
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
@@ -311,6 +312,14 @@ func (s *PgStore) ReceiveGift(ctx context.Context, id uuid.UUID, into *uuid.UUID
 		var lotQuantity int
 		if err := tx.QueryRow(ctx, `SELECT quantity FROM collection_items WHERE id = $1 FOR UPDATE`, *lotID).Scan(&lotQuantity); err != nil {
 			return nil, err
+		}
+		// The copies on loan stay in the lot, which keeps them and its loans (audit S-013).
+		lent, err := lentCopies(ctx, tx, *lotID, nil)
+		if err != nil {
+			return nil, err
+		}
+		if lotQuantity-quantity < lent {
+			return nil, ErrInvalidQuantity
 		}
 		if lotQuantity <= quantity {
 			// Les autres réservations du lot le voient quitter la liste (lot_id NULL) : leur offrant sera prévenu.

@@ -19,6 +19,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -347,4 +348,80 @@ func translatedCodes(t *testing.T, lang string) map[string]bool {
 		t.Fatalf("%s: only %d codes read in the api block", file, len(codes))
 	}
 	return codes
+}
+
+// A secret in a path ends up in the access logs: nginx writes $uri, the server
+// its path. A token goes in the query string, which neither logs, or in the
+// body; and the nginx format must write neither the query string nor the
+// Referer, which carries the URL of the page, token included (audits S-003 and
+// S-010).
+func TestNoSecretInPathNorLogs(t *testing.T) {
+	routes, err := routerRoutes()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, route := range routes {
+		for _, param := range pathParam.FindAllString(route, -1) {
+			if strings.Contains(strings.ToLower(param), "token") {
+				t.Errorf("%s : jeton dans le chemin (%s), le passer en paramètre de requête ou dans le corps", route, param)
+			}
+		}
+	}
+
+	const nginxFile = "../../../web/nginx.conf"
+	raw, err := os.ReadFile(nginxFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	conf := string(raw)
+	formats := map[string]string{}
+	for _, m := range regexp.MustCompile(`(?m)^\s*log_format\s+(\w+)\s+((?:'[^']*'\s*)+);`).FindAllStringSubmatch(conf, -1) {
+		formats[m[1]] = m[2]
+	}
+	if len(formats) == 0 {
+		t.Fatalf("%s : aucun log_format lu, le garde ne voit plus le journal", nginxFile)
+	}
+	// What may carry a token: the request line and its query string, the Referer, the credentials.
+	forbidden := []string{"$request", "$request_uri", "$args", "$query_string", "$http_referer", "$http_authorization", "$http_cookie"}
+	variable := regexp.MustCompile(`\$[a-z0-9_]+`)
+	for name, format := range formats {
+		for _, v := range variable.FindAllString(format, -1) {
+			if slices.Contains(forbidden, v) || strings.HasPrefix(v, "$arg_") {
+				t.Errorf("%s : le format %s écrit %s, qui peut porter un jeton", nginxFile, name, v)
+			}
+		}
+	}
+	// Every access log uses one of these formats: the default one writes $request and the Referer.
+	logs := regexp.MustCompile(`(?m)^\s*access_log\s+([^;]+);`).FindAllStringSubmatch(conf, -1)
+	if len(logs) == 0 {
+		t.Errorf("%s : aucun access_log, le format par défaut de nginx s'applique", nginxFile)
+	}
+	for _, m := range logs {
+		fields := strings.Fields(m[1])
+		if fields[0] == "off" {
+			continue
+		}
+		if len(fields) < 2 || formats[fields[1]] == "" {
+			t.Errorf("%s : access_log %s sans format de ce fichier", nginxFile, m[1])
+		}
+	}
+}
+
+// The pages that carry a token in their URL (/share, /register, /reset-password,
+// /friend) must not send it as a Referer with every call they make: nginx
+// writes the Referer in its error log whatever the access log format. The
+// policy never sends a path to the same origin (audit S-010).
+func TestReferrerPolicySendsNoPath(t *testing.T) {
+	const file = "../../../web/nginx-security-headers.conf"
+	raw, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := regexp.MustCompile(`(?m)^\s*add_header\s+Referrer-Policy\s+"?([a-z-]+)"?`).FindStringSubmatch(string(raw))
+	if m == nil {
+		t.Fatalf("%s : en-tête Referrer-Policy absent (le défaut des navigateurs envoie l'URL complète à la même origine)", file)
+	}
+	if !slices.Contains([]string{"no-referrer", "origin", "strict-origin"}, m[1]) {
+		t.Errorf("%s : Referrer-Policy %s envoie le chemin et la chaîne de requête de la page à la même origine", file, m[1])
+	}
 }

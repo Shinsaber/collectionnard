@@ -35,6 +35,97 @@ describe("renderMarkdown", () => {
     expect(renderMarkdown("[x](data:text/html,bad)")).not.toContain("href=");
   });
 
+  // Audit S-014 : le seul `v-html` du projet (review/MarkdownBody.vue) repose sur ce rendu. Quelle que soit
+  // l'entrée, il ne sort que les balises de la mise en forme, sans autre attribut que ceux d'un lien sûr.
+  describe("entrées hostiles", () => {
+    const TAGS = [
+      "a",
+      "blockquote",
+      "br",
+      "code",
+      "em",
+      "li",
+      "ol",
+      "p",
+      "pre",
+      "s",
+      "strong",
+      "ul",
+    ];
+    const hostile = [
+      "<script>alert(1)</script>",
+      "<SCRIPT SRC=//evil.example/x.js></SCRIPT>",
+      "<img src=x onerror=alert(1)>",
+      '<svg onload="alert(1)"><circle /></svg>',
+      '<iframe src="https://evil.example"></iframe>',
+      '<a href="javascript:alert(1)">x</a>',
+      '<a href="https://ok.example" onclick="alert(1)">x</a>',
+      '<p style="background:url(javascript:alert(1))">x</p>',
+      "<style>*{display:none}</style>",
+      '<form action="https://evil.example"><input name=q></form>',
+      "<div><p>HTML brut</p></div>",
+      "[x](javascript:alert(1))",
+      "[x](JaVaScRiPt:alert(1))",
+      "[x](&#106;avascript:alert(1))",
+      "[x](java\tscript:alert(1))",
+      "[x](vbscript:msgbox(1))",
+      "[x](data:text/html;base64,PHNjcmlwdD5hbGVydCgxKTwvc2NyaXB0Pg==)",
+      "<javascript:alert(1)>",
+      // Liens que markdown-it accepte et que seule la liste blanche de DOMPurify retire.
+      "[x](ftp://evil.example/fichier)",
+      "[x](tel:+33123456789)",
+      "[x](//evil.example/sans-protocole)",
+      "[x](/api/v1/auth/logout)",
+      '[x](https://ok.example "onmouseover=alert(1)")',
+      '[x](https://ok.example"onmouseover="alert(1))',
+      "[<img src=x onerror=alert(1)>](https://ok.example)",
+      "![x](https://evil.example/pixel.png)",
+      "```\n<script>alert(1)</script>\n```",
+      "`<img src=x onerror=alert(1)>`",
+      "&lt;script&gt;alert(1)&lt;/script&gt;",
+      "> <script>alert(1)</script>",
+      "- <img src=x onerror=alert(1)>",
+    ];
+
+    it.each(hostile)("neutralise %s", (source) => {
+      const div = document.createElement("div");
+      div.innerHTML = renderMarkdown(source);
+      const elements = [...div.querySelectorAll("*")];
+      expect(
+        elements
+          .map((el) => el.tagName.toLowerCase())
+          .filter((t) => !TAGS.includes(t)),
+      ).toEqual([]);
+      expect(
+        elements.flatMap((el) =>
+          [...el.attributes]
+            .map((a) => a.name)
+            .filter((n) => !["href", "rel", "target"].includes(n)),
+        ),
+      ).toEqual([]);
+      const links = [...div.querySelectorAll("a[href]")];
+      expect(
+        links
+          .map((a) => a.getAttribute("href")!)
+          .filter((href) => !/^(https?|mailto):/i.test(href)),
+      ).toEqual([]);
+      expect(
+        [...div.querySelectorAll("a")]
+          .map((a) => a.getAttribute("rel"))
+          .filter((rel) => rel !== "nofollow ugc noopener"),
+      ).toEqual([]);
+    });
+
+    it("montre le HTML brut comme du texte", () => {
+      expect(renderMarkdown('<b onclick="x">gras</b>')).toContain(
+        '&lt;b onclick="x"&gt;gras&lt;/b&gt;',
+      );
+      const div = document.createElement("div");
+      div.innerHTML = renderMarkdown("<script>alert(1)</script>");
+      expect(div.textContent).toContain("<script>alert(1)</script>");
+    });
+  });
+
   it("refuse les images et les titres", () => {
     expect(renderMarkdown("![a](https://example.org/a.png)")).not.toContain(
       "<img",

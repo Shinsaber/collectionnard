@@ -105,6 +105,7 @@ import type {
   UploadResponse,
 } from "./types";
 import { i18n } from "@/i18n";
+import { clearOfflineData } from "@/lib/offlineDb";
 import { markSessionExpired } from "./session";
 
 const BASE_URL = "/api/v1";
@@ -138,18 +139,25 @@ http.interceptors.request.use((config) => {
 // Sur un 401, on tente une fois de renouveler l'access token avec le refresh
 // token, puis on rejoue la requête. Un seul refresh est en vol à la fois
 // (les requêtes concurrentes attendent la même promesse). En cas d'échec,
-// la session est purgée et l'utilisateur renvoyé sur /login.
+// la session est purgée et l'utilisateur renvoyé sur /login. La copie hors ligne
+// suit la session : refusée par le serveur, elle quitte l'appareil (audit S-012).
 
 type RetriableConfig = InternalAxiosRequestConfig & { _retried?: boolean };
 
 // Endpoints dont un 401 ne doit pas déclencher de refresh.
 const NO_REFRESH_PATHS = ["/auth/login", "/auth/refresh", "/auth/logout"];
 
-let refreshing: Promise<string | null> | null = null;
+/** Jeton renouvelé, ou `null` ; `unreachable` : faute de réseau, pas par un refus du serveur. */
+interface Refreshed {
+  token: string | null;
+  unreachable: boolean;
+}
 
-async function refreshAccessToken(): Promise<string | null> {
+let refreshing: Promise<Refreshed> | null = null;
+
+async function refreshAccessToken(): Promise<Refreshed> {
   const refreshToken = getRefreshToken();
-  if (!refreshToken) return null;
+  if (!refreshToken) return { token: null, unreachable: false };
   try {
     // axios « nu » : on ne veut pas repasser par les intercepteurs de `http`.
     const { data } = await axios.post<LoginResponse>(
@@ -157,23 +165,33 @@ async function refreshAccessToken(): Promise<string | null> {
       { refresh_token: refreshToken } satisfies RefreshRequest,
     );
     setTokens(data.token, data.refresh_token);
-    return data.token;
-  } catch {
-    return null;
+    return { token: data.token, unreachable: false };
+  } catch (e) {
+    return { token: null, unreachable: axios.isAxiosError(e) && !e.response };
   }
 }
 
-function sessionExpired(error: unknown): Promise<never> {
+function sessionExpired(error: unknown, unreachable = false): Promise<never> {
   markSessionExpired(error);
-  redirectToLogin();
+  redirectToLogin(unreachable);
   return Promise.reject(error);
 }
 
-function redirectToLogin(): void {
+/**
+ * Session perdue : jetons purgés, retour à la connexion. Fermée par le serveur (expirée, révoquée, compte
+ * désactivé), elle emporte la copie hors ligne et les couvertures gardées, comme une déconnexion volontaire
+ * (audit S-012) ; `keepOfflineCopy` les laisse quand seul le réseau a manqué.
+ */
+function redirectToLogin(keepOfflineCopy = false): void {
   clearTokens();
-  if (window.location.pathname !== "/login") {
-    window.location.href = "/login";
-  }
+  const leave = () => {
+    if (window.location.pathname !== "/login") {
+      window.location.href = "/login";
+    }
+  };
+  // L'effacement d'abord : quitter la page l'interromprait.
+  if (keepOfflineCopy) leave();
+  else void clearOfflineData().finally(leave);
 }
 
 http.interceptors.response.use(
@@ -195,14 +213,16 @@ http.interceptors.response.use(
     refreshing ??= refreshAccessToken().finally(() => {
       refreshing = null;
     });
-    const newToken = await refreshing;
+    const { token: newToken, unreachable } = await refreshing;
     if (!newToken && config.publicRead) {
       clearTokens();
+      // Session refusée par le serveur : la copie hors ligne part avec elle, même sans quitter la page.
+      if (!unreachable) void clearOfflineData();
       config._anonymous = true;
       delete config.headers.Authorization;
       return http(config);
     }
-    if (!newToken) return sessionExpired(error);
+    if (!newToken) return sessionExpired(error, unreachable);
     config.headers.Authorization = `Bearer ${newToken}`;
     return http(config);
   },
@@ -821,18 +841,22 @@ export const friendApi = {
   remove: (id: string) => http.delete(`/me/friends/${id}`),
 };
 
-/** Liens d'ami (P7-2) : à usage unique, transmis hors de l'application ; le jeton n'est montré qu'à la création. */
+/**
+ * Liens d'ami (P7-2) : à usage unique, transmis hors de l'application ; le jeton n'est montré qu'à la création.
+ * Il ne va jamais dans le chemin d'une requête, que les journaux gardent (audit S-010) : chaîne de requête pour
+ * ouvrir le lien, corps pour l'accepter.
+ */
 export const friendLinkApi = {
   list: () => http.get<FriendLink[]>("/me/friend-links").then((r) => r.data),
   create: () => http.post<FriendLink>("/me/friend-links").then((r) => r.data),
   remove: (id: string) => http.delete(`/me/friend-links/${id}`),
   open: (token: string) =>
     http
-      .get<FriendLink>(`/friend-links/${encodeURIComponent(token)}`)
+      .get<FriendLink>("/friend-links", { params: { token } })
       .then((r) => r.data),
   accept: (token: string) =>
     http
-      .post<Friendship>(`/friend-links/${encodeURIComponent(token)}/accept`)
+      .post<Friendship>("/friend-links/accept", { token })
       .then((r) => r.data),
 };
 

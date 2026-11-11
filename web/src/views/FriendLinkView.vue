@@ -38,8 +38,8 @@
 </template>
 
 <script setup lang="ts">
-// Ouverture d'un lien d'ami (P7-2) : qui m'invite, puis accepter. Un lien inconnu, expiré, utilisé, ou d'un membre
-// qui m'a bloqué répond 404 : même message pour tous.
+// Ouverture d'un lien d'ami (P7-2), page `/friend?token=…` : qui m'invite, puis accepter. Un lien inconnu, expiré,
+// utilisé, ou d'un membre qui m'a bloqué répond 404 : même message pour tous, comme une page ouverte sans jeton.
 import { computed, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
@@ -69,6 +69,10 @@ const own = computed(
 );
 
 onMounted(async () => {
+  if (!props.token) {
+    loading.value = false;
+    return;
+  }
   try {
     link.value = await friendLinkApi.open(props.token);
   } catch (e) {

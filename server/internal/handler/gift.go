@@ -451,6 +451,11 @@ func (h *Handler) ReceiveGift(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if _, err := h.Store.ReceiveGift(r.Context(), g.ID, in.CollectionID, in.Attributes); err != nil {
+		if errors.Is(err, store.ErrInvalidQuantity) {
+			// Le lot ne descend pas sous ses exemplaires prêtés (audit S-013).
+			respondError(w, http.StatusUnprocessableEntity, "loan_exceeds_lot", "copies of this lot are on loan: end the loans first")
+			return
+		}
 		handleStoreError(w, r, err)
 		return
 	}

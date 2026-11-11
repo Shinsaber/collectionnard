@@ -1,7 +1,7 @@
 # Correctifs de l'audit du 2026-11-11 — lots 0 et A à G
 
-Branche `correctifs-audit-2026-11`, ouverte le 2026-11-11 depuis `main` (`6e3db72`). **Lots 0 et A livrés le 2026-11-11** ;
-les lots B à G restent à faire, les décisions du mainteneur sont prises (ci-dessous).
+Branche `correctifs-audit-2026-11`, ouverte le 2026-11-11 depuis `main` (`6e3db72`). **Lots 0, A et B livrés le 2026-11-11** ;
+les lots C à G restent à faire, les décisions du mainteneur sont prises (ci-dessous).
 
 Source : le [rapport d'audit du 2026-11-11](../audits/2026-11-11.md), 37 constats ouverts (1 haut, 8 moyens, 28 bas),
 nés pour la plupart des phases 6 et 7, jamais auditées. Le rapport dit ce qui ne va pas ; ce document dit dans quel ordre
@@ -234,41 +234,82 @@ pas son auteur, et un blocage ne masque que ce qui nomme le bloqué au lecteur. 
 
 ## Lot B — Durcissement rapide
 
-- [ ] **S-009 — une proposition ne porte que des items et des relations.**
-  - Correctif : la charge est reconstruite en liste blanche (`Format`, `Version`, `Items`, `Relations`) avant d'être
-    stockée ou importée ; tout méta-type, types d'avis compris, répond 422 `proposal_meta_types`.
-  - Tests d'abord (`proposal_test.go`) : proposition avec `review_types` → 422 ; acceptation avec une charge qui en
-    contient → 422, et `ImportCatalog` n'est pas appelé.
-  - Garde : un test par réflexion sur `model.CatalogExport` exige que chaque champ soit classé « admis » ou « refusé »
-    dans une proposition. Un champ ajouté plus tard échoue tant qu'il n'est pas classé : c'est ainsi que `review_types`
-    est passé.
-- [ ] **S-010 — plus de jeton dans les journaux.**
+**Livré le 2026-11-11.** Rupture d'API : les deux routes d'un lien d'ami (le front est le seul client).
+
+- [x] **S-009 — une proposition ne porte que des items et des relations.**
+  - Correctif : `checkPayload` suit `payloadRules`, qui classe chaque champ de `model.CatalogExport` par son nom JSON :
+    gardé (`format`, `version`, `items`, `relations`), écarté (`exported_at`) ou refusé (les quatre méta-types, types
+    d'avis compris : 422 `proposal_meta_types`). Un champ **absent du classement est refusé** : un champ ajouté à
+    l'export ne passe plus par défaut. Une liste vide n'est pas un méta-type.
+  - Le contrôle s'applique à la création, à la modification, et à l'acceptation quelle que soit l'origine de la
+    charge : la correction du relecteur, ou la charge enregistrée (une proposition écrite avant le correctif).
+  - Tests, vus en échec avant : `TestProposal_NoMetaTypeInPayload` (`proposal_test.go`) pour les quatre champs à la
+    création, la correction du relecteur et la charge enregistrée, sans appel à `AcceptCatalogProposal`.
+  - Garde : `TestPayloadRulesCoverCatalogExport` (`proposal_payload_test.go`) exige, par réflexion, que chaque champ
+    de `model.CatalogExport` soit classé, et que seuls les quatre champs prévus soient gardés.
+- [x] **S-010 — plus de jeton dans les journaux.**
   - Correctif : `"$http_referer"` retiré du `log_format colec` de `web/nginx.conf`. Le jeton d'un lien d'ami sort du
     chemin : `GET /friend-links?token=…` et `POST /friend-links/accept` (jeton dans le corps) remplacent les deux routes
-    en `{token}` ; la page devient `/friend?token=…`, l'ancienne `/friend/:token` redirige le temps que les liens émis
-    (7 jours) expirent. Rupture d'API, le front est le seul client.
-  - Garde : aucune route de `Router()` ne contient `{token}` ; le `log_format` de `nginx.conf` ne contient ni
-    `$http_referer`, ni `$request`, ni `$args` (ce second garde protège aussi le correctif de S-003).
-  - Vérification à la main sur la stack : `curl -H 'Referer: http://localhost:3000/share?token=abc' …/healthz`, puis
-    `docker compose logs web | grep abc` vide ; ouvrir un lien d'ami, `docker compose logs web server | grep <jeton>` vide.
-- [ ] **S-012 — la copie hors ligne suit la session.**
-  - Correctif : `redirectToLogin` appelle `clearOfflineData()`, sauf sur une erreur réseau ; une copie dont le compte
-    diffère du compte connecté est ignorée.
-  - Tests d'abord (Vitest) : un 401 non renouvelable vide IndexedDB et le cache des couvertures ; une erreur réseau les
-    garde ; la copie d'un autre compte n'est pas lue.
-- [ ] **S-013 — l'import d'une collection respecte les prêts.**
-  - Correctif : même verrou et même contrôle que `UpdateCollectionItem` (quantité ≥ exemplaires prêtés) ; un lot absent
-    du fichier et portant un prêt en cours est une erreur de ligne, pas une suppression ; `ReceiveGift` compare les
-    prêts ; motif de refus d'un article borné à 500 caractères (422).
-  - Tests d'abord, intégration : import qui abaisse un lot sous ses prêts → erreur de ligne, rien d'écrit ; import sans
-    un lot prêté → erreur de ligne, prêt intact ; `ReceiveGift` sur un lot entièrement prêté → `ErrInvalidQuantity`.
-    Handler : motif de 501 caractères → 422.
-- [ ] **S-014 — un seul `v-html`, et la décision le dit.**
-  - Correctif : un composant de rendu unique (`review/MarkdownBody.vue`) employé par `ReviewCard` et `CommentThread` ;
-    paragraphe de [`conception.md`](../conception.md) § 5 et ligne de `web/CLAUDE.md` réécrits : le risque accepté repose
-    sur markdown-it sans HTML, DOMPurify en liste blanche et la CSP.
-  - Tests : `markdown.test.ts` complété par des entrées hostiles (balise `script`, attribut `onerror`, lien
-    `javascript:`, HTML brut) ; liste de G7 ramenée à ce seul fichier.
+    en `{token}` ; la page devient `/friend?token=…`.
+  - `Referrer-Policy` passe de `strict-origin-when-cross-origin` à **`no-referrer`** (`nginx-security-headers.conf`).
+    Hors du correctif prévu, voir la vérification ci-dessous : nginx écrit le `Referer` dans son journal d'erreurs
+    quel que soit le format du journal d'accès. L'application ne lit le `Referer` nulle part.
+  - L'ancienne page `/friend/:token` redirige vers la nouvelle, pour les liens déjà émis (7 jours). **À retirer une
+    semaine après le déploiement** : tant qu'elle existe, ouvrir un ancien lien écrit encore son jeton une fois dans le
+    journal d'accès (`web/src/router/index.ts`).
+  - Gardes (`handler/guards_test.go`) : `TestNoSecretInPathNorLogs` — aucune route ne porte de jeton dans son chemin ;
+    aucun `log_format` de `nginx.conf` n'écrit `$request`, `$request_uri`, `$args`, `$query_string`, `$http_referer`,
+    `$http_authorization`, `$http_cookie` ni `$arg_*` ; tout `access_log` emploie un de ces formats (le format par
+    défaut de nginx écrit la requête et le `Referer`). `TestReferrerPolicySendsNoPath` — la politique n'envoie jamais
+    un chemin. Le premier garde protège aussi le correctif de S-003.
+  - Tests, vus en échec avant : `TestFriendLinks` réécrit (jeton en paramètre et dans le corps, 400 sans jeton) ;
+    côté front `friendLinks.test.ts`, `router/index.test.ts`, `FriendLinkView.test.ts`, `FriendLinksCard.test.ts`.
+  - Vérification sur un vrai nginx (image `nginx-unprivileged`, configuration du dépôt, sans la stack complète pour
+    ne pas toucher à une base existante), requêtes portant un jeton dans le `Referer` et dans la chaîne de requête :
+    **journal d'accès**, 1 364 lignes sur 1 502 portaient un jeton avant le correctif, **aucune** après.
+  - **Limite constatée, non corrigée** : sur une erreur vers le serveur (redémarrage, délai dépassé), nginx écrit dans
+    son **journal d'erreurs** la requête complète, `request: "GET …?token=…"`, et le `Referer`. Ce format ne se règle
+    pas. `no-referrer` supprime la part du `Referer` à la source ; reste le jeton d'un appel `?token=` (partage,
+    invitation, lien d'ami) quand cet appel-là tombe en erreur. Le défaut existe depuis le correctif de S-003 et
+    aucun audit ne l'a relevé. Deux pistes, à trancher par le mainteneur (« Hors de cette branche ») : abaisser le
+    niveau d'`error_log` à `crit` (on perd le détail des pannes du serveur, le journal d'accès garde les 502), ou
+    passer ces jetons dans un en-tête ou un corps plutôt que dans l'URL des appels d'API.
+- [x] **S-012 — la copie hors ligne suit la session.**
+  - Correctif : `redirectToLogin` (`api/client.ts`) efface la copie hors ligne et le cache des couvertures, comme la
+    déconnexion volontaire, avant de quitter la page ; pas quand seul le réseau a manqué (`refreshAccessToken`
+    distingue un refus du serveur d'une absence de réponse). `stores/offline.ts` ne relit la copie que si elle est
+    celle du compte de la session (`accessTokenSubject()`), et efface celle d'un autre compte.
+  - Aussi corrigé, même défaut hors du plan : une lecture publique rejouée en anonyme après un refus de session
+    purgeait les jetons sans effacer la copie.
+  - Tests, vus en échec avant : `sessionExpiry.test.ts` (401 non renouvelable, session révoquée, lecture publique
+    rejouée), `offline.test.ts` (copie d'un autre compte, compte inconnu), `tokens.test.ts`. Deux cas gardent contre
+    un effacement de trop : une coupure de réseau garde la copie, la copie du compte connecté est relue.
+- [x] **S-013 — l'import d'une collection respecte les prêts.**
+  - Correctif : dans l'import, même verrou et même contrôle que `UpdateCollectionItem` (ligne refusée sous les
+    exemplaires prêtés) ; un lot prêté absent du fichier est une erreur (index −1, identifiant du lot), pas une
+    suppression avec ses prêts ; `ReceiveGift` refuse de faire descendre le lot sous ses exemplaires prêtés
+    (`ErrInvalidQuantity` → 422 `loan_exceeds_lot`, l'offrant n'est pas prévenu) ; motif de refus d'un article borné
+    à 500 caractères (422).
+  - Tests, vus en échec avant : intégration `TestImportCollection_KeepsLoans` (quantité sous les prêts, lot prêté
+    absent, rien d'écrit ; quantité égale aux prêts acceptée) et `TestReceiveGift_KeepsLoans`
+    (`loan_guards_integration_test.go`) ; handler `TestReceiveGift_CopiesOnLoan`, `TestRejectArticle_ReasonLength`.
+  - Non traité, relevé par le rapport comme sans risque : l'import écrit `default_sort` sans le valider (il est
+    revalidé à chaque lecture).
+- [x] **S-014 — un seul `v-html`, et la décision le dit.**
+  - Correctif : `review/MarkdownBody.vue`, seul gabarit à employer `v-html`, remplace ceux de `ReviewCard` et de
+    `CommentThread` ; paragraphe « Jetons côté client » de [`conception.md`](../conception.md) § 5 et ligne de
+    `web/CLAUDE.md` réécrits : le risque accepté repose sur markdown-it sans HTML, DOMPurify en liste blanche et la
+    CSP. Le cookie `HttpOnly` reste à réévaluer avant l'ouverture publique.
+  - Tests : `MarkdownBody.test.ts` ; `markdown.test.ts` gagne 31 entrées hostiles (balise `script`, attribut
+    `onerror`, liens `javascript:`, HTML brut…). Elles passaient déjà, le rendu étant sûr ; vérifié par mutation
+    (HTML brut activé : 3 échecs ; DOMPurify retiré : 5 ; les deux : 22).
+  - Garde G7 : `MarkdownBody.vue` est l'emplacement prévu de `v-html`, la liste d'exceptions est vide.
+
+**Mesures après le lot** : Go, ensemble 79,2 %, `handler` 74,5 %, `store` 76,2 % ; front 55,0 / 55,7 / 44,9 / 56,0 %,
+`src/lib/**` 86,1 / 82,7 / 87,3 / 87,6 %. **Trois seuils du front relevés** (mesure supérieure de 2 points) :
+instructions 53 → 55, lignes 54 → 56, fonctions de `src/lib` 85 → 87. La marge sur les instructions et les lignes est
+mince (moins de 0,1 point) : tout code ajouté au front sans test fera échouer la CI. Listes d'exceptions : G5 106
+(`FriendLinksCard` a son test), G7 1.
 
 ## Lot C — Modération et fiabilité
 
@@ -456,6 +497,11 @@ Six constats n'ont pas, ou pas entièrement, de test automatique :
 
 ## Hors de cette branche
 
+- **Jetons dans le journal d'erreurs de nginx** (constaté au lot B, S-010) : un appel `?token=` qui tombe en erreur
+  côté serveur y est écrit en entier. À trancher : `error_log … crit`, ou jetons hors de l'URL des appels d'API
+  (partage, invitation, réinitialisation, lien d'ami).
+- **Route `/friend/:token`** : redirection gardée pour les liens déjà émis, à retirer une semaine après le
+  déploiement du lot B.
 - **Masquage par contenu** (« Masquer cet avis », sans bloquer personne) : écarté par la décision 1. À reprendre si le
   signalement ne suffit pas face à un contenu anonyme.
 - **Durcissement avant l'ouverture publique** (rapport § 7) : `limit_req` nginx sur les lectures publiques, plafond des
