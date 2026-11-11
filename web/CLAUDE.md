@@ -86,9 +86,19 @@ Pinia · Vue Router (lazy imports) · alias `@` → `src/`.
   Seule frontière simulée : `api/client.ts`. Un bug corrigé a son test de non-régression, écrit avant le correctif et vu
   en échec. Planchers de couverture (fournisseur **istanbul**, le v8 compte pour zéro les fichiers qu'aucun test ne
   charge) : ensemble 53 / 54 / 43 / 54 % (instructions / branches / fonctions / lignes), `src/lib/**` 85 / 82 / 85 / 86 % ;
-  jamais baissés sans décision du mainteneur, cible de la branche `correctifs-audit-2026-11` : 65 % de lignes. La mesure
-  (`npm run test:coverage`) et les gardes du front (G5 à G8 : vues testées, taille, `v-html` / `axios` / clés `x-*` aux
-  endroits prévus, fixtures à jour) arrivent avec le lot 0 de `docs/phases/correctifs-audit-2026-11.md`.
+  jamais baissés sans décision du mainteneur, cible de la branche `correctifs-audit-2026-11` : 65 % de lignes. Les
+  seuils sont dans `test.coverage.thresholds` de `vite.config.ts` ; `npm run test:coverage` les vérifie (la CI le lance
+  à la place de `npm test`, rapport détaillé dans `coverage/index.html`).
+- Tests de garde (`src/conventions.test.ts`, aides dans `tests/conventions.ts`, `docs/tests.md` § 4), lancés avec les
+  autres tests : **G5** tout `.vue` de `views/` et `components/` est importé directement par un `*.test.ts`
+  (`tests/untested.json`) ; **G6** aucun `.vue` au-dessus de 400 lignes, et un fichier en exception ne grandit pas
+  (`tests/oversized.json`) ; **G7** `v-html`, `axios` hors `isAxiosError`, lecture d'une clé `x-*` et noms ou UUID des
+  types des paquets seulement aux endroits prévus (`tests/single-points.json`) ; **G8** la fixture des schémas
+  correspond aux paquets (`tests/fixtures-missing.json`). Chaque liste associe un écart connu à son constat : une
+  entrée devenue inutile ou sans raison fait échouer le garde, en ajouter une est une décision du mainteneur.
+- Versions liées : `vitest` et `@vitest/coverage-istanbul` montent ensemble. `vue-tsc` est **épinglé en 3.3.13** :
+  la 3.3.14 refuse du code valide (`ArticleSection.vue`, `auth.isAuthenticated` dans un gabarit : TS2339) ; à
+  réessayer à chaque audit, sans toucher au code pour la contourner.
 - `npm audit --audit-level=high` (CI) : les avis sous ce seuil sans correctif publié sont acceptés quand ils ne
   touchent que l'outillage — deepmerge ≤ 4.3.1 (faible, GHSA-gcqx-w48m-w2h4, empoisonnement de prototype) via
   vite-plugin-pwa → workbox-build → @rollup/plugin-node-resolve ; minimatch < 11.0.1 (modéré, GHSA-g3hv-75wg-m249, déni
@@ -96,8 +106,8 @@ Pinia · Vue Router (lazy imports) · alias `@` → `src/`.
   js-beautify → editorconfig. Rien de tout cela n'est embarqué dans l'application. À réévaluer à chaque audit, **sans**
   `npm audit fix --force` (il rétrograderait vite-plugin-pwa, eslint et test-utils de plusieurs versions majeures) ;
   `npm audit fix` seul reste permis (le 2026-10-31 : follow-redirects 1.16.2 sous axios, avis élevé).
-- Après modification : `npm run lint && npm run format:check && npm run type-check && npm test`
-  (`npm run lint:fix` et `npm run format` corrigent automatiquement). Tests unitaires : `vitest`,
+- Après modification : `npm run lint && npm run format:check && npm run type-check && npm run test:coverage`
+  (`npm run lint:fix` et `npm run format` corrigent automatiquement ; `npm test` pendant le développement). Tests unitaires : `vitest`,
   fichiers `src/**/*.test.ts` (environnement jsdom partagé par worker — `pool: "vmThreads"` —, stubs `matchMedia`, `ResizeObserver` et canvas 2D (`getContext` → `null`, sans bruit) dans
   `tests/setup.ts`). Les composants se montent avec `global.plugins: [ElementPlus]` (vue-i18n est ajouté globalement par `tests/setup.ts`) ; les 47 schémas des paquets de domaine sont disponibles dans
   `tests/fixtures/seed-schemas.json` (régénérer si un paquet de domaine change : `node scripts/seed-fixtures.mjs tests/fixtures/seed-schemas.json ../server/internal/domains/packages/{collections,tv,people,video,books,music,games}.json`, puis `npx prettier --write tests/fixtures/seed-schemas.json`).

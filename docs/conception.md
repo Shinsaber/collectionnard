@@ -581,8 +581,10 @@ non-régression de chaque constat : `docs/phases/correctifs-audit-2026-11.md`. L
 bloque plus depuis un contenu qui ne nomme pas son auteur (le signalement suffit) ; extension `x-sort` ; Node 26
 partout ; planchers de couverture validés.
 
-- [ ] **Lot 0 — Filet** : couverture mesurée en CI contre des planchers (Go et front), tests de garde G1 à G8 avec
-      leurs listes d'exceptions, `-race` et `-shuffle`, mises à jour mineures des dépendances.
+- [x] **Lot 0 — Filet** (2026-11-11) : couverture mesurée en CI contre des planchers (Go : `covercheck` et
+      `server/coverage-floors.txt` ; front : fournisseur istanbul et seuils de `vite.config.ts`), tests de garde G1 à G8
+      avec leurs listes d'exceptions, `-race` et `-shuffle` sur les tests unitaires Go, `enum` du schéma `Error`, modèle
+      de pull request, mises à jour mineures des dépendances.
 - [ ] **Lot A — Anonymat et blocage** (S-008, S-011) : plus de blocage depuis un contenu qui ne nomme pas son auteur
       (migration 028) ; le blocage coupe aussi les prêts, les cadeaux et les demandes d'ami.
 - [ ] **Lot B — Durcissement rapide** (S-009, S-010, S-012, S-013, S-014) : charge d'une proposition en liste blanche,

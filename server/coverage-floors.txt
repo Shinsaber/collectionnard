@@ -1,0 +1,24 @@
+# Planchers de couverture du backend, en pourcentage d'instructions (docs/tests.md § 2).
+#
+# Mesure : profil fusionné des tests unitaires et d'intégration, depuis server/ :
+#   go test -tags integration -coverpkg=./... -coverprofile=cover.out ./...
+#   go run ./internal/tools/covercheck cover.out
+#
+# Un plancher ne baisse pas sans décision du mainteneur (date et raison à côté de la valeur).
+# Il se relève à la fin d'un lot quand la mesure le dépasse de 2 points : covercheck le signale.
+# Valeurs de départ : mesures du 2026-11-11, validées par le mainteneur le même jour.
+
+total                          78   # cible de la branche correctifs-audit-2026-11 : 82
+internal/handler               73   # cible : 80
+internal/store                 76   # cible : 80
+internal/external/connectors   82
+internal/dbmigrate             70
+config                         66
+
+# Tout autre paquet de internal/, nouveau paquet compris.
+internal/...                   90
+
+# Hors mesure : câblage du serveur (l'arrêt propre a son test, constat Q-016) et support de test.
+exclude .
+exclude internal/testutil
+exclude internal/external/connectors/connectorstest

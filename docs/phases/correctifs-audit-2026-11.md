@@ -1,7 +1,7 @@
 # Correctifs de l'audit du 2026-11-11 — lots 0 et A à G
 
-Branche `correctifs-audit-2026-11`, ouverte le 2026-11-11 depuis `main` (`6e3db72`). **Rien n'est encore livré** ; les
-décisions du mainteneur sont prises (ci-dessous).
+Branche `correctifs-audit-2026-11`, ouverte le 2026-11-11 depuis `main` (`6e3db72`). **Lot 0 livré le 2026-11-11** ;
+les lots A à G restent à faire, les décisions du mainteneur sont prises (ci-dessous).
 
 Source : le [rapport d'audit du 2026-11-11](../audits/2026-11-11.md), 37 constats ouverts (1 haut, 8 moyens, 28 bas),
 nés pour la plupart des phases 6 et 7, jamais auditées. Le rapport dit ce qui ne va pas ; ce document dit dans quel ordre
@@ -59,76 +59,117 @@ Les numéros de migration suivent l'ordre de livraison réel.
 
 ## Lot 0 — Filet : couverture mesurée, tests de garde
 
-Aucun constat n'est corrigé ici. Le lot pose ce qui manquait pour que les phases 6 et 7 n'arrivent pas sans tests : une
-mesure qui fait échouer la CI, et des gardes qui démarrent avec la liste des écarts connus.
+**Livré le 2026-11-11.** Aucun constat n'est corrigé ici. Le lot pose ce qui manquait pour que les phases 6 et 7
+n'arrivent pas sans tests : une mesure qui fait échouer la CI, et des gardes qui démarrent avec la liste des écarts
+connus.
 
 **Dépendances** (rapport § 2, aucune imposée par un avis de sécurité)
 
-- [ ] Go : `go get -u ./... && go mod tidy` (`chi` 5.5, `pgx` 5.12, `x/image` 0.48, `x/term`, `x/text`), puis tests et
-      intégration. `x/crypto` reste en 0.58 tant que GO-2026-5932 n'a pas de version étiquetée.
-- [ ] npm : `npm update` dans les plages déclarées. Les majeures (TypeScript 7, `vite-plugin-pwa` 2, `jsdom` 31) sont
-      hors de cette branche ; `primeicons` 8 reste exclu pour sa licence.
-- [ ] La surcharge Go 1.27.4 de `flake.nix` reste tant que nixpkgs fournit 1.27.3.
+- [x] Go : `go get -u ./... && go mod tidy` (`chi` 5.5.0, `pgx` 5.12.0, `x/image` 0.48, `x/term` 0.48, `x/text` 0.44),
+      tests et intégration passés. `x/crypto` reste en 0.58 tant que GO-2026-5932 n'a pas de version étiquetée.
+- [x] npm : `npm update` dans les plages déclarées (`vue` 3.5.45, `vite` 8.3.8, `vitest` 5.1.0, `pinia` 4.1.0,
+      `vue-router` 5.5.0, `axios` 1.21.1, `element-plus` 2.14.8…). Les majeures (TypeScript 7, `vite-plugin-pwa` 2,
+      `jsdom` 31) sont hors de cette branche ; `primeicons` 8 reste exclu pour sa licence.
+- [x] La surcharge Go 1.27.4 de `flake.nix` reste tant que nixpkgs fournit 1.27.3.
 
 **Couverture Go**
 
-- [ ] `server/internal/tools/covercheck` : programme Go sans dépendance, avec ses tests. Il lit un profil fusionné,
-      dédoublonne les blocs, agrège par paquet, compare à `server/coverage-floors.txt`. Il échoue en listant paquet, mesure
-      et plancher, et signale tout plancher dépassé de 2 points ou plus.
-- [ ] `server/coverage-floors.txt` : les planchers de [tests.md](../tests.md) § 2, une ligne par périmètre, la ligne
-      « autres paquets de `internal/` » valant pour tout nouveau paquet.
-- [ ] CI, job `go` : `go test -race -shuffle=on ./...` (vérifié dans le shell Nix : `handler` en 22 s).
-- [ ] CI, job `go-integration` : `go test -tags integration -shuffle=on -coverpkg=./... -coverprofile=cover.out ./...`
-      puis `go run ./internal/tools/covercheck cover.out`.
+- [x] `server/internal/tools/covercheck` : programme Go sans dépendance, avec ses tests. Il lit un profil fusionné,
+      dédoublonne les blocs, agrège par paquet, compare à `server/coverage-floors.txt`. Il échoue en listant périmètre,
+      mesure et plancher ; il signale un plancher dépassé de 2 points ou plus, un paquet sans plancher et une ligne du
+      fichier qui ne correspond plus à aucun paquet.
+- [x] `server/coverage-floors.txt` : les planchers de [tests.md](../tests.md) § 2, une ligne par périmètre, la ligne
+      `internal/...` valant pour tout nouveau paquet.
+- [x] CI, job `go` : `go test -race -shuffle=on ./...`.
+- [x] CI, job `go-integration` : `go test -tags integration -coverpkg=./... -coverprofile=cover.out ./...` puis
+      `go run ./internal/tools/covercheck cover.out`. **Sans `-shuffle`** : voir « Écarts au plan ».
 
 **Couverture front**
 
-- [ ] `@vitest/coverage-istanbul` en dépendance de développement, à la version de `vitest`. Pas le fournisseur v8 : il
+- [x] `@vitest/coverage-istanbul` en dépendance de développement, à la version de `vitest`. Pas le fournisseur v8 : il
       compte pour zéro les fichiers qu'aucun test ne charge (mesuré : 63,4 % au lieu de 53,9 %).
-- [ ] `vite.config.ts` : `test.coverage` avec `provider: "istanbul"`, `include: ["src/**/*.{ts,vue}"]`,
+- [x] `vite.config.ts` : `test.coverage` avec `provider: "istanbul"`, `include: ["src/**/*.{ts,vue}"]`,
       `exclude: ["src/**/*.test.ts"]`, `thresholds` pour l'ensemble et pour `src/lib/**`.
-- [ ] Script `test:coverage` ; la CI le lance à la place de `npm test`. Dossier `coverage/` ignoré par git.
+- [x] Script `test:coverage` ; la CI le lance à la place de `npm test`. Dossier `coverage/` ignoré par git.
 
-**Gardes côté Go** ([tests.md](../tests.md) § 4)
+**Gardes côté Go** ([tests.md](../tests.md) § 4), listes d'exceptions `écart | constat` lues par `internal/guard`
 
-- [ ] **G1 — routes testées.** `testutil.NewTestServer` enregistre méthode, motif chi et statut de chaque requête. Le
-      `TestMain` du paquet `handler_test` parcourt `Router()` (`chi.Walk`) et échoue si une route n'a reçu ni succès ni
-      refus. Exceptions : `handler/testdata/untested_routes.txt`, soit les 32 routes de Q-012 et les routes à un seul cas.
-      Sans effet quand `-run` filtre les tests.
-- [ ] **G2 — codes d'erreur.** Relevé par `go/ast` des codes passés à `respondError` et à ses variantes. Chaque code est
-      une clé de `fr/errors.ts` et de `en/errors.ts`, et une valeur de l'`enum` du schéma `Error` (la liste devient un
-      `enum`). Avec l'enregistrement de G1 : tout statut d'erreur observé dans un test est déclaré par l'opération dans la
-      spec. Exceptions de départ : les écarts de C-009.
-- [ ] **G3 — rien en dur.** Un test de `internal/domains` charge les sept paquets, relève noms de types et UUID, et
-      échoue si l'un apparaît en littéral dans le socle Go (hors `domains/packages`, `external/connectors` et tests) ou
-      dans une migration postérieure à 013.
-- [ ] **G4 — paquets.** Pour chaque type : `x-title` et `x-description` en `fr` et `en`, `x-labels` de chaque propriété,
-      `x-enum-labels` de chaque valeur, `x-order` complet, clés en snake_case ASCII, préfixe d'UUID de sa sorte, unicité
-      des noms et des identifiants entre paquets. Exceptions de départ : les onze RelationTypes de C-020.
+- [x] **G1 — routes testées.** Les serveurs de test de `testutil` enregistrent méthode, motif chi et statut de chaque
+      requête (`testutil/routes.go`). Le `TestMain` du paquet `handler_test` parcourt `Router()` (`chi.Walk`) après la
+      suite et exige, pour chaque route, au moins un succès et un refus. Exceptions :
+      `handler/testdata/untested_routes.txt`, **72 entrées** (33 routes sans aucun test, 12 sans succès, 27 sans refus).
+      Sans effet quand `-run` filtre les tests ou qu'un test a échoué.
+- [x] **G2 — codes d'erreur.** Relevé par `go/ast` des codes passés à `respondError`, à `writeError` et aux littéraux
+      `model.APIError` (51 codes). Chaque code est une clé de `fr/errors.ts` et de `en/errors.ts`, et une valeur de
+      l'`enum` du schéma `Error`, ajouté à la spec avec les 45 codes que sa description listait ; l'inverse aussi (un
+      code traduit ou listé que le serveur n'émet plus échoue). Avec l'enregistrement de G1 : tout statut d'erreur
+      répondu à un test est déclaré par l'opération. Exceptions : `handler/testdata/error_code_exceptions.txt`
+      (**8 entrées**, les écarts de C-009) et `handler/testdata/undeclared_statuses.txt` (**6 entrées**, trouvées par le
+      garde).
+- [x] **G3 — rien en dur.** Un test de `internal/domains` charge les sept paquets, relève noms de types et UUID, et
+      échoue si l'un apparaît en littéral dans le Go du serveur (hors `external/connectors`, `testutil` et tests) ou
+      dans une migration postérieure à 013. **Aucun écart** : `domains/testdata/hard_coded.txt` est vide.
+- [x] **G4 — paquets.** Pour chaque type : `x-title` et `x-description` en `fr` et `en`, `x-labels` de chaque propriété,
+      `x-enum-labels` de chaque valeur d'enum d'une propriété du type, `x-order` complet, clés et valeurs d'enum en
+      snake_case ASCII, préfixe d'UUID de sa sorte, unicité des noms. Exceptions :
+      `domains/testdata/package_conventions.txt`, **22 entrées**, soit les onze RelationTypes de C-020.
 
-**Gardes côté front** (`web/src/conventions.test.ts`)
+**Gardes côté front** (`web/src/conventions.test.ts`, aides dans `web/tests/conventions.ts`, listes `web/tests/*.json`)
 
-- [ ] **G5 — vues et composants testés.** Tout `.vue` de `views/` et `components/` est importé par un `*.test.ts`.
-      Exceptions : `tests/untested.json` (les vues et composants de Q-005).
-- [ ] **G6 — taille.** Aucun `.vue` au-dessus de 400 lignes. Exceptions avec leur taille, qui ne peut pas grandir :
-      `ModerationView` 550, `ItemDetailView` 460.
-- [ ] **G7 — points uniques.** `v-html` dans les seuls fichiers listés ; `axios` importé hors `api/client.ts` pour
-      `isAxiosError` seulement ; lecture directe d'une clé `x-*` dans `lib/schema.ts` et l'éditeur de schéma seulement
-      (exception : `lib/itemSearch.ts`, C-022). Même contrôle que G3 sur `web/src`.
-- [ ] **G8 — fixtures.** `tests/fixtures/seed-schemas.json` comparé aux paquets lus sur disque. Exception de départ :
-      les sept types d'avis (C-019).
+- [x] **G5 — vues et composants testés.** Tout `.vue` de `views/` et `components/` est importé directement par un
+      `*.test.ts`. Exceptions : `tests/untested.json`, **108 entrées** (voir « Écarts au plan »).
+- [x] **G6 — taille.** Aucun `.vue` au-dessus de 400 lignes. Exceptions avec leur taille, qui ne peut pas grandir :
+      `tests/oversized.json`, `ModerationView` 550, `ItemDetailView` 460.
+- [x] **G7 — points uniques.** `tests/single-points.json` : `v-html` dans les seuls fichiers listés (2 entrées, S-014) ;
+      `axios` hors `api/client.ts` pour `isAxiosError` seulement (aucune) ; lecture directe d'une clé `x-*` dans
+      `lib/schema.ts` et l'éditeur de schéma seulement (1 entrée : `lib/itemSearch.ts`, C-022) ; pendant de G3 sur
+      `web/src`, hors catalogues i18n (aucune).
+- [x] **G8 — fixtures.** `tests/fixtures/seed-schemas.json` comparé aux paquets lus sur disque. Exceptions :
+      `tests/fixtures-missing.json`, les sept types d'avis (C-019).
 
 **Outillage et documentation**
 
-- [ ] `.github/pull_request_template.md` : la liste « terminé » (tests de non-régression, planchers, gardes, docs,
+- [x] `.github/pull_request_template.md` : la liste « terminé » (tests de non-régression, planchers, gardes, docs,
       audits CVE).
-- [ ] Skill d'audit : `outils.sh` relève la couverture face aux planchers et la taille de chaque liste d'exceptions ;
-      `checklists/qualite.md` et `modele-rapport.md` les reprennent, pour suivre la tendance d'un audit à l'autre.
-- [ ] `CLAUDE.md` (règle 4 et commandes), README « Vérifier avant un commit », `server/CLAUDE.md`, `web/CLAUDE.md` :
-      les nouvelles commandes. [tests.md](../tests.md) : retirer la note « Mise en place », mettre le § 7 à jour.
+- [x] Skill d'audit : `outils.sh` compare la couverture aux planchers (`go-couverture.txt`, `npm-test.txt`) et relève
+      la taille de chaque liste d'exceptions ; `checklists/qualite.md` et `modele-rapport.md` les reprennent, pour suivre
+      la tendance d'un audit à l'autre.
+- [x] `CLAUDE.md` (règles 4 et 8, commandes), README « Vérifier avant un commit », `server/CLAUDE.md`, `web/CLAUDE.md` :
+      les nouvelles commandes. [tests.md](../tests.md) : note « Mise en place » retirée, § 4 et § 7 à jour.
 
-**Le lot est bon quand** : retirer une traduction d'`errors.ts` fait échouer G2 ; supprimer un fichier de test de
-handler fait échouer G1 ; ajouter une vue sans test fait échouer G5 et baisser la couverture sous le plancher.
+**Le lot est bon quand** — vérifié le 2026-11-11, chaque garde vu en échec puis remis en état :
+
+- retirer la traduction de `not_lendable` dans `fr/errors.ts` fait échouer G2 ; un code inconnu aussi (trois écarts) ;
+- retirer `health_test.go` fait échouer G1 (`GET /api/v1/healthz sans test`) ; une entrée inutile dans une liste aussi ;
+- un littéral `"Series"`, un UUID de paquet ou une migration qui nomme un type font échouer G3 ; un libellé retiré d'un
+  paquet fait échouer G4 ;
+- une vue sans test fait échouer G5 ; un `.vue` de 401 lignes G6 ; `v-html`, `axios.get`, `s["x-order"]` ou
+  `"Series"` hors des fichiers prévus G7 ; une fixture modifiée G8 ;
+- un seuil relevé d'un point fait échouer `npm run test:coverage` ; `covercheck` échoue sous un plancher (ses tests).
+
+**Mesures après le lot** : Go, ensemble 79,0 % (plancher 78), `handler` 73,9 %, `store` 76,1 % ; front
+53,93 / 54,48 / 44,02 / 54,95 %, `src/lib/**` 85,19 / 82,46 / 85,95 / 86,85 %. Aucun plancher à relever.
+
+**Écarts au plan**, à connaître pour les lots suivants :
+
+1. **Pas de `-shuffle` sur l'intégration.** Mélangés, quatre tests du store échouent (`TestExportCatalog_Seed`,
+   `TestImportCatalog_Idempotent`, `TestImportCatalog_RestoresEmptyDatabase`, `TestListItems_Filters`, graine
+   `1794409739459888085`) : ils partagent une base et comptent sur l'état laissé par le seed. Les tests unitaires, eux,
+   sont mélangés. Correction ajoutée au lot E.
+2. **G1 voit plus large que Q-012.** Le rapport comptait 32 routes sans test et 7 à un seul cas, par lecture ; le garde
+   en mesure 33 et 39 (dont `GET /items/{id}` et `GET /collections/{id}`, jamais testées en succès). Le lot E vide les
+   72 entrées.
+3. **G2 a trouvé six statuts non déclarés**, absents du rapport : 409 et 422 sur `PUT /item-types/{id}` et
+   `PUT /collection-types/{id}`, 409 sur `POST /collections/{id}/items`, 404 sur `GET /external/{connector}/works`.
+   Ajoutés au lot D. Les statuts de C-009 et C-010 (429 sur l'avis, 400 sur `/me/gifts`, 401 sur `/share*`) ne sont pas
+   vus : aucun test ne les provoque encore.
+4. **G5 démarre à 108 entrées, pas 33.** Les 33 de Q-005 ; 16 composants qu'aucun test ne charge, absents du rapport ;
+   59 composants sans test propre, montés seulement par le test d'un parent. Le sort de ces 59 est à décider à
+   l'ouverture du lot E.
+5. **`vue-tsc` épinglé en 3.3.13.** La 3.3.14 refuse du code valide (`ArticleSection.vue` : `auth.isAuthenticated`
+   dans un gabarit). À réessayer à chaque audit.
+6. **G4 ne demande un libellé qu'aux enums du premier niveau.** L'enum imbriqué `sources.source` (`bnf`, `wikidata`…)
+   n'a de libellé dans aucun paquet ; il s'agit de noms propres de sources, hors du constat C-020.
 
 ## Lot A — Anonymat et blocage
 
@@ -268,7 +309,11 @@ Décision 3 : Node 26 partout.
 - [ ] **C-009 — codes d'erreur des phases 6 et 7.** Traduction `fr` et `en` de `comments_closed` ; 429 sur
       `PUT /items/{id}/reviews/mine` ; `invalid_quantity` nommé sur l'ajout et la modification d'un lot ; 400 sur
       `GET /me/gifts` ; les six codes manquants ajoutés à l'`enum` du schéma `Error`.
-      Garde : la liste d'exceptions de G2 est vide à la fin du lot.
+      Garde : `error_code_exceptions.txt` (G2) est vide à la fin du lot.
+- [ ] **Statuts non déclarés, trouvés par G2 au lot 0.** 409 et 422 sur `PUT /item-types/{id}` et
+      `PUT /collection-types/{id}` ; 404 sur `GET /external/{connector}/works` ; 409 sur `POST /collections/{id}/items`
+      (à vérifier d'abord : depuis P7-1 l'ajout crée toujours un lot, le test qui provoque ce 409 est peut-être périmé).
+      Garde : `undeclared_statuses.txt` (G2) est vide à la fin du lot.
 - [ ] **C-010 — réponses nommées des propositions.** Composants de réponse propres (`proposal_state`, `proposal_quota`,
       `proposal_invalid`, `proposal_conflict`, `proposal_meta_types`, `own_proposal`) ; 401 sur `/share*` ; 500 sur les
       quatre routes `/external/*`. Garde : G2, par les statuts observés.
@@ -291,11 +336,16 @@ Décision 3 : Node 26 partout.
 
 Le lot vide les listes d'exceptions de G1 et G5, puis relève les planchers aux cibles.
 
-- [ ] **Q-012 — les 32 routes sans test.** Un fichier de cas tabulaires par domaine avec `runRouteCases` : types d'avis,
-      « mes avis », recommandations reçues, blocages, articles, journal et compteur de modération, modération des
-      commentaires et des articles, liens d'ami, prêts d'un lot, `/me/loans`, `/me/gifts`. Chaque cas de lecture vérifie
-      ce que la réponse retire : un bloqué anonyme jamais nommé, l'offrant absent de `ListMyGifts` pour le propriétaire.
-      Les sept routes à un seul cas reçoivent leur refus. `untested_routes.txt` est vide à la fin.
+- [ ] **Q-012 — les routes sans test.** Mesure de G1 au lot 0 : 33 routes sans aucun test, 12 sans succès, 27 sans
+      refus (`handler/testdata/untested_routes.txt`). Un fichier de cas tabulaires par domaine avec `runRouteCases` :
+      types d'avis, « mes avis », recommandations reçues, blocages, articles, journal et compteur de modération,
+      modération des commentaires et des articles, liens d'ami, prêts d'un lot, `/me/loans`, `/me/gifts`. Chaque cas de
+      lecture vérifie ce que la réponse retire : l'offrant absent de `ListMyGifts` pour le propriétaire. Les 39 routes à
+      un seul cas reçoivent le cas qui manque (souvent le 401 ou le 404). `untested_routes.txt` est vide à la fin.
+- [ ] **Tests d'intégration indépendants de leur ordre** (trouvé au lot 0). Les tests qui comptent sur l'état du seed
+      (`TestExportCatalog_Seed`, `TestImportCatalog_*`, `TestListItems_Filters`…) prennent une base à eux, ou ceux qui
+      écrivent nettoient derrière eux. Le lot est bon quand `go test -tags integration -shuffle=on ./internal/store/`
+      passe dix fois de suite ; la CI ajoute alors `-shuffle=on` au job `go-integration`.
 - [ ] **Q-005 — vues et composants.** Dans l'ordre :
   1. `ModerationView`, `LoansView`, et `LotEditDialog`, `LotSplitDialog`, `LotMergeDialog` montés pour de vrai ;
   2. `RecommendationsView`, `MembersView`, `ReserveDialog`, `GivenGiftsBlock`, `LotLoansDialog`, `LotDialogs`,
@@ -304,7 +354,15 @@ Le lot vide les listes d'exceptions de G1 et G5, puis relève les planchers aux 
      `ResetPasswordView`, `StatsView`, les trois vues publiques, les six vues d'administration) : au moins un test de
      montage avec le rendu nominal et le cas d'erreur.
 
-  `tests/untested.json` est vide à la fin, ou ne garde que des entrées justifiées une à une.
+  4. les 16 composants qu'aucun test ne charge, relevés par G5 au lot 0 (`InvitationsCard`, `AdminTypeList`,
+     `ExportButton`, `GraphNodeDialog`, `RelatedToTag`, `AppLayout`, `AppMoreSheet`, `AppSidebar`, `AppTopBar`,
+     `AppUserCard`, `PublicLayout`, `ThemeToggle`, `OfflineCover`, `OfflineCoversSettings`, `OfflineItemRow`,
+     `ReviewUserList`).
+
+  `tests/untested.json` (108 entrées au lot 0) ne garde à la fin que des entrées justifiées une à une. **À décider à
+  l'ouverture du lot** : les 59 composants sans test propre, mais réellement montés par le test d'un parent
+  (`AppSpinner`, `PageHeader`, `UserAvatar`…). Soit chacun reçoit son test, soit G5 les admet quand un test les
+  charge sans bouchon, et la liste ne garde que les autres.
 - [ ] **Q-024 — la redirection se vérifie.** `redirectToLogin` passe par une fonction de navigation remplaçable ; le
       test affirme son appel ; la ligne « navigation to another Document » disparaît de `npm test`.
 - [ ] **Planchers.** `handler` 80 %, `store` 80 %, ensemble Go 82 % ; front 65 % de lignes, `lib` 90 %. Si une cible

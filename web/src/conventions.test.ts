@@ -1,0 +1,373 @@
+import { describe, expect, it } from "vitest";
+import {
+  againstExceptions,
+  axiosMisuses,
+  importedVueFiles,
+  lineAt,
+  lineCount,
+  sameJson,
+  stripComments,
+  withoutReason,
+} from "../tests/conventions";
+import fixtureJson from "../tests/fixtures/seed-schemas.json";
+import fixturesMissingJson from "../tests/fixtures-missing.json";
+import oversizedJson from "../tests/oversized.json";
+import singlePointsJson from "../tests/single-points.json";
+import untestedJson from "../tests/untested.json";
+
+// Tests de garde du front (docs/tests.md § 4 ; lot 0 des correctifs de l'audit du 2026-11-11) :
+// chacun vérifie une convention sur tout `src/`. Une liste d'exceptions (tests/*.json) associe
+// un fichier à son constat et ne fait que fondre : une entrée devenue inutile fait échouer le
+// garde, en ajouter une est une décision du mainteneur.
+
+type Exceptions = Record<string, string>;
+interface SeedSchema {
+  id: string;
+  name: string;
+  schema: unknown;
+}
+interface PackageType {
+  id: string;
+  name: string;
+  attributes_schema: unknown;
+}
+type PackageKind =
+  "item_types" | "relation_types" | "collection_types" | "review_types";
+type DomainPackage = Partial<Record<PackageKind, PackageType[]>>;
+
+const untested = untestedJson as Exceptions;
+const oversized = oversizedJson as Record<
+  string,
+  { max: number; reason: string }
+>;
+const singlePoints = singlePointsJson as Record<string, Exceptions>;
+const fixturesMissing = fixturesMissingJson as Exceptions;
+const fixture = fixtureJson as SeedSchema[];
+
+/** Sources par chemin `src/…`. */
+function sources(glob: Record<string, unknown>): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(glob).map(([path, src]) => [path.slice(1), src as string]),
+  );
+}
+const vueSources = sources(
+  import.meta.glob("/src/**/*.vue", {
+    query: "?raw",
+    import: "default",
+    eager: true,
+  }),
+);
+const tsSources = sources(
+  import.meta.glob("/src/**/*.ts", {
+    query: "?raw",
+    import: "default",
+    eager: true,
+  }),
+);
+const isTest = (path: string) => path.endsWith(".test.ts");
+const testSources = Object.entries(tsSources).filter(([path]) => isTest(path));
+/** Code de l'application, tests exclus, commentaires retirés. */
+const appCode = Object.entries({ ...vueSources, ...tsSources })
+  .filter(([path]) => !isTest(path))
+  .map(([path, src]) => [path, stripComments(src)] as const);
+
+const packages = Object.values(
+  import.meta.glob("../../server/internal/domains/packages/*.json", {
+    import: "default",
+    eager: true,
+  }),
+) as DomainPackage[];
+const KINDS: PackageKind[] = [
+  "item_types",
+  "relation_types",
+  "collection_types",
+  "review_types",
+];
+const packageTypes = packages.flatMap((pkg) =>
+  KINDS.flatMap((kind) => pkg[kind] ?? []),
+);
+
+/** Fichiers en écart avec une règle : `chemin` → lignes fautives. */
+function offenders(
+  find: (path: string, code: string) => number[],
+): Map<string, number[]> {
+  const out = new Map<string, number[]>();
+  for (const [path, code] of appCode) {
+    const lines = find(path, code);
+    if (lines.length > 0) out.set(path, lines);
+  }
+  return out;
+}
+
+function matchLines(code: string, re: RegExp): number[] {
+  return [...code.matchAll(re)].map((m) => lineAt(code, m.index));
+}
+
+/** Vérifie les écarts d'un point unique contre sa liste de `tests/single-points.json`. */
+function expectSinglePoint(
+  rule: string,
+  list: string,
+  found: Map<string, number[]>,
+) {
+  const exceptions = singlePoints[list] ?? {};
+  const { unlisted, stale } = againstExceptions(found.keys(), exceptions);
+  expect(
+    unlisted.map((path) => `${path}:${found.get(path)!.join(",")}`),
+    `${rule} — écart hors des fichiers prévus (fichier:lignes)`,
+  ).toEqual([]);
+  expect(
+    stale,
+    `${rule} — entrée inutile de tests/single-points.json (« ${list} ») : l'écart a disparu, retirer l'entrée`,
+  ).toEqual([]);
+  expect(
+    withoutReason(exceptions),
+    `${rule} — entrée de tests/single-points.json sans constat ni raison`,
+  ).toEqual([]);
+}
+
+describe("G5 — vues et composants testés", () => {
+  const targets = Object.keys(vueSources).filter(
+    (path) =>
+      path.startsWith("src/views/") || path.startsWith("src/components/"),
+  );
+  const tested = new Set(
+    testSources.flatMap(([path, src]) => importedVueFiles(path, src)),
+  );
+
+  it("tout .vue de views/ et de components/ est importé par un test", () => {
+    expect(targets.length).toBeGreaterThan(100);
+    expect(tested.size).toBeGreaterThan(30);
+    const { unlisted, stale } = againstExceptions(
+      targets.filter((path) => !tested.has(path)),
+      untested,
+    );
+    expect(
+      unlisted,
+      "G5 — vue ou composant qu'aucun *.test.ts n'importe : écrire son test de montage (docs/tests.md § 5)",
+    ).toEqual([]);
+    expect(
+      stale,
+      "G5 — entrée inutile de tests/untested.json : le fichier a maintenant son test, ou n'existe plus ; retirer l'entrée",
+    ).toEqual([]);
+    expect(
+      withoutReason(untested),
+      "G5 — entrée de tests/untested.json sans constat ni raison",
+    ).toEqual([]);
+  });
+});
+
+describe("G6 — taille des fichiers .vue", () => {
+  const MAX_LINES = 400;
+  const sizes = Object.entries(vueSources).map(
+    ([path, src]) => [path, lineCount(src)] as const,
+  );
+
+  it(`aucun .vue ne dépasse ${MAX_LINES} lignes`, () => {
+    expect(sizes.length).toBeGreaterThan(100);
+    const { unlisted, stale } = againstExceptions(
+      sizes.filter(([, lines]) => lines > MAX_LINES).map(([path]) => path),
+      oversized,
+    );
+    const size = new Map(sizes);
+    expect(
+      unlisted.map((path) => `${path} (${size.get(path)} lignes)`),
+      `G6 — fichier .vue de plus de ${MAX_LINES} lignes : extraire un composant (web/CLAUDE.md, « Taille »)`,
+    ).toEqual([]);
+    expect(
+      stale,
+      `G6 — entrée inutile de tests/oversized.json : le fichier est revenu à ${MAX_LINES} lignes ou moins, ou n'existe plus ; retirer l'entrée`,
+    ).toEqual([]);
+    expect(
+      withoutReason(oversized),
+      "G6 — entrée de tests/oversized.json sans constat ni raison",
+    ).toEqual([]);
+  });
+
+  it("un fichier en exception ne grandit pas", () => {
+    const size = new Map(sizes);
+    const grown = Object.entries(oversized)
+      .filter(([path, { max }]) => (size.get(path) ?? 0) > max)
+      .map(([path, { max }]) => `${path} (${size.get(path)} lignes > ${max})`);
+    expect(
+      grown,
+      "G6 — fichier au-dessus de la taille notée dans tests/oversized.json : une exception ne grandit pas",
+    ).toEqual([]);
+  });
+});
+
+describe("G7 — points uniques", () => {
+  it("v-html reste dans les fichiers listés", () => {
+    expectSinglePoint(
+      "G7, v-html",
+      "v-html",
+      offenders((path, code) =>
+        path.endsWith(".vue") ? matchLines(code, /\bv-html\b/g) : [],
+      ),
+    );
+  });
+
+  it("axios ne sort d'api/client.ts que pour isAxiosError", () => {
+    expectSinglePoint(
+      "G7, axios (web/CLAUDE.md : ajouter une fonction dans api/client.ts)",
+      "axios",
+      offenders((path, code) =>
+        path === "src/api/client.ts" ? [] : axiosMisuses(code),
+      ),
+    );
+  });
+
+  it("une clé x-* ne se lit que dans lib/schema.ts et l'éditeur de schéma", () => {
+    const allowed = (path: string) =>
+      path === "src/lib/schema.ts" ||
+      /^src\/components\/common\/(Schema[A-Za-z]*\.vue|schemaBuilder[A-Za-z]*\.ts)$/.test(
+        path,
+      );
+    expect(appCode.filter(([path]) => allowed(path)).length).toBeGreaterThan(5);
+    expectSinglePoint(
+      "G7, clés x-* (passer par lib/schema.ts)",
+      "x-keys",
+      offenders((path, code) =>
+        allowed(path) ? [] : matchLines(code, /["'`]x-[a-z]/g),
+      ),
+    );
+  });
+
+  // Pendant front du garde G3 (server/internal/domains) : rien de métier codé en dur.
+  it("aucun type des paquets de domaine n'est nommé en dur", () => {
+    expect(packages.length).toBeGreaterThanOrEqual(7);
+    expect(packageTypes.length).toBeGreaterThan(50);
+    const names = [...new Set(packageTypes.map((t) => t.name))];
+    const nameRe = new RegExp("([\"'`])(?:" + names.join("|") + ")\\1", "g");
+    const ids = packageTypes.map((t) => t.id);
+    expectSinglePoint(
+      "G7, type de paquet en dur (nom technique ou UUID ; lire le méta-type et lib/schema.ts)",
+      "domain-literals",
+      offenders((path, code) => [
+        // Les catalogues i18n sont du texte d'interface (« Label », « Series »), pas du code.
+        ...(path.startsWith("src/i18n/locales/")
+          ? []
+          : matchLines(code, nameRe)),
+        ...ids
+          .filter((id) => code.includes(id))
+          .map((id) => lineAt(code, code.indexOf(id))),
+      ]),
+    );
+  });
+});
+
+describe("G8 — fixtures des schémas", () => {
+  // Même transformation que scripts/seed-fixtures.mjs.
+  const expected = new Map<string, SeedSchema>(
+    packageTypes.map((t) => [
+      t.id,
+      { id: t.id, name: t.name, schema: t.attributes_schema },
+    ]),
+  );
+  const actual = new Map(fixture.map((entry) => [entry.id, entry]));
+  const regenerate =
+    "régénérer tests/fixtures/seed-schemas.json (commande dans web/CLAUDE.md)";
+
+  it("tests/fixtures/seed-schemas.json correspond aux paquets de domaine", () => {
+    expect(expected.size).toBeGreaterThan(50);
+    const label = (entry: SeedSchema) => `${entry.name} (${entry.id})`;
+    expect(
+      fixture.filter((entry) => !expected.has(entry.id)).map(label),
+      `G8 — schéma de la fixture absent des paquets : ${regenerate}`,
+    ).toEqual([]);
+    expect(
+      fixture
+        .filter(
+          (entry) =>
+            expected.has(entry.id) && !sameJson(entry, expected.get(entry.id)),
+        )
+        .map(label),
+      `G8 — schéma de la fixture différent de celui du paquet : ${regenerate}`,
+    ).toEqual([]);
+    const { unlisted, stale } = againstExceptions(
+      [...expected.keys()].filter((id) => !actual.has(id)),
+      fixturesMissing,
+    );
+    expect(
+      unlisted.map((id) => label(expected.get(id)!)),
+      `G8 — type d'un paquet absent de la fixture : ${regenerate}`,
+    ).toEqual([]);
+    expect(
+      stale,
+      "G8 — entrée inutile de tests/fixtures-missing.json : le type est dans la fixture, ou n'existe plus ; retirer l'entrée",
+    ).toEqual([]);
+    expect(
+      withoutReason(fixturesMissing),
+      "G8 — entrée de tests/fixtures-missing.json sans constat ni raison",
+    ).toEqual([]);
+  });
+});
+
+// Les gardes ne valent que par ce qu'ils détectent : un cas par motif, pour qu'une retouche des
+// aides ne les rende pas muets.
+describe("détection des gardes", () => {
+  it("retire les commentaires sans toucher aux chaînes ni aux numéros de ligne", () => {
+    const src = [
+      'const a = "https://exemple.org"; // `x-label`',
+      "/* v-html",
+      "   sur deux lignes */",
+      "<!-- v-html -->",
+      'const b = "x-order";',
+    ].join("\n");
+    const code = stripComments(src);
+    expect(code).toContain('"https://exemple.org"');
+    expect(code).not.toContain("v-html");
+    expect(code).not.toContain("x-label");
+    expect(lineAt(code, code.indexOf('"x-order"'))).toBe(5);
+  });
+
+  it("relève les .vue importés par un test, pas ceux qu'il remplace", () => {
+    const src = [
+      'import A from "./A.vue";',
+      'import B from "@/components/common/B.vue";',
+      'const C = () => import("../views/C.vue");',
+      'vi.mock("./D.vue");',
+      '// import E from "./E.vue";',
+    ].join("\n");
+    expect(importedVueFiles("src/components/item/X.test.ts", src)).toEqual([
+      "src/components/item/A.vue",
+      "src/components/common/B.vue",
+      "src/components/views/C.vue",
+    ]);
+  });
+
+  it.each([
+    ['import axios from "axios";\nif (axios.isAxiosError(e)) throw e;', []],
+    ['import { isAxiosError } from "axios";', []],
+    ['import type { AxiosError } from "axios";', []],
+    ['import { isAxiosError, type AxiosError } from "axios";', []],
+    ['import axios from "axios";\nawait axios.get("/items");', [2]],
+    ['import { AxiosError } from "axios";', [1]],
+    ['const { default: axios } = await import("axios");', [1, 1]],
+  ])("axios : %s", (src, lines) => {
+    expect(axiosMisuses(src)).toEqual(lines);
+  });
+
+  it("compte les lignes comme wc -l", () => {
+    expect(lineCount("a\nb\n")).toBe(2);
+    expect(lineCount("")).toBe(0);
+  });
+
+  it("sépare les écarts non listés des entrées inutiles", () => {
+    expect(againstExceptions(["a", "b"], { b: "Q-001", c: "Q-002" })).toEqual({
+      unlisted: ["a"],
+      stale: ["c"],
+    });
+    expect(withoutReason({ a: "Q-001", b: " ", c: { reason: "" } })).toEqual([
+      "b",
+      "c",
+    ]);
+  });
+
+  it("compare deux JSON sans tenir compte de l'ordre des clés", () => {
+    expect(
+      sameJson({ a: 1, b: [1, { c: 2 }] }, { b: [1, { c: 2 }], a: 1 }),
+    ).toBe(true);
+    expect(sameJson({ a: 1 }, { a: 1, b: 2 })).toBe(false);
+    expect(sameJson([1, 2], [2, 1])).toBe(false);
+  });
+});

@@ -43,7 +43,7 @@ leur emplacement par Claude Code). Un nouveau document va dans `docs/`, avec une
 | [docs/phases/interactions.md](docs/phases/interactions.md)             | Phase 6 (livrée en test) : avis à critères, modération et réactions, commentaires, articles, recommandations et blocage                                                                                                   |
 | [docs/phases/exemplaires.md](docs/phases/exemplaires.md)               | Phase 7 (en cours, P7-1 livré) : exemplaires multiples (lots avec quantité), amis, prêts, cadeaux réservés                                                                                                                |
 | [docs/tests.md](docs/tests.md)                                         | **Politique de tests** : niveaux, planchers de couverture et cliquet, tests de non-régression, tests de garde et listes d'exceptions, ce qu'un changement doit apporter comme tests                                       |
-| [docs/phases/correctifs-audit-2026-11.md](docs/phases/correctifs-audit-2026-11.md) | Correctifs de l'audit du 2026-11-11 (planifiés, rien de livré) : décisions du mainteneur, lots 0 (filet : couverture en CI, gardes) et A à G, test de non-régression de chaque constat |
+| [docs/phases/correctifs-audit-2026-11.md](docs/phases/correctifs-audit-2026-11.md) | Correctifs de l'audit du 2026-11-11 (lot 0 livré, A à G planifiés) : décisions du mainteneur, lots 0 (filet : couverture en CI, gardes) et A à G, test de non-régression de chaque constat |
 | [docs/idées.md](docs/idées.md)                                         | Pistes notées mais non retenues : prêts, cadeaux, comparaison de collections, suivi, suppression du compte…                                                                                                               |
 
 ## Modèle en une table
@@ -121,8 +121,11 @@ nix develop -c go build ./...
 nix develop -c gofmt -l .            # doit ne rien afficher
 nix develop -c go vet ./...
 nix develop -c golangci-lint run ./...
-nix develop -c go test ./...
+nix develop -c go test -race -shuffle=on ./...               # tests unitaires et gardes G1 à G4, comme la CI
 nix develop -c go test -tags integration ./internal/store/   # SQL réel : PostgreSQL requis (pg-start)
+# Couverture face aux planchers (coverage-floors.txt) : profil fusionné unitaires + intégration, PostgreSQL requis
+nix develop -c go test -tags integration -coverpkg=./... -coverprofile=cover.out ./...
+nix develop -c go run ./internal/tools/covercheck cover.out
 nix develop -c govulncheck ./...
 nix develop -c go run .
 
@@ -132,7 +135,8 @@ nix develop -c npm run dev          # Vite
 nix develop -c npm run type-check   # vue-tsc — à lancer après toute modif TS/Vue
 nix develop -c npm run lint         # eslint (flat config) ; `lint:fix` pour corriger
 nix develop -c npm run format:check # prettier ; `format` pour réécrire
-nix develop -c npm test             # vitest (src/**/*.test.ts)
+nix develop -c npm test             # vitest (src/**/*.test.ts), gardes G5 à G8 compris
+nix develop -c npm run test:coverage # les mêmes tests + planchers de couverture (vite.config.ts), comme la CI
 nix develop -c npm run build
 
 # Stack complète conteneurisée (front :3000, API :8080/api/v1, PG :5432)
@@ -165,8 +169,10 @@ Production : images publiées par la CI sur ghcr.io (job `images`, tags `v*` et 
    chargées après l'installation des paquets. UUID lisibles par préfixe — `a…` users, `b…` item_types, `c…` relation_types,
    `d…` collection_types, `e…` items, `f0…` collections des seeds, `f1…` review_types. Garder ce schéma pour les nouveaux jeux de données
    (prendre des plages libres, ne pas renuméroter l'existant).
-4. Avant de dire « terminé » : `gofmt -l .` + `go vet` + `golangci-lint run` + `go test ./...` côté
-   server, `npm run lint` + `npm run lint:openapi` (dès que `api/openapi.yaml` change) + `npm run format:check` + `npm run type-check` + `npm test` côté web,
+4. Avant de dire « terminé » : `gofmt -l .` + `go vet` + `golangci-lint run` + `go test -race -shuffle=on ./...` +
+   couverture face aux planchers (`go test -tags integration -coverpkg=./... -coverprofile=cover.out ./...` puis
+   `go run ./internal/tools/covercheck cover.out`, PostgreSQL requis) côté server, `npm run lint` + `npm run lint:openapi`
+   (dès que `api/openapi.yaml` change) + `npm run format:check` + `npm run type-check` + `npm run test:coverage` côté web,
    selon ce qui a été touché (via `nix develop -c` si besoin). **Audits CVE avant le dernier commit, toujours
    des deux côtés** (de nouveaux avis paraissent sans que le code change) : `govulncheck ./...` dans `server/` et
    `npm audit --audit-level=high` dans `web/` ; corriger ce qui a un correctif non cassant (`npm audit fix`, `go get
@@ -188,11 +194,17 @@ Production : images publiées par la CI sur ghcr.io (job `images`, tags `v*` et 
    - **Un bug corrigé laisse un test** de non-régression, écrit avant le correctif et vu en échec, avec un commentaire
      d'origine (`// Audit S-008`).
    - **Une convention vérifiable a son test de garde** ; une liste d'exceptions ne fait que diminuer, y ajouter une
-     entrée est une décision du mainteneur.
+     entrée est une décision du mainteneur. Gardes en place (§ 4) : G1 routes testées, G2 codes et statuts d'erreur
+     (`server/internal/handler/guards_test.go`, listes `handler/testdata/*.txt`), G3 rien en dur, G4 conventions des
+     paquets (`server/internal/domains/guards_test.go`, `domains/testdata/*.txt`), G5 vues et composants testés, G6
+     taille des `.vue`, G7 `v-html` / `axios` / clés `x-*` aux endroits prévus, G8 fixtures
+     (`web/src/conventions.test.ts`, listes `web/tests/*.json`). Corriger un écart listé = retirer son entrée, le
+     garde échoue sinon.
    - **Tout nouveau code arrive avec ses tests dans le même commit** (route, requête SQL, vue, composant, code d'erreur,
      extension `x-*`, type de paquet : tableau du § 5). Ni `t.Skip`, ni `it.skip`, ni `.only` dans un commit.
-   - Les contrôles automatiques (planchers en CI, gardes G1 à G8) arrivent avec le lot 0 de
-     `docs/phases/correctifs-audit-2026-11.md` ; d'ici là, mesurer à la main (§ 2 « Mesurer »).
+   - La CI vérifie planchers et gardes depuis le lot 0 de `docs/phases/correctifs-audit-2026-11.md` (2026-11-11) :
+     `server/coverage-floors.txt` lu par `covercheck`, `test.coverage.thresholds` de `web/vite.config.ts`. Les tests
+     d'intégration du store dépendent encore de leur ordre : pas de `-shuffle` sur ce job avant le lot E.
 
 ## Où en est le projet
 
@@ -211,4 +223,4 @@ dans `docs/phases/mobile.md`. Retours de la v0.4.0 (branche `retours-mobile`, fu
 l'application, loupe et rotation au redressement, visionneuse maison, menus des relations et des collections, thème des
 pages publiques. Documentation restructurée le 2026-11-01 : tout dans `docs/`, README seul à la racine, `LICENSE` (MIT).
 Phase 6 (interactions, `docs/phases/interactions.md`), branche `phase6-interactions` : I-0 (avis et critères), I-1 (signalements, modération, réactions, rôle `moderator`) I-2 (commentaires), I-3 (articles validés par la modération) et I-4 (recommandations, blocage) livrés : Phase 6 close le 2026-11-07, livrée en test ; restent le cadre légal et le RGPD avant l'ouverture publique. Phase 7 (exemplaires multiples, amis, prêts, cadeaux réservés, `docs/phases/exemplaires.md`), branche `phase7-exemplaires` : conception tranchée le 2026-11-07 ; P7-1 (lots avec quantité, routes `/collections/{collectionId}/lots/{lotId}`, scission et fusion, paquet `collections` v5) livré le 2026-11-08, puis P7-1b (types d'item acceptés par une collection, collections spécialisées, tri par défaut, migration 021) et P7-2 (amis, visibilité `friends`, liens d'ami, migrations 022–023, onglets « Amis » / « Annuaire » de la page Membres), P7-3 (prêts, migration 024, `x-lendable`, paquet `collections` v6) et P7-4 (cadeaux réservés, durée limitée, migrations 025–026, `x-reservable`, paquet `collections` v7, page « Prêts et cadeaux ») : Phase 7 close le 2026-11-08, échanges reportés ; P7-4b (remise d'un cadeau confirmée par le propriétaire, migration 027) et P7-4c (onglet « Reçus », cadeaux reçus gardés des deux côtés) le 2026-11-10.
-Audit du 2026-11-11 (`docs/audits/2026-11-11.md`, phases 6 et 7 relues pour la première fois : 37 constats ouverts, dont un haut, S-008) : branche `correctifs-audit-2026-11`, lots 0 (filet : couverture en CI, tests de garde) et A à G planifiés dans `docs/phases/correctifs-audit-2026-11.md`, **rien de livré** ; décisions du mainteneur prises le même jour : on ne bloque plus depuis un contenu qui ne nomme pas son auteur (le signalement suffit), extension `x-sort`, Node 26 partout, planchers de couverture validés. Politique de tests `docs/tests.md` adoptée le même jour.
+Audit du 2026-11-11 (`docs/audits/2026-11-11.md`, phases 6 et 7 relues pour la première fois : 37 constats ouverts, dont un haut, S-008) : branche `correctifs-audit-2026-11`, lots 0 (filet : couverture en CI, tests de garde) et A à G planifiés dans `docs/phases/correctifs-audit-2026-11.md` ; **lot 0 livré le 2026-11-11** (`covercheck` et planchers Go, couverture istanbul et seuils du front, gardes G1 à G8 avec leurs listes d'exceptions, `enum` du schéma `Error`, modèle de pull request, dépendances mineures ; `vue-tsc` épinglé en 3.3.13), lots A à G à faire ; décisions du mainteneur prises le même jour : on ne bloque plus depuis un contenu qui ne nomme pas son auteur (le signalement suffit), extension `x-sort`, Node 26 partout, planchers de couverture validés. Politique de tests `docs/tests.md` adoptée le même jour.

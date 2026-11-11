@@ -22,8 +22,10 @@ jobs:
         run: nix develop -c sh -c 'cd server && go vet ./...'
       - name: golangci-lint
         run: nix develop -c sh -c 'cd server && golangci-lint run ./...'
+      # -race : accès concurrents ; -shuffle : aucun test ne dépend de l'ordre. Les gardes G1 à G4
+      # (docs/tests.md § 4) tournent avec la suite.
       - name: go test
-        run: nix develop -c sh -c 'cd server && go test ./...'
+        run: nix develop -c sh -c 'cd server && go test -race -shuffle=on ./...'
       - name: govulncheck
         run: nix develop -c sh -c 'cd server && govulncheck ./...'
 
@@ -48,8 +50,14 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: cachix/install-nix-action@75c75c31ebece974e48ebc36b4ad125bd97bd97b # v31.11.3
-      - name: go test -tags integration (store)
-        run: nix develop -c sh -c 'cd server && go test -tags integration ./internal/store/'
+      # Tous les paquets, pour un profil de couverture fusionné (unitaires + SQL réel), comparé aux
+      # planchers de server/coverage-floors.txt (docs/tests.md § 2). Sans -shuffle : les tests
+      # d'intégration du store partagent une base et dépendent encore de leur ordre (à corriger au lot E
+      # de docs/phases/correctifs-audit-2026-11.md).
+      - name: go test -tags integration, profil de couverture
+        run: nix develop -c sh -c 'cd server && go test -tags integration -coverpkg=./... -coverprofile=cover.out ./...'
+      - name: planchers de couverture
+        run: nix develop -c sh -c 'cd server && go run ./internal/tools/covercheck cover.out'
 
   web:
     name: Frontend Vue
@@ -67,8 +75,9 @@ jobs:
         run: nix develop -c sh -c 'cd web && npm run format:check'
       - name: type-check
         run: nix develop -c sh -c 'cd web && npm run type-check'
-      - name: test
-        run: nix develop -c sh -c 'cd web && npm test'
+      # Tests, gardes G5 à G8 et planchers de couverture (vite.config.ts, docs/tests.md § 2).
+      - name: test et couverture
+        run: nix develop -c sh -c 'cd web && npm run test:coverage'
       - name: build
         run: nix develop -c sh -c 'cd web && npm run build'
       - name: npm audit

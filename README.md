@@ -141,8 +141,10 @@ préfixe.
 nix develop -c gofmt -l .                 # ne doit rien afficher
 nix develop -c go vet ./...
 nix develop -c golangci-lint run ./...
-nix develop -c go test ./...
-nix develop -c go test -tags integration ./internal/store/   # SQL réel : PostgreSQL requis (pg-start)
+nix develop -c go test -race -shuffle=on ./...                # tests unitaires et tests de garde
+# SQL réel et couverture face aux planchers (coverage-floors.txt) : PostgreSQL requis (pg-start)
+nix develop -c go test -tags integration -coverpkg=./... -coverprofile=cover.out ./...
+nix develop -c go run ./internal/tools/covercheck cover.out
 nix develop -c govulncheck ./...
 
 # Frontend (depuis web/)
@@ -150,14 +152,16 @@ nix develop -c npm run lint
 nix develop -c npm run lint:openapi       # dès que api/openapi.yaml change
 nix develop -c npm run format:check       # `npm run format` pour réécrire
 nix develop -c npm run type-check
-nix develop -c npm test
+nix develop -c npm run test:coverage      # tests, tests de garde et planchers de couverture (`npm test` : sans couverture)
 nix develop -c npm run build
 nix develop -c npm audit --audit-level=high
 ```
 
-Tout changement arrive avec ses tests, et la couverture ne baisse pas : planchers par périmètre, test de non-régression
-pour chaque bug corrigé, tests de garde pour les conventions. Les règles et la façon de mesurer sont dans
-[docs/tests.md](docs/tests.md).
+Tout changement arrive avec ses tests, et la couverture ne baisse pas : la CI échoue sous un plancher
+(`server/coverage-floors.txt`, `test.coverage.thresholds` de `web/vite.config.ts`). Un bug corrigé laisse un test de
+non-régression. Les conventions vérifiables ont leurs tests de garde (routes testées, codes d'erreur traduits et déclarés,
+rien de métier en dur, vues testées…), avec des listes d'exceptions qui ne font que diminuer. Les règles et la façon de
+mesurer sont dans [docs/tests.md](docs/tests.md) ; le modèle de pull request en reprend la liste.
 
 ### Base de données et migrations
 
@@ -253,7 +257,7 @@ emplacement).
 | [docs/phases/mobile.md](docs/phases/mobile.md)                                               | Phase 5 : photo de couverture, redressement et recadrage, scanner de codes-barres, page « Scanner », retours v0.4.0     |
 | [docs/phases/interactions.md](docs/phases/interactions.md)                                   | Phase 6 (livrée en test) : avis à critères, modération et réactions, commentaires, articles, recommandations et blocage |
 | [docs/phases/exemplaires.md](docs/phases/exemplaires.md)                                     | Phase 7 (en cours, P7-1 livré) : exemplaires multiples (lots avec quantité), amis, prêts, cadeaux réservés              |
-| [docs/phases/correctifs-audit-2026-11.md](docs/phases/correctifs-audit-2026-11.md)           | Correctifs de l'audit du 2026-11-11 (planifiés) : décisions prises, lots 0 et A à G, test de chaque constat             |
+| [docs/phases/correctifs-audit-2026-11.md](docs/phases/correctifs-audit-2026-11.md)           | Correctifs de l'audit du 2026-11-11 (lot 0 livré) : décisions prises, lots 0 et A à G, test de chaque constat           |
 | [docs/tests.md](docs/tests.md)                                                               | Politique de tests : niveaux, planchers de couverture, tests de non-régression, tests de garde                          |
 | [docs/idées.md](docs/idées.md)                                                               | Pistes notées mais non retenues : prêts, cadeaux, comparaison de collections, suivi, suppression du compte…             |
 | [docs/audits/suivi.md](docs/audits/suivi.md)                                                 | Audits récurrents (`/audit`, lecture seule) : suivi des constats à identifiant stable et rapports datés `AAAA-MM-DD.md` |

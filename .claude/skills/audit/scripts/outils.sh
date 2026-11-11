@@ -19,6 +19,7 @@ if { ! command -v go >/dev/null || ! command -v npm >/dev/null; } && [ -z "${COL
   exec nix develop "$ROOT" -c "$0" "$OUT" ${DEPUIS:+--depuis "$DEPUIS"} $([ $RAPIDE = 1 ] && echo --rapide)
 fi
 mkdir -p "$OUT"
+OUT=$(cd "$OUT" && pwd)   # absolu : des commandes s'exécutent depuis server/ ou web/
 RESUME="$OUT/RESUME.md"
 : > "$RESUME"
 cd "$ROOT"
@@ -54,6 +55,9 @@ run go-vet server go vet ./...
 run golangci-lint server golangci-lint run ./...
 if [ $RAPIDE = 0 ]; then
   run go-test server go test -cover ./...
+  # Profil fusionné (unitaires + intégration) face aux planchers de coverage-floors.txt : demande PostgreSQL
+  # (DATABASE_URL ; « code 1 » sans base : couverture non mesurée, à dire dans le rapport).
+  run go-couverture server sh -c 'go test -tags integration -coverpkg=./... -coverprofile="$0/cover.out" ./... >"$0/go-integration.txt" 2>&1; rc=$?; grep -E "^(FAIL|---)" "$0/go-integration.txt"; go run ./internal/tools/covercheck "$0/cover.out"; exit $(( rc | $? ))' "$OUT"
   run govulncheck server govulncheck ./...
 fi
 run go-outdated server go list -m -u -f '{{if .Update}}{{.Path}} {{.Version}} -> {{.Update.Version}}{{end}}' all
@@ -65,7 +69,8 @@ run npm-lint-openapi web npm run lint:openapi
 run npm-format web npm run format:check
 run npm-type-check web npm run type-check
 if [ $RAPIDE = 0 ]; then
-  run npm-test web npm test
+  # Tests, gardes G5 à G8 et couverture face aux planchers de vite.config.ts (rapport dans la sortie, pas sur disque).
+  run npm-test web npm run test:coverage -- --coverage.reporter=text-summary --coverage.reportsDirectory="$OUT/web-coverage"
   run npm-build web npm run build
 fi
 run npm-audit web npm audit --audit-level=high
@@ -79,6 +84,19 @@ for (const [k,v] of Object.entries({...p.dependencies})) {
 
 # ---- Métriques de code ------------------------------------------------------
 {
+  echo "## Listes d'exceptions des tests de garde (docs/tests.md § 4) : nombre d'entrées, à comparer au rapport précédent"
+  for f in server/internal/*/testdata/*.txt; do
+    [ -f "$f" ] && printf '%5d  %s\n' "$(sed 's/#.*//' "$f" | grep -c '|')" "$f"
+  done
+  for f in web/tests/untested.json web/tests/oversized.json web/tests/fixtures-missing.json; do
+    [ -f "$f" ] && printf '%5d  %s\n' "$(node -e 'console.log(Object.keys(require(process.argv[1])).length)' "$ROOT/$f")" "$f"
+  done
+  [ -f web/tests/single-points.json ] && node -e '
+    for (const [k, v] of Object.entries(require(process.argv[1]))) console.log(String(Object.keys(v).length).padStart(5) + "  web/tests/single-points.json (" + k + ")")' "$ROOT/web/tests/single-points.json"
+  echo; echo "## Planchers de couverture déclarés"
+  sed 's/#.*//' server/coverage-floors.txt 2>/dev/null | awk 'NF {print "  go    " $0}'
+  awk '/thresholds: \{/,/^    \},$/' web/vite.config.ts 2>/dev/null | sed 's/^/  front /'
+  echo
   echo "## Fichiers de plus de 400 lignes (hors tests, hors locales i18n)"
   find server web/src -type f \( -name '*.go' -o -name '*.ts' -o -name '*.vue' \) ! -name '*_test.go' ! -name '*.test.ts' ! -path '*/i18n/locales/*' ! -path '*/node_modules/*' \
     -exec wc -l {} + | awk '$1 > 400 && $2 != "total" {print}' | sort -rn

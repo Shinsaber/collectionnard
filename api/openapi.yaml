@@ -2683,6 +2683,54 @@ components:
             `report_exists`, `moderation_state` (409), `own_content` (403), `rate_limited` (429). Commentaires (I-2) :
             `comments_closed` (409). Amis (P7-2) : `friendship_exists`, `member_blocked`, `friend_links_limit` (409). Prêts (P7-3) : `not_lendable`, `borrower_not_friend`, `loan_exceeds_lot` (422). Cadeaux (P7-4) : `reservation_exceeds_lot` (422), `gift_state` (409). Chaque réponse d'erreur d'une opération nomme les codes qu'elle
             émet. Un client doit prévoir un libellé générique pour un code inconnu.
+            L'`enum` est comparé aux codes émis par le serveur et aux traductions du front par un test de garde
+            (`handler/guards_test.go`).
+          enum:
+            - bad_request
+            - unauthorized
+            - forbidden
+            - not_found
+            - conflict
+            - payload_too_large
+            - validation_error
+            - rate_limited
+            - internal
+            - timeout
+            - connector_unavailable
+            - external_unavailable
+            - item_type_not_allowed
+            - image_too_large
+            - upload_quota
+            - account_disabled
+            - invalid_invitation
+            - invalid_reset_link
+            - invalid_username
+            - invalid_email
+            - weak_password
+            - account_exists
+            - invitation_used
+            - self_lockout
+            - last_admin
+            - wrong_password
+            - proposal_state
+            - proposal_quota
+            - proposal_invalid
+            - proposal_conflict
+            - proposal_meta_types
+            - own_proposal
+            - reviews_closed
+            - report_exists
+            - moderation_state
+            - own_content
+            - comments_closed
+            - friendship_exists
+            - member_blocked
+            - friend_links_limit
+            - not_lendable
+            - borrower_not_friend
+            - loan_exceeds_lot
+            - reservation_exceeds_lot
+            - gift_state
           example: validation_error
         message:
           type: string

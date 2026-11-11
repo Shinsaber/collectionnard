@@ -14,7 +14,9 @@ d'environnement (`config/config.go`) : `DATABASE_URL` et `JWT_SECRET` (≥ 32 ca
 | `handler`    | Handlers HTTP, 1 fichier/domaine ; **toutes les routes** dans `handler.go` → `Router()`              |
 | `middleware` | Cinq niveaux d'accès du `Router()` : public ; `OptionalAuthenticate` (routes `/public/…`, `/share` : anonyme ou jeton valide) ; `Authenticate` (JWT HS256, `exp` obligatoire) ; `RequireRole(admin, contributor)` (écriture du catalogue, modération des propositions, import externe) ; `RequireRole(admin, moderator)` (modération des avis, I-1) ; `RequireAdmin` (méta-types, administration, suppression d'item). Plus `RateLimiter` (`/auth/*`, deux compteurs), `TrustedProxyRealIP`, `RequestLogger` |
 | `validator`  | `ValidateAttributes(schema, data)` + `FormatValidationError`                                         |
-| `testutil`   | `MockStore` (champs `XxxFn`), `NewTestServer`, `AdminToken`/`UserToken`, `AuthHeader`                |
+| `testutil`   | `MockStore` (champs `XxxFn`), `NewTestServer`, `AdminToken`/`UserToken`, `AuthHeader` ; `RouteHits` : routes et statuts servis par les serveurs de test (gardes G1 et G2) |
+| `guard`      | Support des tests de garde : listes d'exceptions `écart \| raison` qui ne font que diminuer (`Load`, `Diff`, `Check`) |
+| `tools/covercheck` | Commande de la CI : compare un profil de couverture aux planchers de `coverage-floors.txt` |
 | `label`      | `Render(schema, attrs, lang)` : libellé d'un item via `x-label` (pendant de `web/src/lib/schema.ts`) |
 | `itemquery`  | Recherche avancée de `GET /items` : filtres `attr.<clé>[.<op>]`, tri `attr.<clé>`, requête plein texte — validés contre le schéma du type (pendant de `web/src/lib/itemSearch.ts`) |
 | `collstats`  | Statistiques d'une collection (P4-1) déduites du schéma du CollectionType : nombres, répartitions (enum, booléen), mois des dates, ajouts par mois ; la complétude (relations `x-completeness`) est calculée en SQL dans `store/stats.go` |
@@ -167,18 +169,22 @@ d'environnement (`config/config.go`) : `DATABASE_URL` et `JWT_SECRET` (≥ 32 ca
    (sinon les tests ne compilent plus)
 5. Handler + route dans `Router()` dans le bon groupe (public / authentifié / admin)
 6. Test `internal/handler/<domaine>_test.go` (paquet `handler_test`, via `NewTestServer`
-   - `MockStore`) : cas succès, 401/403, 404, 422 si validation
-7. `go vet ./... && go test ./...`
+   - `MockStore`) : cas succès, 401/403, 404, 422 si validation — le garde G1 exige au moins un succès et un refus
+     par route, le garde G2 que tout code d'erreur soit traduit (`web/src/i18n/locales/*/errors.ts`), listé dans
+     l'`enum` du schéma `Error` et que le statut répondu soit déclaré par l'opération
+7. `go vet ./... && go test -race -shuffle=on ./...`
 
 ## Tests
 
 Politique commune au projet : [`docs/tests.md`](../docs/tests.md) (règle 8 du `CLAUDE.md` racine). Côté Go :
 
-- **Planchers de couverture**, mesurés sur le profil fusionné des tests unitaires et d'intégration
-  (`go test -tags integration -coverpkg=./... -coverprofile=… ./...`) : ensemble 78 %, `handler` 73 %, `store` 76 %,
-  `connectors` 82 %, `dbmigrate` 70 %, `config` 66 %, tout autre paquet de `internal/` 90 % (un nouveau paquet aussi).
-  Jamais baissés sans décision du mainteneur ; cibles de la branche `correctifs-audit-2026-11` : `handler` et `store`
-  à 80 %.
+- **Planchers de couverture** : `coverage-floors.txt`, vérifié en CI par `internal/tools/covercheck` sur le profil
+  fusionné des tests unitaires et d'intégration (PostgreSQL requis) :
+  `go test -tags integration -coverpkg=./... -coverprofile=cover.out ./... && go run ./internal/tools/covercheck cover.out`.
+  Ensemble 78 %, `handler` 73 %, `store` 76 %, `connectors` 82 %, `dbmigrate` 70 %, `config` 66 %, tout autre paquet
+  de `internal/` 90 % (un nouveau paquet aussi ; `domains` et `model` sont à 90,0 % : tout code ajouté sans test y fait
+  échouer la CI). Jamais baissés sans décision du mainteneur ; `covercheck` signale un plancher à relever (mesure
+  supérieure de 2 points) ; cibles de la branche `correctifs-audit-2026-11` : `handler` et `store` à 80 %.
 - **Non-régression** : un bug corrigé (constat d'audit, retour, défaut trouvé en codant) a son test, écrit avant le
   correctif et vu en échec, au niveau le plus bas qui voit le défaut — un défaut de SQL ne se voit pas sur `MockStore`.
   Commentaire d'origine : `// Audit S-008`.
@@ -186,17 +192,22 @@ Politique commune au projet : [`docs/tests.md`](../docs/tests.md) (règle 8 du `
   (auteur d'un avis anonyme, offrant d'un cadeau, champ `x-private`), admin compris.
 - **Verrous** : ce qui repose sur `FOR UPDATE` (lots, prêts, réservations) a un test d'intégration qui lance les deux
   écritures en même temps. Pas d'horloge réelle ni d'attente fixe dans un test.
-- **Gardes** : `TestRoutesMatchOpenAPI` aujourd'hui ; routes testées, codes d'erreur, « rien en dur » et paquets (G1 à
-  G4) avec le lot 0 de `docs/phases/correctifs-audit-2026-11.md`.
+- **Gardes** (`docs/tests.md` § 4), lancés avec `go test ./...` : `TestRoutesMatchOpenAPI` (routes ↔ spec) ; **G1**
+  routes testées et **G2** codes et statuts d'erreur (`handler/guards_test.go` ; les serveurs de test de `testutil`
+  enregistrent chaque requête, `TestMain` compare après la suite, sauf quand `-run` la filtre) ; **G3** « rien en dur »
+  et **G4** conventions des paquets (`domains/guards_test.go`). Écarts connus dans `handler/testdata/*.txt` et
+  `domains/testdata/*.txt` (`écart | constat`, lus par `internal/guard`) : une entrée devenue inutile fait échouer le
+  garde, en ajouter une est une décision du mainteneur.
 
 Trois niveaux :
 
-- **Unitaires** (`go test ./...`) : handlers via `MockStore`, middleware, config, validator, dbmigrate,
-  helpers du store — sans PostgreSQL.
+- **Unitaires** (`go test -race -shuffle=on ./...` en CI) : handlers via `MockStore`, middleware, config, validator,
+  dbmigrate, helpers du store — sans PostgreSQL. Aucun test ne dépend de l'ordre des autres.
 - **Intégration** (`go test -tags integration ./internal/store/`, fichier `store/integration_test.go`) :
   crée une base `colec_test` à côté de `DATABASE_URL`, applique migrations + seed, exerce le SQL réel
   (graphe multi-chemin, filtres, cascades, 409, jonctions, refresh tokens) puis supprime la base.
-  Nécessite PostgreSQL (`pg-start`) ; job dédié en CI.
+  Nécessite PostgreSQL (`pg-start`) ; job dédié en CI, qui lance tous les paquets avec le tag pour le profil de
+  couverture. Ces tests partagent une base et dépendent encore de leur ordre : pas de `-shuffle` ici (lot E).
 - Les tests de handlers n'ont **pas besoin de PostgreSQL** (tout passe par `MockStore`).
   Un champ `XxxFn` non renseigné fait renvoyer `store.ErrNotFound` par défaut : ne définir
   que les fonctions utiles au cas testé. Fixtures prêtes : `SampleItemType()`, `SampleItem()`,

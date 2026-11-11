@@ -4,10 +4,8 @@ Adoptée le 2026-11-11, à la suite de l'[audit du même jour](audits/2026-11-11
 livrées avec 32 routes et 20 vues sans test, et rien ne l'avait signalé. Ce document dit ce qu'un changement doit apporter
 comme tests, quels taux de couverture sont imposés, et ce qui le vérifie.
 
-> **Mise en place.** Les contrôles automatiques décrits ici (planchers en CI, tests de garde G1 à G8) arrivent avec le
-> lot 0 de [phases/correctifs-audit-2026-11.md](phases/correctifs-audit-2026-11.md). Tant qu'il n'est pas livré, les
-> règles s'appliquent à la main, avec les commandes du § 2. Le tableau du § 7 dit ce qui est déjà automatique. Cette note
-> est à retirer à la livraison du lot 0.
+Les planchers et les gardes G1 à G8 sont vérifiés par la CI depuis le lot 0 de
+[phases/correctifs-audit-2026-11.md](phases/correctifs-audit-2026-11.md), livré le 2026-11-11 (§ 7).
 
 ## Les quatre règles
 
@@ -59,7 +57,11 @@ des connecteurs, le store par l'intégration.
 | Chacun des autres paquets de `internal/` : `collstats`, `csvexport`, `identifier`, `itemquery`, `label`, `model`, `privacy`, `review`, `validator`, `middleware`, `domains`, `external` et ses clients `bnf`, `musicbrainz`, `tvmaze`, `wikidata` | de 90,0 à 100 % | **90 %** | 90 % |
 
 Exemptés : `main` (câblage du serveur, 1,9 % ; l'arrêt propre a son test, constat Q-016), `testutil` et
-`connectorstest` (support de test). Un nouveau paquet de `internal/` entre dans la dernière ligne : 90 %.
+`connectorstest` (support de test). Un nouveau paquet de `internal/` entre dans la dernière ligne : 90 %. `domains`
+et `model` sont à 90,0 % : la moindre instruction ajoutée sans test y fait échouer la CI.
+
+Après le lot 0 (2026-11-11) : ensemble 79,0 %, avec deux paquets de plus (`guard` 100 %, `tools/covercheck` 98,6 %) ;
+les autres mesures n'ont pas bougé.
 
 `handler` et `store` portent les deux tiers des instructions : ce sont eux qui font l'ensemble.
 
@@ -86,8 +88,12 @@ test ne ferait pas baisser le taux. Istanbul les compte à 0 % (suite en 37 s co
   et la raison (par exemple le retrait d'un code très testé).
 - **Il se relève.** À la fin d'un lot, si la mesure dépasse un plancher de 2 points ou plus, le plancher passe à
   l'entier sous la mesure, dans le même commit. L'outil de contrôle le signale.
-- **Où vivent les valeurs.** `server/coverage-floors.txt` et `test.coverage.thresholds` de `web/vite.config.ts` (lot 0).
-  Les tableaux ci-dessus gardent le point de départ ; en cas d'écart, les fichiers font foi.
+- **Où vivent les valeurs.** `server/coverage-floors.txt` (lu par `internal/tools/covercheck`) et
+  `test.coverage.thresholds` de `web/vite.config.ts`. Les tableaux ci-dessus gardent le point de départ ; en cas
+  d'écart, les fichiers font foi.
+- **Marge.** Un plancher posé juste sous la mesure ne voit pas tout : côté front, il faut environ 140 lignes
+  exécutables sans test pour passer sous le plancher des lignes. Les gardes G1 et G5 voient le reste : une route ou un
+  `.vue` sans test échoue quelle que soit sa taille.
 - **Pas d'exclusion de confort.** Ni fichier ajouté aux exclusions, ni commentaire `istanbul ignore`, pour passer un
   plancher. Les exclusions sont celles de ce document.
 
@@ -95,16 +101,18 @@ test ne ferait pas baisser le taux. Istanbul les compte à 0 % (suite en 37 s co
 
 ```bash
 # Backend (depuis server/ ; PostgreSQL démarré : `pg-start` depuis la racine du dépôt)
-nix develop -c go test -tags integration -coverpkg=./... -coverprofile=/tmp/cover.out ./...
-nix develop -c go tool cover -func=/tmp/cover.out | tail -1     # tout le module : 76,6 % le 2026-11-11
-nix develop -c go tool cover -html=/tmp/cover.out               # ce qui n'est pas couvert, ligne par ligne
+nix develop -c go test -tags integration -coverpkg=./... -coverprofile=cover.out ./...
+nix develop -c go run ./internal/tools/covercheck cover.out     # chaque périmètre face à son plancher, comme la CI
+nix develop -c go tool cover -html=cover.out                    # ce qui n'est pas couvert, ligne par ligne
 
-# Frontend (depuis web/) — à partir du lot 0, qui ajoute @vitest/coverage-istanbul et le script
+# Frontend (depuis web/) : tests, gardes et seuils ; rapport détaillé dans coverage/index.html
 nix develop -c npm run test:coverage
 ```
 
-La dernière ligne de `go tool cover -func` compte tout le module ; le tableau exclut `main` et le support de test, d'où
-78,7 % pour la même mesure. Le calcul par paquet est celui de `covercheck` (lot 0).
+`covercheck` fusionne les blocs du profil (un bloc y figure une fois par binaire de test), agrège par paquet et échoue
+en nommant le périmètre, sa mesure et son plancher ; il signale aussi un plancher à relever, un paquet sans plancher et
+une ligne du fichier qui ne correspond plus à rien. `go tool cover -func` compte tout le module, `main` et support de
+test compris : 76,6 % le 2026-11-11 pour 78,7 % dans le tableau.
 
 ## 3. Tests de non-régression
 
@@ -129,25 +137,29 @@ Pour tout bug corrigé : constat d'audit, retour d'un utilisateur, défaut trouv
 Un test de garde parcourt tout le code, ou toute une configuration, pour vérifier une convention. Il échoue en nommant
 le fichier fautif et la règle.
 
-**Listes d'exceptions.** Un garde posé sur un code qui a déjà des écarts démarre avec une liste d'exceptions : un fichier
-texte, une entrée par ligne, avec le constat ou la raison. Deux règles la font fondre :
+**Listes d'exceptions.** Un garde posé sur un code qui a déjà des écarts démarre avec une liste d'exceptions : une
+entrée par écart, avec le constat ou la raison. Côté Go, des fichiers texte `écart | constat` lus par `internal/guard`
+(`server/internal/handler/testdata/`, `server/internal/domains/testdata/`) ; côté front, des fichiers JSON
+(`web/tests/*.json`). Deux règles la font fondre :
 
-- une entrée devenue inutile fait échouer le garde (corriger un écart oblige à retirer son entrée) ;
+- une entrée devenue inutile, ou sans raison, fait échouer le garde (corriger un écart oblige à retirer son entrée) ;
 - ajouter une entrée est une décision du mainteneur, avec sa raison.
+
+L'audit relève la taille de chaque liste (`outils.sh`) : elle ne doit que baisser d'un audit à l'autre.
 
 | Garde | Règle protégée | Où | État |
 | --- | --- | --- | --- |
 | Routes ↔ spec | Toute route est dans `api/openapi.yaml`, et l'inverse | `handler/routes_spec_test.go` | en place |
 | Catalogues i18n | Mêmes clés en `fr` et en `en` | `web/src/i18n/i18n.test.ts` | en place |
 | Composants Element Plus | La liste enregistrée correspond aux gabarits | `web/src/plugins/elementPlus.test.ts` | en place |
-| G1 — routes testées | Chaque route reçoit au moins un succès et un refus dans les tests de handler | `handler`, enregistré par `testutil.NewTestServer` | lot 0 |
-| G2 — codes d'erreur | Tout code émis est traduit en `fr` et `en`, listé dans le schéma `Error`, et son statut est déclaré par l'opération | `handler` | lot 0 |
-| G3 — rien en dur | Aucun nom de type ni UUID des paquets dans le socle (Go, TypeScript) ni dans une migration postérieure à 013 | `internal/domains`, `web/src/conventions.test.ts` | lot 0 |
-| G4 — paquets de domaine | Libellés `fr` et `en` complets, `x-order` complet, clés en snake_case ASCII, préfixes d'UUID, unicité | `internal/domains` | lot 0 |
-| G5 — vues et composants testés | Tout `.vue` de `views/` et `components/` est importé par un test | `web/src/conventions.test.ts` | lot 0 |
-| G6 — taille | Aucun `.vue` au-dessus de 400 lignes | idem | lot 0 |
-| G7 — points uniques | `v-html`, `axios` et la lecture directe d'une clé `x-*` restent dans les fichiers prévus | idem | lot 0 |
-| G8 — fixtures | `tests/fixtures/seed-schemas.json` correspond aux paquets | idem | lot 0 |
+| G1 — routes testées | Chaque route de `Router()` reçoit au moins un succès (statut < 400) et un refus dans les tests de handler ; les serveurs de test enregistrent chaque requête, `TestMain` compare après la suite (pas avec `-run`) | `handler/guards_test.go`, `testutil/routes.go` ; `testdata/untested_routes.txt` | en place, 72 exceptions |
+| G2 — codes d'erreur | Tout code émis (relevé dans le source par `go/ast`) est traduit en `fr` et `en` et listé dans l'`enum` du schéma `Error`, et l'inverse ; tout statut d'erreur répondu à un test est déclaré par l'opération | `handler/guards_test.go` ; `testdata/error_code_exceptions.txt`, `testdata/undeclared_statuses.txt` | en place, 8 et 6 exceptions |
+| G3 — rien en dur | Aucun nom de type ni UUID des paquets en littéral dans le socle (Go hors connecteurs, TypeScript hors catalogues i18n) ni dans une migration postérieure à 013 | `domains/guards_test.go` (`testdata/hard_coded.txt`), `web/src/conventions.test.ts` | en place, aucune exception |
+| G4 — paquets de domaine | `x-title` et `x-description` en `fr` et `en`, `x-labels` de chaque propriété, `x-enum-labels` de chaque valeur d'une propriété du type, `x-order` complet, clés et valeurs d'enum en snake_case ASCII, préfixe d'UUID de la sorte, noms uniques | `domains/guards_test.go` ; `testdata/package_conventions.txt` | en place, 22 exceptions (11 types) |
+| G5 — vues et composants testés | Tout `.vue` de `views/` et `components/` est importé directement par un `*.test.ts` | `web/src/conventions.test.ts` ; `tests/untested.json` | en place, 108 exceptions |
+| G6 — taille | Aucun `.vue` au-dessus de 400 lignes ; un fichier en exception ne grandit pas | idem ; `tests/oversized.json` | en place, 2 exceptions |
+| G7 — points uniques | `v-html`, `axios` (hors `isAxiosError`) et la lecture directe d'une clé `x-*` restent dans les fichiers prévus | idem ; `tests/single-points.json` | en place, 3 exceptions |
+| G8 — fixtures | `tests/fixtures/seed-schemas.json` correspond aux paquets | idem ; `tests/fixtures-missing.json` | en place, 7 exceptions |
 | Blocage et anonymat | Toute sorte de contenu acceptée par `POST /me/blocks` a son cas « auteur non nommé » (422), ou est déclarée toujours nommée | `handler` | lot A |
 | Champs d'une proposition | Tout champ de `CatalogExport` est classé « admis » ou « refusé » dans une proposition | `handler` | lot B |
 | Pas de secret dans un chemin | Aucune route ne porte de `{token}` ; le journal nginx n'écrit ni `Referer` ni query string | `handler`, `web/src/conventions.test.ts` | lot B |
@@ -175,7 +187,9 @@ texte, une entrée par ligne, avec le constat ou la raison. Deux règles la font
 ## 6. Écrire un test qui protège
 
 - **Déterministe.** Pas de réseau (`connectorstest.NewSources(t)`), pas d'horloge réelle (injecter l'instant), pas
-  d'attente fixe, pas d'ordre supposé entre tests : la CI lance Go avec `-shuffle=on`.
+  d'attente fixe, pas d'ordre supposé entre tests : la CI lance les tests unitaires Go avec `-shuffle=on`. Les
+  tests d'intégration du store font encore exception (une base partagée, quatre tests en échec une fois mélangés) :
+  à corriger au lot E.
 - **Concurrence.** La CI lance les tests unitaires Go avec `-race` (22 s pour `handler` au lieu de 3). Tout ce qui
   repose sur un verrou (lots, prêts, réservations) a un test d'intégration qui lance les deux écritures en même temps.
 - **Handlers.** Ne définir du `MockStore` que les champs `XxxFn` utiles au cas ; vérifier aussi ce que le handler passe
@@ -190,14 +204,16 @@ texte, une entrée par ligne, avec le constat ou la raison. Deux règles la font
 
 ## 7. Ce que la CI vérifie
 
-| Contrôle | Aujourd'hui | Avec le lot 0 |
+| Contrôle | Job | Commande |
 | --- | --- | --- |
-| Tests unitaires Go | `go test ./...` | `go test -race -shuffle=on ./...` |
-| Intégration du store | `go test -tags integration ./internal/store/` | tous les paquets avec le tag, `-coverpkg=./...`, profil fusionné |
-| Planchers Go | — | `covercheck` contre `server/coverage-floors.txt` |
-| Tests du front | `npm test` | `npm run test:coverage`, seuils dans `vite.config.ts` |
-| Gardes | routes ↔ spec, clés i18n, composants Element Plus | plus G1 à G8, puis ceux des lots B, C, D et G |
-| Audit | relevé de la couverture par paquet | couverture comparée aux planchers, taille des listes d'exceptions |
+| Tests unitaires Go, gardes G1 à G4 | `go` | `go test -race -shuffle=on ./...` |
+| Intégration et profil de couverture | `go-integration` | `go test -tags integration -coverpkg=./... -coverprofile=cover.out ./...` (tous les paquets, sans `-shuffle` pour l'instant) |
+| Planchers Go | `go-integration` | `go run ./internal/tools/covercheck cover.out` |
+| Tests du front, gardes G5 à G8, planchers | `web` | `npm run test:coverage` (seuils dans `vite.config.ts`) |
+
+Les gardes des lots A, B, C, D et G s'y ajouteront. Hors CI : le modèle de pull request
+(`.github/pull_request_template.md`) reprend la liste « terminé », et l'audit (`/audit`) compare la couverture aux
+planchers et relève la taille des listes d'exceptions.
 
 ## 8. Non retenu, et pourquoi
 

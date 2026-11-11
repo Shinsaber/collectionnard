@@ -914,7 +914,7 @@ func NewTestHandlerWithConfig(mockStore *MockStore, cfg *config.Config) *handler
 
 func NewTestServer(mockStore *MockStore) *httptest.Server {
 	h := NewTestHandler(mockStore)
-	return httptest.NewServer(h.Router())
+	return httptest.NewServer(recordRoutes(h.Router()))
 }
 
 func AdminToken() string {
@@ -960,7 +960,7 @@ func MergeHeaders(dst, src http.Header) http.Header {
 }
 
 func NewTestServerFromHandler(h *handler.Handler) *httptest.Server {
-	return httptest.NewServer(h.Router())
+	return httptest.NewServer(recordRoutes(h.Router()))
 }
 
 func SampleItemType() *model.ItemType {

@@ -80,5 +80,27 @@ export default defineConfig({
     pool: "vmThreads",
     include: ["src/**/*.test.ts"],
     setupFiles: ["tests/setup.ts"],
+    // Planchers de couverture (docs/tests.md § 2, `npm run test:coverage`) : ils ne baissent pas
+    // sans décision du mainteneur et se relèvent quand la mesure les dépasse de 2 points.
+    // Fournisseur istanbul : le fournisseur v8 compte pour zéro instruction les fichiers
+    // qu'aucun test ne charge, une vue ajoutée sans test ne ferait donc pas baisser le taux.
+    coverage: {
+      provider: "istanbul",
+      include: ["src/**/*.{ts,vue}"],
+      exclude: ["src/**/*.test.ts"],
+      reporter: ["text-summary", "json-summary", "html"],
+      thresholds: {
+        statements: 53,
+        branches: 54,
+        functions: 43,
+        lines: 54,
+        "src/lib/**": {
+          statements: 85,
+          branches: 82,
+          functions: 85,
+          lines: 86,
+        },
+      },
+    },
   },
 });
