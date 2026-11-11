@@ -67,7 +67,7 @@ func TestImportCollection_KeepsLoans(t *testing.T) {
 		if err != nil || got.Quantity != 3 {
 			t.Fatalf("%s : le lot prêté doit rester à 3 exemplaires : %+v %v", what, got, err)
 		}
-		if loans, err := s.ListLotLoans(ctx, lot.ID); err != nil || len(loans) != 1 || loans[0].Quantity != 2 {
+		if loans, _, err := s.ListLotLoans(ctx, lot.ID, model.Pagination{Page: 1, PerPage: 20}); err != nil || len(loans) != 1 || loans[0].Quantity != 2 {
 			t.Fatalf("%s : le prêt doit rester : %+v %v", what, loans, err)
 		}
 		if _, err := s.GetCollectionLot(ctx, col.ID, spare.ID); err != nil {

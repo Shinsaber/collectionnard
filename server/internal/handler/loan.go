@@ -25,6 +25,10 @@ import (
 // due date is reminded once (loans.reminded_at).
 const RemindersInterval = time.Hour
 
+// reminderBatch bounds what a pass of the reminders takes of each kind; the
+// next pass, an hour later, takes the rest (audit Q-018).
+const reminderBatch = 200
+
 // rateLoans: loans to a member per hour and per account. Each one notifies the
 // borrower: a whole series lent volume by volume fits, a flood does not (audit S-011).
 const rateLoans = 120
@@ -126,13 +130,15 @@ func (h *Handler) ownLot(w http.ResponseWriter, r *http.Request) (*model.Collect
 	return col, lot, true
 }
 
-// ListLotLoans answers GET …/lots/{lotId}/loans: in progress, then the history.
+// ListLotLoans answers GET …/lots/{lotId}/loans: in progress, then the
+// history, by pages (audit Q-020).
 func (h *Handler) ListLotLoans(w http.ResponseWriter, r *http.Request) {
 	_, lot, ok := h.ownLot(w, r)
 	if !ok {
 		return
 	}
-	list, err := h.Store.ListLotLoans(r.Context(), lot.ID)
+	pg := parsePagination(r)
+	list, total, err := h.Store.ListLotLoans(r.Context(), lot.ID, pg)
 	if err != nil {
 		handleStoreError(w, r, err)
 		return
@@ -141,7 +147,7 @@ func (h *Handler) ListLotLoans(w http.ResponseWriter, r *http.Request) {
 		forOwner(&list[i])
 		list[i].Item = nil
 	}
-	respondJSON(w, http.StatusOK, list)
+	respondJSON(w, http.StatusOK, model.NewPaginatedResponse(list, total, pg))
 }
 
 // CreateLoan answers POST …/lots/{lotId}/loans.
@@ -369,27 +375,43 @@ func (h *Handler) RunReminders(ctx context.Context, interval time.Duration) {
 	}
 }
 
-func (h *Handler) sendReminders(ctx context.Context) (int, error) {
-	loans, err := h.Store.OverdueLoans(ctx)
-	if err != nil || len(loans) == 0 {
-		return 0, err
-	}
-	// Les rappels envoyés sont marqués même si un suivant échoue : jamais deux fois le même.
-	ids := make([]uuid.UUID, 0, len(loans))
-	for i := range loans {
-		if err = h.remindLoan(ctx, &loans[i]); err != nil {
-			break
+// remindEach sends one reminder per element and marks each one sent at once:
+// a reminder marked is never sent twice. A failure is logged and its element
+// left for the next pass, without holding the others back (audit Q-018). It
+// returns how many were sent.
+func remindEach[T any](ctx context.Context, what string, items []T, id func(*T) uuid.UUID,
+	send func(*T) error, mark func(context.Context, []uuid.UUID) error) int {
+	sent := 0
+	for i := range items {
+		item := &items[i]
+		if err := send(item); err != nil {
+			if errors.Is(err, context.Canceled) {
+				break // the server stops: the rest waits for the next start
+			}
+			slog.WarnContext(ctx, "reminder not sent", "kind", what, "id", id(item), "err", err)
+			continue
 		}
-		ids = append(ids, loans[i].ID)
-	}
-	if len(ids) > 0 {
-		if mErr := h.Store.MarkLoansReminded(ctx, ids); mErr != nil {
-			return 0, mErr
+		if err := mark(ctx, []uuid.UUID{id(item)}); err != nil {
+			slog.ErrorContext(ctx, "reminder sent but not marked", "kind", what, "id", id(item), "err", err)
+			continue
 		}
+		sent++
 	}
-	return len(ids), err
+	return sent
 }
 
+func (h *Handler) sendReminders(ctx context.Context) (int, error) {
+	loans, err := h.Store.OverdueLoans(ctx, reminderBatch)
+	if err != nil {
+		return 0, err
+	}
+	return remindEach(ctx, model.NotifyLoanOverdue, loans, func(l *model.Loan) uuid.UUID { return l.ID },
+		func(l *model.Loan) error { return h.remindLoan(ctx, l) }, h.Store.MarkLoansReminded), nil
+}
+
+// remindLoan tells the lender, then the borrowing friend. Only the first
+// failure counts: once the lender is told, the loan is marked, or they would
+// get the same reminder at every pass.
 func (h *Handler) remindLoan(ctx context.Context, l *model.Loan) error {
 	payload := map[string]any{"loan_id": l.ID, "item_id": l.Item.ID, "borrower": l.BorrowerName}
 	if err := h.Store.CreateNotifications(ctx, []uuid.UUID{l.OwnerID}, model.NotifyLoanOverdue, payload); err != nil {
@@ -403,5 +425,8 @@ func (h *Handler) remindLoan(ctx context.Context, l *model.Loan) error {
 		return nil
 	}
 	payload = map[string]any{"loan_id": l.ID, "item_id": l.Item.ID, "by": l.Owner.Username, "borrowed": true}
-	return h.Store.CreateNotifications(ctx, []uuid.UUID{*l.BorrowerID}, model.NotifyLoanOverdue, payload)
+	if err := h.Store.CreateNotifications(ctx, []uuid.UUID{*l.BorrowerID}, model.NotifyLoanOverdue, payload); err != nil {
+		slog.WarnContext(ctx, "reminder not sent to the borrower", "kind", model.NotifyLoanOverdue, "id", l.ID, "err", err)
+	}
+	return nil
 }

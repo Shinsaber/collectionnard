@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 
 	"github.com/google/uuid"
@@ -106,7 +107,7 @@ func (s *PgStore) GetRelation(ctx context.Context, id uuid.UUID) (*model.ItemRel
 		&rt.AttributesSchema, &rt.CreatedAt, &rt.UpdatedAt,
 	)
 	if err != nil {
-		if err == pgx.ErrNoRows {
+		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, ErrNotFound
 		}
 		return nil, err

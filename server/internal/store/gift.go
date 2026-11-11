@@ -120,9 +120,10 @@ func (s *PgStore) GetReservation(ctx context.Context, id uuid.UUID) (*model.Gift
 }
 
 // UpdateReservation replaces the quantity, due date and note of a reservation
-// not handed over (the handler checks); once it counts again, its quantity
-// still fits in its lot (a lot gone accepts anything). A new due date allows a
-// new reminder.
+// not handed over: ErrConflict once it is (the statement checks, not an
+// earlier read; audit Q-017). Once it counts again, its quantity still fits in
+// its lot (a lot gone accepts anything). A new due date allows a new reminder.
+// Locks: the lot, then the reservation, as ReceiveGift.
 func (s *PgStore) UpdateReservation(ctx context.Context, id uuid.UUID, in model.ReservationUpdate) (*model.GiftReservation, error) {
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
@@ -140,23 +141,31 @@ func (s *PgStore) UpdateReservation(ctx context.Context, id uuid.UUID, in model.
 	if err := tx.QueryRow(ctx, `SELECT $1::date >= current_date`, in.ExpiresAt).Scan(&counts); err != nil {
 		return nil, err
 	}
-	if lotID != nil && counts {
+	if lotID != nil {
 		var lotQuantity int
-		if err := tx.QueryRow(ctx, `SELECT quantity FROM collection_items WHERE id = $1 FOR UPDATE`, *lotID).Scan(&lotQuantity); err != nil {
+		err := tx.QueryRow(ctx, `SELECT quantity FROM collection_items WHERE id = $1 FOR UPDATE`, *lotID).Scan(&lotQuantity)
+		switch {
+		case errors.Is(err, pgx.ErrNoRows): // the lot left the list meanwhile
+		case err != nil:
 			return nil, err
-		}
-		reserved, err := reservedCopies(ctx, tx, *lotID, &id)
-		if err != nil {
-			return nil, err
-		}
-		if reserved+in.Quantity > lotQuantity {
-			return nil, ErrInvalidQuantity
+		case counts:
+			reserved, err := reservedCopies(ctx, tx, *lotID, &id)
+			if err != nil {
+				return nil, err
+			}
+			if reserved+in.Quantity > lotQuantity {
+				return nil, ErrInvalidQuantity
+			}
 		}
 	}
-	if _, err := tx.Exec(ctx, `UPDATE gift_reservations SET quantity = $2, note = $3, expires_at = $4::date,
+	ct, err := tx.Exec(ctx, `UPDATE gift_reservations SET quantity = $2, note = $3, expires_at = $4::date,
 			expiry_reminded_at = CASE WHEN expires_at = $4::date THEN expiry_reminded_at END, updated_at = now()
-		WHERE id = $1`, id, in.Quantity, in.Note, in.ExpiresAt); err != nil {
+		WHERE id = $1 AND status = 'reserved'`, id, in.Quantity, in.Note, in.ExpiresAt)
+	if err != nil {
 		return nil, err
+	}
+	if ct.RowsAffected() == 0 {
+		return nil, ErrConflict
 	}
 	r, err := scanReservation(tx.QueryRow(ctx, reservationSelect+` WHERE r.id = $1`, id))
 	if err != nil {
@@ -165,16 +174,25 @@ func (s *PgStore) UpdateReservation(ctx context.Context, id uuid.UUID, in model.
 	return r, tx.Commit(ctx)
 }
 
-// DeleteReservation cancels a reservation.
+// DeleteReservation cancels a reservation, or takes back a handover not
+// confirmed yet. A gift received is kept on both sides: ErrConflict (P7-4c;
+// the statement checks, audit Q-017).
 func (s *PgStore) DeleteReservation(ctx context.Context, id uuid.UUID) error {
-	ct, err := s.pool.Exec(ctx, `DELETE FROM gift_reservations WHERE id = $1`, id)
+	ct, err := s.pool.Exec(ctx, `DELETE FROM gift_reservations WHERE id = $1 AND status <> 'received'`, id)
 	if err != nil {
 		return err
 	}
-	if ct.RowsAffected() == 0 {
-		return ErrNotFound
+	if ct.RowsAffected() > 0 {
+		return nil
 	}
-	return nil
+	var exists bool
+	if err := s.pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM gift_reservations WHERE id = $1)`, id).Scan(&exists); err != nil {
+		return err
+	}
+	if exists {
+		return ErrConflict
+	}
+	return ErrNotFound
 }
 
 // LotReservations returns the reservations that count of the given lots, by
@@ -226,9 +244,9 @@ func (s *PgStore) ListGifts(ctx context.Context, giverID uuid.UUID, status strin
 
 // LeftReservations lists the reservations still to give whose lot left the
 // list, their giver not told yet.
-func (s *PgStore) LeftReservations(ctx context.Context) ([]model.GiftReservation, error) {
+func (s *PgStore) LeftReservations(ctx context.Context, limit int) ([]model.GiftReservation, error) {
 	return collectReservations(s.pool.Query(ctx, reservationSelect+` WHERE r.lot_id IS NULL AND r.notified_at IS NULL
-		AND r.status = 'reserved' AND g.disabled_at IS NULL ORDER BY r.updated_at`))
+		AND r.status = 'reserved' AND g.disabled_at IS NULL ORDER BY r.updated_at, r.id LIMIT $1`, limit))
 }
 
 // MarkReservationsNotified records that their giver was told.
@@ -239,10 +257,10 @@ func (s *PgStore) MarkReservationsNotified(ctx context.Context, ids []uuid.UUID)
 
 // ExpiringReservations lists the reservations not given whose lot is still on
 // the list and whose due date comes within the notice, their giver not told yet.
-func (s *PgStore) ExpiringReservations(ctx context.Context) ([]model.GiftReservation, error) {
+func (s *PgStore) ExpiringReservations(ctx context.Context, limit int) ([]model.GiftReservation, error) {
 	return collectReservations(s.pool.Query(ctx, reservationSelect+` WHERE r.status = 'reserved' AND r.lot_id IS NOT NULL
 		AND r.expiry_reminded_at IS NULL AND r.expires_at BETWEEN current_date AND current_date + $1::int
-		AND g.disabled_at IS NULL ORDER BY r.expires_at`, model.GiftExpiryNoticeDays))
+		AND g.disabled_at IS NULL ORDER BY r.expires_at, r.id LIMIT $2`, model.GiftExpiryNoticeDays, limit))
 }
 
 // MarkReservationsExpiryReminded records the reminder of the current due date.
@@ -297,22 +315,43 @@ func (s *PgStore) ReceiveGift(ctx context.Context, id uuid.UUID, into *uuid.UUID
 		return nil, err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
+	// Locks: the lot, then the reservation, as UpdateReservation; the other way round, the two
+	// could wait for each other (audit Q-017). The lot is read first, without a lock.
 	var lotID *uuid.UUID
-	var itemID uuid.UUID
-	var quantity int
-	err = tx.QueryRow(ctx, `SELECT lot_id, item_id, quantity FROM gift_reservations
-		WHERE id = $1 AND status = 'given' FOR UPDATE`, id).Scan(&lotID, &itemID, &quantity)
+	err = tx.QueryRow(ctx, `SELECT lot_id FROM gift_reservations WHERE id = $1 AND status = 'given'`, id).Scan(&lotID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
 	}
 	if err != nil {
 		return nil, err
 	}
+	var lotQuantity int
 	if lotID != nil {
-		var lotQuantity int
-		if err := tx.QueryRow(ctx, `SELECT quantity FROM collection_items WHERE id = $1 FOR UPDATE`, *lotID).Scan(&lotQuantity); err != nil {
+		err := tx.QueryRow(ctx, `SELECT quantity FROM collection_items WHERE id = $1 FOR UPDATE`, *lotID).Scan(&lotQuantity)
+		if errors.Is(err, pgx.ErrNoRows) {
+			lotID = nil // the lot left the list meanwhile
+		} else if err != nil {
 			return nil, err
 		}
+	}
+	var current *uuid.UUID
+	var itemID uuid.UUID
+	var quantity int
+	err = tx.QueryRow(ctx, `SELECT lot_id, item_id, quantity FROM gift_reservations
+		WHERE id = $1 AND status = 'given' FOR UPDATE`, id).Scan(&current, &itemID, &quantity)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, ErrNotFound // taken back or confirmed meanwhile
+	}
+	if err != nil {
+		return nil, err
+	}
+	switch {
+	case current == nil:
+		lotID = nil
+	case lotID == nil || *current != *lotID:
+		return nil, ErrConflict // its lot changed meanwhile (merge): the lot locked is not its lot
+	}
+	if lotID != nil {
 		// The copies on loan stay in the lot, which keeps them and its loans (audit S-013).
 		lent, err := lentCopies(ctx, tx, *lotID, nil)
 		if err != nil {

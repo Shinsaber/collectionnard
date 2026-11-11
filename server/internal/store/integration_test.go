@@ -1761,13 +1761,13 @@ func TestLoans(t *testing.T) {
 	if active, _ := s.ActiveLoans(ctx, []uuid.UUID{lot.ID}); len(active[lot.ID]) != 2 {
 		t.Errorf("prêts en cours : %+v", active)
 	}
-	if over, _ := s.OverdueLoans(ctx); len(over) != 1 || over[0].ID != toB.ID {
+	if over, _ := s.OverdueLoans(ctx, 100); len(over) != 1 || over[0].ID != toB.ID {
 		t.Errorf("en retard : %+v", over)
 	}
 	if err := s.MarkLoansReminded(ctx, []uuid.UUID{toB.ID}); err != nil {
 		t.Fatal(err)
 	}
-	if over, _ := s.OverdueLoans(ctx); len(over) != 0 {
+	if over, _ := s.OverdueLoans(ctx, 100); len(over) != 0 {
 		t.Errorf("rappelé une fois : %+v", over)
 	}
 	// Nouvelle échéance : nouveau rappel possible.
@@ -1775,7 +1775,7 @@ func TestLoans(t *testing.T) {
 	if _, err := s.UpdateLoan(ctx, toB.ID, model.LoanInput{Quantity: 2, LentAt: "2000-01-01", DueAt: &due2}); err != nil {
 		t.Fatal(err)
 	}
-	if over, _ := s.OverdueLoans(ctx); len(over) != 1 {
+	if over, _ := s.OverdueLoans(ctx, 100); len(over) != 1 {
 		t.Errorf("nouvelle échéance, nouveau rappel : %+v", over)
 	}
 	// Rendu : il libère ses exemplaires et passe à l'historique.
@@ -1791,7 +1791,7 @@ func TestLoans(t *testing.T) {
 	if _, err := s.CreateLoan(ctx, lot.ID, model.LoanInput{Quantity: 3, BorrowerName: "Paul"}); err != nil {
 		t.Errorf("exemplaires libérés : %v", err)
 	}
-	if list, _ := s.ListLotLoans(ctx, lot.ID); len(list) != 3 || list[2].ID != odile.ID {
+	if list, _, _ := s.ListLotLoans(ctx, lot.ID, model.Pagination{Page: 1, PerPage: 20}); len(list) != 3 || list[2].ID != odile.ID {
 		t.Errorf("en cours d'abord, puis l'historique : %+v", list)
 	}
 	if list, total, _ := s.ListLoans(ctx, shinsaberUser, "returned", pg); total != 1 || list[0].ID != odile.ID {
@@ -1806,7 +1806,7 @@ func TestLoans(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = s.RemoveCollectionItem(ctx, colMesDVDs, other.ID) }()
-	if list, _ := s.ListLotLoans(ctx, other.ID); len(list) != 3 {
+	if list, _, _ := s.ListLotLoans(ctx, other.ID, model.Pagination{Page: 1, PerPage: 20}); len(list) != 3 {
 		t.Errorf("prêts suivis : %d", len(list))
 	}
 	if err := s.DeleteLoan(ctx, odile.ID); err != nil {
@@ -1863,7 +1863,7 @@ func TestGiftReservations(t *testing.T) {
 	if byLot, _ := s.LotReservations(ctx, []uuid.UUID{lot.ID}); len(byLot[lot.ID]) != 2 {
 		t.Errorf("réservations du lot : %+v", byLot)
 	}
-	expiring, _ := s.ExpiringReservations(ctx)
+	expiring, _ := s.ExpiringReservations(ctx, 100)
 	var soonIDs []uuid.UUID
 	for _, g := range expiring {
 		if g.GiverID == b.ID {
@@ -1877,7 +1877,7 @@ func TestGiftReservations(t *testing.T) {
 		t.Fatalf("bientôt expirée : %+v", expiring)
 	}
 	_ = s.MarkReservationsExpiryReminded(ctx, soonIDs)
-	if expiring, _ := s.ExpiringReservations(ctx); slices.ContainsFunc(expiring, func(g model.GiftReservation) bool { return g.ID == rb.ID }) {
+	if expiring, _ := s.ExpiringReservations(ctx, 100); slices.ContainsFunc(expiring, func(g model.GiftReservation) bool { return g.ID == rb.ID }) {
 		t.Errorf("rappelée une fois")
 	}
 	if _, err := s.UpdateReservation(ctx, rb.ID, model.ReservationUpdate{Quantity: 2, ExpiresAt: soon}); !errors.Is(err, store.ErrInvalidQuantity) {
@@ -1926,7 +1926,7 @@ func TestGiftReservations(t *testing.T) {
 	if total != 1 || !gifts[0].LeftList || gifts[0].Owner.Username != "gift_owner" || gifts[0].Item == nil {
 		t.Errorf("mes cadeaux : %+v", gifts)
 	}
-	left, _ := s.LeftReservations(ctx)
+	left, _ := s.LeftReservations(ctx, 100)
 	var mine []uuid.UUID
 	for _, g := range left {
 		if g.GiverID == b.ID {
@@ -1942,7 +1942,7 @@ func TestGiftReservations(t *testing.T) {
 	if err := s.MarkReservationsNotified(ctx, mine); err != nil {
 		t.Fatal(err)
 	}
-	if left, _ := s.LeftReservations(ctx); len(left) != 0 {
+	if left, _ := s.LeftReservations(ctx, 100); len(left) != 0 {
 		for _, g := range left {
 			if g.GiverID == b.ID {
 				t.Errorf("prévenu une fois : %+v", g)
@@ -1953,8 +1953,9 @@ func TestGiftReservations(t *testing.T) {
 	if got, err := s.HandOverReservation(ctx, rb.ID); err != nil || got.Status != model.GiftReceived {
 		t.Errorf("remise sans lot : %+v %v", got, err)
 	}
-	if err := s.DeleteReservation(ctx, rb.ID); err != nil {
-		t.Errorf("retrait de l'historique : %v", err)
+	// Reçu, le cadeau est gardé des deux côtés : le store le refuse lui aussi (P7-4c, audit Q-017).
+	if err := s.DeleteReservation(ctx, rb.ID); !errors.Is(err, store.ErrConflict) {
+		t.Errorf("suppression d'un cadeau reçu : %v", err)
 	}
 	// « Pas reçu » invalide la réservation remise.
 	one := 1

@@ -7292,8 +7292,13 @@ paths:
     get:
       tags: [Loans]
       summary: Prêts d'un lot
-      description: En cours d'abord, puis l'historique (rendus), du plus récent au plus ancien. Propriétaire seulement.
+      description: |
+        En cours d'abord, puis l'historique (rendus), du plus récent au plus ancien. Propriétaire seulement.
+        Liste paginée (audit Q-020).
       operationId: listLotLoans
+      parameters:
+        - $ref: "#/components/parameters/page"
+        - $ref: "#/components/parameters/per_page"
       responses:
         "400":
           $ref: "#/components/responses/BadRequest"
@@ -7304,13 +7309,16 @@ paths:
         "500":
           $ref: "#/components/responses/InternalError"
         "200":
-          description: Prêts du lot.
+          description: Prêts du lot, paginés.
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/Loan"
+                allOf:
+                  - $ref: "#/components/schemas/PaginatedResponse"
+                  - properties:
+                      data:
+                        items:
+                          $ref: "#/components/schemas/Loan"
     post:
       tags: [Loans]
       summary: Prêter des exemplaires d'un lot

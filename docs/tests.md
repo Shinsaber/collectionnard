@@ -75,8 +75,8 @@ instructions / branches / fonctions / lignes.
 | Ensemble | 53,9 / 54,4 / 44,0 / 55,0 % | **53 / 54 / 43 / 54 %** | 65 % de lignes, 55 % de fonctions |
 | `src/lib/**` (lecture des schémas, règles du front) | 85,2 / 82,5 / 85,9 / 86,8 % | **85 / 82 / 85 / 86 %** | 90 % de lignes |
 
-Relevés au lot B (2026-11-11), la mesure dépassant le plancher de 2 points : ensemble **55 / 54 / 43 / 56 %**,
-`src/lib/**` **85 / 82 / 87 / 86 %** (mesures : 55,0 / 55,7 / 44,9 / 56,0 % et 86,1 / 82,7 / 87,3 / 87,6 %).
+Relevés quand la mesure dépasse le plancher de 2 points. Lot B (2026-11-11) : ensemble 55 / 54 / 43 / 56 %,
+`src/lib/**` **85 / 82 / 87 / 86 %**. Lot C : ensemble **55 / 56 / 45 / 56 %** (mesures : 56,2 / 56,3 / 45,9 / 57,3 %).
 
 Pour situer le reste (lignes) : `stores` 71 %, `components` 56 %, `composables` 53 %, `views/admin` 45 %, `views` 37 %,
 `api` 28 % (`client.ts` est une suite d'appels que les tests remplacent par des doubles). 42 fichiers sont à 0 %.
@@ -166,8 +166,8 @@ L'audit relève la taille de chaque liste (`outils.sh`) : elle ne doit que baiss
 | Blocage et anonymat | Toute sorte de contenu acceptée par `POST /me/blocks` (lue dans l'`enum` de la spec) a son cas « auteur non nommé » (422), ou est déclarée toujours nommée | `handler/block_test.go` | en place |
 | Champs d'une proposition | Tout champ de `CatalogExport` est classé (gardé, écarté ou refusé) dans une proposition ; un champ non classé est refusé | `handler/proposal_payload_test.go` | en place |
 | Pas de secret dans un chemin ni dans un journal | Aucune route ne porte de jeton dans son chemin ; le journal d'accès de nginx n'écrit ni `Referer` ni query string, et tout `access_log` emploie ce format ; `Referrer-Policy` n'envoie jamais un chemin | `handler/guards_test.go` (`TestNoSecretInPathNorLogs`, `TestReferrerPolicySendsNoPath`) | en place |
-| Clés étrangères indexées | Toute clé étrangère a un index, sauf exception listée | intégration du store | lot C |
-| `errors.Is` | Aucune comparaison d'erreur par `==` | `errorlint` dans `.golangci.yml` | lot C |
+| Clés étrangères indexées | Toute clé étrangère a un index dont elle est la première colonne, sauf exception listée avec sa raison | `store/schema_guards_integration_test.go` ; `store/testdata/unindexed_foreign_keys.txt` | en place (17 exceptions à la pose) |
+| `errors.Is` | Aucune comparaison d'erreur par `==`, aucune assertion de type sur une erreur | `errorlint` dans `.golangci.yml` | en place |
 | Variables d'environnement | Toute variable lue par `config` est dans `.env.example` et transmise par les deux fichiers compose, ou listée comme interne | `config` | lot D |
 | Version de Node | Même version majeure dans `web/Dockerfile` et dans le shell Nix | étape de la CI | lot D |
 | Budget du bundle | Taille du chunk d'entrée et du précache sous un plafond | script après `npm run build` | lot G |

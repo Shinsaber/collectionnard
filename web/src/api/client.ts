@@ -862,9 +862,13 @@ export const friendLinkApi = {
 
 /** Prêts (P7-3) : par lot pour le propriétaire, et ses listes « prêtés » / « empruntés ». */
 export const loanApi = {
-  listLot: (collectionId: string, lotId: string) =>
+  /** En cours d'abord, puis l'historique ; liste paginée (audit Q-020). */
+  listLot: (collectionId: string, lotId: string, params?: PaginationParams) =>
     http
-      .get<Loan[]>(`/collections/${collectionId}/lots/${lotId}/loans`)
+      .get<PaginatedResponse<Loan>>(
+        `/collections/${collectionId}/lots/${lotId}/loans`,
+        { params },
+      )
       .then((r) => r.data),
   create: (collectionId: string, lotId: string, data: LoanCreate) =>
     http

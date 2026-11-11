@@ -191,6 +191,10 @@ func (h *Handler) UpdateReservation(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	updated, err := h.Store.UpdateReservation(r.Context(), g.ID, in)
+	if errors.Is(err, store.ErrConflict) {
+		respondGiftState(w) // remise entre la lecture et l'écriture (audit Q-017)
+		return
+	}
 	if err != nil {
 		respondReservationError(w, r, err)
 		return
@@ -246,11 +250,16 @@ func (h *Handler) DeleteReservation(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if g.Status == model.GiftReceived {
+	// Reçu avant la lecture, ou entre la lecture et l'écriture : le store garde l'état (audit Q-017).
+	err := error(nil)
+	if g.Status != model.GiftReceived {
+		err = h.Store.DeleteReservation(r.Context(), g.ID)
+	}
+	if g.Status == model.GiftReceived || errors.Is(err, store.ErrConflict) {
 		respondError(w, http.StatusConflict, "gift_state", "a gift received is kept on both sides")
 		return
 	}
-	if err := h.Store.DeleteReservation(r.Context(), g.ID); err != nil {
+	if err != nil {
 		handleStoreError(w, r, err)
 		return
 	}
@@ -279,55 +288,36 @@ func (h *Handler) ListMyGifts(w http.ResponseWriter, r *http.Request) {
 
 // remindGifts tells each giver that a lot they reserved left the list, or
 // that a reservation expires soon.
+// remindGifts runs the two reminders of the gifts; one that cannot list its
+// reservations does not hold the other back (audit Q-018).
 func (h *Handler) remindGifts(ctx context.Context) (int, error) {
-	n, err := h.remindLeftGifts(ctx)
-	if err != nil {
-		return n, err
-	}
-	m, err := h.remindExpiringGifts(ctx)
-	return n + m, err
+	n, errLeft := h.remindLeftGifts(ctx)
+	m, errSoon := h.remindExpiringGifts(ctx)
+	return n + m, errors.Join(errLeft, errSoon)
 }
 
+func reservationID(g *model.GiftReservation) uuid.UUID { return g.ID }
+
 func (h *Handler) remindExpiringGifts(ctx context.Context) (int, error) {
-	soon, err := h.Store.ExpiringReservations(ctx)
-	if err != nil || len(soon) == 0 {
+	soon, err := h.Store.ExpiringReservations(ctx, reminderBatch)
+	if err != nil {
 		return 0, err
 	}
-	ids := make([]uuid.UUID, 0, len(soon))
-	for _, g := range soon {
+	return remindEach(ctx, model.NotifyGiftExpiring, soon, reservationID, func(g *model.GiftReservation) error {
 		payload := map[string]any{"reservation_id": g.ID, "item_id": g.ItemID, "by": g.Owner.Username, "expires_at": g.ExpiresAt}
-		if err = h.Store.CreateNotifications(ctx, []uuid.UUID{g.GiverID}, model.NotifyGiftExpiring, payload); err != nil {
-			break
-		}
-		ids = append(ids, g.ID)
-	}
-	if len(ids) > 0 {
-		if mErr := h.Store.MarkReservationsExpiryReminded(ctx, ids); mErr != nil {
-			return 0, mErr
-		}
-	}
-	return len(ids), err
+		return h.Store.CreateNotifications(ctx, []uuid.UUID{g.GiverID}, model.NotifyGiftExpiring, payload)
+	}, h.Store.MarkReservationsExpiryReminded), nil
 }
 
 func (h *Handler) remindLeftGifts(ctx context.Context) (int, error) {
-	left, err := h.Store.LeftReservations(ctx)
-	if err != nil || len(left) == 0 {
+	left, err := h.Store.LeftReservations(ctx, reminderBatch)
+	if err != nil {
 		return 0, err
 	}
-	ids := make([]uuid.UUID, 0, len(left))
-	for _, g := range left {
+	return remindEach(ctx, model.NotifyGiftLeftList, left, reservationID, func(g *model.GiftReservation) error {
 		payload := map[string]any{"reservation_id": g.ID, "item_id": g.ItemID, "by": g.Owner.Username}
-		if err = h.Store.CreateNotifications(ctx, []uuid.UUID{g.GiverID}, model.NotifyGiftLeftList, payload); err != nil {
-			break
-		}
-		ids = append(ids, g.ID)
-	}
-	if len(ids) > 0 {
-		if mErr := h.Store.MarkReservationsNotified(ctx, ids); mErr != nil {
-			return 0, mErr
-		}
-	}
-	return len(ids), err
+		return h.Store.CreateNotifications(ctx, []uuid.UUID{g.GiverID}, model.NotifyGiftLeftList, payload)
+	}, h.Store.MarkReservationsNotified), nil
 }
 
 // --- Côté propriétaire : les cadeaux remis (P7-4b) et reçus (P7-4c) ---

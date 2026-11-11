@@ -172,11 +172,11 @@ type Store interface {
 	GetLoan(ctx context.Context, id uuid.UUID) (*model.Loan, error)
 	UpdateLoan(ctx context.Context, id uuid.UUID, in model.LoanInput) (*model.Loan, error)
 	DeleteLoan(ctx context.Context, id uuid.UUID) error
-	ListLotLoans(ctx context.Context, lotID uuid.UUID) ([]model.Loan, error)
+	ListLotLoans(ctx context.Context, lotID uuid.UUID, pg model.Pagination) ([]model.Loan, int, error)
 	ActiveLoans(ctx context.Context, lotIDs []uuid.UUID) (map[uuid.UUID][]model.Loan, error)
 	ListLoans(ctx context.Context, ownerID uuid.UUID, status string, pg model.Pagination) ([]model.Loan, int, error)
 	ListBorrowings(ctx context.Context, borrowerID uuid.UUID, status string, pg model.Pagination) ([]model.Loan, int, error)
-	OverdueLoans(ctx context.Context) ([]model.Loan, error)
+	OverdueLoans(ctx context.Context, limit int) ([]model.Loan, error)
 	MarkLoansReminded(ctx context.Context, ids []uuid.UUID) error
 
 	// Gift reservations (P7-4): never read for the owner of the list
@@ -186,9 +186,9 @@ type Store interface {
 	DeleteReservation(ctx context.Context, id uuid.UUID) error
 	LotReservations(ctx context.Context, lotIDs []uuid.UUID) (map[uuid.UUID][]model.GiftReservation, error)
 	ListGifts(ctx context.Context, giverID uuid.UUID, status string, pg model.Pagination) ([]model.GiftReservation, int, error)
-	LeftReservations(ctx context.Context) ([]model.GiftReservation, error)
+	LeftReservations(ctx context.Context, limit int) ([]model.GiftReservation, error)
 	MarkReservationsNotified(ctx context.Context, ids []uuid.UUID) error
-	ExpiringReservations(ctx context.Context) ([]model.GiftReservation, error)
+	ExpiringReservations(ctx context.Context, limit int) ([]model.GiftReservation, error)
 	MarkReservationsExpiryReminded(ctx context.Context, ids []uuid.UUID) error
 	HandOverReservation(ctx context.Context, id uuid.UUID) (*model.GiftReservation, error)
 	GivenGifts(ctx context.Context, lotIDs []uuid.UUID) (map[uuid.UUID][]model.GiftReservation, error)

@@ -300,6 +300,12 @@ Un seul fil pour les avis et, en I-3, pour les articles.
   modération », sans texte ni auteur ; « (modifié) » signale une modification (`edited_at`). Les traces ne comptent pas. Fil fermé (ou avis masqué) : 409
   `comments_closed`, les commentaires restent lisibles. 120 commentaires par heure et par compte.
 - Notification `review_comment` à l'auteur de l'avis et aux participants, jamais à l'émetteur ni en double.
+- Un signalement ne survit pas à sa cible (lot C des correctifs de l'audit du 2026-11-11, Q-013, migration 029) :
+  quand l'avis, l'article ou le commentaire signalé est supprimé — par son auteur, ou avec son item — ou qu'un
+  commentaire devient une trace, ses signalements ouverts sont clos sans modérateur. Avant, ils restaient dans la
+  file sans qu'aucune action puisse les fermer. Limite assumée : un auteur qui supprime son contenu signalé clôt le
+  signalement sans décision ; garder une trace au journal de modération reste une piste. Un signalement clos ainsi
+  ne compte pas parmi les signalements classés sans suite du signaleur.
 - Signalement et modération des commentaires comme pour les avis (`target_kind: comment`, routes
   `/moderation/comments/{id}/…`, notifications `comment_hidden` / `comment_restored`) ; la file montre le commentaire et
   l'avis de son fil. `Store.Moderate` traite les deux sortes.

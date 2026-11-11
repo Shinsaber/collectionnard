@@ -605,8 +605,10 @@ partout ; planchers de couverture validés.
       en liste blanche, jeton d'un lien d'ami hors du chemin et `Referer` hors du journal d'accès
       (`Referrer-Policy: no-referrer`), copie hors ligne purgée avec la session, import et réception d'un cadeau
       respectant les prêts, un seul `v-html` (`MarkdownBody`).
-- [ ] **Lot C — Modération et fiabilité** (Q-013, Q-016 à Q-020, Q-023) : signalements clos à la suppression de leur
-      cible (migration 029), états gardés en SQL, arrêt propre du serveur, rappels, index, pagination.
+- [x] **Lot C — Modération et fiabilité** (Q-013, Q-016 à Q-020, Q-023 ; 2026-11-11) : signalements clos avec leur
+      cible (migration 029), état des réservations gardé en SQL et verrous dans le même ordre, arrêt du serveur qui
+      attend les requêtes en vol, rappels qui ne se bloquent plus entre eux, six index et un garde sur les clés
+      étrangères, prêts d'un lot et articles en attente paginés, `errors.Is` vérifié par `errorlint`.
 - [ ] **Lot D — Contrat** (C-009 à C-012, C-015 à C-017) : codes d'erreur traduits et déclarés, réponses nommées,
       variables transmises par compose, Node 26 partout.
 - [ ] **Lot E — Tests** (Q-005, Q-012, Q-024) : les 32 routes et les vues sans test ; planchers relevés aux cibles.

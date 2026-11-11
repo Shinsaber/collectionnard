@@ -89,12 +89,13 @@ export default defineConfig({
       include: ["src/**/*.{ts,vue}"],
       exclude: ["src/**/*.test.ts"],
       reporter: ["text-summary", "json-summary", "html"],
-      // Relevés au lot B des correctifs de l'audit du 2026-11-11 (mesure supérieure de 2 points) :
-      // instructions 53 → 55, lignes 54 → 56, fonctions de src/lib 85 → 87.
+      // Relevés quand la mesure dépasse un seuil de 2 points (correctifs de l'audit du 2026-11-11) :
+      // lot B, instructions 53 → 55, lignes 54 → 56, fonctions de src/lib 85 → 87 ;
+      // lot C, branches 54 → 56, fonctions 43 → 45.
       thresholds: {
         statements: 55,
-        branches: 54,
-        functions: 43,
+        branches: 56,
+        functions: 45,
         lines: 56,
         "src/lib/**": {
           statements: 85,

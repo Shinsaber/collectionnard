@@ -61,6 +61,14 @@ d'environnement (`config/config.go`) : `DATABASE_URL` et `JWT_SECRET` (≥ 32 ca
 - Logs : `log/slog` (JSON par défaut, `LOG_FORMAT=text` en dev) ; `respondInternal(w, r, err, msg)` et
   `handleStoreError(w, r, err)` loguent la cause des 500 avec le `request_id` — ne jamais renvoyer `err` au client.
 - `GET /api/v1/healthz` (public) ping la base : 200 `{"status":"ok"}` ou 503.
+- Arrêt (`main.go`, `runServer`) : sur SIGINT / SIGTERM le serveur cesse d'accepter, attend les requêtes en vol
+  (10 s au plus) puis les tâches de fond, et seulement alors le processus sort (audit Q-016). Toute nouvelle tâche de
+  fond s'ajoute à la liste passée à `runServer` et surveille le contexte qu'elle reçoit.
+- Erreurs comparées par `errors.Is` / `errors.As`, jamais par `==` ni par assertion de type : le linter
+  `errorlint` le vérifie (audit Q-023).
+- Schéma : toute clé étrangère a un index dont elle est la première colonne, sauf exception justifiée dans
+  `store/testdata/unindexed_foreign_keys.txt` (`TestForeignKeysAreIndexed`, intégration ; audit Q-019). Une table
+  ajoutée sans index sur ses clés fait échouer le garde.
 - Images : `/api/v1/uploads/<nom>?w=240` sert une vignette JPEG (liste blanche `thumbWidths`), générée une fois dans
   `UPLOAD_DIR/.thumbs/` et supprimée avec l'original par la purge (`handler/thumbnail.go`). Garde-fous (audit S-001, S-004) :
   `maxImagePixels` (25 Mpx, refusé à l'envoi `image_too_large` et jamais décodé en vignette), `thumbGate` (au plus
@@ -104,7 +112,9 @@ d'environnement (`config/config.go`) : `DATABASE_URL` et `JWT_SECRET` (≥ 32 ca
   (`reviewShownTo` : ni le sien, ni une note seule, ni un avis masqué ; 404 sinon), jamais à son propre contenu (403
   `own_content`). `ModerateReview` masque / rétablit / classe dans une transaction avec son entrée de `moderation_log`
   (ajout seul, copie du contenu) ; un avis masqué sort des listes, des moyennes et du profil public, son auteur le voit
-  avec le motif. Les réactions ne modèrent jamais. Écritures sociales limitées par heure et par compte (`handler/rate.go` :
+  avec le motif. Un signalement ne survit pas à sa cible : des déclencheurs (migration 029) le ferment quand l'avis,
+  l'article ou le commentaire est supprimé (cascade d'un item comprise) ou devient une trace ; clos ainsi
+  (`dismissed`, `handled_by` vide), il ne compte pas chez le signaleur (`ModerationRecap`, audit Q-013). Les réactions ne modèrent jamais. Écritures sociales limitées par heure et par compte (`handler/rate.go` :
   avis 60, signalements 20, réactions 300, commentaires 120, articles 10, réservations 60, prêts à un membre 120 ;
   recommandations, demandes d'ami et liens d'ami 20 par jour ; admins exemptés ; 429 `rate_limited`).
 - Articles (`handler/article.go`, `store/article.go`, I-3) : `pending` pour un membre (et après modification),
@@ -155,7 +165,10 @@ d'environnement (`config/config.go`) : `DATABASE_URL` et `JWT_SECRET` (≥ 32 ca
   fusion déplace les prêts ; l'import d'une collection suit la même règle (ligne refusée sous les exemplaires prêtés,
   lot prêté absent du fichier refusé au lieu d'être supprimé avec ses prêts, audit S-013). Les prêts en cours ne sont joints qu'à la liste du propriétaire (`withActiveLoans`), jamais
   aux lectures publiques ; `forOwner` / `forBorrower` retirent le prêteur ou la note. Les prêts à un membre sont limités (120 par heure, chacun le notifie). `RunReminders` (toutes les heures,
-  `main.go`) notifie `loan_overdue` une fois par échéance (`reminded_at`).
+  `main.go`) notifie `loan_overdue` une fois par échéance (`reminded_at`). Les trois rappels (prêts en retard,
+  cadeaux dont le lot est parti, cadeaux bientôt échus) passent par `remindEach` : un envoi en échec est journalisé
+  sans retenir les suivants, chaque élément est marqué dès son rappel parti, un passage prend au plus
+  `reminderBatch` lignes (audit Q-018). Les prêts d'un lot sont paginés (`ListLotLoans`, audit Q-020).
 - Cadeaux réservés (`handler/gift.go`, `store/gift.go`, P7-4, migrations 025–027) : une réservation **non remise n'est
   jamais lue pour le propriétaire de la liste** — ni ses listes, exports, statistiques ou copie hors ligne ; seules les
   remises (`given`, P7-4b) lui sont jointes (`withGivenGifts` → `GivenGifts`), et `ownerGift` répond 404 à toute autre.
@@ -166,6 +179,10 @@ d'environnement (`config/config.go`) : `DATABASE_URL` et `JWT_SECRET` (≥ 32 ca
   se supprime plus (409 `gift_state`). La confirmation ne fait pas descendre le lot sous ses exemplaires prêtés
   (`ErrInvalidQuantity` → 422 `loan_exceeds_lot`). Un ami lisant une liste `x-reservable` (`readable.canReserve`, jamais par lien de
   partage) reçoit les réservations des lots (`withReservations`, `shapeReservation` : note de l'offrant à lui seul).
+  L'état d'une réservation est gardé par l'instruction qui l'écrit, pas par une lecture antérieure
+  (`UpdateReservation` : `status = 'reserved'`, `DeleteReservation` : `status <> 'received'`, zéro ligne →
+  `ErrConflict` → 409 `gift_state`) ; **verrous toujours dans le même ordre : le lot, puis la réservation**
+  (`UpdateReservation`, `ReceiveGift` ; audit Q-017).
   Création verrouille le lot et compare `reservedCopies` (422 `reservation_exceeds_lot`) ; un lot supprimé laisse la
   réservation (`lot_id` NULL), `remindGifts` (dans `RunReminders`) prévient l'offrant une fois (`notified_at`). Durée
   limitée (`expires_at`, `checkExpiry` : d'aujourd'hui à `GiftMaxDays`, `GiftDefaultDays` par défaut) appliquée en SQL à

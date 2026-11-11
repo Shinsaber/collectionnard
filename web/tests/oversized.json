@@ -4,7 +4,7 @@
     "reason": "Q-014 : états des avis et des articles à sortir dans un composable (lot G)"
   },
   "src/views/ModerationView.vue": {
-    "max": 550,
-    "reason": "Q-014 : carte d'une cible, onglet des articles, journal et historique à extraire (lot G)"
+    "max": 446,
+    "reason": "Q-014 : carte d'une cible, journal et historique à extraire (lot G) ; l'onglet des articles est sorti au lot C"
   }
 }

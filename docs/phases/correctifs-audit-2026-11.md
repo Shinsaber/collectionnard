@@ -1,7 +1,7 @@
 # Correctifs de l'audit du 2026-11-11 — lots 0 et A à G
 
-Branche `correctifs-audit-2026-11`, ouverte le 2026-11-11 depuis `main` (`6e3db72`). **Lots 0, A et B livrés le 2026-11-11** ;
-les lots C à G restent à faire, les décisions du mainteneur sont prises (ci-dessous).
+Branche `correctifs-audit-2026-11`, ouverte le 2026-11-11 depuis `main` (`6e3db72`). **Lots 0, A, B et C livrés le 2026-11-11** ;
+les lots D à G restent à faire, les décisions du mainteneur sont prises (ci-dessous).
 
 Source : le [rapport d'audit du 2026-11-11](../audits/2026-11-11.md), 37 constats ouverts (1 haut, 8 moyens, 28 bas),
 nés pour la plupart des phases 6 et 7, jamais auditées. Le rapport dit ce qui ne va pas ; ce document dit dans quel ordre
@@ -313,45 +313,76 @@ mince (moins de 0,1 point) : tout code ajouté au front sans test fera échouer 
 
 ## Lot C — Modération et fiabilité
 
-Migration `029` : clôture des signalements à la suppression de leur cible, purge des orphelins, index.
+**Livré le 2026-11-11.** Migration `029` : clôture des signalements avec leur cible, six index. Rupture d'API : les
+prêts d'un lot sont paginés (le front est le seul client).
 
-- [ ] **Q-013 — un signalement ne survit pas à sa cible.**
-  - Correctif : déclencheur `AFTER DELETE` sur `reviews`, `comments` et `item_articles` qui passe leurs signalements
-    ouverts à `dismissed` (`handled_at = now()`, `handled_by` vide). Il couvre aussi les suppressions en cascade (item,
-    compte). La migration ferme les orphelins existants.
-  - Tests d'abord, intégration : signaler puis supprimer un avis → `CountModerationQueue == 0` ; même chose pour un
-    commentaire, un article, et pour la suppression de l'item.
-  - Limite à écrire dans [`interactions.md`](interactions.md) : un auteur qui supprime son contenu signalé clôt le
+- [x] **Q-013 — un signalement ne survit pas à sa cible.**
+  - Correctif : déclencheurs `AFTER DELETE` sur `reviews`, `comments` et `item_articles` qui passent leurs signalements
+    ouverts à `dismissed` (`handled_at = now()`, `handled_by` vide) ; ils couvrent les suppressions en cascade (item,
+    fil supprimé avec son avis). Un quatrième déclencheur fait de même quand un commentaire devient une trace
+    (`deleted_at`) : hors plan, même défaut. La migration ferme les orphelins existants.
+  - `ModerationRecap` ne compte plus comme « classés sans suite » que les signalements fermés par un modérateur
+    (`handled_by` renseigné) : sinon la clôture automatique aurait pesé sur le signaleur.
+  - Test, vu en échec avant : intégration `TestReports_ClosedWithTheirTarget` (avis, article, commentaire effacé,
+    commentaire devenu une trace, suppression de l'item ; rien chez le signaleur).
+  - Limite écrite dans [`interactions.md`](interactions.md) : un auteur qui supprime son contenu signalé clôt le
     signalement sans décision. Garder une trace au journal de modération est une piste, hors lot.
-- [ ] **Q-017 — l'état d'une réservation est gardé en SQL.**
-  - Correctif : `WHERE id = $1 AND status = 'reserved'` à la modification, `AND status <> 'received'` à l'annulation,
-    zéro ligne donnant `ErrConflict` (409 `gift_state`) ; même ordre de verrous partout : le lot, puis la réservation.
-  - Tests d'abord, intégration : `DeleteReservation` après `ReceiveGift` → `ErrConflict` ; `UpdateReservation` sur une
-    réservation remise → `ErrConflict`. Test de concurrence : `ReceiveGift` et `UpdateReservation` lancés ensemble,
-    vingt fois, sans interblocage ni erreur autre qu'`ErrConflict`.
-- [ ] **Q-016 — le serveur attend la fin de `Shutdown`.**
-  - Correctif : `serve` attend un canal fermé après `srv.Shutdown`, et un `sync.WaitGroup` pour les trois tâches de fond.
-  - Test d'abord : `serve` lancé avec un contexte annulable et un handler lent ; à l'annulation, la réponse arrive
-    avant le retour de `serve`.
-- [ ] **Q-018 — un rappel en échec ne retient pas les autres.**
-  - Correctif : une fonction commune aux trois rappels, qui journalise et continue, marque élément par élément, et borne
-    chaque passage (`LIMIT`).
-  - Tests d'abord, handler : la première notification échoue, les suivantes partent et sont marquées ; le prêteur d'un
-    prêt dont la seconde notification échoue n'est pas notifié deux fois au passage suivant.
-- [ ] **Q-019 — index des phases 6 et 7.**
+- [x] **Q-017 — l'état d'une réservation est gardé en SQL.**
+  - Correctif : `status = 'reserved'` dans l'`UPDATE` de la modification, `status <> 'received'` dans le `DELETE` de
+    l'annulation, zéro ligne donnant `ErrConflict` (409 `gift_state`) ; `ReceiveGift` verrouille désormais le lot puis
+    la réservation, comme `UpdateReservation`, qui verrouille le lot dans tous les cas.
+  - Tests, vus en échec avant : intégration `TestReservations_StateGuardedInSQL` et
+    `TestReservations_ConcurrentReceiveAndUpdate` (réception et modification lancées ensemble, vingt fois : la
+    réception aboutit, la modification rend `ErrConflict`, rien d'autre) ; handler `TestReservation_StateChangedMeanwhile`.
+  - Un test existant supprimait un cadeau reçu au niveau du store (« retrait de l'historique ») : il affirme
+    maintenant le refus, conforme à P7-4c.
+- [x] **Q-016 — le serveur attend la fin de `Shutdown`.**
+  - Correctif : `runServer` (`main.go`) sert jusqu'au signal (`signal.NotifyContext`), cesse d'accepter, attend les
+    requêtes en vol (10 s au plus), puis les tâches de fond (`sync.WaitGroup`), et rend alors la main.
+  - Tests (`serve_test.go`) : une requête en vol est servie avant le retour et la tâche de fond est arrêtée ; passé le
+    délai, le serveur renonce et le dit ; un serveur qui ne peut pas écouter le signale. Le premier échoue contre
+    l'ancien comportement (vérifié par mutation : « returned while a request was still in flight »).
+- [x] **Q-018 — un rappel en échec ne retient pas les autres.**
+  - Correctif : `remindEach`, commune aux trois rappels : un envoi en échec est journalisé et laissé au passage
+    suivant, chaque élément est marqué dès son rappel parti, un passage prend au plus 200 lignes (`reminderBatch`,
+    `LIMIT` dans les trois requêtes, les plus anciennes d'abord). Pour un prêt, seul l'échec du rappel au prêteur
+    compte : une fois celui-ci prévenu, le prêt est marqué.
+  - Tests, vus en échec avant : handler `TestReminders_AFailureDoesNotHoldTheOthers`,
+    `TestReminders_BorrowerFailureStillMarksTheLoan`, `TestGiftReminders_AFailureDoesNotHoldTheOthers` ; intégration
+    `TestReminderQueries_AreBounded`.
+- [x] **Q-019 — index des phases 6 et 7.**
   - Correctif : `friendships (requester_id)`, `gift_reservations (owner_id, status)`, `gift_reservations (item_id)`,
-    `recommendations (item_id)`. Vérification à la main : `EXPLAIN` de `FriendIDs` et de `ListReceivedGifts` sur une base
-    peuplée.
-  - Garde, intégration : toute clé étrangère du schéma a un index dont elle est la première colonne, sauf exception
-    listée avec sa raison. Une table ajoutée sans index échoue ; `comments.author_id` et `item_articles.author_id`
-    reçoivent donc un index ou une exception.
-- [ ] **Q-020 — deux listes paginées.**
-  - Correctif : `GET …/lots/{lotId}/loans` renvoie un `PaginatedResponse` (rupture, spec d'abord) ; l'onglet des articles
-    en attente de `ModerationView` pagine.
-  - Tests d'abord : forme de la réponse au handler ; montage de l'onglet avec `total: 150` (la page 2 se charge).
-- [ ] **Q-023 — `errors.Is` partout.**
-  - Correctif : les six comparaisons par `==` de `store/moderation.go`, `review.go` et `comment.go`.
-  - Garde : linter `errorlint` activé dans `.golangci.yml`.
+    `recommendations (item_id)`, `comments (author_id)`, `item_articles (author_id)`.
+  - Vérifié sur une base peuplée (20 000 comptes, 60 000 amitiés) : `FriendIDs` passe d'un parcours séquentiel à un
+    `BitmapOr` des deux index. `ListReceivedGifts` n'a pas été rejoué.
+  - Garde, intégration : `TestForeignKeysAreIndexed` lit le catalogue PostgreSQL et exige, pour toute clé étrangère,
+    un index dont elle est la première colonne. Exceptions : `store/testdata/unindexed_foreign_keys.txt`,
+    **17 entrées** — douze références à un compte qui ne servent qu'à sa suppression (qui n'existe pas), quatre
+    jonctions de méta-types de quelques dizaines de lignes, et `proposals.item_id`. À la pose, le garde relevait
+    23 clés sans index.
+- [x] **Q-020 — deux listes paginées.**
+  - Correctif : `GET …/lots/{lotId}/loans` renvoie un `PaginatedResponse` (rupture) et `LotLoansDialog` pagine ;
+    l'onglet des articles en attente est sorti de `ModerationView` dans `components/moderation/PendingArticles.vue`,
+    paginé par 20. La vue ne pouvait pas grandir (garde G6) : elle passe de 550 à 446 lignes.
+  - Tests, vus en échec avant : handler `TestListLotLoans_Paginated` et intégration du même nom ; Vitest
+    `LotLoansDialog.test.ts`, `PendingArticles.test.ts` (dont `total: 150`, la page 2 se charge),
+    `ModerationView.test.ts`. La route sort de la liste de G1 (71 entrées), `LotLoansDialog` et `ModerationView` de
+    celle de G5 (104).
+- [x] **Q-023 — `errors.Is` partout.**
+  - Correctif : le linter `errorlint` (comparaisons et assertions de type) en a relevé **19**, pas six : dix-sept
+    comparaisons par `==` ou `!=` dans dix fichiers du store et dans `handler/upload.go`, et les deux assertions de
+    `store/helpers.go`. Toutes passent par `errors.Is` ou `errors.As`.
+  - Garde : `errorlint` dans `.golangci.yml`.
+
+**Mesures après le lot** : Go, ensemble 79,4 %, `handler` 74,8 %, `store` 76,3 % ; front 56,2 / 56,3 / 45,9 / 57,3 %. Seuils du front relevés : branches 54 → 56,
+fonctions 43 → 45.
+
+**À savoir pour le lot E** :
+
+- `ModerationView.test.ts` ne couvre que l'onglet des articles (compteur, pagination). La file des signalements, le
+  journal et l'historique restent à tester, et G5 ne le rappelle plus : la vue a quitté sa liste.
+- Les nouveaux fichiers de tests d'intégration sont nommés pour passer après `integration_test.go`, dont
+  `TestStatsAndTags` compte les collections du seed. C'est la dépendance à l'ordre déjà notée au lot 0.
 
 ## Lot D — Contrat
 

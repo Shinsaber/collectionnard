@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"errors"
 	"unicode/utf8"
 
 	"github.com/google/uuid"
@@ -17,7 +18,7 @@ const maxExcerpt = 2000
 func (s *PgStore) GetReview(ctx context.Context, id uuid.UUID) (*model.Review, error) {
 	r, err := scanReview(s.pool.QueryRow(ctx,
 		`SELECT `+reviewColumns+` FROM reviews r JOIN users u ON u.id = r.user_id`+reviewContextJoin+`WHERE r.id = $1`, id))
-	if err == pgx.ErrNoRows {
+	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
 	}
 	return r, err
@@ -88,14 +89,14 @@ func (s *PgStore) fillModerationItem(ctx context.Context, it *model.ModerationIt
 			if item, err := s.GetItem(ctx, a.ItemID); err == nil {
 				it.Item = item
 			}
-		} else if err != ErrNotFound {
+		} else if !errors.Is(err, ErrNotFound) {
 			return err
 		}
 	}
 	if it.TargetKind == model.ReportTargetComment {
 		c, err := s.GetComment(ctx, it.TargetID)
 		switch {
-		case err == ErrNotFound:
+		case errors.Is(err, ErrNotFound):
 			reviewID = uuid.Nil
 		case err != nil:
 			return err
@@ -116,7 +117,7 @@ func (s *PgStore) fillModerationItem(ctx context.Context, it *model.ModerationIt
 	if reviewID != uuid.Nil && (it.TargetKind == model.ReportTargetReview || it.TargetKind == model.ReportTargetComment) {
 		r, err := s.GetReview(ctx, reviewID)
 		switch {
-		case err == ErrNotFound: // supprimé par son auteur depuis le signalement
+		case errors.Is(err, ErrNotFound): // supprimé par son auteur depuis le signalement
 		case err != nil:
 			return err
 		default:
@@ -175,7 +176,8 @@ func (s *PgStore) listReports(ctx context.Context, where string, args ...any) ([
 }
 
 // ModerationRecap counts the reviews of a member hidden by the moderation, and
-// their reports dismissed.
+// their reports a moderator dismissed: a report closed with its target (no
+// handler, migration 029) is not a decision against the reporter.
 func (s *PgStore) ModerationRecap(ctx context.Context, userID uuid.UUID) (*model.ModerationRecap, error) {
 	var r model.ModerationRecap
 	err := s.pool.QueryRow(ctx,
@@ -183,7 +185,7 @@ func (s *PgStore) ModerationRecap(ctx context.Context, userID uuid.UUID) (*model
 			(SELECT count(*) FROM moderation_log WHERE target_author_id = $1 AND action = 'hide'
 				AND created_at > now() - interval '90 days'),
 			(SELECT count(*) FROM moderation_log WHERE target_author_id = $1 AND action = 'hide'),
-			(SELECT count(*) FROM reports WHERE reporter_id = $1 AND status = 'dismissed'
+			(SELECT count(*) FROM reports WHERE reporter_id = $1 AND status = 'dismissed' AND handled_by IS NOT NULL
 				AND handled_at > now() - interval '90 days')`, userID).Scan(&r.Hidden90d, &r.HiddenTotal, &r.Dismissed90d)
 	return &r, err
 }
@@ -356,7 +358,7 @@ func (s *PgStore) ModerationHistory(ctx context.Context, userID uuid.UUID) (*mod
 	var h model.ModerationHistory
 	err := s.pool.QueryRow(ctx, `SELECT username, display_name, avatar FROM users WHERE id = $1`, userID).
 		Scan(&h.User.Username, &h.User.DisplayName, &h.User.Avatar)
-	if err == pgx.ErrNoRows {
+	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
 	}
 	if err != nil {

@@ -3,7 +3,9 @@ package handler_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -169,7 +171,7 @@ func TestReminders(t *testing.T) {
 	var to []uuid.UUID
 	var marked []uuid.UUID
 	mock := &testutil.MockStore{
-		OverdueLoansFn: func(context.Context) ([]model.Loan, error) { return loans, nil },
+		OverdueLoansFn: func(context.Context, int) ([]model.Loan, error) { return loans, nil },
 		CreateNotificationsFn: func(_ context.Context, users []uuid.UUID, kind string, _ any) error {
 			if kind != model.NotifyLoanOverdue {
 				t.Errorf("kind %s", kind)
@@ -178,7 +180,7 @@ func TestReminders(t *testing.T) {
 			return nil
 		},
 		MarkLoansRemindedFn: func(_ context.Context, ids []uuid.UUID) error {
-			marked = ids
+			marked = append(marked, ids...) // un prêt à la fois : marqué dès son rappel envoyé
 			return nil
 		},
 	}
@@ -215,7 +217,7 @@ func TestReminders_BorrowerBlockedTheLender(t *testing.T) {
 		Borrower: &model.ReviewAuthor{Username: "camille"}, BorrowerName: "Camille", Item: &model.Item{ID: uuid.New()}}}
 	var to, marked []uuid.UUID
 	mock := &testutil.MockStore{
-		OverdueLoansFn: func(context.Context) ([]model.Loan, error) { return loans, nil },
+		OverdueLoansFn: func(context.Context, int) ([]model.Loan, error) { return loans, nil },
 		BlockersFn: func(_ context.Context, blocked uuid.UUID, users []uuid.UUID) ([]uuid.UUID, error) {
 			if blocked == testutil.UserID {
 				return []uuid.UUID{friend}, nil
@@ -268,5 +270,112 @@ func TestRateLimit_Loans(t *testing.T) {
 	}
 	if resp := post(`{"borrower_name":"Tante Odile"}`); resp.StatusCode != http.StatusCreated {
 		t.Errorf("a loan under a mere name is not counted: %d", resp.StatusCode)
+	}
+}
+
+// Un rappel en échec ne retient pas les suivants : il est journalisé, les autres partent et sont marqués, lui
+// reste pour le passage suivant.
+// Audit Q-018
+func TestReminders_AFailureDoesNotHoldTheOthers(t *testing.T) {
+	loan := func(name string) model.Loan {
+		return model.Loan{ID: uuid.New(), OwnerID: testutil.UserID, Owner: &model.ReviewAuthor{Username: "user"},
+			BorrowerName: name, Item: &model.Item{ID: uuid.New()}}
+	}
+	loans := []model.Loan{loan("Odile"), loan("Basile"), loan("Lucile")}
+	var sent, marked []uuid.UUID
+	var limit int
+	mock := &testutil.MockStore{
+		OverdueLoansFn: func(_ context.Context, n int) ([]model.Loan, error) {
+			limit = n
+			return loans, nil
+		},
+		CreateNotificationsFn: func(_ context.Context, _ []uuid.UUID, _ string, p any) error {
+			id := p.(map[string]any)["loan_id"].(uuid.UUID)
+			if id == loans[0].ID {
+				return errors.New("boom")
+			}
+			sent = append(sent, id)
+			return nil
+		},
+		MarkLoansRemindedFn: func(_ context.Context, ids []uuid.UUID) error {
+			marked = append(marked, ids...)
+			return nil
+		},
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel() // un seul passage
+	testutil.NewTestHandler(mock).RunReminders(ctx, time.Hour)
+	want := []uuid.UUID{loans[1].ID, loans[2].ID}
+	if !slices.Equal(sent, want) || !slices.Equal(marked, want) {
+		t.Errorf("sent %v, marked %v, want %v for both", sent, marked, want)
+	}
+	if limit <= 0 {
+		t.Errorf("a pass must be bounded, got limit %d", limit)
+	}
+}
+
+// Le prêteur est notifié, puis l'emprunteur : si ce second envoi échoue, le prêt est marqué quand même, sinon le
+// prêteur recevrait le même rappel à chaque passage.
+// Audit Q-018
+func TestReminders_BorrowerFailureStillMarksTheLoan(t *testing.T) {
+	friend := uuid.New()
+	loans := []model.Loan{{ID: uuid.New(), OwnerID: testutil.UserID, Owner: &model.ReviewAuthor{Username: "user"}, BorrowerID: &friend,
+		Borrower: &model.ReviewAuthor{Username: "camille"}, BorrowerName: "Camille", Item: &model.Item{ID: uuid.New()}}}
+	var to, marked []uuid.UUID
+	mock := &testutil.MockStore{
+		OverdueLoansFn: func(context.Context, int) ([]model.Loan, error) { return loans, nil },
+		CreateNotificationsFn: func(_ context.Context, users []uuid.UUID, _ string, _ any) error {
+			if users[0] == friend {
+				return errors.New("boom")
+			}
+			to = append(to, users...)
+			return nil
+		},
+		MarkLoansRemindedFn: func(_ context.Context, ids []uuid.UUID) error {
+			marked = append(marked, ids...)
+			return nil
+		},
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel() // un seul passage
+	testutil.NewTestHandler(mock).RunReminders(ctx, time.Hour)
+	if !slices.Equal(to, []uuid.UUID{testutil.UserID}) || !slices.Equal(marked, []uuid.UUID{loans[0].ID}) {
+		t.Errorf("notified %v, marked %v: the lender is told once and the loan is marked", to, marked)
+	}
+}
+
+// Les prêts d'un lot sont paginés comme les autres listes : l'historique d'un lot souvent prêté n'a pas de borne.
+// Audit Q-020
+func TestListLotLoans_Paginated(t *testing.T) {
+	col, lotID, mock, _, _ := loanMock()
+	var asked model.Pagination
+	mock.ListLotLoansFn = func(_ context.Context, lot uuid.UUID, pg model.Pagination) ([]model.Loan, int, error) {
+		asked = pg
+		return []model.Loan{{ID: uuid.New(), LotID: lot, Quantity: 1, BorrowerName: "Odile",
+			Owner: &model.ReviewAuthor{Username: "user"}, Item: &model.Item{ID: uuid.New()}}}, 41, nil
+	}
+	path := "/api/v1/collections/" + col.ID.String() + "/lots/" + lotID.String() + "/loans"
+	resp, body := call(t, mock, "GET", path+"?page=3&per_page=20", testutil.UserToken(), nil)
+	var page struct {
+		Data       []map[string]any `json:"data"`
+		Total      int              `json:"total"`
+		Page       int              `json:"page"`
+		PerPage    int              `json:"per_page"`
+		TotalPages int              `json:"total_pages"`
+	}
+	if resp.StatusCode != http.StatusOK || json.Unmarshal([]byte(body), &page) != nil {
+		t.Fatalf("list: %d %s", resp.StatusCode, body)
+	}
+	if page.Total != 41 || page.Page != 3 || page.PerPage != 20 || page.TotalPages != 3 || len(page.Data) != 1 || asked.Page != 3 || asked.PerPage != 20 {
+		t.Errorf("page: %+v, asked %+v", page, asked)
+	}
+	if page.Data[0]["owner"] != nil || page.Data[0]["item"] != nil {
+		t.Errorf("neither the owner nor the item is repeated to the owner of the lot: %v", page.Data[0])
+	}
+	if resp, _ := call(t, mock, "GET", path, testutil.AdminToken(), nil); resp.StatusCode != http.StatusNotFound {
+		t.Errorf("another member: %d", resp.StatusCode)
+	}
+	if resp, _ := call(t, mock, "GET", path, "", nil); resp.StatusCode != http.StatusUnauthorized {
+		t.Errorf("anonymous: %d", resp.StatusCode)
 	}
 }

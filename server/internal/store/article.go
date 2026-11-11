@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"errors"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -60,7 +61,7 @@ func (s *PgStore) ListItemArticles(ctx context.Context, itemID, viewer uuid.UUID
 func (s *PgStore) GetArticle(ctx context.Context, id uuid.UUID) (*model.Article, error) {
 	a, err := scanArticle(s.pool.QueryRow(ctx,
 		`SELECT `+articleColumns+` FROM item_articles a JOIN users u ON u.id = a.author_id WHERE a.id = $1`, id))
-	if err == pgx.ErrNoRows {
+	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
 	}
 	return a, err

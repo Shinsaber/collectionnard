@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"errors"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -82,7 +83,7 @@ func (s *PgStore) GetItemReviewType(ctx context.Context, itemID uuid.UUID) (*mod
 	err := s.pool.QueryRow(ctx,
 		`SELECT it.review_type_id FROM items i JOIN item_types it ON it.id = i.item_type_id WHERE i.id = $1`, itemID,
 	).Scan(&id)
-	if err == pgx.ErrNoRows {
+	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
 	}
 	if err != nil || id == nil {
@@ -200,7 +201,7 @@ func (s *PgStore) GetMyReview(ctx context.Context, itemID, userID uuid.UUID) (*m
 	r, err := scanReview(s.pool.QueryRow(ctx,
 		`SELECT `+reviewColumns+` FROM reviews r JOIN users u ON u.id = r.user_id`+reviewContextJoin+`
 		 WHERE r.item_id = $1 AND r.user_id = $2`, itemID, userID))
-	if err == pgx.ErrNoRows {
+	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
 	}
 	return r, err

@@ -12,7 +12,6 @@ PUT /api/v1/articles/{id} sans test                                         | Q-
 POST /api/v1/articles/{id}/comments sans test                               | Q-012
 POST /api/v1/articles/{id}/comments/close sans test                         | Q-012
 POST /api/v1/articles/{id}/comments/open sans test                          | Q-012
-GET /api/v1/collections/{collectionId}/lots/{lotId}/loans sans test         | Q-012
 DELETE /api/v1/items/{id}/reviews/mine sans test                            | Q-012
 GET /api/v1/items/{id}/reviews/mine sans test                               | Q-012
 GET /api/v1/me/blocks sans test                                             | Q-012

@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"encoding/json"
+	"errors"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -57,7 +58,7 @@ func (s *PgStore) ListReviewTypes(ctx context.Context, pg model.Pagination) ([]m
 
 func (s *PgStore) GetReviewType(ctx context.Context, id uuid.UUID) (*model.ReviewType, error) {
 	t, err := scanReviewType(s.pool.QueryRow(ctx, `SELECT `+reviewTypeColumns+` FROM review_types t WHERE t.id = $1`, id))
-	if err == pgx.ErrNoRows {
+	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
 	}
 	return t, err

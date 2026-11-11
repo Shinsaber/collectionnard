@@ -5,7 +5,9 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -165,7 +167,7 @@ func TestGiftReminders(t *testing.T) {
 	giver := uuid.New()
 	var to, marked []uuid.UUID
 	mock := &testutil.MockStore{
-		LeftReservationsFn: func(context.Context) ([]model.GiftReservation, error) {
+		LeftReservationsFn: func(context.Context, int) ([]model.GiftReservation, error) {
 			return []model.GiftReservation{{ID: uuid.New(), GiverID: giver, Owner: &model.ReviewAuthor{Username: "user"}}}, nil
 		},
 		CreateNotificationsFn: func(_ context.Context, users []uuid.UUID, kind string, _ any) error {
@@ -243,7 +245,7 @@ func TestGiftExpiringReminders(t *testing.T) {
 	var kinds []string
 	var marked []uuid.UUID
 	mock := &testutil.MockStore{
-		ExpiringReservationsFn: func(context.Context) ([]model.GiftReservation, error) {
+		ExpiringReservationsFn: func(context.Context, int) ([]model.GiftReservation, error) {
 			return []model.GiftReservation{{ID: uuid.New(), GiverID: giver, ExpiresAt: "2026-12-24", Owner: &model.ReviewAuthor{Username: "user"}}}, nil
 		},
 		CreateNotificationsFn: func(_ context.Context, _ []uuid.UUID, kind string, _ any) error {
@@ -540,5 +542,73 @@ func TestReceiveGift_CopiesOnLoan(t *testing.T) {
 	resp, body := call(t, mock, "POST", path, testutil.UserToken(), strings.NewReader(`{}`))
 	if resp.StatusCode != http.StatusUnprocessableEntity || !strings.Contains(body, `"loan_exceeds_lot"`) || notified {
 		t.Errorf("lot prêté : %d %s (offrant notifié : %v)", resp.StatusCode, body, notified)
+	}
+}
+
+// L'état d'une réservation est gardé par le store : remise ou reçue entre la lecture du handler et l'écriture,
+// elle répond 409 gift_state, pas un conflit générique.
+// Audit Q-017
+func TestReservation_StateChangedMeanwhile(t *testing.T) {
+	id := uuid.New()
+	mock := &testutil.MockStore{
+		GetReservationFn: func(context.Context, uuid.UUID) (*model.GiftReservation, error) {
+			return &model.GiftReservation{ID: id, GiverID: testutil.AdminID, OwnerID: testutil.UserID, Status: model.GiftReserved}, nil
+		},
+		UpdateReservationFn: func(context.Context, uuid.UUID, model.ReservationUpdate) (*model.GiftReservation, error) {
+			return nil, store.ErrConflict
+		},
+		DeleteReservationFn: func(context.Context, uuid.UUID) error { return store.ErrConflict },
+	}
+	path := "/api/v1/reservations/" + id.String()
+	if resp, body := call(t, mock, "PUT", path, testutil.AdminToken(), strings.NewReader(`{"quantity":1}`)); resp.StatusCode != http.StatusConflict || !strings.Contains(body, `"gift_state"`) {
+		t.Errorf("edit: %d %s", resp.StatusCode, body)
+	}
+	if resp, body := call(t, mock, "DELETE", path, testutil.AdminToken(), nil); resp.StatusCode != http.StatusConflict || !strings.Contains(body, `"gift_state"`) {
+		t.Errorf("cancel: %d %s", resp.StatusCode, body)
+	}
+}
+
+// Les rappels des cadeaux suivent la même règle que ceux des prêts : un envoi en échec ne retient pas les suivants.
+// Audit Q-018
+func TestGiftReminders_AFailureDoesNotHoldTheOthers(t *testing.T) {
+	gift := func() model.GiftReservation {
+		return model.GiftReservation{ID: uuid.New(), GiverID: testutil.AdminID, ItemID: uuid.New(),
+			Owner: &model.ReviewAuthor{Username: "user"}, ExpiresAt: "2999-01-01"}
+	}
+	left, soon := []model.GiftReservation{gift(), gift()}, []model.GiftReservation{gift(), gift()}
+	var notified, expiryReminded []uuid.UUID
+	var limits []int
+	mock := &testutil.MockStore{
+		LeftReservationsFn: func(_ context.Context, n int) ([]model.GiftReservation, error) {
+			limits = append(limits, n)
+			return left, nil
+		},
+		ExpiringReservationsFn: func(_ context.Context, n int) ([]model.GiftReservation, error) {
+			limits = append(limits, n)
+			return soon, nil
+		},
+		CreateNotificationsFn: func(_ context.Context, _ []uuid.UUID, _ string, p any) error {
+			if id := p.(map[string]any)["reservation_id"].(uuid.UUID); id == left[0].ID || id == soon[0].ID {
+				return errors.New("boom")
+			}
+			return nil
+		},
+		MarkReservationsNotifiedFn: func(_ context.Context, ids []uuid.UUID) error {
+			notified = append(notified, ids...)
+			return nil
+		},
+		MarkReservationsExpiryRemindedFn: func(_ context.Context, ids []uuid.UUID) error {
+			expiryReminded = append(expiryReminded, ids...)
+			return nil
+		},
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel() // un seul passage
+	testutil.NewTestHandler(mock).RunReminders(ctx, time.Hour)
+	if !slices.Equal(notified, []uuid.UUID{left[1].ID}) || !slices.Equal(expiryReminded, []uuid.UUID{soon[1].ID}) {
+		t.Errorf("left: marked %v, want %v; expiring: marked %v, want %v", notified, left[1].ID, expiryReminded, soon[1].ID)
+	}
+	if len(limits) != 2 || limits[0] <= 0 || limits[1] <= 0 {
+		t.Errorf("each pass must be bounded, got limits %v", limits)
 	}
 }
