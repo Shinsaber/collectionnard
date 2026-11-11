@@ -141,7 +141,7 @@
               {{ t("reviews.report.action") }}
             </ElButton>
             <BlockButton
-              v-if="reportable"
+              v-if="reportable && review.author"
               content-kind="review"
               :content-id="review.id"
               @blocked="emit('blocked')"

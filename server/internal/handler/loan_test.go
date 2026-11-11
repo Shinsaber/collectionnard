@@ -205,3 +205,68 @@ func TestCollectionItems_ActiveLoansForTheOwner(t *testing.T) {
 		t.Errorf("%d %s", resp.StatusCode, body)
 	}
 }
+
+// L'emprunteur a bloqué le prêteur : le rappel d'échéance ne lui est plus envoyé au nom du prêteur ; le prêteur
+// garde le sien, et le prêt est marqué comme les autres.
+// Audit S-011
+func TestReminders_BorrowerBlockedTheLender(t *testing.T) {
+	friend := uuid.New()
+	loans := []model.Loan{{ID: uuid.New(), OwnerID: testutil.UserID, Owner: &model.ReviewAuthor{Username: "user"}, BorrowerID: &friend,
+		Borrower: &model.ReviewAuthor{Username: "camille"}, BorrowerName: "Camille", Item: &model.Item{ID: uuid.New()}}}
+	var to, marked []uuid.UUID
+	mock := &testutil.MockStore{
+		OverdueLoansFn: func(context.Context) ([]model.Loan, error) { return loans, nil },
+		BlockersFn: func(_ context.Context, blocked uuid.UUID, users []uuid.UUID) ([]uuid.UUID, error) {
+			if blocked == testutil.UserID {
+				return []uuid.UUID{friend}, nil
+			}
+			return nil, nil
+		},
+		CreateNotificationsFn: func(_ context.Context, users []uuid.UUID, _ string, _ any) error {
+			to = append(to, users...)
+			return nil
+		},
+		MarkLoansRemindedFn: func(_ context.Context, ids []uuid.UUID) error {
+			marked = ids
+			return nil
+		},
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel() // un seul passage
+	testutil.NewTestHandler(mock).RunReminders(ctx, time.Hour)
+	if len(to) != 1 || to[0] != testutil.UserID || len(marked) != 1 {
+		t.Errorf("notified %v (want the lender only), marked %v", to, marked)
+	}
+}
+
+// Chaque prêt à un membre le notifie : ils sont limités par heure et par compte. Un prêt sous un simple nom ne
+// notifie personne et n'est pas compté.
+// Audit S-011
+func TestRateLimit_Loans(t *testing.T) {
+	col, lotID, mock, _, _ := loanMock()
+	srv := testutil.NewTestServer(mock)
+	defer srv.Close()
+	post := func(body string) *http.Response {
+		req, _ := http.NewRequest("POST", srv.URL+"/api/v1/collections/"+col.ID.String()+"/lots/"+lotID.String()+"/loans", strings.NewReader(body))
+		req.Header = testutil.AuthHeader(testutil.UserToken())
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = resp.Body.Close()
+		return resp
+	}
+	var last *http.Response
+	for i := 0; i <= 120; i++ {
+		last = post(`{"borrower_username":"admin"}`)
+		if i < 120 && last.StatusCode != http.StatusCreated {
+			t.Fatalf("loan %d of the hour: %d", i+1, last.StatusCode)
+		}
+	}
+	if last.StatusCode != http.StatusTooManyRequests || last.Header.Get("Retry-After") == "" {
+		t.Errorf("121st loan to a member in the hour: %d", last.StatusCode)
+	}
+	if resp := post(`{"borrower_name":"Tante Odile"}`); resp.StatusCode != http.StatusCreated {
+		t.Errorf("a loan under a mere name is not counted: %d", resp.StatusCode)
+	}
+}

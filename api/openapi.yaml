@@ -1207,8 +1207,8 @@ components:
     Block:
       type: object
       description: |
-        Un membre bloqué. `user` est absent quand le bloqueur ne doit pas savoir qui il est : bloqué depuis un contenu
-        qui ne le nommait pas (avis anonyme, commentaire « Un membre »), ou profil qui ne lui est plus visible.
+        Un membre bloqué. Un blocage vise toujours un membre que le bloqueur savait nommer ; `user` est absent quand
+        son profil ne lui est plus visible.
       required: [id, created_at]
       properties:
         id: { type: string, format: uuid }
@@ -1218,12 +1218,15 @@ components:
 
     BlockCreate:
       type: object
-      description: Un nom d'utilisateur, ou un contenu montré au lecteur dont l'auteur est bloqué (l'un ou l'autre).
+      description: |
+        Un nom d'utilisateur, ou un contenu montré au lecteur et qui lui nomme son auteur (l'un ou l'autre) : avis
+        signé, commentaire ou article d'un membre au profil visible, recommandation reçue, demande d'ami reçue
+        (`friend_request`, `content_id` = identifiant de la demande).
       properties:
         username: { type: string }
         content_kind:
           type: string
-          enum: [review, comment, article, recommendation]
+          enum: [review, comment, article, recommendation, friend_request]
         content_id: { type: string, format: uuid }
 
     Friendship:
@@ -2681,7 +2684,7 @@ components:
             Propositions (P4-3) : `proposal_state`, `proposal_quota`, `proposal_invalid`, `proposal_conflict`,
             `proposal_meta_types`, `own_proposal`. Avis (I-0) : `reviews_closed` (409). Modération (I-1) :
             `report_exists`, `moderation_state` (409), `own_content` (403), `rate_limited` (429). Commentaires (I-2) :
-            `comments_closed` (409). Amis (P7-2) : `friendship_exists`, `member_blocked`, `friend_links_limit` (409). Prêts (P7-3) : `not_lendable`, `borrower_not_friend`, `loan_exceeds_lot` (422). Cadeaux (P7-4) : `reservation_exceeds_lot` (422), `gift_state` (409). Chaque réponse d'erreur d'une opération nomme les codes qu'elle
+            `comments_closed` (409). Amis (P7-2) : `friendship_exists`, `member_blocked`, `friend_links_limit` (409). Prêts (P7-3) : `not_lendable`, `borrower_not_friend`, `loan_exceeds_lot` (422). Cadeaux (P7-4) : `reservation_exceeds_lot` (422), `gift_state` (409). Blocages : `author_not_named` (422). Chaque réponse d'erreur d'une opération nomme les codes qu'elle
             émet. Un client doit prévoir un libellé générique pour un code inconnu.
             L'`enum` est comparé aux codes émis par le serveur et aux traductions du front par un test de garde
             (`handler/guards_test.go`).
@@ -2731,6 +2734,7 @@ components:
             - loan_exceeds_lot
             - reservation_exceeds_lot
             - gift_state
+            - author_not_named
           example: validation_error
         message:
           type: string
@@ -7300,7 +7304,9 @@ paths:
     post:
       tags: [Loans]
       summary: Prêter des exemplaires d'un lot
-      description: L'ami emprunteur est notifié (`loan_started`).
+      description: |
+        L'ami emprunteur est notifié (`loan_started`). Les prêts à un membre sont limités par heure et par compte ;
+        un prêt sous un simple nom ne notifie personne et n'est pas compté.
       operationId: createLoan
       requestBody:
         required: true
@@ -7326,6 +7332,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/InternalError"
         "201":
@@ -7474,7 +7482,9 @@ paths:
     put:
       tags: [Gifts]
       summary: Modifier ma réservation
-      description: "Quantité, échéance, note, tant qu'elle n'est pas remise. L'offrant seulement."
+      description: |
+        Quantité, échéance, note, tant qu'elle n'est pas remise. L'offrant seulement. Refusé quand le propriétaire
+        de la liste a bloqué l'offrant (il lui reste l'annulation).
       operationId: updateReservation
       requestBody:
         required: true
@@ -7487,6 +7497,12 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "`blocked` : le propriétaire de la liste a bloqué l'offrant."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
@@ -7541,13 +7557,20 @@ paths:
       summary: Je l'ai remis
       description: |
         La surprise est levée : le propriétaire est notifié (`gift_given`) et confirme ou refuse depuis son lot. Lot déjà
-        retiré de la liste : la réservation est reçue d'office. L'offrant seulement.
+        retiré de la liste : la réservation est reçue d'office. L'offrant seulement. Refusé quand le propriétaire de la
+        liste a bloqué l'offrant (il lui reste l'annulation).
       operationId: handOverReservation
       responses:
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "`blocked` : le propriétaire de la liste a bloqué l'offrant."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
@@ -9535,9 +9558,11 @@ paths:
       tags: [Recommendations]
       summary: Bloquer un membre
       description: |
-        Par son nom (profil visible du lecteur), ou depuis un contenu qu'il voit : avis, commentaire, article ou
-        recommandation reçue. Ses recommandations au bloqueur sont écartées. Bloquer à nouveau ne change rien, sauf
-        qu'un blocage par nom le rend nommé.
+        Par son nom (profil visible du lecteur), ou depuis un contenu qu'il voit et qui lui nomme son auteur : avis,
+        commentaire, article, recommandation ou demande d'ami reçues. Un contenu qui ne nomme pas son auteur (avis
+        anonyme, commentaire ou article « Un membre ») ne se bloque pas : il se signale (422 `author_not_named`).
+        Le blocage n'agit que sur ce qui nomme le membre bloqué au bloqueur. Ses recommandations au bloqueur sont
+        écartées, l'amitié et les demandes entre eux supprimées. Bloquer à nouveau ne change rien.
       operationId: createBlock
       requestBody:
         required: true
@@ -9555,7 +9580,13 @@ paths:
         "413":
           $ref: "#/components/responses/PayloadTooLarge"
         "422":
-          $ref: "#/components/responses/ValidationError"
+          description: |
+            `author_not_named` : le contenu ne nomme pas son auteur au lecteur, il se signale ;
+            `validation_error` : on ne se bloque pas soi-même.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "500":
           $ref: "#/components/responses/InternalError"
         "201":

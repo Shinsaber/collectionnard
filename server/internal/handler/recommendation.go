@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"context"
 	"errors"
 	"log/slog"
 	"net/http"
@@ -19,8 +20,10 @@ import (
 // recommends an item to a member of the directory, who may refuse them all or
 // block the sender: both answer the same 403, the sender cannot tell them apart.
 // A blocked member can no longer comment on or react to the blocker's signed
-// contents; the blocker no longer sees theirs. On a content that does not name
-// its author (anonymous review), a block only mutes: refusing would name them.
+// contents; the blocker no longer sees theirs. A block aims at a member the
+// blocker can name and acts only on what names them to the blocker: a content
+// that does not name its author (anonymous review, « Un membre ») is reported,
+// never blocked, and no block removes, marks or refuses it (audit S-008).
 
 const (
 	maxRecommendationMessage = 500
@@ -151,7 +154,7 @@ func (h *Handler) DeleteMyRecommendation(w http.ResponseWriter, r *http.Request)
 
 // shapeBlock withholds the name of a member the blocker may not know.
 func shapeBlock(b *model.Block, viewer privacy.Viewer) {
-	if b.Anonymous || !privacy.CanView(b.BlockedProfile, b.BlockedID, viewer) {
+	if !privacy.CanView(b.BlockedProfile, b.BlockedID, viewer) {
 		b.User = nil
 	}
 }
@@ -176,7 +179,8 @@ func (h *Handler) ListBlocks(w http.ResponseWriter, r *http.Request) {
 }
 
 // CreateBlock answers POST /me/blocks: a member named, or the author of a
-// content shown to the reader.
+// content shown to the reader and that names them (422 author_not_named
+// otherwise).
 func (h *Handler) CreateBlock(w http.ResponseWriter, r *http.Request) {
 	var in model.BlockCreate
 	if err := decodeJSON(w, r, &in); err != nil {
@@ -190,7 +194,7 @@ func (h *Handler) CreateBlock(w http.ResponseWriter, r *http.Request) {
 	}
 	me := viewer.ID
 	var target uuid.UUID
-	var named bool
+	named := true
 	switch in.Username = strings.TrimSpace(in.Username); {
 	case in.Username != "" && in.ContentID == nil:
 		u, _, err := h.Store.GetUserByUsername(r.Context(), in.Username)
@@ -202,7 +206,7 @@ func (h *Handler) CreateBlock(w http.ResponseWriter, r *http.Request) {
 			notFound(w)
 			return
 		}
-		target, named = u.ID, true
+		target = u.ID
 	case in.Username == "" && in.ContentID != nil:
 		var shown bool
 		var err error
@@ -223,7 +227,14 @@ func (h *Handler) CreateBlock(w http.ResponseWriter, r *http.Request) {
 		respondValidationError(w, "you cannot block yourself", map[string]any{"fields": map[string]string{"username": "yourself"}})
 		return
 	}
-	b, err := h.Store.BlockUser(r.Context(), me, target, !named)
+	// Bloquer depuis un contenu qui ne nomme pas son auteur agirait sur ce qu'il signe : le bloqueur le
+	// retrouverait en comparant avant et après (audit S-008). Un tel contenu se signale.
+	if !named {
+		respondError(w, http.StatusUnprocessableEntity, "author_not_named",
+			"this content does not name its author: report it instead")
+		return
+	}
+	b, err := h.Store.BlockUser(r.Context(), me, target)
 	if err != nil {
 		handleStoreError(w, r, err)
 		return
@@ -243,6 +254,13 @@ func (h *Handler) blockTarget(r *http.Request, kind string, id uuid.UUID, viewer
 			return uuid.Nil, false, false, err
 		}
 		return rc.SenderID, true, true, nil
+	case model.BlockFromFriendRequest:
+		// Le demandeur s'est nommé lui-même, même avec un profil que le lecteur ne voit pas (audit S-011).
+		f, err := h.Store.GetFriendRequest(ctx, viewer.ID, id)
+		if err != nil {
+			return uuid.Nil, false, false, err
+		}
+		return f.OtherID, true, true, nil
 	case model.ReportTargetReview:
 		rv, err := h.Store.GetReview(ctx, id)
 		if err != nil {
@@ -323,11 +341,11 @@ func (h *Handler) blockedSet(r *http.Request, viewer uuid.UUID) (map[uuid.UUID]b
 }
 
 // withoutBlockers removes from users those who blocked the emitter (no
-// notification from them); on error the list is kept and the error logged.
-func (h *Handler) withoutBlockers(r *http.Request, emitter uuid.UUID, users []uuid.UUID) []uuid.UUID {
-	blockers, err := h.Store.Blockers(r.Context(), emitter, users)
+// notification that names them); on error the list is kept and the error logged.
+func (h *Handler) withoutBlockers(ctx context.Context, emitter uuid.UUID, users []uuid.UUID) []uuid.UUID {
+	blockers, err := h.Store.Blockers(ctx, emitter, users)
 	if err != nil {
-		slog.WarnContext(r.Context(), "blockers unknown", "err", err)
+		slog.WarnContext(ctx, "blockers unknown", "err", err)
 		return users
 	}
 	if len(blockers) == 0 {

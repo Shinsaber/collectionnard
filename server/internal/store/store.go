@@ -146,7 +146,7 @@ type Store interface {
 	ListRecommendations(ctx context.Context, recipientID uuid.UUID, pg model.Pagination) ([]model.Recommendation, int, int, error)
 	MarkRecommendationsRead(ctx context.Context, recipientID uuid.UUID, ids []uuid.UUID) error
 	DeleteRecommendation(ctx context.Context, id, recipientID uuid.UUID) error
-	BlockUser(ctx context.Context, blockerID, blockedID uuid.UUID, anonymous bool) (*model.Block, error)
+	BlockUser(ctx context.Context, blockerID, blockedID uuid.UUID) (*model.Block, error)
 	ListBlocks(ctx context.Context, blockerID uuid.UUID, pg model.Pagination) ([]model.Block, int, error)
 	DeleteBlock(ctx context.Context, blockerID, id uuid.UUID) error
 	BlockedBy(ctx context.Context, blockerID uuid.UUID) ([]uuid.UUID, error)
@@ -157,6 +157,7 @@ type Store interface {
 	FriendIDs(ctx context.Context, userID uuid.UUID) ([]uuid.UUID, error)
 	ListFriendships(ctx context.Context, userID uuid.UUID, status string, pg model.Pagination) ([]model.Friendship, int, error)
 	RequestFriend(ctx context.Context, from, to uuid.UUID) (*model.Friendship, error)
+	GetFriendRequest(ctx context.Context, userID, id uuid.UUID) (*model.Friendship, error)
 	AcceptFriendRequest(ctx context.Context, userID, id uuid.UUID) (*model.Friendship, error)
 	DeleteFriendship(ctx context.Context, userID, id uuid.UUID) error
 	CreateFriendLink(ctx context.Context, userID uuid.UUID, tokenHash string, expiresAt time.Time) (*model.FriendLink, error)

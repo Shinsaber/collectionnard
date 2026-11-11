@@ -1360,16 +1360,17 @@ func TestRecommendationsAndBlocks(t *testing.T) {
 	if list, _, _ := s.ListItemReviews(ctx, reviewed.ID, params, pg); len(list) != 1 {
 		t.Fatalf("avis de b visible avant blocage : %d", len(list))
 	}
+	// Profil de b visible des membres : son article le nomme.
+	if _, err := s.UpdateProfile(ctx, b.ID, model.ProfileUpdate{ProfileVisibility: "members"}); err != nil {
+		t.Fatal(err)
+	}
 
-	blk, err := s.BlockUser(ctx, a.ID, b.ID, true)
-	if err != nil || !blk.Anonymous || blk.BlockedID != b.ID {
+	blk, err := s.BlockUser(ctx, a.ID, b.ID)
+	if err != nil || blk.BlockedID != b.ID {
 		t.Fatalf("blocage : %+v %v", blk, err)
 	}
-	if again, _ := s.BlockUser(ctx, a.ID, b.ID, false); again.ID != blk.ID || again.Anonymous {
-		t.Errorf("un blocage par nom le rend nommé : %+v", again)
-	}
-	if again, _ := s.BlockUser(ctx, a.ID, b.ID, true); again.Anonymous {
-		t.Errorf("une fois nommé, il le reste : %+v", again)
+	if again, err := s.BlockUser(ctx, a.ID, b.ID); err != nil || again.ID != blk.ID {
+		t.Errorf("bloquer à nouveau ne change rien : %+v %v", again, err)
 	}
 	if _, total, _, _ := s.ListRecommendations(ctx, a.ID, pg); total != 0 {
 		t.Errorf("ses recommandations sont écartées : %d", total)
@@ -1392,13 +1393,24 @@ func TestRecommendationsAndBlocks(t *testing.T) {
 	if list, _, _ := s.ListItemArticles(ctx, reviewed.ID, uuid.Nil, pg); len(list) != 1 || list[0].ID != art.ID {
 		t.Errorf("visible des autres : %d", len(list))
 	}
+	// Audit S-008 : b restreint son profil, son article est signé « Un membre » pour a. Le retirer de la liste
+	// de a le désignerait, puisque a sait qui il a bloqué : il y reste.
+	if _, err := s.UpdateProfile(ctx, b.ID, model.ProfileUpdate{ProfileVisibility: "private"}); err != nil {
+		t.Fatal(err)
+	}
+	if list, _, _ := s.ListItemArticles(ctx, reviewed.ID, a.ID, pg); len(list) != 1 || list[0].ID != art.ID || list[0].AuthorProfile != "private" {
+		t.Errorf("article « Un membre » d'un bloqué : reste listé, %d", len(list))
+	}
+	if _, err := s.UpdateProfile(ctx, b.ID, model.ProfileUpdate{ProfileVisibility: "members"}); err != nil {
+		t.Fatal(err)
+	}
 	if list, total, _ := s.ListBlocks(ctx, a.ID, pg); total != 1 || list[0].User == nil || list[0].User.Username != "rec_b" {
 		t.Errorf("liste des blocages : %+v", list)
 	}
 	// L'avis anonyme d'un membre bloqué reste listé : le retirer le nommerait.
 	c, _ := s.CreateUser(ctx, "rec_c", "rec_c@example.org", "x", model.RoleUser)
 	_, _ = s.PutReview(ctx, reviewed.ID, c.ID, model.ReviewWrite{Rating: 2, Body: "avis anonyme de c", Lang: "fr", Visibility: "anonymous"})
-	_, _ = s.BlockUser(ctx, a.ID, c.ID, false)
+	_, _ = s.BlockUser(ctx, a.ID, c.ID)
 	if list, _, _ := s.ListItemReviews(ctx, reviewed.ID, params, pg); len(list) != 1 || list[0].UserID != c.ID {
 		t.Errorf("avis anonyme d'un membre bloqué : %d", len(list))
 	}
@@ -1637,7 +1649,7 @@ func TestFriendships(t *testing.T) {
 	}
 
 	// Bloquer rompt l'amitié ; la demande du bloqué reste muette.
-	if _, err := s.BlockUser(ctx, b.ID, a.ID, false); err != nil {
+	if _, err := s.BlockUser(ctx, b.ID, a.ID); err != nil {
 		t.Fatal(err)
 	}
 	if ids, _ := s.FriendIDs(ctx, a.ID); len(ids) != 0 {

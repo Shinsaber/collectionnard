@@ -12,8 +12,10 @@ const api = vi.hoisted(() => ({
   accept: vi.fn(),
   remove: vi.fn(),
 }));
+const block = vi.hoisted(() => ({ create: vi.fn() }));
 vi.mock("@/api/client", () => ({
   friendApi: api,
+  blockApi: block,
   friendLinkApi: { list: vi.fn().mockResolvedValue([]) },
   extractApiError: () => ({ message: "" }),
 }));
@@ -114,6 +116,32 @@ describe("FriendsPanel", () => {
     await w.find('[data-test="friend-accept"]').trigger("click");
     await flushPromises();
     expect(api.accept).toHaveBeenCalledWith("r1");
+  });
+
+  // Audit S-011 : un demandeur au profil non visible ne se bloque pas par son nom ; la demande le nomme.
+  it("bloque l'auteur d'une demande reçue, depuis la demande", async () => {
+    block.create.mockReset().mockResolvedValue({ id: "b1" });
+    const w = await mountView();
+    const received = w.find('[data-test="friend-requests-received"]');
+    expect(
+      w
+        .find('[data-test="friend-requests-sent"]')
+        .find('[data-test="block-author"]')
+        .exists(),
+    ).toBe(false);
+    await received.find('[data-test="block-author"]').trigger("click");
+    await flushPromises();
+    (
+      document.querySelector(
+        ".el-message-box__btns .el-button--danger, .el-message-box__btns .el-button--primary",
+      ) as HTMLButtonElement
+    ).click();
+    await flushPromises();
+    expect(block.create).toHaveBeenCalledWith({
+      content_kind: "friend_request",
+      content_id: "r1",
+    });
+    expect(api.requests).toHaveBeenCalledTimes(2);
   });
 
   it("sans ami, invite à en ajouter", async () => {

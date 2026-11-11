@@ -14,7 +14,9 @@
 </template>
 
 <script setup lang="ts">
-// Bloquer l'auteur d'un contenu, ou un membre nommé (I-4) : confirmation, puis le parent recharge ce qu'il montre.
+// Bloquer l'auteur d'un contenu qui le nomme, ou un membre par son nom (I-4) : confirmation, puis le parent recharge
+// ce qu'il montre. Le parent ne rend pas ce bouton sur un contenu sans auteur nommé (avis anonyme, « Un membre ») :
+// un tel contenu se signale, le serveur refuserait le blocage (422 author_not_named, audit S-008).
 import { ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { blockApi } from "@/api/client";

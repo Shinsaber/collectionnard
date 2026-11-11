@@ -25,6 +25,10 @@ import (
 // due date is reminded once (loans.reminded_at).
 const RemindersInterval = time.Hour
 
+// rateLoans: loans to a member per hour and per account. Each one notifies the
+// borrower: a whole series lent volume by volume fits, a flood does not (audit S-011).
+const rateLoans = 120
+
 func validDate(s string) bool {
 	_, err := time.Parse("2006-01-02", s)
 	return err == nil
@@ -183,6 +187,9 @@ func (h *Handler) CreateLoan(w http.ResponseWriter, r *http.Request) {
 	default:
 		friend, ok := h.loanFriend(w, r, in.BorrowerUsername)
 		if !ok {
+			return
+		}
+		if h.limited(w, r, "loans", rateLoans) {
 			return
 		}
 		loan.BorrowerID = &friend.ID
@@ -389,6 +396,10 @@ func (h *Handler) remindLoan(ctx context.Context, l *model.Loan) error {
 		return err
 	}
 	if l.BorrowerID == nil || l.Borrower == nil {
+		return nil
+	}
+	// L'emprunteur a bloqué le prêteur depuis : plus de rappel au nom de celui-ci (audit S-011).
+	if len(h.withoutBlockers(ctx, l.OwnerID, []uuid.UUID{*l.BorrowerID})) == 0 {
 		return nil
 	}
 	payload = map[string]any{"loan_id": l.ID, "item_id": l.Item.ID, "by": l.Owner.Username, "borrowed": true}

@@ -36,7 +36,11 @@ le 2026-11-07, voir la fin du document). Les échanges restent dans [`docs/idée
 - Visibilité P4-2 : `private` | `members` | `public`, filtre `internal/privacy` (`CanView`, `Levels`), liens de partage
   (`share_links`, migration 009), champs `x-private` et `hidden_fields` retirés par le serveur.
 - Tâche périodique : `RunUploadPurge` (`handler/upload_purge.go`), sur un `time.Ticker` lancé par `main.go`.
-- Blocage (I-4) : `user_blocks`, `IsBlocked`, `Blockers`, règle « anonymat d'abord ».
+- Blocage (I-4) : `user_blocks`, `IsBlocked`, `Blockers`, règle « anonymat d'abord ». Depuis le lot A des correctifs
+  de l'audit du 2026-11-11 (S-011), il coupe aussi les canaux de cette phase : une demande d'ami reçue se bloque depuis
+  elle-même (même d'un profil privé), l'offrant bloqué par le propriétaire d'une liste ne modifie ni ne remet plus sa
+  réservation (403 `blocked`, l'annulation reste), l'emprunteur qui a bloqué le prêteur ne reçoit plus le rappel
+  d'échéance, et les prêts à un membre sont limités à 120 par heure.
 - Dernière migration : `019_recommendations.sql`.
 
 ## P7-1 — Exemplaires multiples (socle)

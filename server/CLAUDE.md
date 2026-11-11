@@ -101,8 +101,8 @@ d'environnement (`config/config.go`) : `DATABASE_URL` et `JWT_SECRET` (≥ 32 ca
   `own_content`). `ModerateReview` masque / rétablit / classe dans une transaction avec son entrée de `moderation_log`
   (ajout seul, copie du contenu) ; un avis masqué sort des listes, des moyennes et du profil public, son auteur le voit
   avec le motif. Les réactions ne modèrent jamais. Écritures sociales limitées par heure et par compte (`handler/rate.go` :
-  avis 60, signalements 20, réactions 300, commentaires 120, articles 10 ; recommandations 20 par jour ; admins exemptés ;
-  429 `rate_limited`).
+  avis 60, signalements 20, réactions 300, commentaires 120, articles 10, réservations 60, prêts à un membre 120 ;
+  recommandations, demandes d'ami et liens d'ami 20 par jour ; admins exemptés ; 429 `rate_limited`).
 - Articles (`handler/article.go`, `store/article.go`, I-3) : `pending` pour un membre (et après modification),
   `published` directement pour un admin ou un modérateur ; validation par `ReviewArticle` (jamais son propre article) ;
   lien `http(s)` vérifié, jamais récupéré. Le fil d'un article n'existe qu'une fois publié (`articleShownTo`).
@@ -111,11 +111,17 @@ d'environnement (`config/config.go`) : `DATABASE_URL` et `JWT_SECRET` (≥ 32 ca
   avis et commentaires (`Store.Moderate`, `moderationTables`).
 - Recommandations et blocages (`handler/recommendation.go`, `store/recommendation.go`, I-4) : destinataire de l'annuaire
   (`privacy.CanView`, sinon 404) ; refus et blocage répondent le même 403 `recommendations_refused` ; quota par jour
-  (`limitedIn`, fenêtre de `hourlyLimit`). Un bloqué est refusé (403 `blocked`, `refuseBlocked`) seulement quand le
-  contenu le nomme au lecteur (`thread.AuthorNamed`) ; sinon le blocage masque sans refuser. Listes du bloqueur :
-  `notBlockedBy` en SQL (avis signés, articles), traces `blocked` dans `shapeComments` (jamais pour l'auteur d'un avis
-  anonyme), `withoutBlockers` avant toute notification d'un fil. `user_blocks.anonymous` : bloqué sans être nommé, son
-  nom ne sort jamais de `/me/blocks`.
+  (`limitedIn`, fenêtre de `hourlyLimit`). **Un blocage vise un membre que le bloqueur sait nommer et n'agit que sur
+  ce qui nomme ce membre au bloqueur** (audit S-008) : `POST /me/blocks` par nom, ou depuis un contenu qui nomme son
+  auteur (`blockTarget` : avis signé, commentaire ou article d'un profil visible, recommandation ou demande d'ami
+  reçues) ; depuis un contenu qui ne le nomme pas, 422 `author_not_named` (il se signale). Un bloqué est refusé (403
+  `blocked`, `refuseBlocked`) seulement quand le contenu nomme son auteur au lecteur (`thread.AuthorNamed`) ; il l'est
+  aussi pour modifier ou remettre une réservation sur la liste de qui l'a bloqué (S-011). Listes du bloqueur :
+  `notBlockedBy` en SQL, pour les avis signés et pour les articles dont l'auteur est nommé (`profileNamed`) ; traces
+  `blocked` dans `shapeComments`, jamais sur un commentaire qui ne nomme pas son auteur (auteur d'un avis anonyme,
+  « Un membre ») ; `withoutBlockers` avant une notification qui nomme l'émetteur (fil de commentaires nommé, rappel
+  de prêt à l'emprunteur), pas avant une notification « Un membre ». Tout nouveau contenu ou nouvelle notification
+  suit cette règle : masquer un contenu non nommé désignerait son auteur.
 - Lots (P7-1, migration 020) : une ligne de `collection_items` est un lot de `quantity` exemplaires ; un item peut former
   plusieurs lots d'une collection. Toute route d'écriture adresse le lot par son identifiant **dans** sa collection
   (`/collections/{collectionId}/lots/{lotId}`, `ownCollection(w, r, "collectionId")`) ; `POST …/items` crée toujours un lot.
@@ -130,7 +136,8 @@ d'environnement (`config/config.go`) : `DATABASE_URL` et `JWT_SECRET` (≥ 32 ca
 - Amis (`handler/friend.go`, `store/friend.go`, P7-2, migrations 022–023) : une ligne par paire (`friendships_pair`), demande par
   nom réservée aux profils visibles du demandeur (sinon 404, comme un nom inconnu : rien à deviner), liens d'ami à usage
   unique pour les autres (`friend_links`, hash seul, `UseFriendLink` en transaction), demande croisée = acceptation, `BlockUser` rompt l'amitié ; la demande
-  d'un bloqué reste muette (cachée par `notBlockedBy`, jamais notifiée). Niveau `friends` : toute décision de visibilité
+  d'un bloqué reste muette (cachée par `notBlockedBy`, jamais notifiée) ; une demande reçue se bloque depuis elle-même
+  (`content_kind: friend_request`, `GetFriendRequest`), le demandeur s'y étant nommé même avec un profil privé. Niveau `friends` : toute décision de visibilité
   prend un `privacy.Viewer` chargé par `h.viewer(r)` (`viewerOrStranger` pour les lectures qui ne font que nommer) ;
   en SQL, `friendOf(a, b)` et `reviewSigned(levels, viewer)` signent un avis `friends` pour les amis de son auteur.
 - Prêts (`handler/loan.go`, `store/loan.go`, P7-3, migration 024) : seulement sur un lot d'une collection `x-lendable`
@@ -139,7 +146,7 @@ d'environnement (`config/config.go`) : `DATABASE_URL` et `JWT_SECRET` (≥ 32 ca
   figé. Tout ce qui touche la quantité prêtée verrouille le lot (`FOR UPDATE`) et compare `lentCopies` (création,
   modification, quantité du lot, scission ; `ErrInvalidQuantity` → 422 `loan_exceeds_lot` ou `invalid_quantity`) ; la
   fusion déplace les prêts. Les prêts en cours ne sont joints qu'à la liste du propriétaire (`withActiveLoans`), jamais
-  aux lectures publiques ; `forOwner` / `forBorrower` retirent le prêteur ou la note. `RunReminders` (toutes les heures,
+  aux lectures publiques ; `forOwner` / `forBorrower` retirent le prêteur ou la note. Les prêts à un membre sont limités (120 par heure, chacun le notifie). `RunReminders` (toutes les heures,
   `main.go`) notifie `loan_overdue` une fois par échéance (`reminded_at`).
 - Cadeaux réservés (`handler/gift.go`, `store/gift.go`, P7-4, migrations 025–027) : une réservation **non remise n'est
   jamais lue pour le propriétaire de la liste** — ni ses listes, exports, statistiques ou copie hors ligne ; seules les

@@ -87,6 +87,7 @@
                     {{ t("reviews.report.action") }}
                   </ElButton>
                   <BlockButton
+                    v-if="c.author"
                     content-kind="comment"
                     :content-id="c.id"
                     @blocked="load"

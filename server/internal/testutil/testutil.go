@@ -141,7 +141,8 @@ type MockStore struct {
 	ListRecommendationsFn        func(ctx context.Context, recipientID uuid.UUID, pg model.Pagination) ([]model.Recommendation, int, int, error)
 	MarkRecommendationsReadFn    func(ctx context.Context, recipientID uuid.UUID, ids []uuid.UUID) error
 	DeleteRecommendationFn       func(ctx context.Context, id, recipientID uuid.UUID) error
-	BlockUserFn                  func(ctx context.Context, blockerID, blockedID uuid.UUID, anonymous bool) (*model.Block, error)
+	BlockUserFn                  func(ctx context.Context, blockerID, blockedID uuid.UUID) (*model.Block, error)
+	GetFriendRequestFn           func(ctx context.Context, userID, id uuid.UUID) (*model.Friendship, error)
 	ListBlocksFn                 func(ctx context.Context, blockerID uuid.UUID, pg model.Pagination) ([]model.Block, int, error)
 	DeleteBlockFn                func(ctx context.Context, blockerID, id uuid.UUID) error
 	// BlockedByFn, BlockersFn, IsBlockedFn: nothing blocked when unset.
@@ -1054,9 +1055,16 @@ func (m *MockStore) DeleteRecommendation(ctx context.Context, id, recipientID uu
 	return store.ErrNotFound
 }
 
-func (m *MockStore) BlockUser(ctx context.Context, blockerID, blockedID uuid.UUID, anonymous bool) (*model.Block, error) {
+func (m *MockStore) BlockUser(ctx context.Context, blockerID, blockedID uuid.UUID) (*model.Block, error) {
 	if m.BlockUserFn != nil {
-		return m.BlockUserFn(ctx, blockerID, blockedID, anonymous)
+		return m.BlockUserFn(ctx, blockerID, blockedID)
+	}
+	return nil, store.ErrNotFound
+}
+
+func (m *MockStore) GetFriendRequest(ctx context.Context, userID, id uuid.UUID) (*model.Friendship, error) {
+	if m.GetFriendRequestFn != nil {
+		return m.GetFriendRequestFn(ctx, userID, id)
 	}
 	return nil, store.ErrNotFound
 }

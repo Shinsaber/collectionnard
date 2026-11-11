@@ -101,7 +101,9 @@ const en: typeof fr = {
       "Not enough copies left to reserve: another friend was quicker.",
     friend_links_limit:
       "You already have 10 valid friend links: revoke one first.",
-    blocked: "The author of this content does not accept your interactions.",
+    blocked: "This member does not accept your interactions.",
+    author_not_named:
+      "This content does not name its author: it cannot be blocked, report it instead.",
   },
 };
 

@@ -1,7 +1,7 @@
 # Correctifs de l'audit du 2026-11-11 — lots 0 et A à G
 
-Branche `correctifs-audit-2026-11`, ouverte le 2026-11-11 depuis `main` (`6e3db72`). **Lot 0 livré le 2026-11-11** ;
-les lots A à G restent à faire, les décisions du mainteneur sont prises (ci-dessous).
+Branche `correctifs-audit-2026-11`, ouverte le 2026-11-11 depuis `main` (`6e3db72`). **Lots 0 et A livrés le 2026-11-11** ;
+les lots B à G restent à faire, les décisions du mainteneur sont prises (ci-dessous).
 
 Source : le [rapport d'audit du 2026-11-11](../audits/2026-11-11.md), 37 constats ouverts (1 haut, 8 moyens, 28 bas),
 nés pour la plupart des phases 6 et 7, jamais auditées. Le rapport dit ce qui ne va pas ; ce document dit dans quel ordre
@@ -20,6 +20,8 @@ Prises le 2026-11-11. Les lots sont décrits selon elles ; plus rien n'attend.
 | 2 | Clé `order` des relations (C-008) | **Extension `x-sort`** à la racine du RelationType | `order` documenté comme repli officiel | F |
 | 3 | Version de Node (C-011) | **Node 26 partout** : flake, CI, image, `@types/node` | Retour à Node 22 dans l'image | D |
 | 4 | Planchers de couverture | **Validés** : planchers et cibles de [tests.md](../tests.md) § 2 (Go 78 % puis 82 %, front 54 % de lignes puis 65 %) | — | 0 et E |
+| 5 | Ce qu'un blocage masque (suite de la décision 1, après le lot 0) | **Les masquages ne s'appliquent qu'aux contenus dont l'auteur est nommé au lecteur** : un commentaire ou un article « Un membre » d'un bloqué n'est ni retiré ni marqué | Garder la limite acceptée en I-4 (ces contenus deviennent des traces) | A |
+| 6 | Composants sans test propre, montés par le test d'un parent (G5, après le lot 0) | **Un composant sans fonctionnel peut être admis** ; un composant qui porte de la logique reçoit son test. Le tri des 59 est proposé à l'ouverture du lot E | Un test propre pour chacun, sans distinction | E |
 
 La décision 1 n'est aucune des deux options proposées. Elle supprime le défaut au lieu de le contenir : sans blocage
 anonyme, le bloqueur n'a plus rien à comparer avant et après. Ce qu'elle retire : un membre ne peut plus faire taire
@@ -164,8 +166,8 @@ connus.
    Ajoutés au lot D. Les statuts de C-009 et C-010 (429 sur l'avis, 400 sur `/me/gifts`, 401 sur `/share*`) ne sont pas
    vus : aucun test ne les provoque encore.
 4. **G5 démarre à 108 entrées, pas 33.** Les 33 de Q-005 ; 16 composants qu'aucun test ne charge, absents du rapport ;
-   59 composants sans test propre, montés seulement par le test d'un parent. Le sort de ces 59 est à décider à
-   l'ouverture du lot E.
+   59 composants sans test propre, montés seulement par le test d'un parent. Décision 6 : ceux qui n'ont pas de
+   fonctionnel peuvent être admis, le tri se fait à l'ouverture du lot E.
 5. **`vue-tsc` épinglé en 3.3.13.** La 3.3.14 refuse du code valide (`ArticleSection.vue` : `auth.isAuthenticated`
    dans un gabarit). À réessayer à chaque audit.
 6. **G4 ne demande un libellé qu'aux enums du premier niveau.** L'enum imbriqué `sources.source` (`bnf`, `wikidata`…)
@@ -173,54 +175,62 @@ connus.
 
 ## Lot A — Anonymat et blocage
 
-Le seul constat haut. Décision 1 : on ne bloque plus depuis un contenu qui ne nomme pas son auteur. Migration `028`.
+**Livré le 2026-11-11.** Le seul constat haut. Décisions 1 et 5 : on ne bloque plus depuis un contenu qui ne nomme
+pas son auteur, et un blocage ne masque que ce qui nomme le bloqué au lecteur. Migration `028`.
 
-- [ ] **S-008 — plus de blocage depuis un contenu anonyme.**
-  - Règle, à écrire dans [`interactions.md`](interactions.md) (à la place du paragraphe « Anonymat d'abord » d'I-4) et
-    dans `server/CLAUDE.md` : un blocage vise un membre que le bloqueur sait nommer, et n'agit que sur ce qui nomme ce
+- [x] **S-008 — plus de blocage depuis un contenu anonyme.**
+  - Règle, écrite dans [`interactions.md`](interactions.md) (paragraphe « Anonymat d'abord » d'I-4) et dans
+    `server/CLAUDE.md` : un blocage vise un membre que le bloqueur sait nommer, et n'agit que sur ce qui nomme ce
     membre au bloqueur. Un contenu qui ne nomme pas son auteur — avis anonyme, commentaire ou article signé « Un
     membre », réponse « Auteur de l'avis » — se signale ; il ne se bloque pas, et aucun blocage ne le retire, ne le
     marque ni ne le refuse.
-  - Serveur : `POST /me/blocks` depuis un tel contenu répond 422 `author_not_named` (`blockTarget` calcule déjà
-    `named`). `BlockUser` perd son paramètre `anonymous` ; `model.Block.Anonymous` et son cas dans `shapeBlock`
-    disparaissent. `user` reste absent de `/me/blocks` quand le profil du bloqué n'est plus visible du bloqueur.
+  - Serveur : `POST /me/blocks` depuis un tel contenu répond 422 `author_not_named`. `BlockUser` a perdu son paramètre
+    `anonymous`, `model.Block` son champ. `user` reste absent de `/me/blocks` quand le profil du bloqué n'est plus
+    visible du bloqueur.
   - Migration 028 : supprime les blocages `anonymous`, puis la colonne. Les convertir en blocages par nom nommerait
     l'auteur. **Rupture** : ces blocages sont perdus sans que le bloqueur soit prévenu (l'instance est en test) ;
     l'amitié et les recommandations qu'ils avaient supprimées ne reviennent pas.
   - Front : `BlockButton` n'est rendu que si la réponse nomme l'auteur (`author` présent) dans `ReviewCard`,
     `CommentThread` et `ArticleCard` ; « Signaler » ne change pas. `BlocksCard` garde « Un membre » pour un profil
-    devenu invisible.
+    devenu invisible ; son texte d'aide dit la nouvelle règle.
   - Contrat : 422 `author_not_named` sur `POST /me/blocks` (spec, `enum` du schéma `Error`, `errors.ts` en `fr` et
     `en`) ; descriptions de `Block` et de `BlockCreate` réécrites.
-  - **L'autre sens de la règle** (ajout de ce plan en traçant la décision, absent du rapport ; à retirer du lot si le
-    mainteneur garde la limite). Tout blocage étant désormais nommé, ce qu'il masque désigne son auteur. Aujourd'hui les
-    commentaires « Un membre » d'un bloqué deviennent des traces (`shapeComments` ; limite acceptée en I-4, quand le
-    bloqueur pouvait ignorer qui il bloquait) et ses articles « Un membre » sortent de la liste (`store/article.go`,
-    `notBlockedBy` sans condition). Cas réel mais étroit : un membre au profil privé bloqué depuis une recommandation ou
-    une demande d'ami, ou qui restreint son profil après le blocage. Correctif : ces deux masquages ne s'appliquent
-    qu'aux contenus dont l'auteur est nommé au lecteur.
-  - Tests d'abord, handler : cas tabulaires sur **toutes** les sortes de `content_kind`, lues dans l'`enum` de la
-    spec. Chacune a son cas « auteur non nommé » → 422 `author_not_named`, sans appel à `BlockUser`, ou est déclarée
-    « toujours nommée » (recommandation, demande d'ami) ; une sorte ajoutée sans son cas échoue. Avis signé et
-    commentaire nommé → 201. Dans un fil lu par le bloqueur, le commentaire « Un membre » d'un bloqué n'est pas une
-    trace.
-  - Tests d'abord, intégration du store : A bloque B par nom. Sortent des listes de A : l'avis signé de B, son article
-    nommé. Restent : son avis anonyme, et son article quand le profil de B n'est pas visible de A. Migration vérifiée
-    sur une base peuplée : un blocage anonyme posé avant 028 n'existe plus après.
-  - Tests d'abord, Vitest : `ReviewCard` sur un avis anonyme n'a pas de `[data-test="block-author"]` et garde
-    `[data-test="review-report"]` ; de même `CommentThread` (« Un membre », « Auteur de l'avis ») et `ArticleCard`.
-    Avec un auteur nommé, le bouton est là.
-- [ ] **S-011 — le blocage coupe aussi les prêts, les cadeaux et les demandes d'ami.**
-  - Correctif : destinataires de `remindLoan` et de la remise d'un cadeau filtrés par `Blockers` ; remise et
-    modification d'une réservation refusées (403 `blocked`) quand le propriétaire a bloqué l'offrant ; quota sur
-    `CreateLoan` vers un ami (429 `rate_limited`, valeur à fixer dans `handler/rate.go` avec les autres) ; sorte
-    `friend_request` acceptée par `POST /me/blocks` (le demandeur s'est nommé lui-même, comme l'expéditeur d'une
-    recommandation : c'est un blocage par nom).
-  - Contrat : `content_kind` gagne `friend_request` ; 429 déclaré sur la création d'un prêt ; 403 sur la remise et la
-    modification d'une réservation ; `server/CLAUDE.md` (liste des limites d'écriture).
-  - Tests d'abord, handler : après blocage, aucun `CreateNotifications` vers le bloqueur pour `loan_overdue` ni
-    `gift_given` ; remise et modification → 403 ; `POST /me/blocks` avec une demande d'ami reçue d'un profil privé → 201 ;
-    une création de prêt au-delà du quota → 429.
+  - **L'autre sens de la règle** (décision 5). Tout blocage étant nommé, ce qu'il masque désigne son auteur. Trois
+    masquages ne s'appliquent donc plus qu'à ce qui nomme le bloqué au lecteur : la trace d'un commentaire
+    (`shapeComments`), le retrait d'un article de la liste (`store/article.go`, prédicat SQL `profileNamed`), et la
+    notification d'un fil retenue pour qui a bloqué l'émetteur (`notifyThread` : retenue seulement quand elle le
+    nomme ; « Un membre a commenté » part à tous de la même façon). Ce troisième point n'était pas dans le plan : la
+    notification qui manque aurait dit au bloqueur qui avait écrit.
+  - Tests, écrits avant le correctif et vus en échec :
+    - handler, `TestCreateBlock_OnlyFromNamedContent` (`block_test.go`) : cas tabulaires sur **toutes** les sortes de
+      `content_kind` lues dans l'`enum` de la spec. Chacune a son cas « auteur non nommé » → 422, sans appel à
+      `BlockUser`, ou est déclarée toujours nommée (recommandation, demande d'ami) ; une sorte ajoutée sans son cas
+      échoue. C'est le garde « Blocage et anonymat » de [tests.md](../tests.md) § 4.
+    - handler, `TestBlocked_CommentTraces` et `TestBlocked_UnnamedCommentNotifies` (`recommendation_test.go`) : le
+      commentaire « Un membre » d'un bloqué n'est ni une trace ni nommé, et sa notification part.
+    - intégration, `TestRecommendationsAndBlocks` : l'article d'un bloqué sort de la liste du bloqueur quand il le
+      nomme, y reste quand le profil n'est plus visible ; `TestMigration028_DropsAnonymousBlocks`
+      (`block_integration_test.go`) : base migrée jusqu'à 027, un blocage anonyme et un blocage par nom, puis 028 :
+      seul le second reste, la colonne a disparu.
+    - Vitest : `ReviewModeration.test.ts`, `CommentThread.test.ts`, et `ArticleCard.test.ts`, nouveau (son entrée
+      quitte `tests/untested.json`, 107 entrées).
+- [x] **S-011 — le blocage coupe aussi les prêts, les cadeaux et les demandes d'ami.**
+  - Correctif : le rappel d'échéance n'est plus envoyé à l'emprunteur qui a bloqué le prêteur (`remindLoan`,
+    `withoutBlockers`) ; modification et remise d'une réservation refusées (403 `blocked`) quand le propriétaire de la
+    liste a bloqué l'offrant, à qui il reste l'annulation ; prêts à un membre limités à **120 par heure** et par compte
+    (429 `rate_limited` ; un prêt sous un simple nom ne notifie personne et n'est pas compté) ; sorte `friend_request`
+    acceptée par `POST /me/blocks` (`Store.GetFriendRequest` : le demandeur s'est nommé lui-même, comme l'expéditeur
+    d'une recommandation), avec le bouton « Bloquer » sur une demande reçue (`FriendsPanel`).
+  - La notification de remise n'a pas de filtre propre : la remise étant refusée, elle n'est jamais émise vers qui a
+    bloqué l'offrant.
+  - Contrat : `content_kind` gagne `friend_request` ; 429 sur la création d'un prêt ; 403 sur la modification et la
+    remise d'une réservation. Le libellé du code `blocked` devient « Ce membre n'accepte pas vos interactions ».
+  - Tests, écrits avant le correctif et vus en échec : `TestReservation_GiverBlockedByTheOwner` (`gift_test.go`),
+    `TestReminders_BorrowerBlockedTheLender` et `TestRateLimit_Loans` (`loan_test.go`), le cas `friend_request` du
+    tableau de `block_test.go`, `TestGetFriendRequest` (intégration), `FriendsPanel.test.ts` (blocage depuis une
+    demande reçue).
+  - Non traité, hors du correctif proposé par le rapport : un emprunteur ne peut toujours pas retirer une entrée de
+    ses emprunts.
 
 ## Lot B — Durcissement rapide
 
@@ -359,10 +369,11 @@ Le lot vide les listes d'exceptions de G1 et G5, puis relève les planchers aux 
      `AppUserCard`, `PublicLayout`, `ThemeToggle`, `OfflineCover`, `OfflineCoversSettings`, `OfflineItemRow`,
      `ReviewUserList`).
 
-  `tests/untested.json` (108 entrées au lot 0) ne garde à la fin que des entrées justifiées une à une. **À décider à
-  l'ouverture du lot** : les 59 composants sans test propre, mais réellement montés par le test d'un parent
-  (`AppSpinner`, `PageHeader`, `UserAvatar`…). Soit chacun reçoit son test, soit G5 les admet quand un test les
-  charge sans bouchon, et la liste ne garde que les autres.
+  `tests/untested.json` (108 entrées au lot 0) ne garde à la fin que des entrées justifiées une à une. Pour les 59
+  composants sans test propre mais réellement montés par le test d'un parent, décision 6 : **à l'ouverture du lot**,
+  les trier en deux listes soumises au mainteneur. Sans fonctionnel (présentation seule : `AppSpinner`, `PageHeader`,
+  `UserAvatar`…) : admis, l'entrée restant dans la liste avec la raison « sans fonctionnel, monté par le test de X ».
+  Avec de la logique (état, appel d'API, validation, événements émis) : un test propre.
 - [ ] **Q-024 — la redirection se vérifie.** `redirectToLogin` passe par une fonction de navigation remplaçable ; le
       test affirme son appel ; la ligne « navigation to another Document » disparaît de `npm test`.
 - [ ] **Planchers.** `handler` 80 %, `store` 80 %, ensemble Go 82 % ; front 65 % de lignes, `lib` 90 %. Si une cible

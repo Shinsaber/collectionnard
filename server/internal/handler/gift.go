@@ -162,10 +162,14 @@ func respondGiftState(w http.ResponseWriter) {
 }
 
 // UpdateReservation answers PUT /reservations/{id}: quantity, due date, note,
-// while the gift is not handed over (409 gift_state after).
+// while the gift is not handed over (409 gift_state after). Refused to a giver
+// the owner of the list blocked (403 blocked): cancelling is all they have left.
 func (h *Handler) UpdateReservation(w http.ResponseWriter, r *http.Request) {
 	g, ok := h.ownReservation(w, r)
 	if !ok {
+		return
+	}
+	if h.refuseBlocked(w, r, g.OwnerID, true) { // audit S-011
 		return
 	}
 	var in model.ReservationUpdate
@@ -205,6 +209,10 @@ func (h *Handler) HandOverReservation(w http.ResponseWriter, r *http.Request) {
 	}
 	if g.Status != model.GiftReserved {
 		respondGiftState(w)
+		return
+	}
+	// Bloqué par le propriétaire de la liste : pas de remise, donc pas de notification à son nom (audit S-011).
+	if h.refuseBlocked(w, r, g.OwnerID, true) {
 		return
 	}
 	done, err := h.Store.HandOverReservation(r.Context(), g.ID)

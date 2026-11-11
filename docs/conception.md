@@ -585,8 +585,10 @@ partout ; planchers de couverture validés.
       `server/coverage-floors.txt` ; front : fournisseur istanbul et seuils de `vite.config.ts`), tests de garde G1 à G8
       avec leurs listes d'exceptions, `-race` et `-shuffle` sur les tests unitaires Go, `enum` du schéma `Error`, modèle
       de pull request, mises à jour mineures des dépendances.
-- [ ] **Lot A — Anonymat et blocage** (S-008, S-011) : plus de blocage depuis un contenu qui ne nomme pas son auteur
-      (migration 028) ; le blocage coupe aussi les prêts, les cadeaux et les demandes d'ami.
+- [x] **Lot A — Anonymat et blocage** (S-008, S-011 ; 2026-11-11) : plus de blocage depuis un contenu qui ne nomme pas
+      son auteur (422 `author_not_named`, migration 028), un blocage n'agit que sur ce qui nomme le bloqué au
+      bloqueur ; il coupe aussi les prêts (rappels, 120 prêts à un membre par heure), les cadeaux (modification et
+      remise refusées) et les demandes d'ami (blocage depuis la demande reçue).
 - [ ] **Lot B — Durcissement rapide** (S-009, S-010, S-012, S-013, S-014) : charge d'une proposition en liste blanche,
       plus de jeton dans les journaux, copie hors ligne purgée avec la session, import respectant les prêts.
 - [ ] **Lot C — Modération et fiabilité** (Q-013, Q-016 à Q-020, Q-023) : signalements clos à la suppression de leur

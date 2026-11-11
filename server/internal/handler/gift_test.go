@@ -480,3 +480,45 @@ func TestDeleteReservation_ReceivedIsKept(t *testing.T) {
 		t.Errorf("given: %d", resp.StatusCode)
 	}
 }
+
+// Le propriétaire d'une liste a bloqué l'offrant : celui-ci ne modifie plus sa réservation et ne la remet plus
+// (aucune notification à son nom) ; il peut encore l'annuler, ce qui libère les exemplaires.
+// Audit S-011
+func TestReservation_GiverBlockedByTheOwner(t *testing.T) {
+	id := uuid.New()
+	var written, notified bool
+	mock := &testutil.MockStore{
+		GetReservationFn: func(context.Context, uuid.UUID) (*model.GiftReservation, error) {
+			return &model.GiftReservation{ID: id, GiverID: testutil.AdminID, OwnerID: testutil.UserID, Status: model.GiftReserved}, nil
+		},
+		IsBlockedFn: func(_ context.Context, blocker, blocked uuid.UUID) (bool, error) {
+			return blocker == testutil.UserID && blocked == testutil.AdminID, nil
+		},
+		UpdateReservationFn: func(context.Context, uuid.UUID, model.ReservationUpdate) (*model.GiftReservation, error) {
+			written = true
+			return &model.GiftReservation{ID: id}, nil
+		},
+		HandOverReservationFn: func(context.Context, uuid.UUID) (*model.GiftReservation, error) {
+			written = true
+			return &model.GiftReservation{ID: id, OwnerID: testutil.UserID, Status: model.GiftGiven}, nil
+		},
+		CreateNotificationsFn: func(context.Context, []uuid.UUID, string, any) error {
+			notified = true
+			return nil
+		},
+		DeleteReservationFn: func(context.Context, uuid.UUID) error { return nil },
+	}
+	path := "/api/v1/reservations/" + id.String()
+	if resp, body := call(t, mock, "PUT", path, testutil.AdminToken(), strings.NewReader(`{"quantity":2}`)); resp.StatusCode != http.StatusForbidden || !strings.Contains(body, `"blocked"`) {
+		t.Errorf("edit: %d %s", resp.StatusCode, body)
+	}
+	if resp, body := call(t, mock, "POST", path+"/hand-over", testutil.AdminToken(), nil); resp.StatusCode != http.StatusForbidden || !strings.Contains(body, `"blocked"`) {
+		t.Errorf("hand over: %d %s", resp.StatusCode, body)
+	}
+	if written || notified {
+		t.Errorf("nothing written, nobody notified: written %v, notified %v", written, notified)
+	}
+	if resp, _ := call(t, mock, "DELETE", path, testutil.AdminToken(), nil); resp.StatusCode != http.StatusNoContent {
+		t.Errorf("cancel stays allowed: %d", resp.StatusCode)
+	}
+}

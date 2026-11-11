@@ -73,7 +73,6 @@
   "src/components/proposals/ProposalChanges.vue": "hors Q-005 : pas de test propre, chargé par le test d'un parent",
   "src/components/proposals/ProposalConflicts.vue": "hors Q-005 : pas de test propre, chargé par le test d'un parent",
   "src/components/proposals/ProposalDiscussion.vue": "hors Q-005 : pas de test propre, chargé par le test d'un parent",
-  "src/components/review/ArticleCard.vue": "Q-005 (lot E)",
   "src/components/review/ArticleSection.vue": "hors Q-005 : pas de test propre, chargé par le test d'un parent",
   "src/components/review/BlockButton.vue": "hors Q-005 : pas de test propre, chargé par le test d'un parent",
   "src/components/review/ReportDialog.vue": "hors Q-005 : pas de test propre, chargé par le test d'un parent",

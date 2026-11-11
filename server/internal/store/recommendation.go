@@ -106,12 +106,12 @@ func (s *PgStore) DeleteRecommendation(ctx context.Context, id, recipientID uuid
 	return nil
 }
 
-const blockColumns = `b.id, b.blocked_id, b.anonymous, b.created_at, u.username, u.display_name, u.avatar, u.profile_visibility`
+const blockColumns = `b.id, b.blocked_id, b.created_at, u.username, u.display_name, u.avatar, u.profile_visibility`
 
 func scanBlock(row pgx.Row) (*model.Block, error) {
 	var b model.Block
 	var a model.ReviewAuthor
-	if err := row.Scan(&b.ID, &b.BlockedID, &b.Anonymous, &b.CreatedAt, &a.Username, &a.DisplayName, &a.Avatar, &b.BlockedProfile); err != nil {
+	if err := row.Scan(&b.ID, &b.BlockedID, &b.CreatedAt, &a.Username, &a.DisplayName, &a.Avatar, &b.BlockedProfile); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, ErrNotFound
 		}
@@ -121,18 +121,17 @@ func scanBlock(row pgx.Row) (*model.Block, error) {
 	return &b, nil
 }
 
-// BlockUser blocks a member; anonymous when the blocker does not know who they
-// are (a block by name lifts it). The recommendations they sent to the blocker go,
-// with their friendship and the requests between them (P7-2).
-func (s *PgStore) BlockUser(ctx context.Context, blockerID, blockedID uuid.UUID, anonymous bool) (*model.Block, error) {
+// BlockUser blocks a member the blocker can name. The recommendations they
+// sent to the blocker go, with their friendship and the requests between them
+// (P7-2). Blocking again changes nothing.
+func (s *PgStore) BlockUser(ctx context.Context, blockerID, blockedID uuid.UUID) (*model.Block, error) {
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
 		return nil, err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
-	if _, err := tx.Exec(ctx, `INSERT INTO user_blocks (blocker_id, blocked_id, anonymous) VALUES ($1, $2, $3)
-		ON CONFLICT (blocker_id, blocked_id) DO UPDATE SET anonymous = user_blocks.anonymous AND EXCLUDED.anonymous`,
-		blockerID, blockedID, anonymous); err != nil {
+	if _, err := tx.Exec(ctx, `INSERT INTO user_blocks (blocker_id, blocked_id) VALUES ($1, $2)
+		ON CONFLICT (blocker_id, blocked_id) DO NOTHING`, blockerID, blockedID); err != nil {
 		return nil, err
 	}
 	if _, err := tx.Exec(ctx, `DELETE FROM recommendations WHERE sender_id = $2 AND recipient_id = $1`, blockerID, blockedID); err != nil {
@@ -213,6 +212,14 @@ func (s *PgStore) IsBlocked(ctx context.Context, blockerID, blockedID uuid.UUID)
 	err := s.pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM user_blocks WHERE blocker_id = $1 AND blocked_id = $2)`,
 		blockerID, blockedID).Scan(&ok)
 	return ok, err
+}
+
+// profileNamed: the profile of the author (users alias, author column) is
+// visible to the signed-in reader (parameter viewer), so a content that carries
+// their name names them. SQL counterpart of privacy.CanView on a profile.
+func profileNamed(alias, viewer, author string) string {
+	return `(` + alias + `.profile_visibility IN ('members', 'public') OR (` + alias + `.profile_visibility = 'friends' AND ` +
+		friendOf(viewer, author) + `))`
 }
 
 // notBlockedBy: the author column is not a member the viewer (parameter idx) blocked.
