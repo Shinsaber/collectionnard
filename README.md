@@ -155,6 +155,10 @@ nix develop -c npm run build
 nix develop -c npm audit --audit-level=high
 ```
 
+Tout changement arrive avec ses tests, et la couverture ne baisse pas : planchers par périmètre, test de non-régression
+pour chaque bug corrigé, tests de garde pour les conventions. Les règles et la façon de mesurer sont dans
+[docs/tests.md](docs/tests.md).
+
 ### Base de données et migrations
 
 Le schéma est géré par des migrations SQL au format [tern](https://github.com/jackc/tern)
@@ -249,6 +253,8 @@ emplacement).
 | [docs/phases/mobile.md](docs/phases/mobile.md)                                               | Phase 5 : photo de couverture, redressement et recadrage, scanner de codes-barres, page « Scanner », retours v0.4.0     |
 | [docs/phases/interactions.md](docs/phases/interactions.md)                                   | Phase 6 (livrée en test) : avis à critères, modération et réactions, commentaires, articles, recommandations et blocage |
 | [docs/phases/exemplaires.md](docs/phases/exemplaires.md)                                     | Phase 7 (en cours, P7-1 livré) : exemplaires multiples (lots avec quantité), amis, prêts, cadeaux réservés              |
+| [docs/phases/correctifs-audit-2026-11.md](docs/phases/correctifs-audit-2026-11.md)           | Correctifs de l'audit du 2026-11-11 (planifiés) : décisions prises, lots 0 et A à G, test de chaque constat             |
+| [docs/tests.md](docs/tests.md)                                                               | Politique de tests : niveaux, planchers de couverture, tests de non-régression, tests de garde                          |
 | [docs/idées.md](docs/idées.md)                                                               | Pistes notées mais non retenues : prêts, cadeaux, comparaison de collections, suivi, suppression du compte…             |
 | [docs/audits/suivi.md](docs/audits/suivi.md)                                                 | Audits récurrents (`/audit`, lecture seule) : suivi des constats à identifiant stable et rapports datés `AAAA-MM-DD.md` |
 | [api/openapi.yaml](api/openapi.yaml)                                                         | Spécification OpenAPI 3.1, **source de vérité de l'API**                                                                |

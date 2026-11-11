@@ -42,6 +42,8 @@ leur emplacement par Claude Code). Un nouveau document va dans `docs/`, avec une
 | [docs/phases/mobile.md](docs/phases/mobile.md)                         | Phase 5 (mobile) : cas d'usage et décisions — photo de couverture et recadrage, scanner de codes-barres, page « Scanner »                                                                                                 |
 | [docs/phases/interactions.md](docs/phases/interactions.md)             | Phase 6 (livrée en test) : avis à critères, modération et réactions, commentaires, articles, recommandations et blocage                                                                                                   |
 | [docs/phases/exemplaires.md](docs/phases/exemplaires.md)               | Phase 7 (en cours, P7-1 livré) : exemplaires multiples (lots avec quantité), amis, prêts, cadeaux réservés                                                                                                                |
+| [docs/tests.md](docs/tests.md)                                         | **Politique de tests** : niveaux, planchers de couverture et cliquet, tests de non-régression, tests de garde et listes d'exceptions, ce qu'un changement doit apporter comme tests                                       |
+| [docs/phases/correctifs-audit-2026-11.md](docs/phases/correctifs-audit-2026-11.md) | Correctifs de l'audit du 2026-11-11 (planifiés, rien de livré) : décisions du mainteneur, lots 0 (filet : couverture en CI, gardes) et A à G, test de non-régression de chaque constat |
 | [docs/idées.md](docs/idées.md)                                         | Pistes notées mais non retenues : prêts, cadeaux, comparaison de collections, suivi, suppression du compte…                                                                                                               |
 
 ## Modèle en une table
@@ -177,6 +179,20 @@ Production : images publiées par la CI sur ghcr.io (job `images`, tags `v*` et 
    Les correctifs sont un lot à part, choisi par le mainteneur ; un constat accepté se marque `accepté` dans le suivi.
 7. Ne jamais committer de secrets : `JWT_SECRET` et `POSTGRES_PASSWORD` viennent de `.env`
    (ignoré par git, modèle dans `.env.example`) ; le serveur refuse un `JWT_SECRET` < 32 caractères.
+8. **Tests et couverture** (`docs/tests.md`, à lire avant d'écrire ou de corriger du code) :
+   - **La couverture ne baisse pas.** Planchers par périmètre (au 2026-11-11 — Go, profil fusionné unitaires +
+     intégration : ensemble 78 %, `handler` 73 %, `store` 76 %, `connectors` 82 %, `dbmigrate` 70 %, `config` 66 %,
+     tout autre paquet de `internal/` 90 % ; front, fournisseur istanbul : 54 % de lignes, `src/lib` 86 % ; détail et
+     cibles au § 2). Un plancher se relève quand la mesure le dépasse de 2 points ; il ne se baisse jamais sans décision
+     du mainteneur.
+   - **Un bug corrigé laisse un test** de non-régression, écrit avant le correctif et vu en échec, avec un commentaire
+     d'origine (`// Audit S-008`).
+   - **Une convention vérifiable a son test de garde** ; une liste d'exceptions ne fait que diminuer, y ajouter une
+     entrée est une décision du mainteneur.
+   - **Tout nouveau code arrive avec ses tests dans le même commit** (route, requête SQL, vue, composant, code d'erreur,
+     extension `x-*`, type de paquet : tableau du § 5). Ni `t.Skip`, ni `it.skip`, ni `.only` dans un commit.
+   - Les contrôles automatiques (planchers en CI, gardes G1 à G8) arrivent avec le lot 0 de
+     `docs/phases/correctifs-audit-2026-11.md` ; d'ici là, mesurer à la main (§ 2 « Mesurer »).
 
 ## Où en est le projet
 
@@ -195,3 +211,4 @@ dans `docs/phases/mobile.md`. Retours de la v0.4.0 (branche `retours-mobile`, fu
 l'application, loupe et rotation au redressement, visionneuse maison, menus des relations et des collections, thème des
 pages publiques. Documentation restructurée le 2026-11-01 : tout dans `docs/`, README seul à la racine, `LICENSE` (MIT).
 Phase 6 (interactions, `docs/phases/interactions.md`), branche `phase6-interactions` : I-0 (avis et critères), I-1 (signalements, modération, réactions, rôle `moderator`) I-2 (commentaires), I-3 (articles validés par la modération) et I-4 (recommandations, blocage) livrés : Phase 6 close le 2026-11-07, livrée en test ; restent le cadre légal et le RGPD avant l'ouverture publique. Phase 7 (exemplaires multiples, amis, prêts, cadeaux réservés, `docs/phases/exemplaires.md`), branche `phase7-exemplaires` : conception tranchée le 2026-11-07 ; P7-1 (lots avec quantité, routes `/collections/{collectionId}/lots/{lotId}`, scission et fusion, paquet `collections` v5) livré le 2026-11-08, puis P7-1b (types d'item acceptés par une collection, collections spécialisées, tri par défaut, migration 021) et P7-2 (amis, visibilité `friends`, liens d'ami, migrations 022–023, onglets « Amis » / « Annuaire » de la page Membres), P7-3 (prêts, migration 024, `x-lendable`, paquet `collections` v6) et P7-4 (cadeaux réservés, durée limitée, migrations 025–026, `x-reservable`, paquet `collections` v7, page « Prêts et cadeaux ») : Phase 7 close le 2026-11-08, échanges reportés ; P7-4b (remise d'un cadeau confirmée par le propriétaire, migration 027) et P7-4c (onglet « Reçus », cadeaux reçus gardés des deux côtés) le 2026-11-10.
+Audit du 2026-11-11 (`docs/audits/2026-11-11.md`, phases 6 et 7 relues pour la première fois : 37 constats ouverts, dont un haut, S-008) : branche `correctifs-audit-2026-11`, lots 0 (filet : couverture en CI, tests de garde) et A à G planifiés dans `docs/phases/correctifs-audit-2026-11.md`, **rien de livré** ; décisions du mainteneur prises le même jour : on ne bloque plus depuis un contenu qui ne nomme pas son auteur (le signalement suffit), extension `x-sort`, Node 26 partout, planchers de couverture validés. Politique de tests `docs/tests.md` adoptée le même jour.

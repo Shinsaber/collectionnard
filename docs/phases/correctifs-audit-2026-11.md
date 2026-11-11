@@ -1,0 +1,398 @@
+# Correctifs de l'audit du 2026-11-11 — lots 0 et A à G
+
+Branche `correctifs-audit-2026-11`, ouverte le 2026-11-11 depuis `main` (`6e3db72`). **Rien n'est encore livré** ; les
+décisions du mainteneur sont prises (ci-dessous).
+
+Source : le [rapport d'audit du 2026-11-11](../audits/2026-11-11.md), 37 constats ouverts (1 haut, 8 moyens, 28 bas),
+nés pour la plupart des phases 6 et 7, jamais auditées. Le rapport dit ce qui ne va pas ; ce document dit dans quel ordre
+on le corrige, quel correctif est retenu, et **quel test empêche chaque défaut de revenir**. Les règles de test
+elles-mêmes (planchers de couverture, tests de non-régression, tests de garde) sont dans la
+[politique de tests](../tests.md), écrite avec ce plan. Le résumé et les cases à cocher sont reportés dans
+[`docs/conception.md`](../conception.md) § 8.
+
+## Décisions du mainteneur
+
+Prises le 2026-11-11. Les lots sont décrits selon elles ; plus rien n'attend.
+
+| N° | Sujet | Décision | Écarté | Lot |
+| --- | --- | --- | --- | --- |
+| 1 | Blocage depuis un contenu anonyme (S-008) | **On ne bloque plus depuis un contenu qui ne nomme pas son auteur** : le bouton « Bloquer » y disparaît, « Signaler » suffit. Un blocage vise toujours un membre que le bloqueur sait nommer | Garder le blocage `anonymous` en le rendant sans effet sur le contenu signé ; le remplacer par un masquage du seul contenu (« Masquer cet avis ») | A |
+| 2 | Clé `order` des relations (C-008) | **Extension `x-sort`** à la racine du RelationType | `order` documenté comme repli officiel | F |
+| 3 | Version de Node (C-011) | **Node 26 partout** : flake, CI, image, `@types/node` | Retour à Node 22 dans l'image | D |
+| 4 | Planchers de couverture | **Validés** : planchers et cibles de [tests.md](../tests.md) § 2 (Go 78 % puis 82 %, front 54 % de lignes puis 65 %) | — | 0 et E |
+
+La décision 1 n'est aucune des deux options proposées. Elle supprime le défaut au lieu de le contenir : sans blocage
+anonyme, le bloqueur n'a plus rien à comparer avant et après. Ce qu'elle retire : un membre ne peut plus faire taire
+lui-même l'auteur d'un contenu anonyme. Il le signale, et la modération tranche ; sur son propre avis ou son propre
+article, il peut toujours fermer le fil. Le masquage par contenu reste une piste si le signalement ne suffit pas
+(« Hors de cette branche »).
+
+## Vue d'ensemble
+
+| Lot | Contenu | Constats | Effort | Migration, paquets, API |
+| --- | --- | --- | --- | --- |
+| 0 | Filet : couverture mesurée en CI, tests de garde, dépendances | prépare tous les autres | moyen | — |
+| A | Anonymat et blocage | S-008, S-011 | moyen | migration 028 (blocages anonymes supprimés, rupture) ; API : 422 sur un blocage depuis un contenu anonyme, sorte `friend_request`, 429 sur la création d'un prêt |
+| B | Durcissement rapide | S-009, S-010, S-012, S-013, S-014 | petit | API : jeton d'un lien d'ami hors du chemin (rupture) |
+| C | Modération et fiabilité | Q-013, Q-016, Q-017, Q-018, Q-019, Q-020, Q-023 | petit à moyen | migration 029 ; API : prêts d'un lot paginés (rupture) |
+| D | Contrat | C-009, C-010, C-011, C-012, C-015, C-016, C-017 | petit | spec seule |
+| E | Tests | Q-005, Q-012, Q-024 | moyen | — |
+| F | Généricité | C-008, C-018, C-019, C-020, C-021, C-022 | moyen | migration 030 ; nouvelle version des paquets ; extension `x-sort` |
+| G | Documentation et dette | C-013, C-014, Q-014, Q-015, Q-021, Q-022, Q-025 | petit à moyen | — |
+
+Ordre : le lot 0 d'abord, pour que chaque correctif suivant retire une entrée d'une liste d'exceptions au lieu de
+reposer sur une relecture. Il est court et l'instance n'est pas ouverte au public : le constat haut (S-008) attend un lot,
+pas une version. Le lot E (tests de `ModerationView`) précède le lot G (son découpage) : on teste avant de déplacer.
+Les numéros de migration suivent l'ordre de livraison réel.
+
+## Règles communes aux lots
+
+1. **Le test d'abord.** Pour chaque constat : écrire le test de non-régression, le voir échouer, corriger
+   ([tests.md](../tests.md) § 3). Le test porte un commentaire `// Audit S-008`.
+2. **Les listes d'exceptions ne font que fondre.** Corriger un constat couvert par un garde, c'est retirer son entrée ;
+   le garde échoue si elle reste.
+3. **La couverture ne baisse pas.** Un lot qui fait monter une mesure de 2 points relève le plancher dans son commit.
+4. **Un commit par lot** : `Lot A (audit 2026-11-11) : anonymat et blocage`. Contrat d'API d'abord quand une route change.
+5. **Suivi.** Le commit du lot passe ses constats à `corrigé` dans [`docs/audits/suivi.md`](../audits/suivi.md) ; la
+   colonne « Suite » nomme le lot et le test.
+6. **Avant le dernier commit de la branche** : toute la CI, puis `govulncheck ./...` et `npm audit --audit-level=high`.
+
+## Lot 0 — Filet : couverture mesurée, tests de garde
+
+Aucun constat n'est corrigé ici. Le lot pose ce qui manquait pour que les phases 6 et 7 n'arrivent pas sans tests : une
+mesure qui fait échouer la CI, et des gardes qui démarrent avec la liste des écarts connus.
+
+**Dépendances** (rapport § 2, aucune imposée par un avis de sécurité)
+
+- [ ] Go : `go get -u ./... && go mod tidy` (`chi` 5.5, `pgx` 5.12, `x/image` 0.48, `x/term`, `x/text`), puis tests et
+      intégration. `x/crypto` reste en 0.58 tant que GO-2026-5932 n'a pas de version étiquetée.
+- [ ] npm : `npm update` dans les plages déclarées. Les majeures (TypeScript 7, `vite-plugin-pwa` 2, `jsdom` 31) sont
+      hors de cette branche ; `primeicons` 8 reste exclu pour sa licence.
+- [ ] La surcharge Go 1.27.4 de `flake.nix` reste tant que nixpkgs fournit 1.27.3.
+
+**Couverture Go**
+
+- [ ] `server/internal/tools/covercheck` : programme Go sans dépendance, avec ses tests. Il lit un profil fusionné,
+      dédoublonne les blocs, agrège par paquet, compare à `server/coverage-floors.txt`. Il échoue en listant paquet, mesure
+      et plancher, et signale tout plancher dépassé de 2 points ou plus.
+- [ ] `server/coverage-floors.txt` : les planchers de [tests.md](../tests.md) § 2, une ligne par périmètre, la ligne
+      « autres paquets de `internal/` » valant pour tout nouveau paquet.
+- [ ] CI, job `go` : `go test -race -shuffle=on ./...` (vérifié dans le shell Nix : `handler` en 22 s).
+- [ ] CI, job `go-integration` : `go test -tags integration -shuffle=on -coverpkg=./... -coverprofile=cover.out ./...`
+      puis `go run ./internal/tools/covercheck cover.out`.
+
+**Couverture front**
+
+- [ ] `@vitest/coverage-istanbul` en dépendance de développement, à la version de `vitest`. Pas le fournisseur v8 : il
+      compte pour zéro les fichiers qu'aucun test ne charge (mesuré : 63,4 % au lieu de 53,9 %).
+- [ ] `vite.config.ts` : `test.coverage` avec `provider: "istanbul"`, `include: ["src/**/*.{ts,vue}"]`,
+      `exclude: ["src/**/*.test.ts"]`, `thresholds` pour l'ensemble et pour `src/lib/**`.
+- [ ] Script `test:coverage` ; la CI le lance à la place de `npm test`. Dossier `coverage/` ignoré par git.
+
+**Gardes côté Go** ([tests.md](../tests.md) § 4)
+
+- [ ] **G1 — routes testées.** `testutil.NewTestServer` enregistre méthode, motif chi et statut de chaque requête. Le
+      `TestMain` du paquet `handler_test` parcourt `Router()` (`chi.Walk`) et échoue si une route n'a reçu ni succès ni
+      refus. Exceptions : `handler/testdata/untested_routes.txt`, soit les 32 routes de Q-012 et les routes à un seul cas.
+      Sans effet quand `-run` filtre les tests.
+- [ ] **G2 — codes d'erreur.** Relevé par `go/ast` des codes passés à `respondError` et à ses variantes. Chaque code est
+      une clé de `fr/errors.ts` et de `en/errors.ts`, et une valeur de l'`enum` du schéma `Error` (la liste devient un
+      `enum`). Avec l'enregistrement de G1 : tout statut d'erreur observé dans un test est déclaré par l'opération dans la
+      spec. Exceptions de départ : les écarts de C-009.
+- [ ] **G3 — rien en dur.** Un test de `internal/domains` charge les sept paquets, relève noms de types et UUID, et
+      échoue si l'un apparaît en littéral dans le socle Go (hors `domains/packages`, `external/connectors` et tests) ou
+      dans une migration postérieure à 013.
+- [ ] **G4 — paquets.** Pour chaque type : `x-title` et `x-description` en `fr` et `en`, `x-labels` de chaque propriété,
+      `x-enum-labels` de chaque valeur, `x-order` complet, clés en snake_case ASCII, préfixe d'UUID de sa sorte, unicité
+      des noms et des identifiants entre paquets. Exceptions de départ : les onze RelationTypes de C-020.
+
+**Gardes côté front** (`web/src/conventions.test.ts`)
+
+- [ ] **G5 — vues et composants testés.** Tout `.vue` de `views/` et `components/` est importé par un `*.test.ts`.
+      Exceptions : `tests/untested.json` (les vues et composants de Q-005).
+- [ ] **G6 — taille.** Aucun `.vue` au-dessus de 400 lignes. Exceptions avec leur taille, qui ne peut pas grandir :
+      `ModerationView` 550, `ItemDetailView` 460.
+- [ ] **G7 — points uniques.** `v-html` dans les seuls fichiers listés ; `axios` importé hors `api/client.ts` pour
+      `isAxiosError` seulement ; lecture directe d'une clé `x-*` dans `lib/schema.ts` et l'éditeur de schéma seulement
+      (exception : `lib/itemSearch.ts`, C-022). Même contrôle que G3 sur `web/src`.
+- [ ] **G8 — fixtures.** `tests/fixtures/seed-schemas.json` comparé aux paquets lus sur disque. Exception de départ :
+      les sept types d'avis (C-019).
+
+**Outillage et documentation**
+
+- [ ] `.github/pull_request_template.md` : la liste « terminé » (tests de non-régression, planchers, gardes, docs,
+      audits CVE).
+- [ ] Skill d'audit : `outils.sh` relève la couverture face aux planchers et la taille de chaque liste d'exceptions ;
+      `checklists/qualite.md` et `modele-rapport.md` les reprennent, pour suivre la tendance d'un audit à l'autre.
+- [ ] `CLAUDE.md` (règle 4 et commandes), README « Vérifier avant un commit », `server/CLAUDE.md`, `web/CLAUDE.md` :
+      les nouvelles commandes. [tests.md](../tests.md) : retirer la note « Mise en place », mettre le § 7 à jour.
+
+**Le lot est bon quand** : retirer une traduction d'`errors.ts` fait échouer G2 ; supprimer un fichier de test de
+handler fait échouer G1 ; ajouter une vue sans test fait échouer G5 et baisser la couverture sous le plancher.
+
+## Lot A — Anonymat et blocage
+
+Le seul constat haut. Décision 1 : on ne bloque plus depuis un contenu qui ne nomme pas son auteur. Migration `028`.
+
+- [ ] **S-008 — plus de blocage depuis un contenu anonyme.**
+  - Règle, à écrire dans [`interactions.md`](interactions.md) (à la place du paragraphe « Anonymat d'abord » d'I-4) et
+    dans `server/CLAUDE.md` : un blocage vise un membre que le bloqueur sait nommer, et n'agit que sur ce qui nomme ce
+    membre au bloqueur. Un contenu qui ne nomme pas son auteur — avis anonyme, commentaire ou article signé « Un
+    membre », réponse « Auteur de l'avis » — se signale ; il ne se bloque pas, et aucun blocage ne le retire, ne le
+    marque ni ne le refuse.
+  - Serveur : `POST /me/blocks` depuis un tel contenu répond 422 `author_not_named` (`blockTarget` calcule déjà
+    `named`). `BlockUser` perd son paramètre `anonymous` ; `model.Block.Anonymous` et son cas dans `shapeBlock`
+    disparaissent. `user` reste absent de `/me/blocks` quand le profil du bloqué n'est plus visible du bloqueur.
+  - Migration 028 : supprime les blocages `anonymous`, puis la colonne. Les convertir en blocages par nom nommerait
+    l'auteur. **Rupture** : ces blocages sont perdus sans que le bloqueur soit prévenu (l'instance est en test) ;
+    l'amitié et les recommandations qu'ils avaient supprimées ne reviennent pas.
+  - Front : `BlockButton` n'est rendu que si la réponse nomme l'auteur (`author` présent) dans `ReviewCard`,
+    `CommentThread` et `ArticleCard` ; « Signaler » ne change pas. `BlocksCard` garde « Un membre » pour un profil
+    devenu invisible.
+  - Contrat : 422 `author_not_named` sur `POST /me/blocks` (spec, `enum` du schéma `Error`, `errors.ts` en `fr` et
+    `en`) ; descriptions de `Block` et de `BlockCreate` réécrites.
+  - **L'autre sens de la règle** (ajout de ce plan en traçant la décision, absent du rapport ; à retirer du lot si le
+    mainteneur garde la limite). Tout blocage étant désormais nommé, ce qu'il masque désigne son auteur. Aujourd'hui les
+    commentaires « Un membre » d'un bloqué deviennent des traces (`shapeComments` ; limite acceptée en I-4, quand le
+    bloqueur pouvait ignorer qui il bloquait) et ses articles « Un membre » sortent de la liste (`store/article.go`,
+    `notBlockedBy` sans condition). Cas réel mais étroit : un membre au profil privé bloqué depuis une recommandation ou
+    une demande d'ami, ou qui restreint son profil après le blocage. Correctif : ces deux masquages ne s'appliquent
+    qu'aux contenus dont l'auteur est nommé au lecteur.
+  - Tests d'abord, handler : cas tabulaires sur **toutes** les sortes de `content_kind`, lues dans l'`enum` de la
+    spec. Chacune a son cas « auteur non nommé » → 422 `author_not_named`, sans appel à `BlockUser`, ou est déclarée
+    « toujours nommée » (recommandation, demande d'ami) ; une sorte ajoutée sans son cas échoue. Avis signé et
+    commentaire nommé → 201. Dans un fil lu par le bloqueur, le commentaire « Un membre » d'un bloqué n'est pas une
+    trace.
+  - Tests d'abord, intégration du store : A bloque B par nom. Sortent des listes de A : l'avis signé de B, son article
+    nommé. Restent : son avis anonyme, et son article quand le profil de B n'est pas visible de A. Migration vérifiée
+    sur une base peuplée : un blocage anonyme posé avant 028 n'existe plus après.
+  - Tests d'abord, Vitest : `ReviewCard` sur un avis anonyme n'a pas de `[data-test="block-author"]` et garde
+    `[data-test="review-report"]` ; de même `CommentThread` (« Un membre », « Auteur de l'avis ») et `ArticleCard`.
+    Avec un auteur nommé, le bouton est là.
+- [ ] **S-011 — le blocage coupe aussi les prêts, les cadeaux et les demandes d'ami.**
+  - Correctif : destinataires de `remindLoan` et de la remise d'un cadeau filtrés par `Blockers` ; remise et
+    modification d'une réservation refusées (403 `blocked`) quand le propriétaire a bloqué l'offrant ; quota sur
+    `CreateLoan` vers un ami (429 `rate_limited`, valeur à fixer dans `handler/rate.go` avec les autres) ; sorte
+    `friend_request` acceptée par `POST /me/blocks` (le demandeur s'est nommé lui-même, comme l'expéditeur d'une
+    recommandation : c'est un blocage par nom).
+  - Contrat : `content_kind` gagne `friend_request` ; 429 déclaré sur la création d'un prêt ; 403 sur la remise et la
+    modification d'une réservation ; `server/CLAUDE.md` (liste des limites d'écriture).
+  - Tests d'abord, handler : après blocage, aucun `CreateNotifications` vers le bloqueur pour `loan_overdue` ni
+    `gift_given` ; remise et modification → 403 ; `POST /me/blocks` avec une demande d'ami reçue d'un profil privé → 201 ;
+    une création de prêt au-delà du quota → 429.
+
+## Lot B — Durcissement rapide
+
+- [ ] **S-009 — une proposition ne porte que des items et des relations.**
+  - Correctif : la charge est reconstruite en liste blanche (`Format`, `Version`, `Items`, `Relations`) avant d'être
+    stockée ou importée ; tout méta-type, types d'avis compris, répond 422 `proposal_meta_types`.
+  - Tests d'abord (`proposal_test.go`) : proposition avec `review_types` → 422 ; acceptation avec une charge qui en
+    contient → 422, et `ImportCatalog` n'est pas appelé.
+  - Garde : un test par réflexion sur `model.CatalogExport` exige que chaque champ soit classé « admis » ou « refusé »
+    dans une proposition. Un champ ajouté plus tard échoue tant qu'il n'est pas classé : c'est ainsi que `review_types`
+    est passé.
+- [ ] **S-010 — plus de jeton dans les journaux.**
+  - Correctif : `"$http_referer"` retiré du `log_format colec` de `web/nginx.conf`. Le jeton d'un lien d'ami sort du
+    chemin : `GET /friend-links?token=…` et `POST /friend-links/accept` (jeton dans le corps) remplacent les deux routes
+    en `{token}` ; la page devient `/friend?token=…`, l'ancienne `/friend/:token` redirige le temps que les liens émis
+    (7 jours) expirent. Rupture d'API, le front est le seul client.
+  - Garde : aucune route de `Router()` ne contient `{token}` ; le `log_format` de `nginx.conf` ne contient ni
+    `$http_referer`, ni `$request`, ni `$args` (ce second garde protège aussi le correctif de S-003).
+  - Vérification à la main sur la stack : `curl -H 'Referer: http://localhost:3000/share?token=abc' …/healthz`, puis
+    `docker compose logs web | grep abc` vide ; ouvrir un lien d'ami, `docker compose logs web server | grep <jeton>` vide.
+- [ ] **S-012 — la copie hors ligne suit la session.**
+  - Correctif : `redirectToLogin` appelle `clearOfflineData()`, sauf sur une erreur réseau ; une copie dont le compte
+    diffère du compte connecté est ignorée.
+  - Tests d'abord (Vitest) : un 401 non renouvelable vide IndexedDB et le cache des couvertures ; une erreur réseau les
+    garde ; la copie d'un autre compte n'est pas lue.
+- [ ] **S-013 — l'import d'une collection respecte les prêts.**
+  - Correctif : même verrou et même contrôle que `UpdateCollectionItem` (quantité ≥ exemplaires prêtés) ; un lot absent
+    du fichier et portant un prêt en cours est une erreur de ligne, pas une suppression ; `ReceiveGift` compare les
+    prêts ; motif de refus d'un article borné à 500 caractères (422).
+  - Tests d'abord, intégration : import qui abaisse un lot sous ses prêts → erreur de ligne, rien d'écrit ; import sans
+    un lot prêté → erreur de ligne, prêt intact ; `ReceiveGift` sur un lot entièrement prêté → `ErrInvalidQuantity`.
+    Handler : motif de 501 caractères → 422.
+- [ ] **S-014 — un seul `v-html`, et la décision le dit.**
+  - Correctif : un composant de rendu unique (`review/MarkdownBody.vue`) employé par `ReviewCard` et `CommentThread` ;
+    paragraphe de [`conception.md`](../conception.md) § 5 et ligne de `web/CLAUDE.md` réécrits : le risque accepté repose
+    sur markdown-it sans HTML, DOMPurify en liste blanche et la CSP.
+  - Tests : `markdown.test.ts` complété par des entrées hostiles (balise `script`, attribut `onerror`, lien
+    `javascript:`, HTML brut) ; liste de G7 ramenée à ce seul fichier.
+
+## Lot C — Modération et fiabilité
+
+Migration `029` : clôture des signalements à la suppression de leur cible, purge des orphelins, index.
+
+- [ ] **Q-013 — un signalement ne survit pas à sa cible.**
+  - Correctif : déclencheur `AFTER DELETE` sur `reviews`, `comments` et `item_articles` qui passe leurs signalements
+    ouverts à `dismissed` (`handled_at = now()`, `handled_by` vide). Il couvre aussi les suppressions en cascade (item,
+    compte). La migration ferme les orphelins existants.
+  - Tests d'abord, intégration : signaler puis supprimer un avis → `CountModerationQueue == 0` ; même chose pour un
+    commentaire, un article, et pour la suppression de l'item.
+  - Limite à écrire dans [`interactions.md`](interactions.md) : un auteur qui supprime son contenu signalé clôt le
+    signalement sans décision. Garder une trace au journal de modération est une piste, hors lot.
+- [ ] **Q-017 — l'état d'une réservation est gardé en SQL.**
+  - Correctif : `WHERE id = $1 AND status = 'reserved'` à la modification, `AND status <> 'received'` à l'annulation,
+    zéro ligne donnant `ErrConflict` (409 `gift_state`) ; même ordre de verrous partout : le lot, puis la réservation.
+  - Tests d'abord, intégration : `DeleteReservation` après `ReceiveGift` → `ErrConflict` ; `UpdateReservation` sur une
+    réservation remise → `ErrConflict`. Test de concurrence : `ReceiveGift` et `UpdateReservation` lancés ensemble,
+    vingt fois, sans interblocage ni erreur autre qu'`ErrConflict`.
+- [ ] **Q-016 — le serveur attend la fin de `Shutdown`.**
+  - Correctif : `serve` attend un canal fermé après `srv.Shutdown`, et un `sync.WaitGroup` pour les trois tâches de fond.
+  - Test d'abord : `serve` lancé avec un contexte annulable et un handler lent ; à l'annulation, la réponse arrive
+    avant le retour de `serve`.
+- [ ] **Q-018 — un rappel en échec ne retient pas les autres.**
+  - Correctif : une fonction commune aux trois rappels, qui journalise et continue, marque élément par élément, et borne
+    chaque passage (`LIMIT`).
+  - Tests d'abord, handler : la première notification échoue, les suivantes partent et sont marquées ; le prêteur d'un
+    prêt dont la seconde notification échoue n'est pas notifié deux fois au passage suivant.
+- [ ] **Q-019 — index des phases 6 et 7.**
+  - Correctif : `friendships (requester_id)`, `gift_reservations (owner_id, status)`, `gift_reservations (item_id)`,
+    `recommendations (item_id)`. Vérification à la main : `EXPLAIN` de `FriendIDs` et de `ListReceivedGifts` sur une base
+    peuplée.
+  - Garde, intégration : toute clé étrangère du schéma a un index dont elle est la première colonne, sauf exception
+    listée avec sa raison. Une table ajoutée sans index échoue ; `comments.author_id` et `item_articles.author_id`
+    reçoivent donc un index ou une exception.
+- [ ] **Q-020 — deux listes paginées.**
+  - Correctif : `GET …/lots/{lotId}/loans` renvoie un `PaginatedResponse` (rupture, spec d'abord) ; l'onglet des articles
+    en attente de `ModerationView` pagine.
+  - Tests d'abord : forme de la réponse au handler ; montage de l'onglet avec `total: 150` (la page 2 se charge).
+- [ ] **Q-023 — `errors.Is` partout.**
+  - Correctif : les six comparaisons par `==` de `store/moderation.go`, `review.go` et `comment.go`.
+  - Garde : linter `errorlint` activé dans `.golangci.yml`.
+
+## Lot D — Contrat
+
+Décision 3 : Node 26 partout.
+
+- [ ] **C-009 — codes d'erreur des phases 6 et 7.** Traduction `fr` et `en` de `comments_closed` ; 429 sur
+      `PUT /items/{id}/reviews/mine` ; `invalid_quantity` nommé sur l'ajout et la modification d'un lot ; 400 sur
+      `GET /me/gifts` ; les six codes manquants ajoutés à l'`enum` du schéma `Error`.
+      Garde : la liste d'exceptions de G2 est vide à la fin du lot.
+- [ ] **C-010 — réponses nommées des propositions.** Composants de réponse propres (`proposal_state`, `proposal_quota`,
+      `proposal_invalid`, `proposal_conflict`, `proposal_meta_types`, `own_proposal`) ; 401 sur `/share*` ; 500 sur les
+      quatre routes `/external/*`. Garde : G2, par les statuts observés.
+- [ ] **C-015 — `DomainInfo.review_types`.** Champ ajouté à `types.ts`, `required` dans la spec, nombre affiché sur la
+      page « Domaines ». Test : montage de la page avec un paquet qui porte des types d'avis.
+- [ ] **C-016 — messages techniques.** La liste des visibilités d'un message est construite depuis `privacy.Levels`,
+      pas écrite à la main : elle ne peut plus oublier `friends`. « moderators only » devient « catalog editors only » ;
+      `isModerator` est renommé d'après `model.CanEditCatalog`. Pas de test de libellé ([tests.md](../tests.md) § 6).
+- [ ] **C-017 — spec.** Paramètre générique renommé `id` ; descriptions de `ConnectorUnavailable` et de
+      `TooManyRequests` réécrites. Vérifié par `npm run lint:openapi`.
+- [ ] **C-012 — `GRAPH_MAX_NODES` transmise.** Ligne ajoutée aux deux fichiers compose.
+      Garde : un test de `config` relève les variables lues par `Load` et exige chacune dans `.env.example` et dans les
+      deux fichiers compose, ou dans une liste « internes » justifiée. Le défaut est déjà revenu une fois (C-002).
+- [ ] **C-011 — Node 26 partout.** `nodejs_26` dans `flake.nix`, `@types/node` 26, README.
+      Garde : une étape de la CI compare la version majeure de `web/Dockerfile` à `node --version` du shell Nix. Un job
+      construit les deux images sur les pull requests, sans les publier : aujourd'hui l'image n'est construite qu'après
+      la fusion.
+
+## Lot E — Tests
+
+Le lot vide les listes d'exceptions de G1 et G5, puis relève les planchers aux cibles.
+
+- [ ] **Q-012 — les 32 routes sans test.** Un fichier de cas tabulaires par domaine avec `runRouteCases` : types d'avis,
+      « mes avis », recommandations reçues, blocages, articles, journal et compteur de modération, modération des
+      commentaires et des articles, liens d'ami, prêts d'un lot, `/me/loans`, `/me/gifts`. Chaque cas de lecture vérifie
+      ce que la réponse retire : un bloqué anonyme jamais nommé, l'offrant absent de `ListMyGifts` pour le propriétaire.
+      Les sept routes à un seul cas reçoivent leur refus. `untested_routes.txt` est vide à la fin.
+- [ ] **Q-005 — vues et composants.** Dans l'ordre :
+  1. `ModerationView`, `LoansView`, et `LotEditDialog`, `LotSplitDialog`, `LotMergeDialog` montés pour de vrai ;
+  2. `RecommendationsView`, `MembersView`, `ReserveDialog`, `GivenGiftsBlock`, `LotLoansDialog`, `LotDialogs`,
+     `LotActionsMenu`, `LotTargetPicker`, `CollectionSettingsFields`, `ArticleCard`, `BlocksCard`, `RecommendDialog` ;
+  3. les vues restantes (`CollectionsView`, `GraphView`, `OfflineView`, `ProfileView`, `ProposalsView`,
+     `ResetPasswordView`, `StatsView`, les trois vues publiques, les six vues d'administration) : au moins un test de
+     montage avec le rendu nominal et le cas d'erreur.
+
+  `tests/untested.json` est vide à la fin, ou ne garde que des entrées justifiées une à une.
+- [ ] **Q-024 — la redirection se vérifie.** `redirectToLogin` passe par une fonction de navigation remplaçable ; le
+      test affirme son appel ; la ligne « navigation to another Document » disparaît de `npm test`.
+- [ ] **Planchers.** `handler` 80 %, `store` 80 %, ensemble Go 82 % ; front 65 % de lignes, `lib` 90 %. Si une cible
+      n'est pas atteinte, le plancher prend la mesure obtenue et l'écart est noté ici.
+
+## Lot F — Généricité
+
+Décision 2 : extension `x-sort`. Migration `030`, nouvelle version des paquets touchés.
+
+- [ ] **C-008 — extension `x-sort`.**
+  - Définition : à la racine d'un RelationType, `"x-sort": ["disc", "track"]` liste, dans l'ordre, jusqu'à trois
+    propriétés numériques du schéma de la relation. Les relations de ce type se trient par ces valeurs, croissantes,
+    absentes en dernier, puis par date de création.
+  - Serveur : la requête lit les clés dans le schéma du type (`rt.attributes_schema -> 'x-sort'`), sans rien interpoler ;
+    à l'écriture d'un type, chaque clé doit exister dans `properties` et être numérique (422 sinon). Pendant Go à côté
+    d'`IsLendable`.
+  - Front : `sortKeys` dans `lib/schema.ts`, employé par `RelationTree` (badge de rang), `lib/relations.ts`
+    (appartenance), `GraphView` ; « n° » passe par `t()`. Saisie dans `SchemaRootCard`, conservée par `SchemaBuilder`.
+  - Documentation : README « Extensions JSON Schema », [`conception.md`](../conception.md) § 3, `CLAUDE.md`.
+  - Paquets : `x-sort` sur chaque RelationType qui porte un rang (`["order"]`, `["disc", "track"]` pour
+    `includes_episode`, `["disc", "position"]` pour `contains_track`), `package_version` incrémenté, fixtures régénérées.
+  - Migration 030 : tout RelationType qui a une propriété `order` et pas de `x-sort` reçoit `["order"]`. Elle ne nomme
+    aucun type et garde le tri des types créés par un admin. À vérifier en ouvrant le lot : son effet sur la fusion des
+    paquets (`Merge3` voit une modification locale).
+  - Tests d'abord : intégration, les épisodes d'un DVD sortent par disque puis piste, et un type sans `x-sort` par date ;
+    handler, `x-sort` vers une clé absente ou non numérique → 422 ; Vitest, `sortKeys`, badge de `RelationTree`,
+    aller-retour de l'éditeur. La clé `order` n'apparaît plus dans le socle.
+- [ ] **C-019 — l'éditeur de schéma ne perd rien.**
+  - Correctif : `enum` et `x-enum-labels` réémis pour les champs numériques ; un `x-widget` inconnu gardé ; les types
+    d'avis ajoutés à `seed-fixtures.mjs` (54 schémas).
+  - Tests d'abord : aller-retour par égalité profonde sur **les 54 schémas des paquets**, tous mots-clés compris ; cas
+    synthétiques `{type: "integer", enum: [3, 7, 12]}`, `x-widget` inconnu, `x-lendable`, `x-reservable`, `x-sort`.
+    Exception de G8 retirée.
+- [ ] **C-020 — onze `x-description`.** Ajout en `fr` et `en` dans `books` et `music`, versions incrémentées.
+      Garde : la liste d'exceptions de G4 est vide.
+- [ ] **C-021 — libellés des catégories d'images.** `label: {fr, en}` facultatif par catégorie de `x-image-categories`,
+      lu par `lib/schema.ts`, saisi dans `SchemaImageCategories`, documenté, renseigné dans les paquets ; repli sur la clé.
+      Test d'abord : `ItemGallery` en français affiche « Dos » pour `back`. G4 exige ensuite le libellé dans les paquets.
+- [ ] **C-022 — une seule lecture des extensions.** `itemSearch.ts` passe par `orderedKeys` et `widgetOf` ;
+      `defaultImage` suit `x-order` ; Go et TypeScript rangent de la même façon les clés absentes de `x-order`.
+      Tests d'abord : un fichier de cas partagé (`server/internal/label/testdata/`), lu par le test Go et par Vitest,
+      pour `x-label` et l'ordre des clés. Exception de G7 retirée.
+- [ ] **C-018 — migration 013.** On ne touche pas à une migration appliquée. L'exception est consignée dans
+      `CLAUDE.md` ; G3 interdit qu'une migration postérieure nomme un UUID de paquet. La déclaration de retrait dans le
+      format des paquets est reportée au premier retrait réel : sans elle, le constat ne se ferme que par une décision du
+      mainteneur (`accepté`).
+
+## Lot G — Documentation et dette
+
+- [ ] **C-013, C-014 — documentation à jour.** Les passages listés par le rapport (README, `CLAUDE.md`,
+      [`conception.md`](../conception.md) § 2 et § 4, `server/CLAUDE.md`, `web/CLAUDE.md`, aide de `create-user`). Les
+      énumérations volatiles (numéros de migration, étiquettes d'images) renvoient au fichier au lieu de le recopier.
+      Garde, à l'audit : `outils.sh` relève les fichiers de `docs/` absents des deux tableaux, les liens cassés et les
+      motifs périmés du rapport (`grep` de C-013).
+- [ ] **Q-014 — deux vues sous 400 lignes.** `ModerationView` : carte d'une cible signalée, onglet des articles,
+      journal, tiroir d'historique, composable pour la saisie du motif. `ItemDetailView` : composable pour les états des
+      avis et des articles. Les tests du lot E doivent passer sans être modifiés. Liste de G6 vide.
+- [ ] **Q-015 — file de modération en lots.** Contenus, items et signalements de la page chargés par `= ANY($1)`.
+      Test d'abord, intégration : un compteur de requêtes (traceur pgx) borne `ListModerationQueue` pour une page de 20.
+- [ ] **Q-021 — poids de la fiche et du précache.** `ReviewSection` et `ArticleSection` en `defineAsyncComponent` ;
+      `globIgnores` sur la police SVG de primeicons.
+      Garde : un script lancé après `npm run build` plafonne le chunk d'entrée et le précache, et vérifie que le chunk de
+      la fiche n'embarque pas markdown-it.
+- [ ] **Q-022 — appartenance au-delà de 100 relations.** Requête dédiée pour l'appartenance ; « n autres » quand les
+      sous-relations dépassent la page. Test d'abord : `partOf` avec la relation entrante en page 2.
+- [ ] **Q-025 — `outils.sh` mesure juste.** Motif `from ['"]axios['"]`, trois fichiers ajoutés à la colonne
+      « SchemaBuilder », `--name-status` complet, repli « aucun ». Vérification : deux fichiers listés pour axios, plus
+      de 0 dans la colonne.
+
+## Constats sans test automatique
+
+Six constats n'ont pas, ou pas entièrement, de test automatique :
+
+- **S-010**, pour les journaux réels : le garde lit la configuration, pas la sortie des conteneurs. La vérification sur
+  la stack se fait à la main, une fois.
+- **C-013, C-014** : de la prose. Les motifs périmés sont relevés à chaque audit par `outils.sh`, pas en CI.
+- **C-016** : un libellé technique ; le correctif le rend dérivé, donc sans objet de test.
+- **C-017** : un renommage dans la spec, vérifié par `redocly lint`.
+- **Q-025** : le script d'audit lui-même, vérifié en le relançant.
+
+## Hors de cette branche
+
+- **Masquage par contenu** (« Masquer cet avis », sans bloquer personne) : écarté par la décision 1. À reprendre si le
+  signalement ne suffit pas face à un contenu anonyme.
+- **Durcissement avant l'ouverture publique** (rapport § 7) : `limit_req` nginx sur les lectures publiques, plafond des
+  notifications, journal de modération en ajout seul au niveau SQL, quotas d'envoi, `govulncheck -mode=binary` sur
+  l'image. À traiter avec le cadre légal et le RGPD.
+- **Outillage** : `MockStore` généré depuis l'interface `Store`, `types.ts` généré depuis la spec, catalogue i18n chargé
+  à la demande, `article_count` dans le résumé des avis, sens des relations de contexte d'un avis.
+- **Majeures npm** : TypeScript 7, `vite-plugin-pwa` 2, `jsdom` 31, un lot chacune.
+- **`nix flake update`** : avec le retrait de la surcharge Go 1.27.4.

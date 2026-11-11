@@ -172,6 +172,23 @@ d'environnement (`config/config.go`) : `DATABASE_URL` et `JWT_SECRET` (≥ 32 ca
 
 ## Tests
 
+Politique commune au projet : [`docs/tests.md`](../docs/tests.md) (règle 8 du `CLAUDE.md` racine). Côté Go :
+
+- **Planchers de couverture**, mesurés sur le profil fusionné des tests unitaires et d'intégration
+  (`go test -tags integration -coverpkg=./... -coverprofile=… ./...`) : ensemble 78 %, `handler` 73 %, `store` 76 %,
+  `connectors` 82 %, `dbmigrate` 70 %, `config` 66 %, tout autre paquet de `internal/` 90 % (un nouveau paquet aussi).
+  Jamais baissés sans décision du mainteneur ; cibles de la branche `correctifs-audit-2026-11` : `handler` et `store`
+  à 80 %.
+- **Non-régression** : un bug corrigé (constat d'audit, retour, défaut trouvé en codant) a son test, écrit avant le
+  correctif et vu en échec, au niveau le plus bas qui voit le défaut — un défaut de SQL ne se voit pas sur `MockStore`.
+  Commentaire d'origine : `// Audit S-008`.
+- **Confidentialité** : toute réponse qui dépend du lecteur a un cas par lecteur, qui affirme ce qui est **absent**
+  (auteur d'un avis anonyme, offrant d'un cadeau, champ `x-private`), admin compris.
+- **Verrous** : ce qui repose sur `FOR UPDATE` (lots, prêts, réservations) a un test d'intégration qui lance les deux
+  écritures en même temps. Pas d'horloge réelle ni d'attente fixe dans un test.
+- **Gardes** : `TestRoutesMatchOpenAPI` aujourd'hui ; routes testées, codes d'erreur, « rien en dur » et paquets (G1 à
+  G4) avec le lot 0 de `docs/phases/correctifs-audit-2026-11.md`.
+
 Trois niveaux :
 
 - **Unitaires** (`go test ./...`) : handlers via `MockStore`, middleware, config, validator, dbmigrate,

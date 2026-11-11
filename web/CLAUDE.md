@@ -80,6 +80,15 @@ Pinia · Vue Router (lazy imports) · alias `@` → `src/`.
   reste permise (ignorée sur mobile). Actions dans `#footer` : bouton texte « Annuler » puis bouton principal.
   `DynamicForm` passe en deux colonnes (container query) dès que son conteneur le permet.
 - Taille : un fichier `.vue` ne dépasse pas ~400 lignes ; extraire un composant au-delà.
+- Tests (politique commune : `docs/tests.md`, règle 8 du `CLAUDE.md` racine) : toute nouvelle vue et tout nouveau
+  composant arrive avec un test de montage (rendu nominal, une interaction, un cas d'erreur), toute fonction de `lib/`
+  avec ses cas. Un composant remplacé par un bouchon dans le test de son parent n'est pas testé : il lui faut le sien.
+  Seule frontière simulée : `api/client.ts`. Un bug corrigé a son test de non-régression, écrit avant le correctif et vu
+  en échec. Planchers de couverture (fournisseur **istanbul**, le v8 compte pour zéro les fichiers qu'aucun test ne
+  charge) : ensemble 53 / 54 / 43 / 54 % (instructions / branches / fonctions / lignes), `src/lib/**` 85 / 82 / 85 / 86 % ;
+  jamais baissés sans décision du mainteneur, cible de la branche `correctifs-audit-2026-11` : 65 % de lignes. La mesure
+  (`npm run test:coverage`) et les gardes du front (G5 à G8 : vues testées, taille, `v-html` / `axios` / clés `x-*` aux
+  endroits prévus, fixtures à jour) arrivent avec le lot 0 de `docs/phases/correctifs-audit-2026-11.md`.
 - `npm audit --audit-level=high` (CI) : les avis sous ce seuil sans correctif publié sont acceptés quand ils ne
   touchent que l'outillage — deepmerge ≤ 4.3.1 (faible, GHSA-gcqx-w48m-w2h4, empoisonnement de prototype) via
   vite-plugin-pwa → workbox-build → @rollup/plugin-node-resolve ; minimatch < 11.0.1 (modéré, GHSA-g3hv-75wg-m249, déni

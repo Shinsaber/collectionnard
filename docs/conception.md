@@ -572,6 +572,30 @@ prêts et réservations dans deux tables distinctes ; emprunteur et offrant choi
 - [x] **P7-4c — Cadeaux reçus** (livré le 2026-11-10) : onglet « Reçus » (à confirmer, puis historique), cadeaux reçus gardés
       des deux côtés.
 
+### Correctifs de l'audit du 2026-11-11
+
+Branche `correctifs-audit-2026-11`, ouverte le 2026-11-11 : l'audit a relu les phases 6 et 7 pour la première fois
+(`docs/audits/2026-11-11.md`, 37 constats ouverts, dont un haut). Détail des lots, décisions du mainteneur et test de
+non-régression de chaque constat : `docs/phases/correctifs-audit-2026-11.md`. Les règles de test adoptées le même jour
+(planchers de couverture, tests de garde) sont dans `docs/tests.md`. Un commit par lot. Décisions du 2026-11-11 : on ne
+bloque plus depuis un contenu qui ne nomme pas son auteur (le signalement suffit) ; extension `x-sort` ; Node 26
+partout ; planchers de couverture validés.
+
+- [ ] **Lot 0 — Filet** : couverture mesurée en CI contre des planchers (Go et front), tests de garde G1 à G8 avec
+      leurs listes d'exceptions, `-race` et `-shuffle`, mises à jour mineures des dépendances.
+- [ ] **Lot A — Anonymat et blocage** (S-008, S-011) : plus de blocage depuis un contenu qui ne nomme pas son auteur
+      (migration 028) ; le blocage coupe aussi les prêts, les cadeaux et les demandes d'ami.
+- [ ] **Lot B — Durcissement rapide** (S-009, S-010, S-012, S-013, S-014) : charge d'une proposition en liste blanche,
+      plus de jeton dans les journaux, copie hors ligne purgée avec la session, import respectant les prêts.
+- [ ] **Lot C — Modération et fiabilité** (Q-013, Q-016 à Q-020, Q-023) : signalements clos à la suppression de leur
+      cible (migration 029), états gardés en SQL, arrêt propre du serveur, rappels, index, pagination.
+- [ ] **Lot D — Contrat** (C-009 à C-012, C-015 à C-017) : codes d'erreur traduits et déclarés, réponses nommées,
+      variables transmises par compose, Node 26 partout.
+- [ ] **Lot E — Tests** (Q-005, Q-012, Q-024) : les 32 routes et les vues sans test ; planchers relevés aux cibles.
+- [ ] **Lot F — Généricité** (C-008, C-018 à C-022) : extension `x-sort` à la place de la clé `order` (migration 030),
+      éditeur de schéma sans perte, libellés des paquets complets.
+- [ ] **Lot G — Documentation et dette** (C-013, C-014, Q-014, Q-015, Q-021, Q-022, Q-025).
+
 ---
 
 ## 9. Stack technique
@@ -599,4 +623,4 @@ Phases 1 à 5 livrées (voir § 8) ; le projet évolue par lots, une branche et 
 
 ---
 
-**Dernière mise à jour** : 2026-11-01
+**Dernière mise à jour** : 2026-11-11
