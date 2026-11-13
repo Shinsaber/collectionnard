@@ -4413,6 +4413,11 @@ paths:
 
         Crée un nouveau type de relation avec ses contraintes de types et son schéma d'attributs.
         Les ItemTypes source et cible référencés doivent exister.
+
+        **Rang des relations** : l'extension racine `x-sort` du schéma (`["disc", "track"]`) liste, dans
+        l'ordre, une à trois propriétés numériques du schéma. Les relations de ce type se trient par ces
+        valeurs, croissantes, absentes en dernier, puis par date de création. Une clé absente du schéma, non
+        numérique ou répétée est refusée (422).
       operationId: createRelationType
       requestBody:
         required: true
@@ -4498,6 +4503,7 @@ paths:
 
         Modifie un type de relation. Seuls les champs fournis sont mis à jour.
         Modifier les contraintes de types peut rendre des relations existantes incohérentes.
+        Le schéma est contrôlé comme à la création, `x-sort` compris (422).
       operationId: updateRelationType
       requestBody:
         required: true
@@ -4524,6 +4530,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
     delete:
       tags: [RelationTypes]
       summary: Supprimer un type de relation

@@ -36,14 +36,14 @@ describe("ItemGallery", () => {
     await flushPromises();
     expect(w.find("h2").text()).toBe("Images");
     const tabs = w.findAll(".el-tabs__item").map((t) => t.text());
-    expect(tabs).toEqual(["banner(0)", "poster(2)", "screenshot(1)"]);
+    expect(tabs).toEqual(["Bannière(0)", "Affiche(2)", "Capture d'écran(1)"]);
     const images = w.findAll('[data-test="gallery-image"]');
     expect(images.map((b) => b.find("img").attributes("src"))).toEqual([
       "/api/v1/uploads/p1.jpg",
       "/api/v1/uploads/p2.jpg",
       "/api/v1/uploads/s1.jpg",
     ]);
-    expect(images[1]!.attributes("aria-label")).toBe("Agrandir : poster 2");
+    expect(images[1]!.attributes("aria-label")).toBe("Agrandir : Affiche 2");
     // Seule l'image par défaut porte le badge.
     expect(images[1]!.classes()).toContain("ring-2");
     expect(images[0]!.classes()).not.toContain("ring-2");
@@ -51,6 +51,21 @@ describe("ItemGallery", () => {
       1,
     );
     expect(w.text()).toContain("Aucune image dans cette catégorie.");
+    w.unmount();
+  });
+
+  // Audit C-021 : une catégorie s'affiche par son libellé, plus par sa clé technique.
+  it("nomme les catégories dans la langue de l'interface (« Dos » pour back)", async () => {
+    const release = fixtures.find((f) => f.name === "VideoRelease")!
+      .schema as Schema;
+    const w = mountGallery({
+      schema: release,
+      attributes: { images: { back: ["/api/v1/uploads/b1.jpg"] } },
+    });
+    await flushPromises();
+    const tabs = w.findAll(".el-tabs__item").map((t) => t.text());
+    expect(tabs).toContain("Dos(1)");
+    expect(tabs.join(" ")).not.toContain("back");
     w.unmount();
   });
 

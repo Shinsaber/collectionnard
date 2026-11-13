@@ -1,8 +1,6 @@
 {
   "v-html": {},
   "axios": {},
-  "x-keys": {
-    "src/lib/itemSearch.ts": "C-022 : lit x-order et x-widget sans passer par lib/schema.ts (lot F)"
-  },
+  "x-keys": {},
   "domain-literals": {}
 }

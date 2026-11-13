@@ -105,4 +105,20 @@ describe("SchemaImageCategories", () => {
     expect(last(w)).toEqual([two[1]]);
     expect(two).toHaveLength(2);
   });
+
+  // Audit C-021 : libellé par langue ; vidé, la langue part ; vide partout, le libellé part.
+  it("saisit le libellé d'une catégorie par langue, et le retire une fois vidé", async () => {
+    const back: ImageCategory[] = [
+      { name: "back", ratio: "2/3", label: { fr: "Dos", en: "Back" } },
+    ];
+    const w = mountCats(back);
+    const fr = byLabel(w, "Libellé (FR) de la catégorie 1");
+    expect((fr.element as HTMLInputElement).value).toBe("Dos");
+    await byLabel(w, "Libellé (EN) de la catégorie 1").setValue("Rear");
+    expect(last(w)[0]!.label).toEqual({ fr: "Dos", en: "Rear" });
+    await w.setProps({ modelValue: [{ ...back[0]!, label: { fr: "Dos" } }] });
+    await fr.setValue("");
+    expect(last(w)[0]!.label).toBeUndefined();
+    expect(last(w)[0]!.name).toBe("back");
+  });
 });

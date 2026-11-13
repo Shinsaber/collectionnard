@@ -98,8 +98,8 @@
               class="font-semibold text-link"
               >{{ p.label }}</RouterLink
             >
-            <span v-if="p.order != null" class="font-mono text-xs">
-              (n° {{ p.order }})</span
+            <span v-if="p.rank" class="font-mono text-xs">
+              {{ t("items.detail.partOfRank", { rank: p.rank }) }}</span
             >
           </template>
         </p>

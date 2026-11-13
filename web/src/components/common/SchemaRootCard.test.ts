@@ -128,3 +128,34 @@ describe("SchemaRootCard", () => {
     expect(w.emitted("update:completeness")).toEqual([[true]]);
   });
 });
+
+// Audit C-008 : rang des relations (x-sort), saisi pour un type de relation parmi ses champs numériques.
+describe("SchemaRootCard — x-sort", () => {
+  const includesEpisode = schema("includes_episode"); // x-sort ["disc", "track"]
+  const options = [
+    { value: "disc", label: "Disque" },
+    { value: "track", label: "Piste" },
+  ];
+
+  it("propose les champs numériques, dans l'ordre choisi, et émet la liste", async () => {
+    const w = await mountCard(
+      propsOf(includesEpisode, {
+        showSort: true,
+        sort: includesEpisode["x-sort"] as string[],
+        sortOptions: options,
+      }),
+    );
+    const select = w.find('[data-test="x-sort"]').findComponent({
+      name: "ElSelect",
+    });
+    expect(select.props("modelValue")).toEqual(["disc", "track"]);
+    expect(select.props("multipleLimit")).toBe(3);
+    select.vm.$emit("update:modelValue", ["track", "disc"]);
+    expect(w.emitted("update:sort")).toEqual([[["track", "disc"]]]);
+  });
+
+  it("n'apparaît pas hors des types de relation", async () => {
+    const w = await mountCard(propsOf(schema("Ownership")));
+    expect(w.find('[data-test="x-sort"]').exists()).toBe(false);
+  });
+});

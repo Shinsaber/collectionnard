@@ -115,6 +115,10 @@ export default {
     completeness: "Relation de composition",
     completenessHelp:
       "La cible fait partie de la source (tome d'une édition, épisode d'une saison…) : les statistiques comptent les cibles possédées sur le total (« 30 tomes sur 42 »).",
+    sort: "Rang des relations",
+    sortPlaceholder: "Aucun : par date de création",
+    sortHelp:
+      "Une à trois propriétés numériques, dans l'ordre (disque, puis piste) : les relations se trient par elles et s'affichent avec leur rang (« #2.3 »).",
     reservable: "Cadeaux réservables",
     reservableHelp:
       "Liste de souhaits : les amis du propriétaire y réservent des cadeaux, sans qu'il le sache (Liste d'envies).",
@@ -163,6 +167,8 @@ export default {
     categoryNameN: "Nom de la catégorie {n}",
     categoryRatio: "Ratio (ex. 2/3)",
     categoryRatioN: "Ratio de la catégorie {n}",
+    categoryLabel: "Libellé ({lang})",
+    categoryLabelN: "Libellé ({lang}) de la catégorie {n}",
     categoryRemoveN: "Supprimer la catégorie {n}",
     addCategory: "Ajouter une catégorie",
     categoryChecks: "Contrôles à l'envoi de la catégorie {n}",

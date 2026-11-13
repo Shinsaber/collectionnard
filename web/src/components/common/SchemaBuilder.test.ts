@@ -8,9 +8,12 @@ type Schema = Record<string, unknown>;
 type Props = Record<string, Record<string, unknown>>;
 
 /** Monte le builder sur un schéma et renvoie le schéma qu'il ré-émet. */
-async function roundTrip(schema: Schema): Promise<Schema> {
+async function roundTrip(
+  schema: Schema,
+  features: Record<string, boolean> = {},
+): Promise<Schema> {
   const w = mount(SchemaBuilder, {
-    props: { modelValue: schema },
+    props: { modelValue: schema, features },
     global: { plugins: [ElementPlus] },
   });
   await w.vm.$nextTick();
@@ -20,48 +23,29 @@ async function roundTrip(schema: Schema): Promise<Schema> {
   return emitted![emitted!.length - 1]![0] as Schema;
 }
 
-/** Sous-ensemble du schéma que le builder doit conserver à l'identique. */
-function comparable(schema: Schema) {
-  const props = (schema.properties ?? {}) as Props;
-  const keep = [
-    "type",
-    "enum",
-    "format",
-    "minimum",
-    "maximum",
-    "minLength",
-    "maxLength",
-    "pattern",
-    "x-widget",
-    "x-image-categories",
-  ];
-  const properties: Record<string, Record<string, unknown>> = {};
-  for (const [key, prop] of Object.entries(props)) {
-    const out: Record<string, unknown> = {};
-    for (const k of keep) if (prop[k] !== undefined) out[k] = prop[k];
-    if (prop.type === "array") out.items = prop.items;
-    properties[key] = out;
-  }
+/** Options de l'éditeur selon la sorte du type (préfixe d'UUID), comme TypeEditorView. */
+function featuresOf(id: string): Record<string, boolean> {
   return {
-    required: [...((schema.required as string[]) ?? [])].sort(),
-    "x-labels": schema["x-labels"] ?? undefined,
-    properties,
+    completeness: id.startsWith("c"),
+    lendable: id.startsWith("d"),
+    private: id.startsWith("d"),
+    identifier: id.startsWith("b"),
+    criteria: id.startsWith("f1"),
   };
 }
 
-describe("SchemaBuilder — aller-retour sur les schémas du seed", () => {
+// Audit C-019 : l'éditeur ne perd rien. Chaque schéma des paquets, types d'avis compris, ressort
+// identique, tous mots-clés compris (contraintes, enum et leurs libellés, widgets, x-private,
+// x-identifier, extensions racine).
+describe("SchemaBuilder — aller-retour sur les schémas des paquets", () => {
+  it("lit les 54 schémas des paquets", () => {
+    expect(fixtures).toHaveLength(54);
+  });
+
   for (const f of fixtures) {
-    it(`${f.name} : types, contraintes, required, x-labels et widgets conservés`, async () => {
-      const out = await roundTrip(f.schema as Schema);
-      expect(out.type).toBe("object");
-      expect(comparable(out)).toEqual(comparable(f.schema as Schema));
-      // Le builder matérialise toujours l'ordre des champs : x-order du schéma s'il existe (les
-      // clés de `properties` sortent de PostgreSQL triées, sans rapport avec l'ordre voulu).
-      const schema = f.schema as Schema;
-      expect(out["x-order"]).toEqual(
-        (schema["x-order"] as string[] | undefined) ??
-          Object.keys(schema.properties as Props),
-      );
+    it(`${f.name} : rendu à l'identique`, async () => {
+      const out = await roundTrip(f.schema as Schema, featuresOf(f.id));
+      expect(out).toEqual(f.schema);
     });
   }
 
@@ -73,6 +57,55 @@ describe("SchemaBuilder — aller-retour sur les schémas du seed", () => {
     expect(
       ((out.properties as Props).a as Record<string, unknown>).description,
     ).toBe("Un champ");
+  });
+
+  // Audit C-019 : cas qu'aucun paquet ne porte, mais qu'un admin peut écrire.
+  it("conserve l'enum d'un entier et ses libellés", async () => {
+    const schema = {
+      type: "object",
+      additionalProperties: false,
+      "x-order": ["size"],
+      properties: {
+        size: {
+          type: "integer",
+          enum: [3, 7, 12],
+          "x-enum-labels": { fr: { "3": "Petit", "12": "Grand" } },
+        },
+      },
+    };
+    expect(await roundTrip(schema)).toEqual(schema);
+  });
+
+  it("conserve un x-widget qu'il ne connaît pas", async () => {
+    const schema = {
+      type: "object",
+      additionalProperties: false,
+      "x-order": ["shade"],
+      properties: { shade: { type: "string", "x-widget": "color" } },
+    };
+    expect(await roundTrip(schema)).toEqual(schema);
+  });
+
+  it("conserve x-lendable, x-reservable et x-sort sous leurs options", async () => {
+    const collection = {
+      type: "object",
+      additionalProperties: false,
+      "x-order": [],
+      properties: {},
+      "x-lendable": true,
+      "x-reservable": true,
+    };
+    const out = await roundTrip(collection, featuresOf("d0"));
+    expect(out["x-lendable"]).toBe(true);
+    expect(out["x-reservable"]).toBe(true);
+    const relation = {
+      type: "object",
+      additionalProperties: false,
+      "x-order": ["rank"],
+      properties: { rank: { type: "number" } },
+      "x-sort": ["rank"],
+    };
+    expect(await roundTrip(relation, featuresOf("c0"))).toEqual(relation);
   });
 });
 
@@ -283,6 +316,55 @@ describe("SchemaBuilder — x-completeness", () => {
     expect(w.find('[data-test="x-completeness"]').exists()).toBe(false);
     const e = w.emitted("update:modelValue")!;
     expect((e[e.length - 1]![0] as Schema)["x-completeness"]).toBe(true);
+  });
+});
+
+// Audit C-008 : rang des relations (x-sort), saisi pour les types de relation ; une clé qui n'est
+// plus une propriété numérique quitte la liste (le serveur la refuserait).
+describe("SchemaBuilder — x-sort", () => {
+  const includesEpisode = fixtures.find((f) => f.name === "includes_episode")!
+    .schema as Schema; // x-sort ["disc", "track"]
+
+  function mountRelation(schema: Schema) {
+    const w = mount(SchemaBuilder, {
+      props: { modelValue: schema, features: { completeness: true } },
+      global: { plugins: [ElementPlus] },
+    });
+    const last = () => {
+      const e = w.emitted("update:modelValue")!;
+      return e[e.length - 1]![0] as Schema;
+    };
+    const card = (key: string) =>
+      w
+        .findAllComponents({ name: "SchemaFieldCard" })
+        .find((c) => (c.props("field") as { key: string }).key === key)!;
+    return { w, last, card };
+  }
+
+  it("conserve x-sort et le propose sur les champs numériques", async () => {
+    const { w, last } = mountRelation(includesEpisode);
+    await w.vm.$nextTick();
+    await w.vm.$nextTick();
+    expect(last()["x-sort"]).toEqual(["disc", "track"]);
+    const root = w.findComponent({ name: "SchemaRootCard" });
+    expect(root.props("sort")).toEqual(["disc", "track"]);
+    expect(
+      (root.props("sortOptions") as { value: string }[]).map((o) => o.value),
+    ).toEqual(["disc", "track"]);
+    root.vm.$emit("update:sort", ["track"]);
+    await w.vm.$nextTick();
+    expect(last()["x-sort"]).toEqual(["track"]);
+  });
+
+  it("retire une clé dont le champ disparaît ou cesse d'être numérique", async () => {
+    const { w, last, card } = mountRelation(includesEpisode);
+    await w.vm.$nextTick();
+    card("track").vm.$emit("update:field", { type: "string" });
+    await w.vm.$nextTick();
+    expect(last()["x-sort"]).toEqual(["disc"]);
+    card("disc").vm.$emit("remove");
+    await w.vm.$nextTick();
+    expect(last()["x-sort"]).toBeUndefined();
   });
 });
 

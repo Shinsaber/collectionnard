@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import fixtures from "../../tests/fixtures/seed-schemas.json";
+import shared from "../../../server/internal/label/testdata/cases.json";
 import {
+  categoryLabel,
   checkImage,
   defaultImage,
   galleryUrls,
@@ -20,8 +22,12 @@ import {
   parseRatio,
   renderLabel,
   safeURL,
+  sortKeys,
+  sortRank,
+  compareRank,
   typeDescription,
   typeTitle,
+  type Lang,
   type Schema,
 } from "./schema";
 
@@ -148,6 +154,32 @@ describe("galeries", () => {
       },
       { name: "back", ratio: "2/3" },
     ]);
+  });
+
+  // Audit C-021 : libellé facultatif par langue, repli sur la clé.
+  it("lit le libellé d'une catégorie et retombe sur sa clé", () => {
+    const [back, spine] = imageCategories(
+      {
+        properties: {
+          g: {
+            "x-image-categories": {
+              back: { label: { fr: "Dos", en: "Back" }, ratio: "2/3" },
+              spine: { label: { fr: "", en: 3 }, ratio: "1/6" },
+            },
+          },
+        },
+      } as Schema,
+      "g",
+    );
+    expect(back).toEqual({
+      name: "back",
+      ratio: "2/3",
+      label: { fr: "Dos", en: "Back" },
+    });
+    expect(categoryLabel(back!, "fr")).toBe("Dos");
+    expect(categoryLabel(back!, "en")).toBe("Back");
+    expect(spine!.label).toBeUndefined();
+    expect(categoryLabel(spine!, "fr")).toBe("spine");
   });
 
   it("contrôle ratio et taille minimale d'une image", () => {
@@ -330,5 +362,90 @@ describe("galleryUrls", () => {
       [],
     );
     expect(galleryUrls(ownership, null)).toEqual([]);
+  });
+});
+
+// Audit C-008 : le rang d'une relation est nommé par l'extension racine `x-sort` de son type.
+describe("rang des relations (x-sort)", () => {
+  const relation = (name: string) =>
+    fixtures.find((f) => f.name === name)!.schema as Schema;
+  const includesEpisode = relation("includes_episode"); // ["disc", "track"]
+  const containsVolume = relation("contains_volume"); // ["order"]
+  const publishedAs = relation("published_as"); // sans x-sort
+
+  it("lit les clés de x-sort, dans l'ordre", () => {
+    expect(sortKeys(includesEpisode)).toEqual(["disc", "track"]);
+    expect(sortKeys(containsVolume)).toEqual(["order"]);
+    expect(sortKeys(publishedAs)).toEqual([]);
+    expect(sortKeys({ "x-sort": "disc" })).toEqual([]);
+    expect(sortKeys({ "x-sort": ["disc", 2] })).toEqual([]);
+    expect(sortKeys(undefined)).toEqual([]);
+  });
+
+  it("affiche le rang : les valeurs présentes jointes par un point", () => {
+    expect(sortRank(includesEpisode, { disc: 2, track: 3 })).toBe("2.3");
+    expect(sortRank(containsVolume, { order: 12 })).toBe("12");
+    expect(sortRank(includesEpisode, { track: 3 })).toBe("3");
+    expect(sortRank(includesEpisode, { disc: "2" })).toBe("");
+    expect(sortRank(publishedAs, { order: 4 })).toBe("");
+    expect(sortRank(containsVolume, undefined)).toBe("");
+  });
+
+  it("compare deux rangs : croissant, clé par clé, valeur absente en dernier", () => {
+    const sorted = [
+      { disc: 2, track: 1 },
+      {},
+      { disc: 1, track: 2 },
+      { disc: 1 },
+      { disc: 1, track: 1 },
+    ].sort((a, b) => compareRank(includesEpisode, a, b));
+    expect(sorted).toEqual([
+      { disc: 1, track: 1 },
+      { disc: 1, track: 2 },
+      { disc: 1 },
+      { disc: 2, track: 1 },
+      {},
+    ]);
+    expect(compareRank(publishedAs, { order: 2 }, { order: 1 })).toBe(0);
+  });
+});
+
+// Audit C-022 : mêmes cas que le Go (label.Render, privacy.Properties), dans un seul fichier.
+describe("cas partagés avec le Go (server/internal/label/testdata/cases.json)", () => {
+  for (const c of shared.render) {
+    it(`x-label : ${c.name}`, () => {
+      expect(
+        renderLabel(
+          c.schema as Schema,
+          c.attrs as Record<string, unknown>,
+          c.lang as Lang,
+        ),
+      ).toBe(c.want);
+    });
+  }
+  for (const c of shared.order) {
+    it(`ordre des clés : ${c.name}`, () => {
+      expect(orderedKeys(c.schema as Schema)).toEqual(c.want);
+    });
+  }
+});
+
+// Audit C-022 : un type à deux galeries prend sa couverture dans la première selon x-order.
+describe("defaultImage et x-order", () => {
+  it("parcourt les galeries dans l'ordre x-order", () => {
+    const gallery = {
+      type: "object",
+      "x-widget": "image-gallery",
+      "x-image-categories": { cover: { ratio: "1/1" } },
+    };
+    const schema = {
+      "x-order": ["covers", "artwork"],
+      properties: { artwork: gallery, covers: gallery },
+    } as Schema;
+    const attrs = {
+      artwork: { cover: ["/api/v1/uploads/art.jpg"] },
+      covers: { cover: ["/api/v1/uploads/cover.jpg"] },
+    };
+    expect(defaultImage(schema, attrs)).toBe("/api/v1/uploads/cover.jpg");
   });
 });

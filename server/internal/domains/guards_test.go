@@ -4,8 +4,9 @@ package domains
 //
 // G3, "nothing hard-coded": the core never names a type of a package, by name or
 // by UUID, in its Go code or in a migration; only the connectors may. G4: every
-// type of a package follows the data conventions (labels in fr and en, complete
-// x-order, snake_case ASCII keys, UUID prefix of its kind, unique names).
+// type of a package follows the data conventions (labels in fr and en, image categories included, complete
+// x-order, snake_case ASCII keys, UUID prefix of its kind, unique names, an
+// x-sort that names numeric properties of a relation type).
 //
 // Known deviations are listed in testdata/*.txt; those lists may only shrink.
 
@@ -26,6 +27,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/shinsaber/colec/internal/guard"
+	"github.com/shinsaber/colec/internal/model"
 )
 
 // packagedType is a type of a package, whatever its kind.
@@ -204,14 +206,19 @@ type schemaView struct {
 	Description map[string]string            `json:"x-description"`
 	Labels      map[string]map[string]string `json:"x-labels"`
 	Properties  map[string]json.RawMessage   `json:"properties"`
+	Sort        json.RawMessage              `json:"x-sort"`
 }
 
 // propertyView is what G4 reads of a property, at any depth.
 type propertyView struct {
 	Enum       []any                        `json:"enum"`
 	EnumLabels map[string]map[string]string `json:"x-enum-labels"`
-	Items      *propertyView                `json:"items"`
-	Properties map[string]*propertyView     `json:"properties"`
+	// Catégories d'une galerie, chacune avec son libellé par langue (audit C-021).
+	ImageCategories map[string]struct {
+		Label map[string]string `json:"label"`
+	} `json:"x-image-categories"`
+	Items      *propertyView            `json:"items"`
+	Properties map[string]*propertyView `json:"properties"`
 }
 
 func TestPackageConventions(t *testing.T) {
@@ -249,6 +256,13 @@ func TestPackageConventions(t *testing.T) {
 			if strings.TrimSpace(schema.Description[lang]) == "" {
 				gap("x-description sans %s", lang)
 			}
+		}
+		// Audit C-008 : le rang des relations nomme des propriétés numériques du schéma.
+		if schema.Sort != nil && pt.kind != "relation_type" {
+			gap("x-sort hors d'un type de relation")
+		}
+		if err := model.CheckSortKeys(pt.schema); err != nil {
+			gap("%v", err)
 		}
 
 		ordered := map[string]bool{}
@@ -306,6 +320,13 @@ func checkProperty(path string, p *propertyView, gap func(string, ...any)) {
 		for _, lang := range langs {
 			if topLevel && strings.TrimSpace(labels[lang][value]) == "" {
 				gap("%s : valeur %q sans x-enum-labels %s", path, value, lang)
+			}
+		}
+	}
+	for _, name := range sortedKeys(p.ImageCategories) {
+		for _, lang := range langs {
+			if strings.TrimSpace(p.ImageCategories[name].Label[lang]) == "" {
+				gap("%s : catégorie d'images %q sans libellé %s", path, name, lang)
 			}
 		}
 	}

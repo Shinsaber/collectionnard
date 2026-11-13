@@ -16,7 +16,7 @@
           :name="cat.name"
         >
           <template #label>
-            <span class="capitalize">{{ cat.name }}</span>
+            <span class="capitalize">{{ categoryLabel(cat, lang) }}</span>
             <span class="ml-1 font-mono text-xs text-muted"
               >({{ urlsOf(cat.name).length }})</span
             >
@@ -36,7 +36,9 @@
                     defaultUrl === url,
                 }"
                 :aria-label="
-                  t('common.enlarge', { name: `${cat.name} ${imgIdx + 1}` })
+                  t('common.enlarge', {
+                    name: `${categoryLabel(cat, lang)} ${imgIdx + 1}`,
+                  })
                 "
                 data-test="gallery-image"
                 @click="open(cat.name, imgIdx)"
@@ -45,7 +47,7 @@
                   :src="url"
                   :alt="
                     t('items.gallery.imageAlt', {
-                      category: cat.name,
+                      category: categoryLabel(cat, lang),
                       n: imgIdx + 1,
                     })
                   "
@@ -82,6 +84,7 @@ import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useLang } from "@/composables/useLang";
 import {
+  categoryLabel,
   fieldLabel,
   imageCategories,
   isImageGallery,

@@ -1,30 +1,9 @@
 # Conventions des paquets de domaine (garde G4, docs/tests.md § 4) : pour chaque type, x-title et x-description
 # en fr et en, x-labels de chaque propriété, x-enum-labels de chaque valeur d'enum d'une propriété du type,
-# x-order complet, clés et valeurs d'enum en snake_case ASCII, préfixe d'UUID de sa sorte, nom unique.
+# x-order complet, clés et valeurs d'enum en snake_case ASCII, préfixe d'UUID de sa sorte, nom unique,
+# x-sort qui nomme des propriétés numériques d'un type de relation.
 #
 # Une ligne par écart connu : « paquet/type : écart | constat ». La liste ne fait que diminuer : corriger un
 # écart oblige à retirer sa ligne, en ajouter une est une décision du mainteneur.
-# À la pose du garde (lot 0, 2026-11-11) : les onze RelationTypes sans x-description de C-020 (lot F).
-
-books/adapted_as : x-description sans fr      | C-020
-books/adapted_as : x-description sans en      | C-020
-books/contains_saga : x-description sans fr   | C-020
-books/contains_saga : x-description sans en   | C-020
-books/contains_volume : x-description sans fr | C-020
-books/contains_volume : x-description sans en | C-020
-books/contains_work : x-description sans fr   | C-020
-books/contains_work : x-description sans en   | C-020
-books/created_by : x-description sans fr      | C-020
-books/created_by : x-description sans en      | C-020
-books/edited_by : x-description sans fr       | C-020
-books/edited_by : x-description sans en       | C-020
-books/published_as : x-description sans fr    | C-020
-books/published_as : x-description sans en    | C-020
-music/contains_track : x-description sans fr  | C-020
-music/contains_track : x-description sans en  | C-020
-music/issued_as : x-description sans fr       | C-020
-music/issued_as : x-description sans en       | C-020
-music/performed_by : x-description sans fr    | C-020
-music/performed_by : x-description sans en    | C-020
-music/released_by : x-description sans fr     | C-020
-music/released_by : x-description sans en     | C-020
+# À la pose du garde (lot 0, 2026-11-11) : les onze RelationTypes sans x-description de C-020. Vide depuis le
+# lot F (2026-11-13).

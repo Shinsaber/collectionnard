@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createMemoryHistory, createRouter } from "vue-router";
 import type { Item, ItemRelation } from "@/api/types";
 import { i18n } from "@/i18n";
+import fixtures from "../../../tests/fixtures/seed-schemas.json";
 import RelationTree from "./RelationTree.vue";
 
 // Audit Q-005 : le composant des relations (menu « ⋮ », sous-relations) n'avait aucun test.
@@ -34,6 +35,16 @@ function relationType(name: string, fr: string) {
       "x-labels": { fr: { order: "Ordre", role: "Rôle" } },
       properties: { order: { type: "integer" }, role: { type: "string" } },
     },
+  } as unknown as ItemRelation["relation_type"];
+}
+
+/** Type de relation d'un paquet, tel que la fixture le porte (x-sort compris). */
+function packagedType(name: string) {
+  const f = fixtures.find((x) => x.name === name)!;
+  return {
+    id: f.id,
+    name,
+    attributes_schema: f.schema,
   } as unknown as ItemRelation["relation_type"];
 }
 
@@ -73,8 +84,8 @@ function rel(
 }
 
 const me = item(ME, "Breaking Bad", "Series", "Série");
-const contains = relationType("contains_episode", "Contient l'épisode");
-const credited = relationType("credited", "Crédité");
+const contains = packagedType("contains_episode"); // x-sort ["order"]
+const credited = relationType("credited", "Crédité"); // sans x-sort
 const pilot = rel("r-pilot", contains, me, item("ep-2", "Pilote"), {
   order: 3,
 });
@@ -132,6 +143,38 @@ describe("RelationTree", () => {
     expect(incoming.find("a[href='/items/p-1']").text()).toBe("Bryan Cranston");
     expect(incoming.text()).toContain("Rôle : actor");
     expect(api.relatedCollections).toHaveBeenCalledWith(ME);
+  });
+
+  // Audit C-008 : le rang suit le x-sort du type, et non une clé que le socle nommerait.
+  it("trie et numérote par les clés de x-sort : disque, puis piste", async () => {
+    const includes = packagedType("includes_episode"); // x-sort ["disc", "track"]
+    const ep = (id: string, disc: number, track: number) =>
+      rel(`r-${id}`, includes, me, item(id, id), { disc, track });
+    const w = mountTree({
+      relations: [ep("d2t1", 2, 1), ep("d1t2", 1, 2), ep("d1t1", 1, 1)],
+    });
+    await flushPromises();
+    const rows = w.findAll('[data-test="relation-group"] li');
+    expect(rows.map((r) => r.find("a").text())).toEqual([
+      "d1t1",
+      "d1t2",
+      "d2t1",
+    ]);
+    const badge = rows[1]!.find("span.font-mono");
+    expect(badge.text()).toBe("#1.2");
+    expect(badge.attributes("title")).toBe("Disque · Piste");
+    // Le rang est dans le badge : disque et piste ne sont pas répétés en pastilles.
+    expect(rows[1]!.text()).not.toContain("Disque");
+  });
+
+  it("ne numérote pas un type sans x-sort, même s'il a un attribut order", async () => {
+    const w = mountTree({
+      relations: [rel("r-x", credited, me, item("p-2", "Anna"), { order: 2 })],
+    });
+    await flushPromises();
+    const row = w.find('[data-test="relation-group"] li');
+    expect(row.text()).not.toContain("#2");
+    expect(row.text()).toContain("Ordre : 2");
   });
 
   it("émet modifier / supprimer depuis le menu « ⋮ », absent en lecture seule", async () => {

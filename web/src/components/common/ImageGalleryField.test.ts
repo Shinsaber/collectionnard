@@ -123,3 +123,30 @@ describe("ImageGalleryField — recadrage volontaire", () => {
     expect(w.find('[data-test="gallery-recrop"]').exists()).toBe(false);
   });
 });
+
+// Audit C-021 : la catégorie s'affiche par son libellé dans la langue de l'interface, la clé reste la donnée.
+describe("ImageGalleryField — libellé des catégories", () => {
+  it("nomme la catégorie par son libellé, et range l'image sous sa clé", async () => {
+    api.upload
+      .mockReset()
+      .mockResolvedValue({ url: "/api/v1/uploads/new.jpg" });
+    const w = mount(ImageGalleryField, {
+      props: {
+        categories: [
+          { name: "back", ratio: "2/3", label: { fr: "Dos", en: "Back" } },
+        ],
+        modelValue: {},
+      },
+      global: { plugins: [ElementPlus] },
+    });
+    expect(w.text()).toContain("Dos · 0");
+    expect(w.text()).not.toContain("back");
+    expect(w.find('input[type="file"]').attributes("aria-label")).toBe(
+      "Fichier image pour Dos",
+    );
+    await chooseFile(w as unknown as ReturnType<typeof mountGallery>, photo());
+    expect(
+      lastValue(w as unknown as ReturnType<typeof mountGallery>).back,
+    ).toEqual(["/api/v1/uploads/new.jpg"]);
+  });
+});

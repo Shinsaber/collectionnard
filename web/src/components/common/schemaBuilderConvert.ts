@@ -99,13 +99,17 @@ export function parseSchema(schema: Record<string, unknown>): SchemaField[] {
 }
 
 // Mots-clés conservés tels quels : ceux que le builder ne pilote pas, plus la structure
-// d'un objet générique (sans widget), qu'il n'édite pas (ex. `external_ids`).
+// d'un objet générique (sans widget), qu'il n'édite pas (ex. `external_ids`), et un
+// `x-widget` qu'il ne connaît pas (audit C-019).
+const KNOWN_WIDGETS = ["i18n-text", "image-gallery", "links"];
+
 function preservedKeys(
   prop: Record<string, unknown>,
   type: string,
 ): Record<string, unknown> {
   const keep = (k: string) =>
     !MANAGED_PROPERTY_KEYS.has(k) ||
+    (k === "x-widget" && !KNOWN_WIDGETS.includes(prop[k] as string)) ||
     (type === "object" &&
       ["properties", "additionalProperties", "propertyNames"].includes(k));
   return Object.fromEntries(Object.entries(prop).filter(([k]) => keep(k)));
@@ -136,6 +140,12 @@ export function buildProperty(f: SchemaField): Record<string, unknown> {
     if (f.exclusiveMinimum != null) prop.exclusiveMinimum = f.exclusiveMinimum;
     if (f.exclusiveMaximum != null) prop.exclusiveMaximum = f.exclusiveMaximum;
     if (f.multipleOf != null) prop.multipleOf = f.multipleOf;
+    // Enum d'un nombre (audit C-019) : réémis tel quel, libellés indexés par la valeur écrite.
+    if (f.enum && f.enum.length > 0) {
+      prop.enum = f.enum;
+      const enumLabels = cleanEnumLabels(f.enumLabels, f.enum.map(String));
+      if (enumLabels) prop["x-enum-labels"] = enumLabels;
+    }
     if (f.defaultValue != null) prop.default = f.defaultValue;
   }
   if (f.type === "boolean" && f.defaultValue != null) {

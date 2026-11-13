@@ -17,6 +17,7 @@ import (
 	"fmt"
 	"net/url"
 	"os"
+	"path/filepath"
 	"reflect"
 	"slices"
 	"strings"
@@ -163,6 +164,29 @@ func createDatabase(t *testing.T, name, template string) string {
 	u, _ := url.Parse(baseURL)
 	u.Path = "/" + name
 	return u.String()
+}
+
+// migrationsBefore copies the migrations numbered below version into a
+// directory: an instance deployed before the migration under test.
+func migrationsBefore(t *testing.T, version string) string {
+	t.Helper()
+	dir := t.TempDir()
+	files, err := filepath.Glob(filepath.Join(migrationsDir, "*.sql"))
+	if err != nil || len(files) == 0 {
+		t.Fatalf("migrations: %d files, %v", len(files), err)
+	}
+	for _, f := range files {
+		if base := filepath.Base(f); base < version {
+			raw, err := os.ReadFile(f)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(dir, base), raw, 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	return dir
 }
 
 // seededStore gives a test a copy of the seeded database of its own, for a

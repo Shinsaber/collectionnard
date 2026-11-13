@@ -206,7 +206,12 @@ describe("ItemDetailView — en-tête A2", () => {
           relation_type: {
             id: "rt",
             name: "contains_volume",
-            attributes_schema: { type: "object", "x-completeness": true },
+            attributes_schema: {
+              type: "object",
+              "x-completeness": true,
+              "x-sort": ["order"],
+              properties: { order: { type: "integer" } },
+            },
           },
           source_item_id: "ed1",
           source_item: {
@@ -242,6 +247,12 @@ describe("ItemDetailView — en-tête A2", () => {
     expect(partOf.text()).toContain("Glénat");
     expect(partOf.text()).toContain("(n° 3)");
     expect(partOf.text()).not.toContain("Autre");
+    // Audit C-008 : « n° » passe par t().
+    useLang().setLang("en");
+    await nextTick();
+    expect(w.find('[data-test="part-of"]').text()).toContain("(no. 3)");
+    useLang().setLang("fr");
+    await nextTick();
 
     const pill = w.find('[data-test="collections-pill"]');
     expect(pill.text()).toBe("Dans 1 de mes collections");

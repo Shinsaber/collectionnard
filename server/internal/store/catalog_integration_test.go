@@ -164,6 +164,10 @@ func TestImportCatalog_RowErrors(t *testing.T) {
 			{ExportMetaType: model.ExportMetaType{ID: uuid.New(), Name: unique("imp_rel")}, TargetItemTypeIDs: []uuid.UUID{typeEpisode}},
 			{ExportMetaType: model.ExportMetaType{ID: selfRel, Name: unique("imp_rel")},
 				SourceItemTypeIDs: []uuid.UUID{typeSerie}, TargetItemTypeIDs: []uuid.UUID{typeSerie}},
+			// Audit C-008: x-sort names a key the schema does not have.
+			{ExportMetaType: model.ExportMetaType{ID: uuid.New(), Name: unique("imp_rel"),
+				AttributesSchema: json.RawMessage(`{"type":"object","properties":{"disc":{"type":"integer"}},"x-sort":["order"]}`)},
+				SourceItemTypeIDs: []uuid.UUID{typeSerie}, TargetItemTypeIDs: []uuid.UUID{typeSerie}},
 		},
 		Items: []model.ExportItem{{ItemTypeID: typeSerie, Attributes: json.RawMessage(`{"title":"sans id"}`)}},
 		Relations: []model.ExportRelation{
@@ -190,6 +194,7 @@ func TestImportCatalog_RowErrors(t *testing.T) {
 		"item_types/2":       "references an unknown entity",
 		"collection_types/0": "item_type_ids",
 		"relation_types/0":   "must not be empty",
+		"relation_types/2":   "x-sort",
 		"items/0":            "id is required",
 		"relations/0":        "id is required",
 		"relations/1":        "unknown relation_type_id",

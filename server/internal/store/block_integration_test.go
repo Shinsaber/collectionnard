@@ -4,9 +4,6 @@ package store_test
 
 import (
 	"errors"
-	"net/url"
-	"os"
-	"path/filepath"
 	"testing"
 
 	"github.com/google/uuid"
@@ -60,43 +57,12 @@ func TestGetFriendRequest(t *testing.T) {
 // turning them into blocks by name would have named the author.
 // Audit S-008
 func TestMigration028_DropsAnonymousBlocks(t *testing.T) {
-	const name = "colec_test_migration_028"
-	admin, err := pgx.Connect(ctx, baseURL)
-	if err != nil {
-		t.Fatal(err)
-	}
-	_, _ = admin.Exec(ctx, "DROP DATABASE IF EXISTS "+name)
-	if _, err := admin.Exec(ctx, "CREATE DATABASE "+name); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		_, _ = admin.Exec(ctx, "DROP DATABASE IF EXISTS "+name+" WITH (FORCE)")
-		_ = admin.Close(ctx)
-	})
-	u, _ := url.Parse(baseURL)
-	u.Path = "/" + name
-
+	dbURL := createDatabase(t, "colec_test_migration_028", "")
 	// An instance deployed before the lot: migrations up to 027.
-	before := t.TempDir()
-	files, err := filepath.Glob(filepath.Join(migrationsDir, "*.sql"))
-	if err != nil || len(files) < 28 {
-		t.Fatalf("migrations: %d files, %v", len(files), err)
-	}
-	for _, f := range files {
-		if base := filepath.Base(f); base < "028" {
-			raw, err := os.ReadFile(f)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if err := os.WriteFile(filepath.Join(before, base), raw, 0o600); err != nil {
-				t.Fatal(err)
-			}
-		}
-	}
-	if err := dbmigrate.Migrate(ctx, u.String(), before); err != nil {
+	if err := dbmigrate.Migrate(ctx, dbURL, migrationsBefore(t, "028")); err != nil {
 		t.Fatal(err)
 	}
-	conn, err := pgx.Connect(ctx, u.String())
+	conn, err := pgx.Connect(ctx, dbURL)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -115,7 +81,7 @@ func TestMigration028_DropsAnonymousBlocks(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := dbmigrate.Migrate(ctx, u.String(), migrationsDir); err != nil {
+	if err := dbmigrate.Migrate(ctx, dbURL, migrationsDir); err != nil {
 		t.Fatal(err)
 	}
 	rows, err := conn.Query(ctx, `SELECT blocked_id FROM user_blocks WHERE blocker_id = $1`, blocker)

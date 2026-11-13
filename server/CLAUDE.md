@@ -17,7 +17,7 @@ d'environnement (`config/config.go`) : `DATABASE_URL` et `JWT_SECRET` (≥ 32 ca
 | `testutil`   | `MockStore` (champs `XxxFn`), `NewTestServer`, `AdminToken`/`UserToken`, `AuthHeader` ; `RouteHits` : ce que chaque route a répondu aux serveurs de test, statut et code d'erreur (`Answer` ; gardes G1 et G2) |
 | `guard`      | Support des tests de garde : listes d'exceptions `écart \| raison` qui ne font que diminuer (`Load`, `Diff`, `Check`) |
 | `tools/covercheck` | Commande de la CI : compare un profil de couverture aux planchers de `coverage-floors.txt` |
-| `label`      | `Render(schema, attrs, lang)` : libellé d'un item via `x-label` (pendant de `web/src/lib/schema.ts`) |
+| `label`      | `Render(schema, attrs, lang)` : libellé d'un item via `x-label` (pendant de `web/src/lib/schema.ts` ; cas partagés avec Vitest dans `testdata/cases.json`, ordre des clés compris) |
 | `itemquery`  | Recherche avancée de `GET /items` : filtres `attr.<clé>[.<op>]`, tri `attr.<clé>`, requête plein texte — validés contre le schéma du type (pendant de `web/src/lib/itemSearch.ts`) |
 | `collstats`  | Statistiques d'une collection (P4-1) déduites du schéma du CollectionType : nombres, répartitions (enum, booléen), mois des dates, ajouts par mois ; la complétude (relations `x-completeness`) est calculée en SQL dans `store/stats.go` |
 | `privacy`    | Visibilité et champs cachés (P4-2) : `Visibilities` (les niveaux : `Valid` et les messages qui les nomment en sont construits, audit C-016), `Viewer` (compte + amis, P7-2 ; `h.viewer(r)`), `CanView`, `Levels` / `LevelsOf`, `HiddenFields` (`x-private` ou `hidden_fields`), `StripAttributes`, `StripSchema`. **Toute lecture faite pour un autre que le propriétaire** (routes `/public/…`, `/share`, statistiques) passe par ce filtre, admins compris |
@@ -160,6 +160,9 @@ d'environnement (`config/config.go`) : `DATABASE_URL` et `JWT_SECRET` (≥ 32 ca
   (`content_kind: friend_request`, `GetFriendRequest`), le demandeur s'y étant nommé même avec un profil privé. Niveau `friends` : toute décision de visibilité
   prend un `privacy.Viewer` chargé par `h.viewer(r)` (`viewerOrStranger` pour les lectures qui ne font que nommer) ;
   en SQL, `friendOf(a, b)` et `reviewSigned(levels, viewer)` signent un avis `friends` pour les amis de son auteur.
+- Rang des relations (`x-sort`, audit C-008) : `model.SortKeys` / `CheckSortKeys` (une à trois propriétés numériques du
+  schéma, contrôlées à l'écriture d'un type, à l'import et à l'installation d'un paquet, 422 sinon) ; le tri SQL de
+  `store/relation.go` (`sortKeysOrder`) lit les clés dans le schéma de chaque ligne, sans interpolation.
 - Prêts (`handler/loan.go`, `store/loan.go`, P7-3, migration 024) : seulement sur un lot d'une collection `x-lendable`
   (`model.IsLendable`, 422 `not_lendable`), par son propriétaire (`ownLot`, `ownLoan` : 404 pour tout autre, emprunteur
   compris). Emprunteur ami (`viewer.FriendOf`, sinon 422 `borrower_not_friend`) ou simple nom ; `borrower_name` toujours

@@ -46,7 +46,7 @@ Tous portent `external_ids` (`musicbrainz` : MBID ; `wikidata` pour Artiste et A
 | ----------------- | --------------------------------- | ------------------------------------------- |
 | `performed_by`    | Album / Édition / Piste → Artiste | `credited_as` (nom crédité, s'il diffère)   |
 | `issued_as`       | Album → Édition musicale          | —                                           |
-| `contains_track`  | Édition musicale → Piste          | `disc`, `position`, `order` (tri)           |
+| `contains_track`  | Édition musicale → Piste          | `disc`, `position` (rang : `x-sort`), `order` |
 | `released_by`     | Édition musicale → Label          | `catalog_number`                            |
 
 ## Source : MusicBrainz

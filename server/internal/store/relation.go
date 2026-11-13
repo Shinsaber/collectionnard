@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -24,8 +25,22 @@ func (s *PgStore) ListItemRelationsPage(ctx context.Context, itemID uuid.UUID, r
 	return s.listItemRelations(ctx, itemID, relationTypeID, &pg)
 }
 
+// sortKeysOrder sorts the relations of a type by the properties its `x-sort`
+// names (model.SortKeys, audit C-008). The keys are read in the schema of each
+// row's type, never written into the query; a missing key, or a value that is
+// not a number, sorts last.
+var sortKeysOrder = func() string {
+	parts := make([]string, model.MaxSortKeys)
+	for i := range parts {
+		key := fmt.Sprintf("(rt.attributes_schema -> '%s' ->> %d)", model.SortKey, i)
+		parts[i] = fmt.Sprintf(
+			"CASE WHEN jsonb_typeof(ir.attributes -> %[1]s) = 'number' THEN (ir.attributes ->> %[1]s)::numeric END NULLS LAST", key)
+	}
+	return strings.Join(parts, ", ")
+}()
+
 // listItemRelations lists the relations of an item, sorted by relation type name,
-// then by the `order` attribute, then by creation. Both ends are embedded with their
+// then by the keys of its `x-sort`, then by creation. Both ends are embedded with their
 // attributes; the RelationType and the ItemTypes are not (ids only): their schemas
 // were repeated on every row and the clients cache the meta-types (audit Q-001).
 func (s *PgStore) listItemRelations(ctx context.Context, itemID uuid.UUID, relationTypeID *uuid.UUID, pg *model.Pagination) ([]model.ItemRelation, int, error) {
@@ -53,9 +68,7 @@ func (s *PgStore) listItemRelations(ctx context.Context, itemID uuid.UUID, relat
 		JOIN items si ON si.id = ir.source_item_id
 		JOIN items ti ON ti.id = ir.target_item_id
 		WHERE ` + where + `
-		ORDER BY rt.name,
-		         CASE WHEN jsonb_typeof(ir.attributes -> 'order') = 'number' THEN (ir.attributes ->> 'order')::numeric END NULLS LAST,
-		         ir.created_at, ir.id`
+		ORDER BY rt.name, ` + sortKeysOrder + `, ir.created_at, ir.id`
 	if pg != nil {
 		query += fmt.Sprintf(` LIMIT $%d OFFSET $%d`, len(args)+1, len(args)+2)
 		args = append(args, pg.PerPage, pg.Offset())

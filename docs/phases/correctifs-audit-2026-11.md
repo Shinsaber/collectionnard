@@ -1,7 +1,7 @@
 # Correctifs de l'audit du 2026-11-11 — lots 0 et A à G
 
 Branche `correctifs-audit-2026-11`, ouverte le 2026-11-11 depuis `main` (`6e3db72`). **Lots 0 et A à D livrés le
-2026-11-11, lot E le 2026-11-13** ; les lots F et G restent à faire, les décisions du mainteneur sont prises (ci-dessous).
+2026-11-11, lots E et F le 2026-11-13** ; le lot G reste à faire, les décisions du mainteneur sont prises (ci-dessous).
 
 Source : le [rapport d'audit du 2026-11-11](../audits/2026-11-11.md), 37 constats ouverts (1 haut, 8 moyens, 28 bas),
 nés pour la plupart des phases 6 et 7, jamais auditées. Le rapport dit ce qui ne va pas ; ce document dit dans quel ordre
@@ -39,7 +39,7 @@ article, il peut toujours fermer le fil. Le masquage par contenu reste une piste
 | C | Modération et fiabilité | Q-013, Q-016, Q-017, Q-018, Q-019, Q-020, Q-023 | petit à moyen | migration 029 ; API : prêts d'un lot paginés (rupture) |
 | D | Contrat | C-009, C-010, C-011, C-012, C-015, C-016, C-017 | petit | spec seule, sans rupture ; Node 26 (flake, `@types/node`) ; `TRUSTED_PROXY` retirée de `.env.example` |
 | E | Tests | Q-005, Q-012, Q-024 | moyen | CI : intégration mélangée (`-shuffle=on`) ; planchers aux cibles ; `golang.org/x/crypto` 0.59.0 |
-| F | Généricité | C-008, C-018, C-019, C-020, C-021, C-022 | moyen | migration 030 ; nouvelle version des paquets ; extension `x-sort` |
+| F | Généricité | C-008, C-018, C-019, C-020, C-021, C-022 | moyen | migration 030 ; les sept paquets montent d'une version ; extension `x-sort` ; `label` des catégories d'images ; 422 déclaré sur `PUT /relation-types/{id}` |
 | G | Documentation et dette | C-013, C-014, Q-014, Q-015, Q-021, Q-022, Q-025 | petit à moyen | — |
 
 Ordre : le lot 0 d'abord, pour que chaque correctif suivant retire une entrée d'une liste d'exceptions au lieu de
@@ -536,45 +536,72 @@ Dépendance : `golang.org/x/crypto` 0.58.0 → 0.59.0 (GO-2026-5932, paru depuis
 
 ## Lot F — Généricité
 
-Décision 2 : extension `x-sort`. Migration `030`, nouvelle version des paquets touchés.
+**Livré le 2026-11-13.** Décision 2 : extension `x-sort`. Migration 030 ; chacun des sept paquets monte d'une version
+(`collections` 8, `people` 5, `video` 7, `tv` 9, `books` 9, `music` 7, `games` 6). Les listes de G4, G7 et G8 sont vides.
 
-- [ ] **C-008 — extension `x-sort`.**
-  - Définition : à la racine d'un RelationType, `"x-sort": ["disc", "track"]` liste, dans l'ordre, jusqu'à trois
-    propriétés numériques du schéma de la relation. Les relations de ce type se trient par ces valeurs, croissantes,
-    absentes en dernier, puis par date de création.
-  - Serveur : la requête lit les clés dans le schéma du type (`rt.attributes_schema -> 'x-sort'`), sans rien interpoler ;
-    à l'écriture d'un type, chaque clé doit exister dans `properties` et être numérique (422 sinon). Pendant Go à côté
-    d'`IsLendable`.
-  - Front : `sortKeys` dans `lib/schema.ts`, employé par `RelationTree` (badge de rang), `lib/relations.ts`
-    (appartenance), `GraphView` ; « n° » passe par `t()`. Saisie dans `SchemaRootCard`, conservée par `SchemaBuilder`.
-  - Documentation : README « Extensions JSON Schema », [`conception.md`](../conception.md) § 3, `CLAUDE.md`.
-  - Paquets : `x-sort` sur chaque RelationType qui porte un rang (`["order"]`, `["disc", "track"]` pour
-    `includes_episode`, `["disc", "position"]` pour `contains_track`), `package_version` incrémenté, fixtures régénérées.
-  - Migration 030 : tout RelationType qui a une propriété `order` et pas de `x-sort` reçoit `["order"]`. Elle ne nomme
-    aucun type et garde le tri des types créés par un admin. À vérifier en ouvrant le lot : son effet sur la fusion des
-    paquets (`Merge3` voit une modification locale).
-  - Tests d'abord : intégration, les épisodes d'un DVD sortent par disque puis piste, et un type sans `x-sort` par date ;
-    handler, `x-sort` vers une clé absente ou non numérique → 422 ; Vitest, `sortKeys`, badge de `RelationTree`,
-    aller-retour de l'éditeur. La clé `order` n'apparaît plus dans le socle.
-- [ ] **C-019 — l'éditeur de schéma ne perd rien.**
-  - Correctif : `enum` et `x-enum-labels` réémis pour les champs numériques ; un `x-widget` inconnu gardé ; les types
-    d'avis ajoutés à `seed-fixtures.mjs` (54 schémas).
-  - Tests d'abord : aller-retour par égalité profonde sur **les 54 schémas des paquets**, tous mots-clés compris ; cas
-    synthétiques `{type: "integer", enum: [3, 7, 12]}`, `x-widget` inconnu, `x-lendable`, `x-reservable`, `x-sort`.
-    Exception de G8 retirée.
-- [ ] **C-020 — onze `x-description`.** Ajout en `fr` et `en` dans `books` et `music`, versions incrémentées.
-      Garde : la liste d'exceptions de G4 est vide.
-- [ ] **C-021 — libellés des catégories d'images.** `label: {fr, en}` facultatif par catégorie de `x-image-categories`,
-      lu par `lib/schema.ts`, saisi dans `SchemaImageCategories`, documenté, renseigné dans les paquets ; repli sur la clé.
-      Test d'abord : `ItemGallery` en français affiche « Dos » pour `back`. G4 exige ensuite le libellé dans les paquets.
-- [ ] **C-022 — une seule lecture des extensions.** `itemSearch.ts` passe par `orderedKeys` et `widgetOf` ;
-      `defaultImage` suit `x-order` ; Go et TypeScript rangent de la même façon les clés absentes de `x-order`.
-      Tests d'abord : un fichier de cas partagé (`server/internal/label/testdata/`), lu par le test Go et par Vitest,
-      pour `x-label` et l'ordre des clés. Exception de G7 retirée.
-- [ ] **C-018 — migration 013.** On ne touche pas à une migration appliquée. L'exception est consignée dans
-      `CLAUDE.md` ; G3 interdit qu'une migration postérieure nomme un UUID de paquet. La déclaration de retrait dans le
-      format des paquets est reportée au premier retrait réel : sans elle, le constat ne se ferme que par une décision du
-      mainteneur (`accepté`).
+- [x] **C-008 — extension `x-sort`.**
+  - Serveur : `model.SortKeys` et `model.CheckSortKeys` (une à trois propriétés distinctes du schéma, `integer` ou
+    `number`) ; refus 422 à la création et à la modification d'un type de relation, et à l'import du catalogue comme à
+    l'installation d'un paquet (même importeur). Le tri SQL lit les clés dans le schéma du type de chaque ligne
+    (`rt.attributes_schema -> 'x-sort' ->> i`), sans rien interpoler. La spec décrit `x-sort` ; G2 a fait déclarer le
+    422 de `PUT /relation-types/{id}`, que la route répondait déjà pour un schéma invalide.
+  - Front : `sortKeys`, `sortRank`, `compareRank` dans `lib/schema.ts`. Rang affiché : les valeurs jointes par un point
+    (« #2.3 » pour disque 2, piste 3 ; « #3 » pour `["order"]`), le titre du badge nomme les clés (« Disque · Piste ») ;
+    les clés du rang ne sont pas répétées en pastilles. `RelationTree` (tri et badge), `lib/relations.ts`
+    (appartenance), `GraphView` (arêtes) ; « (n° 3) » passe par `t()` (`items.detail.partOfRank`). Saisie dans
+    `SchemaRootCard` (liste à choix multiple des champs numériques, trois au plus) ; `SchemaBuilder` ne réémet que les
+    clés encore numériques. La clé `order` n'apparaît plus dans le socle (Go hors connecteurs, TypeScript).
+  - Paquets : `["order"]` sur `contains_saga`, `contains_work`, `contains_volume`, `contains_episode`, `released_as`,
+    `credited` ; `["disc", "track"]` sur `includes_episode` ; `["disc", "position"]` sur `contains_track`, qui garde sa
+    propriété `order` (numéro global de la piste), plus employée pour le tri.
+  - **Migration 030, vérifié à l'ouverture du lot** : pour Merge3, `x-sort` est un tableau de scalaires. Posé sur le
+    seul type local, la version suivante de `contains_track` aurait donné `["order", "disc", "position"]`. La
+    migration pose donc `["order"]` sur le type **et** sur sa copie de référence (`meta_type_origins.base`) : le
+    changement vient du socle, pas de l'instance, et la mise à jour remplace la valeur. Elle ne nomme aucun type.
+  - Tests : `TestListItemRelations_SortKeys` (relations écrites dans le désordre, sorties par disque puis piste ; sans
+    `x-sort`, l'ordre de création), `TestMigration030_SortByOrder`, `TestRelationType_SortKeys`, `TestCheckSortKeys`,
+    l'import refusé dans `TestImportCatalog_RowErrors` ; G4 vérifie le `x-sort` des paquets ; Vitest : `lib`,
+    `RelationTree`, `GraphView`, `ItemDetailView` (en anglais : « (no. 3) »), `SchemaRootCard`, `SchemaBuilder`.
+    `migrationsBefore` sort de `TestMigration028` pour servir aux deux migrations.
+- [x] **C-019 — l'éditeur de schéma ne perd rien.** `enum` et `x-enum-labels` d'un nombre réémis, `x-widget` inconnu
+      gardé ; les sept types d'avis entrent dans `seed-fixtures.mjs` (54 schémas), G8 se vide. L'aller-retour compare
+      désormais chaque schéma des paquets **en entier** (égalité profonde, avec les options de sa sorte comme
+      `TypeEditorView`), plus les cas synthétiques `{type: "integer", enum: [3, 7, 12]}`, `x-widget: "color"`,
+      `x-lendable`, `x-reservable`, `x-sort`. Il a trouvé trois écarts, aucun une perte : l'éditeur émettait un
+      `x-order` vide pour les six types de relation sans propriété (il ne l'émet plus) ; la galerie `photos`
+      d'`Ownership` était la seule des paquets sans `additionalProperties: false` (le paquet la ferme) ; `TrackReview`
+      portait des `x-labels` et un `x-order` vides (retirés du paquet).
+- [x] **C-020 — onze `x-description`**, en `fr` et `en`, dans `books` et `music`. G4 vide.
+- [x] **C-021 — libellés des catégories d'images.** `label: {fr, en}` facultatif par catégorie, lu par
+      `parseImageCategory`, affiché par `categoryLabel` (repli sur la clé) dans `ItemGallery`, `ImageGalleryField`, le
+      recadrage et la caméra ; saisi dans `SchemaImageCategories` (une langue vidée part, puis le libellé) ; documenté.
+      Les 36 catégories des paquets sont libellées, G4 l'exige. Le libellé suit le type : « Couverture » et
+      « Quatrième de couverture » pour un tome, « Pochette » pour un album, « Jaquette » pour un jeu, « Face avant » et
+      « Dos » pour une édition CD, DVD ou jeu. Test d'abord : `ItemGallery`, « Dos(1) » pour `back` d'une édition vidéo.
+      `ImageGalleryField` reste à 400 lignes (G6).
+- [x] **C-022 — une seule lecture des extensions.** `itemSearch.ts` passe par `orderedKeys` et `widgetOf` (G7 vide) ;
+      `defaultImage` suit `x-order` (test : deux galeries). Le fichier de cas partagé
+      `server/internal/label/testdata/cases.json` est lu par `label_test.go` (rendu de `x-label`), `privacy_test.go` et
+      `schema.test.ts` (ordre des clés). Il a montré l'écart attendu : hors `x-order`, le TypeScript gardait l'ordre de
+      l'objet, qui pour un JSONB est celui de PostgreSQL ; il trie maintenant par clé, comme le Go. Deux tests figeaient
+      l'ancien ordre (`attributeView`, `itemSearch`) et sont ajustés.
+- [ ] **C-018 — migration 013.** Exception consignée dans `CLAUDE.md` (règle 3) ; G3 interdit déjà qu'une migration
+      postérieure nomme un type ou un UUID de paquet. La déclaration de retrait attend le premier retrait réel : le
+      constat reste ouvert, à passer `accepté` par le mainteneur.
+
+Mesures après le lot : Go 84,3 % (`handler` 82,1, `store` 84,2, `model` 92,9) ; front 82,2 / 79,6 / 72,7 / 83,8 %.
+Aucun plancher à relever. Listes d'exceptions : G4 22 → 0, G7 1 → 0, G8 7 → 0.
+
+**À trancher** (à voir avec ceux du lot E, à la fin des lots) :
+
+- C-018 : passer le constat à `accepté`, ou concevoir maintenant la déclaration de retrait des paquets ;
+- les libellés des catégories, en particulier les variantes par type (« Quatrième de couverture », « Pochette »,
+  « Jaquette », « Face avant », « Dos ») ;
+- le rang affiché « #2.3 » (valeurs jointes par un point) ;
+- la galerie `photos` d'`Ownership` fermée (`additionalProperties: false`) : une clé autre qu'une catégorie ou
+  `default_image` y serait désormais refusée ;
+- trois lectures de `x-order` côté Go (`privacy.Properties`, `csvexport.Columns`, `collstats.fieldsOf`) suivent la même
+  règle sans la partager.
 
 ## Lot G — Documentation et dette
 

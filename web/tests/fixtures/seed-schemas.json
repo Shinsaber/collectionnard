@@ -90,12 +90,24 @@
           },
           "x-image-categories": {
             "banner": {
+              "label": {
+                "fr": "Bannière",
+                "en": "Banner"
+              },
               "ratio": "3/1"
             },
             "poster": {
+              "label": {
+                "fr": "Affiche",
+                "en": "Poster"
+              },
               "ratio": "2/3"
             },
             "screenshot": {
+              "label": {
+                "fr": "Capture d'écran",
+                "en": "Screenshot"
+              },
               "ratio": "16/9"
             }
           },
@@ -773,12 +785,24 @@
           "additionalProperties": false,
           "x-image-categories": {
             "front": {
+              "label": {
+                "fr": "Face avant",
+                "en": "Front"
+              },
               "ratio": "27/38"
             },
             "back": {
+              "label": {
+                "fr": "Dos",
+                "en": "Back"
+              },
               "ratio": "27/38"
             },
             "disc": {
+              "label": {
+                "fr": "Disque",
+                "en": "Disc"
+              },
               "ratio": "1/1"
             }
           },
@@ -940,12 +964,24 @@
           },
           "x-image-categories": {
             "logo": {
+              "label": {
+                "fr": "Logo",
+                "en": "Logo"
+              },
               "ratio": "1/1"
             },
             "banner": {
+              "label": {
+                "fr": "Bannière",
+                "en": "Banner"
+              },
               "ratio": "3/1"
             },
             "poster": {
+              "label": {
+                "fr": "Affiche",
+                "en": "Poster"
+              },
               "ratio": "2/3"
             }
           },
@@ -1108,6 +1144,10 @@
           },
           "x-image-categories": {
             "illustration": {
+              "label": {
+                "fr": "Illustration",
+                "en": "Illustration"
+              },
               "ratio": "16/9"
             }
           },
@@ -1296,12 +1336,24 @@
           },
           "x-image-categories": {
             "cover": {
+              "label": {
+                "fr": "Couverture",
+                "en": "Cover"
+              },
               "ratio": "2/3"
             },
             "banner": {
+              "label": {
+                "fr": "Bannière",
+                "en": "Banner"
+              },
               "ratio": "3/1"
             },
             "poster": {
+              "label": {
+                "fr": "Affiche",
+                "en": "Poster"
+              },
               "ratio": "2/3"
             }
           },
@@ -1558,12 +1610,24 @@
           },
           "x-image-categories": {
             "cover": {
+              "label": {
+                "fr": "Couverture",
+                "en": "Cover"
+              },
               "ratio": "3/4"
             },
             "banner": {
+              "label": {
+                "fr": "Bannière",
+                "en": "Banner"
+              },
               "ratio": "3/1"
             },
             "poster": {
+              "label": {
+                "fr": "Affiche",
+                "en": "Poster"
+              },
               "ratio": "2/3"
             }
           },
@@ -1850,9 +1914,17 @@
           },
           "x-image-categories": {
             "cover": {
+              "label": {
+                "fr": "Couverture",
+                "en": "Cover"
+              },
               "ratio": "2/3"
             },
             "promo": {
+              "label": {
+                "fr": "Visuel promotionnel",
+                "en": "Promotional art"
+              },
               "ratio": "16/9"
             }
           },
@@ -2104,12 +2176,24 @@
           },
           "x-image-categories": {
             "back": {
+              "label": {
+                "fr": "Quatrième de couverture",
+                "en": "Back cover"
+              },
               "ratio": "2/3"
             },
             "front": {
+              "label": {
+                "fr": "Couverture",
+                "en": "Front cover"
+              },
               "ratio": "2/3"
             },
             "spine": {
+              "label": {
+                "fr": "Tranche",
+                "en": "Spine"
+              },
               "ratio": "1/8"
             }
           },
@@ -2260,6 +2344,10 @@
           },
           "x-image-categories": {
             "portrait": {
+              "label": {
+                "fr": "Portrait",
+                "en": "Portrait"
+              },
               "ratio": "3/4"
             }
           },
@@ -2426,6 +2514,10 @@
           },
           "x-image-categories": {
             "logo": {
+              "label": {
+                "fr": "Logo",
+                "en": "Logo"
+              },
               "ratio": "1/1"
             }
           },
@@ -2706,6 +2798,10 @@
           "additionalProperties": false,
           "x-image-categories": {
             "cover": {
+              "label": {
+                "fr": "Couverture",
+                "en": "Cover"
+              },
               "ratio": "2/3"
             }
           },
@@ -2890,6 +2986,10 @@
           "additionalProperties": false,
           "x-image-categories": {
             "photo": {
+              "label": {
+                "fr": "Photo",
+                "en": "Photo"
+              },
               "ratio": "1/1"
             }
           },
@@ -3087,6 +3187,10 @@
           "additionalProperties": false,
           "x-image-categories": {
             "cover": {
+              "label": {
+                "fr": "Pochette",
+                "en": "Cover"
+              },
               "ratio": "1/1"
             }
           },
@@ -3314,12 +3418,24 @@
           "additionalProperties": false,
           "x-image-categories": {
             "front": {
+              "label": {
+                "fr": "Face avant",
+                "en": "Front"
+              },
               "ratio": "1/1"
             },
             "back": {
+              "label": {
+                "fr": "Dos",
+                "en": "Back"
+              },
               "ratio": "1/1"
             },
             "disc": {
+              "label": {
+                "fr": "Disque",
+                "en": "Disc"
+              },
               "ratio": "1/1"
             }
           },
@@ -3861,6 +3977,10 @@
           "additionalProperties": false,
           "x-image-categories": {
             "poster": {
+              "label": {
+                "fr": "Affiche",
+                "en": "Poster"
+              },
               "ratio": "2/3"
             }
           },
@@ -4198,6 +4318,10 @@
           "additionalProperties": false,
           "x-image-categories": {
             "cover": {
+              "label": {
+                "fr": "Jaquette",
+                "en": "Cover"
+              },
               "ratio": "2/3"
             }
           },
@@ -4413,12 +4537,24 @@
           "additionalProperties": false,
           "x-image-categories": {
             "front": {
+              "label": {
+                "fr": "Face avant",
+                "en": "Front"
+              },
               "ratio": "2/3"
             },
             "back": {
+              "label": {
+                "fr": "Dos",
+                "en": "Back"
+              },
               "ratio": "2/3"
             },
             "media": {
+              "label": {
+                "fr": "Support",
+                "en": "Media"
+              },
               "ratio": "1/1"
             }
           },
@@ -4595,6 +4731,10 @@
           "additionalProperties": false,
           "x-image-categories": {
             "photo": {
+              "label": {
+                "fr": "Photo",
+                "en": "Photo"
+              },
               "ratio": "1/1"
             }
           },
@@ -4714,6 +4854,7 @@
     "schema": {
       "type": "object",
       "x-order": ["order"],
+      "x-sort": ["order"],
       "x-title": {
         "en": "Contains episode",
         "fr": "Contient l'épisode"
@@ -4755,6 +4896,7 @@
         "en": "Film or series released on DVD, Blu-ray…"
       },
       "x-order": ["order"],
+      "x-sort": ["order"],
       "properties": {
         "order": {
           "type": "integer",
@@ -4777,6 +4919,7 @@
     "schema": {
       "type": "object",
       "x-order": ["disc", "track"],
+      "x-sort": ["disc", "track"],
       "x-title": {
         "en": "Includes episode",
         "fr": "Inclut l'épisode"
@@ -4815,9 +4958,14 @@
     "schema": {
       "type": "object",
       "x-order": ["order"],
+      "x-sort": ["order"],
       "x-title": {
         "en": "Contains saga",
         "fr": "Contient la saga"
+      },
+      "x-description": {
+        "fr": "Un univers contient une saga",
+        "en": "A universe contains a saga"
       },
       "x-labels": {
         "en": {
@@ -4842,9 +4990,14 @@
     "schema": {
       "type": "object",
       "x-order": ["order"],
+      "x-sort": ["order"],
       "x-title": {
         "en": "Contains work",
         "fr": "Contient l'œuvre"
+      },
+      "x-description": {
+        "fr": "Un univers ou une saga contient une œuvre",
+        "en": "A universe or a saga contains a work"
       },
       "x-labels": {
         "en": {
@@ -4873,6 +5026,10 @@
       "x-title": {
         "en": "Created by",
         "fr": "Créée par"
+      },
+      "x-description": {
+        "fr": "Œuvre ou édition créée par une personne (rôles)",
+        "en": "Work or edition created by a person (roles)"
       },
       "required": ["roles"],
       "x-labels": {
@@ -4934,6 +5091,10 @@
         "en": "Published as",
         "fr": "Publiée en"
       },
+      "x-description": {
+        "fr": "Œuvre publiée sous forme d'une édition",
+        "en": "Work published as an edition"
+      },
       "properties": {},
       "additionalProperties": false
     }
@@ -4947,6 +5108,10 @@
         "en": "Edited by",
         "fr": "Éditée par"
       },
+      "x-description": {
+        "fr": "Édition publiée par une maison d'édition",
+        "en": "Edition published by a publisher"
+      },
       "properties": {},
       "additionalProperties": false
     }
@@ -4957,9 +5122,14 @@
     "schema": {
       "type": "object",
       "x-order": ["order"],
+      "x-sort": ["order"],
       "x-title": {
         "en": "Contains volume",
         "fr": "Contient le tome"
+      },
+      "x-description": {
+        "fr": "Une édition contient un tome",
+        "en": "An edition contains a volume"
       },
       "x-labels": {
         "en": {
@@ -4988,6 +5158,10 @@
       "x-title": {
         "en": "Adapted as",
         "fr": "Adaptée en"
+      },
+      "x-description": {
+        "fr": "Œuvre adaptée en anime, en film…",
+        "en": "Work adapted as an anime, a film…"
       },
       "x-labels": {
         "en": {
@@ -5030,6 +5204,10 @@
         "fr": "Interprété par",
         "en": "Performed by"
       },
+      "x-description": {
+        "fr": "Album, édition ou piste interprété par un artiste",
+        "en": "Album, release or track performed by an artist"
+      },
       "x-order": ["credited_as"],
       "properties": {
         "credited_as": {
@@ -5056,6 +5234,10 @@
         "fr": "Paru en",
         "en": "Issued as"
       },
+      "x-description": {
+        "fr": "Album paru dans une édition (CD, vinyle…)",
+        "en": "Album issued as a release (CD, vinyl…)"
+      },
       "properties": {}
     }
   },
@@ -5069,7 +5251,12 @@
         "fr": "Contient la piste",
         "en": "Contains track"
       },
+      "x-description": {
+        "fr": "Une édition contient une piste",
+        "en": "A release contains a track"
+      },
       "x-order": ["order", "disc", "position"],
+      "x-sort": ["disc", "position"],
       "properties": {
         "order": {
           "type": "integer",
@@ -5109,6 +5296,10 @@
         "fr": "Publiée par",
         "en": "Released by"
       },
+      "x-description": {
+        "fr": "Édition publiée par un label",
+        "en": "Release published by a label"
+      },
       "x-order": ["catalog_number"],
       "properties": {
         "catalog_number": {
@@ -5140,6 +5331,7 @@
         "en": "Creator, director, screenwriter, actor, composer… of a film or a series"
       },
       "x-order": ["roles", "character", "order"],
+      "x-sort": ["order"],
       "required": ["roles"],
       "properties": {
         "roles": {
@@ -5411,8 +5603,13 @@
               "type": "string"
             }
           },
+          "additionalProperties": false,
           "x-image-categories": {
             "condition": {
+              "label": {
+                "fr": "État",
+                "en": "Condition"
+              },
               "ratio": "3/4"
             }
           }
@@ -5507,6 +5704,285 @@
         "fr": "Items souhaités"
       },
       "additionalProperties": false
+    }
+  },
+  {
+    "id": "f1000000-0000-0000-0000-000000000001",
+    "name": "ComicReview",
+    "schema": {
+      "additionalProperties": false,
+      "properties": {
+        "art": {
+          "maximum": 10,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "story": {
+          "maximum": 10,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "type": "object",
+      "x-description": {
+        "en": "Criteria of a comic or a manga",
+        "fr": "Critères d'une BD ou d'un manga"
+      },
+      "x-labels": {
+        "en": {
+          "art": "Art",
+          "story": "Story"
+        },
+        "fr": {
+          "art": "Dessin",
+          "story": "Scénario"
+        }
+      },
+      "x-order": ["story", "art"],
+      "x-title": {
+        "en": "Comic review",
+        "fr": "Avis de BD ou manga"
+      }
+    }
+  },
+  {
+    "id": "f1000000-0000-0000-0000-000000000002",
+    "name": "NovelReview",
+    "schema": {
+      "additionalProperties": false,
+      "properties": {
+        "story": {
+          "maximum": 10,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "style": {
+          "maximum": 10,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "type": "object",
+      "x-description": {
+        "en": "Criteria of a novel",
+        "fr": "Critères d'un roman"
+      },
+      "x-labels": {
+        "en": {
+          "story": "Story",
+          "style": "Style"
+        },
+        "fr": {
+          "story": "Histoire",
+          "style": "Style"
+        }
+      },
+      "x-order": ["story", "style"],
+      "x-title": {
+        "en": "Novel review",
+        "fr": "Avis de roman"
+      }
+    }
+  },
+  {
+    "id": "f1000000-0000-0000-0000-000000000003",
+    "name": "SeriesReview",
+    "schema": {
+      "additionalProperties": false,
+      "properties": {
+        "acting": {
+          "maximum": 10,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "directing": {
+          "maximum": 10,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "story": {
+          "maximum": 10,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "type": "object",
+      "x-description": {
+        "en": "Criteria of a series, a season or an episode",
+        "fr": "Critères d'une série, d'une saison ou d'un épisode"
+      },
+      "x-labels": {
+        "en": {
+          "acting": "Acting",
+          "directing": "Directing",
+          "story": "Story"
+        },
+        "fr": {
+          "acting": "Interprétation",
+          "directing": "Réalisation",
+          "story": "Scénario"
+        }
+      },
+      "x-order": ["story", "acting", "directing"],
+      "x-title": {
+        "en": "Series review",
+        "fr": "Avis de série"
+      }
+    }
+  },
+  {
+    "id": "f1000000-0000-0000-0000-000000000004",
+    "name": "FilmReview",
+    "schema": {
+      "additionalProperties": false,
+      "properties": {
+        "acting": {
+          "maximum": 10,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "directing": {
+          "maximum": 10,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "story": {
+          "maximum": 10,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "type": "object",
+      "x-description": {
+        "en": "Criteria of a film",
+        "fr": "Critères d'un film"
+      },
+      "x-labels": {
+        "en": {
+          "acting": "Acting",
+          "directing": "Directing",
+          "story": "Story"
+        },
+        "fr": {
+          "acting": "Interprétation",
+          "directing": "Réalisation",
+          "story": "Scénario"
+        }
+      },
+      "x-order": ["story", "acting", "directing"],
+      "x-title": {
+        "en": "Film review",
+        "fr": "Avis de film"
+      }
+    }
+  },
+  {
+    "id": "f1000000-0000-0000-0000-000000000005",
+    "name": "AlbumReview",
+    "schema": {
+      "additionalProperties": false,
+      "properties": {
+        "composition": {
+          "maximum": 10,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "production": {
+          "maximum": 10,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "type": "object",
+      "x-description": {
+        "en": "Criteria of an album",
+        "fr": "Critères d'un album"
+      },
+      "x-labels": {
+        "en": {
+          "composition": "Songwriting",
+          "production": "Production"
+        },
+        "fr": {
+          "composition": "Composition",
+          "production": "Production"
+        }
+      },
+      "x-order": ["composition", "production"],
+      "x-title": {
+        "en": "Album review",
+        "fr": "Avis d'album"
+      }
+    }
+  },
+  {
+    "id": "f1000000-0000-0000-0000-000000000006",
+    "name": "TrackReview",
+    "schema": {
+      "additionalProperties": false,
+      "properties": {},
+      "type": "object",
+      "x-description": {
+        "en": "Overall rating of a track, without criteria",
+        "fr": "Note globale d'une piste, sans critère"
+      },
+      "x-title": {
+        "en": "Track review",
+        "fr": "Avis de piste"
+      }
+    }
+  },
+  {
+    "id": "f1000000-0000-0000-0000-000000000007",
+    "name": "GameReview",
+    "schema": {
+      "additionalProperties": false,
+      "properties": {
+        "gameplay": {
+          "maximum": 10,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "graphics": {
+          "maximum": 10,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "sound": {
+          "maximum": 10,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "story": {
+          "maximum": 10,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "type": "object",
+      "x-description": {
+        "en": "Criteria of a video game",
+        "fr": "Critères d'un jeu vidéo"
+      },
+      "x-labels": {
+        "en": {
+          "gameplay": "Gameplay",
+          "graphics": "Graphics",
+          "sound": "Sound",
+          "story": "Story"
+        },
+        "fr": {
+          "gameplay": "Jouabilité",
+          "graphics": "Graphismes",
+          "sound": "Son",
+          "story": "Histoire"
+        }
+      },
+      "x-order": ["gameplay", "story", "graphics", "sound"],
+      "x-title": {
+        "en": "Game review",
+        "fr": "Avis de jeu"
+      }
     }
   }
 ]

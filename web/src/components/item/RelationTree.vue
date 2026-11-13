@@ -60,10 +60,10 @@
             </svg>
 
             <span
-              v-if="orderVal(rel) != null"
+              v-if="rankOf(rel)"
               class="shrink-0 font-mono text-xs font-medium text-link"
-              :title="t('items.relations.order')"
-              >#{{ orderVal(rel) }}</span
+              :title="rankTitle(rel)"
+              >#{{ rankOf(rel) }}</span
             >
 
             <!-- Vignette de l'item lié (retours v0.4.0) : image par défaut, sinon initiales. -->
@@ -204,10 +204,13 @@ import { useNotify } from "@/composables/useNotify";
 import { useMetaTypes } from "@/stores/metaTypes";
 import { byId, withTypes } from "@/lib/relations";
 import {
+  compareRank,
   fieldLabel,
   fieldValue,
   itemLabel as renderItemLabel,
   orderedKeys,
+  sortKeys,
+  sortRank,
   typeTitle,
   type Schema,
 } from "@/lib/schema";
@@ -293,17 +296,23 @@ function relSchema(rel: ItemRelation): Schema | undefined {
   return rel.relation_type?.attributes_schema as Schema | undefined;
 }
 
-// Convention : l'attribut de relation `order` (entier) sert au tri et s'affiche en badge.
-const ORDER_KEY = "order";
+// Rang d'une relation : les clés de `x-sort` de son type (audit C-008), affichées en badge.
+function rankOf(rel: ItemRelation): string {
+  return sortRank(relSchema(rel), rel.attributes);
+}
 
-function orderVal(rel: ItemRelation): unknown {
-  return rel.attributes?.[ORDER_KEY] ?? null;
+/** « Disque · Piste » : ce que le badge numérote. */
+function rankTitle(rel: ItemRelation): string {
+  return sortKeys(relSchema(rel))
+    .map((k) => fieldLabel(relSchema(rel), k, lang.value))
+    .join(" · ");
 }
 
 function displayAttrs(rel: ItemRelation): Record<string, unknown> {
   const result: Record<string, unknown> = {};
+  const ranked = sortKeys(relSchema(rel));
   for (const k of orderedKeys(relSchema(rel), rel.attributes)) {
-    if (k === ORDER_KEY || !(k in (rel.attributes ?? {}))) continue;
+    if (ranked.includes(k) || !(k in (rel.attributes ?? {}))) continue;
     result[k] = rel.attributes[k];
   }
   return result;
@@ -324,12 +333,9 @@ const sortedRelations = computed(() => {
     const rtB = b.relation_type?.name ?? "";
     const rtCmp = rtA.localeCompare(rtB);
     if (rtCmp !== 0) return rtCmp;
-    // 2. Then by order attribute
-    const oa = orderVal(a);
-    const ob = orderVal(b);
-    if (oa != null && ob != null) return Number(oa) - Number(ob);
-    if (oa != null) return -1;
-    if (ob != null) return 1;
+    // 2. Then by rank (x-sort of the type), then by creation, as the server does
+    const rank = compareRank(relSchema(a), a.attributes, b.attributes);
+    if (rank !== 0) return rank;
     return a.created_at.localeCompare(b.created_at);
   });
 });

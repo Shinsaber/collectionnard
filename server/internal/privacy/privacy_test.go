@@ -2,6 +2,7 @@ package privacy
 
 import (
 	"encoding/json"
+	"os"
 	"reflect"
 	"strings"
 	"testing"
@@ -122,5 +123,33 @@ func TestStripSchema(t *testing.T) {
 	}
 	if same := StripSchema(json.RawMessage(ownership), nil); string(same) != ownership {
 		t.Error("nothing hidden: schema returned as is")
+	}
+}
+
+// Audit C-022: the Go and the TypeScript (orderedKeys, web/src/lib/schema.ts)
+// order the keys of a schema the same way, on the cases both read.
+func TestProperties_SharedCases(t *testing.T) {
+	raw, err := os.ReadFile("../label/testdata/cases.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cases struct {
+		Order []struct {
+			Name   string          `json:"name"`
+			Schema json.RawMessage `json:"schema"`
+			Want   []string        `json:"want"`
+		} `json:"order"`
+	}
+	if err := json.Unmarshal(raw, &cases); err != nil || len(cases.Order) < 5 {
+		t.Fatalf("cases.json: %d cases, %v", len(cases.Order), err)
+	}
+	for _, tc := range cases.Order {
+		got := Properties(tc.Schema)
+		if len(got) == 0 && len(tc.Want) == 0 {
+			continue
+		}
+		if !reflect.DeepEqual(got, tc.Want) {
+			t.Errorf("%s: %v, want %v", tc.Name, got, tc.Want)
+		}
 	}
 }

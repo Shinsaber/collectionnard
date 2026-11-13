@@ -209,6 +209,26 @@ describe("GraphView", () => {
     w.unmount();
   });
 
+  // Audit C-008 : le rang d'une arête est celui du x-sort de son type.
+  it("numérote une arête par les clés de x-sort de son type", async () => {
+    api.relationTypes.mockResolvedValue(
+      page([metaType("contains_volume"), metaType("includes_episode")]),
+    );
+    const g = graph();
+    g.edges = [
+      {
+        ...g.edges[0]!,
+        relation_type: "includes_episode",
+        attributes: { disc: 1, track: 2 },
+      },
+    ];
+    api.graph.mockResolvedValue(g);
+    const { w } = await mountView();
+    const edge = lastCy().elements.find((e) => e.data.source === ROOT)!;
+    expect(edge.data.label).toBe("Inclut l'épisode\n#1.2");
+    w.unmount();
+  });
+
   it("ouvre le détail d'un nœud touché, puis sa fiche", async () => {
     api.graph.mockResolvedValue(graph());
     const { w, router } = await mountView();
