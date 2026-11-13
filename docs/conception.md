@@ -613,7 +613,10 @@ partout ; planchers de couverture validés.
       réponses nommées des propositions, garde G2 étendu (tout code répondu est nommé par la réponse de même statut,
       500 partout, 401 où le routeur refuse un jeton), variables transmises par compose et garde de `.env.example`,
       Node 26 partout avec son garde de version, images construites sur les pull requests.
-- [ ] **Lot E — Tests** (Q-005, Q-012, Q-024) : les 32 routes et les vues sans test ; planchers relevés aux cibles.
+- [x] **Lot E — Tests** (Q-005, Q-012, Q-024 ; 2026-11-13) : toutes les routes testées (G1 vide), 83 fichiers de
+      test du front (G5 : 22 composants sans fonctionnel admis, décision 6), tests d'intégration mélangés (copie du
+      seed par test), redirection vérifiable ; cinq défauts trouvés et corrigés ; planchers au-dessus des cibles
+      (Go 84 %, front 83 % de lignes).
 - [ ] **Lot F — Généricité** (C-008, C-018 à C-022) : extension `x-sort` à la place de la clé `order` (migration 030),
       éditeur de schéma sans perte, libellés des paquets complets.
 - [ ] **Lot G — Documentation et dette** (C-013, C-014, Q-014, Q-015, Q-021, Q-022, Q-025).

@@ -1,7 +1,7 @@
 # Correctifs de l'audit du 2026-11-11 — lots 0 et A à G
 
 Branche `correctifs-audit-2026-11`, ouverte le 2026-11-11 depuis `main` (`6e3db72`). **Lots 0 et A à D livrés le
-2026-11-11** ; les lots E à G restent à faire, les décisions du mainteneur sont prises (ci-dessous).
+2026-11-11, lot E le 2026-11-13** ; les lots F et G restent à faire, les décisions du mainteneur sont prises (ci-dessous).
 
 Source : le [rapport d'audit du 2026-11-11](../audits/2026-11-11.md), 37 constats ouverts (1 haut, 8 moyens, 28 bas),
 nés pour la plupart des phases 6 et 7, jamais auditées. Le rapport dit ce qui ne va pas ; ce document dit dans quel ordre
@@ -21,7 +21,7 @@ Prises le 2026-11-11. Les lots sont décrits selon elles ; plus rien n'attend.
 | 3 | Version de Node (C-011) | **Node 26 partout** : flake, CI, image, `@types/node` | Retour à Node 22 dans l'image | D |
 | 4 | Planchers de couverture | **Validés** : planchers et cibles de [tests.md](../tests.md) § 2 (Go 78 % puis 82 %, front 54 % de lignes puis 65 %) | — | 0 et E |
 | 5 | Ce qu'un blocage masque (suite de la décision 1, après le lot 0) | **Les masquages ne s'appliquent qu'aux contenus dont l'auteur est nommé au lecteur** : un commentaire ou un article « Un membre » d'un bloqué n'est ni retiré ni marqué | Garder la limite acceptée en I-4 (ces contenus deviennent des traces) | A |
-| 6 | Composants sans test propre, montés par le test d'un parent (G5, après le lot 0) | **Un composant sans fonctionnel peut être admis** ; un composant qui porte de la logique reçoit son test. Le tri des 59 est proposé à l'ouverture du lot E | Un test propre pour chacun, sans distinction | E |
+| 6 | Composants sans test propre, montés par le test d'un parent (G5, après le lot 0) | **Un composant sans fonctionnel peut être admis** ; un composant qui porte de la logique reçoit son test. Tri validé le 2026-11-13 à l'ouverture du lot E : sans fonctionnel = rend ses props, relaie des clics, sans état propre, sans appel d'API, sans valeur émise qu'il construit, et vraiment rendu par le test d'un parent (couverture) ; 22 admis sur 58 | Un test propre pour chacun, sans distinction | E |
 
 La décision 1 n'est aucune des deux options proposées. Elle supprime le défaut au lieu de le contenir : sans blocage
 anonyme, le bloqueur n'a plus rien à comparer avant et après. Ce qu'elle retire : un membre ne peut plus faire taire
@@ -38,7 +38,7 @@ article, il peut toujours fermer le fil. Le masquage par contenu reste une piste
 | B | Durcissement rapide | S-009, S-010, S-012, S-013, S-014 | petit | API : jeton d'un lien d'ami hors du chemin (rupture) |
 | C | Modération et fiabilité | Q-013, Q-016, Q-017, Q-018, Q-019, Q-020, Q-023 | petit à moyen | migration 029 ; API : prêts d'un lot paginés (rupture) |
 | D | Contrat | C-009, C-010, C-011, C-012, C-015, C-016, C-017 | petit | spec seule, sans rupture ; Node 26 (flake, `@types/node`) ; `TRUSTED_PROXY` retirée de `.env.example` |
-| E | Tests | Q-005, Q-012, Q-024 | moyen | — |
+| E | Tests | Q-005, Q-012, Q-024 | moyen | CI : intégration mélangée (`-shuffle=on`) ; planchers aux cibles ; `golang.org/x/crypto` 0.59.0 |
 | F | Généricité | C-008, C-018, C-019, C-020, C-021, C-022 | moyen | migration 030 ; nouvelle version des paquets ; extension `x-sort` |
 | G | Documentation et dette | C-013, C-014, Q-014, Q-015, Q-021, Q-022, Q-025 | petit à moyen | — |
 
@@ -450,40 +450,89 @@ test), G2 vides.
 
 ## Lot E — Tests
 
-Le lot vide les listes d'exceptions de G1 et G5, puis relève les planchers aux cibles.
+**Livré le 2026-11-13.** Les listes d'exceptions de G1 et G5 fondent (70 → 0 et 104 → 22), les tests d'intégration
+se mélangent, les planchers passent aux cibles. Les nouveaux tests ont trouvé cinq défauts, corrigés dans le lot
+avec leur test de non-régression ; d'autres sont laissés au mainteneur (« À trancher » ci-dessous).
 
-- [ ] **Q-012 — les routes sans test.** Mesure de G1 au lot 0 : 33 routes sans aucun test, 12 sans succès, 27 sans
-      refus (`handler/testdata/untested_routes.txt`). Un fichier de cas tabulaires par domaine avec `runRouteCases` :
-      types d'avis, « mes avis », recommandations reçues, blocages, articles, journal et compteur de modération,
-      modération des commentaires et des articles, liens d'ami, prêts d'un lot, `/me/loans`, `/me/gifts`. Chaque cas de
-      lecture vérifie ce que la réponse retire : l'offrant absent de `ListMyGifts` pour le propriétaire. Les 39 routes à
-      un seul cas reçoivent le cas qui manque (souvent le 401 ou le 404). `untested_routes.txt` est vide à la fin.
-- [ ] **Tests d'intégration indépendants de leur ordre** (trouvé au lot 0). Les tests qui comptent sur l'état du seed
-      (`TestExportCatalog_Seed`, `TestImportCatalog_*`, `TestListItems_Filters`…) prennent une base à eux, ou ceux qui
-      écrivent nettoient derrière eux. Le lot est bon quand `go test -tags integration -shuffle=on ./internal/store/`
-      passe dix fois de suite ; la CI ajoute alors `-shuffle=on` au job `go-integration`.
-- [ ] **Q-005 — vues et composants.** Dans l'ordre :
-  1. `ModerationView`, `LoansView`, et `LotEditDialog`, `LotSplitDialog`, `LotMergeDialog` montés pour de vrai ;
-  2. `RecommendationsView`, `MembersView`, `ReserveDialog`, `GivenGiftsBlock`, `LotLoansDialog`, `LotDialogs`,
-     `LotActionsMenu`, `LotTargetPicker`, `CollectionSettingsFields`, `ArticleCard`, `BlocksCard`, `RecommendDialog` ;
-  3. les vues restantes (`CollectionsView`, `GraphView`, `OfflineView`, `ProfileView`, `ProposalsView`,
-     `ResetPasswordView`, `StatsView`, les trois vues publiques, les six vues d'administration) : au moins un test de
-     montage avec le rendu nominal et le cas d'erreur.
+- [x] **Q-012 — les routes sans test.** Dix fichiers de cas tabulaires avec `runRouteCases`, un par domaine
+      (`review_type_`, `me_`, `friend_link_`, `article_`, `moderation_`, `comment_`, `proposal_`, `catalog_`,
+      `sharing_`, `account_routes_test.go`). Chaque succès vérifie ce que le handler passe au store (appelant, filtre,
+      pagination, statut d'un article selon le rôle) ; quand la réponse dépend du lecteur, un cas par lecteur affirme
+      ce qui est retiré, admin compris (nom d'un profil privé dans `/me/blocks`, auteur privé ou supprimé dans le fil
+      d'un article, `owner` dans `/me/loans`, jeton et propriétaire dans `/me/friend-links`). `untested_routes.txt`
+      est vide. G2 a trouvé un statut que la spec taisait : 400 sur `GET /collections` (`collection_type_id` qui
+      n'est pas un UUID), déclaré.
+- [x] **Tests d'intégration indépendants de leur ordre.** Huit tests échouaient une fois mélangés, et non quatre :
+      `TestExportCatalog_Seed`, `TestImportCatalog_Idempotent`, `…_RestoresEmptyDatabase`, `…_ValidationErrors`,
+      `TestCollectionType_AllowedItemTypes`, `TestListItems_Filters`, `TestStatsAndTags`, `TestLoans`. Tous comptaient
+      ce que contient le seed dans une base où les autres tests écrivent : types (`TestBlocks`, `TestFriends`…),
+      items, prêts en retard, et même des items devenus invalides après le changement de schéma de leur type (l'export
+      ne se réimportait plus). Plutôt que de faire nettoyer chaque test qui écrit, le seed est préparé une fois dans
+      une base modèle (`colec_test_seed`) ; la base partagée en est copiée (`CREATE DATABASE … TEMPLATE`), et chacun
+      des huit prend sa propre copie, `seededStore(t, "colec_test_…")`. `createDatabase` sert aussi à `freshStore` et
+      à l'import dans une base vide. `TestStatsAndTags` se resserre (8 items exactement, et non « au moins 8 ») ;
+      `TestCollectionType_AllowedItemTypes` n'a plus à défaire sa restriction ; `collectionFile` prend le store en
+      paramètre. Dix passes mélangées de suite, toutes vertes ; la CI ajoute `-shuffle=on` au job `go-integration`.
+- [x] **Q-005 — vues et composants.** 83 fichiers de test : les 19 vues de la liste, `ModerationView` étendu à tous ses
+      onglets (file, historique, articles à valider, journal ; 2 tests → 22, store `notifications` réel), les trois
+      dialogues de lot montés pour de vrai, les 16 composants qu'aucun test ne chargeait, et les composants à logique.
+      Seule frontière simulée, `@/api/client`, plus ce que jsdom n'a pas (presse-papiers, caméra, `indexedDB`,
+      `createImageBitmap`, Cytoscape). ECharts n'est remplacé que dans les deux pages publiques (2 s de chargement de
+      l'onglet Statistiques) ; aucun autre enfant n'est remplacé. Suite du front : 90 → 173 fichiers, 458 → 986 tests.
+  - **Tri de la décision 6**, proposé à l'ouverture du lot et validé le 2026-11-13. Sans fonctionnel : le composant
+    rend ses props (calculs d'affichage compris), relaie des clics, sans état propre, sans appel d'API, sans valeur
+    émise qu'il construit. Il est admis s'il est vraiment rendu par le test d'un parent, ce que la couverture vérifie.
+    24 proposés, **22 admis** : `PerspectiveToolbar` (9 % de ses lignes, jamais rendu) et `LoanFlag` (instancié, mais
+    aucun test ne lui passait un lot prêté) ont reçu leur test, comme `ItemCollectionsCard`, remplacé par un bouchon
+    dans le test d'`ItemDetailView`. `tests/untested.json` : 104 → 22 entrées, chacune « sans fonctionnel
+    (décision 6) : monté par X.test.ts ».
+  - **Données.** Schémas pris dans `tests/fixtures/seed-schemas.json`. La fixture n'a pas les types d'avis :
+    `ReviewTypesView` et `ReviewForm` recopient `ComicReview` et `TrackReview` des paquets, avec leur origine.
+- [x] **Store, au-delà du plan.** Dix requêtes n'avaient jamais tourné contre PostgreSQL (`SetPassword`,
+      `CreateCollectionType`, `DeleteCollectionType`, `GetLoan`, `UpdateProposal`, `BlockedBy`,
+      `DeleteRecommendation`, `UpdateRelation`, `ListReviewTypes`, `UpdateReviewType`). 26 tests d'intégration
+      dans cinq fichiers (`metatype_`, `catalog_`, `social_`, `collections_`, `edges_integration_test.go`) : cas
+      nominal et traduction des erreurs (introuvable, conflit, clé étrangère, contrainte), `fillModerationItem` pour
+      les quatre sortes de cible, chaque cas de `describeDBError` à l'import. Noms uniques dans la base partagée,
+      copie du seed pour ce qui compte toute la base ; cinq passes mélangées vertes.
+- [x] **Q-024 — la redirection se vérifie.** `redirectToLogin` passe par `navigation.toLogin` (`api/client.ts`) ; les
+      tests y posent un espion et affirment la redirection, ou son absence pour une lecture publique rejouée. Les
+      assertions d'avant (`window.location.href` inchangé) ne prouvaient rien : jsdom ne navigue jamais. Les quatre
+      lignes « navigation to another Document » disparaissent ; la sortie de `npm test` est propre.
+- [x] **Défauts trouvés par les nouveaux tests**, corrigés avec un test vu en échec :
+  - `ModerationView` : « Avis supprimé par son auteur » s'affichait sous un article signalé et sous un commentaire de
+    son fil. La chaîne devient article, sinon avis, sinon message ; G6 tenu (446 lignes, comme avant) ;
+  - `useTheme` lisait et écrivait `localStorage` sans garde (`useLang` en a une) : stockage refusé, l'import du
+    module levait et l'application ne démarrait pas ; quota dépassé, la bascule changeait le libellé sans poser
+    `html.dark`. `useTheme.test.ts` ;
+  - `GraphView` : la légende des types n'apparaissait qu'au rendu suivant, les couleurs étant attribuées dans un
+    objet non réactif pendant le dessin. `createTypeColors` reçoit l'objet réactif de la vue ;
+  - `RecommendDialog` : un annuaire indisponible une fois restait en cache vide, plus aucune suggestion de toute la
+    visite. Le test passait par fuite : la recherche différée d'`ElAutocomplete` (300 ms) d'un test précédent
+    survivait au démontage ; `afterEach` la laisse tomber ;
+  - `UpdateItem` (store) : des tags seuls sur un item inconnu butaient sur la clé étrangère de `item_tags`, et
+    `PUT /items/{id}` répondait 500 au lieu de 404. `TestItem_WriteEdges`.
+- [x] **Planchers.** Go : `handler` 75 → **82** (mesure 82,0 %), `store` 76 → **84** (84,2 %), ensemble 78 →
+      **84** (84,3 %) ; les trois cibles (80, 80, 82) sont dépassées. Front : ensemble 55 / 56 / 45 / 56 →
+      **82 / 79 / 72 / 83** (mesures 82,1 / 79,4 / 72,5 / 83,7 %), `src/lib` 85 / 82 / 87 / 86 → **90 / 85 / 92 / 92**
+      (90,9 / 85,9 / 92,2 / 92,8 %). Restent à 0 % : `App.vue`, `main.ts`, `pwa.ts`.
 
-  4. les 16 composants qu'aucun test ne charge, relevés par G5 au lot 0 (`InvitationsCard`, `AdminTypeList`,
-     `ExportButton`, `GraphNodeDialog`, `RelatedToTag`, `AppLayout`, `AppMoreSheet`, `AppSidebar`, `AppTopBar`,
-     `AppUserCard`, `PublicLayout`, `ThemeToggle`, `OfflineCover`, `OfflineCoversSettings`, `OfflineItemRow`,
-     `ReviewUserList`).
+Dépendance : `golang.org/x/crypto` 0.58.0 → 0.59.0 (GO-2026-5932, paru depuis le lot D ; le code ne l'atteignait pas).
 
-  `tests/untested.json` (108 entrées au lot 0) ne garde à la fin que des entrées justifiées une à une. Pour les 59
-  composants sans test propre mais réellement montés par le test d'un parent, décision 6 : **à l'ouverture du lot**,
-  les trier en deux listes soumises au mainteneur. Sans fonctionnel (présentation seule : `AppSpinner`, `PageHeader`,
-  `UserAvatar`…) : admis, l'entrée restant dans la liste avec la raison « sans fonctionnel, monté par le test de X ».
-  Avec de la logique (état, appel d'API, validation, événements émis) : un test propre.
-- [ ] **Q-024 — la redirection se vérifie.** `redirectToLogin` passe par une fonction de navigation remplaçable ; le
-      test affirme son appel ; la ligne « navigation to another Document » disparaît de `npm test`.
-- [ ] **Planchers.** `handler` 80 %, `store` 80 %, ensemble Go 82 % ; front 65 % de lignes, `lib` 90 %. Si une cible
-      n'est pas atteinte, le plancher prend la mesure obtenue et l'écart est noté ici.
+**À trancher** (trouvé par les tests, laissé tel quel) :
+
+- `DynamicForm` : un `ElInputNumber` ramène à sa borne, dès le montage, une valeur enregistrée hors bornes (un prix
+  négatif après un paquet qui resserre `minimum`) ; « Enregistrer » s'active sans saisie et 0 part à l'API sans
+  avertissement. Le corriger touche au comportement du formulaire (garder la valeur et la signaler invalide) ;
+- les libellés de confirmation et de succès de la modération parlent d'« avis » pour un commentaire ou un article
+  (`moderation.confirm.dismiss`, `confirm.restore`, `done.hide`, `done.restore`) ;
+- `PUT /me/password` répond 404 si la ligne du compte disparaît (chemin générique `handleStoreError`) ; la spec ne
+  le déclare pas, la suppression de compte n'existant pas ;
+- `BlockUser` vers un compte inconnu rend l'erreur brute de clé étrangère (le handler résout le compte avant :
+  sans effet aujourd'hui) ;
+- mineurs : `ProposalsView` lit le quota deux fois au chargement ; `MembersView` charge l'annuaire dès le montage,
+  onglet « Amis » compris ; `ImageLightbox` ne s'ouvre que sur un changement de `visible` (ses trois appelants le
+  montent fermé).
 
 ## Lot F — Généricité
 

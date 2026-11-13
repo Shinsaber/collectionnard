@@ -94,7 +94,7 @@
               }}</span>
             </div>
             <ReviewCard
-              v-if="q.review"
+              v-else-if="q.review"
               :review="q.review"
               :schema="q.review_type?.attributes_schema"
             >

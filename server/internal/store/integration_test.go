@@ -1,10 +1,13 @@
 //go:build integration
 
-// Integration tests against a real PostgreSQL. They create a throw-away
-// database (colec_test) next to the one given by DATABASE_URL, apply the
-// migrations and the seed, and drop it at the end.
+// Integration tests against a real PostgreSQL. They prepare a template
+// database (colec_test_seed: migrations and seed) next to the one given by
+// DATABASE_URL, copy it into the database the tests share (colec_test), and
+// drop both at the end. A test that counts what the seed holds takes a copy of
+// its own (seededStore): the tests that write in the shared database leave
+// types, items and loans behind, in an order -shuffle changes.
 //
-//	cd server && go test -tags integration ./internal/store/
+//	cd server && go test -tags integration -shuffle=on ./internal/store/
 package store_test
 
 import (
@@ -30,6 +33,7 @@ import (
 
 const (
 	testDBName    = "colec_test"
+	seedDBName    = "colec_test_seed"
 	migrationsDir = "../../../db/migrations"
 	seedFile      = "../../../db/seed.sql"
 )
@@ -71,24 +75,32 @@ func TestMain(m *testing.M) {
 	}
 	u.Path = "/" + testDBName
 	testURL := u.String()
+	u.Path = "/" + seedDBName
+	seedURL := u.String()
 
 	admin, err := pgx.Connect(ctx, base)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "connect (is PostgreSQL running? pg-start):", err)
 		os.Exit(1)
 	}
-	if _, err := admin.Exec(ctx, "DROP DATABASE IF EXISTS "+testDBName); err != nil {
-		fmt.Fprintln(os.Stderr, "drop:", err)
-		os.Exit(1)
+	for _, name := range []string{testDBName, seedDBName} {
+		if _, err := admin.Exec(ctx, "DROP DATABASE IF EXISTS "+name); err != nil {
+			fmt.Fprintln(os.Stderr, "drop:", err)
+			os.Exit(1)
+		}
 	}
-	if _, err := admin.Exec(ctx, "CREATE DATABASE "+testDBName); err != nil {
+	if _, err := admin.Exec(ctx, "CREATE DATABASE "+seedDBName); err != nil {
 		fmt.Fprintln(os.Stderr, "create:", err)
 		os.Exit(1)
 	}
 
 	code := func() int {
-		if err := dbmigrate.Migrate(ctx, testURL, migrationsDir); err != nil {
-			fmt.Fprintln(os.Stderr, "migrate:", err)
+		if err := prepareSeed(seedURL); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			return 1
+		}
+		if _, err := admin.Exec(ctx, "CREATE DATABASE "+testDBName+" TEMPLATE "+seedDBName); err != nil {
+			fmt.Fprintln(os.Stderr, "create:", err)
 			return 1
 		}
 		s, err = store.NewPgStore(ctx, testURL)
@@ -97,21 +109,73 @@ func TestMain(m *testing.M) {
 			return 1
 		}
 		defer s.Close()
-		// Types : paquets de domaine (P3-0) utilisés par seed.sql, puis les données de démonstration.
-		if _, err := s.InstallDomains(ctx, "collections", "tv"); err != nil {
-			fmt.Fprintln(os.Stderr, "domains:", err)
-			return 1
-		}
-		if err := dbmigrate.Seed(ctx, testURL, seedFile); err != nil {
-			fmt.Fprintln(os.Stderr, "seed:", err)
-			return 1
-		}
 		return m.Run()
 	}()
 
-	_, _ = admin.Exec(ctx, "DROP DATABASE IF EXISTS "+testDBName+" WITH (FORCE)")
+	for _, name := range []string{testDBName, seedDBName} {
+		_, _ = admin.Exec(ctx, "DROP DATABASE IF EXISTS "+name+" WITH (FORCE)")
+	}
 	_ = admin.Close(ctx)
 	os.Exit(code)
+}
+
+// prepareSeed fills the template database: migrations, the domain packages
+// seed.sql uses (P3-0), then the demonstration data. Its store is closed on
+// return: PostgreSQL copies a template only when nobody is connected to it.
+func prepareSeed(dbURL string) error {
+	if err := dbmigrate.Migrate(ctx, dbURL, migrationsDir); err != nil {
+		return fmt.Errorf("migrate: %w", err)
+	}
+	st, err := store.NewPgStore(ctx, dbURL)
+	if err != nil {
+		return fmt.Errorf("store: %w", err)
+	}
+	defer st.Close()
+	if _, err := st.InstallDomains(ctx, "collections", "tv"); err != nil {
+		return fmt.Errorf("domains: %w", err)
+	}
+	if err := dbmigrate.Seed(ctx, dbURL, seedFile); err != nil {
+		return fmt.Errorf("seed: %w", err)
+	}
+	return nil
+}
+
+// createDatabase creates the database name, empty or copied from template
+// when one is given, and drops it at the end of the test; it returns its URL.
+func createDatabase(t *testing.T, name, template string) string {
+	t.Helper()
+	admin, err := pgx.Connect(ctx, baseURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	create := "CREATE DATABASE " + name
+	if template != "" {
+		create += " TEMPLATE " + template
+	}
+	_, _ = admin.Exec(ctx, "DROP DATABASE IF EXISTS "+name)
+	if _, err := admin.Exec(ctx, create); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		_, _ = admin.Exec(ctx, "DROP DATABASE IF EXISTS "+name+" WITH (FORCE)")
+		_ = admin.Close(ctx)
+	})
+	u, _ := url.Parse(baseURL)
+	u.Path = "/" + name
+	return u.String()
+}
+
+// seededStore gives a test a copy of the seeded database of its own, for a
+// test that counts what the seed holds: whatever the other tests wrote in the
+// shared one, in whatever order they ran, it sees the seed alone.
+func seededStore(t *testing.T, name string) *store.PgStore {
+	t.Helper()
+	st, err := store.NewPgStore(ctx, createDatabase(t, name, seedDBName))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(st.Close)
+	return st
 }
 
 func TestPing(t *testing.T) {
@@ -208,9 +272,10 @@ func TestGraph_NotFound(t *testing.T) {
 // --- Items ---
 
 func TestListItems_Filters(t *testing.T) {
+	st := seededStore(t, "colec_test_list_items")
 	pg := model.Pagination{Page: 1, PerPage: 20}
 
-	byType, total, err := s.ListItems(ctx, pg, store.ItemFilters{ItemTypeID: &typeSerie})
+	byType, total, err := st.ListItems(ctx, pg, store.ItemFilters{ItemTypeID: &typeSerie})
 	if err != nil || total != 1 || len(byType) != 1 || byType[0].ID != itemSerie {
 		t.Fatalf("type filter: %d items, total %d, err %v", len(byType), total, err)
 	}
@@ -218,18 +283,18 @@ func TestListItems_Filters(t *testing.T) {
 		t.Error("item type must be embedded")
 	}
 
-	_, total, err = s.ListItems(ctx, pg, store.ItemFilters{Search: "breaking bad"})
+	_, total, err = st.ListItems(ctx, pg, store.ItemFilters{Search: "breaking bad"})
 	if err != nil || total != 2 { // the series and the DVD box set
 		t.Errorf("search: total %d, err %v", total, err)
 	}
 
 	// A search without any letter or digit carries no term: no filter.
-	_, total, err = s.ListItems(ctx, pg, store.ItemFilters{Search: "%"})
+	_, total, err = st.ListItems(ctx, pg, store.ItemFilters{Search: "%"})
 	if err != nil || total != 8 {
 		t.Errorf("search %%: total %d, err %v", total, err)
 	}
 
-	tagged, total, err := s.ListItems(ctx, pg, store.ItemFilters{Tag: "DRAMA"})
+	tagged, total, err := st.ListItems(ctx, pg, store.ItemFilters{Tag: "DRAMA"})
 	if err != nil || total != 1 || tagged[0].ID != itemSerie {
 		t.Errorf("tag filter (case-insensitive): total %d, err %v", total, err)
 	}
@@ -237,7 +302,7 @@ func TestListItems_Filters(t *testing.T) {
 		t.Errorf("tags must be loaded, got %v", tagged[0].Tags)
 	}
 
-	page, total, err := s.ListItems(ctx, model.Pagination{Page: 1, PerPage: 3}, store.ItemFilters{Sort: "-created_at"})
+	page, total, err := st.ListItems(ctx, model.Pagination{Page: 1, PerPage: 3}, store.ItemFilters{Sort: "-created_at"})
 	if err != nil || total != 8 || len(page) != 3 {
 		t.Errorf("pagination: %d items, total %d, err %v", len(page), total, err)
 	}
@@ -600,15 +665,16 @@ func TestItemTypes_DisplayOrder(t *testing.T) {
 // --- Stats & tags ---
 
 func TestStatsAndTags(t *testing.T) {
-	st, err := s.GetStats(ctx)
-	if err != nil || st.TotalItems < 8 || st.TotalCollections != 2 {
-		t.Errorf("stats: %+v, err %v", st, err)
+	st := seededStore(t, "colec_test_stats")
+	stats, err := st.GetStats(ctx)
+	if err != nil || stats.TotalItems != 8 || stats.TotalCollections != 2 {
+		t.Errorf("stats: %+v, err %v", stats, err)
 	}
-	tags, err := s.ListTags(ctx, "dr")
+	tags, err := st.ListTags(ctx, "dr")
 	if err != nil || len(tags) != 1 || tags[0].Name != "drama" {
 		t.Errorf("tags prefix search: %v, err %v", tags, err)
 	}
-	tags, err = s.ListTags(ctx, "%")
+	tags, err = st.ListTags(ctx, "%")
 	if err != nil || len(tags) != 0 {
 		t.Errorf("tag wildcard must be literal: %v, err %v", tags, err)
 	}
@@ -1570,7 +1636,7 @@ func TestCollectionSettings(t *testing.T) {
 	}
 
 	// Import: the accepted types and the default sort follow, unknown types are ignored.
-	file := collectionFile(t, col.ID)
+	file := collectionFile(t, s, col.ID)
 	file.Collection.ID = uuid.New()
 	file.Collection.Name = "Épisodes importés"
 	file.Collection.ItemTypeIDs = []uuid.UUID{typeEpisode, uuid.New()}
@@ -1726,90 +1792,89 @@ func TestFriendLinks(t *testing.T) {
 }
 
 func TestLoans(t *testing.T) {
+	st := seededStore(t, "colec_test_loans") // OverdueLoans lists the overdue loans of every collection
 	five := 5
-	lot, err := s.AddCollectionItem(ctx, colMesDVDs, model.CollectionItemAdd{ItemID: itemDVD,
+	lot, err := st.AddCollectionItem(ctx, colMesDVDs, model.CollectionItemAdd{ItemID: itemDVD,
 		Attributes: json.RawMessage(`{"condition":"good"}`), Quantity: &five})
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer func() { _ = s.RemoveCollectionItem(ctx, colMesDVDs, lot.ID) }()
-	b, _ := s.CreateUser(ctx, "loan_b", "loan_b@example.org", "x", model.RoleUser)
+	b, _ := st.CreateUser(ctx, "loan_b", "loan_b@example.org", "x", model.RoleUser)
 	pg := model.Pagination{Page: 1, PerPage: 20}
 
 	due := "2000-01-02"
-	toB, err := s.CreateLoan(ctx, lot.ID, model.LoanInput{Quantity: 2, BorrowerID: &b.ID, BorrowerName: "B",
+	toB, err := st.CreateLoan(ctx, lot.ID, model.LoanInput{Quantity: 2, BorrowerID: &b.ID, BorrowerName: "B",
 		LentAt: "2000-01-01", DueAt: &due})
 	if err != nil || toB.Borrower == nil || toB.Borrower.Username != "loan_b" || !toB.Overdue || toB.Item.ID != itemDVD ||
 		toB.OwnerID != shinsaberUser || toB.CollectionID != colMesDVDs {
 		t.Fatalf("prêt à b : %+v %v", toB, err)
 	}
-	odile, err := s.CreateLoan(ctx, lot.ID, model.LoanInput{Quantity: 3, BorrowerName: "Odile"})
+	odile, err := st.CreateLoan(ctx, lot.ID, model.LoanInput{Quantity: 3, BorrowerName: "Odile"})
 	if err != nil || odile.Borrower != nil || odile.LentAt == "" || odile.Overdue {
 		t.Fatalf("prêt à un nom : %+v %v", odile, err)
 	}
-	if _, err := s.CreateLoan(ctx, lot.ID, model.LoanInput{Quantity: 1, BorrowerName: "de trop"}); !errors.Is(err, store.ErrInvalidQuantity) {
+	if _, err := st.CreateLoan(ctx, lot.ID, model.LoanInput{Quantity: 1, BorrowerName: "de trop"}); !errors.Is(err, store.ErrInvalidQuantity) {
 		t.Errorf("plus d'exemplaire libre : %v", err)
 	}
 	// Le lot garde ses exemplaires prêtés.
 	two := 2
-	if _, err := s.UpdateCollectionItem(ctx, colMesDVDs, lot.ID, model.CollectionItemUpdate{Attributes: lot.Attributes, Quantity: &two}); !errors.Is(err, store.ErrInvalidQuantity) {
+	if _, err := st.UpdateCollectionItem(ctx, colMesDVDs, lot.ID, model.CollectionItemUpdate{Attributes: lot.Attributes, Quantity: &two}); !errors.Is(err, store.ErrInvalidQuantity) {
 		t.Errorf("quantité sous les prêts : %v", err)
 	}
-	if _, err := s.SplitCollectionLot(ctx, colMesDVDs, lot.ID, 1, nil); !errors.Is(err, store.ErrInvalidQuantity) {
+	if _, err := st.SplitCollectionLot(ctx, colMesDVDs, lot.ID, 1, nil); !errors.Is(err, store.ErrInvalidQuantity) {
 		t.Errorf("scission sous les prêts : %v", err)
 	}
-	if active, _ := s.ActiveLoans(ctx, []uuid.UUID{lot.ID}); len(active[lot.ID]) != 2 {
+	if active, _ := st.ActiveLoans(ctx, []uuid.UUID{lot.ID}); len(active[lot.ID]) != 2 {
 		t.Errorf("prêts en cours : %+v", active)
 	}
-	if over, _ := s.OverdueLoans(ctx, 100); len(over) != 1 || over[0].ID != toB.ID {
+	if over, _ := st.OverdueLoans(ctx, 100); len(over) != 1 || over[0].ID != toB.ID {
 		t.Errorf("en retard : %+v", over)
 	}
-	if err := s.MarkLoansReminded(ctx, []uuid.UUID{toB.ID}); err != nil {
+	if err := st.MarkLoansReminded(ctx, []uuid.UUID{toB.ID}); err != nil {
 		t.Fatal(err)
 	}
-	if over, _ := s.OverdueLoans(ctx, 100); len(over) != 0 {
+	if over, _ := st.OverdueLoans(ctx, 100); len(over) != 0 {
 		t.Errorf("rappelé une fois : %+v", over)
 	}
 	// Nouvelle échéance : nouveau rappel possible.
 	due2 := "2000-02-01"
-	if _, err := s.UpdateLoan(ctx, toB.ID, model.LoanInput{Quantity: 2, LentAt: "2000-01-01", DueAt: &due2}); err != nil {
+	if _, err := st.UpdateLoan(ctx, toB.ID, model.LoanInput{Quantity: 2, LentAt: "2000-01-01", DueAt: &due2}); err != nil {
 		t.Fatal(err)
 	}
-	if over, _ := s.OverdueLoans(ctx, 100); len(over) != 1 {
+	if over, _ := st.OverdueLoans(ctx, 100); len(over) != 1 {
 		t.Errorf("nouvelle échéance, nouveau rappel : %+v", over)
 	}
 	// Rendu : il libère ses exemplaires et passe à l'historique.
 	ret := "2000-03-01"
-	back, err := s.UpdateLoan(ctx, odile.ID, model.LoanInput{Quantity: 3, LentAt: odile.LentAt, ReturnedAt: &ret})
+	back, err := st.UpdateLoan(ctx, odile.ID, model.LoanInput{Quantity: 3, LentAt: odile.LentAt, ReturnedAt: &ret})
 	if err == nil {
 		t.Errorf("rendu avant d'être prêté accepté : %+v", back)
 	}
 	ret = odile.LentAt
-	if back, err = s.UpdateLoan(ctx, odile.ID, model.LoanInput{Quantity: 3, LentAt: odile.LentAt, ReturnedAt: &ret}); err != nil || back.ReturnedAt == nil {
+	if back, err = st.UpdateLoan(ctx, odile.ID, model.LoanInput{Quantity: 3, LentAt: odile.LentAt, ReturnedAt: &ret}); err != nil || back.ReturnedAt == nil {
 		t.Fatalf("rendu : %+v %v", back, err)
 	}
-	if _, err := s.CreateLoan(ctx, lot.ID, model.LoanInput{Quantity: 3, BorrowerName: "Paul"}); err != nil {
+	if _, err := st.CreateLoan(ctx, lot.ID, model.LoanInput{Quantity: 3, BorrowerName: "Paul"}); err != nil {
 		t.Errorf("exemplaires libérés : %v", err)
 	}
-	if list, _, _ := s.ListLotLoans(ctx, lot.ID, model.Pagination{Page: 1, PerPage: 20}); len(list) != 3 || list[2].ID != odile.ID {
+	if list, _, _ := st.ListLotLoans(ctx, lot.ID, model.Pagination{Page: 1, PerPage: 20}); len(list) != 3 || list[2].ID != odile.ID {
 		t.Errorf("en cours d'abord, puis l'historique : %+v", list)
 	}
-	if list, total, _ := s.ListLoans(ctx, shinsaberUser, "returned", pg); total != 1 || list[0].ID != odile.ID {
+	if list, total, _ := st.ListLoans(ctx, shinsaberUser, "returned", pg); total != 1 || list[0].ID != odile.ID {
 		t.Errorf("mes prêts rendus : %d", total)
 	}
-	if list, total, _ := s.ListBorrowings(ctx, b.ID, "active", pg); total != 1 || list[0].Owner.Username != "shinsaber" {
+	if list, total, _ := st.ListBorrowings(ctx, b.ID, "active", pg); total != 1 || list[0].Owner.Username != "shinsaber" {
 		t.Errorf("emprunts de b : %+v", list)
 	}
 	// Une fusion emporte les prêts du lot fusionné.
-	other, _ := s.AddCollectionItem(ctx, colMesDVDs, model.CollectionItemAdd{ItemID: itemDVD, Attributes: json.RawMessage(`{"condition":"poor"}`)})
-	if _, err := s.MergeCollectionLots(ctx, colMesDVDs, lot.ID, other.ID, nil); err != nil {
+	other, _ := st.AddCollectionItem(ctx, colMesDVDs, model.CollectionItemAdd{ItemID: itemDVD, Attributes: json.RawMessage(`{"condition":"poor"}`)})
+	if _, err := st.MergeCollectionLots(ctx, colMesDVDs, lot.ID, other.ID, nil); err != nil {
 		t.Fatal(err)
 	}
-	defer func() { _ = s.RemoveCollectionItem(ctx, colMesDVDs, other.ID) }()
-	if list, _, _ := s.ListLotLoans(ctx, other.ID, model.Pagination{Page: 1, PerPage: 20}); len(list) != 3 {
+	if list, _, _ := st.ListLotLoans(ctx, other.ID, model.Pagination{Page: 1, PerPage: 20}); len(list) != 3 {
 		t.Errorf("prêts suivis : %d", len(list))
 	}
-	if err := s.DeleteLoan(ctx, odile.ID); err != nil {
+	if err := st.DeleteLoan(ctx, odile.ID); err != nil {
 		t.Errorf("suppression : %v", err)
 	}
 }

@@ -49,7 +49,7 @@ func counts(rep *model.ImportReport, entity string) model.ImportCounts {
 }
 
 func TestExportCatalog_Seed(t *testing.T) {
-	cat := exportNow(t, s)
+	cat := exportNow(t, seededStore(t, "colec_test_export"))
 	if cat.Format != model.CatalogFormat || len(cat.ItemTypes) != 8 || len(cat.RelationTypes) != 7 || // tv + video + people
 		len(cat.CollectionTypes) != 3 || len(cat.Items) != 8 || len(cat.Relations) != 10 {
 		t.Fatalf("unexpected sizes: %d types, %d relation types, %d collection types, %d items, %d relations",
@@ -73,8 +73,9 @@ func TestExportCatalog_Seed(t *testing.T) {
 
 // Re-importing an export changes nothing and reports every entity unchanged.
 func TestImportCatalog_Idempotent(t *testing.T) {
-	before := exportNow(t, s)
-	rep, err := s.ImportCatalog(ctx, before, false)
+	st := seededStore(t, "colec_test_reimport")
+	before := exportNow(t, st)
+	rep, err := st.ImportCatalog(ctx, before, false)
 	if err != nil || len(rep.Errors) != 0 || !rep.Applied {
 		t.Fatalf("import: %v %+v", err, rep)
 	}
@@ -86,36 +87,15 @@ func TestImportCatalog_Idempotent(t *testing.T) {
 	if counts(rep, model.EntityItems).Unchanged != 8 {
 		t.Errorf("items: %+v", counts(rep, model.EntityItems))
 	}
-	if !reflect.DeepEqual(normalise(t, before), normalise(t, exportNow(t, s))) {
+	if !reflect.DeepEqual(normalise(t, before), normalise(t, exportNow(t, st))) {
 		t.Error("export after re-import differs")
 	}
 }
 
 // Lot 12 acceptance: export, empty database, import reproduces the catalogue.
 func TestImportCatalog_RestoresEmptyDatabase(t *testing.T) {
-	source := exportNow(t, s)
-
-	const dbName = "colec_test_import"
-	admin, err := pgx.Connect(ctx, baseURL)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer admin.Close(ctx)
-	_, _ = admin.Exec(ctx, "DROP DATABASE IF EXISTS "+dbName)
-	if _, err := admin.Exec(ctx, "CREATE DATABASE "+dbName); err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _, _ = admin.Exec(ctx, "DROP DATABASE IF EXISTS "+dbName+" WITH (FORCE)") }()
-	u, _ := url.Parse(baseURL)
-	u.Path = "/" + dbName
-	if err := dbmigrate.Migrate(ctx, u.String(), migrationsDir); err != nil {
-		t.Fatal(err)
-	}
-	empty, err := store.NewPgStore(ctx, u.String())
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer empty.Close()
+	source := exportNow(t, seededStore(t, "colec_test_export"))
+	empty := freshStore(t, "colec_test_import")
 
 	rep, err := empty.ImportCatalog(ctx, source, true)
 	if err != nil || len(rep.Errors) != 0 || rep.Applied || counts(rep, model.EntityItems).Created != 8 {
@@ -143,7 +123,8 @@ func TestImportCatalog_RestoresEmptyDatabase(t *testing.T) {
 
 // Any invalid entity rejects the whole file, with one error per entity.
 func TestImportCatalog_ValidationErrors(t *testing.T) {
-	cat := exportNow(t, s)
+	st := seededStore(t, "colec_test_import_errors")
+	cat := exportNow(t, st)
 	newItem := uuid.New()
 	cat.Items = append(cat.Items,
 		// valid new item: must not be written since the file has errors
@@ -162,7 +143,7 @@ func TestImportCatalog_ValidationErrors(t *testing.T) {
 	// tags changed on an existing item
 	cat.Items[0].Tags = []string{"drama"}
 
-	rep, err := s.ImportCatalog(ctx, cat, false)
+	rep, err := st.ImportCatalog(ctx, cat, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -192,15 +173,15 @@ func TestImportCatalog_ValidationErrors(t *testing.T) {
 		t.Errorf("items: %+v (1 created, the series' tags updated)", c)
 	}
 	// Nothing was written.
-	if _, err := s.GetItem(ctx, newItem); err == nil {
+	if _, err := st.GetItem(ctx, newItem); err == nil {
 		t.Error("a rejected import must not create items")
 	}
-	if it, err := s.GetItem(ctx, itemSerie); err != nil || len(it.Tags) != 3 {
+	if it, err := st.GetItem(ctx, itemSerie); err != nil || len(it.Tags) != 3 {
 		t.Errorf("a rejected import must not touch tags: %v", err)
 	}
 
 	cat.Format = "something"
-	if rep, err := s.ImportCatalog(ctx, cat, true); err != nil || len(rep.Errors) != 1 || rep.Errors[0].Entity != model.EntityFile {
+	if rep, err := st.ImportCatalog(ctx, cat, true); err != nil || len(rep.Errors) != 1 || rep.Errors[0].Entity != model.EntityFile {
 		t.Errorf("bad format: %v %+v", err, rep)
 	}
 }
@@ -208,13 +189,13 @@ func TestImportCatalog_ValidationErrors(t *testing.T) {
 // --- Collection import ---
 
 // collectionFile builds the export of a collection as GET /collections/{id}/export does.
-func collectionFile(t *testing.T, id uuid.UUID) *model.CollectionExport {
+func collectionFile(t *testing.T, st *store.PgStore, id uuid.UUID) *model.CollectionExport {
 	t.Helper()
-	col, err := s.GetCollection(ctx, id)
+	col, err := st.GetCollection(ctx, id)
 	if err != nil {
 		t.Fatal(err)
 	}
-	entries, _, err := s.ListCollectionItems(ctx, id, model.Pagination{Page: 1, PerPage: 100},
+	entries, _, err := st.ListCollectionItems(ctx, id, model.Pagination{Page: 1, PerPage: 100},
 		store.CollectionItemFilters{ItemFilters: store.ItemFilters{Sort: "created_at"}})
 	if err != nil {
 		t.Fatal(err)
@@ -231,7 +212,7 @@ func collectionFile(t *testing.T, id uuid.UUID) *model.CollectionExport {
 }
 
 func TestImportCollection_RestoreOwnCollection(t *testing.T) {
-	file := collectionFile(t, colMesDVDs)
+	file := collectionFile(t, s, colMesDVDs)
 
 	rep, err := s.ImportCollection(ctx, shinsaberUser, file, false)
 	if err != nil || !rep.Applied || len(rep.Errors) != 0 || *rep.CollectionID != colMesDVDs {
@@ -246,7 +227,7 @@ func TestImportCollection_RestoreOwnCollection(t *testing.T) {
 
 	// The collection becomes exactly the file: new item added, the DVD's attributes
 	// changed, and (dry run) a file without the DVD removes it.
-	changed := collectionFile(t, colMesDVDs)
+	changed := collectionFile(t, s, colMesDVDs)
 	changed.Items[0].Attributes = json.RawMessage(`{"condition": "good"}`)
 	changed.Items = append(changed.Items, model.CollectionExportItem{ItemID: itemSerie, Attributes: json.RawMessage(`{}`)})
 	rep, err = s.ImportCollection(ctx, shinsaberUser, changed, true)
@@ -269,7 +250,7 @@ func TestImportCollection_RestoreOwnCollection(t *testing.T) {
 // P7-1: a file older than the lots (no lot id) matches the lots by item; an
 // item listed twice forms two lots, and the quantity round-trips.
 func TestImportCollection_Lots(t *testing.T) {
-	legacy := collectionFile(t, colMesDVDs)
+	legacy := collectionFile(t, s, colMesDVDs)
 	legacy.Items[0].ID, legacy.Items[0].Quantity = uuid.Nil, 0
 	rep, err := s.ImportCollection(ctx, shinsaberUser, legacy, true)
 	if c := counts(rep, model.EntityItems); err != nil || len(rep.Errors) != 0 || c.Unchanged != 1 || c.Created+c.Removed != 0 {
@@ -281,7 +262,7 @@ func TestImportCollection_Lots(t *testing.T) {
 		t.Errorf("same item twice: %+v", rep)
 	}
 
-	file := collectionFile(t, colMesDVDs)
+	file := collectionFile(t, s, colMesDVDs)
 	file.Items[0].Quantity = 2
 	rep, _ = s.ImportCollection(ctx, shinsaberUser, file, true)
 	if c := counts(rep, model.EntityItems); len(rep.Errors) != 0 || c.Updated != 1 {
@@ -294,7 +275,7 @@ func TestImportCollection_Lots(t *testing.T) {
 }
 
 func TestImportCollection_CopyForAnotherUser(t *testing.T) {
-	file := collectionFile(t, colMesDVDs)
+	file := collectionFile(t, s, colMesDVDs)
 	// Another user: never writes into shinsaber's collection, creates its own.
 	rep, err := s.ImportCollection(ctx, adminUser, file, false)
 	if err != nil || !rep.Applied || *rep.CollectionID == colMesDVDs {
@@ -319,7 +300,7 @@ func TestImportCollection_CopyForAnotherUser(t *testing.T) {
 }
 
 func TestImportCollection_Errors(t *testing.T) {
-	file := collectionFile(t, colMesDVDs)
+	file := collectionFile(t, s, colMesDVDs)
 	file.Items = append(file.Items,
 		model.CollectionExportItem{ItemID: uuid.New()},                                                 // not in the catalogue
 		model.CollectionExportItem{ID: file.Items[0].ID, ItemID: itemDVD},                              // lot listed twice
@@ -330,7 +311,7 @@ func TestImportCollection_Errors(t *testing.T) {
 		t.Fatalf("expected 3 errors: %v %+v", err, rep)
 	}
 
-	file = collectionFile(t, colMesDVDs)
+	file = collectionFile(t, s, colMesDVDs)
 	file.Collection.CollectionType = model.ExportMetaType{ID: uuid.New(), Name: "Nope"}
 	rep, _ = s.ImportCollection(ctx, shinsaberUser, file, false)
 	if len(rep.Errors) != 1 || rep.Errors[0].Entity != model.EntityCollection {
@@ -346,43 +327,40 @@ func TestImportCollection_Errors(t *testing.T) {
 // Migration 006: a collection type limited to some item types refuses new items
 // of other types, keeps those already in the collection, and round-trips its list.
 func TestCollectionType_AllowedItemTypes(t *testing.T) {
-	col, err := s.GetCollection(ctx, colMesDVDs) // Ownership, holds the DVD only
+	// A database of its own: the restriction stays out of the other tests, and
+	// the round trip sees the seed's catalogue alone.
+	st := seededStore(t, "colec_test_allowed_types")
+	col, err := st.GetCollection(ctx, colMesDVDs) // Ownership, holds the DVD only
 	if err != nil {
 		t.Fatal(err)
 	}
 	ctID := col.CollectionTypeID
 	only := []uuid.UUID{typeSerie}
-	ct, err := s.UpdateCollectionType(ctx, ctID, model.CollectionTypeUpdate{ItemTypeIDs: &only})
+	ct, err := st.UpdateCollectionType(ctx, ctID, model.CollectionTypeUpdate{ItemTypeIDs: &only})
 	if err != nil || !slices.Equal(ct.ItemTypeIDs, only) {
 		t.Fatalf("update: %+v, %v", ct, err)
 	}
-	defer func() {
-		none := []uuid.UUID{}
-		if ct, err := s.UpdateCollectionType(ctx, ctID, model.CollectionTypeUpdate{ItemTypeIDs: &none}); err != nil || len(ct.ItemTypeIDs) != 0 {
-			t.Errorf("reset: %+v, %v", ct, err)
-		}
-	}()
-	if got, _ := s.GetCollection(ctx, colMesDVDs); !slices.Equal(got.CollectionType.ItemTypeIDs, only) {
+	if got, _ := st.GetCollection(ctx, colMesDVDs); !slices.Equal(got.CollectionType.ItemTypeIDs, only) {
 		t.Errorf("embedded collection type: %+v", got.CollectionType)
 	}
 	unknown := []uuid.UUID{uuid.New()}
-	if _, err := s.UpdateCollectionType(ctx, ctID, model.CollectionTypeUpdate{ItemTypeIDs: &unknown}); !errors.Is(err, store.ErrNotFound) {
+	if _, err := st.UpdateCollectionType(ctx, ctID, model.CollectionTypeUpdate{ItemTypeIDs: &unknown}); !errors.Is(err, store.ErrNotFound) {
 		t.Errorf("unknown item type: %v", err)
 	}
 
 	// The DVD already there is kept; the episode is a new entry of a disallowed type.
-	file := collectionFile(t, colMesDVDs)
-	if rep, _ := s.ImportCollection(ctx, shinsaberUser, file, true); len(rep.Errors) != 0 {
+	file := collectionFile(t, st, colMesDVDs)
+	if rep, _ := st.ImportCollection(ctx, shinsaberUser, file, true); len(rep.Errors) != 0 {
 		t.Errorf("existing DVD must be kept: %+v", rep.Errors)
 	}
 	file.Items = append(file.Items, model.CollectionExportItem{ItemID: itemPilot})
-	rep, _ := s.ImportCollection(ctx, shinsaberUser, file, true)
+	rep, _ := st.ImportCollection(ctx, shinsaberUser, file, true)
 	if len(rep.Errors) != 1 || !strings.Contains(rep.Errors[0].Message, "not allowed") {
 		t.Errorf("episode must be refused: %+v", rep.Errors)
 	}
 
 	// Catalogue export → import: the list round-trips unchanged.
-	cat, err := s.ExportCatalog(ctx)
+	cat, err := st.ExportCatalog(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -391,7 +369,7 @@ func TestCollectionType_AllowedItemTypes(t *testing.T) {
 			t.Errorf("export: %+v", c)
 		}
 	}
-	rep, err = s.ImportCatalog(ctx, cat, true)
+	rep, err = st.ImportCatalog(ctx, cat, true)
 	if err != nil || len(rep.Errors) != 0 || rep.Counts[model.EntityCollectionTypes].Updated != 0 {
 		t.Errorf("re-import: %v %+v", err, rep)
 	}

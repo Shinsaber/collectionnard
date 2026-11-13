@@ -91,17 +91,18 @@ export default defineConfig({
       reporter: ["text-summary", "json-summary", "html"],
       // Relevés quand la mesure dépasse un seuil de 2 points (correctifs de l'audit du 2026-11-11) :
       // lot B, instructions 53 → 55, lignes 54 → 56, fonctions de src/lib 85 → 87 ;
-      // lot C, branches 54 → 56, fonctions 43 → 45.
+      // lot C, branches 54 → 56, fonctions 43 → 45 ; lot E (tests de 83 vues et composants), cibles
+      // dépassées : ensemble 82 / 79 / 72 / 83, src/lib 90 / 85 / 92 / 92.
       thresholds: {
-        statements: 55,
-        branches: 56,
-        functions: 45,
-        lines: 56,
+        statements: 82,
+        branches: 79,
+        functions: 72,
+        lines: 83,
         "src/lib/**": {
-          statements: 85,
-          branches: 82,
-          functions: 87,
-          lines: 86,
+          statements: 90,
+          branches: 85,
+          functions: 92,
+          lines: 92,
         },
       },
     },

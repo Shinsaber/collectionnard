@@ -83,15 +83,20 @@ Pinia · Vue Router (lazy imports) · alias `@` → `src/`.
 - Tests (politique commune : `docs/tests.md`, règle 8 du `CLAUDE.md` racine) : toute nouvelle vue et tout nouveau
   composant arrive avec un test de montage (rendu nominal, une interaction, un cas d'erreur), toute fonction de `lib/`
   avec ses cas. Un composant remplacé par un bouchon dans le test de son parent n'est pas testé : il lui faut le sien.
-  Seule frontière simulée : `api/client.ts`. Un bug corrigé a son test de non-régression, écrit avant le correctif et vu
-  en échec. Planchers de couverture (fournisseur **istanbul**, le v8 compte pour zéro les fichiers qu'aucun test ne
-  charge) : ensemble 55 / 56 / 45 / 56 % (instructions / branches / fonctions / lignes), `src/lib/**` 85 / 82 / 87 / 86 % (relevés aux lots B et C) ;
-  jamais baissés sans décision du mainteneur, cible de la branche `correctifs-audit-2026-11` : 65 % de lignes. Les
+  Seule frontière simulée : `api/client.ts` (plus ce que jsdom n'a pas : presse-papiers, caméra, `indexedDB`, canvas) ;
+  la sortie vers `/login` passe par `navigation.toLogin`, à espionner (jsdom ne navigue pas). Un bug corrigé a son test
+  de non-régression, écrit avant le correctif et vu en échec. Pièges vus au lot E : `Array.prototype.at` n'est pas dans
+  la cible TS (`.slice(-1)[0]`) ; `beforeEach(() => mock.mockReset())` sans accolades renvoie le mock, que vitest
+  appelle comme nettoyage ; la recherche différée d'`ElAutocomplete` (300 ms) survit au démontage et atteint le test
+  suivant ; `setValue` déclenche aussi `change`. Planchers de couverture (fournisseur **istanbul**, le v8 compte pour
+  zéro les fichiers qu'aucun test ne charge) : ensemble 82 / 79 / 72 / 83 % (instructions / branches / fonctions /
+  lignes), `src/lib/**` 90 / 85 / 92 / 92 % (relevés au lot E) ; jamais baissés sans décision du mainteneur. Les
   seuils sont dans `test.coverage.thresholds` de `vite.config.ts` ; `npm run test:coverage` les vérifie (la CI le lance
   à la place de `npm test`, rapport détaillé dans `coverage/index.html`).
 - Tests de garde (`src/conventions.test.ts`, aides dans `tests/conventions.ts`, `docs/tests.md` § 4), lancés avec les
   autres tests : **G5** tout `.vue` de `views/` et `components/` est importé directement par un `*.test.ts`
-  (`tests/untested.json`) ; **G6** aucun `.vue` au-dessus de 400 lignes, et un fichier en exception ne grandit pas
+  (`tests/untested.json` : seuls 22 composants sans fonctionnel, rendus par le test d'un parent qu'ils nomment,
+  décision 6) ; **G6** aucun `.vue` au-dessus de 400 lignes, et un fichier en exception ne grandit pas
   (`tests/oversized.json`) ; **G7** `v-html` (dans `review/MarkdownBody.vue` seulement), `axios` hors `isAxiosError`, lecture d'une clé `x-*` et noms ou UUID des
   types des paquets seulement aux endroits prévus (`tests/single-points.json`) ; **G8** la fixture des schémas
   correspond aux paquets (`tests/fixtures-missing.json`) ; **version de Node** : l'image de build (`Dockerfile`),

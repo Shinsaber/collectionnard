@@ -66,7 +66,8 @@ interpréter leurs sorties, chercher ce qu'ils ne voient pas.
 - Connecteurs : `connectorstest` avec réponses enregistrées ; chaque connecteur a un test d'aperçu et d'import ; réponses
   enregistrées datées (fraîcheur ?).
 - Tests fragiles : dépendants de l'heure, de l'ordre des maps, du réseau, ou de l'ordre des tests (la CI lance les
-  tests unitaires avec `-shuffle=on` ; l'intégration du store ne l'est pas tant que ses tests partagent une base).
+  tests Go avec `-shuffle=on`, intégration comprise ; un test d'intégration qui compte ce que contient le seed doit
+  prendre sa propre copie de la base, `seededStore`, et non la base partagée).
 
 ## Frontend (`web/src`)
 

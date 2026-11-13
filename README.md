@@ -143,7 +143,7 @@ nix develop -c go vet ./...
 nix develop -c golangci-lint run ./...
 nix develop -c go test -race -shuffle=on ./...                # tests unitaires et tests de garde
 # SQL réel et couverture face aux planchers (coverage-floors.txt) : PostgreSQL requis (pg-start)
-nix develop -c go test -tags integration -coverpkg=./... -coverprofile=cover.out ./...
+nix develop -c go test -tags integration -shuffle=on -coverpkg=./... -coverprofile=cover.out ./...
 nix develop -c go run ./internal/tools/covercheck cover.out
 nix develop -c govulncheck ./...
 
@@ -257,7 +257,7 @@ emplacement).
 | [docs/phases/mobile.md](docs/phases/mobile.md)                                               | Phase 5 : photo de couverture, redressement et recadrage, scanner de codes-barres, page « Scanner », retours v0.4.0     |
 | [docs/phases/interactions.md](docs/phases/interactions.md)                                   | Phase 6 (livrée en test) : avis à critères, modération et réactions, commentaires, articles, recommandations et blocage |
 | [docs/phases/exemplaires.md](docs/phases/exemplaires.md)                                     | Phase 7 (en cours, P7-1 livré) : exemplaires multiples (lots avec quantité), amis, prêts, cadeaux réservés              |
-| [docs/phases/correctifs-audit-2026-11.md](docs/phases/correctifs-audit-2026-11.md)           | Correctifs de l'audit du 2026-11-11 (lots 0 et A à D livrés) : décisions prises, lots 0 et A à G, test de chaque constat |
+| [docs/phases/correctifs-audit-2026-11.md](docs/phases/correctifs-audit-2026-11.md)           | Correctifs de l'audit du 2026-11-11 (lots 0 et A à E livrés) : décisions prises, lots 0 et A à G, test de chaque constat |
 | [docs/tests.md](docs/tests.md)                                                               | Politique de tests : niveaux, planchers de couverture, tests de non-régression, tests de garde                          |
 | [docs/idées.md](docs/idées.md)                                                               | Pistes notées mais non retenues : prêts, cadeaux, comparaison de collections, suivi, suppression du compte…             |
 | [docs/audits/suivi.md](docs/audits/suivi.md)                                                 | Audits récurrents (`/audit`, lecture seule) : suivi des constats à identifiant stable et rapports datés `AAAA-MM-DD.md` |

@@ -6,7 +6,7 @@ import axios, {
 } from "axios";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { COVERS_CACHE } from "@/lib/offlineDb";
-import { collectionApi, httpForTests, publicApi } from "./client";
+import { collectionApi, httpForTests, navigation, publicApi } from "./client";
 import { getAccessToken, setTokens } from "./tokens";
 
 // Audit S-012 : la copie hors ligne suit la session. Une session fermée par le serveur (expirée, révoquée,
@@ -58,6 +58,8 @@ describe("session fermée par le serveur", () => {
     vi.stubGlobal("indexedDB", fakeIndexedDB(stored));
     vi.stubGlobal("caches", { delete: deleteCache });
     httpForTests.defaults.adapter = adapter;
+    // Audit Q-024 : jsdom ne navigue pas, l'espion dit si la page serait quittée.
+    vi.spyOn(navigation, "toLogin").mockImplementation(() => {});
     setTokens("vieux-jeton", "vieux-refresh");
   });
 
@@ -76,6 +78,8 @@ describe("session fermée par le serveur", () => {
     await vi.waitFor(() => expect(stored.size).toBe(0));
     expect(deleteCache).toHaveBeenCalledWith(COVERS_CACHE);
     expect(getAccessToken()).toBeNull();
+    // La page n'est quittée qu'une fois la copie effacée.
+    await vi.waitFor(() => expect(navigation.toLogin).toHaveBeenCalledOnce());
   });
 
   it("une session révoquée après un renouvellement réussi la vide aussi", async () => {
@@ -87,10 +91,10 @@ describe("session fermée par le serveur", () => {
     });
     await vi.waitFor(() => expect(stored.size).toBe(0));
     expect(deleteCache).toHaveBeenCalledWith(COVERS_CACHE);
+    await vi.waitFor(() => expect(navigation.toLogin).toHaveBeenCalledOnce());
   });
 
   it("une lecture publique rejouée sans session la vide aussi, sans quitter la page", async () => {
-    const href = window.location.href;
     vi.spyOn(axios, "post").mockRejectedValue(refused());
     // Le serveur refuse le jeton, puis sert la lecture publique à l'anonyme.
     httpForTests.defaults.adapter = (config) =>
@@ -106,7 +110,7 @@ describe("session fermée par le serveur", () => {
     await expect(publicApi.collection("c1")).resolves.toEqual({ id: "c1" });
     await vi.waitFor(() => expect(stored.size).toBe(0));
     expect(deleteCache).toHaveBeenCalledWith(COVERS_CACHE);
-    expect(window.location.href).toBe(href);
+    expect(navigation.toLogin).not.toHaveBeenCalled();
   });
 
   it("une coupure de réseau pendant le renouvellement garde la copie", async () => {
@@ -119,5 +123,6 @@ describe("session fermée par le serveur", () => {
     expect(stored.has("snapshot")).toBe(true);
     expect(stored.has("covers")).toBe(true);
     expect(deleteCache).not.toHaveBeenCalled();
+    expect(navigation.toLogin).toHaveBeenCalledOnce();
   });
 });

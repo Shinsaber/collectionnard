@@ -155,6 +155,16 @@ interface Refreshed {
 
 let refreshing: Promise<Refreshed> | null = null;
 
+/**
+ * Sortie de la page vers la connexion (rechargement complet : l'état de l'application part avec la session).
+ * Objet remplaçable : jsdom ne navigue pas, les tests y posent un espion pour affirmer la redirection (audit Q-024).
+ */
+export const navigation = {
+  toLogin(): void {
+    window.location.href = "/login";
+  },
+};
+
 async function refreshAccessToken(): Promise<Refreshed> {
   const refreshToken = getRefreshToken();
   if (!refreshToken) return { token: null, unreachable: false };
@@ -185,9 +195,7 @@ function sessionExpired(error: unknown, unreachable = false): Promise<never> {
 function redirectToLogin(keepOfflineCopy = false): void {
   clearTokens();
   const leave = () => {
-    if (window.location.pathname !== "/login") {
-      window.location.href = "/login";
-    }
+    if (window.location.pathname !== "/login") navigation.toLogin();
   };
   // L'effacement d'abord : quitter la page l'interromprait.
   if (keepOfflineCopy) leave();

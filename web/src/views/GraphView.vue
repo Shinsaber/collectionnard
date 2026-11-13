@@ -77,7 +77,15 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted, nextTick, watch } from "vue";
+import {
+  ref,
+  reactive,
+  computed,
+  onMounted,
+  onUnmounted,
+  nextTick,
+  watch,
+} from "vue";
 import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
 import { useTheme } from "@/composables/useTheme";
@@ -127,7 +135,8 @@ const nodeDialogVisible = ref(false);
 let cy: Core | null = null;
 
 // ── Couleurs des types (identité « Étiquette », lib/graphStyle) ──
-const types = createTypeColors();
+// Réactif : les couleurs s'attribuent pendant le dessin, après le rendu qui montre la légende.
+const types = createTypeColors(reactive({}));
 const typeColors = types.colors;
 
 // ── Schémas des méta-types (par nom), depuis le cache partagé ──

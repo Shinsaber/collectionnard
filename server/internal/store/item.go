@@ -177,6 +177,10 @@ func (s *PgStore) UpdateItem(ctx context.Context, id uuid.UUID, in model.ItemUpd
 		}
 		if len(*in.Tags) > 0 {
 			if err := s.upsertItemTags(ctx, tx, id, *in.Tags); err != nil {
+				// Tags alone on an unknown item: item_tags refers to no item.
+				if isForeignKeyViolation(err) {
+					return nil, ErrNotFound
+				}
 				return nil, err
 			}
 		}

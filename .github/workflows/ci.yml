@@ -51,11 +51,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: cachix/install-nix-action@75c75c31ebece974e48ebc36b4ad125bd97bd97b # v31.11.3
       # Tous les paquets, pour un profil de couverture fusionné (unitaires + SQL réel), comparé aux
-      # planchers de server/coverage-floors.txt (docs/tests.md § 2). Sans -shuffle : les tests
-      # d'intégration du store partagent une base et dépendent encore de leur ordre (à corriger au lot E
-      # de docs/phases/correctifs-audit-2026-11.md).
+      # planchers de server/coverage-floors.txt (docs/tests.md § 2). Mélangés comme les unitaires : un test
+      # d'intégration qui compte ce que contient le seed prend sa propre copie de la base (seededStore).
       - name: go test -tags integration, profil de couverture
-        run: nix develop -c sh -c 'cd server && go test -tags integration -coverpkg=./... -coverprofile=cover.out ./...'
+        run: nix develop -c sh -c 'cd server && go test -tags integration -shuffle=on -coverpkg=./... -coverprofile=cover.out ./...'
       - name: planchers de couverture
         run: nix develop -c sh -c 'cd server && go run ./internal/tools/covercheck cover.out'
 

@@ -76,7 +76,7 @@ func TestImportCollection_KeepsLoans(t *testing.T) {
 	}
 
 	// Quantity lowered under the copies on loan.
-	file := collectionFile(t, col.ID)
+	file := collectionFile(t, s, col.ID)
 	i := entry(file)
 	file.Items[i].Quantity = 1
 	rep, err := s.ImportCollection(ctx, owner.ID, file, false)
@@ -86,7 +86,7 @@ func TestImportCollection_KeepsLoans(t *testing.T) {
 	check("quantité sous les prêts")
 
 	// Lot on loan missing from the file (and the spare one too, which alone would be dropped).
-	file = collectionFile(t, col.ID)
+	file = collectionFile(t, s, col.ID)
 	file.Items = nil
 	rep, err = s.ImportCollection(ctx, owner.ID, file, false)
 	if err != nil || rep.Applied || len(rep.Errors) != 1 || rep.Errors[0].Index != -1 ||
@@ -96,7 +96,7 @@ func TestImportCollection_KeepsLoans(t *testing.T) {
 	check("lot prêté absent du fichier")
 
 	// Down to the copies on loan, and without the spare lot: accepted.
-	file = collectionFile(t, col.ID)
+	file = collectionFile(t, s, col.ID)
 	i = entry(file)
 	file.Items = []model.CollectionExportItem{file.Items[i]}
 	file.Items[0].Quantity = 2

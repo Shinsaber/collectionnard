@@ -216,8 +216,8 @@ Politique commune au projet : [`docs/tests.md`](../docs/tests.md) (règle 8 du `
 
 - **Planchers de couverture** : `coverage-floors.txt`, vérifié en CI par `internal/tools/covercheck` sur le profil
   fusionné des tests unitaires et d'intégration (PostgreSQL requis) :
-  `go test -tags integration -coverpkg=./... -coverprofile=cover.out ./... && go run ./internal/tools/covercheck cover.out`.
-  Ensemble 78 %, `handler` 75 %, `store` 76 %, `connectors` 82 %, `dbmigrate` 70 %, `config` 66 %, tout autre paquet
+  `go test -tags integration -shuffle=on -coverpkg=./... -coverprofile=cover.out ./... && go run ./internal/tools/covercheck cover.out`.
+  Ensemble 84 %, `handler` 82 %, `store` 84 % (relevés au lot E), `connectors` 82 %, `dbmigrate` 70 %, `config` 66 %, tout autre paquet
   de `internal/` 90 % (un nouveau paquet aussi ; `domains` et `model` sont à 90,0 % : tout code ajouté sans test y fait
   échouer la CI). Jamais baissés sans décision du mainteneur ; `covercheck` signale un plancher à relever (mesure
   supérieure de 2 points) ; cibles de la branche `correctifs-audit-2026-11` : `handler` et `store` à 80 %.
@@ -242,11 +242,13 @@ Trois niveaux :
 
 - **Unitaires** (`go test -race -shuffle=on ./...` en CI) : handlers via `MockStore`, middleware, config, validator,
   dbmigrate, helpers du store — sans PostgreSQL. Aucun test ne dépend de l'ordre des autres.
-- **Intégration** (`go test -tags integration ./internal/store/`, fichier `store/integration_test.go`) :
-  crée une base `colec_test` à côté de `DATABASE_URL`, applique migrations + seed, exerce le SQL réel
-  (graphe multi-chemin, filtres, cascades, 409, jonctions, refresh tokens) puis supprime la base.
-  Nécessite PostgreSQL (`pg-start`) ; job dédié en CI, qui lance tous les paquets avec le tag pour le profil de
-  couverture. Ces tests partagent une base et dépendent encore de leur ordre : pas de `-shuffle` ici (lot E).
+- **Intégration** (`go test -tags integration -shuffle=on ./internal/store/`, fichier `store/integration_test.go`) :
+  prépare une base modèle `colec_test_seed` (migrations + seed) à côté de `DATABASE_URL`, la copie dans la base
+  partagée `colec_test`, exerce le SQL réel (graphe multi-chemin, filtres, cascades, 409, jonctions, refresh tokens)
+  puis supprime les deux. Les tests qui écrivent dans la base partagée y laissent des types, des items, des prêts :
+  un test qui compte ce que contient le seed (export, statistiques, filtres, prêts en retard) prend sa propre copie,
+  `seededStore(t, "colec_test_…")` ; une base vide migrée, `freshStore`. Nécessite PostgreSQL (`pg-start`) ; job
+  dédié en CI, mélangé, qui lance tous les paquets avec le tag pour le profil de couverture.
 - Les tests de handlers n'ont **pas besoin de PostgreSQL** (tout passe par `MockStore`).
   Un champ `XxxFn` non renseigné fait renvoyer `store.ErrNotFound` par défaut : ne définir
   que les fonctions utiles au cas testé. Fixtures prêtes : `SampleItemType()`, `SampleItem()`,

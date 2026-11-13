@@ -1,0 +1,255 @@
+import { flushPromises, mount } from "@vue/test-utils";
+import { createPinia, setActivePinia } from "pinia";
+import ElementPlus, { ElMessage, ElMessageBox } from "element-plus";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { useAuthStore } from "@/stores/auth";
+import type { User } from "@/api/types";
+
+const api = vi.hoisted(() => ({
+  list: vi.fn(),
+  update: vi.fn(),
+  resetLink: vi.fn(),
+  invitations: vi.fn(),
+}));
+vi.mock("@/api/client", () => ({
+  userApi: { list: api.list, update: api.update, resetLink: api.resetLink },
+  invitationApi: { list: api.invitations },
+  extractApiError: (e: unknown) => ({
+    message: e instanceof Error ? e.message : "",
+  }),
+}));
+
+import UsersView from "./UsersView.vue";
+
+function user(over: Partial<User> & Pick<User, "id" | "username">): User {
+  return {
+    email: `${over.username}@exemple.org`,
+    role: "user",
+    created_at: "",
+    updated_at: "",
+    ...over,
+  };
+}
+const admin = user({ id: "a1", username: "admin", role: "admin" });
+const lou = user({ id: "a2", username: "lou", display_name: "Lou Martin" });
+const page = (data: User[], total = data.length, p = 1) => ({
+  data,
+  total,
+  page: p,
+  per_page: 50,
+  total_pages: Math.ceil(total / 50),
+});
+
+async function mountView() {
+  const w = mount(UsersView, {
+    global: { plugins: [ElementPlus] },
+    attachTo: document.body,
+  });
+  await flushPromises();
+  return w;
+}
+type W = Awaited<ReturnType<typeof mountView>>;
+const roleSelect = (w: W, name: string) =>
+  w
+    .findAllComponents({ name: "ElSelect" })
+    .find((c) => c.props("ariaLabel") === `Rôle de ${name}`)!;
+const activeSwitch = (w: W, name: string) =>
+  w
+    .findAllComponents({ name: "ElSwitch" })
+    .find((c) => c.props("ariaLabel") === `Compte de ${name} actif`)!;
+const resetDialog = (w: W) =>
+  w
+    .findAllComponents({ name: "OneTimeLinkDialog" })
+    .find((c) => String(c.props("title")).startsWith("Réinitialisation"))!;
+const rows = (w: W) => w.findAll('[data-test="users"] .el-table__row');
+
+/** Répond à la dernière boîte de confirmation (ElMessageBox, montée dans `body`). */
+async function answer(confirmed: boolean) {
+  await flushPromises();
+  const all = document.querySelectorAll(".el-message-box__btns");
+  const btns = all[all.length - 1]!;
+  (
+    btns.querySelector(
+      confirmed ? ".el-button--danger" : "button:first-child",
+    ) as HTMLButtonElement
+  ).click();
+  await flushPromises();
+}
+const message = (type: "error" | "success") =>
+  document.querySelector(`.el-message--${type}`)?.textContent?.trim();
+
+describe("UsersView", () => {
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    Object.values(api).forEach((m) => m.mockReset());
+    api.list.mockResolvedValue(page([admin, lou]));
+    api.invitations.mockResolvedValue([]);
+    useAuthStore().user = admin;
+    ElMessage.closeAll();
+    ElMessageBox.close();
+    document.body.innerHTML = "";
+  });
+
+  it("liste les comptes, et ne laisse pas l'admin connecté changer son rôle ni se désactiver", async () => {
+    const w = await mountView();
+    expect(api.list).toHaveBeenCalledWith({ page: 1, per_page: 50 });
+    expect(api.invitations).toHaveBeenCalled();
+    const [first, second] = rows(w);
+    expect(first!.text()).toContain("admin · admin@exemple.org");
+    // Nom affiché, puis identifiant et adresse.
+    expect(second!.text()).toContain("Lou Martin");
+    expect(second!.text()).toContain("lou · lou@exemple.org");
+    expect(roleSelect(w, "admin").props("disabled")).toBe(true);
+    expect(activeSwitch(w, "admin").props("disabled")).toBe(true);
+    expect(roleSelect(w, "lou").props("disabled")).toBe(false);
+    expect(activeSwitch(w, "lou").props("disabled")).toBe(false);
+    expect(roleSelect(w, "lou").props("modelValue")).toBe("user");
+    expect(activeSwitch(w, "lou").props("modelValue")).toBe(true);
+    // Une seule page : pas de pagination.
+    expect(w.find(".el-pagination").exists()).toBe(false);
+    w.unmount();
+  });
+
+  it("change le rôle d'un compte sans confirmation", async () => {
+    api.update.mockResolvedValue({ ...lou, role: "moderator" });
+    const w = await mountView();
+    roleSelect(w, "lou").vm.$emit("update:modelValue", "moderator");
+    await flushPromises();
+    expect(document.querySelector(".el-message-box")).toBeNull();
+    expect(api.update).toHaveBeenCalledWith("a2", { role: "moderator" });
+    expect(roleSelect(w, "lou").props("modelValue")).toBe("moderator");
+    expect(message("success")).toBe("Compte de lou modifié");
+    w.unmount();
+  });
+
+  it("désactive un compte après confirmation seulement", async () => {
+    api.update.mockResolvedValue({
+      ...lou,
+      disabled_at: "2026-11-13T10:00:00Z",
+    });
+    const w = await mountView();
+    activeSwitch(w, "lou").vm.$emit("update:modelValue", false);
+    await flushPromises();
+    expect(document.querySelector(".el-message-box")?.textContent).toContain(
+      "Désactiver le compte de lou ?",
+    );
+    await answer(false);
+    expect(api.update).not.toHaveBeenCalled();
+    expect(activeSwitch(w, "lou").props("modelValue")).toBe(true);
+
+    activeSwitch(w, "lou").vm.$emit("update:modelValue", false);
+    await answer(true);
+    expect(api.update).toHaveBeenCalledWith("a2", { disabled: true });
+    expect(activeSwitch(w, "lou").props("modelValue")).toBe(false);
+    w.unmount();
+  });
+
+  it("réactive un compte sans confirmation", async () => {
+    const off = { ...lou, disabled_at: "2026-11-13T10:00:00Z" };
+    api.list.mockResolvedValue(page([admin, off]));
+    api.update.mockResolvedValue(lou);
+    const w = await mountView();
+    expect(activeSwitch(w, "lou").props("modelValue")).toBe(false);
+    activeSwitch(w, "lou").vm.$emit("update:modelValue", true);
+    await flushPromises();
+    expect(document.querySelector(".el-message-box")).toBeNull();
+    expect(api.update).toHaveBeenCalledWith("a2", { disabled: false });
+    expect(activeSwitch(w, "lou").props("modelValue")).toBe(true);
+    w.unmount();
+  });
+
+  it("montre une fois le lien de réinitialisation du mot de passe, jeton encodé", async () => {
+    api.resetLink.mockResolvedValue({
+      token: "a+b/c=",
+      expires_at: "2026-11-14T10:00:00Z",
+    });
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText },
+      configurable: true,
+    });
+    const w = await mountView();
+    expect(w.find('[data-test="one-time-link"]').exists()).toBe(false);
+    await rows(w)[1]!
+      .findAll("button")
+      .find((b) => b.text() === "Lien de réinitialisation")!
+      .trigger("click");
+    await flushPromises();
+    expect(api.resetLink).toHaveBeenCalledWith("a2");
+    const url = `${window.location.origin}/reset-password?token=a%2Bb%2Fc%3D`;
+    const input = w.find('[data-test="one-time-link"]')
+      .element as HTMLInputElement;
+    expect(input.value).toBe(url);
+    const dialog = resetDialog(w);
+    expect(dialog.props("title")).toBe(
+      "Réinitialisation du mot de passe de lou",
+    );
+    expect(dialog.props("expiresAt")).toBe("2026-11-14T10:00:00Z");
+
+    await dialog
+      .findAll("button")
+      .find((b) => b.text() === "Copier le lien")!
+      .trigger("click");
+    await flushPromises();
+    expect(writeText).toHaveBeenCalledWith(url);
+
+    dialog.vm.$emit("close");
+    await flushPromises();
+    expect(dialog.props("url")).toBe("");
+    w.unmount();
+  });
+
+  it("charge la page suivante des comptes", async () => {
+    api.list.mockImplementation(({ page: p }: { page: number }) =>
+      Promise.resolve(
+        page(
+          p === 2 ? [user({ id: "a9", username: "zoé" })] : [admin, lou],
+          51,
+          p,
+        ),
+      ),
+    );
+    const w = await mountView();
+    const second = w
+      .findAll(".el-pager li.number")
+      .find((li) => li.text() === "2")!;
+    await second.trigger("click");
+    await flushPromises();
+    expect(api.list).toHaveBeenLastCalledWith({ page: 2, per_page: 50 });
+    expect(rows(w)).toHaveLength(1);
+    expect(rows(w)[0]!.text()).toContain("zoé");
+    w.unmount();
+  });
+
+  it("signale l'échec du chargement des comptes", async () => {
+    api.list.mockRejectedValue(new Error("accès refusé"));
+    const w = await mountView();
+    expect(message("error")).toBe("Erreur : accès refusé");
+    expect(rows(w)).toHaveLength(0);
+    w.unmount();
+  });
+
+  it("signale un refus du serveur et garde le rôle affiché", async () => {
+    api.update.mockRejectedValue(new Error("dernier admin"));
+    const w = await mountView();
+    roleSelect(w, "lou").vm.$emit("update:modelValue", "admin");
+    await flushPromises();
+    expect(message("error")).toBe("Erreur : dernier admin");
+    expect(message("success")).toBeUndefined();
+    expect(roleSelect(w, "lou").props("modelValue")).toBe("user");
+    w.unmount();
+  });
+
+  it("signale l'échec de la création du lien, sans ouvrir le dialogue", async () => {
+    api.resetLink.mockRejectedValue(new Error("compte introuvable"));
+    const w = await mountView();
+    await rows(w)[1]!
+      .findAll("button")
+      .find((b) => b.text() === "Lien de réinitialisation")!
+      .trigger("click");
+    await flushPromises();
+    expect(message("error")).toBe("Erreur : compte introuvable");
+    expect(w.find('[data-test="one-time-link"]').exists()).toBe(false);
+    w.unmount();
+  });
+});
