@@ -80,6 +80,9 @@ jobs:
         run: nix develop -c sh -c 'cd web && npm run test:coverage'
       - name: build
         run: nix develop -c sh -c 'cd web && npm run build'
+      # Chargement initial et précache sous leurs plafonds, fiche d'un item sans markdown-it (audit Q-021).
+      - name: budget du bundle
+        run: nix develop -c sh -c 'cd web && npm run budget'
       - name: npm audit
         run: nix develop -c sh -c 'cd web && npm audit --audit-level=high'
 

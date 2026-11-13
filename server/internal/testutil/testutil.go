@@ -71,6 +71,7 @@ type MockStore struct {
 	DeleteItemFn                 func(ctx context.Context, id uuid.UUID) error
 	ListItemRelationsFn          func(ctx context.Context, itemID uuid.UUID, rtID *uuid.UUID) ([]model.ItemRelation, error)
 	ListItemRelationsPageFn      func(ctx context.Context, itemID uuid.UUID, rtID *uuid.UUID, pg model.Pagination) ([]model.ItemRelation, int, error)
+	ListPartOfPageFn             func(ctx context.Context, itemID uuid.UUID, pg model.Pagination) ([]model.ItemRelation, int, error)
 	GetRelationFn                func(ctx context.Context, id uuid.UUID) (*model.ItemRelation, error)
 	CreateRelationFn             func(ctx context.Context, in model.ItemRelationCreate) (*model.ItemRelation, error)
 	UpdateRelationFn             func(ctx context.Context, id uuid.UUID, in model.ItemRelationUpdate) (*model.ItemRelation, error)
@@ -1014,6 +1015,14 @@ func (m *MockStore) ListRelationsBetween(ctx context.Context, ids []uuid.UUID) (
 func (m *MockStore) ListItemRelationsPage(ctx context.Context, itemID uuid.UUID, rtID *uuid.UUID, pg model.Pagination) ([]model.ItemRelation, int, error) {
 	if m.ListItemRelationsPageFn != nil {
 		return m.ListItemRelationsPageFn(ctx, itemID, rtID, pg)
+	}
+	return []model.ItemRelation{}, 0, nil
+}
+
+// ListPartOfPage returns the page given by ListPartOfPageFn, or nothing (empty, 0).
+func (m *MockStore) ListPartOfPage(ctx context.Context, itemID uuid.UUID, pg model.Pagination) ([]model.ItemRelation, int, error) {
+	if m.ListPartOfPageFn != nil {
+		return m.ListPartOfPageFn(ctx, itemID, pg)
 	}
 	return []model.ItemRelation{}, 0, nil
 }

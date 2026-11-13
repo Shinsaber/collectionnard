@@ -197,6 +197,39 @@ describe("ItemDetailView — en-tête A2", () => {
     await nextTick();
   });
 
+  // Audit Q-022 : l'appartenance ne dépend pas de la page des relations (au-delà de 100).
+  it("lit l'appartenance à part, même quand elle n'est pas sur la page des relations", async () => {
+    const membership = {
+      id: "r9",
+      relation_type_id: "rt",
+      relation_type: {
+        id: "rt",
+        name: "contains_volume",
+        attributes_schema: { type: "object", "x-completeness": true },
+      },
+      source_item_id: "ed9",
+      source_item: {
+        id: "ed9",
+        item_type_id: "x",
+        attributes: { name: "Kana" },
+      },
+      target_item_id: "e0000000-0000-0000-0000-000000000501",
+      attributes: {},
+    };
+    api.relations.mockImplementation(
+      (_id: string, params?: { part_of?: boolean }) =>
+        Promise.resolve(
+          params?.part_of ? page([membership]) : { ...page([]), total: 140 },
+        ),
+    );
+    const w = await mountDetail({ name: "Tome 3" });
+    expect(api.relations).toHaveBeenCalledWith(
+      "e0000000-0000-0000-0000-000000000501",
+      expect.objectContaining({ part_of: true }),
+    );
+    expect(w.find('[data-test="part-of"]').text()).toContain("Kana");
+  });
+
   it("déduit l'appartenance des relations x-completeness et ouvre l'onglet des collections", async () => {
     api.relations.mockResolvedValue(
       page([

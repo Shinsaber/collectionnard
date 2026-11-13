@@ -71,12 +71,12 @@
 // remonte à la vue, qui l'affiche dans le libellé de l'onglet.
 import { onMounted } from "vue";
 import { useI18n } from "vue-i18n";
-import { ElMessageBox } from "element-plus";
 import { moderationApi } from "@/api/client";
 import { useConfirmDialog } from "@/composables/useConfirmDialog";
 import { useLang } from "@/composables/useLang";
 import { useNotify } from "@/composables/useNotify";
 import { usePagination } from "@/composables/usePagination";
+import { useReasonPrompt } from "@/composables/useReasonPrompt";
 import { useNotificationsStore } from "@/stores/notifications";
 import { itemLabel } from "@/lib/schema";
 import AppSpinner from "@/components/common/AppSpinner.vue";
@@ -88,6 +88,7 @@ const { t } = useI18n();
 const { lang } = useLang();
 const { notifyError, notifySuccess } = useNotify();
 const { confirm } = useConfirmDialog();
+const { askReason } = useReasonPrompt();
 const notifications = useNotificationsStore();
 const {
   data: articles,
@@ -128,21 +129,12 @@ async function review(id: string, publish: boolean) {
     });
     if (!ok) return;
   } else {
-    try {
-      const res = await ElMessageBox.prompt(
-        t("moderation.rejectPrompt"),
-        t("moderation.reject"),
-        {
-          confirmButtonText: t("moderation.reject"),
-          cancelButtonText: t("common.cancel"),
-          confirmButtonClass: "el-button--danger",
-          inputValidator: (v: string) => !!v?.trim() || t("errors.required"),
-        },
-      );
-      reason = res.value.trim();
-    } catch {
-      return;
-    }
+    const given = await askReason({
+      message: t("moderation.rejectPrompt"),
+      action: t("moderation.reject"),
+    });
+    if (given === null) return;
+    reason = given;
   }
   try {
     await moderationApi.reviewArticle(id, publish, reason);

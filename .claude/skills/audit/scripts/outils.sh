@@ -43,7 +43,7 @@ run() {
   if [ -n "$DEPUIS" ]; then
     echo; echo "## Depuis $DEPUIS"
     git log --oneline "$DEPUIS..HEAD" | head -50
-    echo; echo "### Fichiers modifiés"; git diff --stat "$DEPUIS..HEAD" | tail -40
+    echo; echo "### Fichiers modifiés"; git diff --no-ext-diff --shortstat "$DEPUIS..HEAD"; git diff --no-ext-diff --name-status "$DEPUIS..HEAD"
     echo; echo "### Migrations touchées (autre chose que A = ajout → à signaler)"
     git diff --name-status "$DEPUIS..HEAD" -- db/migrations | grep -v '^A' || echo "aucune modification d'une migration existante"
   fi
@@ -109,15 +109,15 @@ for (const [k,v] of Object.entries({...p.dependencies})) {
   echo; echo "## catch silencieux côté front"
   grep -rnE 'catch\s*(\([^)]*\))?\s*\{\s*\}' web/src --include='*.ts' --include='*.vue' || echo aucun
   echo; echo "## axios importé hors api/client.ts (règle : un seul point d'appel HTTP)"
-  grep -rln "from 'axios'" web/src | grep -v 'api/client.ts' || echo aucun
+  grep -rlnE "from ['\"]axios['\"]" web/src --include='*.ts' --include='*.vue' --exclude='*.test.ts' | grep -v 'api/client.ts' || echo aucun
   echo; echo "## Couleurs Tailwind brutes ou variante dark: dans les vues et composants (règle : utilitaires sémantiques)"
-  grep -rnoE '\b(bg|text|border|ring|from|to)-(gray|slate|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-[0-9]{2,3}\b|\bdark:[a-z-]+' web/src/views web/src/components --include='*.vue' | sort | uniq -c | sort -rn | head -40 || true
+  grep -rnoE '\b(bg|text|border|ring|from|to)-(gray|slate|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-[0-9]{2,3}\b|\bdark:[a-z-]+' web/src/views web/src/components --include='*.vue' | sort | uniq -c | sort -rn | head -40 | grep . || echo aucun
   echo; echo "## any explicites en TypeScript"
   grep -rnE ':\s*any\b|as any\b' web/src --include='*.ts' --include='*.vue' | grep -v '.test.ts' | wc -l
   echo; echo "## TODO / FIXME / XXX"
   grep -rnE 'TODO|FIXME|XXX' server web/src --include='*.go' --include='*.ts' --include='*.vue' | grep -v node_modules || echo aucun
   echo; echo "## Boutons icône sans aria-label (heuristique : ElButton avec <i et sans aria-label sur la même ligne)"
-  grep -rnE '<(el-button|ElButton)[^>]*>\s*<i ' web/src --include='*.vue' | grep -v 'aria-label' | head -20 || echo aucun
+  grep -rnE '<(el-button|ElButton)[^>]*>\s*<i ' web/src --include='*.vue' | grep -v 'aria-label' | head -20 | grep . || echo aucun
 } > "$OUT/metriques.txt"
 
 # ---- Routes Go ↔ chemins OpenAPI ------------------------------------------------
@@ -138,10 +138,32 @@ for (const [k,v] of Object.entries({...p.dependencies})) {
   for x in $(grep -ohE '"x-[a-z-]+"' server/internal/domains/packages/*.json | tr -d '"' | sort -u); do
     c() { grep -rc -- "$x" "$@" 2>/dev/null | awk -F: '{s+=$NF} END {print s+0}'; }
     printf '%-22s %-14s %-16s %-14s %-8s %-14s\n' "$x" "$(c web/src/components/common/DynamicForm.vue web/src/components/common/ImageGalleryField.vue)" \
-      "$(c web/src/components/common/SchemaBuilder.vue web/src/components/common/SchemaRootCard.vue web/src/components/common/SchemaFieldCard.vue web/src/components/common/SchemaFieldConstraints.vue web/src/components/common/SchemaImageCategories.vue)" \
+      "$(c web/src/components/common/SchemaBuilder.vue web/src/components/common/SchemaRootCard.vue web/src/components/common/SchemaFieldCard.vue web/src/components/common/SchemaFieldConstraints.vue web/src/components/common/SchemaImageCategories.vue web/src/components/common/SchemaEnumLabels.vue web/src/components/common/schemaBuilderConvert.ts web/src/components/common/schemaBuilderTypes.ts)" \
       "$(c web/src/lib/schema.ts)" "$(c README.md)" "$(c docs/conception.md)"
   done
 } > "$OUT/extensions.txt"
+
+# ---- Documentation : tableaux, liens, motifs périmés (audit C-013) -------------
+{
+  echo "## Fichiers de docs/ absents du tableau du README ou de CLAUDE.md (rapports datés d'audit exceptés)"
+  manque=0
+  for f in $(find docs -name '*.md' | grep -vE '^docs/audits/[0-9]{4}-[0-9]{2}-[0-9]{2}\.md$' | sort); do
+    for idx in README.md CLAUDE.md; do
+      grep -qF "($f)" "$idx" || { echo "$f absent de $idx"; manque=1; }
+    done
+  done
+  [ "$manque" = 0 ] && echo aucun
+  echo; echo "## Liens relatifs cassés (README, CLAUDE.md, docs/)"
+  casse=0
+  for md in README.md CLAUDE.md server/CLAUDE.md web/CLAUDE.md $(find docs -name '*.md'); do
+    for lien in $(grep -oE '\]\([^)#[:space:]]+' "$md" | sed 's/^](//' | grep -vE '^(https?|mailto):'); do
+      [ -e "$(dirname "$md")/$lien" ] || { echo "$md -> $lien"; casse=1; }
+    done
+  done
+  [ "$casse" = 0 ] && echo aucun
+  echo; echo "## Motifs périmés relevés par les audits (C-013, C-014)"
+  grep -nE 'en cours, P7-1|à 012|Trois rôles|alpine:3\.22|Phases 1 à 5|Cinq niveaux' README.md CLAUDE.md docs/conception.md server/CLAUDE.md || echo aucun
+} > "$OUT/docs.txt"
 
 # ---- Résumé --------------------------------------------------------------------
 {

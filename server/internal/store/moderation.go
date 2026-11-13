@@ -47,7 +47,9 @@ func (s *PgStore) CountModerationQueue(ctx context.Context) (int, error) {
 	return n, err
 }
 
-// ListModerationQueue lists the targets with an open report, oldest first.
+// ListModerationQueue lists the targets with an open report, oldest first. A
+// page is loaded in a bounded number of queries, whatever its size (audit
+// Q-015): see fillModerationItems.
 func (s *PgStore) ListModerationQueue(ctx context.Context, pg model.Pagination) ([]model.ModerationItem, int, error) {
 	total, err := s.CountModerationQueue(ctx)
 	if err != nil {
@@ -72,91 +74,250 @@ func (s *PgStore) ListModerationQueue(ctx context.Context, pg model.Pagination) 
 	if err := rows.Err(); err != nil {
 		return nil, 0, err
 	}
-	for i := range out {
-		if err := s.fillModerationItem(ctx, &out[i]); err != nil {
-			return nil, 0, err
-		}
+	if err := s.fillModerationItems(ctx, out); err != nil {
+		return nil, 0, err
 	}
 	return out, total, nil
 }
 
-func (s *PgStore) fillModerationItem(ctx context.Context, it *model.ModerationItem) error {
-	reviewID := it.TargetID
-	if it.TargetKind == model.ReportTargetArticle {
-		reviewID = uuid.Nil
-		if a, err := s.GetArticle(ctx, it.TargetID); err == nil {
-			it.Article, it.AuthorID = a, a.AuthorID
-			if item, err := s.GetItem(ctx, a.ItemID); err == nil {
-				it.Item = item
-			}
-		} else if !errors.Is(err, ErrNotFound) {
-			return err
+// fillModerationItems gives each target of a page what the moderator needs:
+// the content (a comment brings the review or the article of its thread), the
+// review type, the item, the open reports and the record of the author. Each
+// kind is read for the whole page in one query (= ANY($1)), at most eight in
+// all. A content gone since its report (or never known) leaves its entry with
+// its reports only: no author, no record.
+func (s *PgStore) fillModerationItems(ctx context.Context, out []model.ModerationItem) error {
+	if len(out) == 0 {
+		return nil
+	}
+	var reviewIDs, commentIDs, articleIDs []uuid.UUID
+	for _, it := range out {
+		switch it.TargetKind {
+		case model.ReportTargetReview:
+			reviewIDs = append(reviewIDs, it.TargetID)
+		case model.ReportTargetComment:
+			commentIDs = append(commentIDs, it.TargetID)
+		case model.ReportTargetArticle:
+			articleIDs = append(articleIDs, it.TargetID)
 		}
 	}
-	if it.TargetKind == model.ReportTargetComment {
-		c, err := s.GetComment(ctx, it.TargetID)
-		switch {
-		case errors.Is(err, ErrNotFound):
-			reviewID = uuid.Nil
-		case err != nil:
-			return err
-		default:
-			it.Comment, it.AuthorID = c, c.AuthorID
-			reviewID = c.TargetID
-			if c.TargetKind == model.CommentTargetArticle {
-				reviewID = uuid.Nil
-				if a, err := s.GetArticle(ctx, c.TargetID); err == nil {
-					it.Article = a
-					if item, err := s.GetItem(ctx, a.ItemID); err == nil {
-						it.Item = item
-					}
+	comments, err := byID(ctx, s, `SELECT `+commentColumns+` FROM comments c JOIN users u ON u.id = c.author_id
+		WHERE c.id = ANY($1)`, commentIDs, scanComment, func(c *model.Comment) uuid.UUID { return c.ID })
+	if err != nil {
+		return err
+	}
+	for _, c := range comments {
+		if c.TargetKind == model.CommentTargetArticle {
+			articleIDs = append(articleIDs, c.TargetID)
+		} else {
+			reviewIDs = append(reviewIDs, c.TargetID)
+		}
+	}
+	articles, err := byID(ctx, s, `SELECT `+articleColumns+` FROM item_articles a JOIN users u ON u.id = a.author_id
+		WHERE a.id = ANY($1)`, articleIDs, func(row pgx.Row) (*model.Article, error) { return scanArticle(row) },
+		func(a *model.Article) uuid.UUID { return a.ID })
+	if err != nil {
+		return err
+	}
+	reviews, err := byID(ctx, s, `SELECT `+reviewColumns+` FROM reviews r JOIN users u ON u.id = r.user_id`+reviewContextJoin+
+		`WHERE r.id = ANY($1)`, reviewIDs, scanReview, func(r *model.Review) uuid.UUID { return r.ID })
+	if err != nil {
+		return err
+	}
+	var itemIDs, reviewTypeIDs []uuid.UUID
+	for _, a := range articles {
+		itemIDs = append(itemIDs, a.ItemID)
+	}
+	for _, r := range reviews {
+		itemIDs = append(itemIDs, r.ItemID)
+		if r.ReviewTypeID != nil {
+			reviewTypeIDs = append(reviewTypeIDs, *r.ReviewTypeID)
+		}
+	}
+	reviewTypes, err := byID(ctx, s, `SELECT `+reviewTypeColumns+` FROM review_types t WHERE t.id = ANY($1)`,
+		reviewTypeIDs, scanReviewType, func(t *model.ReviewType) uuid.UUID { return t.ID })
+	if err != nil {
+		return err
+	}
+	items, err := s.itemsByID(ctx, itemIDs)
+	if err != nil {
+		return err
+	}
+
+	var authorIDs []uuid.UUID
+	for i := range out {
+		it := &out[i]
+		reviewID := uuid.Nil
+		switch it.TargetKind {
+		case model.ReportTargetReview:
+			reviewID = it.TargetID
+		case model.ReportTargetArticle:
+			if a := copyOf(articles, it.TargetID); a != nil {
+				it.Article, it.AuthorID, it.Item = a, a.AuthorID, copyOf(items, a.ItemID)
+			}
+		case model.ReportTargetComment:
+			if c := copyOf(comments, it.TargetID); c != nil {
+				it.Comment, it.AuthorID = c, c.AuthorID
+				if c.TargetKind != model.CommentTargetArticle {
+					reviewID = c.TargetID
+				} else if a := copyOf(articles, c.TargetID); a != nil {
+					it.Article, it.Item = a, copyOf(items, a.ItemID)
 				}
 			}
 		}
-	}
-	if reviewID != uuid.Nil && (it.TargetKind == model.ReportTargetReview || it.TargetKind == model.ReportTargetComment) {
-		r, err := s.GetReview(ctx, reviewID)
-		switch {
-		case errors.Is(err, ErrNotFound): // supprimé par son auteur depuis le signalement
-		case err != nil:
-			return err
-		default:
+		if r := copyOf(reviews, reviewID); r != nil { // absent: none, or deleted by its author since the report
 			it.Review = r
 			if it.TargetKind == model.ReportTargetReview {
 				it.AuthorID = r.UserID
 			}
 			if r.ReviewTypeID != nil {
-				if rt, err := s.GetReviewType(ctx, *r.ReviewTypeID); err == nil {
-					it.ReviewType = rt
-				}
+				it.ReviewType = copyOf(reviewTypes, *r.ReviewTypeID)
 			}
-			if item, err := s.GetItem(ctx, r.ItemID); err == nil {
-				it.Item = item
-			}
+			it.Item = copyOf(items, r.ItemID)
+		}
+		if it.AuthorID != uuid.Nil {
+			authorIDs = append(authorIDs, it.AuthorID)
 		}
 	}
-	reports, err := s.listReports(ctx, `WHERE p.target_kind = $1 AND p.target_id = $2 AND p.status = 'open'`, it.TargetKind, it.TargetID)
+
+	reports, err := s.openReports(ctx, out)
 	if err != nil {
 		return err
 	}
-	it.Reports = reports
-	if it.AuthorID != uuid.Nil {
-		recap, err := s.ModerationRecap(ctx, it.AuthorID)
-		if err != nil {
-			return err
+	recaps, err := s.moderationRecaps(ctx, authorIDs)
+	if err != nil {
+		return err
+	}
+	for i := range out {
+		it := &out[i]
+		it.Reports = reports[moderationKey{it.TargetKind, it.TargetID}]
+		if it.Reports == nil {
+			it.Reports = []model.Report{}
 		}
-		it.AuthorRecap = *recap
+		if it.AuthorID != uuid.Nil {
+			it.AuthorRecap = recaps[it.AuthorID]
+		}
 	}
 	return nil
 }
 
-func (s *PgStore) listReports(ctx context.Context, where string, args ...any) ([]model.Report, error) {
-	rows, err := s.pool.Query(ctx,
-		`SELECT p.id, p.target_kind, p.target_id, p.reason, p.details, p.status, p.reporter_id, p.created_at,
-			u.username, u.display_name, u.avatar,
-			(SELECT count(*) FROM reports d WHERE d.reporter_id = p.reporter_id AND d.status = 'dismissed'
-				AND d.handled_at > now() - interval '90 days')
-		 FROM reports p JOIN users u ON u.id = p.reporter_id `+where+` ORDER BY p.created_at DESC LIMIT 100`, args...)
+// byID reads the rows query returns for ids (its parameter $1) into a map by
+// key; no id, no query.
+func byID[T any](ctx context.Context, s *PgStore, query string, ids []uuid.UUID,
+	scan func(pgx.Row) (*T, error), key func(*T) uuid.UUID) (map[uuid.UUID]*T, error) {
+	out := map[uuid.UUID]*T{}
+	if len(ids) == 0 {
+		return out, nil
+	}
+	rows, err := s.pool.Query(ctx, query, distinct(ids))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		v, err := scan(rows)
+		if err != nil {
+			return nil, err
+		}
+		out[key(v)] = v
+	}
+	return out, rows.Err()
+}
+
+// copyOf returns a copy of the value of id in m, nil when absent: each entry of
+// the queue has its own, as when they were read one at a time.
+func copyOf[T any](m map[uuid.UUID]*T, id uuid.UUID) *T {
+	if v, ok := m[id]; ok {
+		return new(*v)
+	}
+	return nil
+}
+
+// distinct returns ids without repetition, in their first order.
+func distinct(ids []uuid.UUID) []uuid.UUID {
+	seen := make(map[uuid.UUID]bool, len(ids))
+	out := make([]uuid.UUID, 0, len(ids))
+	for _, id := range ids {
+		if !seen[id] {
+			seen[id] = true
+			out = append(out, id)
+		}
+	}
+	return out
+}
+
+// itemsByID reads items as GetItem does, with their type and their tags, in
+// two queries.
+func (s *PgStore) itemsByID(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]*model.Item, error) {
+	items, err := byID(ctx, s,
+		`SELECT i.id, i.item_type_id, i.attributes, i.created_at, i.updated_at,
+		        it.id, it.name, it.description, it.attributes_schema, it.display_order, it.created_at, it.updated_at
+		 FROM items i JOIN item_types it ON it.id = i.item_type_id WHERE i.id = ANY($1)`, ids,
+		func(row pgx.Row) (*model.Item, error) {
+			var item model.Item
+			var it model.ItemType
+			if err := row.Scan(&item.ID, &item.ItemTypeID, &item.Attributes, &item.CreatedAt, &item.UpdatedAt,
+				&it.ID, &it.Name, &it.Description, &it.AttributesSchema, &it.DisplayOrder, &it.CreatedAt, &it.UpdatedAt); err != nil {
+				return nil, err
+			}
+			item.ItemType = &it
+			return &item, nil
+		}, func(i *model.Item) uuid.UUID { return i.ID })
+	if err != nil {
+		return nil, err
+	}
+	found := make([]uuid.UUID, 0, len(items))
+	for id := range items {
+		found = append(found, id)
+	}
+	tags, err := s.getItemsTags(ctx, found)
+	if err != nil {
+		return nil, err
+	}
+	for id, item := range items {
+		item.Tags = tags[id]
+	}
+	return items, nil
+}
+
+// moderationKey names a moderated target.
+type moderationKey struct {
+	kind string
+	id   uuid.UUID
+}
+
+// openReports returns the open reports of the targets of a page, by target:
+// for each, the latest 100 first, as listReports gives them for one.
+func (s *PgStore) openReports(ctx context.Context, targets []model.ModerationItem) (map[moderationKey][]model.Report, error) {
+	kinds, ids := make([]string, len(targets)), make([]uuid.UUID, len(targets))
+	for i, it := range targets {
+		kinds[i], ids[i] = it.TargetKind, it.TargetID
+	}
+	list, err := collectReports(s.pool.Query(ctx,
+		`SELECT r.* FROM unnest($1::text[], $2::uuid[]) AS t(kind, id)
+		 CROSS JOIN LATERAL (SELECT `+reportColumns+` FROM reports p JOIN users u ON u.id = p.reporter_id
+			WHERE p.target_kind = t.kind AND p.target_id = t.id AND p.status = 'open'
+			ORDER BY p.created_at DESC LIMIT 100) r
+		 ORDER BY r.created_at DESC`, kinds, ids))
+	if err != nil {
+		return nil, err
+	}
+	out := map[moderationKey][]model.Report{}
+	for _, rep := range list {
+		k := moderationKey{rep.TargetKind, rep.TargetID}
+		out[k] = append(out[k], rep)
+	}
+	return out, nil
+}
+
+// reportColumns: a report with its reporter, and how many of the reporter's
+// reports were dismissed in the last 90 days.
+const reportColumns = `p.id, p.target_kind, p.target_id, p.reason, p.details, p.status, p.reporter_id, p.created_at,
+	u.username, u.display_name, u.avatar,
+	(SELECT count(*) FROM reports d WHERE d.reporter_id = p.reporter_id AND d.status = 'dismissed'
+		AND d.handled_at > now() - interval '90 days')`
+
+func collectReports(rows pgx.Rows, err error) ([]model.Report, error) {
 	if err != nil {
 		return nil, err
 	}
@@ -175,19 +336,52 @@ func (s *PgStore) listReports(ctx context.Context, where string, args ...any) ([
 	return out, rows.Err()
 }
 
+func (s *PgStore) listReports(ctx context.Context, where string, args ...any) ([]model.Report, error) {
+	return collectReports(s.pool.Query(ctx,
+		`SELECT `+reportColumns+` FROM reports p JOIN users u ON u.id = p.reporter_id `+where+` ORDER BY p.created_at DESC LIMIT 100`, args...))
+}
+
+// recapCounts: the counts of a ModerationRecap for the member whose id is the
+// SQL expression id: reviews hidden by the moderation, and reports a moderator
+// dismissed. A report closed with its target (no handler, migration 029) is
+// not a decision against the reporter.
+func recapCounts(id string) string {
+	return `(SELECT count(*) FROM moderation_log WHERE target_author_id = ` + id + ` AND action = 'hide'
+			AND created_at > now() - interval '90 days'),
+		(SELECT count(*) FROM moderation_log WHERE target_author_id = ` + id + ` AND action = 'hide'),
+		(SELECT count(*) FROM reports WHERE reporter_id = ` + id + ` AND status = 'dismissed' AND handled_by IS NOT NULL
+			AND handled_at > now() - interval '90 days')`
+}
+
 // ModerationRecap counts the reviews of a member hidden by the moderation, and
-// their reports a moderator dismissed: a report closed with its target (no
-// handler, migration 029) is not a decision against the reporter.
+// their reports a moderator dismissed (recapCounts).
 func (s *PgStore) ModerationRecap(ctx context.Context, userID uuid.UUID) (*model.ModerationRecap, error) {
 	var r model.ModerationRecap
-	err := s.pool.QueryRow(ctx,
-		`SELECT
-			(SELECT count(*) FROM moderation_log WHERE target_author_id = $1 AND action = 'hide'
-				AND created_at > now() - interval '90 days'),
-			(SELECT count(*) FROM moderation_log WHERE target_author_id = $1 AND action = 'hide'),
-			(SELECT count(*) FROM reports WHERE reporter_id = $1 AND status = 'dismissed' AND handled_by IS NOT NULL
-				AND handled_at > now() - interval '90 days')`, userID).Scan(&r.Hidden90d, &r.HiddenTotal, &r.Dismissed90d)
+	err := s.pool.QueryRow(ctx, `SELECT `+recapCounts("$1"), userID).Scan(&r.Hidden90d, &r.HiddenTotal, &r.Dismissed90d)
 	return &r, err
+}
+
+// moderationRecaps returns the ModerationRecap of each member, in one query;
+// no member, no query.
+func (s *PgStore) moderationRecaps(ctx context.Context, userIDs []uuid.UUID) (map[uuid.UUID]model.ModerationRecap, error) {
+	out := map[uuid.UUID]model.ModerationRecap{}
+	if len(userIDs) == 0 {
+		return out, nil
+	}
+	rows, err := s.pool.Query(ctx, `SELECT m.id, `+recapCounts("m.id")+` FROM unnest($1::uuid[]) AS m(id)`, distinct(userIDs))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id uuid.UUID
+		var r model.ModerationRecap
+		if err := rows.Scan(&id, &r.Hidden90d, &r.HiddenTotal, &r.Dismissed90d); err != nil {
+			return nil, err
+		}
+		out[id] = r
+	}
+	return out, rows.Err()
 }
 
 // excerptOf copies a content for the journal, bounded.

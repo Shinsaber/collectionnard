@@ -15,6 +15,7 @@
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "lint:openapi": "redocly lint ../api/openapi.yaml",
+    "budget": "node scripts/bundle-budget.mjs",
     "test:watch": "vitest"
   },
   "dependencies": {

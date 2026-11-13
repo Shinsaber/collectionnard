@@ -47,6 +47,8 @@ export default defineConfig({
           // Lecteur de codes-barres (lot M2) : le wasm de zxing est servi et précaché ici, pas par un CDN.
           "**/*.wasm",
         ],
+        // Police SVG de primeicons : repli pour d'anciens navigateurs, 342 kB inutiles au précache (audit Q-021).
+        globIgnores: ["**/primeicons-*.svg"],
         navigateFallback: "/index.html",
         navigateFallbackDenylist: [/^\/api\//],
         cleanupOutdatedCaches: true,

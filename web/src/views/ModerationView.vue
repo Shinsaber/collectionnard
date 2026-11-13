@@ -19,150 +19,13 @@
           {{ t("moderation.empty") }}
         </p>
         <div v-else class="flex flex-col gap-5">
-          <section
+          <ModerationTargetCard
             v-for="q in queue"
             :key="q.target_id"
-            class="flex flex-col gap-3 rounded-2xl bg-bar p-4"
-            data-test="moderation-item"
-          >
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <RouterLink
-                v-if="q.item"
-                :to="`/items/${q.item.id}`"
-                class="font-bold text-link"
-                >{{ itemLabel(q.item, lang) }}</RouterLink
-              >
-              <button
-                v-if="q.author_id"
-                type="button"
-                class="rounded-full bg-tint px-3 py-1 text-xs font-semibold text-tint-ink"
-                data-test="author-recap"
-                @click="openHistory(q.author_id)"
-              >
-                {{
-                  t("moderation.recap", {
-                    recent: q.author_recap.hidden_90d,
-                    total: q.author_recap.hidden_total,
-                  })
-                }}
-              </button>
-            </div>
-            <div
-              v-if="q.comment"
-              class="flex flex-col gap-1 rounded-2xl bg-surface p-4 shadow-card"
-              data-test="moderation-comment"
-            >
-              <span class="text-[13px] text-muted">
-                {{
-                  t("moderation.commentBy", {
-                    name: q.comment.author?.username ?? "?",
-                  })
-                }}
-              </span>
-              <p class="whitespace-pre-line">{{ q.comment.body }}</p>
-            </div>
-            <p
-              v-if="q.comment && (q.review || q.article)"
-              class="text-xs font-semibold text-muted"
-            >
-              {{
-                t(
-                  q.article
-                    ? "moderation.inThreadOfArticle"
-                    : "moderation.inThreadOf",
-                )
-              }}
-            </p>
-            <div
-              v-if="q.article"
-              class="flex flex-col gap-1 rounded-2xl bg-surface p-4 shadow-card"
-              data-test="moderation-article"
-            >
-              <span class="font-bold">{{ q.article.title }}</span>
-              <a
-                :href="q.article.url"
-                target="_blank"
-                rel="nofollow ugc noopener noreferrer"
-                class="break-all font-mono text-xs text-link"
-                >{{ q.article.url }}</a
-              >
-              <p v-if="q.article.message" class="whitespace-pre-line text-sm">
-                {{ q.article.message }}
-              </p>
-              <span class="text-[13px] text-muted">{{
-                t("moderation.by", { name: q.article.author?.username ?? "?" })
-              }}</span>
-            </div>
-            <ReviewCard
-              v-else-if="q.review"
-              :review="q.review"
-              :schema="q.review_type?.attributes_schema"
-            >
-              <template #heading>
-                <span class="font-bold">{{
-                  q.review.author?.display_name ||
-                  q.review.author?.username ||
-                  "?"
-                }}</span>
-                <span
-                  class="rounded-full bg-tint px-2.5 py-0.5 text-xs font-semibold text-tint-ink"
-                  >{{ t(`reviews.visibility.${q.review.visibility}`) }}</span
-                >
-              </template>
-            </ReviewCard>
-            <p v-else class="text-sm text-muted">{{ t("moderation.gone") }}</p>
-
-            <ul class="flex flex-col gap-2" data-test="moderation-reports">
-              <li
-                v-for="r in q.reports"
-                :key="r.id"
-                class="flex flex-col gap-0.5 rounded-xl bg-surface px-3 py-2 text-sm"
-              >
-                <span>
-                  <strong>{{ t(`reviews.report.reasons.${r.reason}`) }}</strong>
-                  ·
-                  <button
-                    type="button"
-                    class="text-link"
-                    @click="openHistory(r.reporter_id)"
-                  >
-                    {{ r.reporter?.display_name || r.reporter?.username }}
-                  </button>
-                  <span
-                    v-if="r.reporter_dismissed > 0"
-                    class="ml-1 text-xs text-muted"
-                    >{{
-                      t("moderation.reporterDismissed", r.reporter_dismissed)
-                    }}</span
-                  >
-                </span>
-                <span v-if="r.details" class="text-muted">{{ r.details }}</span>
-              </li>
-            </ul>
-
-            <div
-              v-if="
-                q.target_kind === 'comment'
-                  ? q.comment
-                  : q.target_kind === 'article'
-                    ? q.article
-                    : q.review
-              "
-              class="flex flex-wrap justify-end gap-2"
-            >
-              <ElButton
-                data-test="moderation-dismiss"
-                @click="act(kindOf(q.target_kind), q.target_id, 'dismiss')"
-                >{{ t("moderation.dismiss") }}</ElButton
-              >
-              <ElButton
-                type="danger"
-                data-test="moderation-hide"
-                @click="act(kindOf(q.target_kind), q.target_id, 'hide')"
-                >{{ t("moderation.hide") }}</ElButton
-              >
-            </div>
-          </section>
+            :entry="q"
+            @act="act"
+            @history="openHistory"
+          />
           <ElPagination
             class="justify-end"
             hide-on-single-page
@@ -183,161 +46,53 @@
       </ElTabPane>
 
       <ElTabPane name="log" :label="t('moderation.log')" lazy>
-        <AppSpinner v-if="loadingLog" />
-        <ul v-else class="flex flex-col gap-2" data-test="moderation-log">
-          <li
-            v-for="e in log"
-            :key="e.id"
-            class="flex flex-col gap-1 rounded-2xl bg-surface p-3 text-sm shadow-card"
-          >
-            <div class="flex flex-wrap items-center gap-2">
-              <span class="font-bold">{{
-                t(`moderation.actions.${e.action}`)
-              }}</span>
-              <span class="text-muted">{{
-                t(`moderation.kinds.${kindOf(e.target_kind)}`)
-              }}</span>
-              <span class="text-muted">{{
-                t("moderation.by", { name: e.moderator?.username ?? "?" })
-              }}</span>
-              <span class="text-muted">·</span>
-              <button
-                v-if="e.author_id"
-                type="button"
-                class="text-link"
-                @click="openHistory(e.author_id)"
-              >
-                {{ e.target_author?.username }}
-              </button>
-              <span class="ml-auto font-mono text-[11px] text-muted">{{
-                new Date(e.created_at).toLocaleString(lang, {
-                  dateStyle: "short",
-                  timeStyle: "short",
-                })
-              }}</span>
-              <ElButton
-                v-if="e.action === 'hide' && e.still_hidden"
-                size="small"
-                data-test="moderation-restore"
-                @click="act(kindOf(e.target_kind), e.target_id, 'restore')"
-                >{{ t("moderation.restore") }}</ElButton
-              >
-            </div>
-            <p v-if="e.reason" class="text-muted">« {{ e.reason }} »</p>
-            <p
-              v-if="e.excerpt"
-              class="line-clamp-3 border-l-2 border-line pl-2"
-            >
-              {{ e.excerpt }}
-            </p>
-          </li>
-        </ul>
-        <ElPagination
-          class="mt-3 justify-end"
-          hide-on-single-page
-          layout="prev, pager, next"
+        <ModerationLog
+          :entries="log"
           :total="logTotal"
-          :page-size="PER_PAGE"
-          :current-page="logPage"
-          @current-change="(p: number) => ((logPage = p), loadLog())"
+          :page="logPage"
+          :per-page="PER_PAGE"
+          :loading="loadingLog"
+          @page="(p: number) => ((logPage = p), loadLog())"
+          @act="act"
+          @history="openHistory"
         />
       </ElTabPane>
     </ElTabs>
 
-    <ElDialog
-      v-model="historyOpen"
-      :title="
-        history
-          ? t('moderation.historyOf', { name: history.user.username })
-          : ''
-      "
-      width="min(640px, 94vw)"
-      append-to-body
-    >
-      <div
-        v-if="history"
-        class="flex flex-col gap-3 text-sm"
-        data-test="moderation-history"
-      >
-        <p>
-          {{
-            t("moderation.recap", {
-              recent: history.recap.hidden_90d,
-              total: history.recap.hidden_total,
-            })
-          }}
-          ·
-          {{
-            t(
-              "moderation.reporterDismissed",
-              history.recap.dismissed_reports_90d,
-            )
-          }}
-        </p>
-        <p v-if="history.entries.length === 0" class="text-muted">
-          {{ t("moderation.noHistory") }}
-        </p>
-        <ul class="flex flex-col gap-1.5">
-          <li
-            v-for="e in history.entries"
-            :key="e.id"
-            class="rounded-lg bg-soft px-3 py-2"
-          >
-            <strong>{{ t(`moderation.actions.${e.action}`) }}</strong>
-            <span class="text-muted">
-              · {{ new Date(e.created_at).toLocaleDateString(lang) }}
-              <template v-if="e.reason"> · « {{ e.reason }} »</template></span
-            >
-            <p v-if="e.excerpt" class="mt-1 line-clamp-2">{{ e.excerpt }}</p>
-          </li>
-        </ul>
-        <template v-if="history.dismissed_reports.length > 0">
-          <h3 class="font-bold">{{ t("moderation.dismissedReports") }}</h3>
-          <ul class="flex flex-col gap-1">
-            <li
-              v-for="r in history.dismissed_reports"
-              :key="r.id"
-              class="text-muted"
-            >
-              {{ t(`reviews.report.reasons.${r.reason}`) }} ·
-              {{ new Date(r.created_at).toLocaleDateString(lang) }}
-            </li>
-          </ul>
-        </template>
-      </div>
-    </ElDialog>
+    <ModerationHistoryDialog ref="historyDialog" />
   </div>
 </template>
 
 <script setup lang="ts">
 // Modération des avis (I-1), pour les admins et les modérateurs : file des contenus signalés, journal de
 // toutes les actions, historique d'un membre. Aucune sanction automatique : les récapitulatifs éclairent la
-// décision.
+// décision. La carte d'une cible, le journal, l'historique et les articles à valider sont dans
+// `components/moderation/` ; la vue charge la file et le journal, et prend les décisions.
 import { onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import { ElMessageBox } from "element-plus";
 import { moderationApi } from "@/api/client";
-import { useLang } from "@/composables/useLang";
 import { useNotify } from "@/composables/useNotify";
 import { useConfirmDialog } from "@/composables/useConfirmDialog";
+import { useReasonPrompt } from "@/composables/useReasonPrompt";
 import { useNotificationsStore } from "@/stores/notifications";
-import { itemLabel } from "@/lib/schema";
 import AppSpinner from "@/components/common/AppSpinner.vue";
 import PageHeader from "@/components/common/PageHeader.vue";
+import ModerationHistoryDialog from "@/components/moderation/ModerationHistoryDialog.vue";
+import ModerationLog from "@/components/moderation/ModerationLog.vue";
+import ModerationTargetCard from "@/components/moderation/ModerationTargetCard.vue";
 import PendingArticles from "@/components/moderation/PendingArticles.vue";
-import ReviewCard from "@/components/review/ReviewCard.vue";
 import type {
-  ModerationHistory,
-  ModerationItem,
-  ModerationLogEntry,
-} from "@/api/types";
+  ModerationAction,
+  ModerationKind,
+} from "@/components/moderation/kinds";
+import type { ModerationItem, ModerationLogEntry } from "@/api/types";
 
 const PER_PAGE = 20;
 
 const { t } = useI18n();
-const { lang } = useLang();
 const { notifyError, notifySuccess } = useNotify();
 const { confirm } = useConfirmDialog();
+const { askReason } = useReasonPrompt();
 const notifications = useNotificationsStore();
 
 const tab = ref<"queue" | "articles" | "log">("queue");
@@ -349,8 +104,9 @@ const log = ref<ModerationLogEntry[]>([]);
 const logTotal = ref(0);
 const logPage = ref(1);
 const loadingLog = ref(true);
-const history = ref<ModerationHistory | null>(null);
-const historyOpen = ref(false);
+const historyDialog = ref<InstanceType<typeof ModerationHistoryDialog> | null>(
+  null,
+);
 
 async function loadQueue() {
   loadingQueue.value = true;
@@ -359,6 +115,12 @@ async function loadQueue() {
       page: queuePage.value,
       per_page: PER_PAGE,
     });
+    // Dernière cible de la page traitée : la page précédente, comme PendingArticles.
+    if (res.data.length === 0 && queuePage.value > 1) {
+      queuePage.value--;
+      await loadQueue();
+      return;
+    }
     queue.value = res.data;
     queueTotal.value = res.total;
   } catch (e) {
@@ -384,44 +146,27 @@ async function loadLog() {
   }
 }
 
-async function openHistory(userId: string) {
-  try {
-    history.value = await moderationApi.history(userId);
-    historyOpen.value = true;
-  } catch (e) {
-    notifyError(e);
-  }
+function openHistory(userId: string) {
+  historyDialog.value?.open(userId);
 }
-
-/** Masquer demande un motif, montré à l'auteur ; classer et rétablir se confirment. */
-const kindOf = (k: string): "review" | "comment" | "article" =>
-  k === "comment" || k === "article" ? k : "review";
 
 /** Articles en attente : chargés et paginés par `PendingArticles`, qui remonte leur nombre pour l'onglet. */
 const pendingTotal = ref(0);
 
+/** Masquer demande un motif, montré à l'auteur ; classer et rétablir se confirment. */
 async function act(
-  kind: "review" | "comment" | "article",
+  kind: ModerationKind,
   targetId: string,
-  action: "hide" | "restore" | "dismiss",
+  action: ModerationAction,
 ) {
   let reason = "";
   if (action === "hide") {
-    try {
-      const res = await ElMessageBox.prompt(
-        t("moderation.reasonPrompt"),
-        t("moderation.hide"),
-        {
-          confirmButtonText: t("moderation.hide"),
-          cancelButtonText: t("common.cancel"),
-          confirmButtonClass: "el-button--danger",
-          inputValidator: (v: string) => !!v?.trim() || t("errors.required"),
-        },
-      );
-      reason = res.value.trim();
-    } catch {
-      return;
-    }
+    const given = await askReason({
+      message: t("moderation.reasonPrompt"),
+      action: t("moderation.hide"),
+    });
+    if (given === null) return;
+    reason = given;
   } else {
     const ok = await confirm({
       message: t(`moderation.confirm.${action}`),

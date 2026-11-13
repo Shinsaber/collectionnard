@@ -165,7 +165,7 @@ L'audit relève la taille de chaque liste (`outils.sh`) : elle ne doit que baiss
 | G3 — rien en dur | Aucun nom de type ni UUID des paquets en littéral dans le socle (Go hors connecteurs, TypeScript hors catalogues i18n) ni dans une migration postérieure à 013 | `domains/guards_test.go` (`testdata/hard_coded.txt`), `web/src/conventions.test.ts` | en place (aucune exception) |
 | G4 — paquets de domaine | `x-title` et `x-description` en `fr` et `en`, `x-labels` de chaque propriété, `x-enum-labels` de chaque valeur d'une propriété du type, `x-order` complet, clés et valeurs d'enum en snake_case ASCII, préfixe d'UUID de la sorte, noms uniques | `domains/guards_test.go` ; `testdata/package_conventions.txt` | en place (22 exceptions à la pose, 11 types ; étendu au lot F au `x-sort` et aux libellés des catégories d'images, liste vide) |
 | G5 — vues et composants testés | Tout `.vue` de `views/` et `components/` est importé directement par un `*.test.ts` ; seule exception admise (décision 6) : un composant sans fonctionnel que le test d'un parent rend vraiment, l'entrée nommant ce test | `web/src/conventions.test.ts` ; `tests/untested.json` | en place (108 exceptions à la pose ; 22 depuis le lot E, toutes de la décision 6) |
-| G6 — taille | Aucun `.vue` au-dessus de 400 lignes ; un fichier en exception ne grandit pas | idem ; `tests/oversized.json` | en place (2 exceptions à la pose) |
+| G6 — taille | Aucun `.vue` au-dessus de 400 lignes ; un fichier en exception ne grandit pas | idem ; `tests/oversized.json` | en place (2 exceptions à la pose ; vide depuis le lot G) |
 | G7 — points uniques | `v-html`, `axios` (hors `isAxiosError`) et la lecture directe d'une clé `x-*` restent dans les fichiers prévus | idem ; `tests/single-points.json` | en place (3 exceptions à la pose ; vide depuis le lot F) |
 | G8 — fixtures | `tests/fixtures/seed-schemas.json` correspond aux paquets | idem ; `tests/fixtures-missing.json` | en place (7 exceptions à la pose ; vide depuis le lot F : 54 schémas, types d'avis compris) |
 | Blocage et anonymat | Toute sorte de contenu acceptée par `POST /me/blocks` (lue dans l'`enum` de la spec) a son cas « auteur non nommé » (422), ou est déclarée toujours nommée | `handler/block_test.go` | en place |
@@ -175,7 +175,7 @@ L'audit relève la taille de chaque liste (`outils.sh`) : elle ne doit que baiss
 | `errors.Is` | Aucune comparaison d'erreur par `==`, aucune assertion de type sur une erreur | `errorlint` dans `.golangci.yml` | en place |
 | Variables d'environnement | Toute variable lue par le serveur (`config.go`, `main.go`) ou par ses sous-commandes (`cmd.go`) est posée par le service `server` ou `migrate` des deux fichiers compose, ou par l'`ENV` de l'image, et nommée dans le README ; toute variable de `.env.example` est lue par un fichier compose, et l'inverse | `config/deploy_test.go` | en place |
 | Version de Node | Même version majeure pour l'image de build (`web/Dockerfile`), `@types/node` et le Node qui lance les tests, celui du shell Nix | `web/src/conventions.test.ts` | en place |
-| Budget du bundle | Taille du chunk d'entrée et du précache sous un plafond | script après `npm run build` | lot G |
+| Budget du bundle | Chargement initial (chunk d'entrée et ses imports statiques, gzip) et précache du service worker sous leurs plafonds ; la police SVG de primeicons hors du précache ; la fiche d'un item n'embarque pas markdown-it | `web/scripts/bundle-budget.mjs`, `npm run budget` après `npm run build` | en place (lot G : 255 KiB pour 280, 3 854 KiB pour 4 100) |
 
 ## 5. Ce qu'un changement apporte
 
@@ -219,9 +219,10 @@ L'audit relève la taille de chaque liste (`outils.sh`) : elle ne doit que baiss
 | Intégration et profil de couverture | `go-integration` | `go test -tags integration -shuffle=on -coverpkg=./... -coverprofile=cover.out ./...` (tous les paquets) |
 | Planchers Go | `go-integration` | `go run ./internal/tools/covercheck cover.out` |
 | Tests du front, gardes G5 à G8, version de Node, planchers | `web` | `npm run test:coverage` (seuils dans `vite.config.ts`) |
+| Budget du bundle | `web` | `npm run budget` après `npm run build` |
 | Les deux images se construisent | `images-build`, sur les pull requests | `docker/build-push-action`, sans publication, `linux/amd64` |
 
-Les gardes des lots A à D tournent avec ces suites ; celui du lot G (budget du bundle) s'y ajoutera. Hors CI : le modèle de pull request
+Les gardes des lots A à G tournent avec ces suites. Hors CI : le modèle de pull request
 (`.github/pull_request_template.md`) reprend la liste « terminé », et l'audit (`/audit`) compare la couverture aux
 planchers et relève la taille des listes d'exceptions.
 

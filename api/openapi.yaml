@@ -6550,7 +6550,8 @@ paths:
       description: |
         Retourne les relations impliquant cet item, qu'il soit **source** (sortantes)
         ou **cible** (entrantes), **paginées** (100 par page par défaut, 100 au plus) et triées par
-        nom du type de relation, puis par l'attribut `order`, puis par date de création.
+        nom du type de relation, puis par le rang que nomme le `x-sort` du type (absent en dernier),
+        puis par date de création.
 
         Chaque relation inclut ses deux extrémités (`source_item`, `target_item`) avec leurs
         attributs, mais **ni** `relation_type` **ni** `item_type` : leurs schémas se répétaient à
@@ -6561,7 +6562,8 @@ paths:
         - `source_item_id == id` → relation sortante
         - `target_item_id == id` → relation entrante
 
-        Filtrable par type de relation pour ne voir que certains liens.
+        Filtrable par type de relation pour ne voir que certains liens, ou réduite à
+        l'**appartenance** de l'item (`part_of=true`).
       operationId: listItemRelations
       parameters:
         - $ref: "#/components/parameters/page"
@@ -6581,6 +6583,15 @@ paths:
           schema:
             type: string
             format: uuid
+        - name: part_of
+          in: query
+          description: |
+            `true` : seulement les relations **entrantes** d'un type de composition (`x-completeness`),
+            c'est-à-dire ce dont l'item fait partie (l'édition d'un tome, la saison d'un épisode). La fiche
+            les lit ainsi, quelle que soit la page où tombent les autres relations (audit Q-022).
+            Toute autre valeur que `true` ou `false` : 400 `bad_request`.
+          schema:
+            type: boolean
       responses:
         "400":
           $ref: "#/components/responses/BadRequest"

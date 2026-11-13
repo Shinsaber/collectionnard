@@ -474,6 +474,40 @@ describe("ModerationView", () => {
     w.unmount();
   });
 
+  // Lot G (audit 2026-11-11) : la dernière cible d'une page traitée, la page rechargée était vide et le
+  // pager disparaissait avec elle ; la file revient à la page précédente, comme les articles en attente.
+  it("revient à la page précédente quand la dernière cible d'une page est traitée", async () => {
+    let treated = false;
+    api.queue.mockImplementation(({ page: p }: { page: number }) => {
+      const count = p === 2 ? (treated ? 0 : 1) : 20;
+      return Promise.resolve(
+        page(
+          Array.from({ length: count }, (_, i) => ({
+            ...reportedReview,
+            target_id: `r${p}-${i}`,
+          })),
+          treated ? 20 : 21,
+          p,
+        ),
+      );
+    });
+    api.act.mockImplementation(async () => {
+      treated = true;
+    });
+    const w = await mountView();
+    await w
+      .findAll(".el-pager li.number")
+      .find((li) => li.text() === "2")!
+      .trigger("click");
+    await flushPromises();
+    await w.find('[data-test="moderation-dismiss"]').trigger("click");
+    await flushPromises();
+    await confirmBox();
+    expect(api.queue).toHaveBeenLastCalledWith({ page: 1, per_page: 20 });
+    expect(w.findAll('[data-test="moderation-item"]')).toHaveLength(20);
+    w.unmount();
+  });
+
   // ── Historique d'un membre ──────────────────────────────────────────
 
   it("ouvre l'historique de l'auteur : récapitulatif, décisions passées, signalements classés", async () => {

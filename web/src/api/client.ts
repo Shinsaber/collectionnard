@@ -620,7 +620,13 @@ export const itemApi = {
    */
   relations: (
     id: string,
-    params?: { relation_type_id?: string; page?: number; per_page?: number },
+    params?: {
+      relation_type_id?: string;
+      page?: number;
+      per_page?: number;
+      /** Seulement l'appartenance : relations entrantes de composition (audit Q-022). */
+      part_of?: boolean;
+    },
   ) =>
     http
       .get<PaginatedResponse<ItemRelation>>(`/items/${id}/relations`, {

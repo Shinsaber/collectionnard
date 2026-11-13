@@ -1,7 +1,8 @@
 # Correctifs de l'audit du 2026-11-11 — lots 0 et A à G
 
 Branche `correctifs-audit-2026-11`, ouverte le 2026-11-11 depuis `main` (`6e3db72`). **Lots 0 et A à D livrés le
-2026-11-11, lots E et F le 2026-11-13** ; le lot G reste à faire, les décisions du mainteneur sont prises (ci-dessous).
+2026-11-11, lots E à G le 2026-11-13** : la branche est complète. Les décisions du mainteneur sont prises
+(ci-dessous) ; les points « À trancher » des lots E à G l'attendent, à voir à la fin des lots.
 
 Source : le [rapport d'audit du 2026-11-11](../audits/2026-11-11.md), 37 constats ouverts (1 haut, 8 moyens, 28 bas),
 nés pour la plupart des phases 6 et 7, jamais auditées. Le rapport dit ce qui ne va pas ; ce document dit dans quel ordre
@@ -40,7 +41,7 @@ article, il peut toujours fermer le fil. Le masquage par contenu reste une piste
 | D | Contrat | C-009, C-010, C-011, C-012, C-015, C-016, C-017 | petit | spec seule, sans rupture ; Node 26 (flake, `@types/node`) ; `TRUSTED_PROXY` retirée de `.env.example` |
 | E | Tests | Q-005, Q-012, Q-024 | moyen | CI : intégration mélangée (`-shuffle=on`) ; planchers aux cibles ; `golang.org/x/crypto` 0.59.0 |
 | F | Généricité | C-008, C-018, C-019, C-020, C-021, C-022 | moyen | migration 030 ; les sept paquets montent d'une version ; extension `x-sort` ; `label` des catégories d'images ; 422 déclaré sur `PUT /relation-types/{id}` |
-| G | Documentation et dette | C-013, C-014, Q-014, Q-015, Q-021, Q-022, Q-025 | petit à moyen | — |
+| G | Documentation et dette | C-013, C-014, Q-014, Q-015, Q-021, Q-022, Q-025 | petit à moyen | API : `part_of` sur `GET /items/{id}/relations`, sans rupture ; CI : budget du bundle |
 
 Ordre : le lot 0 d'abord, pour que chaque correctif suivant retire une entrée d'une liste d'exceptions au lieu de
 reposer sur une relecture. Il est court et l'instance n'est pas ouverte au public : le constat haut (S-008) attend un lot,
@@ -605,25 +606,58 @@ Aucun plancher à relever. Listes d'exceptions : G4 22 → 0, G7 1 → 0, G8 7 �
 
 ## Lot G — Documentation et dette
 
-- [ ] **C-013, C-014 — documentation à jour.** Les passages listés par le rapport (README, `CLAUDE.md`,
-      [`conception.md`](../conception.md) § 2 et § 4, `server/CLAUDE.md`, `web/CLAUDE.md`, aide de `create-user`). Les
-      énumérations volatiles (numéros de migration, étiquettes d'images) renvoient au fichier au lieu de le recopier.
-      Garde, à l'audit : `outils.sh` relève les fichiers de `docs/` absents des deux tableaux, les liens cassés et les
-      motifs périmés du rapport (`grep` de C-013).
-- [ ] **Q-014 — deux vues sous 400 lignes.** `ModerationView` : carte d'une cible signalée, onglet des articles,
-      journal, tiroir d'historique, composable pour la saisie du motif. `ItemDetailView` : composable pour les états des
-      avis et des articles. Les tests du lot E doivent passer sans être modifiés. Liste de G6 vide.
-- [ ] **Q-015 — file de modération en lots.** Contenus, items et signalements de la page chargés par `= ANY($1)`.
-      Test d'abord, intégration : un compteur de requêtes (traceur pgx) borne `ListModerationQueue` pour une page de 20.
-- [ ] **Q-021 — poids de la fiche et du précache.** `ReviewSection` et `ArticleSection` en `defineAsyncComponent` ;
-      `globIgnores` sur la police SVG de primeicons.
-      Garde : un script lancé après `npm run build` plafonne le chunk d'entrée et le précache, et vérifie que le chunk de
-      la fiche n'embarque pas markdown-it.
-- [ ] **Q-022 — appartenance au-delà de 100 relations.** Requête dédiée pour l'appartenance ; « n autres » quand les
-      sous-relations dépassent la page. Test d'abord : `partOf` avec la relation entrante en page 2.
-- [ ] **Q-025 — `outils.sh` mesure juste.** Motif `from ['"]axios['"]`, trois fichiers ajoutés à la colonne
-      « SchemaBuilder », `--name-status` complet, repli « aucun ». Vérification : deux fichiers listés pour axios, plus
-      de 0 dans la colonne.
+**Livré le 2026-11-13.** Dernier lot de la branche. Une route reçoit un paramètre (`part_of`), sans rupture ; ni
+migration, ni paquet. La liste de G6 est vide ; le garde du budget du bundle est en place.
+
+- [x] **C-013, C-014 — documentation à jour.** README : phase 7 close, migrations et images de base renvoyées à leurs
+      fichiers au lieu d'être recopiées, arborescence (dossiers `review/`, `moderation/`, `gifts/`, `loans/`…), quatre
+      rôles, routes des phases 6 et 7 dans le tableau. `CLAUDE.md` : phase 7 close. `docs/conception.md` : la note quitte
+      `Watching` et `CollectionItem` (§ 2 et § 4 : elle est un avis), tableau des types de collection réparé, rôle de
+      modérateur complet (§ 5), « Phases 1 à 7 ». `server/CLAUDE.md` : six niveaux d'accès ; commentaire du paquet
+      `handler` ; aide de `create-user` (`--contributor`, `--moderator`). `web/CLAUDE.md` : chemins `components/gifts/`
+      et `components/loans/`, nouveaux composables et composants. Deux points du constat étaient déjà corrigés (les
+      54 schémas au lot F, la liste des limites d'écriture). L'effet de `npm audit fix --force` a été vérifié à blanc :
+      il rétrograderait six paquets annoncés majeurs, pas seulement eslint comme le disait le rapport.
+      Garde, à l'audit : `outils.sh` écrit `docs.txt` (fichiers de `docs/` absents des deux tableaux, liens relatifs
+      cassés, motifs périmés de C-013 et C-014), vu détecter un document et un lien posés pour l'essai.
+- [x] **Q-014 — deux vues sous 400 lignes.** `ModerationView` 446 → 191 lignes : `ModerationTargetCard` (carte d'une
+      cible signalée), `ModerationLog` (journal), `ModerationHistoryDialog` (historique d'un membre) dans
+      `components/moderation/`, `useReasonPrompt` pour la saisie du motif, qui sert aussi `PendingArticles`.
+      `ItemDetailView` 461 → 392 : `useItemReviews` (états des avis et des articles), `useRelationActions` (dialogues,
+      suppression confirmée, pagination des relations), `components/review/lazy.ts`. Les 22 tests de `ModerationView` et
+      ceux d'`ItemDetailView` passent sans modification ; 19 tests pour les nouveaux composants et le composable. G6 vide.
+- [x] **Q-015 — file de modération en lots.** `fillModerationItems` charge commentaires, articles, avis, types d'avis,
+      items, tags, signalements et récapitulatifs de la page par `= ANY($1)` : **111 requêtes → 10** pour une page de 20.
+      Test d'abord, `TestModerationQueue_BatchedQueries` : un traceur pgx compte les requêtes (borne 12), et chaque entrée
+      est comparée à l'ancien chargement cible par cible. `NewPgStoreFromConfig` pose le traceur. Changement voulu : une
+      erreur de base que l'ancien code taisait (item, type d'avis, article d'un commentaire) fait échouer l'appel.
+- [x] **Q-021 — poids de la fiche et du précache.** `ReviewSection` et `ArticleSection` par `defineAsyncComponent`
+      (`components/review/lazy.ts`) : la fiche n'importe plus markdown-it ni DOMPurify. `globIgnores` retire la police SVG
+      de primeicons du précache : 4 186 → 3 854 KiB. Garde `web/scripts/bundle-budget.mjs` (`npm run budget`, en CI après
+      le build) : chargement initial ≤ 280 KiB gzip (mesure 255), précache ≤ 4 100 KiB, police SVG absente, fiche sans
+      markdown-it. Vu échouer sur l'ancien montage (import statique, police précachée).
+- [x] **Q-022 — appartenance au-delà de 100 relations.** `GET /items/{id}/relations?part_of=true` : les relations
+      entrantes de composition seules (`ListPartOfPage`) ; la fiche les lit à part, quelle que soit la page où tombent
+      les autres. Sous des sous-relations tronquées, `RelationTree` signale « … et n de plus, sur sa fiche », avec le
+      lien. Tests d'abord : `TestListPartOfPage` (101 relations, l'appartenance créée en dernier),
+      `TestListItemRelations_PartOf`, `ItemDetailView` (appartenance hors de la page), `RelationTree`. Le chargement des
+      sous-relations sort dans `useSubRelations` (`RelationTree` 396 → 372 lignes). La spec décrivait encore le tri par
+      `order` : corrigé (`x-sort`).
+- [x] **Q-025 — `outils.sh` mesure juste.** Motif `from ['"]axios['"]`, hors tests : deux fichiers
+      (`stores/auth.ts`, `stores/offline.ts`) ; colonne SchemaBuilder sur les huit fichiers de l'éditeur (`x-enum-labels`
+      11, `x-widget` 8) ; `--name-status` complet ; repli « aucun » sur les deux sections muettes.
+- [x] **Défaut trouvé par le découpage**, corrigé avec son test (vu en échec) : la dernière cible d'une page de la file
+      traitée, la page rechargée était vide et le pager disparaissait ; la file revient à la page précédente, comme
+      `PendingArticles`.
+
+Mesures après le lot : Go 84,4 % (`handler` 82,1, `store` 84,3) ; front 82,4 / 79,7 / 72,8 / 84,0 % ; 1 053 tests du
+front. Aucun plancher à relever. Listes d'exceptions : G6 2 → 0.
+
+**À trancher** (avec ceux des lots E et F, à la fin des lots) :
+
+- textes de la modération : un article ou un commentaire supprimé depuis son signalement affiche « Avis supprimé par son
+  auteur » ; un commentaire supprimé dont le fil existe encore montre le fil, sans bouton ni explication ;
+- `NewPgStore` ne ferme pas le pool quand le premier ping échoue (antérieur au lot, laissé tel quel).
 
 ## Constats sans test automatique
 

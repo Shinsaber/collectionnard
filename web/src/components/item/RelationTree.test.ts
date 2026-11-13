@@ -193,6 +193,29 @@ describe("RelationTree", () => {
     expect(readonly.find('[data-test="relation-more"]').exists()).toBe(false);
   });
 
+  // Audit Q-022 : au-delà d'une page, les sous-relations ne sont plus tronquées sans le dire.
+  it("signale les sous-relations au-delà de la page, avec un lien vers la fiche", async () => {
+    api.relations.mockResolvedValue({
+      ...page([
+        rel(
+          "r-sub",
+          credited,
+          item("ep-1", "Cat's in the Bag"),
+          item("p-2", "Anna Gunn"),
+          {},
+        ),
+      ]),
+      total: 130,
+    });
+    const w = mountTree({ relations: [first] });
+    await flushPromises();
+    await w.find('li button[aria-expanded="false"]').trigger("click");
+    await flushPromises();
+    const more = w.find('[data-test="sub-relations-more"]');
+    expect(more.text()).toBe("… et 129 de plus, sur sa fiche");
+    expect(more.find("a").attributes("href")).toBe("/items/ep-1");
+  });
+
   it("déplie les sous-relations de l'item lié à la demande", async () => {
     api.relations.mockResolvedValue(
       page([

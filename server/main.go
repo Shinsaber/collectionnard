@@ -39,7 +39,7 @@ const usage = `usage: colec-server [serve|migrate|seed|install-domain|create-use
            SEED_ON_EMPTY=true as confirmation)
   install-domain [--dry-run] <domain>… | --all
            install or update domain packages (types); no argument: list them
-  create-user <username> <email> [--admin]
+  create-user <username> <email> [--admin|--contributor|--moderator]
            create an account; the password is prompted (or read from stdin)
   hash-password <pw>  print a bcrypt hash (to create a user by SQL)
 `

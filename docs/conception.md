@@ -111,7 +111,8 @@ Les attributs dynamiques s'appliquent au lien `CollectionItem`.
 
 Nœud unique dans le graphe. Représente n'importe quel objet : une série, un épisode, un DVD, un auteur, un studio, etc.
 Un item est unique dans le système — plusieurs utilisateurs peuvent le lier à leurs collections respectives.
-Les données spécifiques à un utilisateur (état, prix d'achat, note…) sont portées par le lien `CollectionItem`, pas par l'item lui-même.
+Les données spécifiques à un utilisateur (état, prix d'achat…) sont portées par le lien `CollectionItem`, pas par l'item lui-même ;
+la note et l'avis sur une œuvre vont sur `Review` (un par utilisateur et par item, phase 6).
 
 #### ItemType
 
@@ -221,18 +222,20 @@ d'autres codes de langue, et les traductions de types / champs / enums se compl�
 | ---------------- | ------------------ | ------------------------- |
 | broadcast_on     | Series → Broadcast | broadcast_start_year      |
 | contains_season  | Broadcast → Season | —                         |
-| contains_episode | Season → Episode   | order (tri des relations) |
-| released_as      | Series → DVD       | —                         |
-| includes_episode | DVD → Episode      | disc, track               |
+| contains_episode | Season → Episode   | order (rang : `x-sort`)   |
+| released_as      | Series → DVD       | order (rang dans un coffret) |
+| includes_episode | DVD → Episode      | disc, track (rang : `x-sort`) |
 
 **CollectionTypes :**
 
 | CollectionType | Attributs du lien CollectionItem |
-| ReviewType | Critères notés d'un avis (`docs/phases/interactions.md`) |
 | -------------- | -------------------------------------------------------------------------- |
 | Ownership | condition (new/very_good/good/fair/poor), purchase_price et estimated_value (unitaires, privés), acquisition_date, photos |
-| Watching | watched_at, rating, progress |
+| Watching | watched_at, progress (la note est un avis, `Review`, depuis la migration 013) |
 | Wishlist | priority, max_budget |
+
+Les critères notés d'un avis vivent sur un `ReviewType` (`ComicReview` : `story`, `art`…), décrit dans
+[`docs/phases/interactions.md`](phases/interactions.md).
 
 **Graphe de données :**
 
@@ -257,7 +260,7 @@ User "shinsaber" :
 ├── Collection "Mes DVDs" (type: Ownership)
 │     └── Coffret DVD Intégrale {condition: "new", purchase_price: 45, acquisition_date: 2020-12-25}
 └── Collection "Séries vues" (type: Watching)
-      └── Breaking Bad {watched_at: 2023-03-15, rating: 10, progress: 100}
+      └── Breaking Bad {watched_at: 2023-03-15, progress: 100}   (sa note : un avis, `Review`)
 ```
 
 ### Autres cas d'usage (post-MVP)
@@ -275,7 +278,7 @@ User "shinsaber" :
 | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Admin**           | Crée / modifie les ItemTypes, RelationTypes, CollectionTypes et installe les paquets de domaine. Écrit et supprime dans le catalogue. Gère les comptes, les invitations, l'import / export et les images. Modère les propositions. |
 | **Contributeur**    | (Phase 4, P4-3) Écrit directement dans le catalogue (items, relations, images, sources externes), sans supprimer d'item ; modère les propositions des autres. Ni méta-types ni administration.                                     |
-| **Modérateur**      | (Phase 6, I-1) Traite les signalements avec les admins : masque, rétablit ou classe sans suite un avis, consulte le journal et l'historique d'un membre ; n'écrit pas dans le catalogue (rôle unique par compte)                   |
+| **Modérateur**      | (Phase 6, I-1) Traite les signalements avec les admins : masque, rétablit ou classe sans suite un avis, un commentaire ou un article (I-1 à I-3), valide les articles proposés, consulte le journal et l'historique d'un membre ; n'écrit pas dans le catalogue (rôle unique par compte)                   |
 | **Membre** (`user`) | Crée ses collections (visibilité au choix), y ajoute des items existants, consulte le catalogue ; propose des créations ou corrections, modérées ; signale ; invite si `MEMBER_INVITES`.                                           |
 | **Visiteur**        | Sans compte : profils et collections publics (`/u/…`, `/c/…`) et liens de partage (`/share`), en lecture seule ; les champs `x-private` sont retirés par le serveur.                                                               |
 
@@ -622,7 +625,10 @@ partout ; planchers de couverture validés.
       (migration 030, qui la pose aussi sur la copie de référence des paquets), éditeur de schéma sans perte sur les
       54 schémas des paquets, onze `x-description`, libellés des catégories d'images, lectures des extensions
       ramenées à `lib/schema.ts` et cas partagés Go / TypeScript ; C-018 consigné, à accepter par le mainteneur.
-- [ ] **Lot G — Documentation et dette** (C-013, C-014, Q-014, Q-015, Q-021, Q-022, Q-025).
+- [x] **Lot G — Documentation et dette** (C-013, C-014, Q-014, Q-015, Q-021, Q-022, Q-025 ; 2026-11-13) : documentation à
+      jour et contrôlée à l'audit (`docs.txt`), `ModerationView` et `ItemDetailView` sous 400 lignes, file de modération
+      en dix requêtes, fiche allégée de markdown-it et garde du budget du bundle, appartenance lue à part
+      (`part_of`), mesures d'`outils.sh` justes.
 
 ---
 
@@ -646,9 +652,9 @@ partout ; planchers de couverture validés.
 
 ## Contribuer
 
-Phases 1 à 5 livrées (voir § 8) ; le projet évolue par lots, une branche et une pull request par lot, avec la CI
+Phases 1 à 7 livrées (6 et 7 en test ; voir § 8) ; le projet évolue par lots, une branche et une pull request par lot, avec la CI
 (`.github/workflows/ci.yml`) comme garde-fou. Retours, questions et suggestions : issues du dépôt. Licence MIT (`LICENSE`).
 
 ---
 
-**Dernière mise à jour** : 2026-11-11
+**Dernière mise à jour** : 2026-11-13

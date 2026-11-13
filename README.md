@@ -225,10 +225,9 @@ les ajouts du paquet (champs, valeurs, libellés) sont appliqués.
   `.env.example` ne fournit plus de valeur), `SEED_ON_EMPTY=false` avec `docker-compose.yml` (sinon le compte
   `admin/admin` est créé sur une base vide) ; `docker-compose.prod.yml` l'impose, et `colec-server seed` refuse de
   s'exécuter sans `SEED_ON_EMPTY=true`. `.gitignore` exclut tout `.env*` sauf `.env.example`.
-- Les conteneurs tournent sans privilèges (uid 10001 pour l'API, 101 pour nginx) ; les images de base
-  (`golang:1.27-alpine`, `alpine:3.22`, `node:22-alpine`, `nginxinc/nginx-unprivileged:1.28-alpine`,
-  `postgres:16-alpine`) et les actions de la CI sont épinglées par digest / SHA de commit, suivis par Dependabot
-  (`.github/dependabot.yml`).
+- Les conteneurs tournent sans privilèges (uid 10001 pour l'API, 101 pour nginx) ; les images de base (lignes
+  `FROM` de `server/Dockerfile` et `web/Dockerfile`, `postgres` des fichiers compose) et les actions de la CI sont
+  épinglées par digest / SHA de commit, suivis par Dependabot (`.github/dependabot.yml`).
 - Santé : `GET /api/v1/healthz` (utilisé par le healthcheck compose) ; logs JSON sur stdout
   (`LOG_FORMAT=text` pour du lisible, `LOG_LEVEL=debug|info|warn|error`). Le journal d'accès nginx
   n'écrit pas la query string (les jetons de partage et d'invitation y passent).
@@ -256,8 +255,8 @@ emplacement).
 | [docs/phases/social.md](docs/phases/social.md)                                               | Phase 4 : comptes et invitations, statistiques personnelles, visibilité et partage, contributions                       |
 | [docs/phases/mobile.md](docs/phases/mobile.md)                                               | Phase 5 : photo de couverture, redressement et recadrage, scanner de codes-barres, page « Scanner », retours v0.4.0     |
 | [docs/phases/interactions.md](docs/phases/interactions.md)                                   | Phase 6 (livrée en test) : avis à critères, modération et réactions, commentaires, articles, recommandations et blocage |
-| [docs/phases/exemplaires.md](docs/phases/exemplaires.md)                                     | Phase 7 (en cours, P7-1 livré) : exemplaires multiples (lots avec quantité), amis, prêts, cadeaux réservés              |
-| [docs/phases/correctifs-audit-2026-11.md](docs/phases/correctifs-audit-2026-11.md)           | Correctifs de l'audit du 2026-11-11 (lots 0 et A à F livrés) : décisions prises, lots 0 et A à G, test de chaque constat |
+| [docs/phases/exemplaires.md](docs/phases/exemplaires.md)                                     | Phase 7 (close le 2026-11-08, P7-4b et P7-4c le 2026-11-10) : exemplaires multiples, amis, prêts, cadeaux réservés              |
+| [docs/phases/correctifs-audit-2026-11.md](docs/phases/correctifs-audit-2026-11.md)           | Correctifs de l'audit du 2026-11-11 (lots 0 et A à G livrés) : décisions prises, lots 0 et A à G, test de chaque constat |
 | [docs/tests.md](docs/tests.md)                                                               | Politique de tests : niveaux, planchers de couverture, tests de non-régression, tests de garde                          |
 | [docs/idées.md](docs/idées.md)                                                               | Pistes notées mais non retenues : prêts, cadeaux, comparaison de collections, suivi, suppression du compte…             |
 | [docs/audits/suivi.md](docs/audits/suivi.md)                                                 | Audits récurrents (`/audit`, lecture seule) : suivi des constats à identifiant stable et rapports datés `AAAA-MM-DD.md` |
@@ -289,7 +288,7 @@ collectionnard/
 ├── api/
 │   └── openapi.yaml        # Spécification OpenAPI 3.1 (référence API)
 ├── db/
-│   ├── migrations/         # Migrations SQL tern (001_init.sql = schéma complet, puis 002 à 012)
+│   ├── migrations/         # Migrations SQL tern (001_init.sql = schéma complet, puis une migration par évolution)
 │   ├── seed.sql            # Démo : comptes de dev, Breaking Bad (séries TV, multi-chemin Diffusion + DVD)
 │   ├── seed_bd_manga.sql   # Démo BD / Manga / Romans (Dragon Ball, Astérix, L'Étranger ; Wikidata / BnF)
 │   ├── seed_music.sql      # Démo Musique (Discovery de Daft Punk ; MusicBrainz)
@@ -323,8 +322,8 @@ collectionnard/
         ├── i18n/           # vue-i18n : registre des langues, catalogues fr / en
         ├── lib/            # Logique pure testée : schema, itemSearch, csv, barcode, perspective, images, lightbox…
         ├── composables/    # useLang, useTheme, useNotify, useCamera, usePagination…
-        ├── views/          # Pages (catalogue, fiche, graphe, collections, statistiques, scanner, propositions, profil), admin/, public/
-        └── components/     # common/ (DynamicForm, SchemaBuilder, scanner, recadrage), item/, collection/, external/, sharing/, stats/, proposals/, layout/…
+        ├── views/          # Pages (catalogue, fiche, graphe, collections, statistiques, scanner, propositions, membres, prêts et cadeaux, recommandations, modération, profil), admin/, public/
+        └── components/     # common/ (DynamicForm, SchemaBuilder, scanner, recadrage), item/, collection/, review/ (avis, commentaires, articles), moderation/, gifts/, loans/, account/, offline/, external/, sharing/, stats/, proposals/, layout/…
 ```
 
 ---
@@ -350,9 +349,10 @@ catalogue depuis des bases ouvertes (Wikidata, BnF, MusicBrainz, TVmaze).
 
 ## API
 
-La spécification complète est dans [api/openapi.yaml](api/openapi.yaml). Trois rôles : **admin**, **contributeur**
-(écrit dans le catalogue, modère, ne supprime pas d'item) et **membre** ; les pages publiques et les liens de partage
-sont lisibles sans compte.
+La spécification complète est dans [api/openapi.yaml](api/openapi.yaml). Quatre rôles : **admin**,
+**contributeur** (écrit dans le catalogue, modère les propositions, ne supprime pas d'item), **modérateur** (avis,
+commentaires et articles signalés, articles à valider) et **membre** ; les pages publiques et les liens de partage sont
+lisibles sans compte.
 
 ### Endpoints principaux
 
@@ -367,6 +367,12 @@ sont lisibles sans compte.
 | Items                | `GET /items` (plein texte, filtres et tri par attribut, `related_to`), `GET /items/{id}` (+ `/relations`, `/relations/collections`, `/graph`, `/collections`, `/history`), `GET /items/export` (CSV), `POST /items/duplicates` ; `POST /items`, `PUT /items/{id}`, `POST /items/{id}/revert` ; `DELETE /items/{id}` | JWT / Admin ou contributeur / Admin                      |
 | Relations            | `GET /relations/{id}` ; `POST /relations`, `PUT` / `DELETE /relations/{id}`                                                                                                                                                                                                                                         | JWT / Admin ou contributeur                              |
 | Collections          | CRUD `/collections`, `/collections/{id}/items`, `/export` (JSON, CSV), `POST /collections/import`, `/stats`, `/share-links`                                                                                                                                                                                         | JWT (propriétaire)                                       |
+| Lots, prêts, cadeaux | `PUT` / `DELETE /collections/{id}/lots/{lotId}` (+ `/split`, `/merge`, `/loans`, `/reservations`) ; `PUT` / `DELETE /loans/{id}`, `GET /me/loans`, `/me/borrowings` ; `PUT` / `DELETE /reservations/{id}`, `/hand-over` ; `POST /collections/{id}/gifts/{id}/receive`, `/decline` ; `GET /me/gifts`, `/me/received-gifts`| JWT (propriétaire ; amis pour les réservations)          |
+| Amis                 | `GET` / `POST /me/friends`, `DELETE /me/friends/{id}` ; `GET /me/friend-requests`, `POST …/{id}/accept` ; `GET` / `POST /me/friend-links`, `DELETE /me/friend-links/{id}` ; `GET /friend-links?token=…`, `POST /friend-links/accept`                                                                                | JWT                                                      |
+| Avis                 | `GET /review-types` (+ `/{id}`) ; `GET /items/{id}/reviews` (+ `/summary`, `/mine`), `PUT` / `DELETE /items/{id}/reviews/mine`, `GET /me/reviews`, `GET /public/users/{username}/reviews` ; `PUT` / `DELETE /reviews/{id}/reactions/{kind}`                                                                         | JWT (types : écriture admin)                             |
+| Commentaires, articles| `GET` / `POST /reviews/{id}/comments`, `/articles/{id}/comments` (+ `/close`, `/open`), `PUT` / `DELETE /comments/{id}` ; `GET` / `POST /items/{id}/articles`, `PUT` / `DELETE /articles/{id}`                                                                                                                      | JWT                                                      |
+| Recommandations, blocages| `POST /items/{id}/recommendations` ; `GET /me/recommendations` (+ `/read`), `DELETE /me/recommendations/{id}` ; `GET` / `POST /me/blocks`, `DELETE /me/blocks/{id}`                                                                                                                                                 | JWT                                                      |
+| Signalements, modération| `POST /reports` ; `GET /moderation/queue`, `/count`, `/log`, `/users/{id}/history`, `/articles` ; `POST /moderation/reviews/{id}/hide`, `/restore`, `/dismiss` (de même pour `comments` et `articles`), `POST /moderation/articles/{id}/publish`, `/reject`                                                                                  | JWT / Admin ou modérateur                                |
 | Pages publiques      | `GET /public/users/{username}` (+ `/collections`), `GET /public/collections/{id}` (+ `/items`, `/stats`), `GET /share?token=…` (+ `/items`, `/stats`)                                                                                                                                                               | Anonyme ou JWT (selon la visibilité)                     |
 | Propositions         | `GET` / `POST /proposals`, `/proposals/{id}` (`submit`, `withdraw`, `conflicts`, `comments`), `/proposals/quota`, `/proposals/review-count` ; `accept`, `reject`, `request-changes`                                                                                                                                 | JWT / modération : admin ou contributeur                 |
 | Sources externes     | `GET /external/connectors`, `GET /external/{connector}/works`, `/editions`, `POST /preview`, `POST /propose` ; `POST /external/{connector}/import`                                                                                                                                                                  | JWT / Admin ou contributeur                              |

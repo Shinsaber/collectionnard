@@ -98,6 +98,7 @@ export default {
     deleteRelation: "Supprimer la relation",
     moreActions: "Actions sur la relation",
     noSubRelations: "Aucune sous-relation sortante.",
+    more: "… et {n} de plus, sur sa fiche",
     subRelationsUnavailable: "Sous-relations indisponibles",
     inCollections: "Dans {n} collection | Dans {n} collections",
     inCollectionsTitle: "Dans vos collections",

@@ -188,6 +188,15 @@
               :show-delete="false"
               :max-depth="maxDepth - 1"
             />
+            <p
+              v-if="more[rel.id]"
+              class="py-1 text-xs"
+              data-test="sub-relations-more"
+            >
+              <RouterLink :to="`/items/${linkedId(rel)}`" class="text-link">{{
+                t("items.relations.more", { n: more[rel.id] })
+              }}</RouterLink>
+            </p>
           </div>
         </li>
       </ul>
@@ -201,8 +210,7 @@ import { useI18n } from "vue-i18n";
 import { itemApi } from "@/api/client";
 import { useLang } from "@/composables/useLang";
 import { useNotify } from "@/composables/useNotify";
-import { useMetaTypes } from "@/stores/metaTypes";
-import { byId, withTypes } from "@/lib/relations";
+import { useSubRelations } from "@/composables/useSubRelations";
 import {
   compareRank,
   fieldLabel,
@@ -243,11 +251,12 @@ defineEmits<{
 const { t } = useI18n();
 const { lang } = useLang();
 const { notifyError } = useNotify();
-// Méta-types des sous-relations (l'API ne les joint plus) : lus dans le cache, chargé par la page.
-const metaTypes = useMetaTypes();
-const expanded = ref(new Set<string>());
-const children = ref<Record<string, ItemRelation[]>>({});
-const loading = ref(new Set<string>());
+// Sous-relations dépliées à la demande, avec ce qui dépasse la page (composables/useSubRelations).
+const { expanded, loading, children, more, toggle } = useSubRelations({
+  contextItemId: () => props.contextItemId,
+  linkedId: (rel) => linkedId(rel),
+  maxDepth: () => props.maxDepth,
+});
 
 // Items liés présents dans mes collections (pastille) : une requête par niveau affiché, relancée
 // quand la liste change (relation ajoutée ou supprimée).
@@ -360,37 +369,4 @@ const groups = computed(() => {
   }
   return [...byType.values()];
 });
-
-async function toggle(rel: ItemRelation) {
-  if (expanded.value.has(rel.id)) {
-    expanded.value.delete(rel.id);
-    expanded.value = new Set(expanded.value);
-    return;
-  }
-  if (props.maxDepth <= 0) return;
-  expanded.value.add(rel.id);
-  expanded.value = new Set(expanded.value);
-  if (children.value[rel.id]) return;
-
-  const lid = linkedId(rel);
-  loading.value.add(rel.id);
-  loading.value = new Set(loading.value);
-  try {
-    const res = await itemApi.relations(lid);
-    const itemTypes = byId(metaTypes.itemTypes);
-    const relationTypes = byId(metaTypes.relationTypes);
-    children.value[rel.id] = (res.data ?? [])
-      .map((r) => withTypes(r, itemTypes, relationTypes))
-      .filter(
-        (r) =>
-          r.source_item_id === lid && r.target_item_id !== props.contextItemId,
-      );
-  } catch (e) {
-    children.value[rel.id] = [];
-    notifyError(e, t("items.relations.subRelationsUnavailable"));
-  } finally {
-    loading.value.delete(rel.id);
-    loading.value = new Set(loading.value);
-  }
-}
 </script>

@@ -93,6 +93,7 @@ const en: typeof fr = {
     deleteRelation: "Delete relation",
     moreActions: "Relation actions",
     noSubRelations: "No outgoing sub-relations.",
+    more: "… and {n} more, on its page",
     subRelationsUnavailable: "Sub-relations unavailable",
     inCollections: "In {n} collection | In {n} collections",
     inCollectionsTitle: "In your collections",
