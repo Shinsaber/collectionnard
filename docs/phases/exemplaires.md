@@ -222,7 +222,8 @@ contraintes des collections, profils et avis) et `023_friend_links.sql`. Choix f
 - **Page « Membres »** (`/members`, une seule entrée de menu) : onglet « Amis » (inviter, liens d'ami, demandes reçues
   et envoyées, liste des amis avec lien vers le profil quand il m'est ouvert, `profile_visible`, retrait confirmé) et
   onglet « Annuaire » (`?tab=directory`) ; ouverture d'un lien sur `/friend?token=…` (`/friend/:token` jusqu'au
-  lot B des correctifs de l'audit du 2026-11-11 : le jeton est sorti du chemin, que les journaux gardent).
+  lot B des correctifs de l'audit du 2026-11-11 : le jeton est sorti du chemin, que les journaux gardent ; ancienne
+  forme retirée le 2026-11-14).
 
 Restent en suspens : le défaut de visibilité d'un nouvel avis ne tient pas compte d'un profil `friends` (règle de la
 Phase 6 inchangée : public si le profil est public, anonyme sinon) ; pas de QR code pour le lien d'ami (il faudrait

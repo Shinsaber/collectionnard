@@ -132,6 +132,9 @@ func (s *PgStore) BlockUser(ctx context.Context, blockerID, blockedID uuid.UUID)
 	defer func() { _ = tx.Rollback(ctx) }()
 	if _, err := tx.Exec(ctx, `INSERT INTO user_blocks (blocker_id, blocked_id) VALUES ($1, $2)
 		ON CONFLICT (blocker_id, blocked_id) DO NOTHING`, blockerID, blockedID); err != nil {
+		if isForeignKeyViolation(err) {
+			return nil, ErrNotFound // an account that does not exist, like an unknown name
+		}
 		return nil, err
 	}
 	if _, err := tx.Exec(ctx, `DELETE FROM recommendations WHERE sender_id = $2 AND recipient_id = $1`, blockerID, blockedID); err != nil {

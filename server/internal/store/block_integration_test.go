@@ -98,3 +98,19 @@ func TestMigration028_DropsAnonymousBlocks(t *testing.T) {
 		t.Errorf("colonne anonymous : %d %v", columns, err)
 	}
 }
+
+// Point of lot E settled on 2026-11-14: blocking an account that does not
+// exist (gone between the handler's read and the block) gave the raw
+// foreign-key error, a 500.
+func TestBlockUser_UnknownAccount(t *testing.T) {
+	a, err := s.CreateUser(ctx, "bu_unknown_a", "bu_unknown_a@example.org", "x", model.RoleUser)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.BlockUser(ctx, a.ID, uuid.New()); !errors.Is(err, store.ErrNotFound) {
+		t.Errorf("blocking an unknown account: %v, want ErrNotFound", err)
+	}
+	if _, err := s.BlockUser(ctx, uuid.New(), a.ID); !errors.Is(err, store.ErrNotFound) {
+		t.Errorf("blocking from an unknown account: %v, want ErrNotFound", err)
+	}
+}

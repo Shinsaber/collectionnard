@@ -30,15 +30,13 @@ describe("routeur — lien d'ami", () => {
     expect(props(router.resolve("/friend"))).toEqual({ token: "" });
   });
 
-  it("redirige un lien émis avant le changement, et y revient après la connexion avec son jeton", async () => {
+  // Retirée le 2026-11-14 (décision du mainteneur) : la redirection des liens émis sous l'ancienne forme.
+  it("ne mène plus à la page d'un lien d'ami depuis l'ancienne forme `/friend/:token`", async () => {
     await router.push("/friend/tok-123");
     const current = router.currentRoute.value;
-    // Sans session : la connexion, avec la page demandée, déjà sous sa nouvelle forme.
     expect(current.name).toBe("login");
     const back = router.resolve(current.query.redirect as string);
-    expect(back.name).toBe("friend-link");
-    expect(back.path).toBe("/friend");
-    expect(back.query).toEqual({ token: "tok-123" });
-    expect(back.fullPath).not.toContain("/friend/");
+    expect(back.name).not.toBe("friend-link");
+    expect(back.matched).toEqual([]);
   });
 });

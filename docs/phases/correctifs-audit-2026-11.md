@@ -256,9 +256,9 @@ pas son auteur, et un blocage ne masque que ce qui nomme le bloqué au lecteur. 
   - `Referrer-Policy` passe de `strict-origin-when-cross-origin` à **`no-referrer`** (`nginx-security-headers.conf`).
     Hors du correctif prévu, voir la vérification ci-dessous : nginx écrit le `Referer` dans son journal d'erreurs
     quel que soit le format du journal d'accès. L'application ne lit le `Referer` nulle part.
-  - L'ancienne page `/friend/:token` redirige vers la nouvelle, pour les liens déjà émis (7 jours). **À retirer une
-    semaine après le déploiement** : tant qu'elle existe, ouvrir un ancien lien écrit encore son jeton une fois dans le
-    journal d'accès (`web/src/router/index.ts`).
+  - L'ancienne page `/friend/:token` redirigeait vers la nouvelle, pour les liens déjà émis (7 jours) : tant
+    qu'elle existait, ouvrir un ancien lien écrivait encore son jeton une fois dans le journal d'accès. **Retirée le
+    2026-11-14**, avant tout déploiement, sur décision du mainteneur.
   - Gardes (`handler/guards_test.go`) : `TestNoSecretInPathNorLogs` — aucune route ne porte de jeton dans son chemin ;
     aucun `log_format` de `nginx.conf` n'écrit `$request`, `$request_uri`, `$args`, `$query_string`, `$http_referer`,
     `$http_authorization`, `$http_cookie` ni `$arg_*` ; tout `access_log` emploie un de ces formats (le format par
@@ -697,9 +697,17 @@ front. Aucun plancher à relever. Listes d'exceptions : G6 2 → 0.
         ouverts. `TestPingOrClose_ClosesThePoolOnFailure`, sans PostgreSQL (port fermé).
   - **Estimé, non engagé** : l'enregistrement en deux étapes de `DynamicForm` (formulaire, puis liste des
     modifications, puis validation), demandé par le mainteneur pour la valeur hors bornes ramenée à sa borne.
-  - **En attente d'une réponse** : la valeur hors bornes elle-même, `BlockUser` vers un compte inconnu, les libellés
-    des catégories, le rang « #2.3 », la galerie `photos` fermée, les jetons dans le journal d'erreurs de nginx et les
-    majeures de Node proposées par Dependabot (« Hors de cette branche »).
+  - [x] **`BlockUser` vers un compte inconnu** répond 404 (`ErrNotFound` sur la clé étrangère), et pas l'erreur
+        brute de la base. Aucune énumération des comptes : un nom inconnu, un compte désactivé, un profil que le lecteur
+        ne voit pas et un compte disparu depuis sa lecture donnent la même réponse, octet pour octet
+        (`TestCreateBlock_SameAnswerForEveryUnreachableAccount`) ; `TestBlockUser_UnknownAccount`, vu en échec.
+  - [x] **Redirection `/friend/:token` retirée** (lot B), avant tout déploiement : l'ancienne forme ne mène plus à
+        aucune page (`router/index.test.ts`, vu en échec).
+  - [x] **Majeures de Node ignorées par Dependabot**, comme celles de `postgres` : l'image `node` de `web/Dockerfile`
+        est la seule que Dependabot voie (la CI prend le Node du shell Nix, npm est suivi à la main) ; une montée
+        majeure se fait à la main aux trois endroits du garde de version.
+  - **En attente d'une réponse** : la valeur hors bornes elle-même, les libellés des catégories, le rang « #2.3 », la
+    galerie `photos` fermée et les jetons dans le journal d'erreurs de nginx (« Hors de cette branche »).
 
 ## Constats sans test automatique
 
@@ -717,8 +725,6 @@ Six constats n'ont pas, ou pas entièrement, de test automatique :
 - **Jetons dans le journal d'erreurs de nginx** (constaté au lot B, S-010) : un appel `?token=` qui tombe en erreur
   côté serveur y est écrit en entier. À trancher : `error_log … crit`, ou jetons hors de l'URL des appels d'API
   (partage, invitation, réinitialisation, lien d'ami).
-- **Route `/friend/:token`** : redirection gardée pour les liens déjà émis, à retirer une semaine après le
-  déploiement du lot B.
 - **Masquage par contenu** (« Masquer cet avis », sans bloquer personne) : écarté par la décision 1. À reprendre si le
   signalement ne suffit pas face à un contenu anonyme.
 - **Durcissement avant l'ouverture publique** (rapport § 7) : `limit_req` nginx sur les lectures publiques, plafond des
@@ -726,8 +732,5 @@ Six constats n'ont pas, ou pas entièrement, de test automatique :
   l'image. À traiter avec le cadre légal et le RGPD.
 - **Outillage** : `MockStore` généré depuis l'interface `Store`, `types.ts` généré depuis la spec, catalogue i18n chargé
   à la demande, `article_count` dans le résumé des avis, sens des relations de contexte d'un avis.
-- **Majeures de Node proposées par Dependabot** (constaté au lot D, C-011) : le garde de version fera échouer la
-  pull request mensuelle tant que le flake et `@types/node` ne suivent pas. À trancher : laisser ce signal, ou
-  ignorer les majeures de `node` dans `.github/dependabot.yml`, comme pour `postgres`.
 - **Majeures npm** : TypeScript 7, `vite-plugin-pwa` 2, `jsdom` 31, un lot chacune.
 - **`nix flake update`** : avec le retrait de la surcharge Go 1.27.4.

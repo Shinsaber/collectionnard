@@ -6,9 +6,11 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/shinsaber/colec/internal/model"
+	"github.com/shinsaber/colec/internal/store"
 	"github.com/shinsaber/colec/internal/testutil"
 )
 
@@ -137,5 +139,43 @@ func TestCreateBlock_OnlyFromNamedContent(t *testing.T) {
 		if !slices.Contains(kinds, kind) {
 			t.Errorf("cas %q sans content_kind dans la spec : le retirer", kind)
 		}
+	}
+}
+
+// Point of lot E settled on 2026-11-14: blocking an account that vanished
+// answers 404, never the raw foreign-key error. Blocking must not tell an
+// account that exists from one that does not: unknown, disabled, hidden from
+// the reader or gone since it was read, the answer is the same, byte for byte.
+func TestCreateBlock_SameAnswerForEveryUnreachableAccount(t *testing.T) {
+	disabledAt := time.Now()
+	user := func(u *model.User) func(context.Context, string) (*model.User, string, error) {
+		return func(context.Context, string) (*model.User, string, error) {
+			if u == nil {
+				return nil, "", store.ErrNotFound
+			}
+			return u, "", nil
+		}
+	}
+	cases := map[string]*testutil.MockStore{
+		"unknown":  {GetUserByUsernameFn: user(nil)},
+		"disabled": {GetUserByUsernameFn: user(&model.User{ID: authorID, Username: "camille", ProfileVisibility: "public", DisabledAt: &disabledAt})},
+		"hidden":   {GetUserByUsernameFn: user(&model.User{ID: authorID, Username: "camille", ProfileVisibility: "private"})},
+		"gone since read": {
+			GetUserByUsernameFn: user(&model.User{ID: authorID, Username: "camille", ProfileVisibility: "public"}),
+			BlockUserFn: func(context.Context, uuid.UUID, uuid.UUID) (*model.Block, error) {
+				return nil, store.ErrNotFound
+			},
+		},
+	}
+	answers := map[string]string{}
+	for name, mock := range cases {
+		resp, raw := callReview(t, mock, "POST", "/me/blocks", testutil.UserToken(), `{"username":"camille"}`)
+		if resp.StatusCode != http.StatusNotFound {
+			t.Errorf("%s: %d %s", name, resp.StatusCode, raw)
+		}
+		answers[raw] = name
+	}
+	if len(answers) != 1 {
+		t.Errorf("the answers tell the accounts apart: %v", answers)
 	}
 }

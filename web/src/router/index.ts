@@ -208,14 +208,6 @@ const router = createRouter({
           }),
         },
         {
-          // Liens émis sous l'ancienne forme, valables 7 jours : à retirer une fois ce délai passé.
-          path: "friend/:token",
-          redirect: (to) => ({
-            name: "friend-link",
-            query: { token: to.params.token },
-          }),
-        },
-        {
           path: "loans",
           name: "loans",
           component: () => import("@/views/LoansView.vue"),
