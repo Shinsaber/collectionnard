@@ -81,6 +81,23 @@ describe("ImageLightbox", () => {
     w.unmount();
   });
 
+  // Lot E, tranché le 2026-11-14 : montée ouverte, la visionneuse ne s'initialisait pas (image demandée ignorée,
+  // page qui défile, pas de focus) ; seul un changement de `visible` l'ouvrait.
+  it("montée ouverte, s'ouvre comme après un changement de `visible`", async () => {
+    const w = mount(ImageLightbox, {
+      props: { urls, index: 2, visible: true },
+      global: { plugins: [ElementPlus] },
+      attachTo: document.body,
+    });
+    await flushPromises();
+    expect(image().getAttribute("src")).toBe(urls[2]);
+    expect(counter()).toBe("3 / 3");
+    expect(document.documentElement.style.overflow).toBe("hidden");
+    expect(document.activeElement).toBe(q("lightbox"));
+    w.unmount();
+    expect(document.documentElement.style.overflow).toBe("");
+  });
+
   it("garde l'image invisible sous l'indicateur jusqu'à son chargement, puis l'ajuste à l'écran", async () => {
     const w = await openLightbox();
     expect(image().classList.contains("opacity-0")).toBe(true);

@@ -176,6 +176,7 @@ L'audit relève la taille de chaque liste (`outils.sh`) : elle ne doit que baiss
 | Variables d'environnement | Toute variable lue par le serveur (`config.go`, `main.go`) ou par ses sous-commandes (`cmd.go`) est posée par le service `server` ou `migrate` des deux fichiers compose, ou par l'`ENV` de l'image, et nommée dans le README ; toute variable de `.env.example` est lue par un fichier compose, et l'inverse | `config/deploy_test.go` | en place |
 | Version de Node | Même version majeure pour l'image de build (`web/Dockerfile`), `@types/node` et le Node qui lance les tests, celui du shell Nix | `web/src/conventions.test.ts` | en place |
 | Imports hors de `web/` | Aucun import relatif de `web/src` ne sort de `web/`, seul contexte de l'image du front (`npm run build` vérifie aussi les types des tests) | `web/src/conventions.test.ts` | en place (2026-11-14, après la branche) |
+| Lecture de `x-order` (Go) | Seul `label.PropertyKeys` lit `x-order` ; `privacy.StripSchema` n'en retire que les clés cachées | `label/label_test.go` (`TestXOrderReadByLabelOnly`) | en place (2026-11-14, point du lot F tranché) |
 | Budget du bundle | Chargement initial (chunk d'entrée et ses imports statiques, gzip) et précache du service worker sous leurs plafonds ; la police SVG de primeicons hors du précache ; la fiche d'un item n'embarque pas markdown-it | `web/scripts/bundle-budget.mjs`, `npm run budget` après `npm run build` | en place (lot G : 255 KiB pour 280, 3 854 KiB pour 4 100) |
 
 ## 5. Ce qu'un changement apporte

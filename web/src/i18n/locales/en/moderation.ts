@@ -6,7 +6,7 @@ const en: typeof fr = {
   queue: "To handle",
   log: "Journal",
   empty: "No reported content.",
-  gone: "Review deleted by its author since the report.",
+  gone: "Content deleted since the report.",
   recap: "Hidden {recent} times in 90 days ({total} in all)",
   reporterDismissed:
     "no dismissed report | 1 dismissed report | {n} dismissed reports",
@@ -30,14 +30,14 @@ const en: typeof fr = {
   actions: { hide: "Hidden", restore: "Restored", dismiss: "Dismissed" },
   confirm: {
     publish: "Publish this article? Its author will be told.",
-    restore: "Restore this review? Its author will be told.",
-    dismiss: "Dismiss the reports of this review?",
+    restore: "Restore this content? Its author will be told.",
+    dismiss: "Dismiss the reports of this content?",
   },
   done: {
     publish: "Article published, author told",
     reject: "Article refused, author told",
-    hide: "Review hidden, author told",
-    restore: "Review restored, author told",
+    hide: "Content hidden, author told",
+    restore: "Content restored, author told",
     dismiss: "Reports dismissed",
   },
 };

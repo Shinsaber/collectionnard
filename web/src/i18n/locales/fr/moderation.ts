@@ -1,11 +1,12 @@
-// Modération des avis (I-1).
+// Modération des avis (I-1), des commentaires (I-2) et des articles (I-3) : les textes d'une décision valent pour
+// les trois sortes de contenu (points tranchés le 2026-11-14).
 export default {
   title: "Modération",
   help: "Contenus signalés par les membres. Aucune sanction n'est automatique : les récapitulatifs éclairent la décision.",
   queue: "À traiter",
   log: "Journal",
   empty: "Aucun contenu signalé.",
-  gone: "Avis supprimé par son auteur depuis le signalement.",
+  gone: "Contenu supprimé depuis le signalement.",
   recap: "Masqué {recent} fois en 90 jours ({total} au total)",
   reporterDismissed:
     "aucun signalement classé sans suite | 1 signalement classé sans suite | {n} signalements classés sans suite",
@@ -29,14 +30,14 @@ export default {
   actions: { hide: "Masqué", restore: "Rétabli", dismiss: "Classé sans suite" },
   confirm: {
     publish: "Publier cet article ? Son auteur sera prévenu.",
-    restore: "Rétablir cet avis ? Son auteur sera prévenu.",
-    dismiss: "Classer sans suite les signalements de cet avis ?",
+    restore: "Rétablir ce contenu ? Son auteur sera prévenu.",
+    dismiss: "Classer sans suite les signalements de ce contenu ?",
   },
   done: {
     publish: "Article publié, auteur prévenu",
     reject: "Article refusé, auteur prévenu",
-    hide: "Avis masqué, auteur prévenu",
-    restore: "Avis rétabli, auteur prévenu",
+    hide: "Contenu masqué, auteur prévenu",
+    restore: "Contenu rétabli, auteur prévenu",
     dismiss: "Signalements classés sans suite",
   },
 };

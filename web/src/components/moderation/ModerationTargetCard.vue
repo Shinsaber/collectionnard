@@ -88,7 +88,9 @@
         >
       </template>
     </ReviewCard>
-    <p v-else class="text-sm text-muted">{{ t("moderation.gone") }}</p>
+    <p v-if="!present" class="text-sm text-muted">
+      {{ t("moderation.gone") }}
+    </p>
 
     <ul class="flex flex-col gap-2" data-test="moderation-reports">
       <li
@@ -151,7 +153,7 @@ const emit = defineEmits<{
 const { t } = useI18n();
 const { lang } = useLang();
 
-/** Le contenu signalé existe encore : supprimé par son auteur, il n'y a plus rien à décider. */
+/** Le contenu signalé existe encore : supprimé, il n'y a plus rien à décider (le fil d'un commentaire peut rester). */
 const present = computed(() => {
   const e = props.entry;
   if (e.target_kind === "comment") return !!e.comment;

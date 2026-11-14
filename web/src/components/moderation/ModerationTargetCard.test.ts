@@ -196,24 +196,29 @@ describe("ModerationTargetCard", () => {
     expect(w.emitted("act")).toEqual([["comment", "c2", "dismiss"]]);
   });
 
-  it("n'offre aucune décision quand le contenu signalé a été supprimé", () => {
-    const gone = mountCard({ ...reportedReview, review: undefined });
-    expect(gone.text()).toContain(
-      "Avis supprimé par son auteur depuis le signalement.",
-    );
-    expect(gone.find('[data-test="moderation-hide"]').exists()).toBe(false);
-    expect(gone.find('[data-test="moderation-dismiss"]').exists()).toBe(false);
-
-    // Commentaire supprimé : l'avis de son fil reste affiché, sans décision possible.
-    const commentGone = mountCard({
-      ...reportedReview,
-      target_kind: "comment",
-      target_id: "c1",
-    });
+  // Lots E et G, tranchés le 2026-11-14 : le message nommait un avis pour un commentaire ou un article, et un
+  // commentaire supprimé dont le fil restait affiché n'avait ni décision ni explication.
+  it("dit qu'un contenu a été supprimé, quelle que soit sa sorte, et n'offre aucune décision", () => {
+    const entries: ModerationItem[] = [
+      { ...reportedReview, review: undefined },
+      {
+        ...reportedReview,
+        target_kind: "article",
+        target_id: "a1",
+        review: undefined,
+      },
+      // Commentaire supprimé : l'avis de son fil reste affiché.
+      { ...reportedReview, target_kind: "comment", target_id: "c1" },
+    ];
+    for (const entry of entries) {
+      const w = mountCard(entry);
+      expect(w.text()).toContain("Contenu supprimé depuis le signalement.");
+      expect(w.text()).not.toContain("Avis supprimé");
+      expect(w.find('[data-test="moderation-hide"]').exists()).toBe(false);
+      expect(w.find('[data-test="moderation-dismiss"]').exists()).toBe(false);
+    }
+    const commentGone = mountCard(entries[2]!);
     expect(commentGone.find('[data-test="review-card"]').exists()).toBe(true);
-    expect(commentGone.find('[data-test="moderation-hide"]').exists()).toBe(
-      false,
-    );
   });
 
   it("ne propose pas l'historique d'un auteur inconnu", () => {

@@ -146,6 +146,16 @@ describe("ProposalsView", () => {
     w.unmount();
   });
 
+  // Lot E, tranché le 2026-11-14 : le quota était lu deux fois au chargement, et à chaque retour sur l'onglet.
+  it("ne lit le quota qu'une fois au chargement et au retour sur « Mes propositions »", async () => {
+    const w = await mountAs("contributor");
+    expect(api.quota).toHaveBeenCalledTimes(1);
+    await openTab(w, "À relire");
+    await openTab(w, "Mes propositions");
+    expect(api.quota).toHaveBeenCalledTimes(2);
+    w.unmount();
+  });
+
   it("ignore `?scope=review` pour un membre qui ne relit pas", async () => {
     const w = await mountAs("user", "/proposals?scope=review");
     expect(api.list).toHaveBeenCalledWith({

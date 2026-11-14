@@ -3989,6 +3989,13 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
+        "404":
+          description: |
+            Le compte du jeton n'existe plus (`not_found`), le jeton d'accès restant valable jusqu'à son expiration.
+            Aucune route ne supprime de compte : le cas ne se produit que si la ligne disparaît de la base.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
         "500": { $ref: "#/components/responses/InternalError" }
 
   /invitations:

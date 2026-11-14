@@ -410,7 +410,7 @@ describe("rang des relations (x-sort)", () => {
   });
 });
 
-// Audit C-022 : mêmes cas que le Go (label.Render, privacy.Properties), dans un seul fichier.
+// Audit C-022 : mêmes cas que le Go (label.Render, label.PropertyKeys), dans un seul fichier.
 describe("cas partagés avec le Go (tests/fixtures/label-cases.json)", () => {
   for (const c of shared.render) {
     it(`x-label : ${c.name}`, () => {

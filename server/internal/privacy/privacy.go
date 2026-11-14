@@ -12,9 +12,9 @@ import (
 	"bytes"
 	"encoding/json"
 	"slices"
-	"sort"
 
 	"github.com/google/uuid"
+	"github.com/shinsaber/colec/internal/label"
 )
 
 // Visibility levels of a collection, a profile or a review.
@@ -94,30 +94,7 @@ func LevelsOf(v Viewer, owner uuid.UUID) []string {
 }
 
 type rootSchema struct {
-	Order      []string                   `json:"x-order"`
 	Properties map[string]json.RawMessage `json:"properties"`
-}
-
-// Properties lists the property keys of a schema, x-order first then by key.
-func Properties(schema json.RawMessage) []string {
-	var root rootSchema
-	if len(schema) == 0 || json.Unmarshal(schema, &root) != nil {
-		return nil
-	}
-	var keys []string
-	for _, k := range root.Order {
-		if _, ok := root.Properties[k]; ok && !slices.Contains(keys, k) {
-			keys = append(keys, k)
-		}
-	}
-	var rest []string
-	for k := range root.Properties {
-		if !slices.Contains(keys, k) {
-			rest = append(rest, k)
-		}
-	}
-	sort.Strings(rest)
-	return append(keys, rest...)
 }
 
 // DefaultHidden lists the properties marked `x-private: true`.
@@ -127,7 +104,7 @@ func DefaultHidden(schema json.RawMessage) []string {
 		return nil
 	}
 	out := []string{}
-	for _, k := range Properties(schema) {
+	for _, k := range label.PropertyKeys(schema) {
 		var p struct {
 			Private bool `json:"x-private"`
 		}
@@ -149,7 +126,7 @@ func HiddenFields(schema json.RawMessage, override []string) []string {
 
 // UnknownFields returns the fields that are not properties of schema.
 func UnknownFields(schema json.RawMessage, fields []string) []string {
-	props := Properties(schema)
+	props := label.PropertyKeys(schema)
 	var out []string
 	for _, f := range fields {
 		if !slices.Contains(props, f) {

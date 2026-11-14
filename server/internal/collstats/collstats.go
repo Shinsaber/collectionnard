@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/shinsaber/colec/internal/label"
 	"github.com/shinsaber/colec/internal/model"
 )
 
@@ -200,35 +201,17 @@ func Months(counts map[string]int) []model.MonthCount {
 	return out
 }
 
-// fieldsOf lists the properties of schema that yield a statistic, in x-order
-// then key order.
+// fieldsOf lists the properties of schema that yield a statistic, in the
+// order of label.PropertyKeys.
 func fieldsOf(schema json.RawMessage) []field {
 	var root struct {
-		Order      []string            `json:"x-order"`
 		Properties map[string]property `json:"properties"`
 	}
 	if len(schema) == 0 || json.Unmarshal(schema, &root) != nil {
 		return nil
 	}
-	keys := make([]string, 0, len(root.Properties))
-	seen := map[string]bool{}
-	for _, k := range root.Order {
-		if _, ok := root.Properties[k]; ok && !seen[k] {
-			keys = append(keys, k)
-			seen[k] = true
-		}
-	}
-	var rest []string
-	for k := range root.Properties {
-		if !seen[k] {
-			rest = append(rest, k)
-		}
-	}
-	sort.Strings(rest)
-	keys = append(keys, rest...)
-
 	var out []field
-	for _, k := range keys {
+	for _, k := range label.PropertyKeys(schema) {
 		if f := classify(k, root.Properties[k]); f.kind != kindNone {
 			out = append(out, f)
 		}

@@ -11,6 +11,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/shinsaber/colec/internal/model"
+	"github.com/shinsaber/colec/internal/store"
 	"github.com/shinsaber/colec/internal/testutil"
 )
 
@@ -94,6 +95,9 @@ func TestChangePassword_Refusals(t *testing.T) {
 			t.Error("password changed")
 		}
 	}
+	gone := &testutil.MockStore{
+		GetUserPasswordHashFn: func(context.Context, uuid.UUID) (string, error) { return "", store.ErrNotFound },
+	}
 	runRouteCases(t, []routeCase{
 		{"new password too short", "PUT", "/me/password", testutil.UserToken(), `{"current_password":"old-password","new_password":"short"}`, mock, 400,
 			func(t *testing.T, b []byte) {
@@ -105,5 +109,12 @@ func TestChangePassword_Refusals(t *testing.T) {
 		{"new password over 72 bytes", "PUT", "/me/password", testutil.UserToken(), `{"current_password":"old-password","new_password":"` + strings.Repeat("é", 37) + `"}`, mock, 400, notSet},
 		{"invalid JSON", "PUT", "/me/password", testutil.UserToken(), `{`, mock, 400, notSet},
 		{"anonymous", "PUT", "/me/password", "", `{}`, mock, 401, notSet},
+		// Lot E, tranché le 2026-11-14 : la spec ne déclarait pas ce 404 (chemin générique handleStoreError).
+		{"account gone since the token was issued", "PUT", "/me/password", testutil.UserToken(), `{"current_password":"old-password","new_password":"new-password"}`, gone, 404,
+			func(t *testing.T, b []byte) {
+				if !strings.Contains(string(b), "not_found") {
+					t.Errorf("expected not_found: %s", b)
+				}
+			}},
 	})
 }

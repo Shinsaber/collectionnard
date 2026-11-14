@@ -1,5 +1,5 @@
 {
-  "comment": "Cas partagés par le Go et le TypeScript (audit C-022) : label.Render et renderLabel (web/src/lib/schema.ts) rendent le même libellé ; privacy.Properties et orderedKeys rangent les clés dans le même ordre, x-order d'abord puis les autres par ordre alphabétique. Lu par server/internal/label/label_test.go, server/internal/privacy/privacy_test.go et web/src/lib/schema.test.ts ; il vit dans web/, seul contexte de l'image du front (le Go lit tout le dépôt).",
+  "comment": "Cas partagés par le Go et le TypeScript (audit C-022) : label.Render et renderLabel (web/src/lib/schema.ts) rendent le même libellé ; label.PropertyKeys et orderedKeys rangent les clés dans le même ordre, x-order d'abord puis les autres par ordre alphabétique. Lu par server/internal/label/label_test.go et web/src/lib/schema.test.ts ; il vit dans web/, seul contexte de l'image du front (le Go lit tout le dépôt).",
   "render": [
     {
       "name": "gabarit simple",

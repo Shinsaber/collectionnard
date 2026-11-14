@@ -122,6 +122,8 @@ describe("MembersView", () => {
     );
     // L'annuaire, onglet paresseux, n'est pas rendu tant qu'on ne l'ouvre pas.
     expect(w.find('[data-test="member"]').exists()).toBe(false);
+    // Lot E, tranché le 2026-11-14 : il était pourtant chargé dès le montage.
+    expect(members.list).not.toHaveBeenCalled();
     w.unmount();
   });
 
@@ -153,6 +155,9 @@ describe("MembersView", () => {
 
     await openTab(w, "Amis");
     expect(router.currentRoute.value.query).toEqual({});
+    // Rouvrir l'onglet garde la page déjà chargée.
+    await openTab(w, "Annuaire");
+    expect(members.list).toHaveBeenCalledTimes(1);
     w.unmount();
   });
 
@@ -160,6 +165,7 @@ describe("MembersView", () => {
     const w = await mountAt("/members?tab=directory");
     expect(w.find(".el-tabs__item.is-active").text()).toBe("Annuaire");
     expect(w.findAll('[data-test="member"]')).toHaveLength(2);
+    expect(members.list).toHaveBeenCalledTimes(1);
     w.unmount();
   });
 
@@ -200,6 +206,11 @@ describe("MembersView", () => {
     const w = await mountAt("/members?tab=directory");
     expect(errorShown()).toContain("réseau");
     expect(w.text()).toContain("Aucun profil visible pour l'instant.");
+    // Rouvrir l'onglet réessaie.
+    members.list.mockResolvedValue(page([]));
+    await openTab(w, "Amis");
+    await openTab(w, "Annuaire");
+    expect(members.list).toHaveBeenCalledTimes(2);
     w.unmount();
   });
 });

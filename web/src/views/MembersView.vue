@@ -58,7 +58,7 @@
 <script setup lang="ts">
 // Membres : mes amis (P7-2) et l'annuaire des profils ouverts aux membres ou publics (P4-2). L'onglet suit
 // `?tab=` pour qu'un lien ouvre directement l'annuaire.
-import { computed, onMounted } from "vue";
+import { computed, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
 import { memberApi } from "@/api/client";
@@ -88,5 +88,19 @@ function onPage(p: number) {
   members.load().catch((e) => notifyError(e));
 }
 
-onMounted(() => members.load().catch((e) => notifyError(e)));
+// L'annuaire se charge à la première ouverture de son onglet, pas sous « Amis » ; après un échec, la suivante
+// réessaie.
+let directoryLoaded = false;
+watch(
+  tab,
+  (v) => {
+    if (v !== "directory" || directoryLoaded) return;
+    directoryLoaded = true;
+    members.load().catch((e) => {
+      directoryLoaded = false;
+      notifyError(e);
+    });
+  },
+  { immediate: true },
+);
 </script>

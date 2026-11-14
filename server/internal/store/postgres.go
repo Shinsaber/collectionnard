@@ -37,10 +37,20 @@ func NewPgStoreFromConfig(ctx context.Context, cfg *pgxpool.Config) (*PgStore, e
 	if err != nil {
 		return nil, fmt.Errorf("connect to database: %w", err)
 	}
-	if err := pool.Ping(ctx); err != nil {
-		return nil, fmt.Errorf("ping database: %w", err)
+	if err := pingOrClose(ctx, pool); err != nil {
+		return nil, err
 	}
 	return &PgStore{pool: pool}, nil
+}
+
+// pingOrClose checks the first connection; on failure the pool is closed, its
+// background goroutines with it, since nobody else holds it.
+func pingOrClose(ctx context.Context, pool *pgxpool.Pool) error {
+	if err := pool.Ping(ctx); err != nil {
+		pool.Close()
+		return fmt.Errorf("ping database: %w", err)
+	}
+	return nil
 }
 
 func (s *PgStore) Close() {

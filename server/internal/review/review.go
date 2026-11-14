@@ -12,6 +12,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/shinsaber/colec/internal/label"
 	"github.com/shinsaber/colec/internal/privacy"
 )
 
@@ -70,7 +71,7 @@ func CheckSchema(schema json.RawMessage) error {
 // Rate returns the rating of a detailed review: the average of its criteria.
 // Every criterion of the schema is required, and nothing else is accepted.
 func Rate(schema, criteria json.RawMessage) (float64, error) {
-	keys := privacy.Properties(schema)
+	keys := label.PropertyKeys(schema)
 	if len(keys) == 0 {
 		return 0, errors.New("this review type has no criteria")
 	}

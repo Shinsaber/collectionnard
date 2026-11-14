@@ -257,7 +257,7 @@ export function orderedKeys(
       out.push(k);
     }
   };
-  // Hors de x-order, ordre alphabétique, comme le Go (privacy.Properties, audit C-022) : l'ordre
+  // Hors de x-order, ordre alphabétique, comme le Go (label.PropertyKeys, audit C-022) : l'ordre
   // des clés d'un objet JSONB est celui de PostgreSQL, sans rapport avec le schéma.
   const propKeys = Object.keys(properties(schema)).sort();
   const attrKeys = attrs ? Object.keys(attrs).sort() : [];

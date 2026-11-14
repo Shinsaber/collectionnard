@@ -2,7 +2,8 @@
 
 Branche `correctifs-audit-2026-11`, ouverte le 2026-11-11 depuis `main` (`6e3db72`). **Lots 0 et A à D livrés le
 2026-11-11, lots E à G le 2026-11-13** : la branche est complète. Les décisions du mainteneur sont prises
-(ci-dessous) ; les points « À trancher » des lots E à G l'attendent, à voir à la fin des lots.
+(ci-dessous) ; les points « À trancher » des lots E à G ont reçu leur réponse le 2026-11-14 pour la plupart (« Après
+la branche »), les autres attendent la sienne.
 
 Source : le [rapport d'audit du 2026-11-11](../audits/2026-11-11.md), 37 constats ouverts (1 haut, 8 moyens, 28 bas),
 nés pour la plupart des phases 6 et 7, jamais auditées. Le rapport dit ce qui ne va pas ; ce document dit dans quel ordre
@@ -520,7 +521,7 @@ avec leur test de non-régression ; d'autres sont laissés au mainteneur (« À 
 
 Dépendance : `golang.org/x/crypto` 0.58.0 → 0.59.0 (GO-2026-5932, paru depuis le lot D ; le code ne l'atteignait pas).
 
-**À trancher** (trouvé par les tests, laissé tel quel) :
+**À trancher** (trouvé par les tests, laissé tel quel ; réponses du 2026-11-14 dans « Après la branche ») :
 
 - `DynamicForm` : un `ElInputNumber` ramène à sa borne, dès le montage, une valeur enregistrée hors bornes (un prix
   négatif après un paquet qui resserre `minimum`) ; « Enregistrer » s'active sans saisie et 0 part à l'API sans
@@ -586,14 +587,14 @@ Dépendance : `golang.org/x/crypto` 0.58.0 → 0.59.0 (GO-2026-5932, paru depuis
       `schema.test.ts` (ordre des clés). Il a montré l'écart attendu : hors `x-order`, le TypeScript gardait l'ordre de
       l'objet, qui pour un JSONB est celui de PostgreSQL ; il trie maintenant par clé, comme le Go. Deux tests figeaient
       l'ancien ordre (`attributeView`, `itemSearch`) et sont ajustés.
-- [ ] **C-018 — migration 013.** Exception consignée dans `CLAUDE.md` (règle 3) ; G3 interdit déjà qu'une migration
+- [x] **C-018 — migration 013.** Exception consignée dans `CLAUDE.md` (règle 3) ; G3 interdit déjà qu'une migration
       postérieure nomme un type ou un UUID de paquet. La déclaration de retrait attend le premier retrait réel : le
-      constat reste ouvert, à passer `accepté` par le mainteneur.
+      constat est `accepté` par le mainteneur le 2026-11-14.
 
 Mesures après le lot : Go 84,3 % (`handler` 82,1, `store` 84,2, `model` 92,9) ; front 82,2 / 79,6 / 72,7 / 83,8 %.
 Aucun plancher à relever. Listes d'exceptions : G4 22 → 0, G7 1 → 0, G8 7 → 0.
 
-**À trancher** (à voir avec ceux du lot E, à la fin des lots) :
+**À trancher** (à voir avec ceux du lot E, à la fin des lots ; réponses du 2026-11-14 dans « Après la branche ») :
 
 - C-018 : passer le constat à `accepté`, ou concevoir maintenant la déclaration de retrait des paquets ;
 - les libellés des catégories, en particulier les variantes par type (« Quatrième de couverture », « Pochette »,
@@ -653,7 +654,7 @@ migration, ni paquet. La liste de G6 est vide ; le garde du budget du bundle est
 Mesures après le lot : Go 84,4 % (`handler` 82,1, `store` 84,3) ; front 82,4 / 79,7 / 72,8 / 84,0 % ; 1 053 tests du
 front. Aucun plancher à relever. Listes d'exceptions : G6 2 → 0.
 
-**À trancher** (avec ceux des lots E et F, à la fin des lots) :
+**À trancher** (avec ceux des lots E et F, à la fin des lots ; réponses du 2026-11-14 dans « Après la branche ») :
 
 - textes de la modération : un article ou un commentaire supprimé depuis son signalement affiche « Avis supprimé par son
   auteur » ; un commentaire supprimé dont le fil existe encore montre le fil, sans bouton ni explication ;
@@ -669,6 +670,36 @@ front. Aucun plancher à relever. Listes d'exceptions : G6 2 → 0.
   `src/` ne sort de `web/` (`import.meta.glob`, lu à l'exécution des tests seulement, n'est pas visé). Les deux
   images reconstruites. Leçon : reconstruire les images avant de clore un lot qui déplace des fixtures ou des imports
   (le job `images-build` ne tourne que sur une pull request).
+- **2026-11-14 — points « À trancher » des lots E à G.** Réponses du mainteneur, appliquées avec leur test, vu en
+  échec avant chaque correctif :
+  - [x] **Textes de la modération** (lots E et G) : confirmations et messages de succès génériques (« Rétablir ce
+        contenu ? », « Contenu masqué, auteur prévenu »…), valables pour un avis, un commentaire ou un article. Une
+        cible supprimée depuis son signalement dit « Contenu supprimé depuis le signalement. », y compris un
+        commentaire dont le fil reste affiché, qui n'avait ni décision ni explication. Le mainteneur proposait « Avis
+        supprimé par la modération » : non retenu en attendant sa confirmation, car un modérateur ne supprime jamais
+        (il masque, et le contenu masqué reste au journal avec « Rétablir ») ; seul l'auteur supprime, ou la cascade
+        d'un item supprimé par un admin, et la migration 029 clôt alors les signalements : le message ne se voit plus
+        que dans une course entre la lecture de la file et la suppression. Tests : `ModerationView.test.ts` (trois
+        décisions sur un commentaire et un article), `ModerationTargetCard.test.ts` (trois sortes supprimées).
+  - [x] **`PUT /me/password` répond 404** quand la ligne du compte a disparu : déclaré par la spec, vu par G2
+        (`TestChangePassword_Refusals`).
+  - [x] **Mineurs du front** : `ProposalsView` ne relit le quota qu'après un envoi (la carte le lit seule à son
+        montage) ; `MembersView` charge l'annuaire à la première ouverture de son onglet, et réessaie après un échec ;
+        `ImageLightbox` montée ouverte s'initialise (image demandée, défilement bloqué, focus). Tests dans les trois
+        fichiers de test.
+  - [x] **C-018** : `accepté` dans le suivi.
+  - [x] **Lectures de `x-order` côté Go** : `label.PropertyKeys` est la seule ; `privacy.Properties` disparaît,
+        `csvexport.Columns`, `collstats.fieldsOf`, `review.Rate` et le résumé des avis l'appellent. Cas partagés avec
+        le TypeScript lus par `label_test.go` ; garde `TestXOrderReadByLabelOnly`, vu en échec sur `csvexport` et
+        `collstats`.
+  - [x] **`NewPgStore` ferme le pool quand le premier ping échoue** (`pingOrClose`) : sans effet visible jusqu'ici
+        (chaque appelant quitte le processus sur cette erreur), le pool et sa goroutine de contrôle restaient
+        ouverts. `TestPingOrClose_ClosesThePoolOnFailure`, sans PostgreSQL (port fermé).
+  - **Estimé, non engagé** : l'enregistrement en deux étapes de `DynamicForm` (formulaire, puis liste des
+    modifications, puis validation), demandé par le mainteneur pour la valeur hors bornes ramenée à sa borne.
+  - **En attente d'une réponse** : la valeur hors bornes elle-même, `BlockUser` vers un compte inconnu, les libellés
+    des catégories, le rang « #2.3 », la galerie `photos` fermée, les jetons dans le journal d'erreurs de nginx et les
+    majeures de Node proposées par Dependabot (« Hors de cette branche »).
 
 ## Constats sans test automatique
 

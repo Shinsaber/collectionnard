@@ -250,9 +250,7 @@ describe("ModerationView", () => {
     );
     const w = await mountView();
     const entry = w.find('[data-test="moderation-item"]');
-    expect(entry.text()).toContain(
-      "Avis supprimé par son auteur depuis le signalement.",
-    );
+    expect(entry.text()).toContain("Contenu supprimé depuis le signalement.");
     expect(entry.find('[data-test="moderation-hide"]').exists()).toBe(false);
     expect(entry.find('[data-test="moderation-dismiss"]').exists()).toBe(false);
     w.unmount();
@@ -425,6 +423,82 @@ describe("ModerationView", () => {
       );
     }
     w.unmount();
+  });
+
+  // Lot E, tranché le 2026-11-14 : confirmations et messages parlaient d'« avis » pour un commentaire ou un article.
+  describe("ne parle pas d'avis en modérant un commentaire ou un article", () => {
+    const reportedComment = {
+      ...reportedReview,
+      target_kind: "comment",
+      target_id: "c1",
+      comment: {
+        id: "c1",
+        target_kind: "review",
+        target_id: "r1",
+        author: { username: "eve" },
+        target_author: false,
+        mine: false,
+        body: "Spoiler : il gagne à la fin",
+        created_at: "",
+        updated_at: "",
+      },
+      reports: [report({ target_kind: "comment", target_id: "c1" })],
+    };
+    const boxText = () =>
+      document.querySelector(".el-message-box")?.textContent ?? "";
+    const successText = () =>
+      [...document.querySelectorAll(".el-message--success")]
+        .map((e) => e.textContent)
+        .join(" ");
+
+    it("classer sans suite", async () => {
+      api.queue.mockResolvedValue(page([reportedComment]));
+      const w = await mountView();
+      await w.find('[data-test="moderation-dismiss"]').trigger("click");
+      await flushPromises();
+      expect(boxText()).toContain(
+        "Classer sans suite les signalements de ce contenu ?",
+      );
+      w.unmount();
+    });
+
+    it("masquer", async () => {
+      api.queue.mockResolvedValue(page([reportedComment]));
+      const w = await mountView();
+      await w.find('[data-test="moderation-hide"]').trigger("click");
+      await flushPromises();
+      const input = document.querySelector(
+        ".el-message-box__input input",
+      ) as HTMLInputElement;
+      input.value = "Divulgâcheur";
+      input.dispatchEvent(new Event("input"));
+      await confirmBox();
+      expect(api.act).toHaveBeenCalledWith(
+        "comment",
+        "c1",
+        "hide",
+        "Divulgâcheur",
+      );
+      expect(successText()).toContain("Contenu masqué, auteur prévenu");
+      w.unmount();
+    });
+
+    it("rétablir", async () => {
+      api.log.mockResolvedValue(
+        page([logEntry({ target_kind: "article", target_id: "a1" })]),
+      );
+      const w = await mountView();
+      await openTab(w, "Journal");
+      await w.find('[data-test="moderation-restore"]').trigger("click");
+      await flushPromises();
+      expect(boxText()).toContain(
+        "Rétablir ce contenu ? Son auteur sera prévenu.",
+      );
+      await confirmBox();
+      expect(api.act).toHaveBeenCalledWith("article", "a1", "restore", "");
+      expect(successText()).toContain("Contenu rétabli, auteur prévenu");
+      w.unmount();
+    });
   });
 
   it("garde la file quand une décision échoue, et le signale", async () => {
@@ -701,7 +775,7 @@ describe("ModerationView", () => {
     await w.find('[data-test="moderation-restore"]').trigger("click");
     await flushPromises();
     expect(document.querySelector(".el-message-box")?.textContent).toContain(
-      "Rétablir cet avis ?",
+      "Rétablir ce contenu ?",
     );
     await confirmBox();
     expect(api.act).toHaveBeenCalledWith("review", "r1", "restore", "");
