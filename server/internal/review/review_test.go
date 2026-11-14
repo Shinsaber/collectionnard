@@ -63,7 +63,7 @@ func TestLimits(t *testing.T) {
 	if !ValidLang("fr") || ValidLang("es") || ValidLang("") {
 		t.Error("ValidLang")
 	}
-	for _, v := range []string{"private", "members", "anonymous", "public"} {
+	for _, v := range []string{"private", "friends", "members", "anonymous", "public"} {
 		if !ValidVisibility(v) {
 			t.Errorf("%s refusé", v)
 		}

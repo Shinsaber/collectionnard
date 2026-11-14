@@ -2,7 +2,7 @@
   "format": "collectionnard.domain",
   "version": 1,
   "id": "games",
-  "package_version": 5,
+  "package_version": 6,
   "title": {
     "fr": "Jeux vidéo",
     "en": "Video games"
@@ -356,6 +356,10 @@
             "additionalProperties": false,
             "x-image-categories": {
               "cover": {
+                "label": {
+                  "fr": "Jaquette",
+                  "en": "Cover"
+                },
                 "ratio": "2/3"
               }
             },
@@ -589,12 +593,24 @@
             "additionalProperties": false,
             "x-image-categories": {
               "front": {
+                "label": {
+                  "fr": "Face avant",
+                  "en": "Front"
+                },
                 "ratio": "2/3"
               },
               "back": {
+                "label": {
+                  "fr": "Dos",
+                  "en": "Back"
+                },
                 "ratio": "2/3"
               },
               "media": {
+                "label": {
+                  "fr": "Support",
+                  "en": "Media"
+                },
                 "ratio": "1/1"
               }
             },
@@ -783,6 +799,10 @@
             "additionalProperties": false,
             "x-image-categories": {
               "photo": {
+                "label": {
+                  "fr": "Photo",
+                  "en": "Photo"
+                },
                 "ratio": "1/1"
               }
             },

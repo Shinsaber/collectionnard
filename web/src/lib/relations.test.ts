@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ItemRelation, ItemType, RelationType } from "@/api/types";
+import fixtures from "../../tests/fixtures/seed-schemas.json";
 import { byId, partOf, withTypes } from "./relations";
 
 const volume = {
@@ -62,9 +63,16 @@ describe("lib/relations — partOf", () => {
         attributes_schema: { "x-label": "{name}" },
       },
     } as unknown as ItemRelation["source_item"];
+    // Audit C-008 : le numéro est le rang du x-sort du type (contains_volume : ["order"]).
     const composition = {
       id: "c1",
       name: "contains_volume",
+      attributes_schema: fixtures.find((f) => f.name === "contains_volume")!
+        .schema,
+    } as unknown as RelationType;
+    const unranked = {
+      ...composition,
+      id: "c3",
       attributes_schema: { type: "object", "x-completeness": true },
     } as unknown as RelationType;
     const other = {
@@ -99,9 +107,19 @@ describe("lib/relations — partOf", () => {
         target_item_id: "ed1",
         attributes: {},
       }, // sortante
+      {
+        ...rel,
+        id: "r4",
+        relation_type: unranked,
+        source_item: edition,
+        source_item_id: "ed1",
+        target_item_id: "e2",
+        attributes: { order: 5 },
+      }, // composition sans x-sort : pas de numéro, même avec un attribut order
     ] as ItemRelation[];
     expect(partOf(rels, "e2", "fr")).toEqual([
-      { id: "ed1", label: "Glénat", order: 3 },
+      { id: "ed1", label: "Glénat", rank: "3" },
+      { id: "ed1", label: "Glénat", rank: "" },
     ]);
     expect(partOf(rels, undefined, "fr")).toEqual([]);
   });

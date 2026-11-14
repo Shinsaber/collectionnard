@@ -166,6 +166,26 @@ describe("CommentThread (I-2)", () => {
     expect(w.findAll('[data-test="block-author"]')).toHaveLength(1);
   });
 
+  // Audit S-008 : un commentaire qui ne nomme pas son auteur se signale, il ne se bloque pas.
+  it("ne propose de bloquer que l'auteur d'un commentaire nommé", async () => {
+    api.list.mockResolvedValue({
+      data: [
+        comment({ author: { username: "camille" } }),
+        comment({ body: "Un membre au profil non visible" }),
+        comment({ target_author: true, body: "Auteur de l'avis anonyme" }),
+      ],
+      total: 3,
+    });
+    const w = mountThread();
+    await flushPromises();
+    expect(w.findAll('[data-test="comment-report"]')).toHaveLength(3);
+    const blockable = w
+      .findAll('[data-test="comment"]')
+      .filter((c) => c.find('[data-test="block-author"]').exists());
+    expect(blockable).toHaveLength(1);
+    expect(blockable[0]!.text()).toContain("camille");
+  });
+
   it("en visiteur, ni formulaire ni signalement", async () => {
     api.list.mockResolvedValue({
       data: [comment({ author: { username: "camille" } })],

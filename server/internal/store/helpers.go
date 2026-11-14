@@ -2,23 +2,20 @@ package store
 
 import (
 	"encoding/json"
+	"errors"
 	"strings"
 
 	"github.com/jackc/pgx/v5/pgconn"
 )
 
 func isUniqueViolation(err error) bool {
-	if pgErr, ok := err.(*pgconn.PgError); ok {
-		return pgErr.Code == "23505"
-	}
-	return false
+	var pgErr *pgconn.PgError
+	return errors.As(err, &pgErr) && pgErr.Code == "23505"
 }
 
 func isForeignKeyViolation(err error) bool {
-	if pgErr, ok := err.(*pgconn.PgError); ok {
-		return pgErr.Code == "23503"
-	}
-	return false
+	var pgErr *pgconn.PgError
+	return errors.As(err, &pgErr) && pgErr.Code == "23503"
 }
 
 func nullableJSON(data json.RawMessage) any {

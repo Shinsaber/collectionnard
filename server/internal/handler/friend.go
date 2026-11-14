@@ -7,7 +7,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 	"github.com/shinsaber/colec/internal/middleware"
 	"github.com/shinsaber/colec/internal/model"
@@ -260,8 +259,12 @@ func (h *Handler) DeleteFriendLink(w http.ResponseWriter, r *http.Request) {
 
 // openFriendLink loads the valid link of the route's token; a link of a member
 // who blocked the reader answers 404, as an invalid one.
-func (h *Handler) openFriendLink(w http.ResponseWriter, r *http.Request) (*model.FriendLink, string, bool) {
-	hash := hashToken(chi.URLParam(r, "token"))
+func (h *Handler) openFriendLink(w http.ResponseWriter, r *http.Request, token string) (*model.FriendLink, string, bool) {
+	if token == "" {
+		respondError(w, http.StatusBadRequest, "bad_request", "token is required")
+		return nil, "", false
+	}
+	hash := hashToken(token)
 	l, err := h.Store.GetFriendLink(r.Context(), hash)
 	if err != nil {
 		handleStoreError(w, r, err)
@@ -279,17 +282,23 @@ func (h *Handler) openFriendLink(w http.ResponseWriter, r *http.Request) (*model
 	return l, hash, true
 }
 
-// GetFriendLink answers GET /friend-links/{token}: who invites the reader.
+// GetFriendLink answers GET /friend-links?token=…: who invites the reader.
 func (h *Handler) GetFriendLink(w http.ResponseWriter, r *http.Request) {
-	if l, _, ok := h.openFriendLink(w, r); ok {
+	if l, _, ok := h.openFriendLink(w, r, r.URL.Query().Get("token")); ok {
 		respondJSON(w, http.StatusOK, l)
 	}
 }
 
-// AcceptFriendLink answers POST /friend-links/{token}/accept: the reader
-// becomes a friend of the link's owner, who is notified; the link is used up.
+// AcceptFriendLink answers POST /friend-links/accept (token in the body): the
+// reader becomes a friend of the link's owner, who is notified; the link is
+// used up.
 func (h *Handler) AcceptFriendLink(w http.ResponseWriter, r *http.Request) {
-	l, hash, ok := h.openFriendLink(w, r)
+	var in model.FriendLinkAccept
+	if err := decodeJSON(w, r, &in); err != nil {
+		respondDecodeError(w, err)
+		return
+	}
+	l, hash, ok := h.openFriendLink(w, r, strings.TrimSpace(in.Token))
 	if !ok {
 		return
 	}

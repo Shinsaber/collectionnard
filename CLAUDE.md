@@ -41,7 +41,9 @@ leur emplacement par Claude Code). Un nouveau document va dans `docs/`, avec une
 | [docs/audits/suivi.md](docs/audits/suivi.md)                           | Audits récurrents (`/audit`, skill `.claude/skills/audit/`, agent lecture seule `.claude/agents/auditeur.md`) : constats S-/Q-/C-nnn, états, rapports datés — ne jamais y corriger le code, proposer un lot               |
 | [docs/phases/mobile.md](docs/phases/mobile.md)                         | Phase 5 (mobile) : cas d'usage et décisions — photo de couverture et recadrage, scanner de codes-barres, page « Scanner »                                                                                                 |
 | [docs/phases/interactions.md](docs/phases/interactions.md)             | Phase 6 (livrée en test) : avis à critères, modération et réactions, commentaires, articles, recommandations et blocage                                                                                                   |
-| [docs/phases/exemplaires.md](docs/phases/exemplaires.md)               | Phase 7 (en cours, P7-1 livré) : exemplaires multiples (lots avec quantité), amis, prêts, cadeaux réservés                                                                                                                |
+| [docs/phases/exemplaires.md](docs/phases/exemplaires.md)               | Phase 7 (close le 2026-11-08, P7-4b et P7-4c le 2026-11-10) : exemplaires multiples, amis, prêts, cadeaux réservés                                                                                                                |
+| [docs/tests.md](docs/tests.md)                                         | **Politique de tests** : niveaux, planchers de couverture et cliquet, tests de non-régression, tests de garde et listes d'exceptions, ce qu'un changement doit apporter comme tests                                       |
+| [docs/phases/correctifs-audit-2026-11.md](docs/phases/correctifs-audit-2026-11.md) | Correctifs de l'audit du 2026-11-11 (lots 0 et A à G livrés) : décisions du mainteneur, lots 0 (filet : couverture en CI, gardes) et A à G, test de non-régression de chaque constat |
 | [docs/idées.md](docs/idées.md)                                         | Pistes notées mais non retenues : prêts, cadeaux, comparaison de collections, suivi, suppression du compte…                                                                                                               |
 
 ## Modèle en une table
@@ -69,13 +71,15 @@ leur emplacement par Claude Code). Un nouveau document va dans `docs/`, avec une
 ### Extensions JSON Schema maison (pilotent le front)
 
 `x-label` (gabarit du libellé d'une instance : `"{number}. {title}"` — Go `internal/label`, TS
-`web/src/lib/schema.ts`, à garder alignés), `x-order` (ordre des champs), `x-labels` (`{fr:{…}, en:{…}}`),
-`x-widget` (`image-gallery`, `i18n-text`, `links` : tableau de `{label?, url}`, liens cliquables sur la fiche), `x-image-categories` (`{poster:{ratio:"2/3", tolerance?, min_width?, min_height?, strict?}}`, contrôles à l'envoi dans `ImageGalleryField` via `checkImage`), `x-title` / `x-description`
+`web/src/lib/schema.ts`, à garder alignés : cas partagés dans `web/tests/fixtures/label-cases.json`, lus par les
+deux (dans `web/`, seul contexte de l'image du front), avec l'ordre des clés — `x-order` d'abord, puis les autres par ordre alphabétique), `x-order` (ordre des champs), `x-labels` (`{fr:{…}, en:{…}}`),
+`x-widget` (`image-gallery`, `i18n-text`, `links` : tableau de `{label?, url}`, liens cliquables sur la fiche), `x-image-categories` (`{poster:{label?:{fr,en}, ratio:"2/3", tolerance?, min_width?, min_height?, strict?}}`, libellé affiché par `categoryLabel`, contrôles à l'envoi dans `ImageGalleryField` via `checkImage`), `x-title` / `x-description`
 (nom et description affichés du méta-type par langue, repli sur `name` / `description`), `x-enum-labels` (propriété :
 `{fr:{tv:"Télévision"}}`), `x-private` (propriété d'un CollectionType : caché aux autres lecteurs, retiré par le serveur — Go `internal/privacy`),
 `x-identifier` (propriété d'un ItemType : ISBN, EAN, QID… — doublons signalés, Go `internal/identifier`),
 `x-completeness` (racine d'un RelationType : relation de composition, compte « 30 tomes
 sur 42 » dans les statistiques — Go `internal/collstats` et `store/stats.go`, TS `isCompleteness`),
+`x-sort` (racine d'un RelationType : une à trois propriétés numériques qui rangent ses relations, `["disc", "track"]`, badge « #2.3 » — Go `model.SortKeys` / `CheckSortKeys` et `store/relation.go`, TS `sortKeys` / `sortRank` ; le socle ne connaît plus de clé `order`),
 `x-lendable` (racine d'un CollectionType : ses lots se prêtent, P7-3 — Go `model.IsLendable`, TS `isLendable`),
 `x-reservable` (racine d'un CollectionType : liste de souhaits où les amis réservent des cadeaux, jamais montrés au
 propriétaire, P7-4 — Go `model.IsReservable`, TS `isReservable`). Pas de widget
@@ -91,7 +95,7 @@ Vue 3.5 + TypeScript 6 · Element Plus 2 (MIT) + Tailwind 4 (plugin Vite, config
 
 ## Environnement : Nix
 
-Le développeur travaille sous **Nix**. Les outils (Go, Node 22, PostgreSQL 16, gopls) viennent
+Le développeur travaille sous **Nix**. Les outils (Go, Node 26, PostgreSQL 16, gopls) viennent
 du `flake.nix` ; ils ne sont **pas** installés globalement.
 
 - `flake.nix` et `flake.lock` **doivent rester suivis par git** : les flakes ignorent les fichiers non
@@ -119,8 +123,11 @@ nix develop -c go build ./...
 nix develop -c gofmt -l .            # doit ne rien afficher
 nix develop -c go vet ./...
 nix develop -c golangci-lint run ./...
-nix develop -c go test ./...
-nix develop -c go test -tags integration ./internal/store/   # SQL réel : PostgreSQL requis (pg-start)
+nix develop -c go test -race -shuffle=on ./...               # tests unitaires et gardes G1 à G4, comme la CI
+nix develop -c go test -tags integration -shuffle=on ./internal/store/   # SQL réel : PostgreSQL requis (pg-start)
+# Couverture face aux planchers (coverage-floors.txt) : profil fusionné unitaires + intégration, PostgreSQL requis
+nix develop -c go test -tags integration -shuffle=on -coverpkg=./... -coverprofile=cover.out ./...
+nix develop -c go run ./internal/tools/covercheck cover.out
 nix develop -c govulncheck ./...
 nix develop -c go run .
 
@@ -130,7 +137,8 @@ nix develop -c npm run dev          # Vite
 nix develop -c npm run type-check   # vue-tsc — à lancer après toute modif TS/Vue
 nix develop -c npm run lint         # eslint (flat config) ; `lint:fix` pour corriger
 nix develop -c npm run format:check # prettier ; `format` pour réécrire
-nix develop -c npm test             # vitest (src/**/*.test.ts)
+nix develop -c npm test             # vitest (src/**/*.test.ts), gardes G5 à G8 compris
+nix develop -c npm run test:coverage # les mêmes tests + planchers de couverture (vite.config.ts), comme la CI
 nix develop -c npm run build
 
 # Stack complète conteneurisée (front :3000, API :8080/api/v1, PG :5432)
@@ -162,9 +170,14 @@ Production : images publiées par la CI sur ghcr.io (job `images`, tags `v*` et 
    les modifications des instances sont gardées). Les seeds ne contiennent que des données de démonstration,
    chargées après l'installation des paquets. UUID lisibles par préfixe — `a…` users, `b…` item_types, `c…` relation_types,
    `d…` collection_types, `e…` items, `f0…` collections des seeds, `f1…` review_types. Garder ce schéma pour les nouveaux jeux de données
-   (prendre des plages libres, ne pas renuméroter l'existant).
-4. Avant de dire « terminé » : `gofmt -l .` + `go vet` + `golangci-lint run` + `go test ./...` côté
-   server, `npm run lint` + `npm run lint:openapi` (dès que `api/openapi.yaml` change) + `npm run format:check` + `npm run type-check` + `npm test` côté web,
+   (prendre des plages libres, ne pas renuméroter l'existant). Seule exception au « rien en dur » des migrations : la 013
+   retire `rating` du type Watching par UUID et par clé (décision I-0) ; une migration postérieure ne nomme ni type ni
+   UUID de paquet (garde G3). La mise à jour d'un paquet fusionne sans jamais retirer : le premier retrait réel d'une
+   propriété demandera une déclaration de retrait dans le format des paquets (constat C-018).
+4. Avant de dire « terminé » : `gofmt -l .` + `go vet` + `golangci-lint run` + `go test -race -shuffle=on ./...` +
+   couverture face aux planchers (`go test -tags integration -shuffle=on -coverpkg=./... -coverprofile=cover.out ./...` puis
+   `go run ./internal/tools/covercheck cover.out`, PostgreSQL requis) côté server, `npm run lint` + `npm run lint:openapi`
+   (dès que `api/openapi.yaml` change) + `npm run format:check` + `npm run type-check` + `npm run test:coverage` côté web,
    selon ce qui a été touché (via `nix develop -c` si besoin). **Audits CVE avant le dernier commit, toujours
    des deux côtés** (de nouveaux avis paraissent sans que le code change) : `govulncheck ./...` dans `server/` et
    `npm audit --audit-level=high` dans `web/` ; corriger ce qui a un correctif non cassant (`npm audit fix`, `go get
@@ -177,6 +190,28 @@ Production : images publiées par la CI sur ghcr.io (job `images`, tags `v*` et 
    Les correctifs sont un lot à part, choisi par le mainteneur ; un constat accepté se marque `accepté` dans le suivi.
 7. Ne jamais committer de secrets : `JWT_SECRET` et `POSTGRES_PASSWORD` viennent de `.env`
    (ignoré par git, modèle dans `.env.example`) ; le serveur refuse un `JWT_SECRET` < 32 caractères.
+8. **Tests et couverture** (`docs/tests.md`, à lire avant d'écrire ou de corriger du code) :
+   - **La couverture ne baisse pas.** Planchers par périmètre (au 2026-11-13, relevés au lot E — Go, profil fusionné
+     unitaires + intégration : ensemble 84 %, `handler` 82 %, `store` 84 %, `connectors` 82 %, `dbmigrate` 70 %, `config` 66 %,
+     tout autre paquet de `internal/` 90 % ; front, fournisseur istanbul : 83 % de lignes, `src/lib` 92 % ; détail au § 2). Un plancher se relève quand la mesure le dépasse de 2 points ; il ne se baisse jamais sans décision
+     du mainteneur.
+   - **Un bug corrigé laisse un test** de non-régression, écrit avant le correctif et vu en échec, avec un commentaire
+     d'origine (`// Audit S-008`).
+   - **Une convention vérifiable a son test de garde** ; une liste d'exceptions ne fait que diminuer, y ajouter une
+     entrée est une décision du mainteneur. Gardes en place (§ 4) : G1 routes testées, G2 codes et statuts d'erreur
+     (tout code répondu à un test est nommé par la réponse de même statut de la spec, toute opération déclare 500, et
+     401 si elle refuse un jeton ; `server/internal/handler/guards_test.go`, listes `handler/testdata/*.txt`), G3 rien
+     en dur, G4 conventions des paquets (`server/internal/domains/guards_test.go`, `domains/testdata/*.txt`), G5 vues
+     et composants testés, G6 taille des `.vue`, G7 `v-html` / `axios` / clés `x-*` aux endroits prévus, G8 fixtures,
+     version majeure de Node (`web/src/conventions.test.ts`, listes `web/tests/*.json`), variables d'environnement
+     transmises par compose et présentées par `.env.example` (`server/config/deploy_test.go`). Corriger un écart
+     listé = retirer son entrée, le garde échoue sinon.
+   - **Tout nouveau code arrive avec ses tests dans le même commit** (route, requête SQL, vue, composant, code d'erreur,
+     extension `x-*`, type de paquet : tableau du § 5). Ni `t.Skip`, ni `it.skip`, ni `.only` dans un commit.
+   - La CI vérifie planchers et gardes depuis le lot 0 de `docs/phases/correctifs-audit-2026-11.md` (2026-11-11) :
+     `server/coverage-floors.txt` lu par `covercheck`, `test.coverage.thresholds` de `web/vite.config.ts`. Les tests
+     d'intégration du store sont mélangés (`-shuffle=on`) depuis le lot E : un test qui compte ce que contient le seed
+     prend sa propre copie de la base (`seededStore`), jamais la base partagée.
 
 ## Où en est le projet
 
@@ -195,3 +230,4 @@ dans `docs/phases/mobile.md`. Retours de la v0.4.0 (branche `retours-mobile`, fu
 l'application, loupe et rotation au redressement, visionneuse maison, menus des relations et des collections, thème des
 pages publiques. Documentation restructurée le 2026-11-01 : tout dans `docs/`, README seul à la racine, `LICENSE` (MIT).
 Phase 6 (interactions, `docs/phases/interactions.md`), branche `phase6-interactions` : I-0 (avis et critères), I-1 (signalements, modération, réactions, rôle `moderator`) I-2 (commentaires), I-3 (articles validés par la modération) et I-4 (recommandations, blocage) livrés : Phase 6 close le 2026-11-07, livrée en test ; restent le cadre légal et le RGPD avant l'ouverture publique. Phase 7 (exemplaires multiples, amis, prêts, cadeaux réservés, `docs/phases/exemplaires.md`), branche `phase7-exemplaires` : conception tranchée le 2026-11-07 ; P7-1 (lots avec quantité, routes `/collections/{collectionId}/lots/{lotId}`, scission et fusion, paquet `collections` v5) livré le 2026-11-08, puis P7-1b (types d'item acceptés par une collection, collections spécialisées, tri par défaut, migration 021) et P7-2 (amis, visibilité `friends`, liens d'ami, migrations 022–023, onglets « Amis » / « Annuaire » de la page Membres), P7-3 (prêts, migration 024, `x-lendable`, paquet `collections` v6) et P7-4 (cadeaux réservés, durée limitée, migrations 025–026, `x-reservable`, paquet `collections` v7, page « Prêts et cadeaux ») : Phase 7 close le 2026-11-08, échanges reportés ; P7-4b (remise d'un cadeau confirmée par le propriétaire, migration 027) et P7-4c (onglet « Reçus », cadeaux reçus gardés des deux côtés) le 2026-11-10.
+Audit du 2026-11-11 (`docs/audits/2026-11-11.md`, phases 6 et 7 relues pour la première fois : 37 constats ouverts, dont un haut, S-008) : branche `correctifs-audit-2026-11`, lots 0 (filet : couverture en CI, tests de garde) et A à G planifiés dans `docs/phases/correctifs-audit-2026-11.md` ; **lot 0 livré le 2026-11-11** (`covercheck` et planchers Go, couverture istanbul et seuils du front, gardes G1 à G8 avec leurs listes d'exceptions, `enum` du schéma `Error`, modèle de pull request, dépendances mineures ; `vue-tsc` épinglé en 3.3.13) et **lot A le même jour** (S-008, S-011 : un blocage vise un membre nommé et n'agit que sur ce qui le nomme au bloqueur, 422 `author_not_named` depuis un contenu anonyme, migration 028 ; le blocage coupe aussi prêts, cadeaux et demandes d'ami), puis **lot B** (S-009, S-010, S-012, S-013, S-014 : charge d'une proposition en liste blanche, jeton d'ami hors du chemin et `Referrer-Policy: no-referrer`, copie hors ligne effacée avec la session, import respectant les prêts, un seul `v-html` dans `MarkdownBody` ; redirection `/friend/:token`, retirée le 2026-11-14), puis **lot C** (Q-013, Q-016 à Q-020, Q-023 : signalements clos avec leur cible, migration 029 ; état des réservations gardé en SQL ; `runServer` attend les requêtes en vol ; `remindEach` ; index et garde des clés étrangères ; prêts d'un lot et articles en attente paginés ; `errorlint`), puis **lot D** (C-009 à C-012, C-015 à C-017 : codes d'erreur traduits et nommés par chaque réponse de la spec, garde G2 étendu, composants de réponse des propositions, `privacy.Visibilities`, `GRAPH_MAX_NODES` transmise et garde des variables d'environnement, Node 26 dans le flake avec son garde de version, job `images-build` sur les pull requests), puis **lot E** le 2026-11-13 (Q-005, Q-012, Q-024 : toutes les routes testées, G1 vide ; 83 fichiers de test du front, G5 réduit à 22 composants sans fonctionnel admis par la décision 6, tri validé le 2026-11-13 ; tests d'intégration mélangés, chaque test qui compte le seed sur sa copie `seededStore` ; `navigation.toLogin` ; cinq défauts trouvés par les tests et corrigés ; planchers Go 84 %, front 83 % de lignes), puis **lot F** le même jour (C-008, C-019 à C-022 : extension `x-sort` et migration 030, posée aussi sur la copie de référence des paquets ; éditeur de schéma sans perte sur les 54 schémas des paquets ; `x-description` complètes ; libellés des catégories d'images ; lectures des extensions dans `lib/schema.ts` et cas partagés Go / TypeScript ; les sept paquets montent d'une version ; G4, G7 et G8 vides ; C-018 consigné), puis **lot G** le même jour (C-013, C-014, Q-014, Q-015, Q-021, Q-022, Q-025 : documentation à jour et contrôlée par `outils.sh` ; `ModerationView` et `ItemDetailView` sous 400 lignes, G6 vide ; file de modération en dix requêtes ; avis et articles chargés à la demande, garde du budget du bundle en CI ; appartenance par `part_of=true`) : la branche est complète ; points « À trancher » des lots E à G tranchés le 2026-11-14 pour la plupart (textes génériques de la modération, 404 de `PUT /me/password` et de `BlockUser` vers un compte inconnu, `label.PropertyKeys` seule lecture de `x-order` côté Go, C-018 accepté, redirection `/friend/:token` retirée, majeures de Node ignorées par Dependabot…), les autres en attente (`docs/phases/correctifs-audit-2026-11.md`, « Après la branche ») ; décisions du mainteneur prises le 2026-11-11 : on ne bloque plus depuis un contenu qui ne nomme pas son auteur (le signalement suffit), extension `x-sort`, Node 26 partout, planchers de couverture validés. Politique de tests `docs/tests.md` adoptée le même jour.

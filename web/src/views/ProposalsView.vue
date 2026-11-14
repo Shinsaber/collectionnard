@@ -19,7 +19,7 @@
     <TextProposalDialog
       v-model:visible="suggestOpen"
       kind="schema_suggestion"
-      @sent="reload"
+      @sent="onSent"
     />
 
     <ElTabs v-model="scope" @tab-change="reload">
@@ -116,7 +116,8 @@ const scope = ref<"mine" | "review">(
   route.query.scope === "review" && auth.canEditCatalog ? "review" : "mine",
 );
 const suggestOpen = ref(false);
-// Incrémenté à chaque rechargement : le quota est relu.
+// Incrémenté après un envoi : le quota est relu. La carte le lit seule à son montage (chargement de la page,
+// retour sur « Mes propositions »).
 const quotaVersion = ref(0);
 const toReview = ref(0);
 const list = usePagination((params: Record<string, unknown>) =>
@@ -128,12 +129,16 @@ function date(iso: string): string {
 }
 
 async function reload() {
-  quotaVersion.value++;
   list.goToPage(1);
   await list.load().catch((e) => notifyError(e));
   if (auth.canEditCatalog) {
     toReview.value = await proposalApi.reviewCount().catch(() => 0);
   }
+}
+
+function onSent() {
+  quotaVersion.value++;
+  return reload();
 }
 
 function onPage(p: number) {

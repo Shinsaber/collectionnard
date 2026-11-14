@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 
@@ -92,7 +93,7 @@ func (s *PgStore) GetItem(ctx context.Context, id uuid.UUID) (*model.Item, error
 		&it.ID, &it.Name, &it.Description, &it.AttributesSchema, &it.DisplayOrder, &it.CreatedAt, &it.UpdatedAt,
 	)
 	if err != nil {
-		if err == pgx.ErrNoRows {
+		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, ErrNotFound
 		}
 		return nil, err
@@ -176,6 +177,10 @@ func (s *PgStore) UpdateItem(ctx context.Context, id uuid.UUID, in model.ItemUpd
 		}
 		if len(*in.Tags) > 0 {
 			if err := s.upsertItemTags(ctx, tx, id, *in.Tags); err != nil {
+				// Tags alone on an unknown item: item_tags refers to no item.
+				if isForeignKeyViolation(err) {
+					return nil, ErrNotFound
+				}
 				return nil, err
 			}
 		}

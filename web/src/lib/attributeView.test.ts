@@ -39,14 +39,15 @@ describe("attributeRows", () => {
   );
 
   it("suit le schéma, saute la galerie et les valeurs vides, lisibles sans traduction", () => {
+    // Hors x-order : ordre alphabétique, comme le Go (audit C-022).
     expect(rows.map((r) => r.key)).toEqual([
       "title",
       "isbn",
       "external_ids",
       "links",
       "website",
-      "page_count",
       "credits",
+      "page_count",
     ]);
     expect(rows.find((r) => r.key === "page_count")!.label).toBe("Page Count");
     expect(rows[0]!.view).toEqual({ kind: "text", text: "Tome 3" });

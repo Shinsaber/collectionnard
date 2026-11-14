@@ -89,7 +89,8 @@ async function create() {
   creating.value = true;
   try {
     const l = await friendLinkApi.create();
-    url.value = `${window.location.origin}/friend/${encodeURIComponent(l.token ?? "")}`;
+    // Jeton dans la chaîne de requête, jamais dans le chemin (audit S-010).
+    url.value = `${window.location.origin}/friend?token=${encodeURIComponent(l.token ?? "")}`;
     expires.value = l.expires_at;
     await reload();
   } catch (e) {

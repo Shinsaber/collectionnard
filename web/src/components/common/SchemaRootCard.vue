@@ -62,6 +62,29 @@
       }}</span>
     </div>
 
+    <!-- Rang des relations (x-sort, audit C-008), types de relation seulement -->
+    <div v-if="showSort" class="flex flex-col gap-1" data-test="x-sort">
+      <label :for="`${uid}-sort`" class="text-[13px] font-bold text-ink"
+        >{{ t("schema.root.sort") }} (<code>x-sort</code>)</label
+      >
+      <ElSelect
+        :id="`${uid}-sort`"
+        :model-value="sort ?? []"
+        multiple
+        :multiple-limit="MAX_SORT_KEYS"
+        :placeholder="t('schema.root.sortPlaceholder')"
+        @update:model-value="emit('update:sort', $event as string[])"
+      >
+        <ElOption
+          v-for="o in sortOptions ?? []"
+          :key="o.value"
+          :label="o.label"
+          :value="o.value"
+        />
+      </ElSelect>
+      <span class="text-xs text-muted">{{ t("schema.root.sortHelp") }}</span>
+    </div>
+
     <!-- Prêts possibles (x-lendable, P7-3), types de collection seulement -->
     <div v-if="showLendable" class="flex flex-col gap-1">
       <ElCheckbox
@@ -96,10 +119,11 @@
 import { useId } from "vue";
 import { useI18n } from "vue-i18n";
 import { LANGS } from "@/i18n/langs";
+import { MAX_SORT_KEYS } from "@/lib/schema";
 
 // En-tête du SchemaBuilder : extensions racine du schéma — nom et description
 // affichés du méta-type par langue (`x-title`, `x-description`), gabarit `x-label` et,
-// pour un type de relation, la composition `x-completeness` ; pour un type de collection, les prêts `x-lendable` et les cadeaux `x-reservable`.
+// pour un type de relation, la composition `x-completeness` et le rang `x-sort` ; pour un type de collection, les prêts `x-lendable` et les cadeaux `x-reservable`.
 // Les langues hors `LANGS` présentes dans les objets sont conservées par le parent.
 const props = defineProps<{
   xLabel: string;
@@ -110,6 +134,11 @@ const props = defineProps<{
   completeness?: boolean;
   /** Affiche la case x-completeness (feature `completeness` : types de relation). */
   showCompleteness?: boolean;
+  /** Clés de `x-sort`, choisies parmi `sortOptions` (les champs numériques du schéma). */
+  sort?: string[];
+  sortOptions?: { value: string; label: string }[];
+  /** Affiche la saisie de x-sort (feature `completeness` : types de relation). */
+  showSort?: boolean;
   lendable?: boolean;
   reservable?: boolean;
   /** Affiche les cases x-lendable et x-reservable (feature `lendable` : types de collection, P7-3 / P7-4). */
@@ -121,6 +150,7 @@ const emit = defineEmits<{
   "update:title": [value: Record<string, string>];
   "update:description": [value: Record<string, string>];
   "update:completeness": [value: boolean];
+  "update:sort": [value: string[]];
   "update:lendable": [value: boolean];
   "update:reservable": [value: boolean];
 }>();

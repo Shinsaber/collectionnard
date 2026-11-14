@@ -5,8 +5,12 @@ type Theme = "light" | "dark";
 const STORAGE_KEY = "colec-theme";
 
 function getInitialTheme(): Theme {
-  const stored = localStorage.getItem(STORAGE_KEY);
-  if (stored === "dark" || stored === "light") return stored;
+  try {
+    const stored = localStorage.getItem(STORAGE_KEY);
+    if (stored === "dark" || stored === "light") return stored;
+  } catch {
+    /* stockage indisponible */
+  }
   return window.matchMedia("(prefers-color-scheme: dark)").matches
     ? "dark"
     : "light";
@@ -22,8 +26,12 @@ function applyTheme(t: Theme) {
 applyTheme(theme.value);
 
 watch(theme, (t) => {
-  localStorage.setItem(STORAGE_KEY, t);
   applyTheme(t);
+  try {
+    localStorage.setItem(STORAGE_KEY, t);
+  } catch {
+    /* ignoré : le thème vaut pour la session */
+  }
 });
 
 export function useTheme() {

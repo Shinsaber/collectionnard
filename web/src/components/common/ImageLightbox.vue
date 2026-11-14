@@ -104,7 +104,14 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  watch,
+} from "vue";
 import { useI18n } from "vue-i18n";
 import {
   clampOffset,
@@ -230,19 +237,23 @@ const tools = computed(() => [
 ]);
 
 // ── Ouverture / fermeture ─────────────────────────────────────────────
-watch(visible, async (open) => {
-  if (open) {
-    cursor.value = Math.min(Math.max(0, props.index), props.urls.length - 1);
-    resetView();
-    document.documentElement.style.overflow = "hidden";
-    window.addEventListener("resize", measure);
-    await nextTick();
-    measure();
-    root.value?.focus();
-  } else {
-    document.documentElement.style.overflow = "";
-    window.removeEventListener("resize", measure);
-  }
+async function opened() {
+  cursor.value = Math.min(Math.max(0, props.index), props.urls.length - 1);
+  resetView();
+  document.documentElement.style.overflow = "hidden";
+  window.addEventListener("resize", measure);
+  await nextTick();
+  measure();
+  root.value?.focus();
+}
+watch(visible, (open) => {
+  if (open) return opened();
+  document.documentElement.style.overflow = "";
+  window.removeEventListener("resize", measure);
+});
+// Montée déjà ouverte : aucun changement de `visible` ne viendra l'initialiser.
+onMounted(() => {
+  if (visible.value) opened();
 });
 onBeforeUnmount(() => {
   document.documentElement.style.overflow = "";

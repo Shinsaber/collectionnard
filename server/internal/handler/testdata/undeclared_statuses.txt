@@ -1,0 +1,6 @@
+# Statuts d'erreur non déclarés (garde G2, docs/tests.md § 4) : tout statut >= 400 répondu à un test du paquet
+# handler est déclaré par l'opération dans api/openapi.yaml.
+#
+# Une ligne par écart connu : « MÉTHODE route statut | constat ». La liste ne fait que diminuer : déclarer le
+# statut oblige à retirer la ligne (le garde échoue sinon), en ajouter une est une décision du mainteneur.
+# Vide depuis le lot D (2026-11-11) : les six écarts trouvés à la pose du garde sont corrigés.

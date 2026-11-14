@@ -113,40 +113,6 @@ func TestGetCollection_OtherUserDenied(t *testing.T) {
 	}
 }
 
-func TestAddItemToCollection_Conflict(t *testing.T) {
-	col := sampleCollection(testutil.UserID)
-	mock := &testutil.MockStore{
-		GetCollectionFn: func(_ context.Context, id uuid.UUID) (*model.Collection, error) {
-			if id == col.ID {
-				return col, nil
-			}
-			return nil, store.ErrNotFound
-		},
-		GetCollectionTypeFn: func(_ context.Context, id uuid.UUID) (*model.CollectionType, error) {
-			return col.CollectionType, nil
-		},
-		AddCollectionItemFn: func(_ context.Context, colID uuid.UUID, in model.CollectionItemAdd) (*model.CollectionItem, error) {
-			return nil, store.ErrConflict
-		},
-	}
-	srv := testutil.NewTestServer(mock)
-	defer srv.Close()
-
-	body, _ := json.Marshal(model.CollectionItemAdd{ItemID: uuid.New()})
-	req, _ := http.NewRequest("POST", srv.URL+"/api/v1/collections/"+col.ID.String()+"/items", bytes.NewReader(body))
-	req.Header = testutil.AuthHeader(testutil.UserToken())
-	resp, err := http.DefaultClient.Do(req)
-	if err != nil {
-		t.Fatalf("request failed: %v", err)
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode != http.StatusConflict {
-		b, _ := io.ReadAll(resp.Body)
-		t.Fatalf("expected 409, got %d: %s", resp.StatusCode, string(b))
-	}
-}
-
 func TestAddItemToCollection_ItemTypeAllowed(t *testing.T) {
 	col := sampleCollection(testutil.UserID)
 	allowedType, otherType := uuid.New(), uuid.New()

@@ -5,7 +5,9 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -165,7 +167,7 @@ func TestGiftReminders(t *testing.T) {
 	giver := uuid.New()
 	var to, marked []uuid.UUID
 	mock := &testutil.MockStore{
-		LeftReservationsFn: func(context.Context) ([]model.GiftReservation, error) {
+		LeftReservationsFn: func(context.Context, int) ([]model.GiftReservation, error) {
 			return []model.GiftReservation{{ID: uuid.New(), GiverID: giver, Owner: &model.ReviewAuthor{Username: "user"}}}, nil
 		},
 		CreateNotificationsFn: func(_ context.Context, users []uuid.UUID, kind string, _ any) error {
@@ -243,7 +245,7 @@ func TestGiftExpiringReminders(t *testing.T) {
 	var kinds []string
 	var marked []uuid.UUID
 	mock := &testutil.MockStore{
-		ExpiringReservationsFn: func(context.Context) ([]model.GiftReservation, error) {
+		ExpiringReservationsFn: func(context.Context, int) ([]model.GiftReservation, error) {
 			return []model.GiftReservation{{ID: uuid.New(), GiverID: giver, ExpiresAt: "2026-12-24", Owner: &model.ReviewAuthor{Username: "user"}}}, nil
 		},
 		CreateNotificationsFn: func(_ context.Context, _ []uuid.UUID, kind string, _ any) error {
@@ -478,5 +480,164 @@ func TestDeleteReservation_ReceivedIsKept(t *testing.T) {
 	status = model.GiftGiven // remise pas encore confirmée : l'offrant peut la reprendre
 	if resp, _ := call(t, mock, "DELETE", path, testutil.AdminToken(), nil); resp.StatusCode != http.StatusNoContent || !deleted {
 		t.Errorf("given: %d", resp.StatusCode)
+	}
+}
+
+// Le propriétaire d'une liste a bloqué l'offrant : celui-ci ne modifie plus sa réservation et ne la remet plus
+// (aucune notification à son nom) ; il peut encore l'annuler, ce qui libère les exemplaires.
+// Audit S-011
+func TestReservation_GiverBlockedByTheOwner(t *testing.T) {
+	id := uuid.New()
+	var written, notified bool
+	mock := &testutil.MockStore{
+		GetReservationFn: func(context.Context, uuid.UUID) (*model.GiftReservation, error) {
+			return &model.GiftReservation{ID: id, GiverID: testutil.AdminID, OwnerID: testutil.UserID, Status: model.GiftReserved}, nil
+		},
+		IsBlockedFn: func(_ context.Context, blocker, blocked uuid.UUID) (bool, error) {
+			return blocker == testutil.UserID && blocked == testutil.AdminID, nil
+		},
+		UpdateReservationFn: func(context.Context, uuid.UUID, model.ReservationUpdate) (*model.GiftReservation, error) {
+			written = true
+			return &model.GiftReservation{ID: id}, nil
+		},
+		HandOverReservationFn: func(context.Context, uuid.UUID) (*model.GiftReservation, error) {
+			written = true
+			return &model.GiftReservation{ID: id, OwnerID: testutil.UserID, Status: model.GiftGiven}, nil
+		},
+		CreateNotificationsFn: func(context.Context, []uuid.UUID, string, any) error {
+			notified = true
+			return nil
+		},
+		DeleteReservationFn: func(context.Context, uuid.UUID) error { return nil },
+	}
+	path := "/api/v1/reservations/" + id.String()
+	if resp, body := call(t, mock, "PUT", path, testutil.AdminToken(), strings.NewReader(`{"quantity":2}`)); resp.StatusCode != http.StatusForbidden || !strings.Contains(body, `"blocked"`) {
+		t.Errorf("edit: %d %s", resp.StatusCode, body)
+	}
+	if resp, body := call(t, mock, "POST", path+"/hand-over", testutil.AdminToken(), nil); resp.StatusCode != http.StatusForbidden || !strings.Contains(body, `"blocked"`) {
+		t.Errorf("hand over: %d %s", resp.StatusCode, body)
+	}
+	if written || notified {
+		t.Errorf("nothing written, nobody notified: written %v, notified %v", written, notified)
+	}
+	if resp, _ := call(t, mock, "DELETE", path, testutil.AdminToken(), nil); resp.StatusCode != http.StatusNoContent {
+		t.Errorf("cancel stays allowed: %d", resp.StatusCode)
+	}
+}
+
+// Confirmer un cadeau ne fait pas descendre le lot sous ses exemplaires prêtés : le store refuse, l'offrant n'est
+// pas prévenu d'une réception qui n'a pas eu lieu.
+// Audit S-013
+func TestReceiveGift_CopiesOnLoan(t *testing.T) {
+	wish, _, giftID, mock := ownerGiftMock()
+	mock.ReceiveGiftFn = func(context.Context, uuid.UUID, *uuid.UUID, json.RawMessage) (*model.GiftReservation, error) {
+		return nil, store.ErrInvalidQuantity
+	}
+	notified := false
+	mock.CreateNotificationsFn = func(context.Context, []uuid.UUID, string, any) error {
+		notified = true
+		return nil
+	}
+	path := "/api/v1/collections/" + wish.ID.String() + "/gifts/" + giftID.String() + "/receive"
+	resp, body := call(t, mock, "POST", path, testutil.UserToken(), strings.NewReader(`{}`))
+	if resp.StatusCode != http.StatusUnprocessableEntity || !strings.Contains(body, `"loan_exceeds_lot"`) || notified {
+		t.Errorf("lot prêté : %d %s (offrant notifié : %v)", resp.StatusCode, body, notified)
+	}
+}
+
+// L'état d'une réservation est gardé par le store : remise ou reçue entre la lecture du handler et l'écriture,
+// elle répond 409 gift_state, pas un conflit générique.
+// Audit Q-017
+func TestReservation_StateChangedMeanwhile(t *testing.T) {
+	id := uuid.New()
+	mock := &testutil.MockStore{
+		GetReservationFn: func(context.Context, uuid.UUID) (*model.GiftReservation, error) {
+			return &model.GiftReservation{ID: id, GiverID: testutil.AdminID, OwnerID: testutil.UserID, Status: model.GiftReserved}, nil
+		},
+		UpdateReservationFn: func(context.Context, uuid.UUID, model.ReservationUpdate) (*model.GiftReservation, error) {
+			return nil, store.ErrConflict
+		},
+		DeleteReservationFn: func(context.Context, uuid.UUID) error { return store.ErrConflict },
+	}
+	path := "/api/v1/reservations/" + id.String()
+	if resp, body := call(t, mock, "PUT", path, testutil.AdminToken(), strings.NewReader(`{"quantity":1}`)); resp.StatusCode != http.StatusConflict || !strings.Contains(body, `"gift_state"`) {
+		t.Errorf("edit: %d %s", resp.StatusCode, body)
+	}
+	if resp, body := call(t, mock, "DELETE", path, testutil.AdminToken(), nil); resp.StatusCode != http.StatusConflict || !strings.Contains(body, `"gift_state"`) {
+		t.Errorf("cancel: %d %s", resp.StatusCode, body)
+	}
+}
+
+// Les rappels des cadeaux suivent la même règle que ceux des prêts : un envoi en échec ne retient pas les suivants.
+// Audit Q-018
+func TestGiftReminders_AFailureDoesNotHoldTheOthers(t *testing.T) {
+	gift := func() model.GiftReservation {
+		return model.GiftReservation{ID: uuid.New(), GiverID: testutil.AdminID, ItemID: uuid.New(),
+			Owner: &model.ReviewAuthor{Username: "user"}, ExpiresAt: "2999-01-01"}
+	}
+	left, soon := []model.GiftReservation{gift(), gift()}, []model.GiftReservation{gift(), gift()}
+	var notified, expiryReminded []uuid.UUID
+	var limits []int
+	mock := &testutil.MockStore{
+		LeftReservationsFn: func(_ context.Context, n int) ([]model.GiftReservation, error) {
+			limits = append(limits, n)
+			return left, nil
+		},
+		ExpiringReservationsFn: func(_ context.Context, n int) ([]model.GiftReservation, error) {
+			limits = append(limits, n)
+			return soon, nil
+		},
+		CreateNotificationsFn: func(_ context.Context, _ []uuid.UUID, _ string, p any) error {
+			if id := p.(map[string]any)["reservation_id"].(uuid.UUID); id == left[0].ID || id == soon[0].ID {
+				return errors.New("boom")
+			}
+			return nil
+		},
+		MarkReservationsNotifiedFn: func(_ context.Context, ids []uuid.UUID) error {
+			notified = append(notified, ids...)
+			return nil
+		},
+		MarkReservationsExpiryRemindedFn: func(_ context.Context, ids []uuid.UUID) error {
+			expiryReminded = append(expiryReminded, ids...)
+			return nil
+		},
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel() // un seul passage
+	testutil.NewTestHandler(mock).RunReminders(ctx, time.Hour)
+	if !slices.Equal(notified, []uuid.UUID{left[1].ID}) || !slices.Equal(expiryReminded, []uuid.UUID{soon[1].ID}) {
+		t.Errorf("left: marked %v, want %v; expiring: marked %v, want %v", notified, left[1].ID, expiryReminded, soon[1].ID)
+	}
+	if len(limits) != 2 || limits[0] <= 0 || limits[1] <= 0 {
+		t.Errorf("each pass must be bounded, got limits %v", limits)
+	}
+}
+
+// The gifts a member offers: their own list, filtered by status; an unknown
+// status is refused, and the spec declares that 400 (guard G2).
+// Audit C-009
+func TestListMyGifts(t *testing.T) {
+	var status string
+	mock := &testutil.MockStore{
+		ListGiftsFn: func(_ context.Context, giver uuid.UUID, s string, _ model.Pagination) ([]model.GiftReservation, int, error) {
+			if giver != testutil.UserID {
+				t.Errorf("giver %s", giver)
+			}
+			status = s
+			return []model.GiftReservation{{ID: uuid.New(), GiverID: giver, Status: model.GiftReserved, Note: "pour Noël",
+				Giver: &model.ReviewAuthor{Username: "user"}, Owner: &model.ReviewAuthor{Username: "camille"}}}, 1, nil
+		},
+	}
+	resp, body := call(t, mock, "GET", "/api/v1/me/gifts?status=open", testutil.UserToken(), nil)
+	if resp.StatusCode != http.StatusOK || status != "open" || !strings.Contains(body, `"mine":true`) ||
+		!strings.Contains(body, "pour Noël") || !strings.Contains(body, "camille") || strings.Contains(body, `"giver"`) {
+		t.Errorf("%d %s", resp.StatusCode, body)
+	}
+	resp, body = call(t, mock, "GET", "/api/v1/me/gifts?status=given", testutil.UserToken(), nil)
+	if resp.StatusCode != http.StatusBadRequest || !strings.Contains(body, `"bad_request"`) {
+		t.Errorf("unknown status: %d %s", resp.StatusCode, body)
+	}
+	if resp, _ := call(t, mock, "GET", "/api/v1/me/gifts", "", nil); resp.StatusCode != http.StatusUnauthorized {
+		t.Errorf("anonymous: %d", resp.StatusCode)
 	}
 }

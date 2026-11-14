@@ -63,6 +63,11 @@
               @click="drop(f, 'friends.refused')"
               >{{ t("friends.refuse") }}</ElButton
             >
+            <BlockButton
+              content-kind="friend_request"
+              :content-id="f.id"
+              @blocked="reload"
+            />
           </template>
           <ElButton
             v-else
@@ -149,6 +154,7 @@ import { useLang } from "@/composables/useLang";
 import { useNotify } from "@/composables/useNotify";
 import { usePagination } from "@/composables/usePagination";
 import AppSpinner from "@/components/common/AppSpinner.vue";
+import BlockButton from "@/components/review/BlockButton.vue";
 import FriendLinksCard from "./FriendLinksCard.vue";
 import UserAvatar from "./UserAvatar.vue";
 import type { Friendship } from "@/api/types";

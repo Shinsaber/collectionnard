@@ -7,13 +7,34 @@ interpréter leurs sorties, chercher ce qu'ils ne voient pas.
 
 - `go-test.txt` : échecs, paquets « no test files », couverture par paquet (`-cover`) ; les plus bas sont-ils des
   paquets à risque (store, handler, privacy, itemquery, external) ?
+- `go-couverture.txt` : profil fusionné (unitaires + intégration) face aux planchers de `server/coverage-floors.txt`
+  (`covercheck`). Un périmètre « SOUS LE PLANCHER » est un constat ; un plancher « à relever » aussi (le cliquet de
+  `docs/tests.md` § 2 n'a pas été tourné). « code 1 » sans ligne de mesure : PostgreSQL absent, le dire en « Limites ».
+  Reporter les mesures dans le § 2 du rapport et les comparer à celles de l'audit précédent.
 - `golangci-lint.txt`, `go-vet.txt`, `gofmt.txt`, `npm-lint.txt`, `npm-type-check.txt`, `npm-format.txt` : tout écart
   est un constat (la CI devrait être rouge : expliquer pourquoi elle ne l'est pas).
-- `npm-test.txt` : nombre de fichiers et de tests, durée, tests ignorés (`skip`, `todo`).
+- `npm-test.txt` : nombre de fichiers et de tests, durée, tests ignorés (`skip`, `todo`), couverture (fournisseur
+  istanbul) face aux seuils de `web/vite.config.ts`.
 - `npm-build.txt` : taille des chunks ; ECharts, zxing-wasm, cropperjs, Cytoscape doivent être dans des chunks chargés à
   la demande, pas dans l'entrée.
 - `metriques.txt` : fichiers > 400 lignes (règle `web/CLAUDE.md`), `fmt.Sprintf` dans le store, `w.Write` direct,
-  `pool.Begin`, `catch` vides, `axios` hors `client.ts`, `any`, TODO.
+  `pool.Begin`, `catch` vides, `axios` hors `client.ts`, `any`, TODO ; **taille de chaque liste d'exceptions des tests
+  de garde**, à comparer au rapport précédent.
+
+## Politique de tests (`docs/tests.md`)
+
+- Listes d'exceptions des gardes (`server/internal/*/testdata/*.txt`, `web/tests/*.json`) : une liste qui a grandi
+  depuis le dernier audit est un constat, sauf décision du mainteneur écrite dans le fichier (`git log -p` de la liste
+  depuis `--depuis`). Une liste qui ne bouge pas d'un audit à l'autre alors qu'un lot devait la vider : le signaler.
+- Planchers (`server/coverage-floors.txt`, `test.coverage.thresholds`) : une valeur baissée depuis `--depuis` sans date
+  ni raison à côté est un constat. Exclusions de couverture ajoutées (`exclude`, `coverage.exclude`, commentaires
+  `istanbul ignore`) : chacune se justifie par le § 2 de `docs/tests.md`.
+- `t.Skip`, `it.skip`, `.only`, `describe.skip` commités : constat.
+- Constats passés à `corrigé` depuis le dernier audit : leur test de non-régression existe-t-il
+  (`grep -rn "Audit <id>" server web/src`) ? Un correctif sans test est un constat de qualité.
+- Code arrivé depuis `--depuis` sans ses tests (route, requête SQL, vue, composant : tableau du § 5) : les gardes G1 et
+  G5 le voient pour les routes et les `.vue` ; vérifier à la main les requêtes SQL nouvelles (intégration) et les
+  fonctions de `lib/`.
 
 ## Architecture backend (`server/internal`)
 
@@ -34,14 +55,19 @@ interpréter leurs sorties, chercher ce qu'ils ne voient pas.
 
 ## Tests backend
 
-- Règle : 100 % des handlers testés (`handler/*_test.go` via `MockStore`) : chaque route de `Router()` a-t-elle au moins
-  un test succès + un test 401/403 + 404 + 422 si validation ? Lister les routes sans test.
+- Règle : 100 % des handlers testés (`handler/*_test.go` via `MockStore`). Le garde G1 (`handler/guards_test.go`)
+  exige un succès et un refus par route ; les routes qui n'y sont pas encore sont dans
+  `handler/testdata/untested_routes.txt` : ne pas les relister, vérifier que la liste fond. Chercher ce que G1 ne voit
+  pas : une route « testée » sans cas 403 d'un autre lecteur, sans 422 de validation, ou dont le test n'affirme rien
+  de ce que la réponse retire (confidentialité).
 - `testutil.MockStore` : méthodes ajoutées sans test correspondant ?
 - Intégration (`store/integration_test.go`, `-tags integration`) : SQL récent couvert (visibilité, historique,
   propositions, notifications, hors ligne, statistiques, complétude) ? Déclencheurs d'historique testés ?
 - Connecteurs : `connectorstest` avec réponses enregistrées ; chaque connecteur a un test d'aperçu et d'import ; réponses
   enregistrées datées (fraîcheur ?).
-- Tests fragiles : dépendants de l'heure, de l'ordre des maps, du réseau.
+- Tests fragiles : dépendants de l'heure, de l'ordre des maps, du réseau, ou de l'ordre des tests (la CI lance les
+  tests Go avec `-shuffle=on`, intégration comprise ; un test d'intégration qui compte ce que contient le seed doit
+  prendre sa propre copie de la base, `seededStore`, et non la base partagée).
 
 ## Frontend (`web/src`)
 

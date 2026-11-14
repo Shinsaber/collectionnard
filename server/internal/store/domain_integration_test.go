@@ -4,13 +4,11 @@ package store_test
 
 import (
 	"encoding/json"
-	"net/url"
 	"os"
 	"slices"
 	"testing"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
 	"github.com/shinsaber/colec/internal/dbmigrate"
 	"github.com/shinsaber/colec/internal/domains"
 	"github.com/shinsaber/colec/internal/model"
@@ -20,28 +18,15 @@ import (
 // freshStore creates an empty migrated database (dropped at the end of the test).
 func freshStore(t *testing.T, name string) *store.PgStore {
 	t.Helper()
-	admin, err := pgx.Connect(ctx, baseURL)
+	dbURL := createDatabase(t, name, "")
+	if err := dbmigrate.Migrate(ctx, dbURL, migrationsDir); err != nil {
+		t.Fatal(err)
+	}
+	st, err := store.NewPgStore(ctx, dbURL)
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, _ = admin.Exec(ctx, "DROP DATABASE IF EXISTS "+name)
-	if _, err := admin.Exec(ctx, "CREATE DATABASE "+name); err != nil {
-		t.Fatal(err)
-	}
-	u, _ := url.Parse(baseURL)
-	u.Path = "/" + name
-	if err := dbmigrate.Migrate(ctx, u.String(), migrationsDir); err != nil {
-		t.Fatal(err)
-	}
-	st, err := store.NewPgStore(ctx, u.String())
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		st.Close()
-		_, _ = admin.Exec(ctx, "DROP DATABASE IF EXISTS "+name+" WITH (FORCE)")
-		_ = admin.Close(ctx)
-	})
+	t.Cleanup(st.Close)
 	return st
 }
 

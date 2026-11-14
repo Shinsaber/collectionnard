@@ -556,6 +556,9 @@ func (im *importer) relationTypes(ctx context.Context, list []model.ExportRelati
 			if err := checkMeta(rt.ExportMetaType); err != nil {
 				return 0, err
 			}
+			if err := model.CheckSortKeys(rt.AttributesSchema); err != nil {
+				return 0, rowError("attributes_schema: " + err.Error())
+			}
 			if len(rt.SourceItemTypeIDs) == 0 || len(rt.TargetItemTypeIDs) == 0 {
 				return 0, rowError("source_item_type_ids and target_item_type_ids must not be empty")
 			}

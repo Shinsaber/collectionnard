@@ -70,7 +70,9 @@ describe("LoginView", () => {
       user: { id: "u1", username: "admin", email: "a@b", role: "admin" },
     });
     for (const [redirect, want] of [
-      ["/friend/abc", "/friend/abc"],
+      ["/items/abc", "/items/abc"],
+      // Audit S-010 : la chaîne de requête de la page demandée est gardée (jeton d'un lien d'ami).
+      ["/friend?token=abc", "/friend?token=abc"],
       ["//evil.example", "/"],
       ["https://evil.example", "/"],
     ]) {

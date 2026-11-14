@@ -2,7 +2,7 @@
   "format": "collectionnard.domain",
   "version": 1,
   "id": "music",
-  "package_version": 6,
+  "package_version": 7,
   "title": {
     "fr": "Musique",
     "en": "Music"
@@ -71,11 +71,6 @@
           "en": "Overall rating of a track, without criteria",
           "fr": "Note globale d'une piste, sans critère"
         },
-        "x-labels": {
-          "en": {},
-          "fr": {}
-        },
-        "x-order": [],
         "x-title": {
           "en": "Track review",
           "fr": "Avis de piste"
@@ -205,6 +200,10 @@
             "additionalProperties": false,
             "x-image-categories": {
               "photo": {
+                "label": {
+                  "fr": "Photo",
+                  "en": "Photo"
+                },
                 "ratio": "1/1"
               }
             },
@@ -420,6 +419,10 @@
             "additionalProperties": false,
             "x-image-categories": {
               "cover": {
+                "label": {
+                  "fr": "Pochette",
+                  "en": "Cover"
+                },
                 "ratio": "1/1"
               }
             },
@@ -663,12 +666,24 @@
             "additionalProperties": false,
             "x-image-categories": {
               "front": {
+                "label": {
+                  "fr": "Face avant",
+                  "en": "Front"
+                },
                 "ratio": "1/1"
               },
               "back": {
+                "label": {
+                  "fr": "Dos",
+                  "en": "Back"
+                },
                 "ratio": "1/1"
               },
               "disc": {
+                "label": {
+                  "fr": "Disque",
+                  "en": "Disc"
+                },
                 "ratio": "1/1"
               }
             },
@@ -1000,6 +1015,10 @@
           "fr": "Interprété par",
           "en": "Performed by"
         },
+        "x-description": {
+          "fr": "Album, édition ou piste interprété par un artiste",
+          "en": "Album, release or track performed by an artist"
+        },
         "x-order": [
           "credited_as"
         ],
@@ -1037,6 +1056,10 @@
           "fr": "Paru en",
           "en": "Issued as"
         },
+        "x-description": {
+          "fr": "Album paru dans une édition (CD, vinyle…)",
+          "en": "Album issued as a release (CD, vinyl…)"
+        },
         "properties": {}
       },
       "source_item_type_ids": [
@@ -1057,8 +1080,16 @@
           "fr": "Contient la piste",
           "en": "Contains track"
         },
+        "x-description": {
+          "fr": "Une édition contient une piste",
+          "en": "A release contains a track"
+        },
         "x-order": [
           "order",
+          "disc",
+          "position"
+        ],
+        "x-sort": [
           "disc",
           "position"
         ],
@@ -1107,6 +1138,10 @@
         "x-title": {
           "fr": "Publiée par",
           "en": "Released by"
+        },
+        "x-description": {
+          "fr": "Édition publiée par un label",
+          "en": "Release published by a label"
         },
         "x-order": [
           "catalog_number"

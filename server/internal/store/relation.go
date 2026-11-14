@@ -3,7 +3,9 @@ package store
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -14,30 +16,61 @@ import (
 // callers that need them all (connectors matching through a relation). The API uses
 // ListItemRelationsPage.
 func (s *PgStore) ListItemRelations(ctx context.Context, itemID uuid.UUID, relationTypeID *uuid.UUID) ([]model.ItemRelation, error) {
-	rels, _, err := s.listItemRelations(ctx, itemID, relationTypeID, nil)
+	where, args := relationsOf(itemID, relationTypeID)
+	rels, _, err := s.listItemRelations(ctx, where, args, nil)
 	return rels, err
 }
 
 // ListItemRelationsPage returns one page of the relations of an item and their total.
 func (s *PgStore) ListItemRelationsPage(ctx context.Context, itemID uuid.UUID, relationTypeID *uuid.UUID, pg model.Pagination) ([]model.ItemRelation, int, error) {
-	return s.listItemRelations(ctx, itemID, relationTypeID, &pg)
+	where, args := relationsOf(itemID, relationTypeID)
+	return s.listItemRelations(ctx, where, args, &pg)
 }
 
-// listItemRelations lists the relations of an item, sorted by relation type name,
-// then by the `order` attribute, then by creation. Both ends are embedded with their
-// attributes; the RelationType and the ItemTypes are not (ids only): their schemas
-// were repeated on every row and the clients cache the meta-types (audit Q-001).
-func (s *PgStore) listItemRelations(ctx context.Context, itemID uuid.UUID, relationTypeID *uuid.UUID, pg *model.Pagination) ([]model.ItemRelation, int, error) {
+// ListPartOfPage returns one page of the membership of an item: its incoming
+// relations of a composition type (`x-completeness`), the edition of a volume
+// or the season of an episode, whatever page the other relations fall on
+// (audit Q-022).
+func (s *PgStore) ListPartOfPage(ctx context.Context, itemID uuid.UUID, pg model.Pagination) ([]model.ItemRelation, int, error) {
+	return s.listItemRelations(ctx,
+		`ir.target_item_id = $1 AND rt.attributes_schema -> 'x-completeness' = 'true'::jsonb`, []any{itemID}, &pg)
+}
+
+// relationsOf is the condition of the relations of an item, either end, of one type when given.
+func relationsOf(itemID uuid.UUID, relationTypeID *uuid.UUID) (string, []any) {
 	where := `(ir.source_item_id = $1 OR ir.target_item_id = $1)`
 	args := []any{itemID}
 	if relationTypeID != nil {
 		where += ` AND ir.relation_type_id = $2`
 		args = append(args, *relationTypeID)
 	}
+	return where, args
+}
 
+// sortKeysOrder sorts the relations of a type by the properties its `x-sort`
+// names (model.SortKeys, audit C-008). The keys are read in the schema of each
+// row's type, never written into the query; a missing key, or a value that is
+// not a number, sorts last.
+var sortKeysOrder = func() string {
+	parts := make([]string, model.MaxSortKeys)
+	for i := range parts {
+		key := fmt.Sprintf("(rt.attributes_schema -> '%s' ->> %d)", model.SortKey, i)
+		parts[i] = fmt.Sprintf(
+			"CASE WHEN jsonb_typeof(ir.attributes -> %[1]s) = 'number' THEN (ir.attributes ->> %[1]s)::numeric END NULLS LAST", key)
+	}
+	return strings.Join(parts, ", ")
+}()
+
+// listItemRelations lists the relations that match where (on item_relations ir
+// and relation_types rt), sorted by relation type name, then by the keys of its
+// `x-sort`, then by creation. Both ends are embedded with their
+// attributes; the RelationType and the ItemTypes are not (ids only): their schemas
+// were repeated on every row and the clients cache the meta-types (audit Q-001).
+func (s *PgStore) listItemRelations(ctx context.Context, where string, args []any, pg *model.Pagination) ([]model.ItemRelation, int, error) {
 	total := 0
 	if pg != nil {
-		if err := s.pool.QueryRow(ctx, `SELECT count(*) FROM item_relations ir WHERE `+where, args...).Scan(&total); err != nil {
+		if err := s.pool.QueryRow(ctx, `SELECT count(*) FROM item_relations ir
+			JOIN relation_types rt ON rt.id = ir.relation_type_id WHERE `+where, args...).Scan(&total); err != nil {
 			return nil, 0, err
 		}
 	}
@@ -52,9 +85,7 @@ func (s *PgStore) listItemRelations(ctx context.Context, itemID uuid.UUID, relat
 		JOIN items si ON si.id = ir.source_item_id
 		JOIN items ti ON ti.id = ir.target_item_id
 		WHERE ` + where + `
-		ORDER BY rt.name,
-		         CASE WHEN jsonb_typeof(ir.attributes -> 'order') = 'number' THEN (ir.attributes ->> 'order')::numeric END NULLS LAST,
-		         ir.created_at, ir.id`
+		ORDER BY rt.name, ` + sortKeysOrder + `, ir.created_at, ir.id`
 	if pg != nil {
 		query += fmt.Sprintf(` LIMIT $%d OFFSET $%d`, len(args)+1, len(args)+2)
 		args = append(args, pg.PerPage, pg.Offset())
@@ -106,7 +137,7 @@ func (s *PgStore) GetRelation(ctx context.Context, id uuid.UUID) (*model.ItemRel
 		&rt.AttributesSchema, &rt.CreatedAt, &rt.UpdatedAt,
 	)
 	if err != nil {
-		if err == pgx.ErrNoRows {
+		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, ErrNotFound
 		}
 		return nil, err

@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/shinsaber/colec/internal/label"
 	"github.com/shinsaber/colec/internal/middleware"
 	"github.com/shinsaber/colec/internal/model"
 	"github.com/shinsaber/colec/internal/privacy"
@@ -98,7 +99,7 @@ func (h *Handler) GetItemReviewSummary(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if rt != nil {
-		for _, key := range privacy.Properties(rt.AttributesSchema) {
+		for _, key := range label.PropertyKeys(rt.AttributesSchema) {
 			c := st.Criteria[key]
 			out.Criteria = append(out.Criteria, model.ReviewCriterionSummary{Key: key, Count: c.Count, Rating: averageAbove(c.Avg, c.Count)})
 		}
@@ -216,7 +217,7 @@ func checkReview(rt *model.ReviewType, in model.ReviewPut) (write *model.ReviewW
 		return nil, "lang", reviewError("lang must be a language of the interface")
 	}
 	if !review.ValidVisibility(in.Visibility) {
-		return nil, "visibility", reviewError("visibility must be private, members, anonymous or public")
+		return nil, "visibility", reviewError("visibility must be one of " + strings.Join(review.Visibilities, ", "))
 	}
 	return write, "", nil
 }

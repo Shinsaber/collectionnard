@@ -2,7 +2,7 @@
   <div class="flex flex-col gap-4">
     <div v-for="cat in categories" :key="cat.name" class="flex flex-col gap-2">
       <span class="font-mono text-[11px] uppercase tracking-wider text-muted"
-        >{{ cat.name }} · {{ urlsOf(cat.name).length }}</span
+        >{{ label(cat) }} · {{ urlsOf(cat.name).length }}</span
       >
       <div class="flex flex-wrap gap-3">
         <div
@@ -21,7 +21,7 @@
             :aria-label="
               t('schema.gallery.setDefaultN', {
                 n: imgIdx + 1,
-                category: cat.name,
+                category: label(cat),
               })
             "
             :aria-pressed="defaultUrl === url"
@@ -29,7 +29,7 @@
           >
             <img
               :src="url"
-              :alt="`${cat.name} ${imgIdx + 1}`"
+              :alt="`${label(cat)} ${imgIdx + 1}`"
               class="w-20 object-cover"
               :style="{ aspectRatio: cat.ratio || '1/1' }"
             />
@@ -43,7 +43,10 @@
             type="button"
             class="absolute -top-2 -right-2 flex size-6 items-center justify-center rounded-full bg-danger text-xs text-surface shadow-control transition-opacity lg:opacity-0 lg:group-hover:opacity-100 lg:focus:opacity-100"
             :aria-label="
-              t('schema.gallery.removeN', { n: imgIdx + 1, category: cat.name })
+              t('schema.gallery.removeN', {
+                n: imgIdx + 1,
+                category: label(cat),
+              })
             "
             @click="removeImage(cat.name, imgIdx)"
           >
@@ -56,7 +59,10 @@
             type="button"
             class="absolute -right-2 -bottom-2 flex size-6 items-center justify-center rounded-full bg-surface text-xs text-link shadow-control transition-opacity disabled:opacity-60 lg:opacity-0 lg:group-hover:opacity-100 lg:focus:opacity-100"
             :aria-label="
-              t('schema.gallery.recropN', { n: imgIdx + 1, category: cat.name })
+              t('schema.gallery.recropN', {
+                n: imgIdx + 1,
+                category: label(cat),
+              })
             "
             :title="t('schema.gallery.recrop')"
             :disabled="uploading[cat.name] ?? false"
@@ -75,7 +81,7 @@
           type="file"
           accept="image/*"
           class="hidden"
-          :aria-label="t('schema.gallery.file', { category: cat.name })"
+          :aria-label="t('schema.gallery.file', { category: label(cat) })"
           @change="onFile(cat, $event)"
         />
         <button
@@ -102,7 +108,9 @@
             accept="image/*"
             capture="environment"
             class="hidden"
-            :aria-label="t('schema.gallery.photoLabel', { category: cat.name })"
+            :aria-label="
+              t('schema.gallery.photoLabel', { category: label(cat) })
+            "
             @change="onNativePhoto(cat, $event)"
           />
           <button
@@ -130,7 +138,7 @@
     <CameraCaptureDialog
       v-if="cameraCategory"
       v-model:visible="cameraVisible"
-      :category="cameraCategory.name"
+      :category="label(cameraCategory)"
       @done="(file) => openCrop(cameraCategory!, file, undefined, true)"
     />
     <!-- Chargé (cropperjs, redressement) à la première ouverture seulement, comme la caméra :
@@ -157,7 +165,12 @@ import {
   COARSE_POINTER_QUERY,
   useMediaQuery,
 } from "@/composables/useMediaQuery";
-import { checkImage, type ImageCategory, type ImageIssue } from "@/lib/schema";
+import {
+  categoryLabel,
+  checkImage,
+  type ImageCategory,
+  type ImageIssue,
+} from "@/lib/schema";
 import { imageSize, UPLOAD_TYPES, type Size } from "@/lib/images";
 // cropperjs et la caméra ne sont chargés qu'au premier usage (hors du paquet de DynamicForm).
 const ImageCropDialog = defineAsyncComponent(
@@ -167,9 +180,9 @@ const CameraCaptureDialog = defineAsyncComponent(
   () => import("./CameraCaptureDialog.vue"),
 );
 
-// Widget `x-widget: image-gallery` : un tableau d'URLs par catégorie
-// (`x-image-categories`) et une `default_image`. Les erreurs d'upload (type refusé,
-// 413 au-delà de MAX_UPLOAD_SIZE…) sont notifiées. Une photo passe toujours par le
+// Widget `x-widget: image-gallery` : un tableau d'URLs par catégorie (`x-image-categories`,
+// affichée par son libellé : `label`, audit C-021) et une `default_image`. Les erreurs d'upload
+// (type refusé, 413 au-delà de MAX_UPLOAD_SIZE…) sont notifiées. Une photo passe toujours par le
 // recadrage ; un fichier hors format (catégorie `strict`) y est envoyé au lieu d'être refusé.
 const props = defineProps<{
   categories: ImageCategory[];
@@ -183,6 +196,7 @@ const emit = defineEmits<{
 const { notifyError, notifyWarning } = useNotify();
 const { lang } = useLang();
 const { t } = useI18n();
+const label = (cat: ImageCategory) => categoryLabel(cat, lang.value);
 const coarsePointer = useMediaQuery(COARSE_POINTER_QUERY);
 
 const data = computed(() => props.modelValue ?? {});

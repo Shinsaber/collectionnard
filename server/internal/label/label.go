@@ -23,6 +23,36 @@ var FallbackKeys = []string{"title", "name", "label", "titre", "nom", "number", 
 // Langs[0] is the default language. It must stay aligned with web/src/i18n/langs.ts.
 var Langs = []string{"fr", "en"}
 
+// PropertyKeys lists the property keys of a schema in display order: those of
+// `x-order` first (a key absent from `properties` or repeated is skipped), then
+// the others sorted. It is the only reader of `x-order` on the Go side, like
+// orderedKeys in web/src/lib/schema.ts; nil for a schema without properties.
+func PropertyKeys(schema json.RawMessage) []string {
+	var root struct {
+		Order      []string                   `json:"x-order"`
+		Properties map[string]json.RawMessage `json:"properties"`
+	}
+	if len(schema) == 0 || json.Unmarshal(schema, &root) != nil || len(root.Properties) == 0 {
+		return nil
+	}
+	keys := make([]string, 0, len(root.Properties))
+	seen := make(map[string]bool, len(root.Properties))
+	for _, k := range root.Order {
+		if _, ok := root.Properties[k]; ok && !seen[k] {
+			keys = append(keys, k)
+			seen[k] = true
+		}
+	}
+	rest := make([]string, 0, len(root.Properties)-len(keys))
+	for k := range root.Properties {
+		if !seen[k] {
+			rest = append(rest, k)
+		}
+	}
+	sort.Strings(rest)
+	return append(keys, rest...)
+}
+
 // Template returns the `x-label` template of a schema, or "" when absent.
 func Template(schema json.RawMessage) string {
 	if len(schema) == 0 {

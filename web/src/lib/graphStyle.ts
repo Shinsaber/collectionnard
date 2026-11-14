@@ -22,8 +22,7 @@ export const GRAPH_PALETTE = [
 export const ROOT_BORDER = "#e09a2c";
 
 /** Attribue une couleur stable à chaque type, dans l'ordre d'apparition (légende incluse). */
-export function createTypeColors() {
-  const colors: Record<string, string> = {};
+export function createTypeColors(colors: Record<string, string> = {}) {
   let next = 0;
   return {
     colors,

@@ -28,7 +28,7 @@ Séries TV, DVD, livres, cartes à collectionner, vinyles… tout type de collec
 ### Prérequis
 
 - Docker & Docker Compose pour la stack complète ;
-- ou **Nix** (avec `direnv` conseillé) pour le développement : `flake.nix` fournit Go, Node 22, PostgreSQL 16,
+- ou **Nix** (avec `direnv` conseillé) pour le développement : `flake.nix` fournit Go, Node 26, PostgreSQL 16,
   golangci-lint et les commandes `pg-start` / `pg-stop` / `pg-reset`. Sans direnv : `nix develop`, ou préfixer
   chaque commande par `nix develop -c`. Les variables de dev (`DATABASE_URL`, `JWT_SECRET`, `UPLOAD_DIR`,
   `LOG_FORMAT=text`) sont exportées par le shell. Toutes les commandes de ce fichier sont données avec la variante
@@ -94,7 +94,7 @@ export JWT_SECRET="dev-secret-dev-secret-dev-secret-0000"   # 32 caractères min
 go run .
 ```
 
-**Sans Nix, frontend** (Node 22) :
+**Sans Nix, frontend** (Node 26, la version de l'image de build : un test de garde refuse une autre version majeure) :
 
 ```bash
 cd web
@@ -141,8 +141,10 @@ préfixe.
 nix develop -c gofmt -l .                 # ne doit rien afficher
 nix develop -c go vet ./...
 nix develop -c golangci-lint run ./...
-nix develop -c go test ./...
-nix develop -c go test -tags integration ./internal/store/   # SQL réel : PostgreSQL requis (pg-start)
+nix develop -c go test -race -shuffle=on ./...                # tests unitaires et tests de garde
+# SQL réel et couverture face aux planchers (coverage-floors.txt) : PostgreSQL requis (pg-start)
+nix develop -c go test -tags integration -shuffle=on -coverpkg=./... -coverprofile=cover.out ./...
+nix develop -c go run ./internal/tools/covercheck cover.out
 nix develop -c govulncheck ./...
 
 # Frontend (depuis web/)
@@ -150,10 +152,16 @@ nix develop -c npm run lint
 nix develop -c npm run lint:openapi       # dès que api/openapi.yaml change
 nix develop -c npm run format:check       # `npm run format` pour réécrire
 nix develop -c npm run type-check
-nix develop -c npm test
+nix develop -c npm run test:coverage      # tests, tests de garde et planchers de couverture (`npm test` : sans couverture)
 nix develop -c npm run build
 nix develop -c npm audit --audit-level=high
 ```
+
+Tout changement arrive avec ses tests, et la couverture ne baisse pas : la CI échoue sous un plancher
+(`server/coverage-floors.txt`, `test.coverage.thresholds` de `web/vite.config.ts`). Un bug corrigé laisse un test de
+non-régression. Les conventions vérifiables ont leurs tests de garde (routes testées, codes d'erreur traduits et déclarés,
+rien de métier en dur, vues testées…), avec des listes d'exceptions qui ne font que diminuer. Les règles et la façon de
+mesurer sont dans [docs/tests.md](docs/tests.md) ; le modèle de pull request en reprend la liste.
 
 ### Base de données et migrations
 
@@ -217,10 +225,9 @@ les ajouts du paquet (champs, valeurs, libellés) sont appliqués.
   `.env.example` ne fournit plus de valeur), `SEED_ON_EMPTY=false` avec `docker-compose.yml` (sinon le compte
   `admin/admin` est créé sur une base vide) ; `docker-compose.prod.yml` l'impose, et `colec-server seed` refuse de
   s'exécuter sans `SEED_ON_EMPTY=true`. `.gitignore` exclut tout `.env*` sauf `.env.example`.
-- Les conteneurs tournent sans privilèges (uid 10001 pour l'API, 101 pour nginx) ; les images de base
-  (`golang:1.27-alpine`, `alpine:3.22`, `node:22-alpine`, `nginxinc/nginx-unprivileged:1.28-alpine`,
-  `postgres:16-alpine`) et les actions de la CI sont épinglées par digest / SHA de commit, suivis par Dependabot
-  (`.github/dependabot.yml`).
+- Les conteneurs tournent sans privilèges (uid 10001 pour l'API, 101 pour nginx) ; les images de base (lignes
+  `FROM` de `server/Dockerfile` et `web/Dockerfile`, `postgres` des fichiers compose) et les actions de la CI sont
+  épinglées par digest / SHA de commit, suivis par Dependabot (`.github/dependabot.yml`).
 - Santé : `GET /api/v1/healthz` (utilisé par le healthcheck compose) ; logs JSON sur stdout
   (`LOG_FORMAT=text` pour du lisible, `LOG_LEVEL=debug|info|warn|error`). Le journal d'accès nginx
   n'écrit pas la query string (les jetons de partage et d'invitation y passent).
@@ -248,7 +255,9 @@ emplacement).
 | [docs/phases/social.md](docs/phases/social.md)                                               | Phase 4 : comptes et invitations, statistiques personnelles, visibilité et partage, contributions                       |
 | [docs/phases/mobile.md](docs/phases/mobile.md)                                               | Phase 5 : photo de couverture, redressement et recadrage, scanner de codes-barres, page « Scanner », retours v0.4.0     |
 | [docs/phases/interactions.md](docs/phases/interactions.md)                                   | Phase 6 (livrée en test) : avis à critères, modération et réactions, commentaires, articles, recommandations et blocage |
-| [docs/phases/exemplaires.md](docs/phases/exemplaires.md)                                     | Phase 7 (en cours, P7-1 livré) : exemplaires multiples (lots avec quantité), amis, prêts, cadeaux réservés              |
+| [docs/phases/exemplaires.md](docs/phases/exemplaires.md)                                     | Phase 7 (close le 2026-11-08, P7-4b et P7-4c le 2026-11-10) : exemplaires multiples, amis, prêts, cadeaux réservés              |
+| [docs/phases/correctifs-audit-2026-11.md](docs/phases/correctifs-audit-2026-11.md)           | Correctifs de l'audit du 2026-11-11 (lots 0 et A à G livrés) : décisions prises, lots 0 et A à G, test de chaque constat |
+| [docs/tests.md](docs/tests.md)                                                               | Politique de tests : niveaux, planchers de couverture, tests de non-régression, tests de garde                          |
 | [docs/idées.md](docs/idées.md)                                                               | Pistes notées mais non retenues : prêts, cadeaux, comparaison de collections, suivi, suppression du compte…             |
 | [docs/audits/suivi.md](docs/audits/suivi.md)                                                 | Audits récurrents (`/audit`, lecture seule) : suivi des constats à identifiant stable et rapports datés `AAAA-MM-DD.md` |
 | [api/openapi.yaml](api/openapi.yaml)                                                         | Spécification OpenAPI 3.1, **source de vérité de l'API**                                                                |
@@ -279,7 +288,7 @@ collectionnard/
 ├── api/
 │   └── openapi.yaml        # Spécification OpenAPI 3.1 (référence API)
 ├── db/
-│   ├── migrations/         # Migrations SQL tern (001_init.sql = schéma complet, puis 002 à 012)
+│   ├── migrations/         # Migrations SQL tern (001_init.sql = schéma complet, puis une migration par évolution)
 │   ├── seed.sql            # Démo : comptes de dev, Breaking Bad (séries TV, multi-chemin Diffusion + DVD)
 │   ├── seed_bd_manga.sql   # Démo BD / Manga / Romans (Dragon Ball, Astérix, L'Étranger ; Wikidata / BnF)
 │   ├── seed_music.sql      # Démo Musique (Discovery de Daft Punk ; MusicBrainz)
@@ -313,8 +322,8 @@ collectionnard/
         ├── i18n/           # vue-i18n : registre des langues, catalogues fr / en
         ├── lib/            # Logique pure testée : schema, itemSearch, csv, barcode, perspective, images, lightbox…
         ├── composables/    # useLang, useTheme, useNotify, useCamera, usePagination…
-        ├── views/          # Pages (catalogue, fiche, graphe, collections, statistiques, scanner, propositions, profil), admin/, public/
-        └── components/     # common/ (DynamicForm, SchemaBuilder, scanner, recadrage), item/, collection/, external/, sharing/, stats/, proposals/, layout/…
+        ├── views/          # Pages (catalogue, fiche, graphe, collections, statistiques, scanner, propositions, membres, prêts et cadeaux, recommandations, modération, profil), admin/, public/
+        └── components/     # common/ (DynamicForm, SchemaBuilder, scanner, recadrage), item/, collection/, review/ (avis, commentaires, articles), moderation/, gifts/, loans/, account/, offline/, external/, sharing/, stats/, proposals/, layout/…
 ```
 
 ---
@@ -340,9 +349,10 @@ catalogue depuis des bases ouvertes (Wikidata, BnF, MusicBrainz, TVmaze).
 
 ## API
 
-La spécification complète est dans [api/openapi.yaml](api/openapi.yaml). Trois rôles : **admin**, **contributeur**
-(écrit dans le catalogue, modère, ne supprime pas d'item) et **membre** ; les pages publiques et les liens de partage
-sont lisibles sans compte.
+La spécification complète est dans [api/openapi.yaml](api/openapi.yaml). Quatre rôles : **admin**,
+**contributeur** (écrit dans le catalogue, modère les propositions, ne supprime pas d'item), **modérateur** (avis,
+commentaires et articles signalés, articles à valider) et **membre** ; les pages publiques et les liens de partage sont
+lisibles sans compte.
 
 ### Endpoints principaux
 
@@ -357,6 +367,12 @@ sont lisibles sans compte.
 | Items                | `GET /items` (plein texte, filtres et tri par attribut, `related_to`), `GET /items/{id}` (+ `/relations`, `/relations/collections`, `/graph`, `/collections`, `/history`), `GET /items/export` (CSV), `POST /items/duplicates` ; `POST /items`, `PUT /items/{id}`, `POST /items/{id}/revert` ; `DELETE /items/{id}` | JWT / Admin ou contributeur / Admin                      |
 | Relations            | `GET /relations/{id}` ; `POST /relations`, `PUT` / `DELETE /relations/{id}`                                                                                                                                                                                                                                         | JWT / Admin ou contributeur                              |
 | Collections          | CRUD `/collections`, `/collections/{id}/items`, `/export` (JSON, CSV), `POST /collections/import`, `/stats`, `/share-links`                                                                                                                                                                                         | JWT (propriétaire)                                       |
+| Lots, prêts, cadeaux | `PUT` / `DELETE /collections/{id}/lots/{lotId}` (+ `/split`, `/merge`, `/loans`, `/reservations`) ; `PUT` / `DELETE /loans/{id}`, `GET /me/loans`, `/me/borrowings` ; `PUT` / `DELETE /reservations/{id}`, `/hand-over` ; `POST /collections/{id}/gifts/{id}/receive`, `/decline` ; `GET /me/gifts`, `/me/received-gifts`| JWT (propriétaire ; amis pour les réservations)          |
+| Amis                 | `GET` / `POST /me/friends`, `DELETE /me/friends/{id}` ; `GET /me/friend-requests`, `POST …/{id}/accept` ; `GET` / `POST /me/friend-links`, `DELETE /me/friend-links/{id}` ; `GET /friend-links?token=…`, `POST /friend-links/accept`                                                                                | JWT                                                      |
+| Avis                 | `GET /review-types` (+ `/{id}`) ; `GET /items/{id}/reviews` (+ `/summary`, `/mine`), `PUT` / `DELETE /items/{id}/reviews/mine`, `GET /me/reviews`, `GET /public/users/{username}/reviews` ; `PUT` / `DELETE /reviews/{id}/reactions/{kind}`                                                                         | JWT (types : écriture admin)                             |
+| Commentaires, articles| `GET` / `POST /reviews/{id}/comments`, `/articles/{id}/comments` (+ `/close`, `/open`), `PUT` / `DELETE /comments/{id}` ; `GET` / `POST /items/{id}/articles`, `PUT` / `DELETE /articles/{id}`                                                                                                                      | JWT                                                      |
+| Recommandations, blocages| `POST /items/{id}/recommendations` ; `GET /me/recommendations` (+ `/read`), `DELETE /me/recommendations/{id}` ; `GET` / `POST /me/blocks`, `DELETE /me/blocks/{id}`                                                                                                                                                 | JWT                                                      |
+| Signalements, modération| `POST /reports` ; `GET /moderation/queue`, `/count`, `/log`, `/users/{id}/history`, `/articles` ; `POST /moderation/reviews/{id}/hide`, `/restore`, `/dismiss` (de même pour `comments` et `articles`), `POST /moderation/articles/{id}/publish`, `/reject`                                                                                  | JWT / Admin ou modérateur                                |
 | Pages publiques      | `GET /public/users/{username}` (+ `/collections`), `GET /public/collections/{id}` (+ `/items`, `/stats`), `GET /share?token=…` (+ `/items`, `/stats`)                                                                                                                                                               | Anonyme ou JWT (selon la visibilité)                     |
 | Propositions         | `GET` / `POST /proposals`, `/proposals/{id}` (`submit`, `withdraw`, `conflicts`, `comments`), `/proposals/quota`, `/proposals/review-count` ; `accept`, `reject`, `request-changes`                                                                                                                                 | JWT / modération : admin ou contributeur                 |
 | Sources externes     | `GET /external/connectors`, `GET /external/{connector}/works`, `/editions`, `POST /preview`, `POST /propose` ; `POST /external/{connector}/import`                                                                                                                                                                  | JWT / Admin ou contributeur                              |
@@ -383,9 +399,10 @@ Le projet utilise des extensions custom dans les JSON Schemas pour piloter le fr
 | `x-private`          | (propriété, CollectionType) Champ caché aux autres lecteurs (prix payé) ; retiré par le serveur des pages publiques et liens de partage                                                                                                                                                                                                                                                                                                                                                                                                       |
 | `x-identifier`       | (propriété, ItemType) Identifiant (ISBN, EAN, QID…) : doublons signalés avant l'enregistrement ; bouton « scanner un code-barres » (caméra) à côté du champ                                                                                                                                                                                                                                                                                                                                                                                   |
 | `x-completeness`     | (racine, RelationType) Relation de composition : « 30 tomes sur 42 » dans les statistiques d'une collection                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `x-sort`             | (racine, RelationType) Rang des relations : une à trois propriétés numériques, dans l'ordre (`["disc", "track"]`) ; les relations se trient par elles, absentes en dernier, puis par date, et s'affichent avec leur rang (« #2.3 »). Clé absente ou non numérique refusée (422)                                                                                                                                                                                                                                                               |
 | `x-lendable`         | (racine, CollectionType) Les lots des collections de ce type se prêtent, à un ami ou à un simple nom (Possession, P7-3)                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | `x-reservable`       | (racine, CollectionType) Liste de souhaits : les amis du propriétaire y réservent des cadeaux, sans qu'il le sache (Liste d'envies, P7-4)                                                                                                                                                                                                                                                                                                                                                                                                     |
-| `x-image-categories` | Catégories d'images avec ratios (`{poster: {ratio: "2/3"}}`) et contrôles facultatifs à l'envoi : `tolerance` (écart de ratio en %), `min_width` / `min_height` (px), `strict` (recadrage proposé plutôt qu'avertissement). Sur écran tactile, une photo peut être prise dans l'application (ou avec l'appareil du téléphone), redressée (bords détectés, coins ajustables avec loupe, rotation) puis recadrée au ratio ; les photos sont réduites à 2000 px. Les images s'ouvrent en grand (zoom, rotation) depuis la fiche et les vignettes |
+| `x-image-categories` | Catégories d'images avec ratios (`{poster: {ratio: "2/3"}}`), libellé affiché par langue facultatif (`label: {fr: "Affiche", en: "Poster"}`, repli sur la clé) et contrôles facultatifs à l'envoi : `tolerance` (écart de ratio en %), `min_width` / `min_height` (px), `strict` (recadrage proposé plutôt qu'avertissement). Sur écran tactile, une photo peut être prise dans l'application (ou avec l'appareil du téléphone), redressée (bords détectés, coins ajustables avec loupe, rotation) puis recadrée au ratio ; les photos sont réduites à 2000 px. Les images s'ouvrent en grand (zoom, rotation) depuis la fiche et les vignettes |
 
 Sans extension, le widget découle du schéma : `enum` → liste déroulante, `integer`/`number` avec `minimum`
 **et** `maximum` → curseur, `format: date` / `uri` → champ dédié. Référence complète :

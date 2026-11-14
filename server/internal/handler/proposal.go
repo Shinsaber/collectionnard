@@ -31,8 +31,15 @@ const (
 	maxProposalsPerDay = 20
 )
 
-func isModerator(r *http.Request) bool {
+// canEditCatalog: admins and contributors. They moderate the proposals and
+// have no quota; the role moderator (reviews, I-1) is not one of them.
+func canEditCatalog(r *http.Request) bool {
 	return model.CanEditCatalog(middleware.GetRole(r.Context()))
+}
+
+// respondEditorsOnly refuses who may not moderate the proposals.
+func respondEditorsOnly(w http.ResponseWriter) {
+	respondError(w, http.StatusForbidden, "forbidden", "catalog editors only")
 }
 
 func respondProposalState(w http.ResponseWriter) {
@@ -70,25 +77,60 @@ func checkInput(w http.ResponseWriter, kind string, in *model.ProposalInput) boo
 	return false
 }
 
+// What a catalog proposal may carry of each field of model.CatalogExport.
+const (
+	payloadRefused = iota // a meta-type: an admin write, never a proposal
+	payloadKept
+	payloadDropped // read from an export file, meaningless in a proposal
+)
+
+// payloadRules classifies every field of model.CatalogExport by its JSON name:
+// a proposal changes items and relations only. A field missing here is refused
+// like a meta-type, so that a field added to the export never slips into a
+// proposal (review_types did, audit S-009); TestPayloadRulesCoverCatalogExport
+// asks for its classification.
+var payloadRules = map[string]int{
+	"format":           payloadKept,
+	"version":          payloadKept,
+	"items":            payloadKept,
+	"relations":        payloadKept,
+	"exported_at":      payloadDropped,
+	"item_types":       payloadRefused,
+	"collection_types": payloadRefused,
+	"relation_types":   payloadRefused,
+	"review_types":     payloadRefused,
+}
+
 // checkPayload: items and relations only (no meta-type), import format.
 func checkPayload(w http.ResponseWriter, p *model.CatalogExport) bool {
 	if p.Format == "" {
 		p.Format, p.Version = model.CatalogFormat, model.ExportVersion
 	}
-	if len(p.ItemTypes) > 0 || len(p.RelationTypes) > 0 || len(p.CollectionTypes) > 0 {
-		respondError(w, http.StatusUnprocessableEntity, "proposal_meta_types",
-			"a proposal changes items and relations only")
-		return false
+	v := reflect.ValueOf(p).Elem()
+	for i := range v.NumField() {
+		name, _, _ := strings.Cut(v.Type().Field(i).Tag.Get("json"), ",")
+		field := v.Field(i)
+		// An empty list is no meta-type: the export of the front carries them.
+		empty := field.IsZero() || (field.Kind() == reflect.Slice && field.Len() == 0)
+		switch rule, known := payloadRules[name]; {
+		case known && rule == payloadKept:
+		case known && rule == payloadDropped:
+			field.SetZero()
+		case !empty:
+			respondError(w, http.StatusUnprocessableEntity, "proposal_meta_types",
+				"a proposal changes items and relations only")
+			return false
+		}
 	}
 	return true
 }
 
-// readable: the author, or a moderator for anything but a draft.
+// canRead: the author, or a catalog editor for anything but a draft.
 func canRead(r *http.Request, p *model.Proposal) bool {
 	if p.AuthorID == middleware.GetUserID(r.Context()) {
 		return true
 	}
-	return isModerator(r) && p.Status != model.ProposalDraft
+	return canEditCatalog(r) && p.Status != model.ProposalDraft
 }
 
 func (h *Handler) loadProposal(w http.ResponseWriter, r *http.Request) (*model.Proposal, bool) {
@@ -117,10 +159,10 @@ func (h *Handler) ownProposal(w http.ResponseWriter, r *http.Request) (*model.Pr
 	return p, ok
 }
 
-// moderated loads a proposal a moderator may decide on.
+// moderated loads a proposal a catalog editor may decide on.
 func (h *Handler) moderated(w http.ResponseWriter, r *http.Request) (*model.Proposal, bool) {
-	if !isModerator(r) {
-		respondError(w, http.StatusForbidden, "forbidden", "moderators only")
+	if !canEditCatalog(r) {
+		respondEditorsOnly(w)
 		return nil, false
 	}
 	p, ok := h.loadProposal(w, r)
@@ -138,9 +180,9 @@ func (h *Handler) moderated(w http.ResponseWriter, r *http.Request) (*model.Prop
 	return p, true
 }
 
-// dailyQuota limits the creations of a member in 24 h (moderators: no limit).
+// dailyQuota limits the creations of a member in 24 h (catalog editors: no limit).
 func (h *Handler) dailyQuota(w http.ResponseWriter, r *http.Request) bool {
-	if isModerator(r) {
+	if canEditCatalog(r) {
 		return true
 	}
 	_, _, today, err := h.Store.ProposalQuotaUsage(r.Context(), middleware.GetUserID(r.Context()))
@@ -164,8 +206,8 @@ func (h *Handler) ListProposals(w http.ResponseWriter, r *http.Request) {
 	case "", "mine":
 		f.AuthorID = &me
 	case "review":
-		if !isModerator(r) {
-			respondError(w, http.StatusForbidden, "forbidden", "moderators only")
+		if !canEditCatalog(r) {
+			respondEditorsOnly(w)
 			return
 		}
 		f.ExcludeAuthor, f.Review = &me, true
@@ -250,7 +292,7 @@ func (h *Handler) submit(w http.ResponseWriter, r *http.Request, p *model.Propos
 		respondProposalState(w)
 		return
 	}
-	if !isModerator(r) {
+	if !canEditCatalog(r) {
 		waiting, accepted, _, err := h.Store.ProposalQuotaUsage(r.Context(), p.AuthorID)
 		if err != nil {
 			handleStoreError(w, r, err)
@@ -334,7 +376,7 @@ func (h *Handler) GetProposalQuota(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	respondJSON(w, http.StatusOK, model.ProposalQuota{
-		Unlimited: isModerator(r), Waiting: waiting, Limit: h.quotaLimit(accepted), Accepted: accepted,
+		Unlimited: canEditCatalog(r), Waiting: waiting, Limit: h.quotaLimit(accepted), Accepted: accepted,
 		Base: h.Config.ProposalQuota, Max: maxProposalQuota, Today: today, DailyLimit: maxProposalsPerDay,
 	})
 }
@@ -342,8 +384,8 @@ func (h *Handler) GetProposalQuota(w http.ResponseWriter, r *http.Request) {
 // --- Modération ---
 
 func (h *Handler) CountProposalsToReview(w http.ResponseWriter, r *http.Request) {
-	if !isModerator(r) {
-		respondError(w, http.StatusForbidden, "forbidden", "moderators only")
+	if !canEditCatalog(r) {
+		respondEditorsOnly(w)
 		return
 	}
 	n, err := h.Store.CountProposalsToReview(r.Context(), middleware.GetUserID(r.Context()))
@@ -403,8 +445,8 @@ func (h *Handler) conflicts(r *http.Request, p *model.Proposal, payload *model.C
 }
 
 func (h *Handler) GetProposalConflicts(w http.ResponseWriter, r *http.Request) {
-	if !isModerator(r) {
-		respondError(w, http.StatusForbidden, "forbidden", "moderators only")
+	if !canEditCatalog(r) {
+		respondEditorsOnly(w)
 		return
 	}
 	p, ok := h.loadProposal(w, r)
@@ -445,13 +487,15 @@ func (h *Handler) AcceptProposal(w http.ResponseWriter, r *http.Request) {
 	}
 	payload := p.Payload
 	if in.Payload != nil {
-		if !checkPayload(w, in.Payload) {
-			return
-		}
 		payload = in.Payload
 	}
 	if payload == nil {
 		respondError(w, http.StatusBadRequest, "bad_request", "the proposal changes nothing")
+		return
+	}
+	// Checked at acceptance too, whatever its origin: the correction of the editor, or a payload stored
+	// before a field was refused (audit S-009).
+	if !checkPayload(w, payload) {
 		return
 	}
 	conflicts, err := h.conflicts(r, p, payload)
@@ -466,7 +510,7 @@ func (h *Handler) AcceptProposal(w http.ResponseWriter, r *http.Request) {
 		})
 		return
 	}
-	// The writes are credited to the author of the proposal (history), not to the moderator.
+	// The writes are credited to the author of the proposal (history), not to the editor who accepts it.
 	ctx := store.WithActor(r.Context(), store.Actor{UserID: p.AuthorID, Origin: store.OriginProposal, Ref: p.ID.String()})
 	rep, err := h.Store.AcceptCatalogProposal(ctx, p.ID, me, payload, in.Comment)
 	if err != nil {

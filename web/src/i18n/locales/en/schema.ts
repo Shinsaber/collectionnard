@@ -113,6 +113,10 @@ const en: typeof fr = {
     completeness: "Composition relation",
     completenessHelp:
       'The target is part of the source (volume of an edition, episode of a season…): statistics count the owned targets out of the total ("30 volumes of 42").',
+    sort: "Rank of the relations",
+    sortPlaceholder: "None: by creation date",
+    sortHelp:
+      'One to three numeric properties, in order (disc, then track): the relations sort by them and show their rank ("#2.3").',
     reservable: "Gifts can be reserved",
     reservableHelp:
       "Wish list: the owner's friends reserve gifts on it, without the owner knowing (Wishlist).",
@@ -161,6 +165,8 @@ const en: typeof fr = {
     categoryNameN: "Name of category {n}",
     categoryRatio: "Ratio (e.g. 2/3)",
     categoryRatioN: "Ratio of category {n}",
+    categoryLabel: "Label ({lang})",
+    categoryLabelN: "Label ({lang}) of category {n}",
     categoryRemoveN: "Remove category {n}",
     addCategory: "Add a category",
     categoryChecks: "Upload checks of category {n}",

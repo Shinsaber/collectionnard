@@ -9,9 +9,17 @@ linters:
   default: standard
   enable:
     - bodyclose
+    - errorlint
     - gosec
     - unconvert
     - nolintlint
+  settings:
+    # Une erreur se compare par errors.Is / errors.As : une comparaison par == ne voit plus une erreur
+    # enveloppée (audit Q-023). Le verbe de fmt.Errorf reste libre.
+    errorlint:
+      errorf: false
+      asserts: true
+      comparison: true
   exclusions:
     rules:
       # Les tests ferment les corps via defer et ignorent volontairement certaines erreurs.

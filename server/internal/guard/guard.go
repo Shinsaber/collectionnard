@@ -1,0 +1,104 @@
+// Package guard supports the guard tests (docs/tests.md § 4). A guard checks a
+// convention on the whole code; when the code already deviates, it starts with
+// the list of the known deviations, and that list may only shrink.
+package guard
+
+import (
+	"bufio"
+	"fmt"
+	"io"
+	"os"
+	"sort"
+	"strings"
+)
+
+// Exceptions is the list of the known deviations from a convention, read from a
+// text file: one "deviation | reason" per line, with # comments. The reason
+// names the audit finding that will remove the line.
+type Exceptions struct {
+	file    string
+	reasons map[string]string
+}
+
+// Load reads an exception list.
+func Load(file string) (*Exceptions, error) {
+	f, err := os.Open(file) //nolint:gosec // chemin écrit dans le test de garde
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = f.Close() }()
+	return parse(file, f)
+}
+
+func parse(file string, r io.Reader) (*Exceptions, error) {
+	e := &Exceptions{file: file, reasons: map[string]string{}}
+	sc := bufio.NewScanner(r)
+	for n := 1; sc.Scan(); n++ {
+		line, _, _ := strings.Cut(sc.Text(), "#")
+		if strings.TrimSpace(line) == "" {
+			continue
+		}
+		entry, reason, _ := strings.Cut(line, "|")
+		entry, reason = normalize(entry), strings.TrimSpace(reason)
+		if entry == "" || reason == "" {
+			return nil, fmt.Errorf("%s:%d : attendu « écart | raison »", file, n)
+		}
+		if _, dup := e.reasons[entry]; dup {
+			return nil, fmt.Errorf("%s:%d : entrée en double : %s", file, n, entry)
+		}
+		e.reasons[entry] = reason
+	}
+	return e, sc.Err()
+}
+
+// normalize makes an entry independent of its spacing.
+func normalize(s string) string { return strings.Join(strings.Fields(s), " ") }
+
+// Len returns the number of listed deviations.
+func (e *Exceptions) Len() int { return len(e.reasons) }
+
+// Diff compares the deviations found in the code with the list. It returns one
+// message per deviation that is not listed, and one per entry that nothing
+// justifies any more: fixing a deviation means removing its line.
+func (e *Exceptions) Diff(found []string) []string {
+	seen := map[string]bool{}
+	var msgs []string
+	for _, f := range found {
+		f = normalize(f)
+		if seen[f] {
+			continue
+		}
+		seen[f] = true
+		if _, listed := e.reasons[f]; !listed {
+			msgs = append(msgs, fmt.Sprintf("%s — écart non listé dans %s : le corriger", f, e.file))
+		}
+	}
+	for entry := range e.reasons {
+		if !seen[entry] {
+			msgs = append(msgs, fmt.Sprintf("%s — entrée devenue inutile : la retirer de %s", entry, e.file))
+		}
+	}
+	sort.Strings(msgs)
+	return msgs
+}
+
+// Reporter is the part of testing.TB the guards need.
+type Reporter interface {
+	Helper()
+	Errorf(format string, args ...any)
+	Fatalf(format string, args ...any)
+}
+
+// Check fails the test for every deviation not listed in file and for every
+// entry of file that is no longer needed.
+func Check(t Reporter, file string, found []string) {
+	t.Helper()
+	e, err := Load(file)
+	if err != nil {
+		t.Fatalf("liste d'exceptions : %v", err)
+		return
+	}
+	for _, msg := range e.Diff(found) {
+		t.Errorf("%s", msg)
+	}
+}

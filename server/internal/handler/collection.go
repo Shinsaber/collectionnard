@@ -107,7 +107,7 @@ func (h *Handler) UpdateCollection(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if in.Visibility != nil && !privacy.Valid(*in.Visibility) {
-		respondError(w, http.StatusBadRequest, "bad_request", "visibility: private, members or public")
+		respondError(w, http.StatusBadRequest, "bad_request", "visibility: one of "+strings.Join(privacy.Visibilities, ", "))
 		return
 	}
 	if in.HiddenFields.Set && in.HiddenFields.Value != nil {

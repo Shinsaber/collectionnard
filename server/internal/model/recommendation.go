@@ -36,21 +36,21 @@ type RecommendationPage struct {
 }
 
 // Block: the blocker no longer receives anything from the blocked member and
-// no longer sees their contents. User is withheld when the blocker may not see
-// the blocked member's profile (blocked from a comment signed « Un membre »).
+// no longer sees the contents that name them. A block always aims at a member
+// the blocker could name (audit S-008); User is withheld when the blocked
+// member's profile is no longer visible to the blocker.
 type Block struct {
 	ID        uuid.UUID `json:"id"`
 	BlockedID uuid.UUID `json:"-"`
 	// BlockedProfile: visibility of the blocked member's profile.
-	BlockedProfile string `json:"-"`
-	// Anonymous: blocked from a content that did not name them; never named.
-	Anonymous bool          `json:"-"`
-	User      *ReviewAuthor `json:"user,omitempty"`
-	CreatedAt time.Time     `json:"created_at"`
+	BlockedProfile string        `json:"-"`
+	User           *ReviewAuthor `json:"user,omitempty"`
+	CreatedAt      time.Time     `json:"created_at"`
 }
 
-// BlockCreate is the body of POST /me/blocks: a username, or a content whose
-// author is blocked (review, comment, article or received recommendation).
+// BlockCreate is the body of POST /me/blocks: a username, or a content that
+// names its author to the reader (review, comment, article, received
+// recommendation or friend request).
 type BlockCreate struct {
 	Username    string     `json:"username,omitempty"`
 	ContentKind string     `json:"content_kind,omitempty"`
@@ -58,4 +58,7 @@ type BlockCreate struct {
 }
 
 // Block content kinds besides those of the reports.
-const BlockFromRecommendation = "recommendation"
+const (
+	BlockFromRecommendation = "recommendation"
+	BlockFromFriendRequest  = "friend_request"
+)

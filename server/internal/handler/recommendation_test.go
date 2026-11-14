@@ -105,13 +105,12 @@ func TestCreateRecommendation_Refused(t *testing.T) {
 
 func TestBlocks(t *testing.T) {
 	var blocked uuid.UUID
-	var anonymous bool
 	mock := &testutil.MockStore{
 		GetUserByUsernameFn: recipient("public", true),
-		GetReviewFn:         reviewBy(authorID, "anonymous", "texte"),
-		BlockUserFn: func(_ context.Context, _, id uuid.UUID, anon bool) (*model.Block, error) {
-			blocked, anonymous = id, anon
-			return &model.Block{ID: uuid.New(), BlockedID: id, BlockedProfile: "public", Anonymous: anon,
+		GetReviewFn:         reviewBy(authorID, "public", "texte"),
+		BlockUserFn: func(_ context.Context, _, id uuid.UUID) (*model.Block, error) {
+			blocked = id
+			return &model.Block{ID: uuid.New(), BlockedID: id, BlockedProfile: "public",
 				User: &model.ReviewAuthor{Username: "camille"}}, nil
 		},
 	}
@@ -122,14 +121,16 @@ func TestBlocks(t *testing.T) {
 		t.Errorf("rien à bloquer : %d", resp.StatusCode)
 	}
 	resp, raw := callReview(t, mock, "POST", "/me/blocks", testutil.UserToken(), `{"username":"camille"}`)
-	if resp.StatusCode != http.StatusCreated || blocked != authorID || anonymous || !strings.Contains(raw, "camille") {
+	if resp.StatusCode != http.StatusCreated || blocked != authorID || !strings.Contains(raw, "camille") {
 		t.Errorf("par nom : %d %s", resp.StatusCode, raw)
 	}
-	// Depuis un avis anonyme : bloqué sans jamais être nommé.
+	// Depuis un avis signé : son auteur est nommé au lecteur (les contenus qui ne le nomment pas :
+	// TestCreateBlock_OnlyFromNamedContent).
+	blocked = uuid.Nil
 	resp, raw = callReview(t, mock, "POST", "/me/blocks", testutil.UserToken(),
 		`{"content_kind":"review","content_id":"`+reviewID.String()+`"}`)
-	if resp.StatusCode != http.StatusCreated || blocked != authorID || !anonymous || strings.Contains(raw, "camille") {
-		t.Errorf("avis anonyme : %d %s", resp.StatusCode, raw)
+	if resp.StatusCode != http.StatusCreated || blocked != authorID || !strings.Contains(raw, "camille") {
+		t.Errorf("avis signé : %d %s", resp.StatusCode, raw)
 	}
 	mock.GetReviewFn = reviewBy(testutil.UserID, "public", "texte")
 	if resp, _ := callReview(t, mock, "POST", "/me/blocks", testutil.UserToken(),
@@ -154,6 +155,10 @@ func TestBlocked_Interactions(t *testing.T) {
 		mock := &testutil.MockStore{
 			GetReviewFn: reviewBy(authorID, tc.visibility, "texte"),
 			IsBlockedFn: isBlocked,
+			// Le commentateur a un profil visible : la notification le nommerait.
+			GetUserByIDFn: func(_ context.Context, id uuid.UUID) (*model.User, error) {
+				return &model.User{ID: id, Username: "user", ProfileVisibility: "members"}, nil
+			},
 			CreateCommentFn: func(_ context.Context, kind string, target, author uuid.UUID, body string) (*model.Comment, error) {
 				return &model.Comment{ID: uuid.New(), TargetKind: kind, TargetID: target, AuthorID: author, Body: body}, nil
 			},
@@ -186,17 +191,23 @@ func TestBlocked_Interactions(t *testing.T) {
 	}
 }
 
-// Les commentaires d'un membre bloqué deviennent des traces pour le bloqueur, sauf l'auteur d'un avis anonyme.
+// Les commentaires d'un membre bloqué deviennent des traces pour le bloqueur quand ils le nomment. Ni la réponse
+// de l'auteur d'un avis anonyme, ni le commentaire « Un membre » d'un bloqué au profil non visible : les marquer
+// désignerait leur auteur, que le bloqueur sait nommer.
+// Audit S-008
 func TestBlocked_CommentTraces(t *testing.T) {
-	other := uuid.New()
+	other, hidden := uuid.New(), uuid.New()
 	mock := &testutil.MockStore{
 		GetReviewFn: reviewBy(authorID, "anonymous", "texte"),
-		BlockedByFn: func(context.Context, uuid.UUID) ([]uuid.UUID, error) { return []uuid.UUID{other, authorID}, nil },
+		BlockedByFn: func(context.Context, uuid.UUID) ([]uuid.UUID, error) {
+			return []uuid.UUID{other, authorID, hidden}, nil
+		},
 		ListCommentsFn: func(context.Context, string, uuid.UUID, uuid.UUID, model.Pagination) ([]model.Comment, int, error) {
 			return []model.Comment{
 				{ID: uuid.New(), AuthorID: other, AuthorProfile: "public", Author: &model.ReviewAuthor{Username: "dominique"}, Body: "pique"},
 				{ID: uuid.New(), AuthorID: authorID, AuthorProfile: "public", Author: &model.ReviewAuthor{Username: "camille"}, Body: "réponse"},
-			}, 2, nil
+				{ID: uuid.New(), AuthorID: hidden, AuthorProfile: "private", Author: &model.ReviewAuthor{Username: "sacha"}, Body: "discret"},
+			}, 3, nil
 		},
 	}
 	resp, raw := callReview(t, mock, "GET", "/reviews/"+reviewID.String()+"/comments", testutil.UserToken(), "")
@@ -208,5 +219,46 @@ func TestBlocked_CommentTraces(t *testing.T) {
 	}
 	if !strings.Contains(raw, "réponse") || strings.Contains(raw, "camille") || strings.Count(raw, `"blocked":true`) != 1 {
 		t.Errorf("l'auteur anonyme n'est ni nommé ni marqué : %s", raw)
+	}
+	if !strings.Contains(raw, "discret") || strings.Contains(raw, "sacha") {
+		t.Errorf("« Un membre » bloqué : ni trace ni nom : %s", raw)
+	}
+}
+
+// Un commentaire qui ne nomme pas son auteur notifie comme les autres, bloqueur compris : ne pas le notifier
+// reviendrait à lui dire qui l'a écrit.
+// Audit S-008
+func TestBlocked_UnnamedCommentNotifies(t *testing.T) {
+	for name, tc := range map[string]struct {
+		profile  string
+		notified int
+	}{
+		"profil visible : nommé, le bloqueur n'est pas notifié":  {"public", 0},
+		"profil privé : « Un membre », notifié comme les autres": {"private", 1},
+	} {
+		var notified []uuid.UUID
+		var payload map[string]any
+		mock := &testutil.MockStore{
+			GetReviewFn: reviewBy(authorID, "anonymous", "texte"),
+			GetUserByIDFn: func(_ context.Context, id uuid.UUID) (*model.User, error) {
+				return &model.User{ID: id, Username: "user", ProfileVisibility: tc.profile}, nil
+			},
+			CreateCommentFn: func(_ context.Context, kind string, target, author uuid.UUID, body string) (*model.Comment, error) {
+				return &model.Comment{ID: uuid.New(), TargetKind: kind, TargetID: target, AuthorID: author, Body: body}, nil
+			},
+			BlockersFn: func(context.Context, uuid.UUID, []uuid.UUID) ([]uuid.UUID, error) { return []uuid.UUID{authorID}, nil },
+			CreateNotificationsFn: func(_ context.Context, users []uuid.UUID, _ string, p any) error {
+				notified = users
+				payload, _ = p.(map[string]any)
+				return nil
+			},
+		}
+		resp, raw := callReview(t, mock, "POST", "/reviews/"+reviewID.String()+"/comments", testutil.UserToken(), `{"body":"x"}`)
+		if resp.StatusCode != http.StatusCreated || len(notified) != tc.notified {
+			t.Errorf("%s : %d %s, notifiés %v", name, resp.StatusCode, raw, notified)
+		}
+		if tc.notified == 1 && (payload["by_member"] != true || payload["by"] != nil) {
+			t.Errorf("%s : la notification ne nomme personne : %v", name, payload)
+		}
 	}
 }

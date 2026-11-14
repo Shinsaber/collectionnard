@@ -405,3 +405,36 @@ func TestReviewType_ContextLabel(t *testing.T) {
 		t.Errorf("libellé : %d %s", resp.StatusCode, raw)
 	}
 }
+
+// Un avis s'écrit 60 fois par heure et par compte : le 61e est refusé, et la spec déclare ce 429 (garde G2).
+// Audit C-009
+func TestRateLimit_Reviews(t *testing.T) {
+	mock := openReviews(&testutil.MockStore{
+		PutReviewFn: func(_ context.Context, itemID, _ uuid.UUID, in model.ReviewWrite) (*model.Review, error) {
+			return &model.Review{ID: uuid.New(), ItemID: itemID, Rating: in.Rating, Visibility: in.Visibility, Lang: in.Lang}, nil
+		},
+	})
+	srv := testutil.NewTestServer(mock)
+	defer srv.Close()
+	put := func() (*http.Response, string) {
+		req, _ := http.NewRequest("PUT", srv.URL+"/api/v1/items/"+reviewItemID.String()+"/reviews/mine",
+			strings.NewReader(`{"rating":8,"lang":"fr","visibility":"public"}`))
+		req.Header.Set("Authorization", "Bearer "+testutil.UserToken())
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = resp.Body.Close() }()
+		raw, _ := io.ReadAll(resp.Body)
+		return resp, string(raw)
+	}
+	for i := 1; i <= 60; i++ {
+		if resp, raw := put(); resp.StatusCode != http.StatusOK {
+			t.Fatalf("avis %d de l'heure : %d %s", i, resp.StatusCode, raw)
+		}
+	}
+	resp, raw := put()
+	if resp.StatusCode != http.StatusTooManyRequests || resp.Header.Get("Retry-After") == "" || !strings.Contains(raw, `"rate_limited"`) {
+		t.Errorf("61e avis de l'heure : %d %s", resp.StatusCode, raw)
+	}
+}

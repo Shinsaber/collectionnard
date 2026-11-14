@@ -47,6 +47,8 @@ export default defineConfig({
           // Lecteur de codes-barres (lot M2) : le wasm de zxing est servi et précaché ici, pas par un CDN.
           "**/*.wasm",
         ],
+        // Police SVG de primeicons : repli pour d'anciens navigateurs, 342 kB inutiles au précache (audit Q-021).
+        globIgnores: ["**/primeicons-*.svg"],
         navigateFallback: "/index.html",
         navigateFallbackDenylist: [/^\/api\//],
         cleanupOutdatedCaches: true,
@@ -80,5 +82,31 @@ export default defineConfig({
     pool: "vmThreads",
     include: ["src/**/*.test.ts"],
     setupFiles: ["tests/setup.ts"],
+    // Planchers de couverture (docs/tests.md § 2, `npm run test:coverage`) : ils ne baissent pas
+    // sans décision du mainteneur et se relèvent quand la mesure les dépasse de 2 points.
+    // Fournisseur istanbul : le fournisseur v8 compte pour zéro instruction les fichiers
+    // qu'aucun test ne charge, une vue ajoutée sans test ne ferait donc pas baisser le taux.
+    coverage: {
+      provider: "istanbul",
+      include: ["src/**/*.{ts,vue}"],
+      exclude: ["src/**/*.test.ts"],
+      reporter: ["text-summary", "json-summary", "html"],
+      // Relevés quand la mesure dépasse un seuil de 2 points (correctifs de l'audit du 2026-11-11) :
+      // lot B, instructions 53 → 55, lignes 54 → 56, fonctions de src/lib 85 → 87 ;
+      // lot C, branches 54 → 56, fonctions 43 → 45 ; lot E (tests de 83 vues et composants), cibles
+      // dépassées : ensemble 82 / 79 / 72 / 83, src/lib 90 / 85 / 92 / 92.
+      thresholds: {
+        statements: 82,
+        branches: 79,
+        functions: 72,
+        lines: 83,
+        "src/lib/**": {
+          statements: 90,
+          branches: 85,
+          functions: 92,
+          lines: 92,
+        },
+      },
+    },
   },
 });

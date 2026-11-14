@@ -19,14 +19,14 @@ const link = {
   expires_at: "2026-11-15T00:00:00Z",
 };
 
-async function mountView() {
+async function mountView(token = "tok") {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [{ path: "/:any(.*)*", component: { template: "<div />" } }],
   });
   const push = vi.spyOn(router, "push");
   const w = mount(FriendLinkView, {
-    props: { token: "tok" },
+    props: { token },
     global: {
       plugins: [ElementPlus, router],
       stubs: { PageHeader: true, UserAvatar: true },
@@ -61,6 +61,13 @@ describe("FriendLinkView", () => {
     api.open.mockRejectedValue({ response: { status: 404 } });
     const { w } = await mountView();
     expect(w.find('[data-test="friend-link-invalid"]').exists()).toBe(true);
+  });
+
+  // Audit S-010 : la page est ouverte par `/friend?token=…` ; sans jeton, rien n'est demandé au serveur.
+  it("sans jeton : lien invalide, aucun appel", async () => {
+    const { w } = await mountView("");
+    expect(w.find('[data-test="friend-link-invalid"]').exists()).toBe(true);
+    expect(api.open).not.toHaveBeenCalled();
   });
 
   it("son propre lien ne s'accepte pas", async () => {

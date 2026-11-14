@@ -111,7 +111,8 @@ Les attributs dynamiques s'appliquent au lien `CollectionItem`.
 
 Nœud unique dans le graphe. Représente n'importe quel objet : une série, un épisode, un DVD, un auteur, un studio, etc.
 Un item est unique dans le système — plusieurs utilisateurs peuvent le lier à leurs collections respectives.
-Les données spécifiques à un utilisateur (état, prix d'achat, note…) sont portées par le lien `CollectionItem`, pas par l'item lui-même.
+Les données spécifiques à un utilisateur (état, prix d'achat…) sont portées par le lien `CollectionItem`, pas par l'item lui-même ;
+la note et l'avis sur une œuvre vont sur `Review` (un par utilisateur et par item, phase 6).
 
 #### ItemType
 
@@ -171,10 +172,11 @@ une abstraction de ce schéma ; elle n'existe pas dans l'implémentation.
 | `x-description`      | racine    | Description du méta-type par langue ; repli sur la colonne `description`                                                                                                                                                                                                                                                                                                                                                      |
 | `x-enum-labels`      | propriété | Libellés des valeurs d'un `enum` par langue : `{ "fr": { "tv": "Télévision" }, "en": { "tv": "TV" } }` ; repli sur la valeur brute                                                                                                                                                                                                                                                                                            |
 | `x-widget`           | propriété | Widget dédié : `i18n-text` (objet `{fr, en, …}` : une chaîne par langue, codes supplémentaires acceptés), `image-gallery` (objet de catégories), `links` (tableau de `{label?, url}`, URL http(s) en format `uri` : liens cliquables sur la fiche, libellé facultatif, nom du site à défaut)                                                                                                                                  |
-| `x-image-categories` | propriété | Catégories d'images et ratios : `{ "poster": { "ratio": "2/3" } }` (avec `image-gallery`). Contrôles facultatifs à l'envoi, dans le navigateur : `tolerance` (écart de ratio permis, %), `min_width` / `min_height` (px), `strict` (proposer le recadrage ; sinon avertissement). Le ratio contraint aussi le cadre du recadrage (photo prise sur écran tactile, ou fichier hors format), `docs/phases/mobile.md` M1          |
+| `x-image-categories` | propriété | Catégories d'images et ratios : `{ "poster": { "ratio": "2/3" } }` (avec `image-gallery`). Libellé affiché facultatif par langue, `label: { "fr": "Affiche", "en": "Poster" }` (repli sur la clé ; renseigné dans les paquets, garde G4). Contrôles facultatifs à l'envoi, dans le navigateur : `tolerance` (écart de ratio permis, %), `min_width` / `min_height` (px), `strict` (proposer le recadrage ; sinon avertissement). Le ratio contraint aussi le cadre du recadrage (photo prise sur écran tactile, ou fichier hors format), `docs/phases/mobile.md` M1          |
 | `x-private`          | propriété | CollectionType : champ caché par défaut à tout autre lecteur que le propriétaire (prix payé, budget max), même dans une collection publique ; le propriétaire peut remplacer ce défaut par collection (`hidden_fields`). Retiré **par le serveur** des pages publiques, liens de partage et statistiques, administrateurs compris                                                                                             |
 | `x-identifier`       | propriété | ItemType : identifiant (ISBN, EAN, QID Wikidata, ARK BnF, MBID…), au premier niveau ou dans un objet (`external_ids.wikidata`). Un autre item du même type portant la même valeur est signalé comme doublon possible avant l'enregistrement ou la proposition (`POST /items/duplicates`). Dans les formulaires, un champ `x-identifier` de premier niveau a un bouton « scanner un code-barres » (`docs/phases/mobile.md` M2) |
 | `x-completeness`     | racine    | RelationType seulement : `true` marque une relation de composition (la cible fait partie de la source : `contains_volume`, `contains_track`, `contains_episode`, `includes_episode`, `contains_work`). Les statistiques d'une collection comptent, pour chaque source, les cibles présentes sur le total (« 30 tomes sur 42 »)                                                                                                |
+| `x-sort`             | racine    | RelationType seulement : liste, dans l'ordre, d'une à trois propriétés numériques du schéma (`["disc", "track"]`). Les relations se trient par ces valeurs, croissantes, absentes en dernier, puis par date de création (SQL : `store/relation.go`, sans interpolation) ; le badge de rang les joint par un point (« #2.3 »). Écriture refusée (422) si une clé est absente, non numérique ou répétée (`model.CheckSortKeys`, TS `sortKeys`). Audit C-008, migration 030 |
 | `x-lendable`         | racine    | CollectionType seulement : `true` ouvre les prêts des lots de ses collections (P7-3, `Ownership` du paquet `collections` v6). Le serveur refuse un prêt ailleurs (422 `not_lendable`)                                                                                                                                                                                                                                         |
 | `x-reservable`       | racine    | CollectionType seulement : `true` ouvre les réservations de cadeau des amis du propriétaire (P7-4, `Wishlist` du paquet `collections` v7). Jamais renvoyées au propriétaire ; refusées ailleurs (404)                                                                                                                                                                                                                         |
 | `x-label`            | racine    | Gabarit du libellé des instances : `"{title}"`, `"{number}. {title}"`, `"{last_name} {first_name}"` ; sans gabarit, repli sur `title`, `name`, `label` (Go `internal/label`, TS `web/src/lib/schema.ts`)                                                                                                                                                                                                                      |
@@ -220,18 +222,20 @@ d'autres codes de langue, et les traductions de types / champs / enums se compl�
 | ---------------- | ------------------ | ------------------------- |
 | broadcast_on     | Series → Broadcast | broadcast_start_year      |
 | contains_season  | Broadcast → Season | —                         |
-| contains_episode | Season → Episode   | order (tri des relations) |
-| released_as      | Series → DVD       | —                         |
-| includes_episode | DVD → Episode      | disc, track               |
+| contains_episode | Season → Episode   | order (rang : `x-sort`)   |
+| released_as      | Series → DVD       | order (rang dans un coffret) |
+| includes_episode | DVD → Episode      | disc, track (rang : `x-sort`) |
 
 **CollectionTypes :**
 
 | CollectionType | Attributs du lien CollectionItem |
-| ReviewType | Critères notés d'un avis (`docs/phases/interactions.md`) |
 | -------------- | -------------------------------------------------------------------------- |
 | Ownership | condition (new/very_good/good/fair/poor), purchase_price et estimated_value (unitaires, privés), acquisition_date, photos |
-| Watching | watched_at, rating, progress |
+| Watching | watched_at, progress (la note est un avis, `Review`, depuis la migration 013) |
 | Wishlist | priority, max_budget |
+
+Les critères notés d'un avis vivent sur un `ReviewType` (`ComicReview` : `story`, `art`…), décrit dans
+[`docs/phases/interactions.md`](phases/interactions.md).
 
 **Graphe de données :**
 
@@ -256,7 +260,7 @@ User "shinsaber" :
 ├── Collection "Mes DVDs" (type: Ownership)
 │     └── Coffret DVD Intégrale {condition: "new", purchase_price: 45, acquisition_date: 2020-12-25}
 └── Collection "Séries vues" (type: Watching)
-      └── Breaking Bad {watched_at: 2023-03-15, rating: 10, progress: 100}
+      └── Breaking Bad {watched_at: 2023-03-15, progress: 100}   (sa note : un avis, `Review`)
 ```
 
 ### Autres cas d'usage (post-MVP)
@@ -274,7 +278,7 @@ User "shinsaber" :
 | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Admin**           | Crée / modifie les ItemTypes, RelationTypes, CollectionTypes et installe les paquets de domaine. Écrit et supprime dans le catalogue. Gère les comptes, les invitations, l'import / export et les images. Modère les propositions. |
 | **Contributeur**    | (Phase 4, P4-3) Écrit directement dans le catalogue (items, relations, images, sources externes), sans supprimer d'item ; modère les propositions des autres. Ni méta-types ni administration.                                     |
-| **Modérateur**      | (Phase 6, I-1) Traite les signalements avec les admins : masque, rétablit ou classe sans suite un avis, consulte le journal et l'historique d'un membre ; n'écrit pas dans le catalogue (rôle unique par compte)                   |
+| **Modérateur**      | (Phase 6, I-1) Traite les signalements avec les admins : masque, rétablit ou classe sans suite un avis, un commentaire ou un article (I-1 à I-3), valide les articles proposés, consulte le journal et l'historique d'un membre ; n'écrit pas dans le catalogue (rôle unique par compte)                   |
 | **Membre** (`user`) | Crée ses collections (visibilité au choix), y ajoute des items existants, consulte le catalogue ; propose des créations ou corrections, modérées ; signale ; invite si `MEMBER_INVITES`.                                           |
 | **Visiteur**        | Sans compte : profils et collections publics (`/u/…`, `/c/…`) et liens de partage (`/share`), en lecture seule ; les champs `x-private` sont retirés par le serveur.                                                               |
 
@@ -282,10 +286,22 @@ User "shinsaber" :
 
 - **Jetons côté client** (S-005) : l'access token (15 min) et le refresh token (30 jours, à usage unique) sont gardés en
   `localStorage` (`web/src/api/tokens.ts`), lisibles par tout script de l'origine. Compromis assumé : la CSP de nginx
-  n'autorise que les scripts de l'application (`script-src 'self' 'wasm-unsafe-eval'`, aucun `unsafe-inline`), les
-  gabarits n'emploient pas `v-html` et les liens externes sont filtrés (`http(s)` seulement, `rel="noopener noreferrer"`).
-  Durcissement possible si le besoin apparaît : refresh token en cookie `HttpOnly; SameSite=Strict` posé par `/auth/login`
+  n'autorise que les scripts de l'application (`script-src 'self' 'wasm-unsafe-eval'`, aucun `unsafe-inline`) et
+  les liens externes sont filtrés (`http(s)` seulement, `rel="noopener noreferrer"`). Depuis la phase 6, un gabarit
+  emploie `v-html`, et un seul : `components/review/MarkdownBody.vue`, pour le texte des avis et des commentaires
+  (S-014). Il n'injecte que la sortie de `lib/markdown.ts` : markdown-it sans HTML brut, puis DOMPurify en liste
+  blanche de balises (`a`, `blockquote`, `br`, `code`, `em`, `li`, `ol`, `p`, `pre`, `s`, `strong`, `ul`) et
+  d'attributs (`href` en `http(s)` ou `mailto`). Le risque accepté repose donc sur ces deux bibliothèques et sur la
+  CSP ; un test de garde interdit tout autre `v-html` et des entrées hostiles sont rejouées à chaque exécution des
+  tests. La copie hors ligne suit la session : fermée par le serveur, elle quitte l'appareil (S-012).
+  À réévaluer avant l'ouverture publique : refresh token en cookie `HttpOnly; SameSite=Strict` posé par `/auth/login`
   et relu par `/auth/refresh` (touche `client.ts`, `stores/auth.ts`, `handler/auth.go`, OpenAPI).
+- **Jetons dans les liens** (S-003, S-010) : les liens de partage, d'invitation, de réinitialisation et d'ami portent
+  leur jeton dans la chaîne de requête de la page (`?token=…`), jamais dans un chemin, et les appels d'API le passent
+  en paramètre ou dans le corps. Le journal d'accès de nginx n'écrit ni la chaîne de requête ni le `Referer`, et
+  `Referrer-Policy: no-referrer` empêche les pages d'envoyer leur URL avec chaque appel. Limite connue : quand un
+  appel porteur d'un jeton en paramètre tombe en erreur côté serveur (redémarrage, délai dépassé), nginx écrit la
+  requête complète dans son journal d'erreurs, dont le format ne se règle pas.
 - **Images servies sans authentification** (S-006) : `/api/v1/uploads/<sha256>.<ext>` est public, car une balise `<img>`
   n'envoie pas d'en-tête `Authorization`, et nginx le met en cache un an (`immutable`). La protection tient au nom
   (empreinte du contenu, non devinable). Conséquence acceptée : une URL connue (page publique un temps, lien de partage
@@ -572,6 +588,48 @@ prêts et réservations dans deux tables distinctes ; emprunteur et offrant choi
 - [x] **P7-4c — Cadeaux reçus** (livré le 2026-11-10) : onglet « Reçus » (à confirmer, puis historique), cadeaux reçus gardés
       des deux côtés.
 
+### Correctifs de l'audit du 2026-11-11
+
+Branche `correctifs-audit-2026-11`, ouverte le 2026-11-11 : l'audit a relu les phases 6 et 7 pour la première fois
+(`docs/audits/2026-11-11.md`, 37 constats ouverts, dont un haut). Détail des lots, décisions du mainteneur et test de
+non-régression de chaque constat : `docs/phases/correctifs-audit-2026-11.md`. Les règles de test adoptées le même jour
+(planchers de couverture, tests de garde) sont dans `docs/tests.md`. Un commit par lot. Décisions du 2026-11-11 : on ne
+bloque plus depuis un contenu qui ne nomme pas son auteur (le signalement suffit) ; extension `x-sort` ; Node 26
+partout ; planchers de couverture validés.
+
+- [x] **Lot 0 — Filet** (2026-11-11) : couverture mesurée en CI contre des planchers (Go : `covercheck` et
+      `server/coverage-floors.txt` ; front : fournisseur istanbul et seuils de `vite.config.ts`), tests de garde G1 à G8
+      avec leurs listes d'exceptions, `-race` et `-shuffle` sur les tests unitaires Go, `enum` du schéma `Error`, modèle
+      de pull request, mises à jour mineures des dépendances.
+- [x] **Lot A — Anonymat et blocage** (S-008, S-011 ; 2026-11-11) : plus de blocage depuis un contenu qui ne nomme pas
+      son auteur (422 `author_not_named`, migration 028), un blocage n'agit que sur ce qui nomme le bloqué au
+      bloqueur ; il coupe aussi les prêts (rappels, 120 prêts à un membre par heure), les cadeaux (modification et
+      remise refusées) et les demandes d'ami (blocage depuis la demande reçue).
+- [x] **Lot B — Durcissement rapide** (S-009, S-010, S-012, S-013, S-014 ; 2026-11-11) : charge d'une proposition
+      en liste blanche, jeton d'un lien d'ami hors du chemin et `Referer` hors du journal d'accès
+      (`Referrer-Policy: no-referrer`), copie hors ligne purgée avec la session, import et réception d'un cadeau
+      respectant les prêts, un seul `v-html` (`MarkdownBody`).
+- [x] **Lot C — Modération et fiabilité** (Q-013, Q-016 à Q-020, Q-023 ; 2026-11-11) : signalements clos avec leur
+      cible (migration 029), état des réservations gardé en SQL et verrous dans le même ordre, arrêt du serveur qui
+      attend les requêtes en vol, rappels qui ne se bloquent plus entre eux, six index et un garde sur les clés
+      étrangères, prêts d'un lot et articles en attente paginés, `errors.Is` vérifié par `errorlint`.
+- [x] **Lot D — Contrat** (C-009 à C-012, C-015 à C-017 ; 2026-11-11) : codes d'erreur traduits et déclarés,
+      réponses nommées des propositions, garde G2 étendu (tout code répondu est nommé par la réponse de même statut,
+      500 partout, 401 où le routeur refuse un jeton), variables transmises par compose et garde de `.env.example`,
+      Node 26 partout avec son garde de version, images construites sur les pull requests.
+- [x] **Lot E — Tests** (Q-005, Q-012, Q-024 ; 2026-11-13) : toutes les routes testées (G1 vide), 83 fichiers de
+      test du front (G5 : 22 composants sans fonctionnel admis, décision 6), tests d'intégration mélangés (copie du
+      seed par test), redirection vérifiable ; cinq défauts trouvés et corrigés ; planchers au-dessus des cibles
+      (Go 84 %, front 83 % de lignes).
+- [x] **Lot F — Généricité** (C-008, C-019 à C-022 ; 2026-11-13) : extension `x-sort` à la place de la clé `order`
+      (migration 030, qui la pose aussi sur la copie de référence des paquets), éditeur de schéma sans perte sur les
+      54 schémas des paquets, onze `x-description`, libellés des catégories d'images, lectures des extensions
+      ramenées à `lib/schema.ts` et cas partagés Go / TypeScript ; C-018 consigné, à accepter par le mainteneur.
+- [x] **Lot G — Documentation et dette** (C-013, C-014, Q-014, Q-015, Q-021, Q-022, Q-025 ; 2026-11-13) : documentation à
+      jour et contrôlée à l'audit (`docs.txt`), `ModerationView` et `ItemDetailView` sous 400 lignes, file de modération
+      en dix requêtes, fiche allégée de markdown-it et garde du budget du bundle, appartenance lue à part
+      (`part_of`), mesures d'`outils.sh` justes.
+
 ---
 
 ## 9. Stack technique
@@ -594,9 +652,9 @@ prêts et réservations dans deux tables distinctes ; emprunteur et offrant choi
 
 ## Contribuer
 
-Phases 1 à 5 livrées (voir § 8) ; le projet évolue par lots, une branche et une pull request par lot, avec la CI
+Phases 1 à 7 livrées (6 et 7 en test ; voir § 8) ; le projet évolue par lots, une branche et une pull request par lot, avec la CI
 (`.github/workflows/ci.yml`) comme garde-fou. Retours, questions et suggestions : issues du dépôt. Licence MIT (`LICENSE`).
 
 ---
 
-**Dernière mise à jour** : 2026-11-01
+**Dernière mise à jour** : 2026-11-13

@@ -97,9 +97,10 @@ func (h *Handler) loadThread(w http.ResponseWriter, r *http.Request, kind string
 }
 
 // shapeComments sets what the reader may see of each comment: a deleted
-// comment, one hidden by the moderation for anyone but its author, or one of a
-// member the reader blocked is a trace. The author of an anonymous review is
-// never marked blocked: it would name them.
+// comment, one hidden by the moderation for anyone but its author, or one that
+// names a member the reader blocked is a trace. A comment that does not name
+// its author (the author of an anonymous review, a profile the reader may not
+// see) is never marked blocked: it would name them (audit S-008).
 func shapeComments(list []model.Comment, t *thread, viewer privacy.Viewer, blocked map[uuid.UUID]bool) {
 	for i := range list {
 		c := &list[i]
@@ -111,17 +112,18 @@ func shapeComments(list []model.Comment, t *thread, viewer privacy.Viewer, block
 			c.Mine, c.TargetAuthor = false, false
 			continue
 		}
-		if !c.Mine && blocked[c.AuthorID] && (!c.TargetAuthor || !t.AnonymousAuthor) {
-			c.Body, c.Author, c.HiddenAt, c.HiddenReason, c.EditedAt = "", nil, nil, nil, nil
-			c.TargetAuthor, c.Blocked = false, true
+		if c.Mine {
 			continue
 		}
-		switch {
-		case c.Mine:
-		case c.TargetAuthor && t.AnonymousAuthor:
+		// Ni l'auteur d'un avis anonyme, ni un profil non visible du lecteur (« Un membre ») ne sont nommés :
+		// un blocage n'y touche pas.
+		if (c.TargetAuthor && t.AnonymousAuthor) || !privacy.CanView(c.AuthorProfile, c.AuthorID, viewer) {
 			c.Author = nil
-		case !privacy.CanView(c.AuthorProfile, c.AuthorID, viewer):
-			c.Author = nil // profil non visible du lecteur : « Un membre »
+			continue
+		}
+		if blocked[c.AuthorID] {
+			c.Body, c.Author, c.HiddenAt, c.HiddenReason, c.EditedAt = "", nil, nil, nil, nil
+			c.TargetAuthor, c.Blocked = false, true
 		}
 	}
 }
@@ -224,10 +226,6 @@ func (h *Handler) notifyThread(r *http.Request, t *thread) {
 			to = append(to, u)
 		}
 	}
-	to = h.withoutBlockers(r, me, to)
-	if len(to) == 0 {
-		return
-	}
 	kind, payload := model.NotifyReviewComment, map[string]any{"item_id": t.ItemID, "review_id": t.ID}
 	if t.Kind == model.CommentTargetArticle {
 		kind, payload = model.NotifyArticleComment, map[string]any{"item_id": t.ItemID, "article_id": t.ID}
@@ -236,8 +234,14 @@ func (h *Handler) notifyThread(r *http.Request, t *thread) {
 		payload["by_review_author"] = true
 	} else if u, err := h.Store.GetUserByID(r.Context(), me); err == nil && (u.ProfileVisibility == privacy.Members || u.ProfileVisibility == privacy.Public) {
 		payload["by"] = u.Username // les destinataires sont des membres : profil « membres » ou public
+		// Qui a bloqué l'émetteur n'est pas notifié en son nom. Une notification qui ne nomme personne part
+		// à tous de la même façon : la retenir dirait au bloqueur qui a écrit (audit S-008).
+		to = h.withoutBlockers(r.Context(), me, to)
 	} else {
 		payload["by_member"] = true
+	}
+	if len(to) == 0 {
+		return
 	}
 	if err := h.Store.CreateNotifications(r.Context(), to, kind, payload); err != nil {
 		slog.WarnContext(r.Context(), "notification not recorded", "kind", kind, "err", err)

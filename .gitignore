@@ -19,10 +19,13 @@ uploads/
 server/colec
 server/server
 *.exe
+# Profil de couverture (docs/tests.md § 2)
+server/cover.out
 
 # ── Node / Vue (web) ──────────────────────────────────────────────────
 web/node_modules/
 web/dist/
+web/coverage/
 web/tsconfig.tsbuildinfo
 web/tsconfig.node.tsbuildinfo
 web/vite.config.js

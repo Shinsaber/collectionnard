@@ -300,6 +300,12 @@ Un seul fil pour les avis et, en I-3, pour les articles.
   modération », sans texte ni auteur ; « (modifié) » signale une modification (`edited_at`). Les traces ne comptent pas. Fil fermé (ou avis masqué) : 409
   `comments_closed`, les commentaires restent lisibles. 120 commentaires par heure et par compte.
 - Notification `review_comment` à l'auteur de l'avis et aux participants, jamais à l'émetteur ni en double.
+- Un signalement ne survit pas à sa cible (lot C des correctifs de l'audit du 2026-11-11, Q-013, migration 029) :
+  quand l'avis, l'article ou le commentaire signalé est supprimé — par son auteur, ou avec son item — ou qu'un
+  commentaire devient une trace, ses signalements ouverts sont clos sans modérateur. Avant, ils restaient dans la
+  file sans qu'aucune action puisse les fermer. Limite assumée : un auteur qui supprime son contenu signalé clôt le
+  signalement sans décision ; garder une trace au journal de modération reste une piste. Un signalement clos ainsi
+  ne compte pas parmi les signalements classés sans suite du signaleur.
 - Signalement et modération des commentaires comme pour les avis (`target_kind: comment`, routes
   `/moderation/comments/{id}/…`, notifications `comment_hidden` / `comment_restored`) ; la file montre le commentaire et
   l'avis de son fil. `Store.Moderate` traite les deux sortes.
@@ -360,20 +366,28 @@ message d'une recommandation, privé, **ne se signale pas** (le destinataire blo
   L'expéditeur est nommé au destinataire, même avec un profil privé : c'est lui qui envoie.
 - Page « Recommandations » (`/recommendations`, menu) : l'item, l'expéditeur, son mot ; ouvrir, écarter, bloquer. Les
   nouvelles sont marquées lues à la visite ; la notification `recommendation` y mène.
-- **Blocage** (`/me/blocks`) : par nom (profil visible), ou depuis un avis, un commentaire, un article ou une
-  recommandation reçue (bouton « Bloquer » à côté de « Signaler », et sur le profil public). Le bloqué ne peut plus
+- **Blocage** (`/me/blocks`) : par nom (profil visible), ou depuis un contenu **qui nomme son auteur au lecteur** :
+  avis signé, commentaire ou article d'un membre au profil visible, recommandation ou demande d'ami reçues (bouton
+  « Bloquer » à côté de « Signaler », sur le profil public et sur une demande d'ami reçue). Le bloqué ne peut plus
   recommander d'item au bloqueur, ni commenter ou réagir à ses contenus **signés** (403 `blocked`) ; retirer sa
   réaction reste permis. Ses avis signés et ses articles sortent des listes du bloqueur, son profil n'y montre plus
   d'avis, ses commentaires deviennent des traces (« Commentaire d'un membre que vous avez bloqué »), ses messages ne
-  notifient plus le bloqueur. Ses recommandations au bloqueur sont écartées. Les notes comptent toujours dans les
-  moyennes.
-- **Anonymat d'abord** : sur un contenu qui ne nomme pas son auteur, le blocage ne refuse rien et ne retire rien.
-  Commenter ou réagir à un avis anonyme du bloqueur reste possible (le bloqueur ne voit pas le commentaire et n'est
-  pas notifié) ; l'avis anonyme d'un membre bloqué reste listé, et sa réponse dans son fil n'est pas marquée : le
-  retirer le nommerait. Bloqué depuis un contenu qui ne le nommait pas (avis anonyme, commentaire « Un membre »), le
-  membre reste « Un membre » dans la liste des blocages (`user_blocks.anonymous`) ; un blocage par nom le lève.
-  Limite acceptée : les commentaires « Un membre » d'un même auteur bloqué deviennent tous des traces, ce qui les
-  relie entre eux.
+  notifient plus le bloqueur — tout cela pour ce qui le **nomme** au bloqueur. Ses recommandations au bloqueur sont
+  écartées. Les notes comptent toujours dans les moyennes.
+- **Anonymat d'abord** (règle réécrite le 2026-11-11, audit S-008, décisions 1 et 5 de
+  [`correctifs-audit-2026-11.md`](correctifs-audit-2026-11.md)) : un blocage vise un membre que le bloqueur sait
+  nommer, et n'agit que sur ce qui nomme ce membre au bloqueur. Un contenu qui ne nomme pas son auteur — avis anonyme,
+  commentaire ou article signé « Un membre » (profil non visible du lecteur), réponse « Auteur de l'avis » dans le fil
+  d'un avis anonyme — **se signale, il ne se bloque pas** (422 `author_not_named`, le bouton « Bloquer » n'y est pas),
+  et aucun blocage ne le retire, ne le marque ni ne le refuse : il reste listé, sa notification part comme les autres
+  (« Un membre a commenté »), commenter ou réagir à un avis anonyme du bloqueur reste possible. Le bloqueur sachant
+  toujours qui il a bloqué, tout masquage d'un contenu non nommé désignerait son auteur.
+  - Avant ce correctif, bloquer depuis un avis anonyme créait un blocage `anonymous` qui s'appliquait au contenu signé
+    de l'auteur : le bloqueur le retrouvait en comparant avant et après. La migration 028 supprime ces blocages et la
+    colonne.
+  - Ce que la règle retire : un membre ne fait plus taire lui-même l'auteur d'un contenu anonyme ; il le signale, et
+    peut fermer le fil de son propre avis ou article. Un blocage reste nommé dans `/me/blocks` tant que le profil du
+    bloqué est visible du bloqueur (« Un membre » sinon).
 
 ## Questions transverses
 

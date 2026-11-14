@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"errors"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -42,7 +43,7 @@ func (s *PgStore) GetItemType(ctx context.Context, id uuid.UUID) (*model.ItemTyp
 		 FROM item_types WHERE id = $1`, id,
 	).Scan(&it.ID, &it.Name, &it.Description, &it.AttributesSchema, &it.DisplayOrder, &it.ReviewTypeID, &it.CreatedAt, &it.UpdatedAt)
 	if err != nil {
-		if err == pgx.ErrNoRows {
+		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, ErrNotFound
 		}
 		return nil, err
@@ -84,7 +85,7 @@ func (s *PgStore) UpdateItemType(ctx context.Context, id uuid.UUID, in model.Ite
 		id, in.Name, in.Description, nullableJSON(in.AttributesSchema), in.DisplayOrder, in.ReviewTypeID.Set, in.ReviewTypeID.Value,
 	).Scan(&it.ID, &it.Name, &it.Description, &it.AttributesSchema, &it.DisplayOrder, &it.ReviewTypeID, &it.CreatedAt, &it.UpdatedAt)
 	if err != nil {
-		if err == pgx.ErrNoRows {
+		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, ErrNotFound
 		}
 		if isForeignKeyViolation(err) {

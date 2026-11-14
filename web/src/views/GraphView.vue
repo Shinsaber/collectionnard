@@ -77,7 +77,15 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted, nextTick, watch } from "vue";
+import {
+  ref,
+  reactive,
+  computed,
+  onMounted,
+  onUnmounted,
+  nextTick,
+  watch,
+} from "vue";
 import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
 import { useTheme } from "@/composables/useTheme";
@@ -91,11 +99,12 @@ import { useMetaTypes } from "@/stores/metaTypes";
 import { useLang } from "@/composables/useLang";
 import { useNotify } from "@/composables/useNotify";
 import {
-  displayValue,
   fieldLabel,
   fieldValue,
   orderedKeys,
   renderLabel,
+  sortKeys,
+  sortRank,
   typeTitle,
 } from "@/lib/schema";
 import {
@@ -127,7 +136,8 @@ const nodeDialogVisible = ref(false);
 let cy: Core | null = null;
 
 // ── Couleurs des types (identité « Étiquette », lib/graphStyle) ──
-const types = createTypeColors();
+// Réactif : les couleurs s'attribuent pendant le dessin, après le rendu qui montre la légende.
+const types = createTypeColors(reactive({}));
 const typeColors = types.colors;
 
 // ── Schémas des méta-types (par nom), depuis le cache partagé ──
@@ -174,17 +184,21 @@ function nodeVisual(n: GraphNode, isRoot: boolean) {
 }
 
 // ── Edge label formatting ──
-// Nom du type + attributs libellés via les x-labels du RelationType ; `order` en badge #n.
+// Nom du type + rang (`x-sort` du RelationType) en badge #n, puis les autres attributs libellés.
 function edgeLabel(e: GraphEdge): string {
   const schema = relationTypeSchemas.value[e.relation_type];
   const attrs = e.attributes ?? {};
-  const parts = orderedKeys(schema, attrs)
-    .filter((k) => attrs[k] != null && attrs[k] !== "")
-    .map((k) =>
-      k === "order"
-        ? `#${displayValue(attrs[k], lang.value)}`
-        : `${fieldLabel(schema, k, lang.value)} ${fieldValue(schema, k, attrs[k], lang.value)}`,
-    );
+  const ranked = sortKeys(schema);
+  const rank = sortRank(schema, attrs);
+  const parts = [
+    ...(rank ? [`#${rank}`] : []),
+    ...orderedKeys(schema, attrs)
+      .filter((k) => !ranked.includes(k) && attrs[k] != null && attrs[k] !== "")
+      .map(
+        (k) =>
+          `${fieldLabel(schema, k, lang.value)} ${fieldValue(schema, k, attrs[k], lang.value)}`,
+      ),
+  ];
   const name = relationDisplay(e.relation_type);
   if (parts.length) return `${name}\n${parts.join(" · ")}`;
   return name;

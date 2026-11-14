@@ -2,7 +2,7 @@
   "format": "collectionnard.domain",
   "version": 1,
   "id": "collections",
-  "package_version": 7,
+  "package_version": 8,
   "title": {
     "fr": "Collections",
     "en": "Collections"
@@ -99,8 +99,13 @@
                 "type": "string"
               }
             },
+            "additionalProperties": false,
             "x-image-categories": {
               "condition": {
+                "label": {
+                  "fr": "État",
+                  "en": "Condition"
+                },
                 "ratio": "3/4"
               }
             }

@@ -1,0 +1,6 @@
+# Codes d'erreur hors contrat (garde G2, docs/tests.md § 4) : un code émis par le serveur est traduit en fr et
+# en dans web/src/i18n/locales/*/errors.ts et listé dans l'enum du schéma Error d'api/openapi.yaml.
+#
+# Une ligne par écart connu : « écart | constat ». La liste ne fait que diminuer : corriger un écart oblige à
+# retirer sa ligne (le garde échoue sinon), en ajouter une est une décision du mainteneur.
+# Vide depuis le lot D (2026-11-11, C-009) : les huit écarts de la pose du garde sont corrigés.

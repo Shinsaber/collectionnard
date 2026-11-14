@@ -28,7 +28,7 @@ export interface SchemaBuilderFeatures {
   imageGallery: boolean;
   links: boolean;
   // racine
-  completeness: boolean; // x-completeness (types de relation : composition)
+  completeness: boolean; // x-completeness et x-sort (types de relation : composition, rang)
   lendable: boolean; // x-lendable et x-reservable (types de collection : prêts P7-3, cadeaux P7-4)
   private: boolean; // x-private par champ (types de collection : caché aux autres lecteurs)
   identifier: boolean; // x-identifier par champ (types d'item : ISBN, EAN… pour les doublons)
@@ -220,6 +220,7 @@ export const MANAGED_ROOT_KEYS = new Set([
   "x-title",
   "x-description",
   "x-completeness",
+  "x-sort",
   "x-lendable",
   "x-reservable",
 ]);

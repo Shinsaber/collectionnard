@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/google/uuid"
@@ -86,7 +87,7 @@ func (s *PgStore) GetRelationType(ctx context.Context, id uuid.UUID) (*model.Rel
 		&rt.AttributesSchema, &rt.CreatedAt, &rt.UpdatedAt,
 	)
 	if err != nil {
-		if err == pgx.ErrNoRows {
+		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, ErrNotFound
 		}
 		return nil, err

@@ -12,13 +12,15 @@ d'environnement (`config/config.go`) : `DATABASE_URL` et `JWT_SECRET` (≥ 32 ca
 | `model`      | Structs JSON (entités, `*Create`, `*Update`, `Pagination`, `APIError`)                               |
 | `store`      | Interface `Store` (`store.go`) + implémentation pgx (1 fichier/domaine)                              |
 | `handler`    | Handlers HTTP, 1 fichier/domaine ; **toutes les routes** dans `handler.go` → `Router()`              |
-| `middleware` | Cinq niveaux d'accès du `Router()` : public ; `OptionalAuthenticate` (routes `/public/…`, `/share` : anonyme ou jeton valide) ; `Authenticate` (JWT HS256, `exp` obligatoire) ; `RequireRole(admin, contributor)` (écriture du catalogue, modération des propositions, import externe) ; `RequireRole(admin, moderator)` (modération des avis, I-1) ; `RequireAdmin` (méta-types, administration, suppression d'item). Plus `RateLimiter` (`/auth/*`, deux compteurs), `TrustedProxyRealIP`, `RequestLogger` |
+| `middleware` | Six niveaux d'accès du `Router()` : public ; `OptionalAuthenticate` (routes `/public/…`, `/share` : anonyme ou jeton valide) ; `Authenticate` (JWT HS256, `exp` obligatoire) ; `RequireRole(admin, contributor)` (écriture du catalogue, modération des propositions, import externe) ; `RequireRole(admin, moderator)` (modération des avis, I-1) ; `RequireAdmin` (méta-types, administration, suppression d'item). Plus `RateLimiter` (`/auth/*`, deux compteurs), `TrustedProxyRealIP`, `RequestLogger` |
 | `validator`  | `ValidateAttributes(schema, data)` + `FormatValidationError`                                         |
-| `testutil`   | `MockStore` (champs `XxxFn`), `NewTestServer`, `AdminToken`/`UserToken`, `AuthHeader`                |
-| `label`      | `Render(schema, attrs, lang)` : libellé d'un item via `x-label` (pendant de `web/src/lib/schema.ts`) |
+| `testutil`   | `MockStore` (champs `XxxFn`), `NewTestServer`, `AdminToken`/`UserToken`, `AuthHeader` ; `RouteHits` : ce que chaque route a répondu aux serveurs de test, statut et code d'erreur (`Answer` ; gardes G1 et G2) |
+| `guard`      | Support des tests de garde : listes d'exceptions `écart \| raison` qui ne font que diminuer (`Load`, `Diff`, `Check`) |
+| `tools/covercheck` | Commande de la CI : compare un profil de couverture aux planchers de `coverage-floors.txt` |
+| `label`      | `Render(schema, attrs, lang)` : libellé d'un item via `x-label` ; `PropertyKeys(schema)` : clés dans l'ordre d'affichage, **seule lecture de `x-order`** côté Go (garde `TestXOrderReadByLabelOnly`, utilisée par `privacy`, `csvexport`, `collstats`, `review`) — pendant de `web/src/lib/schema.ts`, cas partagés avec Vitest dans `web/tests/fixtures/label-cases.json` |
 | `itemquery`  | Recherche avancée de `GET /items` : filtres `attr.<clé>[.<op>]`, tri `attr.<clé>`, requête plein texte — validés contre le schéma du type (pendant de `web/src/lib/itemSearch.ts`) |
 | `collstats`  | Statistiques d'une collection (P4-1) déduites du schéma du CollectionType : nombres, répartitions (enum, booléen), mois des dates, ajouts par mois ; la complétude (relations `x-completeness`) est calculée en SQL dans `store/stats.go` |
-| `privacy`    | Visibilité et champs cachés (P4-2) : `Viewer` (compte + amis, P7-2 ; `h.viewer(r)`), `CanView`, `Levels` / `LevelsOf`, `HiddenFields` (`x-private` ou `hidden_fields`), `StripAttributes`, `StripSchema`. **Toute lecture faite pour un autre que le propriétaire** (routes `/public/…`, `/share`, statistiques) passe par ce filtre, admins compris |
+| `privacy`    | Visibilité et champs cachés (P4-2) : `Visibilities` (les niveaux : `Valid` et les messages qui les nomment en sont construits, audit C-016), `Viewer` (compte + amis, P7-2 ; `h.viewer(r)`), `CanView`, `Levels` / `LevelsOf`, `HiddenFields` (`x-private` ou `hidden_fields`), `StripAttributes`, `StripSchema`. **Toute lecture faite pour un autre que le propriétaire** (routes `/public/…`, `/share`, statistiques) passe par ce filtre, admins compris |
 | `review`     | Règles d'un avis (I-0) : `CheckSchema` (critères = entiers de 0 à 10), `Rate` (moyenne, tous les critères obligatoires), `MinRatings` (seuil d'affichage d'une moyenne), `MaxBody`, `Languages` (pendant de `web/src/i18n/langs.ts`) |
 | `identifier` | Champs `x-identifier` d'un schéma (premier niveau ou un niveau dans un objet) et leurs valeurs : doublons (`POST /items/duplicates`, P4-3b) |
 | `csvexport`  | Mise à plat CSV des attributs (colonnes depuis le schéma, i18n-text → `clé.langue`, BOM, anti-injection de formules) |
@@ -33,7 +35,10 @@ d'environnement (`config/config.go`) : `DATABASE_URL` et `JWT_SECRET` (≥ 32 ca
   `respondValidationError` (422) — pas de `w.Write` à la main. Seules exceptions : les pièces jointes d'export
   (`handler/export.go`, `attachment` + `csv.Writer` ou corps JSON en flux) et `readImport`, qui lit le corps avec sa
   propre limite `MAX_IMPORT_SIZE` au lieu de `decodeJSON` (1 Mio). Tout code d'erreur émis par `respondError` est nommé
-  dans la réponse correspondante d'`api/openapi.yaml` et traduit dans `web/src/i18n/locales/*/errors.ts`.
+  par la réponse de même statut de l'opération dans `api/openapi.yaml` (entre accents graves dans sa description, ou
+  par son exemple ; composants partagés pour les codes des propositions), listé dans l'`enum` du schéma `Error` et
+  traduit dans `web/src/i18n/locales/*/errors.ts` : le garde G2 le vérifie sur chaque code qu'un test provoque
+  (audits C-009 et C-010). Toute opération déclare 500, et 401 dès qu'elle est derrière un jeton, même facultatif.
 - Toute écriture d'attributs dynamiques (item, relation, collection item) doit passer par
   `validator.ValidateAttributes` avec le schéma du méta-type correspondant.
 - Tout `attributes_schema` écrit sur un méta-type passe par `checkAttributesSchema` (→ `validator.CheckSchema` :
@@ -59,6 +64,14 @@ d'environnement (`config/config.go`) : `DATABASE_URL` et `JWT_SECRET` (≥ 32 ca
 - Logs : `log/slog` (JSON par défaut, `LOG_FORMAT=text` en dev) ; `respondInternal(w, r, err, msg)` et
   `handleStoreError(w, r, err)` loguent la cause des 500 avec le `request_id` — ne jamais renvoyer `err` au client.
 - `GET /api/v1/healthz` (public) ping la base : 200 `{"status":"ok"}` ou 503.
+- Arrêt (`main.go`, `runServer`) : sur SIGINT / SIGTERM le serveur cesse d'accepter, attend les requêtes en vol
+  (10 s au plus) puis les tâches de fond, et seulement alors le processus sort (audit Q-016). Toute nouvelle tâche de
+  fond s'ajoute à la liste passée à `runServer` et surveille le contexte qu'elle reçoit.
+- Erreurs comparées par `errors.Is` / `errors.As`, jamais par `==` ni par assertion de type : le linter
+  `errorlint` le vérifie (audit Q-023).
+- Schéma : toute clé étrangère a un index dont elle est la première colonne, sauf exception justifiée dans
+  `store/testdata/unindexed_foreign_keys.txt` (`TestForeignKeysAreIndexed`, intégration ; audit Q-019). Une table
+  ajoutée sans index sur ses clés fait échouer le garde.
 - Images : `/api/v1/uploads/<nom>?w=240` sert une vignette JPEG (liste blanche `thumbWidths`), générée une fois dans
   `UPLOAD_DIR/.thumbs/` et supprimée avec l'original par la purge (`handler/thumbnail.go`). Garde-fous (audit S-001, S-004) :
   `maxImagePixels` (25 Mpx, refusé à l'envoi `image_too_large` et jamais décodé en vignette), `thumbGate` (au plus
@@ -81,10 +94,14 @@ d'environnement (`config/config.go`) : `DATABASE_URL` et `JWT_SECRET` (≥ 32 ca
   suppression d'item, les méta-types et l'administration. Auteurs d'historique résolus par `authors`
   (`handler/history.go`) selon la visibilité **actuelle** du profil ; les admins voient toujours l'auteur.
 - Propositions (`handler/proposal.go`, `store/proposal.go`, P4-3b) : tout changement d'état est gardé en SQL
-  (`WHERE status = ANY`, `ErrConflict` → 409 `proposal_state`) ; modération réservée à `model.CanEditCatalog`, jamais sur
+  (`WHERE status = ANY`, `ErrConflict` → 409 `proposal_state`) ; modération réservée à `model.CanEditCatalog` (`canEditCatalog(r)`, 403 « catalog editors only » : admins et contributeurs, pas le rôle `moderator`), jamais sur
   ses propres propositions (403 `own_proposal`). Acceptation par `AcceptCatalogProposal` : import et état dans une
   transaction (`importCatalog(…, before)`), acteur = **auteur** de la proposition, origine `proposal`. Les images d'une
-  proposition non décidée sont gardées par la purge (`ReferencedUploads`).
+  proposition non décidée sont gardées par la purge (`ReferencedUploads`). Une proposition ne porte que des items et des
+  relations : `checkPayload` suit `payloadRules`, qui classe chaque champ de `model.CatalogExport` (gardé, écarté,
+  refusé : 422 `proposal_meta_types`) ; un champ non classé est refusé, et `TestPayloadRulesCoverCatalogExport` exige
+  le classement de tout champ ajouté à l'export (audit S-009). Contrôle à la création, à la modification et à
+  l'acceptation, charge enregistrée comprise.
 - Notifications (`handler/notification.go`, `store/notification.go`, P4-3c) : `notifyProposal` / `notifyComment`
   après une décision ou un message ; l'émetteur n'est jamais notifié, un échec est journalisé sans faire échouer la
   requête.
@@ -98,22 +115,31 @@ d'environnement (`config/config.go`) : `DATABASE_URL` et `JWT_SECRET` (≥ 32 ca
   (`reviewShownTo` : ni le sien, ni une note seule, ni un avis masqué ; 404 sinon), jamais à son propre contenu (403
   `own_content`). `ModerateReview` masque / rétablit / classe dans une transaction avec son entrée de `moderation_log`
   (ajout seul, copie du contenu) ; un avis masqué sort des listes, des moyennes et du profil public, son auteur le voit
-  avec le motif. Les réactions ne modèrent jamais. Écritures sociales limitées par heure et par compte (`handler/rate.go` :
-  avis 60, signalements 20, réactions 300, commentaires 120, articles 10 ; recommandations 20 par jour ; admins exemptés ;
-  429 `rate_limited`).
+  avec le motif. Un signalement ne survit pas à sa cible : des déclencheurs (migration 029) le ferment quand l'avis,
+  l'article ou le commentaire est supprimé (cascade d'un item comprise) ou devient une trace ; clos ainsi
+  (`dismissed`, `handled_by` vide), il ne compte pas chez le signaleur (`ModerationRecap`, audit Q-013). Les réactions ne modèrent jamais. Écritures sociales limitées par heure et par compte (`handler/rate.go` :
+  avis 60, signalements 20, réactions 300, commentaires 120, articles 10, réservations 60, prêts à un membre 120 ;
+  recommandations, demandes d'ami et liens d'ami 20 par jour ; admins exemptés ; 429 `rate_limited`).
 - Articles (`handler/article.go`, `store/article.go`, I-3) : `pending` pour un membre (et après modification),
   `published` directement pour un admin ou un modérateur ; validation par `ReviewArticle` (jamais son propre article) ;
-  lien `http(s)` vérifié, jamais récupéré. Le fil d'un article n'existe qu'une fois publié (`articleShownTo`).
+  lien `http(s)` vérifié, jamais récupéré ; motif d'un refus : 500 caractères au plus. Le fil d'un article n'existe
+  qu'une fois publié (`articleShownTo`).
 - Commentaires (`handler/comment.go`, `store/comment.go`, I-2) : le fil d'un avis suit sa visibilité (`threadVisibleTo` : pas de
   fil pour une note seule) ; `shapeComments` retire le nom de l'auteur d'un avis anonyme qui répond. Modération commune aux
   avis et commentaires (`Store.Moderate`, `moderationTables`).
 - Recommandations et blocages (`handler/recommendation.go`, `store/recommendation.go`, I-4) : destinataire de l'annuaire
   (`privacy.CanView`, sinon 404) ; refus et blocage répondent le même 403 `recommendations_refused` ; quota par jour
-  (`limitedIn`, fenêtre de `hourlyLimit`). Un bloqué est refusé (403 `blocked`, `refuseBlocked`) seulement quand le
-  contenu le nomme au lecteur (`thread.AuthorNamed`) ; sinon le blocage masque sans refuser. Listes du bloqueur :
-  `notBlockedBy` en SQL (avis signés, articles), traces `blocked` dans `shapeComments` (jamais pour l'auteur d'un avis
-  anonyme), `withoutBlockers` avant toute notification d'un fil. `user_blocks.anonymous` : bloqué sans être nommé, son
-  nom ne sort jamais de `/me/blocks`.
+  (`limitedIn`, fenêtre de `hourlyLimit`). **Un blocage vise un membre que le bloqueur sait nommer et n'agit que sur
+  ce qui nomme ce membre au bloqueur** (audit S-008) : `POST /me/blocks` par nom, ou depuis un contenu qui nomme son
+  auteur (`blockTarget` : avis signé, commentaire ou article d'un profil visible, recommandation ou demande d'ami
+  reçues) ; depuis un contenu qui ne le nomme pas, 422 `author_not_named` (il se signale). Un bloqué est refusé (403
+  `blocked`, `refuseBlocked`) seulement quand le contenu nomme son auteur au lecteur (`thread.AuthorNamed`) ; il l'est
+  aussi pour modifier ou remettre une réservation sur la liste de qui l'a bloqué (S-011). Listes du bloqueur :
+  `notBlockedBy` en SQL, pour les avis signés et pour les articles dont l'auteur est nommé (`profileNamed`) ; traces
+  `blocked` dans `shapeComments`, jamais sur un commentaire qui ne nomme pas son auteur (auteur d'un avis anonyme,
+  « Un membre ») ; `withoutBlockers` avant une notification qui nomme l'émetteur (fil de commentaires nommé, rappel
+  de prêt à l'emprunteur), pas avant une notification « Un membre ». Tout nouveau contenu ou nouvelle notification
+  suit cette règle : masquer un contenu non nommé désignerait son auteur.
 - Lots (P7-1, migration 020) : une ligne de `collection_items` est un lot de `quantity` exemplaires ; un item peut former
   plusieurs lots d'une collection. Toute route d'écriture adresse le lot par son identifiant **dans** sa collection
   (`/collections/{collectionId}/lots/{lotId}`, `ownCollection(w, r, "collectionId")`) ; `POST …/items` crée toujours un lot.
@@ -127,18 +153,28 @@ d'environnement (`config/config.go`) : `DATABASE_URL` et `JWT_SECRET` (≥ 32 ca
   exemplaires.
 - Amis (`handler/friend.go`, `store/friend.go`, P7-2, migrations 022–023) : une ligne par paire (`friendships_pair`), demande par
   nom réservée aux profils visibles du demandeur (sinon 404, comme un nom inconnu : rien à deviner), liens d'ami à usage
-  unique pour les autres (`friend_links`, hash seul, `UseFriendLink` en transaction), demande croisée = acceptation, `BlockUser` rompt l'amitié ; la demande
-  d'un bloqué reste muette (cachée par `notBlockedBy`, jamais notifiée). Niveau `friends` : toute décision de visibilité
+  unique pour les autres (`friend_links`, hash seul, `UseFriendLink` en transaction ; jeton en paramètre de
+  `GET /friend-links` ou dans le corps de `POST /friend-links/accept`, **jamais dans un chemin**, que les journaux
+  gardent : garde `TestNoSecretInPathNorLogs`, audit S-010), demande croisée = acceptation, `BlockUser` rompt l'amitié ; la demande
+  d'un bloqué reste muette (cachée par `notBlockedBy`, jamais notifiée) ; une demande reçue se bloque depuis elle-même
+  (`content_kind: friend_request`, `GetFriendRequest`), le demandeur s'y étant nommé même avec un profil privé. Niveau `friends` : toute décision de visibilité
   prend un `privacy.Viewer` chargé par `h.viewer(r)` (`viewerOrStranger` pour les lectures qui ne font que nommer) ;
   en SQL, `friendOf(a, b)` et `reviewSigned(levels, viewer)` signent un avis `friends` pour les amis de son auteur.
+- Rang des relations (`x-sort`, audit C-008) : `model.SortKeys` / `CheckSortKeys` (une à trois propriétés numériques du
+  schéma, contrôlées à l'écriture d'un type, à l'import et à l'installation d'un paquet, 422 sinon) ; le tri SQL de
+  `store/relation.go` (`sortKeysOrder`) lit les clés dans le schéma de chaque ligne, sans interpolation.
 - Prêts (`handler/loan.go`, `store/loan.go`, P7-3, migration 024) : seulement sur un lot d'une collection `x-lendable`
   (`model.IsLendable`, 422 `not_lendable`), par son propriétaire (`ownLot`, `ownLoan` : 404 pour tout autre, emprunteur
   compris). Emprunteur ami (`viewer.FriendOf`, sinon 422 `borrower_not_friend`) ou simple nom ; `borrower_name` toujours
   figé. Tout ce qui touche la quantité prêtée verrouille le lot (`FOR UPDATE`) et compare `lentCopies` (création,
   modification, quantité du lot, scission ; `ErrInvalidQuantity` → 422 `loan_exceeds_lot` ou `invalid_quantity`) ; la
-  fusion déplace les prêts. Les prêts en cours ne sont joints qu'à la liste du propriétaire (`withActiveLoans`), jamais
-  aux lectures publiques ; `forOwner` / `forBorrower` retirent le prêteur ou la note. `RunReminders` (toutes les heures,
-  `main.go`) notifie `loan_overdue` une fois par échéance (`reminded_at`).
+  fusion déplace les prêts ; l'import d'une collection suit la même règle (ligne refusée sous les exemplaires prêtés,
+  lot prêté absent du fichier refusé au lieu d'être supprimé avec ses prêts, audit S-013). Les prêts en cours ne sont joints qu'à la liste du propriétaire (`withActiveLoans`), jamais
+  aux lectures publiques ; `forOwner` / `forBorrower` retirent le prêteur ou la note. Les prêts à un membre sont limités (120 par heure, chacun le notifie). `RunReminders` (toutes les heures,
+  `main.go`) notifie `loan_overdue` une fois par échéance (`reminded_at`). Les trois rappels (prêts en retard,
+  cadeaux dont le lot est parti, cadeaux bientôt échus) passent par `remindEach` : un envoi en échec est journalisé
+  sans retenir les suivants, chaque élément est marqué dès son rappel parti, un passage prend au plus
+  `reminderBatch` lignes (audit Q-018). Les prêts d'un lot sont paginés (`ListLotLoans`, audit Q-020).
 - Cadeaux réservés (`handler/gift.go`, `store/gift.go`, P7-4, migrations 025–027) : une réservation **non remise n'est
   jamais lue pour le propriétaire de la liste** — ni ses listes, exports, statistiques ou copie hors ligne ; seules les
   remises (`given`, P7-4b) lui sont jointes (`withGivenGifts` → `GivenGifts`), et `ownerGift` répond 404 à toute autre.
@@ -146,8 +182,13 @@ d'environnement (`config/config.go`) : `DATABASE_URL` et `JWT_SECRET` (≥ 32 ca
   lot dans une autre collection qui accepte l'item, attributs validés ; `received`, `lot_id` NULL) ou refus
   (`DeclineGift` : supprimée) ; un lot supprimé vaut réception de ses remises (déclencheur `gift_lot_deleted`). Le
   destinataire lit ses remises et cadeaux reçus par `ListReceivedGifts` (`/me/received-gifts`, P7-4c) ; un cadeau reçu ne
-  se supprime plus (409 `gift_state`). Un ami lisant une liste `x-reservable` (`readable.canReserve`, jamais par lien de
+  se supprime plus (409 `gift_state`). La confirmation ne fait pas descendre le lot sous ses exemplaires prêtés
+  (`ErrInvalidQuantity` → 422 `loan_exceeds_lot`). Un ami lisant une liste `x-reservable` (`readable.canReserve`, jamais par lien de
   partage) reçoit les réservations des lots (`withReservations`, `shapeReservation` : note de l'offrant à lui seul).
+  L'état d'une réservation est gardé par l'instruction qui l'écrit, pas par une lecture antérieure
+  (`UpdateReservation` : `status = 'reserved'`, `DeleteReservation` : `status <> 'received'`, zéro ligne →
+  `ErrConflict` → 409 `gift_state`) ; **verrous toujours dans le même ordre : le lot, puis la réservation**
+  (`UpdateReservation`, `ReceiveGift` ; audit Q-017).
   Création verrouille le lot et compare `reservedCopies` (422 `reservation_exceeds_lot`) ; un lot supprimé laisse la
   réservation (`lot_id` NULL), `remindGifts` (dans `RunReminders`) prévient l'offrant une fois (`notified_at`). Durée
   limitée (`expires_at`, `checkExpiry` : d'aujourd'hui à `GiftMaxDays`, `GiftDefaultDays` par défaut) appliquée en SQL à
@@ -167,19 +208,50 @@ d'environnement (`config/config.go`) : `DATABASE_URL` et `JWT_SECRET` (≥ 32 ca
    (sinon les tests ne compilent plus)
 5. Handler + route dans `Router()` dans le bon groupe (public / authentifié / admin)
 6. Test `internal/handler/<domaine>_test.go` (paquet `handler_test`, via `NewTestServer`
-   - `MockStore`) : cas succès, 401/403, 404, 422 si validation
-7. `go vet ./... && go test ./...`
+   - `MockStore`) : cas succès, 401/403, 404, 422 si validation — le garde G1 exige au moins un succès et un refus
+     par route, le garde G2 que tout code d'erreur soit traduit (`web/src/i18n/locales/*/errors.ts`), listé dans
+     l'`enum` du schéma `Error`, que le statut répondu soit déclaré par l'opération et que sa réponse nomme le code
+7. `go vet ./... && go test -race -shuffle=on ./...`
 
 ## Tests
 
+Politique commune au projet : [`docs/tests.md`](../docs/tests.md) (règle 8 du `CLAUDE.md` racine). Côté Go :
+
+- **Planchers de couverture** : `coverage-floors.txt`, vérifié en CI par `internal/tools/covercheck` sur le profil
+  fusionné des tests unitaires et d'intégration (PostgreSQL requis) :
+  `go test -tags integration -shuffle=on -coverpkg=./... -coverprofile=cover.out ./... && go run ./internal/tools/covercheck cover.out`.
+  Ensemble 84 %, `handler` 82 %, `store` 84 % (relevés au lot E), `connectors` 82 %, `dbmigrate` 70 %, `config` 66 %, tout autre paquet
+  de `internal/` 90 % (un nouveau paquet aussi ; `domains` et `model` sont à 90,0 % : tout code ajouté sans test y fait
+  échouer la CI). Jamais baissés sans décision du mainteneur ; `covercheck` signale un plancher à relever (mesure
+  supérieure de 2 points) ; cibles de la branche `correctifs-audit-2026-11` : `handler` et `store` à 80 %.
+- **Non-régression** : un bug corrigé (constat d'audit, retour, défaut trouvé en codant) a son test, écrit avant le
+  correctif et vu en échec, au niveau le plus bas qui voit le défaut — un défaut de SQL ne se voit pas sur `MockStore`.
+  Commentaire d'origine : `// Audit S-008`.
+- **Confidentialité** : toute réponse qui dépend du lecteur a un cas par lecteur, qui affirme ce qui est **absent**
+  (auteur d'un avis anonyme, offrant d'un cadeau, champ `x-private`), admin compris.
+- **Verrous** : ce qui repose sur `FOR UPDATE` (lots, prêts, réservations) a un test d'intégration qui lance les deux
+  écritures en même temps. Pas d'horloge réelle ni d'attente fixe dans un test.
+- **Gardes** (`docs/tests.md` § 4), lancés avec `go test ./...` : `TestRoutesMatchOpenAPI` (routes ↔ spec) ; **G1**
+  routes testées et **G2** codes et statuts d'erreur (`handler/guards_test.go` ; les serveurs de test de `testutil`
+  enregistrent chaque requête, `TestMain` compare après la suite, sauf quand `-run` la filtre ; s'y ajoutent, sans
+  dépendre des tests, `TestSpecErrorResponsesNameACode` et `TestSpecDeclaresCommonErrors`) ; variables
+  d'environnement (`config/deploy_test.go` : une variable lue par le serveur est posée par les deux fichiers compose
+  ou par l'image et décrite dans le README, `.env.example` et compose nomment les mêmes) ; **G3** « rien en dur »
+  et **G4** conventions des paquets (`domains/guards_test.go`). Écarts connus dans `handler/testdata/*.txt` et
+  `domains/testdata/*.txt` (`écart | constat`, lus par `internal/guard`) : une entrée devenue inutile fait échouer le
+  garde, en ajouter une est une décision du mainteneur.
+
 Trois niveaux :
 
-- **Unitaires** (`go test ./...`) : handlers via `MockStore`, middleware, config, validator, dbmigrate,
-  helpers du store — sans PostgreSQL.
-- **Intégration** (`go test -tags integration ./internal/store/`, fichier `store/integration_test.go`) :
-  crée une base `colec_test` à côté de `DATABASE_URL`, applique migrations + seed, exerce le SQL réel
-  (graphe multi-chemin, filtres, cascades, 409, jonctions, refresh tokens) puis supprime la base.
-  Nécessite PostgreSQL (`pg-start`) ; job dédié en CI.
+- **Unitaires** (`go test -race -shuffle=on ./...` en CI) : handlers via `MockStore`, middleware, config, validator,
+  dbmigrate, helpers du store — sans PostgreSQL. Aucun test ne dépend de l'ordre des autres.
+- **Intégration** (`go test -tags integration -shuffle=on ./internal/store/`, fichier `store/integration_test.go`) :
+  prépare une base modèle `colec_test_seed` (migrations + seed) à côté de `DATABASE_URL`, la copie dans la base
+  partagée `colec_test`, exerce le SQL réel (graphe multi-chemin, filtres, cascades, 409, jonctions, refresh tokens)
+  puis supprime les deux. Les tests qui écrivent dans la base partagée y laissent des types, des items, des prêts :
+  un test qui compte ce que contient le seed (export, statistiques, filtres, prêts en retard) prend sa propre copie,
+  `seededStore(t, "colec_test_…")` ; une base vide migrée, `freshStore`. Nécessite PostgreSQL (`pg-start`) ; job
+  dédié en CI, mélangé, qui lance tous les paquets avec le tag pour le profil de couverture.
 - Les tests de handlers n'ont **pas besoin de PostgreSQL** (tout passe par `MockStore`).
   Un champ `XxxFn` non renseigné fait renvoyer `store.ErrNotFound` par défaut : ne définir
   que les fonctions utiles au cas testé. Fixtures prêtes : `SampleItemType()`, `SampleItem()`,

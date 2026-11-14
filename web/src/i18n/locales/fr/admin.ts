@@ -134,7 +134,7 @@ export default {
     requires: "Requiert : {names} (installé avec)",
     requiredFirst: "Paquet requis, installé d'abord : {name}",
     counts:
-      "{items} types d'item, {relations} types de relation, {collections} types de collection",
+      "{items} types d'item, {relations} types de relation, {collections} types de collection, {reviews} types d'avis",
     simulate: "Simuler",
     install: "Installer",
     update: "Mettre à jour",

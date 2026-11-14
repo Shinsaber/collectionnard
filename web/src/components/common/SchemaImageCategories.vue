@@ -38,6 +38,25 @@
           <i class="pi pi-times" aria-hidden="true"></i>
         </ElButton>
       </div>
+      <!-- Libellé affiché par langue (audit C-021) ; sans libellé, la clé s'affiche. -->
+      <div class="flex flex-wrap gap-2">
+        <ElInput
+          v-for="l in LANGS"
+          :key="l"
+          :model-value="cat.label?.[l] ?? ''"
+          :placeholder="
+            t('schema.constraints.categoryLabel', { lang: l.toUpperCase() })
+          "
+          :aria-label="
+            t('schema.constraints.categoryLabelN', {
+              lang: l.toUpperCase(),
+              n: catIdx + 1,
+            })
+          "
+          class="min-w-0 flex-1 text-sm"
+          @update:model-value="setLabel(catIdx, l, String($event ?? ''))"
+        />
+      </div>
       <fieldset class="flex flex-wrap items-end gap-x-3 gap-y-2">
         <legend class="sr-only">
           {{ t("schema.constraints.categoryChecks", { n: catIdx + 1 }) }}
@@ -83,6 +102,7 @@
 
 <script setup lang="ts">
 import { useI18n } from "vue-i18n";
+import { LANGS } from "@/i18n/langs";
 import type { ImageCategory } from "@/lib/schema";
 
 const props = defineProps<{ modelValue: ImageCategory[] }>();
@@ -98,6 +118,15 @@ const NUMBERS = [
     max: undefined,
   },
 ] as const;
+
+/** Libellé d'une langue : vidé, la langue part ; plus aucune langue, le libellé part. */
+function setLabel(catIdx: number, l: string, text: string) {
+  const label = { ...(props.modelValue[catIdx]?.label ?? {}), [l]: text };
+  if (!text) delete label[l];
+  update(catIdx, {
+    label: Object.keys(label).length > 0 ? label : undefined,
+  });
+}
 
 function update(catIdx: number, patch: Partial<ImageCategory>) {
   const cats = [...props.modelValue];
