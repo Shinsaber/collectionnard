@@ -706,8 +706,13 @@ front. Aucun plancher à relever. Listes d'exceptions : G6 2 → 0.
   - [x] **Majeures de Node ignorées par Dependabot**, comme celles de `postgres` : l'image `node` de `web/Dockerfile`
         est la seule que Dependabot voie (la CI prend le Node du shell Nix, npm est suivi à la main) ; une montée
         majeure se fait à la main aux trois endroits du garde de version.
-  - **En attente d'une réponse** : la valeur hors bornes elle-même, les libellés des catégories, le rang « #2.3 », la
-    galerie `photos` fermée et les jetons dans le journal d'erreurs de nginx (« Hors de cette branche »).
+  - [x] **Gardés tels quels**, sur proposition validée par le mainteneur : les libellés des catégories d'images, avec
+        leurs variantes par type (« Quatrième de couverture », « Pochette », « Jaquette », « Face avant », « Dos ») ; le
+        rang « #2.3 », que son infobulle explique déjà (« Disque · Piste ») ; la galerie `photos` d'`Ownership`
+        fermée (`additionalProperties: false`), comme les 18 autres galeries des paquets, le formulaire n'y écrivant
+        que les catégories et `default_image`.
+  - **En attente d'une réponse** : la valeur hors bornes elle-même et les jetons dans le journal d'erreurs de nginx
+    (« Hors de cette branche »).
 
 ## Constats sans test automatique
 
