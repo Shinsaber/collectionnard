@@ -71,8 +71,8 @@ leur emplacement par Claude Code). Un nouveau document va dans `docs/`, avec une
 ### Extensions JSON Schema maison (pilotent le front)
 
 `x-label` (gabarit du libellé d'une instance : `"{number}. {title}"` — Go `internal/label`, TS
-`web/src/lib/schema.ts`, à garder alignés : cas partagés dans `server/internal/label/testdata/cases.json`, lus par les
-deux, avec l'ordre des clés — `x-order` d'abord, puis les autres par ordre alphabétique), `x-order` (ordre des champs), `x-labels` (`{fr:{…}, en:{…}}`),
+`web/src/lib/schema.ts`, à garder alignés : cas partagés dans `web/tests/fixtures/label-cases.json`, lus par les
+deux (dans `web/`, seul contexte de l'image du front), avec l'ordre des clés — `x-order` d'abord, puis les autres par ordre alphabétique), `x-order` (ordre des champs), `x-labels` (`{fr:{…}, en:{…}}`),
 `x-widget` (`image-gallery`, `i18n-text`, `links` : tableau de `{label?, url}`, liens cliquables sur la fiche), `x-image-categories` (`{poster:{label?:{fr,en}, ratio:"2/3", tolerance?, min_width?, min_height?, strict?}}`, libellé affiché par `categoryLabel`, contrôles à l'envoi dans `ImageGalleryField` via `checkImage`), `x-title` / `x-description`
 (nom et description affichés du méta-type par langue, repli sur `name` / `description`), `x-enum-labels` (propriété :
 `{fr:{tv:"Télévision"}}`), `x-private` (propriété d'un CollectionType : caché aux autres lecteurs, retiré par le serveur — Go `internal/privacy`),

@@ -175,6 +175,7 @@ L'audit relève la taille de chaque liste (`outils.sh`) : elle ne doit que baiss
 | `errors.Is` | Aucune comparaison d'erreur par `==`, aucune assertion de type sur une erreur | `errorlint` dans `.golangci.yml` | en place |
 | Variables d'environnement | Toute variable lue par le serveur (`config.go`, `main.go`) ou par ses sous-commandes (`cmd.go`) est posée par le service `server` ou `migrate` des deux fichiers compose, ou par l'`ENV` de l'image, et nommée dans le README ; toute variable de `.env.example` est lue par un fichier compose, et l'inverse | `config/deploy_test.go` | en place |
 | Version de Node | Même version majeure pour l'image de build (`web/Dockerfile`), `@types/node` et le Node qui lance les tests, celui du shell Nix | `web/src/conventions.test.ts` | en place |
+| Imports hors de `web/` | Aucun import relatif de `web/src` ne sort de `web/`, seul contexte de l'image du front (`npm run build` vérifie aussi les types des tests) | `web/src/conventions.test.ts` | en place (2026-11-14, après la branche) |
 | Budget du bundle | Chargement initial (chunk d'entrée et ses imports statiques, gzip) et précache du service worker sous leurs plafonds ; la police SVG de primeicons hors du précache ; la fiche d'un item n'embarque pas markdown-it | `web/scripts/bundle-budget.mjs`, `npm run budget` après `npm run build` | en place (lot G : 255 KiB pour 280, 3 854 KiB pour 4 100) |
 
 ## 5. Ce qu'un changement apporte
@@ -188,7 +189,7 @@ L'audit relève la taille de chaque liste (`outils.sh`) : elle ne doit que baiss
 | Règle de visibilité ou de confidentialité | Test qui affirme l'absence, pour chaque lecteur non autorisé |
 | Nouvelle vue, nouveau composant | Test de montage : rendu nominal, une interaction, un cas d'erreur (garde G5). Un composant sans fonctionnel (rend ses props, relaie des clics, sans état, sans appel d'API, sans valeur émise qu'il construit) que le test d'un parent rend vraiment peut être admis dans `untested.json`, sur décision du mainteneur (décision 6) |
 | Fonction de `lib/`, règle pure Go | Tests par cas, bornes comprises |
-| Nouvelle extension `x-*` | Lecture testée en Go et en TypeScript sur les mêmes cas (fichier partagé : `server/internal/label/testdata/cases.json`) ; aller-retour sans perte dans `SchemaBuilder` (égalité profonde sur les schémas des paquets) |
+| Nouvelle extension `x-*` | Lecture testée en Go et en TypeScript sur les mêmes cas (fichier partagé : `web/tests/fixtures/label-cases.json`, dans `web/` : seul contexte de l'image du front, garde « Imports — rien hors de web/ ») ; aller-retour sans perte dans `SchemaBuilder` (égalité profonde sur les schémas des paquets) |
 | Type ajouté ou modifié dans un paquet | Garde G4, fixtures régénérées (G8) |
 | Tâche de fond | Test avec une horloge injectée, dont un échec partiel |
 | Bug corrigé | Test de non-régression (§ 3) |

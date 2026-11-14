@@ -20,13 +20,14 @@ type sharedCases struct {
 }
 
 func TestRender_SharedCases(t *testing.T) {
-	raw, err := os.ReadFile("testdata/cases.json")
+	// In web/: the context of the front image is web/ alone, the Go reads the whole repository.
+	raw, err := os.ReadFile("../../../web/tests/fixtures/label-cases.json")
 	if err != nil {
 		t.Fatal(err)
 	}
 	var cases sharedCases
 	if err := json.Unmarshal(raw, &cases); err != nil || len(cases.Render) < 10 {
-		t.Fatalf("testdata/cases.json: %d cases, %v", len(cases.Render), err)
+		t.Fatalf("label-cases.json: %d cases, %v", len(cases.Render), err)
 	}
 	for _, tc := range cases.Render {
 		t.Run(tc.Name, func(t *testing.T) {

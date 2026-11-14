@@ -129,7 +129,7 @@ func TestStripSchema(t *testing.T) {
 // Audit C-022: the Go and the TypeScript (orderedKeys, web/src/lib/schema.ts)
 // order the keys of a schema the same way, on the cases both read.
 func TestProperties_SharedCases(t *testing.T) {
-	raw, err := os.ReadFile("../label/testdata/cases.json")
+	raw, err := os.ReadFile("../../../web/tests/fixtures/label-cases.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -141,7 +141,7 @@ func TestProperties_SharedCases(t *testing.T) {
 		} `json:"order"`
 	}
 	if err := json.Unmarshal(raw, &cases); err != nil || len(cases.Order) < 5 {
-		t.Fatalf("cases.json: %d cases, %v", len(cases.Order), err)
+		t.Fatalf("label-cases.json: %d cases, %v", len(cases.Order), err)
 	}
 	for _, tc := range cases.Order {
 		got := Properties(tc.Schema)

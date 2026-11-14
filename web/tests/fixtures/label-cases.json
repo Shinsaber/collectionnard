@@ -1,0 +1,130 @@
+{
+  "comment": "Cas partagés par le Go et le TypeScript (audit C-022) : label.Render et renderLabel (web/src/lib/schema.ts) rendent le même libellé ; privacy.Properties et orderedKeys rangent les clés dans le même ordre, x-order d'abord puis les autres par ordre alphabétique. Lu par server/internal/label/label_test.go, server/internal/privacy/privacy_test.go et web/src/lib/schema.test.ts ; il vit dans web/, seul contexte de l'image du front (le Go lit tout le dépôt).",
+  "render": [
+    {
+      "name": "gabarit simple",
+      "schema": { "x-label": "{title}" },
+      "attrs": { "title": "Breaking Bad" },
+      "lang": "fr",
+      "want": "Breaking Bad"
+    },
+    {
+      "name": "gabarit composé",
+      "schema": { "x-label": "{last_name} {first_name}" },
+      "attrs": { "first_name": "Akira", "last_name": "Toriyama" },
+      "lang": "fr",
+      "want": "Toriyama Akira"
+    },
+    {
+      "name": "gabarit avec texte et nombre",
+      "schema": { "x-label": "Tome {number} — {title}" },
+      "attrs": { "number": 12, "title": "Freezer" },
+      "lang": "fr",
+      "want": "Tome 12 — Freezer"
+    },
+    {
+      "name": "espace manquant réduit",
+      "schema": { "x-label": "{number}. {title}" },
+      "attrs": { "title": "Pilot" },
+      "lang": "fr",
+      "want": ". Pilot"
+    },
+    {
+      "name": "i18n selon la langue",
+      "schema": { "x-label": "{title}" },
+      "attrs": { "title": { "fr": "Le Pilote", "en": "Pilot" } },
+      "lang": "en",
+      "want": "Pilot"
+    },
+    {
+      "name": "i18n repli sur le français",
+      "schema": { "x-label": "{title}" },
+      "attrs": { "title": { "fr": "Le Pilote" } },
+      "lang": "en",
+      "want": "Le Pilote"
+    },
+    {
+      "name": "i18n repli sur les autres clés triées",
+      "schema": { "x-label": "{title}" },
+      "attrs": { "title": { "ja": "パイロット", "de": "", "es": "Piloto" } },
+      "lang": "fr",
+      "want": "Piloto"
+    },
+    {
+      "name": "i18n sans valeur utilisable",
+      "schema": { "x-label": "{title}" },
+      "attrs": { "title": { "de": "", "n": 1 } },
+      "lang": "fr",
+      "want": ""
+    },
+    {
+      "name": "repli anglais",
+      "schema": { "type": "object" },
+      "attrs": { "name": "AMC" },
+      "lang": "fr",
+      "want": "AMC"
+    },
+    {
+      "name": "repli français historique",
+      "schema": {},
+      "attrs": { "titre": "Breaking Bad" },
+      "lang": "fr",
+      "want": "Breaking Bad"
+    },
+    {
+      "name": "rien d'utilisable",
+      "schema": {},
+      "attrs": { "foo": "bar" },
+      "lang": "fr",
+      "want": ""
+    },
+    {
+      "name": "tableau",
+      "schema": { "x-label": "{roles}" },
+      "attrs": { "roles": ["writer", "artist"] },
+      "lang": "fr",
+      "want": "writer, artist"
+    },
+    {
+      "name": "nombre décimal",
+      "schema": { "x-label": "{price} €" },
+      "attrs": { "price": 12.5 },
+      "lang": "fr",
+      "want": "12.5 €"
+    }
+  ],
+  "order": [
+    {
+      "name": "x-order complet",
+      "schema": { "x-order": ["b", "a"], "properties": { "a": {}, "b": {} } },
+      "want": ["b", "a"]
+    },
+    {
+      "name": "clés hors x-order par ordre alphabétique",
+      "schema": {
+        "x-order": ["title"],
+        "properties": { "year": {}, "title": {}, "author": {} }
+      },
+      "want": ["title", "author", "year"]
+    },
+    {
+      "name": "sans x-order",
+      "schema": { "properties": { "volume": {}, "author": {}, "isbn": {} } },
+      "want": ["author", "isbn", "volume"]
+    },
+    {
+      "name": "x-order cite une clé absente",
+      "schema": { "x-order": ["ghost", "a"], "properties": { "a": {} } },
+      "want": ["a"]
+    },
+    {
+      "name": "x-order répète une clé",
+      "schema": {
+        "x-order": ["a", "a", "b"],
+        "properties": { "a": {}, "b": {} }
+      },
+      "want": ["a", "b"]
+    },
+    { "name": "schéma vide", "schema": {}, "want": [] }
+  ]
+}

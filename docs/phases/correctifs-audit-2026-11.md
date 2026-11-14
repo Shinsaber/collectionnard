@@ -582,7 +582,7 @@ Dépendance : `golang.org/x/crypto` 0.58.0 → 0.59.0 (GO-2026-5932, paru depuis
       `ImageGalleryField` reste à 400 lignes (G6).
 - [x] **C-022 — une seule lecture des extensions.** `itemSearch.ts` passe par `orderedKeys` et `widgetOf` (G7 vide) ;
       `defaultImage` suit `x-order` (test : deux galeries). Le fichier de cas partagé
-      `server/internal/label/testdata/cases.json` est lu par `label_test.go` (rendu de `x-label`), `privacy_test.go` et
+      `web/tests/fixtures/label-cases.json` (placé d'abord sous `server/`, déplacé le 2026-11-14 : voir « Après la branche ») est lu par `label_test.go` (rendu de `x-label`), `privacy_test.go` et
       `schema.test.ts` (ordre des clés). Il a montré l'écart attendu : hors `x-order`, le TypeScript gardait l'ordre de
       l'objet, qui pour un JSONB est celui de PostgreSQL ; il trie maintenant par clé, comme le Go. Deux tests figeaient
       l'ancien ordre (`attributeView`, `itemSearch`) et sont ajustés.
@@ -658,6 +658,17 @@ front. Aucun plancher à relever. Listes d'exceptions : G6 2 → 0.
 - textes de la modération : un article ou un commentaire supprimé depuis son signalement affiche « Avis supprimé par son
   auteur » ; un commentaire supprimé dont le fil existe encore montre le fil, sans bouton ni explication ;
 - `NewPgStore` ne ferme pas le pool quand le premier ping échoue (antérieur au lot, laissé tel quel).
+
+## Après la branche
+
+- **2026-11-14 — l'image du front ne se construisait plus.** `docker compose up --build` échouait au
+  `npm run build` (`vue-tsc -b` vérifie aussi les types des tests) : `schema.test.ts` importait le fichier de cas
+  partagé du lot F depuis `server/internal/label/testdata/`, hors du contexte de l'image, qui est `web/` seul. Le
+  fichier passe dans `web/tests/fixtures/label-cases.json` (les tests Go le lisent depuis là). Garde d'abord, vu en
+  échec sur ce seul import : « Imports — rien hors de web/ » (`web/src/conventions.test.ts`), aucun import relatif de
+  `src/` ne sort de `web/` (`import.meta.glob`, lu à l'exécution des tests seulement, n'est pas visé). Les deux
+  images reconstruites. Leçon : reconstruire les images avant de clore un lot qui déplace des fixtures ou des imports
+  (le job `images-build` ne tourne que sur une pull request).
 
 ## Constats sans test automatique
 

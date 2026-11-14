@@ -314,6 +314,42 @@ describe("G8 — fixtures des schémas", () => {
 // Audit C-011 : Dependabot avait monté l'image de build d'une version majeure de Node sans le
 // flake ; le bundle publié sortait d'un Node que ni le développement ni la CI ne lançaient. Le Node
 // qui lance ces tests est celui du flake (`nix develop`, en local comme en CI).
+// L'image du front se construit avec `web/` pour seul contexte (docker-compose.yml, web/Dockerfile) et
+// `npm run build` vérifie aussi les types des tests : un import qui sort de `web/` y est introuvable. Un fichier
+// partagé avec le Go vit donc dans `web/` (le Go lit tout le dépôt) ; `import.meta.glob` n'est pas visé, il n'est
+// lu qu'à l'exécution des tests (retour du 2026-11-14 : `docker compose up --build` en échec).
+describe("Imports — rien hors de web/", () => {
+  /** Chemin d'un import relatif vu depuis `web/`, ou null s'il sort de `web/`. */
+  function resolve(from: string, spec: string): string | null {
+    const parts = from.split("/").slice(0, -1);
+    for (const seg of spec.split("/")) {
+      if (seg === "..") {
+        if (parts.length === 0) return null;
+        parts.pop();
+      } else if (seg !== ".") parts.push(seg);
+    }
+    return parts.join("/");
+  }
+
+  it("aucun import relatif de src/ ne sort de web/", () => {
+    const all = Object.entries({ ...vueSources, ...tsSources });
+    expect(all.length).toBeGreaterThan(200);
+    const outside: string[] = [];
+    for (const [path, src] of all) {
+      for (const m of src.matchAll(
+        /(?:\bfrom\s*|\bimport\s*\(?\s*)["'](\.{1,2}\/[^"']+)["']/g,
+      )) {
+        if (resolve(path, m[1]!) === null)
+          outside.push(`${path}:${lineAt(src, m.index)} → ${m[1]}`);
+      }
+    }
+    expect(
+      outside,
+      "import hors de web/ : introuvable dans l'image du front, déplacer le fichier dans web/",
+    ).toEqual([]);
+  });
+});
+
 describe("Node — une seule version majeure", () => {
   const image = dockerfile.match(/^FROM .*\bnode:(\d+)/m)?.[1];
   // Sans les types de Node : ce fichier se compile avec ceux de l'application.

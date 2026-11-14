@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import fixtures from "../../tests/fixtures/seed-schemas.json";
-import shared from "../../../server/internal/label/testdata/cases.json";
+import shared from "../../tests/fixtures/label-cases.json";
 import {
   categoryLabel,
   checkImage,
@@ -411,7 +411,7 @@ describe("rang des relations (x-sort)", () => {
 });
 
 // Audit C-022 : mêmes cas que le Go (label.Render, privacy.Properties), dans un seul fichier.
-describe("cas partagés avec le Go (server/internal/label/testdata/cases.json)", () => {
+describe("cas partagés avec le Go (tests/fixtures/label-cases.json)", () => {
   for (const c of shared.render) {
     it(`x-label : ${c.name}`, () => {
       expect(
