@@ -23,7 +23,9 @@ const (
 	maxArticleTitle   = 200
 	maxArticleURL     = 2000
 	maxArticleMessage = 1000
-	rateArticles      = 10
+	// maxArticleRejectReason bounds the reason of a refusal, shown to the author (audit S-013).
+	maxArticleRejectReason = 500
+	rateArticles           = 10
 )
 
 // checkArticle trims and checks an article; on error, field names the culprit.
@@ -192,6 +194,10 @@ func (h *Handler) reviewArticle(w http.ResponseWriter, r *http.Request, publish 
 	in.Reason = strings.TrimSpace(in.Reason)
 	if !publish && in.Reason == "" {
 		respondValidationError(w, "reason is required", map[string]any{"fields": map[string]string{"reason": "required"}})
+		return
+	}
+	if utf8.RuneCountInString(in.Reason) > maxArticleRejectReason {
+		respondValidationError(w, "reason: at most 500 characters", map[string]any{"fields": map[string]string{"reason": "too long"}})
 		return
 	}
 	me := middleware.GetUserID(r.Context())

@@ -19,6 +19,7 @@ if { ! command -v go >/dev/null || ! command -v npm >/dev/null; } && [ -z "${COL
   exec nix develop "$ROOT" -c "$0" "$OUT" ${DEPUIS:+--depuis "$DEPUIS"} $([ $RAPIDE = 1 ] && echo --rapide)
 fi
 mkdir -p "$OUT"
+OUT=$(cd "$OUT" && pwd)   # absolu : des commandes s'exécutent depuis server/ ou web/
 RESUME="$OUT/RESUME.md"
 : > "$RESUME"
 cd "$ROOT"
@@ -42,7 +43,7 @@ run() {
   if [ -n "$DEPUIS" ]; then
     echo; echo "## Depuis $DEPUIS"
     git log --oneline "$DEPUIS..HEAD" | head -50
-    echo; echo "### Fichiers modifiés"; git diff --stat "$DEPUIS..HEAD" | tail -40
+    echo; echo "### Fichiers modifiés"; git diff --no-ext-diff --shortstat "$DEPUIS..HEAD"; git diff --no-ext-diff --name-status "$DEPUIS..HEAD"
     echo; echo "### Migrations touchées (autre chose que A = ajout → à signaler)"
     git diff --name-status "$DEPUIS..HEAD" -- db/migrations | grep -v '^A' || echo "aucune modification d'une migration existante"
   fi
@@ -54,6 +55,9 @@ run go-vet server go vet ./...
 run golangci-lint server golangci-lint run ./...
 if [ $RAPIDE = 0 ]; then
   run go-test server go test -cover ./...
+  # Profil fusionné (unitaires + intégration) face aux planchers de coverage-floors.txt : demande PostgreSQL
+  # (DATABASE_URL ; « code 1 » sans base : couverture non mesurée, à dire dans le rapport).
+  run go-couverture server sh -c 'go test -tags integration -coverpkg=./... -coverprofile="$0/cover.out" ./... >"$0/go-integration.txt" 2>&1; rc=$?; grep -E "^(FAIL|---)" "$0/go-integration.txt"; go run ./internal/tools/covercheck "$0/cover.out"; exit $(( rc | $? ))' "$OUT"
   run govulncheck server govulncheck ./...
 fi
 run go-outdated server go list -m -u -f '{{if .Update}}{{.Path}} {{.Version}} -> {{.Update.Version}}{{end}}' all
@@ -65,7 +69,8 @@ run npm-lint-openapi web npm run lint:openapi
 run npm-format web npm run format:check
 run npm-type-check web npm run type-check
 if [ $RAPIDE = 0 ]; then
-  run npm-test web npm test
+  # Tests, gardes G5 à G8 et couverture face aux planchers de vite.config.ts (rapport dans la sortie, pas sur disque).
+  run npm-test web npm run test:coverage -- --coverage.reporter=text-summary --coverage.reportsDirectory="$OUT/web-coverage"
   run npm-build web npm run build
 fi
 run npm-audit web npm audit --audit-level=high
@@ -79,6 +84,19 @@ for (const [k,v] of Object.entries({...p.dependencies})) {
 
 # ---- Métriques de code ------------------------------------------------------
 {
+  echo "## Listes d'exceptions des tests de garde (docs/tests.md § 4) : nombre d'entrées, à comparer au rapport précédent"
+  for f in server/internal/*/testdata/*.txt; do
+    [ -f "$f" ] && printf '%5d  %s\n' "$(sed 's/#.*//' "$f" | grep -c '|')" "$f"
+  done
+  for f in web/tests/untested.json web/tests/oversized.json web/tests/fixtures-missing.json; do
+    [ -f "$f" ] && printf '%5d  %s\n' "$(node -e 'console.log(Object.keys(require(process.argv[1])).length)' "$ROOT/$f")" "$f"
+  done
+  [ -f web/tests/single-points.json ] && node -e '
+    for (const [k, v] of Object.entries(require(process.argv[1]))) console.log(String(Object.keys(v).length).padStart(5) + "  web/tests/single-points.json (" + k + ")")' "$ROOT/web/tests/single-points.json"
+  echo; echo "## Planchers de couverture déclarés"
+  sed 's/#.*//' server/coverage-floors.txt 2>/dev/null | awk 'NF {print "  go    " $0}'
+  awk '/thresholds: \{/,/^    \},$/' web/vite.config.ts 2>/dev/null | sed 's/^/  front /'
+  echo
   echo "## Fichiers de plus de 400 lignes (hors tests, hors locales i18n)"
   find server web/src -type f \( -name '*.go' -o -name '*.ts' -o -name '*.vue' \) ! -name '*_test.go' ! -name '*.test.ts' ! -path '*/i18n/locales/*' ! -path '*/node_modules/*' \
     -exec wc -l {} + | awk '$1 > 400 && $2 != "total" {print}' | sort -rn
@@ -91,15 +109,15 @@ for (const [k,v] of Object.entries({...p.dependencies})) {
   echo; echo "## catch silencieux côté front"
   grep -rnE 'catch\s*(\([^)]*\))?\s*\{\s*\}' web/src --include='*.ts' --include='*.vue' || echo aucun
   echo; echo "## axios importé hors api/client.ts (règle : un seul point d'appel HTTP)"
-  grep -rln "from 'axios'" web/src | grep -v 'api/client.ts' || echo aucun
+  grep -rlnE "from ['\"]axios['\"]" web/src --include='*.ts' --include='*.vue' --exclude='*.test.ts' | grep -v 'api/client.ts' || echo aucun
   echo; echo "## Couleurs Tailwind brutes ou variante dark: dans les vues et composants (règle : utilitaires sémantiques)"
-  grep -rnoE '\b(bg|text|border|ring|from|to)-(gray|slate|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-[0-9]{2,3}\b|\bdark:[a-z-]+' web/src/views web/src/components --include='*.vue' | sort | uniq -c | sort -rn | head -40 || true
+  grep -rnoE '\b(bg|text|border|ring|from|to)-(gray|slate|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-[0-9]{2,3}\b|\bdark:[a-z-]+' web/src/views web/src/components --include='*.vue' | sort | uniq -c | sort -rn | head -40 | grep . || echo aucun
   echo; echo "## any explicites en TypeScript"
   grep -rnE ':\s*any\b|as any\b' web/src --include='*.ts' --include='*.vue' | grep -v '.test.ts' | wc -l
   echo; echo "## TODO / FIXME / XXX"
   grep -rnE 'TODO|FIXME|XXX' server web/src --include='*.go' --include='*.ts' --include='*.vue' | grep -v node_modules || echo aucun
   echo; echo "## Boutons icône sans aria-label (heuristique : ElButton avec <i et sans aria-label sur la même ligne)"
-  grep -rnE '<(el-button|ElButton)[^>]*>\s*<i ' web/src --include='*.vue' | grep -v 'aria-label' | head -20 || echo aucun
+  grep -rnE '<(el-button|ElButton)[^>]*>\s*<i ' web/src --include='*.vue' | grep -v 'aria-label' | head -20 | grep . || echo aucun
 } > "$OUT/metriques.txt"
 
 # ---- Routes Go ↔ chemins OpenAPI ------------------------------------------------
@@ -120,10 +138,32 @@ for (const [k,v] of Object.entries({...p.dependencies})) {
   for x in $(grep -ohE '"x-[a-z-]+"' server/internal/domains/packages/*.json | tr -d '"' | sort -u); do
     c() { grep -rc -- "$x" "$@" 2>/dev/null | awk -F: '{s+=$NF} END {print s+0}'; }
     printf '%-22s %-14s %-16s %-14s %-8s %-14s\n' "$x" "$(c web/src/components/common/DynamicForm.vue web/src/components/common/ImageGalleryField.vue)" \
-      "$(c web/src/components/common/SchemaBuilder.vue web/src/components/common/SchemaRootCard.vue web/src/components/common/SchemaFieldCard.vue web/src/components/common/SchemaFieldConstraints.vue web/src/components/common/SchemaImageCategories.vue)" \
+      "$(c web/src/components/common/SchemaBuilder.vue web/src/components/common/SchemaRootCard.vue web/src/components/common/SchemaFieldCard.vue web/src/components/common/SchemaFieldConstraints.vue web/src/components/common/SchemaImageCategories.vue web/src/components/common/SchemaEnumLabels.vue web/src/components/common/schemaBuilderConvert.ts web/src/components/common/schemaBuilderTypes.ts)" \
       "$(c web/src/lib/schema.ts)" "$(c README.md)" "$(c docs/conception.md)"
   done
 } > "$OUT/extensions.txt"
+
+# ---- Documentation : tableaux, liens, motifs périmés (audit C-013) -------------
+{
+  echo "## Fichiers de docs/ absents du tableau du README ou de CLAUDE.md (rapports datés d'audit exceptés)"
+  manque=0
+  for f in $(find docs -name '*.md' | grep -vE '^docs/audits/[0-9]{4}-[0-9]{2}-[0-9]{2}\.md$' | sort); do
+    for idx in README.md CLAUDE.md; do
+      grep -qF "($f)" "$idx" || { echo "$f absent de $idx"; manque=1; }
+    done
+  done
+  [ "$manque" = 0 ] && echo aucun
+  echo; echo "## Liens relatifs cassés (README, CLAUDE.md, docs/)"
+  casse=0
+  for md in README.md CLAUDE.md server/CLAUDE.md web/CLAUDE.md $(find docs -name '*.md'); do
+    for lien in $(grep -oE '\]\([^)#[:space:]]+' "$md" | sed 's/^](//' | grep -vE '^(https?|mailto):'); do
+      [ -e "$(dirname "$md")/$lien" ] || { echo "$md -> $lien"; casse=1; }
+    done
+  done
+  [ "$casse" = 0 ] && echo aucun
+  echo; echo "## Motifs périmés relevés par les audits (C-013, C-014)"
+  grep -nE 'en cours, P7-1|à 012|Trois rôles|alpine:3\.22|Phases 1 à 5|Cinq niveaux' README.md CLAUDE.md docs/conception.md server/CLAUDE.md || echo aucun
+} > "$OUT/docs.txt"
 
 # ---- Résumé --------------------------------------------------------------------
 {

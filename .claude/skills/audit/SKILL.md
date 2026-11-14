@@ -22,7 +22,7 @@ pauvre : le dire dans le rapport).
    `web/CLAUDE.md` : ce sont les conventions dont on vérifie la conformité.
 2. **Mesures.** Lance `${CLAUDE_SKILL_DIR}/scripts/outils.sh <scratchpad>/audit [--depuis <ref>] [--rapide]` (il se
    place lui-même dans `nix develop` si `go` ou `npm` manquent ; compte plusieurs minutes sans `--rapide`). Lis
-   `RESUME.md`, puis les fichiers détaillés utiles (`metriques.txt`, `routes-openapi.txt`, `extensions.txt`,
+   `RESUME.md`, puis les fichiers détaillés utiles (`metriques.txt`, `routes-openapi.txt`, `extensions.txt`, `docs.txt`,
    `govulncheck.txt`, `npm-audit.txt`, `go-test.txt`…). Ne relance pas ces outils toi-même.
 3. **Agents.** Lance **en parallèle** (un seul message, plusieurs appels `Agent`, `subagent_type: auditeur`) un agent
    par dimension du périmètre. Brief de chaque agent, complet car il ne voit pas cette conversation :

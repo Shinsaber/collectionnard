@@ -58,7 +58,7 @@ func (h *Handler) UploadFile(w http.ResponseWriter, r *http.Request) {
 	// Detect content type from file header (first 512 bytes)
 	buf := make([]byte, 512)
 	n, err := file.Read(buf)
-	if err != nil && err != io.EOF {
+	if err != nil && !errors.Is(err, io.EOF) {
 		respondInternal(w, r, err, "cannot read file")
 		return
 	}

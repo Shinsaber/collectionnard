@@ -28,8 +28,22 @@ Remplacer les `<…>`. Garder les titres et l'ordre : le suivi et les audits sui
 | <`go vet ./...`> | <OK> | <> |
 | <`govulncheck ./...`> | <2 vulnérabilités atteintes> | <détail en S-00x> |
 
-<Reprendre `RESUME.md` ; ajouter couverture par paquet (`go test -cover`), nombre de tests Vitest, taille du build,
-fichiers > 400 lignes, écarts routes ↔ OpenAPI, extensions `x-*` non gérées quelque part. « non mesuré » si un outil n'a pas tourné.>
+<Reprendre `RESUME.md` ; ajouter nombre de tests Vitest, taille du build, fichiers > 400 lignes, écarts routes ↔ OpenAPI,
+extensions `x-*` non gérées quelque part. « non mesuré » si un outil n'a pas tourné.>
+
+### Couverture et tests de garde
+
+| Périmètre | Plancher | Mesure | Audit précédent |
+| --- | --- | --- | --- |
+| <Go, ensemble (profil fusionné)> | <78 %> | <79,0 %> | <78,7 %> |
+| <Front, lignes (istanbul)> | <54 %> | <…> | <…> |
+
+| Liste d'exceptions | Entrées | Audit précédent |
+| --- | --- | --- |
+| <`handler/testdata/untested_routes.txt` (G1)> | <72> | <—> |
+
+<Une ligne par périmètre de `server/coverage-floors.txt` et de `web/vite.config.ts`, une par liste de `metriques.txt`.
+La tendance compte plus que la valeur : une couverture qui baisse ou une liste qui grandit est un constat de qualité.>
 
 ## 3. Évolution depuis le dernier audit
 

@@ -12,6 +12,8 @@ export const RELATIONS_PER_PAGE = 100;
 export function useItemRelations() {
   const metaTypes = useMetaTypes();
   const relations = ref<ItemRelation[]>([]);
+  /** Appartenance (relations entrantes de composition), lue à part : elle ne dépend pas de la page (audit Q-022). */
+  const membership = ref<ItemRelation[]>([]);
   const total = ref(0);
   const page = ref(1);
 
@@ -21,15 +23,19 @@ export function useItemRelations() {
       metaTypes.loadItemTypes(),
       metaTypes.loadRelationTypes(),
     ]);
-    const res = await itemApi.relations(itemId, {
-      page: p,
-      per_page: RELATIONS_PER_PAGE,
-    });
+    const [res, own] = await Promise.all([
+      itemApi.relations(itemId, { page: p, per_page: RELATIONS_PER_PAGE }),
+      itemApi.relations(itemId, {
+        part_of: true,
+        per_page: RELATIONS_PER_PAGE,
+      }),
+    ]);
     const itemTypes = byId(metaTypes.itemTypes);
     const relationTypes = byId(metaTypes.relationTypes);
-    relations.value = (res.data ?? []).map((r) =>
-      withTypes(r, itemTypes, relationTypes),
-    );
+    const typed = (list: ItemRelation[] | undefined) =>
+      (list ?? []).map((r) => withTypes(r, itemTypes, relationTypes));
+    relations.value = typed(res.data);
+    membership.value = typed(own.data);
     total.value = res.total ?? relations.value.length;
     page.value = res.page ?? p;
   }
@@ -40,5 +46,5 @@ export function useItemRelations() {
     total.value = Math.max(0, total.value - 1);
   }
 
-  return { relations, total, page, load, remove };
+  return { relations, membership, total, page, load, remove };
 }

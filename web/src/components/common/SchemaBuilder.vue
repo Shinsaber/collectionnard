@@ -61,7 +61,11 @@
         v-model:reservable="xReservable"
         :labels="ft.labels"
         :show-completeness="ft.completeness"
+        :sort="keptSort"
+        :sort-options="sortOptions"
+        :show-sort="ft.completeness"
         :show-lendable="ft.lendable"
+        @update:sort="xSort = $event"
       />
 
       <!-- JSON Schema généré (lecture seule) -->
@@ -100,7 +104,13 @@
 <script setup lang="ts">
 import { computed, ref, watch, type PropType } from "vue";
 import { useI18n } from "vue-i18n";
-import { isCompleteness, isLendable, isReservable } from "@/lib/schema";
+import { useLang } from "@/composables/useLang";
+import {
+  isCompleteness,
+  isLendable,
+  isReservable,
+  sortKeys,
+} from "@/lib/schema";
 import SchemaFieldCard from "./SchemaFieldCard.vue";
 import SchemaRootCard from "./SchemaRootCard.vue";
 import { buildProperty, parseSchema } from "./schemaBuilderConvert";
@@ -137,6 +147,7 @@ const emit = defineEmits<{
 }>();
 
 const { t } = useI18n();
+const { lang } = useLang();
 
 const ft = computed<SchemaBuilderFeatures>(() => ({
   ...defaultFeatures,
@@ -169,6 +180,24 @@ const xCompleteness = ref(false);
 const xLendable = ref(false);
 // Cadeaux réservables (x-reservable, listes de souhaits, P7-4).
 const xReservable = ref(false);
+// Rang des relations (x-sort, types de relation, audit C-008) : clés choisies, dans l'ordre.
+const xSort = ref<string[]>([]);
+// Champs numériques nommés : seules clés que x-sort peut citer (le serveur refuse les autres).
+const numericFields = computed(() =>
+  fields.value.filter(
+    (f) => f.key.trim() && (f.type === "integer" || f.type === "number"),
+  ),
+);
+const sortOptions = computed(() =>
+  numericFields.value.map((f) => ({
+    value: f.key,
+    label: f.labels?.[lang.value] || f.key,
+  })),
+);
+/** x-sort sans les clés dont le champ a disparu ou n'est plus numérique. */
+const keptSort = computed(() =>
+  xSort.value.filter((k) => numericFields.value.some((f) => f.key === k)),
+);
 // Mots-clés racine inconnus, restitués à l'identique.
 const rootExtra = ref<Record<string, unknown>>({});
 
@@ -191,8 +220,9 @@ const schema = computed<Record<string, unknown>>(() => {
     type: "object",
     properties,
     additionalProperties: false,
-    "x-order": named.map((f) => f.key),
   };
+  // Sans champ, pas d'ordre : un type de relation vide ressort tel qu'il est (audit C-019).
+  if (named.length > 0) result["x-order"] = named.map((f) => f.key);
   if (xLabel.value.trim()) result["x-label"] = xLabel.value.trim();
   if (requiredKeys.length > 0) result.required = requiredKeys;
   if (Object.keys(xLabels).length > 0) result["x-labels"] = xLabels;
@@ -200,6 +230,7 @@ const schema = computed<Record<string, unknown>>(() => {
   if (Object.keys(xDescription.value).length > 0)
     result["x-description"] = xDescription.value;
   if (xCompleteness.value) result["x-completeness"] = true;
+  if (keptSort.value.length > 0) result["x-sort"] = keptSort.value;
   if (xLendable.value) result["x-lendable"] = true;
   if (xReservable.value) result["x-reservable"] = true;
   return result;
@@ -225,6 +256,7 @@ function loadFrom(value: Record<string, unknown>) {
   xTitle.value = stringMap(value["x-title"]);
   xDescription.value = stringMap(value["x-description"]);
   xCompleteness.value = isCompleteness(value);
+  xSort.value = sortKeys(value);
   xLendable.value = isLendable(value);
   xReservable.value = isReservable(value);
   rootExtra.value = Object.fromEntries(

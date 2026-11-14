@@ -65,10 +65,11 @@ describe("champs filtrables et triables", () => {
         free: { type: "array", items: { type: "string" } },
       },
     });
+    // Sans x-order : ordre alphabétique, comme le Go (audit C-022).
     expect(fields.map((f) => [f.key, f.control])).toEqual([
       ["aired", "dateRange"],
-      ["owned", "boolean"],
       ["genres", "enum"],
+      ["owned", "boolean"],
     ]);
   });
 

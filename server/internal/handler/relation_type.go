@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"encoding/json"
 	"net/http"
 
 	"github.com/shinsaber/colec/internal/model"
@@ -48,7 +49,7 @@ func (h *Handler) CreateRelationType(w http.ResponseWriter, r *http.Request) {
 		respondValidationError(w, "name is required", nil)
 		return
 	}
-	if !checkAttributesSchema(w, in.AttributesSchema) {
+	if !checkRelationSchema(w, in.AttributesSchema) {
 		return
 	}
 
@@ -70,7 +71,7 @@ func (h *Handler) UpdateRelationType(w http.ResponseWriter, r *http.Request) {
 		respondDecodeError(w, err)
 		return
 	}
-	if len(in.AttributesSchema) > 0 && !checkAttributesSchema(w, in.AttributesSchema) {
+	if len(in.AttributesSchema) > 0 && !checkRelationSchema(w, in.AttributesSchema) {
 		return
 	}
 	rt, err := h.Store.UpdateRelationType(r.Context(), id, in)
@@ -79,6 +80,21 @@ func (h *Handler) UpdateRelationType(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	respondJSON(w, http.StatusOK, rt)
+}
+
+// checkRelationSchema is checkAttributesSchema plus the rank of the relations:
+// `x-sort` names numeric properties of the schema (audit C-008).
+func checkRelationSchema(w http.ResponseWriter, schema json.RawMessage) bool {
+	if !checkAttributesSchema(w, schema) {
+		return false
+	}
+	if err := model.CheckSortKeys(schema); err != nil {
+		respondValidationError(w, "invalid attributes JSON Schema", map[string]any{
+			"fields": map[string]string{"attributes_schema": err.Error()},
+		})
+		return false
+	}
+	return true
 }
 
 func (h *Handler) DeleteRelationType(w http.ResponseWriter, r *http.Request) {

@@ -25,6 +25,7 @@ const info = (id: string, title: string, requires: string[] = []) =>
     item_types: 2,
     relation_types: 0,
     collection_types: 0,
+    review_types: 0,
   }) satisfies DomainInfo;
 
 const report = (
@@ -80,5 +81,17 @@ describe("DomainsView", () => {
     );
     expect(req.text()).toContain("Publisher");
     expect(w.text()).toContain("Manga");
+  });
+
+  // Audit C-015 : le champ était dans le modèle Go et la spec, pas dans types.ts ni sur la page.
+  it("affiche le nombre de types d'avis d'un paquet", async () => {
+    api.list.mockResolvedValue([
+      { ...info("books", "Livres"), review_types: 3 },
+    ]);
+    const w = mount(DomainsView, { global: { plugins: [ElementPlus] } });
+    await flushPromises();
+    expect(w.text()).toContain(
+      "2 types d'item, 0 types de relation, 0 types de collection, 3 types d'avis",
+    );
   });
 });

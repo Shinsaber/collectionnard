@@ -52,35 +52,17 @@ type property struct {
 	Properties map[string]json.RawMessage `json:"properties"`
 }
 
-// Columns derives the attribute columns of a schema (x-order first, then the
-// remaining properties sorted by key).
+// Columns derives the attribute columns of a schema, in the order of
+// label.PropertyKeys.
 func Columns(schema json.RawMessage) []Column {
 	var root struct {
-		Order      []string            `json:"x-order"`
 		Properties map[string]property `json:"properties"`
 	}
 	if len(schema) == 0 || json.Unmarshal(schema, &root) != nil {
 		return nil
 	}
-	keys := make([]string, 0, len(root.Properties))
-	seen := map[string]bool{}
-	for _, k := range root.Order {
-		if _, ok := root.Properties[k]; ok && !seen[k] {
-			keys = append(keys, k)
-			seen[k] = true
-		}
-	}
-	rest := make([]string, 0, len(root.Properties))
-	for k := range root.Properties {
-		if !seen[k] {
-			rest = append(rest, k)
-		}
-	}
-	sort.Strings(rest)
-	keys = append(keys, rest...)
-
 	var cols []Column
-	for _, k := range keys {
+	for _, k := range label.PropertyKeys(schema) {
 		p := root.Properties[k]
 		if p.Widget != "i18n-text" {
 			cols = append(cols, Column{Key: k})

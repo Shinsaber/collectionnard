@@ -1,6 +1,7 @@
 // Package handler holds the HTTP handlers of the API (one file per domain) and the
 // router that mounts every route with its middleware group (Router, handler.go):
-// public, optional authentication, authenticated, admin or contributor, admin.
+// public, optional authentication, authenticated, admin or moderator, admin or
+// contributor, admin.
 // Handlers talk to the database only through store.Store and answer with
 // respondJSON / respondError (stable error codes, api/openapi.yaml).
 package handler
@@ -167,8 +168,9 @@ func (h *Handler) Router() chi.Router {
 		r.Get("/api/v1/me/friend-links", h.ListFriendLinks)
 		r.Post("/api/v1/me/friend-links", h.CreateFriendLink)
 		r.Delete("/api/v1/me/friend-links/{id}", h.DeleteFriendLink)
-		r.Get("/api/v1/friend-links/{token}", h.GetFriendLink)
-		r.Post("/api/v1/friend-links/{token}/accept", h.AcceptFriendLink)
+		// Jeton en paramètre ou dans le corps, jamais dans le chemin : les journaux gardent le chemin (audit S-010).
+		r.Get("/api/v1/friend-links", h.GetFriendLink)
+		r.Post("/api/v1/friend-links/accept", h.AcceptFriendLink)
 
 		// Read endpoints (all authenticated users)
 		r.Get("/api/v1/item-types", h.ListItemTypes)

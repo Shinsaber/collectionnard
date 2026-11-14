@@ -79,9 +79,9 @@
           {{ title }}
         </h1>
         <ReviewHeaderSummary
-          v-if="reviewSummary?.enabled"
-          :summary="reviewSummary"
-          :mine="myReview"
+          v-if="reviews.summary?.enabled"
+          :summary="reviews.summary"
+          :mine="reviews.mine"
           @open="openTab('reviews')"
         />
         <!-- Appartenance : relations de composition entrantes (x-completeness) -->
@@ -98,8 +98,8 @@
               class="font-semibold text-link"
               >{{ p.label }}</RouterLink
             >
-            <span v-if="p.order != null" class="font-mono text-xs">
-              (n° {{ p.order }})</span
+            <span v-if="p.rank" class="font-mono text-xs">
+              {{ t("items.detail.partOfRank", { rank: p.rank }) }}</span
             >
           </template>
         </p>
@@ -143,7 +143,7 @@
             <ElButton
               v-if="auth.canEditCatalog"
               class="self-end"
-              @click="createRelationVisible = true"
+              @click="relationActions.createVisible = true"
             >
               <i class="pi pi-plus mr-2" aria-hidden="true"></i>
               {{ t("items.detail.createRelation") }}
@@ -159,8 +159,8 @@
               :relations="relations"
               :context-item-id="item.id"
               :show-delete="auth.canEditCatalog"
-              @delete="confirmDeleteRelation"
-              @edit="openEditRelation"
+              @delete="relationActions.confirmDelete"
+              @edit="relationActions.openEdit"
             />
             <!-- Au-delà d'une page (nœud très lié : personne, éditeur), pagination serveur. -->
             <ElPagination
@@ -170,7 +170,7 @@
               :total="relationsTotal"
               :page-size="RELATIONS_PER_PAGE"
               :current-page="relationsPage"
-              @current-change="onRelationsPage"
+              @current-change="relationActions.onPage"
             />
           </div>
         </ElTabPane>
@@ -192,25 +192,25 @@
           <ItemGallery :attributes="item.attributes" :schema="schema" bare />
         </ElTabPane>
         <ElTabPane
-          v-if="reviewSummary?.enabled"
+          v-if="reviews.summary?.enabled"
           name="reviews"
-          :label="`${t('reviews.tab')} · ${reviewSummary.count}`"
+          :label="`${t('reviews.tab')} · ${reviews.summary.count}`"
           lazy
         >
           <ReviewSection
             :item-id="item.id"
-            :summary="reviewSummary"
-            @changed="loadReviewSummary(item!.id)"
+            :summary="reviews.summary"
+            @changed="reviews.loadSummary(item!.id)"
           />
         </ElTabPane>
         <ElTabPane
           name="articles"
-          :label="`${t('articles.tab')} · ${articleCount}`"
+          :label="`${t('articles.tab')} · ${reviews.articleCount}`"
           lazy
         >
           <ArticleSection
             :item-id="item.id"
-            @count="(n) => (articleCount = n)"
+            @count="(n) => (reviews.articleCount = n)"
           />
         </ElTabPane>
         <ElTabPane name="history" :label="t('history.title')" lazy>
@@ -231,16 +231,16 @@
       @added="loadCollections(item.id)"
     />
     <RelationCreateDialog
-      v-model:visible="createRelationVisible"
+      v-model:visible="relationActions.createVisible"
       :item="item"
       :relations="relations"
-      @created="reloadRelations"
+      @created="relationActions.reload"
     />
     <RelationEditDialog
-      v-model:visible="editRelationVisible"
-      :relation="editingRelation"
+      v-model:visible="relationActions.editVisible"
+      :relation="relationActions.editing"
       :item="item"
-      @updated="reloadRelations"
+      @updated="relationActions.reload"
     />
     <ItemEditDialog
       v-model:visible="editDialogVisible"
@@ -253,11 +253,10 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, watch } from "vue";
+import { computed, nextTick, onMounted, reactive, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import { useConfirmDialog } from "@/composables/useConfirmDialog";
 import AppSpinner from "@/components/common/AppSpinner.vue";
-import { articleApi, itemApi, relationApi, reviewApi } from "@/api/client";
+import { itemApi } from "@/api/client";
 import { useAuthStore } from "@/stores/auth";
 import { useLang } from "@/composables/useLang";
 import { useNotify } from "@/composables/useNotify";
@@ -267,6 +266,8 @@ import {
   useItemRelations,
 } from "@/composables/useItemRelations";
 import { useItemImages } from "@/composables/useItemImages";
+import { useItemReviews } from "@/composables/useItemReviews";
+import { useRelationActions } from "@/composables/useRelationActions";
 import { partOf as partOfRelations } from "@/lib/relations";
 import { itemLabel, typeTitle, type Schema } from "@/lib/schema";
 import ImageLightbox from "@/components/common/ImageLightbox.vue";
@@ -282,23 +283,16 @@ import { collectionCount } from "@/lib/lots";
 import RelationCreateDialog from "@/components/item/RelationCreateDialog.vue";
 import RelationEditDialog from "@/components/item/RelationEditDialog.vue";
 import RelationTree from "@/components/item/RelationTree.vue";
-import ReviewSection from "@/components/review/ReviewSection.vue";
-import ArticleSection from "@/components/review/ArticleSection.vue";
+// Avis et articles à la demande (audit Q-021).
+import { ArticleSection, ReviewSection } from "@/components/review/lazy";
 import ReviewHeaderSummary from "@/components/review/ReviewHeaderSummary.vue";
-import type {
-  Item,
-  ItemCollectionMembership,
-  ItemRelation,
-  Review,
-  ReviewSummary,
-} from "@/api/types";
+import type { Item, ItemCollectionMembership } from "@/api/types";
 
 const props = defineProps<{ id: string }>();
 const { t } = useI18n();
 const auth = useAuthStore();
-const { confirm } = useConfirmDialog();
 const { lang } = useLang();
-const { notifyError, notifySuccess } = useNotify();
+const { notifyError } = useNotify();
 const isMobile = useMediaQuery(MOBILE_QUERY);
 
 const item = ref<Item | null>(null);
@@ -307,44 +301,19 @@ const historyVersion = ref(0);
 // Relations paginées par l'API (audit Q-001) : total pour l'onglet, page courante.
 const {
   relations,
+  membership,
   total: relationsTotal,
   page: relationsPage,
   load: fetchRelations,
   remove: forgetRelation,
 } = useItemRelations();
 const itemCollections = ref<ItemCollectionMembership[]>([]);
-const reviewSummary = ref<ReviewSummary | null>(null);
-const myReview = ref<Review | null>(null);
-const articleCount = ref(0);
-
-/** Nombre d'articles de l'onglet « Actualités » (publiés, et ceux du lecteur). */
-async function loadArticleCount(itemId: string) {
-  try {
-    articleCount.value = (await articleApi.list(itemId, { per_page: 1 })).total;
-  } catch {
-    articleCount.value = 0;
-  }
-}
-
-// Notes du premier bloc. Sans avis ouverts, la fiche reste utilisable : un échec ne se signale pas ici.
-async function loadReviewSummary(itemId: string) {
-  try {
-    reviewSummary.value = await reviewApi.summary(itemId);
-    myReview.value = reviewSummary.value.enabled
-      ? await reviewApi.mine(itemId)
-      : null;
-  } catch {
-    reviewSummary.value = null;
-    myReview.value = null;
-  }
-}
+// Notes du premier bloc et compteur des actualités (composables/useItemReviews).
+const reviews = reactive(useItemReviews());
 const loading = ref(true);
 
 const editDialogVisible = ref(false);
 const addToCollectionVisible = ref(false);
-const createRelationVisible = ref(false);
-const editRelationVisible = ref(false);
-const editingRelation = ref<ItemRelation | null>(null);
 
 const coverWidth = computed(() => (isMobile.value ? 108 : 200));
 
@@ -367,9 +336,9 @@ async function openTab(name: Tab) {
   tabsRef.value?.scrollIntoView?.({ behavior: "smooth", block: "start" });
 }
 
-/** Appartenance : relations entrantes `x-completeness` (lib/relations). */
+/** Appartenance : relations entrantes `x-completeness`, lues à part (lib/relations, audit Q-022). */
 const partOf = computed(() =>
-  partOfRelations(relations.value, item.value?.id, lang.value),
+  partOfRelations(membership.value, item.value?.id, lang.value),
 );
 
 // Couverture, visionneuse et compteur de l'onglet « Images » (composables/useItemImages).
@@ -382,50 +351,14 @@ const {
   openCover,
 } = useItemImages(item, schema);
 
-function openEditRelation(rel: ItemRelation) {
-  editingRelation.value = rel;
-  editRelationVisible.value = true;
-}
-
-async function confirmDeleteRelation(rel: ItemRelation) {
-  const linked =
-    rel.source_item_id === item.value?.id ? rel.target_item : rel.source_item;
-  const ok = await confirm({
-    message: t("items.detail.confirmDeleteRelation", {
-      label: itemLabel(linked, lang.value),
-    }),
-    confirmText: t("common.delete"),
-    danger: true,
-  });
-  if (!ok) return;
-  try {
-    await relationApi.delete(rel.id);
-    notifySuccess(t("items.detail.relationDeleted"));
-    forgetRelation(rel.id);
-    historyVersion.value++;
-  } catch (e) {
-    notifyError(e);
-  }
-}
-
-async function onRelationsPage(page: number) {
-  if (!item.value) return;
-  try {
-    await fetchRelations(item.value.id, page);
-  } catch (e) {
-    notifyError(e, t("items.detail.relationsUnavailable"));
-  }
-}
-
-async function reloadRelations() {
-  if (!item.value) return;
-  try {
-    await fetchRelations(item.value.id, relationsPage.value);
-    historyVersion.value++;
-  } catch (e) {
-    notifyError(e, t("items.detail.relationsUnavailable"));
-  }
-}
+// Création, modification, suppression et pagination des relations (composables/useRelationActions).
+const relationActions = reactive(
+  useRelationActions(
+    item,
+    { load: fetchRelations, remove: forgetRelation, page: relationsPage },
+    () => historyVersion.value++,
+  ),
+);
 
 async function loadCollections(itemId: string) {
   try {
@@ -443,8 +376,7 @@ async function loadItem(id: string) {
     item.value = i;
     historyVersion.value++;
     loadCollections(id);
-    loadReviewSummary(id);
-    loadArticleCount(id);
+    reviews.load(id);
   } catch (e) {
     notifyError(e, t("items.detail.notFound"));
   } finally {

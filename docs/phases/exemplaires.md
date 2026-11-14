@@ -36,7 +36,11 @@ le 2026-11-07, voir la fin du document). Les échanges restent dans [`docs/idée
 - Visibilité P4-2 : `private` | `members` | `public`, filtre `internal/privacy` (`CanView`, `Levels`), liens de partage
   (`share_links`, migration 009), champs `x-private` et `hidden_fields` retirés par le serveur.
 - Tâche périodique : `RunUploadPurge` (`handler/upload_purge.go`), sur un `time.Ticker` lancé par `main.go`.
-- Blocage (I-4) : `user_blocks`, `IsBlocked`, `Blockers`, règle « anonymat d'abord ».
+- Blocage (I-4) : `user_blocks`, `IsBlocked`, `Blockers`, règle « anonymat d'abord ». Depuis le lot A des correctifs
+  de l'audit du 2026-11-11 (S-011), il coupe aussi les canaux de cette phase : une demande d'ami reçue se bloque depuis
+  elle-même (même d'un profil privé), l'offrant bloqué par le propriétaire d'une liste ne modifie ni ne remet plus sa
+  réservation (403 `blocked`, l'annulation reste), l'emprunteur qui a bloqué le prêteur ne reçoit plus le rappel
+  d'échéance, et les prêts à un membre sont limités à 120 par heure.
 - Dernière migration : `019_recommendations.sql`.
 
 ## P7-1 — Exemplaires multiples (socle)
@@ -217,7 +221,9 @@ contraintes des collections, profils et avis) et `023_friend_links.sql`. Choix f
 - **Notification d'un commentaire** : l'émetteur n'y est nommé que si son profil est `members` ou `public`.
 - **Page « Membres »** (`/members`, une seule entrée de menu) : onglet « Amis » (inviter, liens d'ami, demandes reçues
   et envoyées, liste des amis avec lien vers le profil quand il m'est ouvert, `profile_visible`, retrait confirmé) et
-  onglet « Annuaire » (`?tab=directory`) ; ouverture d'un lien sur `/friend/:token`.
+  onglet « Annuaire » (`?tab=directory`) ; ouverture d'un lien sur `/friend?token=…` (`/friend/:token` jusqu'au
+  lot B des correctifs de l'audit du 2026-11-11 : le jeton est sorti du chemin, que les journaux gardent ; ancienne
+  forme retirée le 2026-11-14).
 
 Restent en suspens : le défaut de visibilité d'un nouvel avis ne tient pas compte d'un profil `friends` (règle de la
 Phase 6 inchangée : public si le profil est public, anonyme sinon) ; pas de QR code pour le lien d'ami (il faudrait

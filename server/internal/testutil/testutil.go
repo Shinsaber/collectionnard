@@ -71,6 +71,7 @@ type MockStore struct {
 	DeleteItemFn                 func(ctx context.Context, id uuid.UUID) error
 	ListItemRelationsFn          func(ctx context.Context, itemID uuid.UUID, rtID *uuid.UUID) ([]model.ItemRelation, error)
 	ListItemRelationsPageFn      func(ctx context.Context, itemID uuid.UUID, rtID *uuid.UUID, pg model.Pagination) ([]model.ItemRelation, int, error)
+	ListPartOfPageFn             func(ctx context.Context, itemID uuid.UUID, pg model.Pagination) ([]model.ItemRelation, int, error)
 	GetRelationFn                func(ctx context.Context, id uuid.UUID) (*model.ItemRelation, error)
 	CreateRelationFn             func(ctx context.Context, in model.ItemRelationCreate) (*model.ItemRelation, error)
 	UpdateRelationFn             func(ctx context.Context, id uuid.UUID, in model.ItemRelationUpdate) (*model.ItemRelation, error)
@@ -141,7 +142,8 @@ type MockStore struct {
 	ListRecommendationsFn        func(ctx context.Context, recipientID uuid.UUID, pg model.Pagination) ([]model.Recommendation, int, int, error)
 	MarkRecommendationsReadFn    func(ctx context.Context, recipientID uuid.UUID, ids []uuid.UUID) error
 	DeleteRecommendationFn       func(ctx context.Context, id, recipientID uuid.UUID) error
-	BlockUserFn                  func(ctx context.Context, blockerID, blockedID uuid.UUID, anonymous bool) (*model.Block, error)
+	BlockUserFn                  func(ctx context.Context, blockerID, blockedID uuid.UUID) (*model.Block, error)
+	GetFriendRequestFn           func(ctx context.Context, userID, id uuid.UUID) (*model.Friendship, error)
 	ListBlocksFn                 func(ctx context.Context, blockerID uuid.UUID, pg model.Pagination) ([]model.Block, int, error)
 	DeleteBlockFn                func(ctx context.Context, blockerID, id uuid.UUID) error
 	// BlockedByFn, BlockersFn, IsBlockedFn: nothing blocked when unset.
@@ -165,11 +167,11 @@ type MockStore struct {
 	GetLoanFn           func(ctx context.Context, id uuid.UUID) (*model.Loan, error)
 	UpdateLoanFn        func(ctx context.Context, id uuid.UUID, in model.LoanInput) (*model.Loan, error)
 	DeleteLoanFn        func(ctx context.Context, id uuid.UUID) error
-	ListLotLoansFn      func(ctx context.Context, lotID uuid.UUID) ([]model.Loan, error)
+	ListLotLoansFn      func(ctx context.Context, lotID uuid.UUID, pg model.Pagination) ([]model.Loan, int, error)
 	ActiveLoansFn       func(ctx context.Context, lotIDs []uuid.UUID) (map[uuid.UUID][]model.Loan, error)
 	ListLoansFn         func(ctx context.Context, ownerID uuid.UUID, status string, pg model.Pagination) ([]model.Loan, int, error)
 	ListBorrowingsFn    func(ctx context.Context, borrowerID uuid.UUID, status string, pg model.Pagination) ([]model.Loan, int, error)
-	OverdueLoansFn      func(ctx context.Context) ([]model.Loan, error)
+	OverdueLoansFn      func(ctx context.Context, limit int) ([]model.Loan, error)
 	MarkLoansRemindedFn func(ctx context.Context, ids []uuid.UUID) error
 	// Gift reservations (P7-4): none when unset.
 	CreateReservationFn              func(ctx context.Context, lotID, giverID uuid.UUID, quantity int, expiresAt, note string) (*model.GiftReservation, error)
@@ -178,9 +180,9 @@ type MockStore struct {
 	DeleteReservationFn              func(ctx context.Context, id uuid.UUID) error
 	LotReservationsFn                func(ctx context.Context, lotIDs []uuid.UUID) (map[uuid.UUID][]model.GiftReservation, error)
 	ListGiftsFn                      func(ctx context.Context, giverID uuid.UUID, status string, pg model.Pagination) ([]model.GiftReservation, int, error)
-	LeftReservationsFn               func(ctx context.Context) ([]model.GiftReservation, error)
+	LeftReservationsFn               func(ctx context.Context, limit int) ([]model.GiftReservation, error)
 	MarkReservationsNotifiedFn       func(ctx context.Context, ids []uuid.UUID) error
-	ExpiringReservationsFn           func(ctx context.Context) ([]model.GiftReservation, error)
+	ExpiringReservationsFn           func(ctx context.Context, limit int) ([]model.GiftReservation, error)
 	MarkReservationsExpiryRemindedFn func(ctx context.Context, ids []uuid.UUID) error
 	HandOverReservationFn            func(ctx context.Context, id uuid.UUID) (*model.GiftReservation, error)
 	GivenGiftsFn                     func(ctx context.Context, lotIDs []uuid.UUID) (map[uuid.UUID][]model.GiftReservation, error)
@@ -914,7 +916,7 @@ func NewTestHandlerWithConfig(mockStore *MockStore, cfg *config.Config) *handler
 
 func NewTestServer(mockStore *MockStore) *httptest.Server {
 	h := NewTestHandler(mockStore)
-	return httptest.NewServer(h.Router())
+	return httptest.NewServer(recordRoutes(h.Router()))
 }
 
 func AdminToken() string {
@@ -960,7 +962,7 @@ func MergeHeaders(dst, src http.Header) http.Header {
 }
 
 func NewTestServerFromHandler(h *handler.Handler) *httptest.Server {
-	return httptest.NewServer(h.Router())
+	return httptest.NewServer(recordRoutes(h.Router()))
 }
 
 func SampleItemType() *model.ItemType {
@@ -1017,6 +1019,14 @@ func (m *MockStore) ListItemRelationsPage(ctx context.Context, itemID uuid.UUID,
 	return []model.ItemRelation{}, 0, nil
 }
 
+// ListPartOfPage returns the page given by ListPartOfPageFn, or nothing (empty, 0).
+func (m *MockStore) ListPartOfPage(ctx context.Context, itemID uuid.UUID, pg model.Pagination) ([]model.ItemRelation, int, error) {
+	if m.ListPartOfPageFn != nil {
+		return m.ListPartOfPageFn(ctx, itemID, pg)
+	}
+	return []model.ItemRelation{}, 0, nil
+}
+
 // --- Recommendations and blocks (I-4) ---
 
 func (m *MockStore) CreateRecommendation(ctx context.Context, senderID, recipientID, itemID uuid.UUID, message string) (*model.Recommendation, error) {
@@ -1054,9 +1064,16 @@ func (m *MockStore) DeleteRecommendation(ctx context.Context, id, recipientID uu
 	return store.ErrNotFound
 }
 
-func (m *MockStore) BlockUser(ctx context.Context, blockerID, blockedID uuid.UUID, anonymous bool) (*model.Block, error) {
+func (m *MockStore) BlockUser(ctx context.Context, blockerID, blockedID uuid.UUID) (*model.Block, error) {
 	if m.BlockUserFn != nil {
-		return m.BlockUserFn(ctx, blockerID, blockedID, anonymous)
+		return m.BlockUserFn(ctx, blockerID, blockedID)
+	}
+	return nil, store.ErrNotFound
+}
+
+func (m *MockStore) GetFriendRequest(ctx context.Context, userID, id uuid.UUID) (*model.Friendship, error) {
+	if m.GetFriendRequestFn != nil {
+		return m.GetFriendRequestFn(ctx, userID, id)
 	}
 	return nil, store.ErrNotFound
 }
@@ -1194,11 +1211,11 @@ func (m *MockStore) DeleteLoan(ctx context.Context, id uuid.UUID) error {
 	return store.ErrNotFound
 }
 
-func (m *MockStore) ListLotLoans(ctx context.Context, lotID uuid.UUID) ([]model.Loan, error) {
+func (m *MockStore) ListLotLoans(ctx context.Context, lotID uuid.UUID, pg model.Pagination) ([]model.Loan, int, error) {
 	if m.ListLotLoansFn != nil {
-		return m.ListLotLoansFn(ctx, lotID)
+		return m.ListLotLoansFn(ctx, lotID, pg)
 	}
-	return []model.Loan{}, nil
+	return []model.Loan{}, 0, nil
 }
 
 func (m *MockStore) ActiveLoans(ctx context.Context, lotIDs []uuid.UUID) (map[uuid.UUID][]model.Loan, error) {
@@ -1222,9 +1239,9 @@ func (m *MockStore) ListBorrowings(ctx context.Context, borrowerID uuid.UUID, st
 	return []model.Loan{}, 0, nil
 }
 
-func (m *MockStore) OverdueLoans(ctx context.Context) ([]model.Loan, error) {
+func (m *MockStore) OverdueLoans(ctx context.Context, limit int) ([]model.Loan, error) {
 	if m.OverdueLoansFn != nil {
-		return m.OverdueLoansFn(ctx)
+		return m.OverdueLoansFn(ctx, limit)
 	}
 	return nil, nil
 }
@@ -1285,9 +1302,9 @@ func (m *MockStore) ListGifts(ctx context.Context, giverID uuid.UUID, status str
 	return []model.GiftReservation{}, 0, nil
 }
 
-func (m *MockStore) LeftReservations(ctx context.Context) ([]model.GiftReservation, error) {
+func (m *MockStore) LeftReservations(ctx context.Context, limit int) ([]model.GiftReservation, error) {
 	if m.LeftReservationsFn != nil {
-		return m.LeftReservationsFn(ctx)
+		return m.LeftReservationsFn(ctx, limit)
 	}
 	return nil, nil
 }
@@ -1299,9 +1316,9 @@ func (m *MockStore) MarkReservationsNotified(ctx context.Context, ids []uuid.UUI
 	return nil
 }
 
-func (m *MockStore) ExpiringReservations(ctx context.Context) ([]model.GiftReservation, error) {
+func (m *MockStore) ExpiringReservations(ctx context.Context, limit int) ([]model.GiftReservation, error) {
 	if m.ExpiringReservationsFn != nil {
-		return m.ExpiringReservationsFn(ctx)
+		return m.ExpiringReservationsFn(ctx, limit)
 	}
 	return nil, nil
 }

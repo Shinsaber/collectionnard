@@ -197,10 +197,15 @@ const router = createRouter({
           component: () => import("@/views/MembersView.vue"),
         },
         {
-          path: "friend/:token",
+          // Le jeton d'un lien d'ami est dans la chaîne de requête, pas dans le chemin : les journaux
+          // du serveur web gardent le chemin des pages demandées (audit S-010).
+          path: "friend",
           name: "friend-link",
           component: () => import("@/views/FriendLinkView.vue"),
-          props: true,
+          props: (route) => ({
+            token:
+              typeof route.query.token === "string" ? route.query.token : "",
+          }),
         },
         {
           path: "loans",

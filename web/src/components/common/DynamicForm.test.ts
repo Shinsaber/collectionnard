@@ -59,10 +59,11 @@ describe("DynamicForm", () => {
     const cats = w
       .findAll('input[type="file"]')
       .map((i) => i.attributes("aria-label"));
+    // Nommées par leur libellé (audit C-021), plus par leur clé.
     expect([...cats].sort()).toEqual([
-      "Fichier image pour banner",
-      "Fichier image pour poster",
-      "Fichier image pour screenshot",
+      "Fichier image pour Affiche",
+      "Fichier image pour Bannière",
+      "Fichier image pour Capture d'écran",
     ]);
   });
 

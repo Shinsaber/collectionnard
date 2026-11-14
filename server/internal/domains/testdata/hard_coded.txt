@@ -1,0 +1,7 @@
+# Types d'un paquet nommés dans le socle (garde G3, docs/tests.md § 4) : aucun nom technique ni UUID d'un type
+# des paquets de domaine n'apparaît en littéral dans le Go du serveur (hors connecteurs et support de test), ni
+# dans une migration postérieure à 013.
+#
+# Une ligne par écart connu : « fichier:ligne nomme le type X | constat ». La liste ne fait que diminuer :
+# corriger un écart oblige à retirer sa ligne, en ajouter une est une décision du mainteneur.
+# Aucun écart à la pose du garde (lot 0, 2026-11-11).

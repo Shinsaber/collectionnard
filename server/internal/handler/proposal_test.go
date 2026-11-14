@@ -291,3 +291,50 @@ func TestProposalQuota(t *testing.T) {
 		t.Errorf("contributor: %s", raw)
 	}
 }
+
+// Une proposition ne porte que des items et des relations : écrire un méta-type est réservé aux admins, types
+// d'avis compris. Vérifié à la création, à l'acceptation avec une charge corrigée par le relecteur, et à
+// l'acceptation d'une charge enregistrée avant que le champ soit refusé.
+// Audit S-009
+func TestProposal_NoMetaTypeInPayload(t *testing.T) {
+	wd, mock := newWorld()
+	srv := testutil.NewTestServer(mock)
+	defer srv.Close()
+	metaType := []map[string]any{{"id": uuid.New(), "name": "Glissé", "attributes_schema": map[string]any{"type": "object"}}}
+	for _, field := range []string{"item_types", "collection_types", "relation_types", "review_types"} {
+		bad := map[string]any{"kind": "catalog", "title": "x", "payload": map[string]any{field: metaType}}
+		if status, code, _ := create(t, srv, testutil.UserToken(), bad); status != http.StatusUnprocessableEntity || code != "proposal_meta_types" {
+			t.Errorf("%s à la création : %d %s", field, status, code)
+		}
+	}
+
+	existing := uuid.New()
+	wd.current[existing] = json.RawMessage(`{"titre":"Avant"}`)
+	// Une liste vide de méta-types n'en est pas un : l'export du front en porte.
+	clean := payloadFor(existing, `{"titre":"Après"}`)
+	clean["review_types"], clean["item_types"] = []any{}, []any{}
+	status, _, p := create(t, srv, testutil.UserToken(), map[string]any{"kind": "catalog", "title": "Corriger", "payload": clean})
+	if status != http.StatusCreated {
+		t.Fatalf("listes vides : %d", status)
+	}
+	base := "/api/v1/proposals/" + p.ID.String()
+	if status, _, raw := callJSON(t, srv, http.MethodPost, base+"/submit", testutil.UserToken(), nil); status != http.StatusOK {
+		t.Fatalf("submit: %d %s", status, raw)
+	}
+
+	// Le relecteur ne peut pas davantage glisser un type dans sa correction.
+	corrected := payloadFor(existing, `{"titre":"Tranché"}`)
+	corrected["review_types"] = metaType
+	if status, code, _ := callJSON(t, srv, http.MethodPost, base+"/accept", testutil.ContributorToken(),
+		map[string]any{"payload": corrected}); status != http.StatusUnprocessableEntity || code != "proposal_meta_types" {
+		t.Errorf("review_types dans la correction du relecteur : %d %s", status, code)
+	}
+	// Une charge enregistrée avant le correctif est recontrôlée à l'acceptation.
+	wd.proposals[p.ID].Payload.ReviewTypes = []model.ExportReviewType{{ExportMetaType: model.ExportMetaType{ID: uuid.New(), Name: "Ancien"}}}
+	if status, code, _ := callJSON(t, srv, http.MethodPost, base+"/accept", testutil.ContributorToken(), nil); status != http.StatusUnprocessableEntity || code != "proposal_meta_types" {
+		t.Errorf("review_types dans la charge enregistrée : %d %s", status, code)
+	}
+	if wd.applied != nil || wd.proposals[p.ID].Status != model.ProposalPending {
+		t.Errorf("rien ne doit être importé : %+v, état %s", wd.applied, wd.proposals[p.ID].Status)
+	}
+}

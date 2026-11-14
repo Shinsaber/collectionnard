@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"errors"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -29,9 +30,12 @@ func scanArticle(row pgx.Row, extra ...any) (*model.Article, error) {
 
 // ListItemArticles lists the articles of an item, latest first: those
 // published and not hidden, and every one of the reader (waiting, refused…).
+// The article of a member the reader blocked leaves the list only when it
+// names them: removing one signed « Un membre » would name its author (audit S-008).
 func (s *PgStore) ListItemArticles(ctx context.Context, itemID, viewer uuid.UUID, pg model.Pagination) ([]model.Article, int, error) {
 	where := ` FROM item_articles a JOIN users u ON u.id = a.author_id AND u.disabled_at IS NULL
-		WHERE a.item_id = $1 AND ((a.status = 'published' AND a.hidden_at IS NULL) OR a.author_id = $2) AND ` + notBlockedBy("$2", "a.author_id")
+		WHERE a.item_id = $1 AND ((a.status = 'published' AND a.hidden_at IS NULL) OR a.author_id = $2)
+		AND (NOT ` + profileNamed("u", "$2", "a.author_id") + ` OR ` + notBlockedBy("$2", "a.author_id") + `)`
 	var total int
 	if err := s.pool.QueryRow(ctx, `SELECT count(*)`+where, itemID, viewer).Scan(&total); err != nil {
 		return nil, 0, err
@@ -57,7 +61,7 @@ func (s *PgStore) ListItemArticles(ctx context.Context, itemID, viewer uuid.UUID
 func (s *PgStore) GetArticle(ctx context.Context, id uuid.UUID) (*model.Article, error) {
 	a, err := scanArticle(s.pool.QueryRow(ctx,
 		`SELECT `+articleColumns+` FROM item_articles a JOIN users u ON u.id = a.author_id WHERE a.id = $1`, id))
-	if err == pgx.ErrNoRows {
+	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
 	}
 	return a, err

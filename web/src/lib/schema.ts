@@ -146,6 +146,65 @@ export function isCompleteness(schema: unknown): boolean {
   );
 }
 
+/** Nombre maximal de clés de `x-sort` (`model.MaxSortKeys` côté Go). */
+export const MAX_SORT_KEYS = 3;
+
+/**
+ * Rang des relations d'un RelationType (extension racine `x-sort`, audit C-008) : les propriétés
+ * numériques qui les ordonnent, dans l'ordre (`["disc", "track"]`). [] si absente ou mal formée.
+ */
+export function sortKeys(schema: unknown): string[] {
+  const raw =
+    !!schema && typeof schema === "object"
+      ? (schema as Record<string, unknown>)["x-sort"]
+      : undefined;
+  return Array.isArray(raw) && raw.every((k) => typeof k === "string")
+    ? (raw as string[])
+    : [];
+}
+
+/** Valeurs de rang d'une relation, une par clé de `x-sort` (`null` : absente ou non numérique). */
+function rankValues(
+  schema: unknown,
+  attrs: Record<string, unknown> | undefined,
+): (number | null)[] {
+  return sortKeys(schema).map((k) =>
+    typeof attrs?.[k] === "number" ? (attrs[k] as number) : null,
+  );
+}
+
+/** Rang affiché d'une relation : les valeurs présentes jointes par un point (« 2.3 »), "" sinon. */
+export function sortRank(
+  schema: unknown,
+  attrs: Record<string, unknown> | undefined,
+): string {
+  return rankValues(schema, attrs)
+    .filter((v) => v !== null)
+    .join(".");
+}
+
+/**
+ * Compare deux relations d'un même type par leur rang, comme le serveur : croissant, clé par clé,
+ * valeur absente en dernier. 0 si les rangs sont égaux (le serveur départage par date de création).
+ */
+export function compareRank(
+  schema: unknown,
+  a: Record<string, unknown> | undefined,
+  b: Record<string, unknown> | undefined,
+): number {
+  const va = rankValues(schema, a);
+  const vb = rankValues(schema, b);
+  for (let i = 0; i < va.length; i++) {
+    const x = va[i]!;
+    const y = vb[i]!;
+    if (x === y) continue;
+    if (x === null) return 1;
+    if (y === null) return -1;
+    return x - y;
+  }
+  return 0;
+}
+
 /** Champs `x-private` d'un CollectionType : cachés aux autres lecteurs par défaut (P4-2). */
 export function privateKeys(schema: Schema | null | undefined): string[] {
   return Object.entries(properties(schema))
@@ -198,8 +257,10 @@ export function orderedKeys(
       out.push(k);
     }
   };
-  const propKeys = Object.keys(properties(schema));
-  const attrKeys = attrs ? Object.keys(attrs) : [];
+  // Hors de x-order, ordre alphabétique, comme le Go (label.PropertyKeys, audit C-022) : l'ordre
+  // des clés d'un objet JSONB est celui de PostgreSQL, sans rapport avec le schéma.
+  const propKeys = Object.keys(properties(schema)).sort();
+  const attrKeys = attrs ? Object.keys(attrs).sort() : [];
   const universe = new Set([...propKeys, ...attrKeys]);
   for (const k of xOrder) if (universe.has(k)) push(k);
   for (const k of propKeys) push(k);
@@ -293,6 +354,8 @@ export function linkText(link: Link): string {
  */
 export interface ImageCategory {
   name: string;
+  /** Libellé par langue (`{fr: "Dos", en: "Back"}`, audit C-021) ; repli sur `name`. */
+  label?: Record<string, string>;
   ratio: string;
   tolerance?: number;
   strict?: boolean;
@@ -314,7 +377,18 @@ export function parseImageCategory(name: string, raw: unknown): ImageCategory {
     if (typeof v[k] === "number" && v[k] >= 0) cat[k] = v[k];
   }
   if (v.strict === true) cat.strict = true;
+  const label = Object.fromEntries(
+    Object.entries(
+      v.label && typeof v.label === "object" ? v.label : {},
+    ).filter(([, text]) => typeof text === "string" && text),
+  ) as Record<string, string>;
+  if (Object.keys(label).length > 0) cat.label = label;
   return cat;
+}
+
+/** Nom affiché d'une catégorie d'images : son libellé dans la langue demandée, sinon sa clé. */
+export function categoryLabel(cat: ImageCategory, lang: Lang): string {
+  return i18nText(cat.label, lang) || cat.name;
 }
 
 /** Catégories d'une galerie (`x-image-categories`), format objet ou tableau historique. */
@@ -394,7 +468,8 @@ export function defaultImage(
   attrs: Attributes | null | undefined,
 ): string {
   if (!attrs) return "";
-  for (const key of Object.keys(properties(schema))) {
+  // Dans l'ordre x-order : un type à deux galeries prend la première (audit C-022).
+  for (const key of orderedKeys(schema)) {
     if (!isImageGallery(schema, key)) continue;
     const gallery = attrs[key];
     if (!gallery || typeof gallery !== "object" || Array.isArray(gallery))

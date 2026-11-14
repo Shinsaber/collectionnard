@@ -19,6 +19,12 @@ updates:
     directories: ["/server", "/web"]
     patterns: ["*"]
     multi-ecosystem-group: epinglages
+    # Une version majeure de Node se monte à la main, aux trois endroits que compare le garde de version
+    # (web/Dockerfile, @types/node, nodejs_NN de flake.nix) : proposée seule, elle ferait échouer la PR
+    # (audit C-011, décision du mainteneur du 2026-11-14).
+    ignore:
+      - dependency-name: node
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: docker-compose
     directory: /
     patterns: ["*"]

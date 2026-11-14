@@ -146,7 +146,7 @@ type Store interface {
 	ListRecommendations(ctx context.Context, recipientID uuid.UUID, pg model.Pagination) ([]model.Recommendation, int, int, error)
 	MarkRecommendationsRead(ctx context.Context, recipientID uuid.UUID, ids []uuid.UUID) error
 	DeleteRecommendation(ctx context.Context, id, recipientID uuid.UUID) error
-	BlockUser(ctx context.Context, blockerID, blockedID uuid.UUID, anonymous bool) (*model.Block, error)
+	BlockUser(ctx context.Context, blockerID, blockedID uuid.UUID) (*model.Block, error)
 	ListBlocks(ctx context.Context, blockerID uuid.UUID, pg model.Pagination) ([]model.Block, int, error)
 	DeleteBlock(ctx context.Context, blockerID, id uuid.UUID) error
 	BlockedBy(ctx context.Context, blockerID uuid.UUID) ([]uuid.UUID, error)
@@ -157,6 +157,7 @@ type Store interface {
 	FriendIDs(ctx context.Context, userID uuid.UUID) ([]uuid.UUID, error)
 	ListFriendships(ctx context.Context, userID uuid.UUID, status string, pg model.Pagination) ([]model.Friendship, int, error)
 	RequestFriend(ctx context.Context, from, to uuid.UUID) (*model.Friendship, error)
+	GetFriendRequest(ctx context.Context, userID, id uuid.UUID) (*model.Friendship, error)
 	AcceptFriendRequest(ctx context.Context, userID, id uuid.UUID) (*model.Friendship, error)
 	DeleteFriendship(ctx context.Context, userID, id uuid.UUID) error
 	CreateFriendLink(ctx context.Context, userID uuid.UUID, tokenHash string, expiresAt time.Time) (*model.FriendLink, error)
@@ -171,11 +172,11 @@ type Store interface {
 	GetLoan(ctx context.Context, id uuid.UUID) (*model.Loan, error)
 	UpdateLoan(ctx context.Context, id uuid.UUID, in model.LoanInput) (*model.Loan, error)
 	DeleteLoan(ctx context.Context, id uuid.UUID) error
-	ListLotLoans(ctx context.Context, lotID uuid.UUID) ([]model.Loan, error)
+	ListLotLoans(ctx context.Context, lotID uuid.UUID, pg model.Pagination) ([]model.Loan, int, error)
 	ActiveLoans(ctx context.Context, lotIDs []uuid.UUID) (map[uuid.UUID][]model.Loan, error)
 	ListLoans(ctx context.Context, ownerID uuid.UUID, status string, pg model.Pagination) ([]model.Loan, int, error)
 	ListBorrowings(ctx context.Context, borrowerID uuid.UUID, status string, pg model.Pagination) ([]model.Loan, int, error)
-	OverdueLoans(ctx context.Context) ([]model.Loan, error)
+	OverdueLoans(ctx context.Context, limit int) ([]model.Loan, error)
 	MarkLoansReminded(ctx context.Context, ids []uuid.UUID) error
 
 	// Gift reservations (P7-4): never read for the owner of the list
@@ -185,9 +186,9 @@ type Store interface {
 	DeleteReservation(ctx context.Context, id uuid.UUID) error
 	LotReservations(ctx context.Context, lotIDs []uuid.UUID) (map[uuid.UUID][]model.GiftReservation, error)
 	ListGifts(ctx context.Context, giverID uuid.UUID, status string, pg model.Pagination) ([]model.GiftReservation, int, error)
-	LeftReservations(ctx context.Context) ([]model.GiftReservation, error)
+	LeftReservations(ctx context.Context, limit int) ([]model.GiftReservation, error)
 	MarkReservationsNotified(ctx context.Context, ids []uuid.UUID) error
-	ExpiringReservations(ctx context.Context) ([]model.GiftReservation, error)
+	ExpiringReservations(ctx context.Context, limit int) ([]model.GiftReservation, error)
 	MarkReservationsExpiryReminded(ctx context.Context, ids []uuid.UUID) error
 	HandOverReservation(ctx context.Context, id uuid.UUID) (*model.GiftReservation, error)
 	GivenGifts(ctx context.Context, lotIDs []uuid.UUID) (map[uuid.UUID][]model.GiftReservation, error)
@@ -211,6 +212,8 @@ type Store interface {
 	ListItemRelations(ctx context.Context, itemID uuid.UUID, relationTypeID *uuid.UUID) ([]model.ItemRelation, error)
 	// ListItemRelationsPage: one page of the relations of an item (GET /items/{id}/relations), with their total.
 	ListItemRelationsPage(ctx context.Context, itemID uuid.UUID, relationTypeID *uuid.UUID, pg model.Pagination) ([]model.ItemRelation, int, error)
+	// ListPartOfPage: one page of the membership of an item, its incoming composition relations (part_of=true).
+	ListPartOfPage(ctx context.Context, itemID uuid.UUID, pg model.Pagination) ([]model.ItemRelation, int, error)
 	GetRelation(ctx context.Context, id uuid.UUID) (*model.ItemRelation, error)
 	CreateRelation(ctx context.Context, in model.ItemRelationCreate) (*model.ItemRelation, error)
 	UpdateRelation(ctx context.Context, id uuid.UUID, in model.ItemRelationUpdate) (*model.ItemRelation, error)

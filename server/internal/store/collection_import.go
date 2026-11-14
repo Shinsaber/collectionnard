@@ -249,6 +249,17 @@ func (s *PgStore) importCollectionItems(ctx context.Context, tx pgx.Tx, rep *mod
 			if id, ok := match(e); ok {
 				claimed[id] = true
 				keep = append(keep, id)
+				// Same lock and same guard as UpdateCollectionItem: never under the copies on loan (audit S-013).
+				if _, err := sp.Exec(ctx, `SELECT 1 FROM collection_items WHERE id = $1 FOR UPDATE`, id); err != nil {
+					return 0, err
+				}
+				lent, err := lentCopies(ctx, sp, id, nil)
+				if err != nil {
+					return 0, err
+				}
+				if quantity < lent {
+					return 0, rowError(fmt.Sprintf("quantity below the %d copies on loan", lent))
+				}
 				return upsert(ctx, sp, update, id, attrs, quantity)
 			}
 			// New lot: the id of the file when it is free.
@@ -282,6 +293,23 @@ func (s *PgStore) importCollectionItems(ctx context.Context, tx pgx.Tx, rep *mod
 			o.count(counts)
 		}
 	}
+
+	// A lot on loan is not dropped because the file no longer lists it: its loans would go with it (audit S-013).
+	rows, err = tx.Query(ctx, `SELECT ci.id FROM collection_items ci
+		WHERE ci.collection_id = $1 AND NOT (ci.id = ANY($2))
+			AND EXISTS (SELECT 1 FROM loans l WHERE l.lot_id = ci.id AND l.returned_at IS NULL)
+		ORDER BY ci.created_at, ci.id FOR UPDATE OF ci`, collectionID, keep)
+	if err != nil {
+		return err
+	}
+	onLoan, err := pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
+	if err != nil {
+		return err
+	}
+	for _, id := range onLoan {
+		rep.Fail(model.EntityItems, -1, &id, "lot on loan missing from the file: end its loans first, or keep the lot")
+	}
+	keep = append(keep, onLoan...)
 
 	// The collection becomes exactly the file: drop the lots it no longer lists.
 	tag, err := tx.Exec(ctx,

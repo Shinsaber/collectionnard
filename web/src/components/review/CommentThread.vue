@@ -87,6 +87,7 @@
                     {{ t("reviews.report.action") }}
                   </ElButton>
                   <BlockButton
+                    v-if="c.author"
                     content-kind="comment"
                     :content-id="c.id"
                     @blocked="load"
@@ -122,15 +123,12 @@
                 }}</ElButton>
               </div>
             </form>
-            <!-- Markdown restreint, rendu puis assaini par lib/markdown.ts. -->
-            <!-- eslint-disable vue/no-v-html -->
-            <div
+            <MarkdownBody
               v-else
-              class="review-body text-sm"
+              class="text-sm"
               data-test="comment-body"
-              v-html="renderMarkdown(c.body)"
+              :source="c.body"
             />
-            <!-- eslint-enable vue/no-v-html -->
           </template>
         </li>
       </ul>
@@ -204,10 +202,10 @@ import { commentApi } from "@/api/client";
 import { useConfirmDialog } from "@/composables/useConfirmDialog";
 import { useLang } from "@/composables/useLang";
 import { useNotify } from "@/composables/useNotify";
-import { renderMarkdown } from "@/lib/markdown";
 import AppSpinner from "@/components/common/AppSpinner.vue";
 import ReportDialog from "./ReportDialog.vue";
 import BlockButton from "./BlockButton.vue";
+import MarkdownBody from "./MarkdownBody.vue";
 import type { Comment } from "@/api/types";
 
 const PER_PAGE = 50;

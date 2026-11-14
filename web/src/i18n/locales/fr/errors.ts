@@ -93,6 +93,7 @@ export default {
     report_exists: "Vous avez déjà signalé ce contenu.",
     own_content: "Impossible sur votre propre contenu.",
     moderation_state: "Ce contenu a changé entre-temps : rechargez la page.",
+    comments_closed: "Ce fil de commentaires est fermé.",
     recommendations_refused: "Ce membre n'accepte pas les recommandations.",
     already_recommended: "Vous lui avez déjà recommandé cet item.",
     friendship_exists:
@@ -108,6 +109,8 @@ export default {
       "Il ne reste pas assez d'exemplaires à réserver : un autre ami a été plus rapide.",
     friend_links_limit:
       "Vous avez déjà 10 liens d'ami valides : révoquez-en un d'abord.",
-    blocked: "L'auteur de ce contenu n'accepte pas vos interactions.",
+    blocked: "Ce membre n'accepte pas vos interactions.",
+    author_not_named:
+      "Ce contenu ne nomme pas son auteur : il ne se bloque pas, signalez-le.",
   },
 };

@@ -2,7 +2,7 @@
   "format": "collectionnard.domain",
   "version": 1,
   "id": "books",
-  "package_version": 8,
+  "package_version": 9,
   "title": {
     "fr": "Livres",
     "en": "Books"
@@ -205,12 +205,24 @@
             },
             "x-image-categories": {
               "logo": {
+                "label": {
+                  "fr": "Logo",
+                  "en": "Logo"
+                },
                 "ratio": "1/1"
               },
               "banner": {
+                "label": {
+                  "fr": "Bannière",
+                  "en": "Banner"
+                },
                 "ratio": "3/1"
               },
               "poster": {
+                "label": {
+                  "fr": "Affiche",
+                  "en": "Poster"
+                },
                 "ratio": "2/3"
               }
             },
@@ -386,6 +398,10 @@
             },
             "x-image-categories": {
               "illustration": {
+                "label": {
+                  "fr": "Illustration",
+                  "en": "Illustration"
+                },
                 "ratio": "16/9"
               }
             },
@@ -587,12 +603,24 @@
             },
             "x-image-categories": {
               "cover": {
+                "label": {
+                  "fr": "Couverture",
+                  "en": "Cover"
+                },
                 "ratio": "2/3"
               },
               "banner": {
+                "label": {
+                  "fr": "Bannière",
+                  "en": "Banner"
+                },
                 "ratio": "3/1"
               },
               "poster": {
+                "label": {
+                  "fr": "Affiche",
+                  "en": "Poster"
+                },
                 "ratio": "2/3"
               }
             },
@@ -878,12 +906,24 @@
             },
             "x-image-categories": {
               "cover": {
+                "label": {
+                  "fr": "Couverture",
+                  "en": "Cover"
+                },
                 "ratio": "3/4"
               },
               "banner": {
+                "label": {
+                  "fr": "Bannière",
+                  "en": "Banner"
+                },
                 "ratio": "3/1"
               },
               "poster": {
+                "label": {
+                  "fr": "Affiche",
+                  "en": "Poster"
+                },
                 "ratio": "2/3"
               }
             },
@@ -1193,9 +1233,17 @@
             },
             "x-image-categories": {
               "cover": {
+                "label": {
+                  "fr": "Couverture",
+                  "en": "Cover"
+                },
                 "ratio": "2/3"
               },
               "promo": {
+                "label": {
+                  "fr": "Visuel promotionnel",
+                  "en": "Promotional art"
+                },
                 "ratio": "16/9"
               }
             },
@@ -1475,12 +1523,24 @@
             },
             "x-image-categories": {
               "back": {
+                "label": {
+                  "fr": "Quatrième de couverture",
+                  "en": "Back cover"
+                },
                 "ratio": "2/3"
               },
               "front": {
+                "label": {
+                  "fr": "Couverture",
+                  "en": "Front cover"
+                },
                 "ratio": "2/3"
               },
               "spine": {
+                "label": {
+                  "fr": "Tranche",
+                  "en": "Spine"
+                },
                 "ratio": "1/8"
               }
             },
@@ -1766,6 +1826,10 @@
             "additionalProperties": false,
             "x-image-categories": {
               "cover": {
+                "label": {
+                  "fr": "Couverture",
+                  "en": "Cover"
+                },
                 "ratio": "2/3"
               }
             },
@@ -1855,9 +1919,16 @@
         "x-order": [
           "order"
         ],
+        "x-sort": [
+          "order"
+        ],
         "x-title": {
           "en": "Contains saga",
           "fr": "Contient la saga"
+        },
+        "x-description": {
+          "fr": "Un univers contient une saga",
+          "en": "A universe contains a saga"
         },
         "x-labels": {
           "en": {
@@ -1891,9 +1962,16 @@
         "x-order": [
           "order"
         ],
+        "x-sort": [
+          "order"
+        ],
         "x-title": {
           "en": "Contains work",
           "fr": "Contient l'œuvre"
+        },
+        "x-description": {
+          "fr": "Un univers ou une saga contient une œuvre",
+          "en": "A universe or a saga contains a work"
         },
         "x-labels": {
           "en": {
@@ -1934,6 +2012,10 @@
         "x-title": {
           "en": "Created by",
           "fr": "Créée par"
+        },
+        "x-description": {
+          "fr": "Œuvre ou édition créée par une personne (rôles)",
+          "en": "Work or edition created by a person (roles)"
         },
         "required": [
           "roles"
@@ -2007,6 +2089,10 @@
           "en": "Published as",
           "fr": "Publiée en"
         },
+        "x-description": {
+          "fr": "Œuvre publiée sous forme d'une édition",
+          "en": "Work published as an edition"
+        },
         "properties": {},
         "additionalProperties": false
       },
@@ -2029,6 +2115,10 @@
           "en": "Edited by",
           "fr": "Éditée par"
         },
+        "x-description": {
+          "fr": "Édition publiée par une maison d'édition",
+          "en": "Edition published by a publisher"
+        },
         "properties": {},
         "additionalProperties": false
       },
@@ -2048,9 +2138,16 @@
         "x-order": [
           "order"
         ],
+        "x-sort": [
+          "order"
+        ],
         "x-title": {
           "en": "Contains volume",
           "fr": "Contient le tome"
+        },
+        "x-description": {
+          "fr": "Une édition contient un tome",
+          "en": "An edition contains a volume"
         },
         "x-labels": {
           "en": {
@@ -2088,6 +2185,10 @@
         "x-title": {
           "en": "Adapted as",
           "fr": "Adaptée en"
+        },
+        "x-description": {
+          "fr": "Œuvre adaptée en anime, en film…",
+          "en": "Work adapted as an anime, a film…"
         },
         "x-labels": {
           "en": {

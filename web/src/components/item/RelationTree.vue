@@ -60,10 +60,10 @@
             </svg>
 
             <span
-              v-if="orderVal(rel) != null"
+              v-if="rankOf(rel)"
               class="shrink-0 font-mono text-xs font-medium text-link"
-              :title="t('items.relations.order')"
-              >#{{ orderVal(rel) }}</span
+              :title="rankTitle(rel)"
+              >#{{ rankOf(rel) }}</span
             >
 
             <!-- Vignette de l'item lié (retours v0.4.0) : image par défaut, sinon initiales. -->
@@ -188,6 +188,15 @@
               :show-delete="false"
               :max-depth="maxDepth - 1"
             />
+            <p
+              v-if="more[rel.id]"
+              class="py-1 text-xs"
+              data-test="sub-relations-more"
+            >
+              <RouterLink :to="`/items/${linkedId(rel)}`" class="text-link">{{
+                t("items.relations.more", { n: more[rel.id] })
+              }}</RouterLink>
+            </p>
           </div>
         </li>
       </ul>
@@ -201,13 +210,15 @@ import { useI18n } from "vue-i18n";
 import { itemApi } from "@/api/client";
 import { useLang } from "@/composables/useLang";
 import { useNotify } from "@/composables/useNotify";
-import { useMetaTypes } from "@/stores/metaTypes";
-import { byId, withTypes } from "@/lib/relations";
+import { useSubRelations } from "@/composables/useSubRelations";
 import {
+  compareRank,
   fieldLabel,
   fieldValue,
   itemLabel as renderItemLabel,
   orderedKeys,
+  sortKeys,
+  sortRank,
   typeTitle,
   type Schema,
 } from "@/lib/schema";
@@ -240,11 +251,12 @@ defineEmits<{
 const { t } = useI18n();
 const { lang } = useLang();
 const { notifyError } = useNotify();
-// Méta-types des sous-relations (l'API ne les joint plus) : lus dans le cache, chargé par la page.
-const metaTypes = useMetaTypes();
-const expanded = ref(new Set<string>());
-const children = ref<Record<string, ItemRelation[]>>({});
-const loading = ref(new Set<string>());
+// Sous-relations dépliées à la demande, avec ce qui dépasse la page (composables/useSubRelations).
+const { expanded, loading, children, more, toggle } = useSubRelations({
+  contextItemId: () => props.contextItemId,
+  linkedId: (rel) => linkedId(rel),
+  maxDepth: () => props.maxDepth,
+});
 
 // Items liés présents dans mes collections (pastille) : une requête par niveau affiché, relancée
 // quand la liste change (relation ajoutée ou supprimée).
@@ -293,17 +305,23 @@ function relSchema(rel: ItemRelation): Schema | undefined {
   return rel.relation_type?.attributes_schema as Schema | undefined;
 }
 
-// Convention : l'attribut de relation `order` (entier) sert au tri et s'affiche en badge.
-const ORDER_KEY = "order";
+// Rang d'une relation : les clés de `x-sort` de son type (audit C-008), affichées en badge.
+function rankOf(rel: ItemRelation): string {
+  return sortRank(relSchema(rel), rel.attributes);
+}
 
-function orderVal(rel: ItemRelation): unknown {
-  return rel.attributes?.[ORDER_KEY] ?? null;
+/** « Disque · Piste » : ce que le badge numérote. */
+function rankTitle(rel: ItemRelation): string {
+  return sortKeys(relSchema(rel))
+    .map((k) => fieldLabel(relSchema(rel), k, lang.value))
+    .join(" · ");
 }
 
 function displayAttrs(rel: ItemRelation): Record<string, unknown> {
   const result: Record<string, unknown> = {};
+  const ranked = sortKeys(relSchema(rel));
   for (const k of orderedKeys(relSchema(rel), rel.attributes)) {
-    if (k === ORDER_KEY || !(k in (rel.attributes ?? {}))) continue;
+    if (ranked.includes(k) || !(k in (rel.attributes ?? {}))) continue;
     result[k] = rel.attributes[k];
   }
   return result;
@@ -324,12 +342,9 @@ const sortedRelations = computed(() => {
     const rtB = b.relation_type?.name ?? "";
     const rtCmp = rtA.localeCompare(rtB);
     if (rtCmp !== 0) return rtCmp;
-    // 2. Then by order attribute
-    const oa = orderVal(a);
-    const ob = orderVal(b);
-    if (oa != null && ob != null) return Number(oa) - Number(ob);
-    if (oa != null) return -1;
-    if (ob != null) return 1;
+    // 2. Then by rank (x-sort of the type), then by creation, as the server does
+    const rank = compareRank(relSchema(a), a.attributes, b.attributes);
+    if (rank !== 0) return rank;
     return a.created_at.localeCompare(b.created_at);
   });
 });
@@ -354,37 +369,4 @@ const groups = computed(() => {
   }
   return [...byType.values()];
 });
-
-async function toggle(rel: ItemRelation) {
-  if (expanded.value.has(rel.id)) {
-    expanded.value.delete(rel.id);
-    expanded.value = new Set(expanded.value);
-    return;
-  }
-  if (props.maxDepth <= 0) return;
-  expanded.value.add(rel.id);
-  expanded.value = new Set(expanded.value);
-  if (children.value[rel.id]) return;
-
-  const lid = linkedId(rel);
-  loading.value.add(rel.id);
-  loading.value = new Set(loading.value);
-  try {
-    const res = await itemApi.relations(lid);
-    const itemTypes = byId(metaTypes.itemTypes);
-    const relationTypes = byId(metaTypes.relationTypes);
-    children.value[rel.id] = (res.data ?? [])
-      .map((r) => withTypes(r, itemTypes, relationTypes))
-      .filter(
-        (r) =>
-          r.source_item_id === lid && r.target_item_id !== props.contextItemId,
-      );
-  } catch (e) {
-    children.value[rel.id] = [];
-    notifyError(e, t("items.relations.subRelationsUnavailable"));
-  } finally {
-    loading.value.delete(rel.id);
-    loading.value = new Set(loading.value);
-  }
-}
 </script>

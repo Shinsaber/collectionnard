@@ -1,0 +1,7 @@
+# Codes d'erreur non nommés (garde G2, docs/tests.md § 4) : tout code d'erreur répondu à un test du paquet
+# handler est nommé par la réponse de même statut de l'opération dans api/openapi.yaml — entre accents graves
+# dans sa description, ou par l'exemple de la réponse (celui du composant pour une réponse partagée).
+#
+# Une ligne par écart connu : « MÉTHODE route statut code | constat ». La liste ne fait que diminuer : nommer le
+# code oblige à retirer la ligne (le garde échoue sinon), en ajouter une est une décision du mainteneur.
+# Garde posé au lot D (2026-11-11, C-009 et C-010), sans exception.

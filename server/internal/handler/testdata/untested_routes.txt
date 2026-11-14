@@ -1,0 +1,7 @@
+# Routes sans test complet (garde G1, docs/tests.md § 4) : chaque route de Router() reçoit, dans les tests du
+# paquet handler, au moins un succès (statut < 400) et au moins un refus (statut >= 400).
+#
+# Une ligne par écart connu : « MÉTHODE route sans test | sans succès | sans refus | constat ». La liste ne fait
+# que diminuer : un test ajouté oblige à retirer ou à préciser la ligne (le garde échoue sinon), en ajouter une
+# est une décision du mainteneur. État à la pose du garde (lot 0, 2026-11-11) : 33 routes sans aucun test,
+# 12 sans succès, 27 sans refus ; vidée au lot E de docs/phases/correctifs-audit-2026-11.md (constat Q-012).

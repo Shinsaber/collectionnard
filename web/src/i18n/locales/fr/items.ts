@@ -75,6 +75,7 @@ export default {
     notFound: "Item introuvable",
     information: "Informations",
     partOf: "Fait partie de",
+    partOfRank: "(n° {rank})",
     inCollections: "Dans {n} de mes collections | Dans {n} de mes collections",
     inNoCollection: "Dans aucune de mes collections",
     images: "Images",
@@ -90,7 +91,6 @@ export default {
   },
   // Arbre des relations (RelationTree)
   relations: {
-    order: "Ordre",
     subRelations: "Sous-relations",
     expand: "Déplier les sous-relations",
     collapse: "Replier les sous-relations",
@@ -98,6 +98,7 @@ export default {
     deleteRelation: "Supprimer la relation",
     moreActions: "Actions sur la relation",
     noSubRelations: "Aucune sous-relation sortante.",
+    more: "… et {n} de plus, sur sa fiche",
     subRelationsUnavailable: "Sous-relations indisponibles",
     inCollections: "Dans {n} collection | Dans {n} collections",
     inCollectionsTitle: "Dans vos collections",

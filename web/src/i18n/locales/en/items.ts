@@ -72,6 +72,7 @@ const en: typeof fr = {
     notFound: "Item not found",
     information: "Information",
     partOf: "Part of",
+    partOfRank: "(no. {rank})",
     inCollections: "In {n} of my collections | In {n} of my collections",
     inNoCollection: "In none of my collections",
     images: "Images",
@@ -85,7 +86,6 @@ const en: typeof fr = {
     imageAlt: "{category} {n}",
   },
   relations: {
-    order: "Order",
     subRelations: "Sub-relations",
     expand: "Expand sub-relations",
     collapse: "Collapse sub-relations",
@@ -93,6 +93,7 @@ const en: typeof fr = {
     deleteRelation: "Delete relation",
     moreActions: "Relation actions",
     noSubRelations: "No outgoing sub-relations.",
+    more: "… and {n} more, on its page",
     subRelationsUnavailable: "Sub-relations unavailable",
     inCollections: "In {n} collection | In {n} collections",
     inCollectionsTitle: "In your collections",

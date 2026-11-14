@@ -2,7 +2,7 @@
   "format": "collectionnard.domain",
   "version": 1,
   "id": "video",
-  "package_version": 6,
+  "package_version": 7,
   "title": {
     "fr": "Vidéo : films",
     "en": "Video: films"
@@ -340,6 +340,10 @@
             "additionalProperties": false,
             "x-image-categories": {
               "poster": {
+                "label": {
+                  "fr": "Affiche",
+                  "en": "Poster"
+                },
                 "ratio": "2/3"
               }
             },
@@ -613,12 +617,24 @@
             "additionalProperties": false,
             "x-image-categories": {
               "front": {
+                "label": {
+                  "fr": "Face avant",
+                  "en": "Front"
+                },
                 "ratio": "27/38"
               },
               "back": {
+                "label": {
+                  "fr": "Dos",
+                  "en": "Back"
+                },
                 "ratio": "27/38"
               },
               "disc": {
+                "label": {
+                  "fr": "Disque",
+                  "en": "Disc"
+                },
                 "ratio": "1/1"
               }
             },
@@ -725,6 +741,9 @@
         "x-order": [
           "order"
         ],
+        "x-sort": [
+          "order"
+        ],
         "properties": {
           "order": {
             "type": "integer",
@@ -766,6 +785,9 @@
         "x-order": [
           "roles",
           "character",
+          "order"
+        ],
+        "x-sort": [
           "order"
         ],
         "required": [

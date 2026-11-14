@@ -3,7 +3,7 @@
 // schémas se répétaient à chaque ligne). Le front les retrouve dans le cache des méta-types.
 import type { ItemRelation, ItemType, RelationType } from "@/api/types";
 import type { Lang } from "@/i18n/langs";
-import { isCompleteness, itemLabel } from "./schema";
+import { isCompleteness, itemLabel, sortRank } from "./schema";
 
 /** Index par identifiant. */
 export function byId<T extends { id: string }>(list: T[]): Record<string, T> {
@@ -33,13 +33,14 @@ export function withTypes(
 
 /**
  * Appartenance d'un item : les sources des relations entrantes marquées `x-completeness`
- * (tome d'une édition, épisode d'une saison…), avec le numéro d'ordre de la relation s'il existe.
+ * (tome d'une édition, épisode d'une saison…), avec le rang de la relation (`x-sort` de son type,
+ * "" sans rang).
  */
 export function partOf(
   relations: ItemRelation[],
   itemId: string | undefined,
   lang: Lang,
-): { id: string; label: string; order: number | null }[] {
+): { id: string; label: string; rank: string }[] {
   return relations
     .filter(
       (r) =>
@@ -49,6 +50,6 @@ export function partOf(
     .map((r) => ({
       id: r.source_item_id,
       label: itemLabel(r.source_item, lang),
-      order: (r.attributes?.order as number | undefined) ?? null,
+      rank: sortRank(r.relation_type?.attributes_schema, r.attributes),
     }));
 }

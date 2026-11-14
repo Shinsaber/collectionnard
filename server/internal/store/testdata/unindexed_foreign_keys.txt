@@ -1,0 +1,31 @@
+# Clés étrangères sans index (garde de l'audit Q-019, docs/tests.md § 4) : toute clé étrangère a un index dont elle
+# est la première colonne (non partiel, ou partiel sur « colonne IS NOT NULL »). La suppression ou la mise à jour
+# de la ligne référencée parcourt la table qui la référence.
+#
+# Une ligne par écart connu : « table.colonne → table référencée | raison ». La liste ne fait que diminuer : créer
+# l'index oblige à retirer la ligne (le garde échoue sinon), en ajouter une est une décision du mainteneur.
+# État à la pose du garde (lot C, 2026-11-11), après les six index de la migration 029.
+
+# Référence à un compte, mise à NULL ou supprimée avec lui : ne sert qu'à la suppression d'un compte, qui n'existe
+# pas (docs/idées.md). À indexer avec elle.
+comments.hidden_by → users                    | compte du modérateur, suppression de compte non prévue
+invitations.used_by → users                   | compte de l'invité, suppression de compte non prévue
+item_articles.hidden_by → users               | compte du modérateur, suppression de compte non prévue
+item_articles.reviewed_by → users             | compte du modérateur, suppression de compte non prévue
+moderation_log.moderator_id → users           | compte du modérateur, suppression de compte non prévue
+password_resets.created_by → users            | compte de l'admin, suppression de compte non prévue
+proposal_comments.author_id → users           | compte de l'auteur, suppression de compte non prévue
+proposals.reviewer_id → users                 | compte du relecteur, suppression de compte non prévue
+relation_history.user_id → users              | compte de l'auteur, suppression de compte non prévue
+reports.handled_by → users                    | compte du modérateur, suppression de compte non prévue
+review_reactions.user_id → users              | compte du membre, suppression de compte non prévue
+reviews.hidden_by → users                     | compte du modérateur, suppression de compte non prévue
+
+# Jonction de méta-types : quelques dizaines de lignes, parcourues à la suppression d'un type (admin, rare).
+collection_item_types.item_type_id → item_types                      | jonction courte, parcourue à la suppression d'un type d'item
+relation_type_sources.item_type_id → item_types                      | jonction courte, parcourue à la suppression d'un type d'item
+relation_type_targets.item_type_id → item_types                      | jonction courte, parcourue à la suppression d'un type d'item
+review_type_context_relations.relation_type_id → relation_types      | jonction courte, parcourue à la suppression d'un type de relation
+
+# Propositions visant un item : table courte, parcourue à la suppression d'un item (admin).
+proposals.item_id → items                     | table courte, parcourue à la suppression d'un item

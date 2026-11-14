@@ -100,8 +100,10 @@ async function suggest(query: string, cb: (list: PublicProfile[]) => void) {
   try {
     members ??= (await memberApi.list({ per_page: 100 })).data;
   } catch (e) {
+    // Rien de gardé : la saisie suivante redemande l'annuaire.
     notifyError(e);
-    members = [];
+    cb([]);
+    return;
   }
   const q = query.trim().toLowerCase();
   cb(

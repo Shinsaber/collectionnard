@@ -24,7 +24,7 @@ export default {
   },
   blocks: {
     title: "Membres bloqués",
-    help: "Un membre bloqué ne peut plus vous recommander d'item, ni commenter ou réagir à vos contenus signés ; ses avis signés, articles et commentaires vous sont masqués. Ses notes comptent toujours dans les moyennes, et un avis anonyme reste visible : le masquer le nommerait.",
+    help: "Un membre bloqué ne peut plus vous recommander d'item, ni commenter ou réagir à vos contenus signés ; ses avis, articles et commentaires vous sont masqués quand ils le nomment. Ses notes comptent toujours dans les moyennes. Un contenu qui ne nomme pas son auteur (avis anonyme, « Un membre ») reste visible et ne se bloque pas : signalez-le.",
     none: "Vous n'avez bloqué personne.",
     add: "Bloquer",
     addPlaceholder: "Nom d'utilisateur",

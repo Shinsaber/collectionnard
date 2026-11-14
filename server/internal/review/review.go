@@ -12,6 +12,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/shinsaber/colec/internal/label"
 	"github.com/shinsaber/colec/internal/privacy"
 )
 
@@ -31,10 +32,12 @@ var Languages = []string{"fr", "en"}
 // ValidLang tells whether lang is a language of the interface.
 func ValidLang(lang string) bool { return slices.Contains(Languages, lang) }
 
+// Visibilities lists the visibilities of a review: the levels of privacy, and
+// anonymous.
+var Visibilities = append(slices.Clone(privacy.Visibilities), privacy.Anonymous)
+
 // ValidVisibility tells whether v is a visibility of a review.
-func ValidVisibility(v string) bool {
-	return v == privacy.Anonymous || privacy.Valid(v)
-}
+func ValidVisibility(v string) bool { return slices.Contains(Visibilities, v) }
 
 // Round keeps one decimal, like the column reviews.rating.
 func Round(v float64) float64 { return math.Round(v*10) / 10 }
@@ -68,7 +71,7 @@ func CheckSchema(schema json.RawMessage) error {
 // Rate returns the rating of a detailed review: the average of its criteria.
 // Every criterion of the schema is required, and nothing else is accepted.
 func Rate(schema, criteria json.RawMessage) (float64, error) {
-	keys := privacy.Properties(schema)
+	keys := label.PropertyKeys(schema)
 	if len(keys) == 0 {
 		return 0, errors.New("this review type has no criteria")
 	}

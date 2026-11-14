@@ -46,6 +46,7 @@
                   items: d.item_types,
                   relations: d.relation_types,
                   collections: d.collection_types,
+                  reviews: d.review_types,
                 })
               }}
             </p>

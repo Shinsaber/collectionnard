@@ -185,7 +185,7 @@ func (h *Handler) UpdateProfile(w http.ResponseWriter, r *http.Request) {
 		respondError(w, http.StatusBadRequest, "bad_request", "avatar must be the url of an upload (/api/v1/uploads/…)")
 		return
 	case in.ProfileVisibility != "" && !privacy.Valid(in.ProfileVisibility):
-		respondError(w, http.StatusBadRequest, "bad_request", "profile_visibility: private, members or public")
+		respondError(w, http.StatusBadRequest, "bad_request", "profile_visibility: one of "+strings.Join(privacy.Visibilities, ", "))
 		return
 	}
 	user, err := h.Store.UpdateProfile(r.Context(), middleware.GetUserID(r.Context()), in)

@@ -365,8 +365,9 @@ export interface FriendLink {
   expires_at: string;
 }
 
+/** Contenu qui nomme son auteur au lecteur ; un contenu anonyme ne se bloque pas, il se signale. */
 export type BlockContentKind =
-  "review" | "comment" | "article" | "recommendation";
+  "review" | "comment" | "article" | "recommendation" | "friend_request";
 
 export type BlockCreate =
   { username: string } | { content_kind: BlockContentKind; content_id: string };
@@ -1289,6 +1290,7 @@ export interface DomainInfo {
   item_types: number;
   relation_types: number;
   collection_types: number;
+  review_types: number;
 }
 
 export type DomainOutcome =

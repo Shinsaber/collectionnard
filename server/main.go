@@ -5,12 +5,15 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -23,6 +26,9 @@ import (
 // refreshTokenPurgeInterval is how often expired refresh tokens are deleted.
 const refreshTokenPurgeInterval = time.Hour
 
+// shutdownTimeout is how long the server waits for the requests in flight once told to stop.
+const shutdownTimeout = 10 * time.Second
+
 const usage = `usage: colec-server [serve|migrate|seed|install-domain|create-user|hash-password]
 
   serve    (default) start the HTTP API
@@ -33,7 +39,7 @@ const usage = `usage: colec-server [serve|migrate|seed|install-domain|create-use
            SEED_ON_EMPTY=true as confirmation)
   install-domain [--dry-run] <domain>… | --all
            install or update domain packages (types); no argument: list them
-  create-user <username> <email> [--admin]
+  create-user <username> <email> [--admin|--contributor|--moderator]
            create an account; the password is prompted (or read from stdin)
   hash-password <pw>  print a bcrypt hash (to create a user by SQL)
 `
@@ -95,8 +101,10 @@ func serve() {
 		os.Exit(1)
 	}
 
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+	// SIGINT / SIGTERM end the context: runServer then stops accepting, waits for the requests in
+	// flight and for the background tasks, and only then does the process leave (audit Q-016).
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
 
 	// Database
 	pgStore, err := store.NewPgStore(ctx, cfg.DatabaseURL)
@@ -123,41 +131,69 @@ func serve() {
 		IdleTimeout:       60 * time.Second,
 	}
 
-	// Periodic purge of expired refresh tokens
-	go purgeRefreshTokens(ctx, pgStore)
+	tasks := []func(context.Context){
+		// Periodic purge of expired refresh tokens
+		func(ctx context.Context) { purgeRefreshTokens(ctx, pgStore) },
+		// Rappels de retard des prêts (P7-3), une fois par échéance
+		func(ctx context.Context) { h.RunReminders(ctx, handler.RemindersInterval) },
+	}
 	// Periodic purge of the uploads nothing references (UPLOAD_PURGE_INTERVAL ; 0 : admin button only)
 	if cfg.UploadPurgeInterval > 0 {
-		go h.RunUploadPurge(ctx, cfg.UploadPurgeInterval)
+		tasks = append(tasks, func(ctx context.Context) { h.RunUploadPurge(ctx, cfg.UploadPurgeInterval) })
 	}
-	// Rappels de retard des prêts (P7-3), une fois par échéance
-	go h.RunReminders(ctx, handler.RemindersInterval)
 
-	// Graceful shutdown
-	go func() {
-		sigCh := make(chan os.Signal, 1)
-		signal.Notify(sigCh, syscall.SIGINT, syscall.SIGTERM)
-		<-sigCh
-
-		shutdownCtx, cancelShutdown := context.WithTimeout(context.Background(), 10*time.Second)
-		defer cancelShutdown()
-
-		slog.Info("shutting down")
-		cancel()
-		if err := srv.Shutdown(shutdownCtx); err != nil {
-			slog.Error("shutdown", "err", err)
-		}
-	}()
-
+	ln, err := net.Listen("tcp", srv.Addr)
+	if err != nil {
+		slog.Error("server", "err", err)
+		os.Exit(1)
+	}
 	slog.Info("Collectionnard API listening",
 		"port", cfg.Port,
 		"access_token_ttl", cfg.AccessTokenTTL.String(),
 		"refresh_token_ttl", cfg.RefreshTokenTTL.String(),
 		"trusted_proxy", cfg.TrustedProxy,
 	)
-	if err := srv.ListenAndServe(); err != http.ErrServerClosed {
+	if err := runServer(ctx, srv, ln, shutdownTimeout, tasks...); err != nil {
 		slog.Error("server", "err", err)
-		os.Exit(1)
+		pgStore.Close()
+		os.Exit(1) // les defer ne s'exécutent pas : le store est fermé à la main juste avant
 	}
+}
+
+// runServer serves on ln and runs the background tasks until ctx is done (a
+// signal) or the server fails. It then stops accepting, waits for the requests
+// in flight (timeout at most) and for the tasks, which watch the context they
+// are given: returning earlier would let the process leave in the middle of an
+// import or an upload (audit Q-016).
+func runServer(ctx context.Context, srv *http.Server, ln net.Listener, timeout time.Duration, tasks ...func(context.Context)) error {
+	taskCtx, stopTasks := context.WithCancel(ctx)
+	defer stopTasks()
+	var wg sync.WaitGroup
+	for _, task := range tasks {
+		wg.Go(func() { task(taskCtx) })
+	}
+	served := make(chan error, 1)
+	go func() { served <- srv.Serve(ln) }()
+
+	var err error
+	select {
+	case err = <-served: // could not serve: nothing to wait for but the tasks
+	case <-ctx.Done():
+		slog.Info("shutting down")
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), timeout)
+		err = srv.Shutdown(shutdownCtx)
+		cancel()
+		// Serve returns http.ErrServerClosed as soon as Shutdown is called.
+		if serveErr := <-served; err == nil {
+			err = serveErr
+		}
+	}
+	stopTasks()
+	wg.Wait()
+	if errors.Is(err, http.ErrServerClosed) {
+		return nil
+	}
+	return err
 }
 
 func purgeRefreshTokens(ctx context.Context, s *store.PgStore) {

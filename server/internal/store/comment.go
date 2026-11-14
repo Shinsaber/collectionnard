@@ -54,7 +54,7 @@ func (s *PgStore) ListComments(ctx context.Context, kind string, targetID, viewe
 func (s *PgStore) GetComment(ctx context.Context, id uuid.UUID) (*model.Comment, error) {
 	c, err := scanComment(s.pool.QueryRow(ctx,
 		`SELECT `+commentColumns+` FROM comments c JOIN users u ON u.id = c.author_id WHERE c.id = $1`, id))
-	if err == pgx.ErrNoRows {
+	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
 	}
 	return c, err

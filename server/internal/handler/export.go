@@ -93,13 +93,19 @@ func (h *Handler) readImport(w http.ResponseWriter, r *http.Request, v any) (dry
 
 // parseDryRun reads the optional `dry_run` boolean (400 when malformed).
 func parseDryRun(w http.ResponseWriter, r *http.Request) (dryRun, ok bool) {
-	raw := r.URL.Query().Get("dry_run")
+	return parseOptionalBool(w, r, "dry_run")
+}
+
+// parseOptionalBool reads an optional boolean query parameter: false when
+// absent, 400 when it is neither true nor false.
+func parseOptionalBool(w http.ResponseWriter, r *http.Request, name string) (value, ok bool) {
+	raw := r.URL.Query().Get(name)
 	if raw == "" {
 		return false, true
 	}
 	b, err := strconv.ParseBool(raw)
 	if err != nil {
-		respondError(w, http.StatusBadRequest, "bad_request", "dry_run must be true or false")
+		respondError(w, http.StatusBadRequest, "bad_request", name+" must be true or false")
 		return false, false
 	}
 	return b, true

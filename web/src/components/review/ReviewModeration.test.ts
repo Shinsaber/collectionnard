@@ -106,6 +106,19 @@ describe("ReviewCard — réactions et signalement (I-1)", () => {
     w.unmount();
   });
 
+  // Audit S-008 : bloquer depuis un avis anonyme permettait de retrouver son auteur par différence.
+  it("ne propose de bloquer que l'auteur d'un avis signé ; un avis anonyme se signale", () => {
+    const anonymous = mountCard({
+      review: review({ visibility: "anonymous", author: undefined }),
+      reportable: true,
+    });
+    expect(anonymous.find('[data-test="block-author"]').exists()).toBe(false);
+    expect(anonymous.find('[data-test="review-report"]').exists()).toBe(true);
+
+    const signed = mountCard({ review: review(), reportable: true });
+    expect(signed.find('[data-test="block-author"]').exists()).toBe(true);
+  });
+
   it("montre à son auteur qu'un avis est masqué, avec le motif", () => {
     const w = mountCard({
       review: review({

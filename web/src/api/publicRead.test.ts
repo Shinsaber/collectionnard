@@ -4,7 +4,7 @@ import axios, {
   type InternalAxiosRequestConfig,
 } from "axios";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { collectionApi, httpForTests, publicApi } from "./client";
+import { collectionApi, httpForTests, navigation, publicApi } from "./client";
 import { getAccessToken, setTokens } from "./tokens";
 
 // Requêtes vues par l'adaptateur simulé : en-tête Authorization de chacune.
@@ -33,12 +33,13 @@ const adapter: AxiosAdapter = (config) => {
 
 describe("lectures publiques", () => {
   const original = httpForTests.defaults.adapter;
-  const href = window.location.href;
 
   beforeEach(() => {
     seen = [];
     httpForTests.defaults.adapter = adapter;
     vi.spyOn(axios, "post").mockRejectedValue(new Error("refresh refusé"));
+    // Audit Q-024 : jsdom ne navigue pas, l'espion dit si la page serait quittée.
+    vi.spyOn(navigation, "toLogin").mockImplementation(() => {});
     setTokens("vieux-jeton", "vieux-refresh");
   });
 
@@ -52,11 +53,12 @@ describe("lectures publiques", () => {
     await expect(publicApi.collection("c1")).resolves.toEqual({ id: "c1" });
     expect(seen).toEqual(["Bearer vieux-jeton", undefined]);
     expect(getAccessToken()).toBeNull();
-    expect(window.location.href).toBe(href);
+    expect(navigation.toLogin).not.toHaveBeenCalled();
   });
 
-  it("une route privée échoue toujours (pas de reprise anonyme)", async () => {
+  it("une route privée échoue toujours (pas de reprise anonyme) et renvoie vers /login", async () => {
     await expect(collectionApi.get("c1")).rejects.toBeInstanceOf(AxiosError);
     expect(seen).toEqual(["Bearer vieux-jeton"]);
+    await vi.waitFor(() => expect(navigation.toLogin).toHaveBeenCalledOnce());
   });
 });

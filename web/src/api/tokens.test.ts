@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import {
+  accessTokenSubject,
   clearTokens,
   getAccessToken,
   getRefreshToken,
@@ -22,6 +23,34 @@ describe("tokens", () => {
     clearTokens();
     expect(getAccessToken()).toBeNull();
     expect(getRefreshToken()).toBeNull();
+  });
+
+  // Audit S-012 : le compte de la session se lit dans le jeton d'accès, sans réseau.
+  it("lit le sujet du jeton d'accès, même expiré, et rien d'un jeton illisible", () => {
+    const part = (value: object) =>
+      btoa(JSON.stringify(value))
+        .replace(/\+/g, "-")
+        .replace(/\//g, "_")
+        .replace(/=+$/, "");
+    const jwt = (payload: object) =>
+      [part({ alg: "HS256" }), part(payload), "signature"].join(".");
+
+    expect(accessTokenSubject()).toBeNull();
+    setTokens(
+      jwt({ sub: "a0000000-0000-0000-0000-000000000002", exp: 1 }),
+      "r",
+    );
+    expect(accessTokenSubject()).toBe("a0000000-0000-0000-0000-000000000002");
+    for (const unreadable of [
+      "pas-un-jwt",
+      "a.b.c",
+      jwt({ role: "user" }),
+      jwt({ sub: 42 }),
+      jwt({ sub: "" }),
+    ]) {
+      setTokens(unreadable, "r");
+      expect(accessTokenSubject()).toBeNull();
+    }
   });
 
   it("remplace les tokens existants (rotation)", () => {

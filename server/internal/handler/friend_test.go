@@ -3,7 +3,9 @@ package handler_test
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"net/http"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -271,23 +273,33 @@ func TestFriendLinks(t *testing.T) {
 	if hashes[0] == created.Token {
 		t.Error("only the hash of the token is stored")
 	}
-	open := "/api/v1/friend-links/" + created.Token
+	// Audit S-010 : le jeton ne passe jamais dans le chemin (journalisé par nginx et par le serveur) ; il est en
+	// paramètre pour ouvrir le lien, dans le corps pour l'accepter.
+	open := "/api/v1/friend-links?token=" + url.QueryEscape(created.Token)
+	const acceptPath = "/api/v1/friend-links/accept"
+	accept := func() io.Reader { return strings.NewReader(`{"token":"` + created.Token + `"}`) }
 	if resp, body := call(t, mock, "GET", open, testutil.AdminToken(), nil); resp.StatusCode != http.StatusOK || !strings.Contains(body, "camille") {
 		t.Errorf("open: %d %s", resp.StatusCode, body)
 	}
-	if resp, _ := call(t, mock, "GET", "/api/v1/friend-links/nope", testutil.AdminToken(), nil); resp.StatusCode != http.StatusNotFound {
+	if resp, _ := call(t, mock, "GET", "/api/v1/friend-links?token=nope", testutil.AdminToken(), nil); resp.StatusCode != http.StatusNotFound {
 		t.Errorf("unknown token: %d", resp.StatusCode)
+	}
+	if resp, _ := call(t, mock, "GET", "/api/v1/friend-links", testutil.AdminToken(), nil); resp.StatusCode != http.StatusBadRequest {
+		t.Errorf("no token: %d", resp.StatusCode)
 	}
 	if resp, _ := call(t, mock, "GET", open, "", nil); resp.StatusCode != http.StatusUnauthorized {
 		t.Errorf("anonymous: %d", resp.StatusCode)
 	}
-	if resp, body := call(t, mock, "POST", open+"/accept", testutil.AdminToken(), nil); resp.StatusCode != http.StatusOK || used != hashes[0] ||
+	if resp, _ := call(t, mock, "POST", acceptPath, testutil.AdminToken(), strings.NewReader(`{}`)); resp.StatusCode != http.StatusBadRequest || used != "" {
+		t.Errorf("accept without a token: %d", resp.StatusCode)
+	}
+	if resp, body := call(t, mock, "POST", acceptPath, testutil.AdminToken(), accept()); resp.StatusCode != http.StatusOK || used != hashes[0] ||
 		len(notified) != 1 || notified[0] != owner || kinds[0] != model.NotifyFriendAccepted {
 		t.Errorf("accept: %d %s %v", resp.StatusCode, body, notified)
 	}
 
 	link.OwnerID = testutil.UserID
-	if resp, _ := call(t, mock, "POST", open+"/accept", user, nil); resp.StatusCode != http.StatusUnprocessableEntity {
+	if resp, _ := call(t, mock, "POST", acceptPath, user, accept()); resp.StatusCode != http.StatusUnprocessableEntity {
 		t.Errorf("own link: %d", resp.StatusCode)
 	}
 	link.OwnerID = owner
@@ -297,7 +309,7 @@ func TestFriendLinks(t *testing.T) {
 	}
 	mock.IsBlockedFn = nil
 	mock.UseFriendLinkFn = func(context.Context, string, uuid.UUID) (*model.Friendship, error) { return nil, store.ErrConflict }
-	if resp, body := call(t, mock, "POST", open+"/accept", testutil.AdminToken(), nil); resp.StatusCode != http.StatusConflict || !strings.Contains(body, "friendship_exists") {
+	if resp, body := call(t, mock, "POST", acceptPath, testutil.AdminToken(), accept()); resp.StatusCode != http.StatusConflict || !strings.Contains(body, "friendship_exists") {
 		t.Errorf("already friends: %d %s", resp.StatusCode, body)
 	}
 

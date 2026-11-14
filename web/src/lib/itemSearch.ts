@@ -4,7 +4,7 @@
 // quels dans l'URL du catalogue : une recherche se partage par lien.
 // Pendant Go : server/internal/itemquery (mêmes règles type → opérateurs).
 import type { LocationQuery } from "vue-router";
-import type { Schema } from "./schema";
+import { orderedKeys, widgetOf, type Schema } from "./schema";
 
 export const ATTR_PREFIX = "attr.";
 
@@ -38,16 +38,12 @@ function props(schema: Schema | null | undefined): Record<string, Prop> {
   return (schema?.properties ?? {}) as Record<string, Prop>;
 }
 
-function orderedPropKeys(schema: Schema | null | undefined): string[] {
-  const p = props(schema);
-  const order = ((schema?.["x-order"] as string[] | undefined) ?? []).filter(
-    (k) => k in p,
-  );
-  return [...order, ...Object.keys(p).filter((k) => !order.includes(k))];
-}
-
 /** Contrôle de filtre d'une propriété, ou `null` si elle n'est pas filtrable (galerie…). */
-export function filterField(key: string, prop: Prop): FilterField | null {
+export function filterField(
+  schema: Schema | null | undefined,
+  key: string,
+): FilterField | null {
+  const prop = props(schema)[key] ?? {};
   const type = prop.type;
   const en = Array.isArray(prop.enum)
     ? (prop.enum as unknown[]).map(String)
@@ -81,7 +77,7 @@ export function filterField(key: string, prop: Prop): FilterField | null {
       return null;
     }
     case "object":
-      return prop["x-widget"] === "i18n-text"
+      return widgetOf(schema, key) === "i18n-text"
         ? { key, control: "i18nText" }
         : null;
   }
@@ -90,16 +86,15 @@ export function filterField(key: string, prop: Prop): FilterField | null {
 
 /** Champs filtrables d'un schéma, dans l'ordre `x-order`. */
 export function filterFields(schema: Schema | null | undefined): FilterField[] {
-  const p = props(schema);
-  return orderedPropKeys(schema)
-    .map((k) => filterField(k, p[k]!))
+  return orderedKeys(schema)
+    .map((k) => filterField(schema, k))
     .filter((f): f is FilterField => f !== null);
 }
 
 /** Champs triables d'un schéma (scalaires), dans l'ordre `x-order`. */
 export function sortFields(schema: Schema | null | undefined): SortField[] {
   const p = props(schema);
-  return orderedPropKeys(schema)
+  return orderedKeys(schema)
     .filter((k) =>
       ["string", "integer", "number", "boolean"].includes(p[k]!.type as string),
     )

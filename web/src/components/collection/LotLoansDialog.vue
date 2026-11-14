@@ -1,5 +1,5 @@
 <template>
-  <!-- Prêts d'un lot (P7-3) : en cours, puis l'historique des prêts rendus. -->
+  <!-- Prêts d'un lot (P7-3) : en cours, puis l'historique des prêts rendus, par pages (audit Q-020). -->
   <ElDialog
     v-model="visible"
     :title="t('loans.loansTitle', { label })"
@@ -23,6 +23,16 @@
           />
         </ul>
       </section>
+      <ElPagination
+        class="justify-end"
+        hide-on-single-page
+        layout="prev, pager, next"
+        :total="total"
+        :page-size="perPage"
+        :current-page="page"
+        data-test="lot-loans-pager"
+        @current-change="onPage"
+      />
     </div>
     <template #footer>
       <ElButton @click="visible = false">{{ t("common.close") }}</ElButton>
@@ -35,6 +45,7 @@ import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { loanApi } from "@/api/client";
 import { useNotify } from "@/composables/useNotify";
+import { usePagination } from "@/composables/usePagination";
 import AppSpinner from "@/components/common/AppSpinner.vue";
 import LoanCard from "@/components/loans/LoanCard.vue";
 import type { CollectionItem, Loan } from "@/api/types";
@@ -50,8 +61,17 @@ const visible = defineModel<boolean>("visible", { required: true });
 
 const { t } = useI18n();
 const { notifyError } = useNotify();
-const loans = ref<Loan[]>([]);
-const loading = ref(false);
+const {
+  data: loans,
+  total,
+  page,
+  perPage,
+  loading,
+  load: fetchPage,
+  goToPage,
+} = usePagination<Loan>((params) =>
+  loanApi.listLot(props.collectionId, props.lot!.id, params),
+);
 const changed = ref(false);
 
 const groups = computed(() =>
@@ -71,19 +91,27 @@ const groups = computed(() =>
 
 function open() {
   changed.value = false;
+  goToPage(1);
   load();
 }
 
 async function load() {
   if (!props.lot) return;
-  loading.value = true;
   try {
-    loans.value = await loanApi.listLot(props.collectionId, props.lot.id);
+    await fetchPage();
+    // Dernier prêt de la page supprimé : on revient à la précédente.
+    if (loans.value.length === 0 && page.value > 1) {
+      goToPage(page.value - 1);
+      await fetchPage();
+    }
   } catch (e) {
     notifyError(e);
-  } finally {
-    loading.value = false;
   }
+}
+
+function onPage(p: number) {
+  goToPage(p);
+  load();
 }
 
 function onChanged() {

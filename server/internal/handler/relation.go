@@ -24,8 +24,20 @@ func (h *Handler) ListItemRelations(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	partOf, ok := parseOptionalBool(w, r, "part_of")
+	if !ok {
+		return
+	}
 	pg := parsePaginationDefault(r, relationsPerPage)
-	relations, total, err := h.Store.ListItemRelationsPage(r.Context(), itemID, relationTypeID, pg)
+	var relations []model.ItemRelation
+	var total int
+	var err error
+	if partOf {
+		// The membership of the item, whatever page its other relations fall on (audit Q-022).
+		relations, total, err = h.Store.ListPartOfPage(r.Context(), itemID, pg)
+	} else {
+		relations, total, err = h.Store.ListItemRelationsPage(r.Context(), itemID, relationTypeID, pg)
+	}
 	if err != nil {
 		handleStoreError(w, r, err)
 		return

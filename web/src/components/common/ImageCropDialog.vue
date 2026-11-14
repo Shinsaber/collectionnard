@@ -13,7 +13,7 @@
         step === 'straighten'
           ? 'schema.gallery.straightenTitle'
           : 'schema.gallery.cropTitle',
-        { category: category?.name ?? '' },
+        { category: categoryName },
       )
     "
     width="40rem"
@@ -131,7 +131,8 @@ import { computed, nextTick, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import Cropper from "cropperjs";
 import { useNotify } from "@/composables/useNotify";
-import { parseRatio, type ImageCategory } from "@/lib/schema";
+import { useLang } from "@/composables/useLang";
+import { categoryLabel, parseRatio, type ImageCategory } from "@/lib/schema";
 import {
   encodeImage,
   outputName,
@@ -154,6 +155,11 @@ const emit = defineEmits<{ done: [file: File] }>();
 const visible = defineModel<boolean>("visible", { required: true });
 
 const { t } = useI18n();
+const { lang } = useLang();
+/** Nom affiché de la catégorie (audit C-021). */
+const categoryName = computed(() =>
+  props.category ? categoryLabel(props.category, lang.value) : "",
+);
 const { notifyError } = useNotify();
 
 const container = ref<HTMLDivElement | null>(null);
@@ -236,7 +242,7 @@ async function mountCropper() {
   objectUrl = URL.createObjectURL(file);
   const img = document.createElement("img");
   img.src = objectUrl;
-  img.alt = props.category?.name ?? "";
+  img.alt = categoryName.value;
   cropper = new Cropper(img, { container: host, template: TEMPLATE });
   const image = cropper.getCropperImage();
   const selection = cropper.getCropperSelection();

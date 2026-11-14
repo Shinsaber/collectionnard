@@ -22,8 +22,10 @@ jobs:
         run: nix develop -c sh -c 'cd server && go vet ./...'
       - name: golangci-lint
         run: nix develop -c sh -c 'cd server && golangci-lint run ./...'
+      # -race : accès concurrents ; -shuffle : aucun test ne dépend de l'ordre. Les gardes G1 à G4
+      # (docs/tests.md § 4) tournent avec la suite.
       - name: go test
-        run: nix develop -c sh -c 'cd server && go test ./...'
+        run: nix develop -c sh -c 'cd server && go test -race -shuffle=on ./...'
       - name: govulncheck
         run: nix develop -c sh -c 'cd server && govulncheck ./...'
 
@@ -48,8 +50,13 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: cachix/install-nix-action@75c75c31ebece974e48ebc36b4ad125bd97bd97b # v31.11.3
-      - name: go test -tags integration (store)
-        run: nix develop -c sh -c 'cd server && go test -tags integration ./internal/store/'
+      # Tous les paquets, pour un profil de couverture fusionné (unitaires + SQL réel), comparé aux
+      # planchers de server/coverage-floors.txt (docs/tests.md § 2). Mélangés comme les unitaires : un test
+      # d'intégration qui compte ce que contient le seed prend sa propre copie de la base (seededStore).
+      - name: go test -tags integration, profil de couverture
+        run: nix develop -c sh -c 'cd server && go test -tags integration -shuffle=on -coverpkg=./... -coverprofile=cover.out ./...'
+      - name: planchers de couverture
+        run: nix develop -c sh -c 'cd server && go run ./internal/tools/covercheck cover.out'
 
   web:
     name: Frontend Vue
@@ -67,12 +74,45 @@ jobs:
         run: nix develop -c sh -c 'cd web && npm run format:check'
       - name: type-check
         run: nix develop -c sh -c 'cd web && npm run type-check'
-      - name: test
-        run: nix develop -c sh -c 'cd web && npm test'
+      # Tests, gardes G5 à G8 et planchers de couverture (vite.config.ts, docs/tests.md § 2). Un garde compare
+      # aussi le Node de ce shell à celui de web/Dockerfile, qui construit l'image publiée (audit C-011).
+      - name: test et couverture
+        run: nix develop -c sh -c 'cd web && npm run test:coverage'
       - name: build
         run: nix develop -c sh -c 'cd web && npm run build'
+      # Chargement initial et précache sous leurs plafonds, fiche d'un item sans markdown-it (audit Q-021).
+      - name: budget du bundle
+        run: nix develop -c sh -c 'cd web && npm run budget'
       - name: npm audit
         run: nix develop -c sh -c 'cd web && npm audit --audit-level=high'
+
+  # Sur une pull request, les deux images sont construites sans être publiées : un Dockerfile cassé, ou une
+  # image de base montée par Dependabot, se voit avant la fusion et non au moment de publier (audit C-011).
+  # Une seule architecture : la publication, elle, construit linux/amd64 et linux/arm64.
+  images-build:
+    name: Images Docker, construction seule (${{ matrix.image }})
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - image: server
+            context: .
+            dockerfile: server/Dockerfile
+          - image: web
+            context: web
+            dockerfile: web/Dockerfile
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.dockerfile }}
+          platforms: linux/amd64
+          push: false
+          cache-from: type=gha,scope=${{ matrix.image }}
 
   # Images Docker publiées sur GitHub Container Registry, une fois toutes les vérifications passées :
   # à chaque fusion dans main (étiquette `main`) et à chaque tag de version vX.Y.Z (`X.Y.Z`, `X.Y`,

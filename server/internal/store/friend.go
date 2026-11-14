@@ -118,6 +118,12 @@ func (s *PgStore) RequestFriend(ctx context.Context, from, to uuid.UUID) (*model
 	return f, tx.Commit(ctx)
 }
 
+// GetFriendRequest returns a pending request received by userID.
+func (s *PgStore) GetFriendRequest(ctx context.Context, userID, id uuid.UUID) (*model.Friendship, error) {
+	return scanFriendship(s.pool.QueryRow(ctx,
+		friendshipSelect+` WHERE f.id = $2 AND f.addressee_id = $1 AND f.status = 'pending'`, userID, id))
+}
+
 // AcceptFriendRequest accepts a request received by userID.
 func (s *PgStore) AcceptFriendRequest(ctx context.Context, userID, id uuid.UUID) (*model.Friendship, error) {
 	ct, err := s.pool.Exec(ctx, `UPDATE friendships f SET status = 'accepted', accepted_at = now()

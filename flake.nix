@@ -58,8 +58,9 @@
             gotools
             govulncheck
             golangci-lint
-            # Frontend (Node 22 LTS ; Node 20 retiré de nixpkgs)
-            nodejs_22
+            # Frontend : même version majeure que l'image de build de web/Dockerfile ; un test de garde
+            # compare les deux (web/src/conventions.test.ts, audit C-011)
+            nodejs_26
             # Base de données
             postgresql_16
             pgStart

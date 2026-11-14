@@ -185,10 +185,17 @@ func (s *PgStore) DeleteLoan(ctx context.Context, id uuid.UUID) error {
 	return nil
 }
 
-// ListLotLoans lists the loans of a lot: in progress first, then the history, latest first.
-func (s *PgStore) ListLotLoans(ctx context.Context, lotID uuid.UUID) ([]model.Loan, error) {
-	return collectLoans(s.pool.Query(ctx, loanSelect+` WHERE l.lot_id = $1
-		ORDER BY l.returned_at IS NOT NULL, l.lent_at DESC, l.created_at DESC`, lotID))
+// ListLotLoans lists a page of the loans of a lot, and their number: in
+// progress first, then the history, latest first (audit Q-020).
+func (s *PgStore) ListLotLoans(ctx context.Context, lotID uuid.UUID, pg model.Pagination) ([]model.Loan, int, error) {
+	var total int
+	if err := s.pool.QueryRow(ctx, `SELECT count(*) FROM loans WHERE lot_id = $1`, lotID).Scan(&total); err != nil {
+		return nil, 0, err
+	}
+	list, err := collectLoans(s.pool.Query(ctx, loanSelect+` WHERE l.lot_id = $1
+		ORDER BY l.returned_at IS NOT NULL, l.lent_at DESC, l.created_at DESC, l.id LIMIT $2 OFFSET $3`,
+		lotID, pg.PerPage, pg.Offset()))
+	return list, total, err
 }
 
 // ActiveLoans returns the loans in progress of the given lots, by lot.
@@ -240,10 +247,12 @@ func (s *PgStore) ListBorrowings(ctx context.Context, borrowerID uuid.UUID, stat
 	return s.listLoansWhere(ctx, ` WHERE l.borrower_id = $1 AND ou.disabled_at IS NULL`+loanStatus(status), borrowerID, pg)
 }
 
-// OverdueLoans lists the loans past their due date not reminded yet.
-func (s *PgStore) OverdueLoans(ctx context.Context) ([]model.Loan, error) {
+// OverdueLoans lists the loans past their due date not reminded yet, the
+// oldest due date first, limit at most: a pass of the reminders is bounded,
+// the next one takes the rest (audit Q-018).
+func (s *PgStore) OverdueLoans(ctx context.Context, limit int) ([]model.Loan, error) {
 	return collectLoans(s.pool.Query(ctx, loanSelect+` WHERE l.returned_at IS NULL AND l.due_at < current_date
-		AND l.reminded_at IS NULL AND ou.disabled_at IS NULL ORDER BY l.due_at`))
+		AND l.reminded_at IS NULL AND ou.disabled_at IS NULL ORDER BY l.due_at, l.id LIMIT $1`, limit))
 }
 
 // MarkLoansReminded records the reminder of the current due date.
