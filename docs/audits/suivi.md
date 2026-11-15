@@ -5,8 +5,10 @@ Les audits de qualité, conformité et sécurité sont lancés à la main avec `
 `docs/audits/AAAA-MM-DD.md` et met ce tableau à jour. Rien n'est corrigé pendant l'audit : les correctifs font l'objet d'un
 lot séparé, choisi par le mainteneur.
 
-- **Identifiants stables** : `S-nnn` sécurité, `Q-nnn` qualité et tests, `C-nnn` conformité aux conventions. Un constat garde
-  son identifiant d'un audit à l'autre ; la numérotation ne repart jamais à zéro.
+- **Identifiants stables** : `S-nnn` sécurité, `Q-nnn` qualité et tests, `C-nnn` conformité aux conventions, `U-nnn`
+  ergonomie et accessibilité du front (premier audit le 2026-11-14, conduit hors de `/audit` ; une checklist pour le
+  skill attend la fin de l'essai des skills d'ergonomie, piste notée dans [`idées.md`](../idées.md)). Un constat garde son
+  identifiant d'un audit à l'autre ; la numérotation ne repart jamais à zéro.
 - **États** : `ouvert` · `corrigé` (commit ou lot) · `accepté` (risque assumé, justification dans la colonne Suite) ·
   `obsolète` (le code concerné a disparu).
 - **Gravités** : critique · haute · moyenne · basse (définitions dans le modèle de rapport).
@@ -80,6 +82,69 @@ dans un timer systemd ou une crontab ; le rapport et ce tableau sont alors à re
 | C-020 | basse   | Onze RelationTypes sans `x-description` | [packages/books.json:1851](../../server/internal/domains/packages/books.json#L1851) | 2026-11-11 | corrigé | lot F des correctifs (2026-11-13) : onze `x-description` en `fr` et `en` (`books` v9, `music` v7) ; G4 vide |
 | C-021 | basse   | Catégories d'images affichées par leur clé technique | [item/ItemGallery.vue:19](../../web/src/components/item/ItemGallery.vue#L19) | 2026-11-11 | corrigé | lot F des correctifs (2026-11-13) : `label: {fr, en}` facultatif par catégorie, `categoryLabel` (repli sur la clé), saisi dans `SchemaImageCategories`, affiché par `ItemGallery`, `ImageGalleryField` et le recadrage ; 36 catégories libellées dans les sept paquets, exigées par G4 |
 | C-022 | basse   | Lectures de `x-order` / `x-widget` hors `lib/schema.ts`, petits désalignements Go / TS | [lib/itemSearch.ts:43](../../web/src/lib/itemSearch.ts#L43) | 2026-11-11 | corrigé | lot F des correctifs (2026-11-13) : `itemSearch.ts` passe par `orderedKeys` et `widgetOf`, `defaultImage` suit `x-order`, clés hors `x-order` par ordre alphabétique des deux côtés ; cas partagés `web/tests/fixtures/label-cases.json` (d'abord sous `server/`, déplacé le 2026-11-14 : hors du contexte de l'image du front) lus par le Go et Vitest ; G7 vide |
+| U-001 | haute   | « Mes collections » n'affiche que les 20 premières | [views/CollectionsView.vue:193](../../web/src/views/CollectionsView.vue#L193) | 2026-11-14 | ouvert | confirmé par le mainteneur (2026-11-15) ; plan : lot 1 |
+| U-002 | haute   | Sur mobile, le bouton flottant cache la pagination d'une collection | [views/CollectionDetailView.vue:100](../../web/src/views/CollectionDetailView.vue#L100) | 2026-11-14 | ouvert | confirmé par le mainteneur (2026-11-15) ; plan : lot 1 |
+| U-003 | haute   | Ajout d'un item : un résultat ne se choisit pas au clavier | [collection/CollectionAddItemDialog.vue:43](../../web/src/components/collection/CollectionAddItemDialog.vue#L43) | 2026-11-14 | ouvert | plan : lot 3 (parcours en étapes, demandé par le mainteneur) |
+| U-004 | haute   | Une recherche sans résultat casse l'ajout d'un item et la page « Scanner » : l'API renvoie `data: null` | [store/item.go:49](../../server/internal/store/item.go#L49) | 2026-11-14 | ouvert | confirmé par le mainteneur (2026-11-15, captures), reproduit ; plan : premier correctif de la branche, avant le lot 0 |
+| U-005 | haute   | Notifications : panneau exposé en infobulle, hors d'atteinte au clavier | [layout/NotificationBell.vue:2](../../web/src/components/layout/NotificationBell.vue#L2) | 2026-11-14 | ouvert | confirmé par le mainteneur (2026-11-15) ; plan : lot 1 |
+| U-006 | haute   | Demandes d'ami : sur téléphone, le nom de l'expéditeur disparaît | [account/FriendsPanel.vue:42](../../web/src/components/account/FriendsPanel.vue#L42) | 2026-11-14 | ouvert | confirmé par le mainteneur (2026-11-15, capture) ; plan : lot 1 |
+| U-007 | haute   | Sources externes : une œuvre ne se choisit pas au clavier | [external/ExternalWorkSearch.vue:55](../../web/src/components/external/ExternalWorkSearch.vue#L55) | 2026-11-14 | ouvert | reporté par le mainteneur (2026-11-15) : sources externes reprises à leur ouverture aux membres |
+| U-008 | moyenne | Les petites variantes d'Element Plus échappent à la règle mobile | [assets/main.css:279](../../web/src/assets/main.css#L279) | 2026-11-14 | ouvert | plan : lot 2 |
+| U-009 | moyenne | Cibles maison de 24 à 32 px pour des actions courantes | [common/FilterChip.vue:9](../../web/src/components/common/FilterChip.vue#L9) | 2026-11-14 | ouvert | plan : lot 2 |
+| U-010 | moyenne | Vignettes d'image : boutons de 24 px, invisibles sur tablette, suppression immédiate | [common/ImageGalleryField.vue:44](../../web/src/components/common/ImageGalleryField.vue#L44) | 2026-11-14 | ouvert | plan : lot 2 |
+| U-011 | moyenne | Choix radio qui ne passent pas à la ligne | [gifts/ReceiveGiftDialog.vue:21](../../web/src/components/gifts/ReceiveGiftDialog.vue#L21) | 2026-11-14 | ouvert | plan : lot 2 |
+| U-012 | moyenne | En-tête des pages publiques plus large qu'un téléphone | [layout/PublicLayout.vue:3](../../web/src/components/layout/PublicLayout.vue#L3) | 2026-11-14 | ouvert | supposé (largeurs estimées) ; plan : lot 2 |
+| U-013 | moyenne | Liste d'une collection : colonne d'actions hors de l'écran entre 768 et ~1 300 px | [collection/CollectionItemList.vue:91](../../web/src/components/collection/CollectionItemList.vue#L91) | 2026-11-14 | ouvert | supposé (largeurs estimées) ; plan : lot 2 |
+| U-014 | moyenne | Bordure des champs à 1,43:1 | [assets/main.css:126](../../web/src/assets/main.css#L126) | 2026-11-14 | ouvert | plan : lot 2 ; décision du mainteneur (2026-11-15) : contraste adapté à 3:1, teintes validées sur captures avant et après |
+| U-015 | moyenne | Déconnexion collée au choix du thème | [layout/AppUserCard.vue:65](../../web/src/components/layout/AppUserCard.vue#L65) | 2026-11-14 | ouvert | plan : lot 2 |
+| U-016 | moyenne | Erreurs des formulaires générés : non reliées, non marquées, sans focus | [common/DynamicForm.vue:151](../../web/src/components/common/DynamicForm.vue#L151) | 2026-11-14 | ouvert | plan : lot 5 |
+| U-017 | moyenne | Fiche créée pendant l'envoi d'une image : l'image se perd | [item/ItemEditDialog.vue:99](../../web/src/components/item/ItemEditDialog.vue#L99) | 2026-11-14 | ouvert | plan : lot 1 |
+| U-018 | moyenne | Envoi d'image en échec : photo, redressement et recadrage à refaire | [common/ImageGalleryField.vue:367](../../web/src/components/common/ImageGalleryField.vue#L367) | 2026-11-14 | ouvert | plan : lot 5 |
+| U-019 | moyenne | Dialogues fermés sans garde : saisie ou lien unique perdus | [item/ItemEditDialog.vue:2](../../web/src/components/item/ItemEditDialog.vue#L2) | 2026-11-14 | ouvert | plan : lot 5 |
+| U-020 | moyenne | Curseur vide affiché à son minimum, impossible à vider | [common/DynamicForm.vue:69](../../web/src/components/common/DynamicForm.vue#L69) | 2026-11-14 | ouvert | plan : lot 1 |
+| U-021 | moyenne | Date de retour enregistrée à chaque frappe | [loans/LoanCard.vue:74](../../web/src/components/loans/LoanCard.vue#L74) | 2026-11-14 | ouvert | supposé (selon le navigateur) ; plan : lot 1 |
+| U-022 | moyenne | Mot de passe trop court signalé par la seule couleur | [account/PasswordFields.vue:13](../../web/src/components/account/PasswordFields.vue#L13) | 2026-11-14 | ouvert | plan : lot 5 |
+| U-023 | moyenne | Ignorer une recommandation, bloquer par nom, révoquer un lien d'ami : sans confirmation | [views/RecommendationsView.vue:147](../../web/src/views/RecommendationsView.vue#L147) | 2026-11-14 | ouvert | plan : lot 6 |
+| U-024 | moyenne | Retouche d'image : cadre au glisser seulement, focus d'un coin invisible | [common/ImageCropDialog.vue:187](../../web/src/components/common/ImageCropDialog.vue#L187) | 2026-11-14 | ouvert | plan : lot 5 |
+| U-025 | moyenne | Focus invisible sur « Choisir un avatar » | [views/ProfileView.vue:50](../../web/src/views/ProfileView.vue#L50) | 2026-11-14 | ouvert | plan : lot 5 |
+| U-026 | moyenne | Changement de page : ni titre ni focus | [router/index.ts:259](../../web/src/router/index.ts#L259) | 2026-11-14 | ouvert | plan : lot 4 |
+| U-027 | moyenne | Échec de chargement présenté comme un état vide ou « introuvable » | [views/ItemDetailView.vue:2](../../web/src/views/ItemDetailView.vue#L2) | 2026-11-14 | ouvert | plan : lot 4 |
+| U-028 | moyenne | Résultats de recherche et de scan non annoncés | [views/ItemsView.vue:5](../../web/src/views/ItemsView.vue#L5) | 2026-11-14 | ouvert | plan : lot 4 |
+| U-029 | moyenne | État perdu au retour : collection, fiche, modération, listes de types | [views/CollectionDetailView.vue:181](../../web/src/views/CollectionDetailView.vue#L181) | 2026-11-14 | ouvert | plan : lot 6 |
+| U-030 | moyenne | Page « Scanner » : codes perdus dès qu'on la quitte | [views/ScanView.vue:181](../../web/src/views/ScanView.vue#L181) | 2026-11-14 | ouvert | plan : lot 6 |
+| U-031 | moyenne | Visionneuse : focus ni retenu ni rendu | [common/ImageLightbox.vue:240](../../web/src/components/common/ImageLightbox.vue#L240) | 2026-11-14 | ouvert | plan : lot 4 |
+| U-032 | moyenne | Modération : focus perdu après chaque décision | [views/ModerationView.vue:14](../../web/src/views/ModerationView.vue#L14) | 2026-11-14 | ouvert | plan : lot 4 |
+| U-033 | moyenne | Graphe sans alternative non visuelle | [views/GraphView.vue:42](../../web/src/views/GraphView.vue#L42) | 2026-11-14 | ouvert | plan : lot 4 |
+| U-034 | moyenne | Note moyenne cachée par le nom du bouton des avis | [review/ReviewHeaderSummary.vue:5](../../web/src/components/review/ReviewHeaderSummary.vue#L5) | 2026-11-14 | ouvert | plan : lot 7 |
+| U-035 | moyenne | Sens d'une relation donné par une flèche masquée | [item/RelationTree.vue:47](../../web/src/components/item/RelationTree.vue#L47) | 2026-11-14 | ouvert | plan : lot 7 |
+| U-036 | moyenne | Retard d'un prêt dit par la couleur et une infobulle | [collection/LoanFlag.vue:6](../../web/src/components/collection/LoanFlag.vue#L6) | 2026-11-14 | ouvert | plan : lot 7 |
+| U-037 | moyenne | Résumé lu des courbes limité aux 12 premiers mois | [stats/StatsChart.vue:60](../../web/src/components/stats/StatsChart.vue#L60) | 2026-11-14 | ouvert | plan : lot 7 |
+| U-038 | moyenne | Import, purge, domaines : second lancement possible pendant le premier | [admin/ImportExportView.vue:38](../../web/src/views/admin/ImportExportView.vue#L38) | 2026-11-14 | ouvert | plan : lot 1 |
+| U-039 | moyenne | Éditeur de schéma : champ sans clé écarté sans message | [common/SchemaBuilder.vue:209](../../web/src/components/common/SchemaBuilder.vue#L209) | 2026-11-14 | ouvert | plan : lot 1 |
+| U-040 | moyenne | Éditeur de schéma : suppression d'un champ sans confirmation, focus perdu | [common/SchemaFieldCard.vue:133](../../web/src/components/common/SchemaFieldCard.vue#L133) | 2026-11-14 | ouvert | plan : lot 6 |
+| U-041 | moyenne | Changement de rôle appliqué aussitôt, vers administrateur compris | [admin/UsersView.vue:29](../../web/src/views/admin/UsersView.vue#L29) | 2026-11-14 | ouvert | plan : lot 6 |
+| U-042 | moyenne | Éditeur de type : erreur d'enregistrement dans un toast seulement | [admin/TypeEditorView.vue:338](../../web/src/views/admin/TypeEditorView.vue#L338) | 2026-11-14 | ouvert | plan : lot 5 |
+| U-043 | basse   | Barres fixes du mobile sans `scroll-padding` | [layout/AppTopBar.vue:3](../../web/src/components/layout/AppTopBar.vue#L3) | 2026-11-14 | ouvert | plan : lot 2 |
+| U-044 | basse   | Textes de contenu à 10 ou 11 px | [item/ItemGallery.vue:60](../../web/src/components/item/ItemGallery.vue#L60) | 2026-11-14 | ouvert | plan : lot 2 |
+| U-045 | basse   | Titres tronqués sans accès au texte complet | [item/RelationTree.vue:80](../../web/src/components/item/RelationTree.vue#L80) | 2026-11-14 | ouvert | plan : lot 2 |
+| U-046 | basse   | Niveaux de titres sautés | [views/ItemDetailView.vue:136](../../web/src/views/ItemDetailView.vue#L136) | 2026-11-14 | ouvert | plan : lots 3 et 7 |
+| U-047 | basse   | Emplacement actif non annoncé sur les sous-pages | [layout/AppTabBar.vue:22](../../web/src/components/layout/AppTabBar.vue#L22) | 2026-11-14 | ouvert | plan : lot 7 |
+| U-048 | basse   | Noms accessibles : « Plus », groupes sans nom, boutons répétés sans objet | [collection/CollectionMoreMenu.vue:8](../../web/src/components/collection/CollectionMoreMenu.vue#L8) | 2026-11-14 | ouvert | plan : lot 7 |
+| U-049 | basse   | Note d'un avis et modification d'un commentaire mal nommées | [review/ReviewForm.vue:26](../../web/src/components/review/ReviewForm.vue#L26) | 2026-11-14 | ouvert | plan : lot 5 |
+| U-050 | basse   | Réinitialisation : lien qui enveloppe un bouton, jeton absent non expliqué | [views/ResetPasswordView.vue:10](../../web/src/views/ResetPasswordView.vue#L10) | 2026-11-14 | ouvert | plan : lot 7 |
+| U-051 | basse   | « Refuser » une proposition sans confirmation, commentaire réclamé en toast | [views/ProposalDetailView.vue:129](../../web/src/views/ProposalDetailView.vue#L129) | 2026-11-14 | ouvert | plan : lot 6 |
+| U-052 | basse   | « Rendu aujourd'hui » sans annulation | [loans/LoanCard.vue:76](../../web/src/components/loans/LoanCard.vue#L76) | 2026-11-14 | ouvert | plan : lot 6 |
+| U-053 | basse   | Champs JSON sans aide | [common/DynamicForm.vue:138](../../web/src/components/common/DynamicForm.vue#L138) | 2026-11-14 | ouvert | plan : lot 5 |
+| U-054 | basse   | Pas de clavier numérique pour les EAN et ISBN | [common/DynamicForm.vue:286](../../web/src/components/common/DynamicForm.vue#L286) | 2026-11-14 | ouvert | plan : lot 5 |
+| U-055 | basse   | Journal de modération vide sans message | [moderation/ModerationLog.vue:3](../../web/src/components/moderation/ModerationLog.vue#L3) | 2026-11-14 | ouvert | plan : lot 7 |
+| U-056 | basse   | Rapports d'import et de domaine non annoncés | [admin/ImportExportView.vue:54](../../web/src/views/admin/ImportExportView.vue#L54) | 2026-11-14 | ouvert | plan : lot 4 |
+| U-057 | basse   | Aucune règle `prefers-reduced-motion` | [assets/main.css:405](../../web/src/assets/main.css#L405) | 2026-11-14 | ouvert | plan : lot 7 |
+| U-058 | basse   | Couleur de la barre du navigateur selon le système, pas le thème choisi | [index.html:16](../../web/index.html#L16) | 2026-11-14 | ouvert | plan : lot 7 |
+| U-059 | basse   | Placeholder à 3,09:1, étoile moyenne à 2,48:1 | [assets/main.css:125](../../web/src/assets/main.css#L125) | 2026-11-14 | ouvert | plan : lot 2 |
+| U-060 | moyenne | Sources externes : changer de connecteur efface tout le travail sans confirmation | [admin/ExternalImportView.vue:225](../../web/src/views/admin/ExternalImportView.vue#L225) | 2026-11-14 | ouvert | reporté par le mainteneur (2026-11-15), comme U-007 |
+| U-061 | moyenne | Sources externes : étapes et résultats de l'import non annoncés, focus perdu | [admin/ExternalImportView.vue:48](../../web/src/views/admin/ExternalImportView.vue#L48) | 2026-11-14 | ouvert | reporté par le mainteneur (2026-11-15), comme U-007 |
+| U-062 | basse   | Sources externes : retrait d'une édition choisie, bouton mal nommé de 14 px | [external/ExternalEditionSearch.vue:47](../../web/src/components/external/ExternalEditionSearch.vue#L47) | 2026-11-14 | ouvert | reporté par le mainteneur (2026-11-15), comme U-007 |
+| U-063 | basse   | Sources externes : titres sautés, lien qui enveloppe un bouton | [external/ExternalPlanView.vue:12](../../web/src/components/external/ExternalPlanView.vue#L12) | 2026-11-14 | ouvert | reporté par le mainteneur (2026-11-15), comme U-007 |
 
 ## Audits réalisés
 
@@ -87,3 +152,4 @@ dans un timer systemd ou une crontab ; le rapport et ce tableau sont alors à re
 | ---------- | ------- | --------- | ------------------------ | -------- | -------- |
 | 2026-11-01 | 4b5c496 | tout      | [rapport](2026-11-01.md) | 25       | 0        |
 | 2026-11-11 | 6e3db72 | tout      | [rapport](2026-11-11.md) | 36       | 24       |
+| 2026-11-14 | 50ab704 | ergonomie | [rapport](2026-11-14.md) | 63       | 0        |

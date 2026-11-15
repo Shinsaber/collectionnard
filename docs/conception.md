@@ -630,6 +630,27 @@ partout ; planchers de couverture validés.
       en dix requêtes, fiche allégée de markdown-it et garde du budget du bundle, appartenance lue à part
       (`part_of`), mesures d'`outils.sh` justes.
 
+### Correctifs de l'audit d'ergonomie du 2026-11-14
+
+Premier audit d'ergonomie et d'accessibilité du front (`docs/audits/2026-11-14.md`, 63 constats `U-`, dont 7 hauts).
+Lots, décisions et test de chaque constat : `docs/phases/correctifs-ux-2026-11.md` ; branche `correctifs-ux-2026-11`,
+ouverte le 2026-11-15, un commit par lot. Décisions du 2026-11-15 : l'accessibilité des sources externes attend leur ouverture aux
+membres (U-007, U-060 à U-063) ; l'ajout d'un item à une collection est revu en étapes ; axe-core dans Vitest et
+Playwright (documenté) retenus ; cibles de 44 px au toucher et 24 px à la souris ; bordure des champs à 3:1, validée sur
+captures ; confirmation des actions qui détruisent ; dimension « ergonomie » de `/audit` et sorties d'une recherche
+d'ajout sans résultat notées dans `docs/idées.md`.
+
+- [ ] **Lot 0 — Filet** : règle des tableaux de `web/CLAUDE.md` corrigée, gardes G9 (sélection par ligne de tableau),
+      G10 (contrastes des jetons) et G11 (pagination affichée) ; axe-core et Playwright, documentés.
+- [ ] **Lot 1 — Parcours bloqués et pertes de données** (U-001, U-002, U-004 à U-006, U-017, U-020, U-021, U-038,
+      U-039).
+- [ ] **Lot 2 — Tactile, mise en page et contrastes** (U-008 à U-015, U-043 à U-045, U-059).
+- [ ] **Lot 3 — Ajout d'un item à une collection en étapes** (U-003).
+- [ ] **Lot 4 — Focus, annonces et erreurs de chargement** (U-026 à U-028, U-031 à U-033, U-056).
+- [ ] **Lot 5 — Formulaires et images** (U-016, U-018, U-019, U-022, U-024, U-025, U-042, U-049, U-053, U-054).
+- [ ] **Lot 6 — Confirmations et état dans l'URL** (U-023, U-029, U-030, U-040, U-041, U-051, U-052).
+- [ ] **Lot 7 — Sémantique et finitions** (U-034 à U-037, U-046 à U-048, U-050, U-055, U-057, U-058).
+
 ---
 
 ## 9. Stack technique
