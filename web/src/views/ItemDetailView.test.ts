@@ -26,6 +26,13 @@ vi.mock("@/api/client", () => ({
   articleApi: { list: () => Promise.resolve({ data: [], total: 0 }) },
   extractApiError: () => ({ message: "" }),
 }));
+// Sections d'avis et d'articles chargées à la demande (`defineAsyncComponent`) : un bouchon par nom
+// ne les remplace pas, et leur `import()` se résolvait après la fin du fichier (« Vite module runner
+// has been closed », erreur non gérée qui fait échouer la suite selon le moment).
+vi.mock("@/components/review/lazy", () => ({
+  ReviewSection: { name: "ReviewSection", render: () => null },
+  ArticleSection: { name: "ArticleSection", render: () => null },
+}));
 
 /** Réponse paginée de `GET /items/{id}/relations` (une page). */
 function page<T>(data: T[]) {
