@@ -45,6 +45,7 @@ Pinia · Vue Router (lazy imports) · alias `@` → `src/`.
 | `src/lib/itemSearch.ts`               | Recherche du catalogue : champs filtrables / triables d'un schéma, état ↔ query (URL = paramètres de `GET /items`) |
 | `src/lib/externalPlan.ts`             | Aperçu d'un import externe : regroupement par édition (et par saison d'une série : rôle `season`), sélection par défaut, relation au parent (`role` = vocabulaire du connecteur, jamais un ItemType) |
 | `src/i18n/`                          | vue-i18n : registre des langues (`langs.ts`), instance + locales Element Plus (`index.ts`), catalogues `locales/<lang>/<ns>.ts` (fr = référence typée) |
+| `e2e/`, `playwright.config.ts`, `tsconfig.e2e.json` | Contrôles dans un navigateur (Playwright, audit d'ergonomie du 2026-11-14) : pile jetable `stack.sh`, données `donnees.setup.ts`, mesures `mesures.ts`, contrôles `layout.spec.ts` (écarts connus `connus.json`), captures `captures.spec.ts` ; voir « Règles » |
 
 ## Règles
 
@@ -63,7 +64,10 @@ Pinia · Vue Router (lazy imports) · alias `@` → `src/`.
   (affiche le message de l'API, y compris le 413 d'un upload).
 - Accessibilité : un `aria-label` sur tout bouton sans texte (icônes `pi pi-*` dans le slot d'`ElButton`,
   `aria-hidden`), un `alt` sur toute image, `label for` / `id` sur les champs (DynamicForm génère ses ids
-  avec `useId()`), tableaux cliquables en `highlight-current-row` (navigation clavier).
+  avec `useId()`). Les lignes d'`ElTable` ne prennent pas le focus (Element Plus 2.14 : ni `tbody` ni les lignes,
+  aucune touche gérée ; `highlight-current-row` ne fait que surligner) : une ligne cliquable porte un `RouterLink`, un
+  choix parmi des résultats se fait par radios (garde G9, audit U-003). Couleurs : un couple de jetons ajouté à
+  l'interface se déclare dans `tests/contrast-pairs.json` (garde G10).
 - Composants UI : Element Plus uniquement (MIT). Lignes d'`ElTable` : le slot `#default="{ row }"` n'est
   pas générique, caster `(row as Item)`. Pagination serveur : `ElPagination` + `pag.goToPage(p)`.
   Jamais de dépendance UI sous licence non libre (PrimeVue ≥ 5 est sous PrimeUI License : exclu).
@@ -100,7 +104,11 @@ Pinia · Vue Router (lazy imports) · alias `@` → `src/`.
   autres tests : **G5** tout `.vue` de `views/` et `components/` est importé directement par un `*.test.ts`
   (`tests/untested.json` : seuls 22 composants sans fonctionnel, rendus par le test d'un parent qu'ils nomment,
   décision 6) ; **G6** aucun `.vue` au-dessus de 400 lignes, et un fichier en exception ne grandit pas
-  (`tests/oversized.json`) ; **G7** `v-html` (dans `review/MarkdownBody.vue` seulement), `axios` hors `isAxiosError`, lecture d'une clé `x-*` et noms ou UUID des
+  (`tests/oversized.json`) ; **G9** un `ElTable` qui choisit une ligne (`@current-change`, `@row-click`) porte un
+  `RouterLink` (`tests/row-selection.json`) ; **G10** les couples de `tests/contrast-pairs.json` atteignent leur seuil
+  (4,5:1 texte, 3:1 graphique ou contour de contrôle) dans les deux thèmes, jetons lus dans `main.css` (Vitest rend
+  vide un CSS importé : `test.css.include` laisse passer celui-ci) ; **G11** un `.vue` qui appelle `usePagination`
+  contient une `ElPagination` (`tests/pagination.json`) ; **G7** `v-html` (dans `review/MarkdownBody.vue` seulement), `axios` hors `isAxiosError`, lecture d'une clé `x-*` et noms ou UUID des
   types des paquets seulement aux endroits prévus (`tests/single-points.json`) ; **G8** la fixture des schémas
   correspond aux paquets (`tests/fixtures-missing.json`) ; **version de Node** : l'image de build (`Dockerfile`),
   `@types/node` et le Node qui lance les tests (celui du flake) ont la même version majeure — une montée se fait
@@ -108,6 +116,26 @@ Pinia · Vue Router (lazy imports) · alias `@` → `src/`.
   `scripts/bundle-budget.mjs`, en CI) : chargement initial ≤ 280 KiB gzip, précache ≤ 4 100 KiB sans la police SVG de
   primeicons, fiche d'un item sans markdown-it (avis et articles chargés par `components/review/lazy.ts`, audit Q-021). Chaque liste associe un écart connu à son constat : une
   entrée devenue inutile ou sans raison fait échouer le garde, en ajouter une est une décision du mainteneur.
+- Accessibilité dans les tests de montage (décision 2 de l'audit d'ergonomie, `docs/tests.md` § 1) :
+  `await expectAccessible(wrapper, "Sujet")` (`tests/a11y.ts`, axe-core) ; `document.body` pour un contenu téléporté
+  (dialogue, popover). Violations connues dans `tests/a11y-known.json` (sujet → règle → constat), liste qui ne fait que
+  fondre. Règles de mise en page coupées (jsdom). Tout composant touché par un lot de l'audit d'ergonomie gagne un appel.
+- Contrôles dans un navigateur (`e2e/`, Playwright ; décision 3, `docs/tests.md` § 1) : `layout.spec.ts` contrôle quatre
+  pages dans les projets `mobile` (375 px, tactile), `tablette` (768 px, tactile) et `bureau` (1 280 px) avec les
+  règles de `mesures.ts` (défilement en largeur, cibles de 44 px au toucher et 24 px à la souris, rien sous une barre
+  fixe) ; écarts connus dans `e2e/connus.json` ; `donnees.setup.ts` (projet `données`) crée par l'API ce que le seed
+  n'a pas et écrit les sessions (`e2e/.auth/`) ; `stack.sh` est la pile jetable (PostgreSQL 55440, serveur 18080),
+  `vite preview` sert le bundle (4180, `API_TARGET`) ; `captures.spec.ts` (projet `captures`) produit les images avant
+  / après d'un changement visuel. Commandes, depuis `web/` : `nix develop .#e2e -c npm run e2e` ;
+  `CAPTURES=avant nix develop .#e2e -c npm run e2e:captures` (images dans `e2e/captures/avant/`). Chromium vient de
+  nixpkgs, jamais de `npx playwright install` ; `@playwright/test` est épinglé sur la version de nixpkgs (garde
+  « Playwright » ; une montée de nixpkgs change les deux). Pièges vus en l'écrivant : `browsers-chromium` de nixpkgs
+  n'a pas le « headless shell », d'où `channel: "chromium"` ; sans `gracefulShutdown`, Playwright tue la pile par
+  SIGKILL et le PostgreSQL lancé par `pg_ctl` survit en gardant son port ; la fonction passée à `page.evaluate` est
+  sérialisée (rien d'importé, tout dedans) ; `pgrep postgres` montre aussi les conteneurs Docker (autre uid) : ne
+  jamais les arrêter ; Vitest rend vide un CSS importé, même en `?raw` (`test.css.include` laisse passer `main.css`
+  pour G10) ; un projet TypeScript référencé (`tsconfig.e2e.json`) ne peut pas être en `noEmit` : déclarations dans
+  `node_modules/.tmp`.
 - Versions liées : `vitest` et `@vitest/coverage-istanbul` montent ensemble. `vue-tsc` est **épinglé en 3.3.13** :
   la 3.3.14 refuse du code valide (`ArticleSection.vue`, `auth.isAuthenticated` dans un gabarit : TS2339) ; à
   réessayer à chaque audit, sans toucher au code pour la contourner.

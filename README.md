@@ -155,6 +155,9 @@ nix develop -c npm run type-check
 nix develop -c npm run test:coverage      # tests, tests de garde et planchers de couverture (`npm test` : sans couverture)
 nix develop -c npm run build
 nix develop -c npm audit --audit-level=high
+# Mise en page dans un navigateur (Playwright, Chromium de nixpkgs) : pile jetable lancée et arrêtée par la commande
+nix develop .#e2e -c npm run e2e
+CAPTURES=avant nix develop .#e2e -c npm run e2e:captures   # images avant / après d'un changement visuel
 ```
 
 Tout changement arrive avec ses tests, et la couverture ne baisse pas : la CI échoue sous un plancher

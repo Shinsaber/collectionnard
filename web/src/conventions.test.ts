@@ -2,18 +2,26 @@ import { describe, expect, it } from "vitest";
 import {
   againstExceptions,
   axiosMisuses,
+  contrastRatio,
+  cssColorTokens,
   importedVueFiles,
   lineAt,
   lineCount,
+  rowSelectingTables,
   sameJson,
   stripComments,
   withoutReason,
 } from "../tests/conventions";
+import { expectAccessible } from "../tests/a11y";
 import dockerfile from "../Dockerfile?raw";
 import packageJson from "../package.json";
+import mainCss from "./assets/main.css?raw";
+import contrastPairsJson from "../tests/contrast-pairs.json";
 import fixtureJson from "../tests/fixtures/seed-schemas.json";
 import fixturesMissingJson from "../tests/fixtures-missing.json";
 import oversizedJson from "../tests/oversized.json";
+import paginationJson from "../tests/pagination.json";
+import rowSelectionJson from "../tests/row-selection.json";
 import singlePointsJson from "../tests/single-points.json";
 import untestedJson from "../tests/untested.json";
 
@@ -45,6 +53,31 @@ const oversized = oversizedJson as Record<
 const singlePoints = singlePointsJson as Record<string, Exceptions>;
 const fixturesMissing = fixturesMissingJson as Exceptions;
 const fixture = fixtureJson as SeedSchema[];
+const rowSelection = rowSelectionJson as Exceptions;
+const pagination = paginationJson as Exceptions;
+const contrastPairs = contrastPairsJson as {
+  pairs: { fg: string; bg: string; min: number; role: string }[];
+  exceptions: Exceptions;
+};
+
+/** Vérifie les écarts d'un garde contre sa liste d'exceptions (`tests/<fichier>`). */
+function expectKnown(
+  rule: string,
+  file: string,
+  found: string[],
+  exceptions: Exceptions,
+) {
+  const { unlisted, stale } = againstExceptions(found, exceptions);
+  expect(unlisted, `${rule}`).toEqual([]);
+  expect(
+    stale,
+    `${rule} — entrée inutile de tests/${file} : l'écart a disparu, retirer l'entrée`,
+  ).toEqual([]);
+  expect(
+    withoutReason(exceptions),
+    `${rule} — entrée de tests/${file} sans constat ni raison`,
+  ).toEqual([]);
+}
 
 /** Sources par chemin `src/…`. */
 function sources(glob: Record<string, unknown>): Record<string, string> {
@@ -311,6 +344,98 @@ describe("G8 — fixtures des schémas", () => {
   });
 });
 
+// Audit d'ergonomie du 2026-11-14, lot 0 : trois gardes nés de constats dont la forme peut revenir ailleurs.
+describe("G9 — sélection par ligne de tableau", () => {
+  // Audit U-003 : Element Plus 2.14 ne donne le focus ni à `tbody` ni aux lignes. Une ligne qui se choisit au clic
+  // porte un lien (catalogue, types) ; un choix parmi des résultats se fait par radios.
+  it("un ElTable qui choisit une ligne porte un RouterLink", () => {
+    const found = offenders((path, code) =>
+      path.endsWith(".vue") ? rowSelectingTables(code) : [],
+    );
+    expectKnown(
+      "G9 — ElTable avec @current-change ou @row-click sans RouterLink : la ligne ne se choisit pas au clavier (web/CLAUDE.md, « Accessibilité »)",
+      "row-selection.json",
+      [...found.keys()],
+      rowSelection,
+    );
+  });
+});
+
+describe("G10 — contrastes des jetons", () => {
+  // Audits U-014 et U-059 : couples de jetons de main.css mesurés dans les deux thèmes ; le thème sombre reprend
+  // les valeurs claires qu'il ne redéfinit pas. Seuils WCAG 2.x : 4,5:1 pour un texte, 3:1 pour un graphique ou
+  // le contour d'un contrôle (1.4.11).
+  const light = cssColorTokens(mainCss, ":root");
+  const themes = {
+    clair: light,
+    sombre: { ...light, ...cssColorTokens(mainCss, "html.dark") },
+  };
+
+  it("chaque couple déclaré atteint son seuil, dans les deux thèmes", () => {
+    expect(Object.keys(light).length).toBeGreaterThan(30);
+    expect(
+      Object.keys(cssColorTokens(mainCss, "html.dark")).length,
+    ).toBeGreaterThan(30);
+    const color = (tokens: Record<string, string>, ref: string) =>
+      ref.startsWith("#") ? ref : tokens[ref];
+    const missing: string[] = [];
+    const weak = new Map<string, string>();
+    for (const [theme, tokens] of Object.entries(themes)) {
+      for (const { fg, bg, min, role } of contrastPairs.pairs) {
+        const [a, b] = [color(tokens, fg), color(tokens, bg)];
+        if (!a || !b) {
+          missing.push(`${theme} : ${!a ? fg : bg}`);
+          continue;
+        }
+        const ratio = contrastRatio(a, b);
+        if (ratio < min)
+          weak.set(
+            `${theme} : ${fg} sur ${bg}`,
+            `${ratio.toFixed(2)}:1 pour ${min}:1 (${role})`,
+          );
+      }
+    }
+    expect(missing, "G10 — jeton introuvable dans main.css").toEqual([]);
+    const { unlisted } = againstExceptions(
+      weak.keys(),
+      contrastPairs.exceptions,
+    );
+    expect(
+      unlisted.map((key) => `${key} : ${weak.get(key)}`),
+      "G10 — couple de jetons sous son seuil de contraste (tests/contrast-pairs.json)",
+    ).toEqual([]);
+    expectKnown(
+      "G10 — contrastes",
+      "contrast-pairs.json",
+      [...weak.keys()],
+      contrastPairs.exceptions,
+    );
+  });
+});
+
+describe("G11 — une vue paginée montre sa pagination", () => {
+  // Audit U-001 : « Mes collections » chargeait par pages de 20 sans ElPagination ; les suivantes étaient
+  // introuvables.
+  it("un .vue qui appelle usePagination contient une ElPagination", () => {
+    const found = offenders((path, code) =>
+      path.endsWith(".vue") &&
+      /\busePagination\(/.test(code) &&
+      !/<ElPagination\b/.test(code)
+        ? [lineAt(code, code.search(/\busePagination\(/))]
+        : [],
+    );
+    expect(
+      appCode.filter(([, code]) => /\busePagination\(/.test(code)).length,
+    ).toBeGreaterThan(10);
+    expectKnown(
+      "G11 — usePagination sans ElPagination : les pages suivantes sont inatteignables",
+      "pagination.json",
+      [...found.keys()],
+      pagination,
+    );
+  });
+});
+
 // Audit C-011 : Dependabot avait monté l'image de build d'une version majeure de Node sans le
 // flake ; le bundle publié sortait d'un Node que ni le développement ni la CI ne lançaient. Le Node
 // qui lance ces tests est celui du flake (`nix develop`, en local comme en CI).
@@ -369,6 +494,27 @@ describe("Node — une seule version majeure", () => {
       "package.json (@types/node)": image,
       "Node qui lance les tests (flake.nix)": image,
     });
+  });
+});
+
+// Décision 3 de l'audit d'ergonomie : Chromium vient de nixpkgs (shell `.#e2e` du flake), jamais de
+// `npx playwright install`. @playwright/test cherche la révision du navigateur qui va avec sa version : les deux
+// doivent être identiques. Le flake exporte la sienne dans PLAYWRIGHT_DRIVER_VERSION.
+describe("Playwright — version de nixpkgs", () => {
+  const env = (
+    globalThis as { process?: { env: Record<string, string | undefined> } }
+  ).process?.env;
+
+  it("@playwright/test est épinglé sur la version de Playwright du flake", () => {
+    const flake = env?.PLAYWRIGHT_DRIVER_VERSION;
+    expect(
+      flake,
+      "PLAYWRIGHT_DRIVER_VERSION absente : lancer les tests depuis `nix develop` (flake.nix)",
+    ).toBeDefined();
+    expect(
+      packageJson.devDependencies["@playwright/test"],
+      `web/package.json : @playwright/test épinglé (version exacte) sur celle de nixpkgs (${flake})`,
+    ).toBe(flake);
   });
 });
 
@@ -431,6 +577,74 @@ describe("détection des gardes", () => {
       "b",
       "c",
     ]);
+  });
+
+  it.each([
+    [
+      '<ElTable :data="r" @current-change="pick"><ElTableColumn /></ElTable>',
+      [1],
+    ],
+    [
+      '<ElTable\n  :data="r"\n  @row-click="(row: Item) => open(row)"\n>\n  <ElTableColumn />\n</ElTable>',
+      [1],
+    ],
+    [
+      '<ElTable :row-class-name="({ row }) => row.x" @row-click="open"><ElTableColumn /></ElTable>',
+      [1],
+    ],
+    [
+      '<ElTable @row-click="open"><ElTableColumn><RouterLink to="/x" /></ElTableColumn></ElTable>',
+      [],
+    ],
+    ["<ElTable highlight-current-row><ElTableColumn /></ElTable>", []],
+    [
+      '<ElTable :data="r"><ElTableColumn /></ElTable>\n<ElPagination @current-change="go" />',
+      [],
+    ],
+    ['<!-- <ElTable @current-change="pick"></ElTable> -->', []],
+  ])("tableau qui choisit une ligne : %s", (src, lines) => {
+    expect(rowSelectingTables(src)).toEqual(lines);
+  });
+
+  it("lit les couleurs d'un bloc de variables et calcule un contraste", () => {
+    const css = [
+      ":root {",
+      "  --c-ink: #17202B;",
+      "  --s-card: 0 1px 2px rgb(0 0 0 / 0.1);",
+      "  --c-dot: #fff;",
+      "}",
+      "html.dark {",
+      "  --c-ink: #e8ecea;",
+      "}",
+      "@media (x) {",
+      "  :root {",
+      "    --c-ink: #000000;",
+      "  }",
+      "}",
+    ].join("\n");
+    expect(cssColorTokens(css, ":root")).toEqual({
+      "--c-ink": "#17202b",
+      "--c-dot": "#fff",
+    });
+    expect(cssColorTokens(css, "html.dark")).toEqual({ "--c-ink": "#e8ecea" });
+    expect(contrastRatio("#ffffff", "#000000")).toBeCloseTo(21);
+    expect(contrastRatio("#fff", "#fff")).toBe(1);
+    expect(contrastRatio("#eef0eb", "#17202b")).toBeCloseTo(14.32, 2);
+  });
+
+  it("axe relève un bouton sans nom, et laisse passer un bouton nommé", async () => {
+    const root = document.createElement("div");
+    root.innerHTML =
+      '<button type="button"><i class="pi pi-trash"></i></button>';
+    document.body.append(root);
+    const error = await expectAccessible(root, "détection").then(
+      () => null,
+      (e: unknown) => e as { actual?: unknown },
+    );
+    expect(String(error?.actual)).toMatch(/^button-name /);
+    root.querySelector("button")!.setAttribute("aria-label", "Supprimer");
+    await expectAccessible(root, "détection");
+    root.remove();
   });
 
   it("compare deux JSON sans tenir compte de l'ordre des clés", () => {

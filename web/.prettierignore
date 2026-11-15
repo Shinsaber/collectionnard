@@ -5,3 +5,7 @@ package-lock.json
 *.tsbuildinfo
 *.d.ts
 *.md
+e2e/.auth
+e2e/.dist
+e2e/.results
+e2e/captures

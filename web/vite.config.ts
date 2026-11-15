@@ -68,9 +68,11 @@ export default defineConfig({
   },
   server: {
     port: 5173,
+    // Aussi pour `vite preview` (preview.proxy reprend server.proxy). API_TARGET : serveur de la pile des contrôles
+    // dans un navigateur (web/e2e/stack.sh).
     proxy: {
       "/api": {
-        target: "http://localhost:8080",
+        target: process.env.API_TARGET ?? "http://localhost:8080",
         changeOrigin: true,
       },
     },
@@ -82,6 +84,8 @@ export default defineConfig({
     pool: "vmThreads",
     include: ["src/**/*.test.ts"],
     setupFiles: ["tests/setup.ts"],
+    // Vitest rend vide tout CSS importé, `?raw` compris ; le garde des contrastes (G10) lit les jetons de main.css.
+    css: { include: [/src\/assets\/main\.css/] },
     // Planchers de couverture (docs/tests.md § 2, `npm run test:coverage`) : ils ne baissent pas
     // sans décision du mainteneur et se relèvent quand la mesure les dépasse de 2 points.
     // Fournisseur istanbul : le fournisseur v8 compte pour zéro instruction les fichiers

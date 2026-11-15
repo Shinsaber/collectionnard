@@ -4,6 +4,7 @@ import ElementPlus from "element-plus";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createMemoryHistory, createRouter } from "vue-router";
 import { useAuthStore } from "@/stores/auth";
+import { expectAccessible } from "../../../tests/a11y";
 import NotificationBell from "./NotificationBell.vue";
 
 const api = vi.hoisted(() => ({
@@ -72,6 +73,8 @@ describe("NotificationBell", () => {
     const panel = document.querySelector('[data-test="notification-panel"]')!;
     expect(panel.textContent).toContain("dominique a accepté « Tome 3 »");
     expect(panel.textContent).toContain("3 propositions à relire");
+    // Panneau téléporté dans body (décision 2 de l’audit UX).
+    await expectAccessible(document.body, "NotificationBell");
   });
 
   it("un membre ne demande pas la file à relire ; un clic marque comme lu", async () => {

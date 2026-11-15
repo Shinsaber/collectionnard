@@ -640,8 +640,10 @@ Playwright (documenté) retenus ; cibles de 44 px au toucher et 24 px à la sour
 captures ; confirmation des actions qui détruisent ; dimension « ergonomie » de `/audit` et sorties d'une recherche
 d'ajout sans résultat notées dans `docs/idées.md`.
 
-- [ ] **Lot 0 — Filet** : règle des tableaux de `web/CLAUDE.md` corrigée, gardes G9 (sélection par ligne de tableau),
-      G10 (contrastes des jetons) et G11 (pagination affichée) ; axe-core et Playwright, documentés.
+- [x] **Lot 0 — Filet** (2026-11-15) : règle des tableaux de `web/CLAUDE.md` corrigée, gardes G9 (sélection par ligne
+      de tableau), G10 (contrastes des jetons) et G11 (pagination affichée) ; axe-core dans les tests de montage ;
+      contrôles de mise en page dans un navigateur (Playwright, pile jetable, job CI `e2e`), documentés. U-004 corrigé
+      avant le lot.
 - [ ] **Lot 1 — Parcours bloqués et pertes de données** (U-001, U-002, U-004 à U-006, U-017, U-020, U-021, U-038,
       U-039).
 - [ ] **Lot 2 — Tactile, mise en page et contrastes** (U-008 à U-015, U-043 à U-045, U-059).

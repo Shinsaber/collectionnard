@@ -6,6 +6,7 @@ import { defineComponent, h } from "vue";
 import { createMemoryHistory, createRouter, RouterView } from "vue-router";
 import { useAuthStore } from "@/stores/auth";
 import type { OfflineSnapshot, Role } from "@/api/types";
+import { expectAccessible } from "../../../tests/a11y";
 import AppLayout from "./AppLayout.vue";
 
 const api = vi.hoisted(() => ({
@@ -99,6 +100,8 @@ describe("AppLayout", () => {
     // Copie hors ligne synchronisée à l'entrée dans l'application.
     expect(api.snapshot).toHaveBeenCalledTimes(1);
     expect(banner()).toBeNull();
+    // Coquille entière : menu latéral, barre du haut, barre d’onglets (décision 2 de l’audit UX).
+    await expectAccessible(body(), "AppLayout");
   });
 
   it("un membre n'a de lien d'administration nulle part : menu, onglets ni feuille « Plus »", async () => {

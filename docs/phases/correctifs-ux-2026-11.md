@@ -1,7 +1,8 @@
 # Correctifs de l'audit d'ergonomie du 2026-11-14 — lots 0 à 7
 
 Branche `correctifs-ux-2026-11`, ouverte depuis `main` le 2026-11-15 ; son premier commit pose le rapport et ce plan.
-**Aucun lot commencé.** Les décisions du mainteneur sont prises (2026-11-15, ci-dessous) ; les lots les appliquent.
+U-004 corrigé et lot 0 livré le 2026-11-15. Les décisions du mainteneur sont prises (2026-11-15, ci-dessous) ; les
+lots les appliquent.
 
 Source : le [rapport d'audit du 2026-11-14](../audits/2026-11-14.md), premier audit d'ergonomie et d'accessibilité du
 front. Il compte 63 constats `U-` (7 hauts, 37 moyens, 19 bas), dont 5 reportés (sources externes). Le rapport dit ce
@@ -68,45 +69,64 @@ lot 2 (tailles, retour à la ligne des radios) précède le lot 3, qui en profit
 
 ## Lot 0 — Filet
 
-- [ ] **Règle fausse de [web/CLAUDE.md](../../web/CLAUDE.md#L66)** : « tableaux cliquables en `highlight-current-row`
+Livré le 2026-11-15.
+
+- [x] **Règle fausse de [web/CLAUDE.md](../../web/CLAUDE.md#L66)** : « tableaux cliquables en `highlight-current-row`
       (navigation clavier) » devient « les lignes d'`ElTable` ne prennent pas le focus (Element Plus 2.14) : une ligne
-      cliquable porte un lien, une sélection se fait par radios ».
-- [ ] **G9 — Sélection par ligne de tableau** (`web/src/conventions.test.ts`) : un `ElTable` qui porte
-      `@current-change` ou `@row-click` contient un `RouterLink` dans une de ses colonnes. Le `@current-change` d'une
-      `ElPagination` n'est pas visé. Liste `web/tests/row-selection.json` : `CollectionAddItemDialog` (U-003, lot 3),
-      `ExternalWorkSearch` (U-007, reporté). Vu en échec en retirant une entrée.
-- [ ] **G10 — Contrastes des jetons** : le test lit `main.css`, extrait les variables de `:root` et de `html.dark`, et
-      compare les couples de `web/tests/contrast-pairs.json` à leur seuil (texte 4,5:1, graphique et contrôle 3:1),
-      dans les deux thèmes. Couples : textes et liens sur leurs fonds, boutons, étoiles, placeholder, bordure des
-      champs. Exceptions initiales : bordure (U-014), placeholder et étoile moyenne (U-059), retirées au lot 2.
-- [ ] **G11 — Une vue paginée montre sa pagination** : tout `.vue` qui appelle `usePagination` contient une
-      `ElPagination`. Exception initiale : `CollectionsView` (U-001), retirée au lot 1. C'est la classe du défaut
-      d'U-001, pas seulement le cas.
-- [ ] **axe-core (décision 2)** : dépendance de développement, assistant `web/tests/a11y.ts`
-      (`expectAccessible(wrapper)`, règles `color-contrast` et `region` désactivées). Étalonné sur la coquille
-      (`AppLayout`, `AppTabBar`, `NotificationBell`) ; les violations connues vont dans `web/tests/a11y-known.json`,
-      chacune rattachée à son constat, et la liste fond avec les lots.
-- [ ] **Playwright (décision 3)** : `web/e2e/`, lancé contre la stack et le seed. Pages d'une collection, de la fiche,
-      des membres et d'une page publique, à 375, 768 et 1 280 px :
+      cliquable porte un `RouterLink`, un choix parmi des résultats se fait par radios ».
+- [x] **G9 — Sélection par ligne de tableau** (`web/src/conventions.test.ts`) : un `ElTable` qui porte
+      `@current-change` ou `@row-click` contient un `RouterLink` dans une de ses colonnes (balise ouvrante lue jusqu'au
+      `>` hors guillemets : `(row) => …` n'y met pas fin). Le `@current-change` d'une `ElPagination` n'est pas visé.
+      Liste `web/tests/row-selection.json` : `CollectionAddItemDialog` (U-003, lot 3), `ExternalWorkSearch` (U-007,
+      reporté). Vu en échec en retirant les entrées.
+- [x] **G10 — Contrastes des jetons** : le test lit `main.css` (Vitest rend vide un CSS importé, même en `?raw` :
+      `test.css.include` laisse passer ce fichier), extrait les couleurs de `:root` et de `html.dark` (le sombre
+      reprend les valeurs claires qu'il ne redéfinit pas), et compare les 20 couples de
+      `web/tests/contrast-pairs.json` à leur seuil (texte 4,5:1, graphique et contour 3:1), dans les deux thèmes.
+      Exceptions dans le même fichier, exactement celles prévues : contour des champs `--el-border-color` sur surface et
+      fond, deux thèmes (U-014) ; texte indicatif, deux thèmes, et étoile moyenne en clair (U-059). Vu en échec en
+      retirant l'étoile moyenne (2,48:1 pour 3:1).
+- [x] **G11 — Une vue paginée montre sa pagination** : tout `.vue` qui appelle `usePagination` contient une
+      `ElPagination` (`web/tests/pagination.json` : `CollectionsView`, U-001, retirée au lot 1). Vu en échec en vidant
+      la liste.
+- [x] **axe-core (décision 2)** : axe-core 4.14.0 en dépendance de développement (MPL-2.0), assistant
+      `web/tests/a11y.ts` (`expectAccessible(racine, sujet)` ; règles coupées : contrastes, taille des cibles,
+      défilement, `region`). Étalonné sur la coquille entière (`AppLayout`, qui rend aussi `AppTabBar`, `AppSidebar` et
+      `AppTopBar`) et sur le panneau ouvert de `NotificationBell`. Une seule violation, propre à jsdom
+      (`landmark-unique` : menu latéral et barre d'onglets ne sont jamais affichés ensemble), dans
+      `web/tests/a11y-known.json`. axe ne voit pas U-005 (infobulle, focus resté dehors) : son test du lot 1 reste
+      nécessaire. Un cas de détection (bouton sans nom) garde l'assistant.
+- [x] **Playwright (décision 3)** : `web/e2e/`. Pages d'une collection de 25 lots, de la fiche de Breaking Bad, des
+      membres (demande d'ami au nom long) et de la page publique de la collection, à 375 et 768 px (tactile) et
+      1 280 px (souris) :
   - aucun défilement horizontal ;
-  - aucune cible sous 44 px en émulation tactile, sous 24 px à la souris (décision 4) ;
-  - rien sous le bouton flottant ni sous la barre d'onglets.
+  - aucune cible sous 44 px au toucher, sous 24 px à la souris (décision 4 ; exception d'espacement de WCAG 2.5.8 à la
+    souris, lien dans une phrase exempté, cible répétée comptée une fois) ;
+  - rien sous un élément fixe (bouton flottant, barre d'onglets, barre du haut).
 
-  Exceptions initiales : les constats ouverts du lot 2, dans une liste qui fond comme les autres. Job CI à part, sur
-  la stack compose. Un script de captures (`npm run e2e:captures`) produit les images avant et après d'un changement
-  visuel, en clair et en sombre : le lot 2 s'en sert pour U-014 (décision 5).
-- [ ] **Documentation de Playwright** (décision 3, « bien documenté ») :
-  - [tests.md](../tests.md) : nouveau niveau « navigateur » (ce qu'il vérifie, ce qu'il ne vérifie pas, quand ajouter
-    un contrôle) ; le § 8 ne le remet plus à l'ouverture publique ;
+  **Écart au plan** : pas de stack compose. Une pile jetable (`web/e2e/stack.sh` : PostgreSQL du flake dans un dossier
+  temporaire, migrations, paquets et seed, serveur compilé) et `vite preview` du bundle de production, lancées et
+  arrêtées par Playwright, la même en local et dans le job CI `e2e` : rien ne touche la base ni les conteneurs du
+  développeur, et la CI n'a pas à construire les images. Le projet `données` crée par l'API ce que le seed n'a pas.
+  Écarts connus dans `web/e2e/connus.json` : 44 à 375 px, 45 à 768 px, aucun à 1 280 px ; U-002 et U-012 y sont
+  **confirmés** (pagination sous le bouton flottant ; page publique de 472 px pour 375), le reste relève d'U-008
+  (composants Element Plus sous 44 px au toucher : boutons, onglets, champs, sélecteurs, cases, pagination) et d'U-009
+  (cibles maison : titres des lots, fil d'Ariane, logo, pastilles, menu d'un lot). Les captures
+  (`npm run e2e:captures`, cinq scènes, deux thèmes, deux largeurs) servent au lot 2 pour U-014 (décision 5).
+- [x] **Documentation de Playwright** (décision 3, « bien documenté ») :
+  - [tests.md](../tests.md) § 1 : niveau « navigateur » (ce qu'il vérifie, ce qu'il ne vérifie pas, la pile, le
+    navigateur, les captures, quand ajouter un contrôle) et accessibilité des tests de montage ; § 4 et § 7 : gardes et
+    job ; § 8 ne remet plus le navigateur à l'ouverture publique, seulement les parcours ;
   - `web/CLAUDE.md` : organisation de `web/e2e/`, commandes, pièges rencontrés en écrivant le lot ;
-  - `CLAUDE.md` racine (section « Commandes ») et README (tests) : lancer la stack, lancer les contrôles, produire
-    les captures ;
-  - navigateurs fournis par le flake (`playwright-driver.browsers` de nixpkgs), en local comme en CI (qui passe par
-    `nix develop`), jamais par `npx playwright install` ; `@playwright/test` épinglé sur la version de nixpkgs, les
-    deux devant correspondre, avec un garde de version comme pour Node.
+  - `CLAUDE.md` racine (« Commandes », règles 4 et 8) et README : lancer les contrôles, produire les captures ;
+  - Chromium fourni par le flake (`playwright-driver.browsers-chromium`, shell `nix develop .#e2e` pour que les autres
+    jobs ne le téléchargent pas), jamais par `npx playwright install` ; `@playwright/test` épinglé en 1.64.1, la
+    version de nixpkgs, que le flake exporte (`PLAYWRIGHT_DRIVER_VERSION`) et qu'un garde compare.
 
-**Vérification** : les gardes échouent sur une entrée retirée de leur liste ; `npm run test:coverage` passe ; les
-contrôles Playwright passent en local et dans leur job CI, et échouent sur un défaut connu remis exprès (U-002).
+**Vérification** : G9, G10 et G11 échouent sur une entrée retirée de leur liste ; `npm run test:coverage` passe ; les
+contrôles Playwright passent deux fois de suite en local (13 tests, environ 40 s après la compilation), ne laissent
+rien tourner, et échouent quand on retire l'entrée d'U-002 (pagination « sous bouton « Ajouter un item » »). Le job CI
+`e2e` reste à voir passer sur la première pull request.
 
 ## Lot 1 — Parcours bloqués et pertes de données
 
@@ -161,22 +181,30 @@ contrôles Playwright passent en local et dans leur job CI, et échouent sur un 
 - [ ] **U-008 — Petites variantes.** Dans `main.css`, sous `@media (pointer: coarse)` (décision 4) : boutons texte et
       lien d'au moins 44 px de haut, `--el-component-size-small` à 44 px (`ElInputNumber`), boutons de pagination
       (`--el-pagination-button-height` et `--el-pagination-button-width`) et radio-boutons à 44 px ; `gap-2` au moins
-      entre actions voisines dans les listes citées par le rapport. À la souris, rien sous 24 px.
+      entre actions voisines dans les listes citées par le rapport. À la souris, rien sous 24 px. Le lot 0 a mesuré plus
+      large que les petites variantes : au toucher, les tailles par défaut d'Element Plus sont aussi sous 44 px (boutons
+      et onglets de 40 px, champs de 40 px à 768 px, sélecteurs et cases de 32 px) ; la règle couvre tous les composants,
+      liste exacte dans les entrées U-008 de `web/e2e/connus.json`.
 - [ ] **U-009 — Cibles maison.** `FilterChip`, `RelationTree` (« Items liés », « ⋮ »), pastilles d'`OfflineView`,
       onglets de langue d'`I18nTextField` (et texte `sr-only` « rempli » ou « vide »), `ReviewReactions`,
       `LotActionsMenu` : 44 px sur écran tactile, ou zone de touche élargie par un pseudo-élément ; 24 px au moins à la
-      souris.
+      souris. Relevées en plus par le lot 0 : titres des lots d'une collection, fil d'Ariane et retour (« Catalogue »,
+      « Mes collections »), logo de la barre du haut, pastilles de la fiche (« Dans 1 de mes collections », « Dans vos
+      collections : … »), résumé des avis, nom du propriétaire d'une page publique (entrées U-009 de
+      `web/e2e/connus.json`).
 - [ ] **U-010 — Vignettes d'image.** Boutons visibles sur écran tactile (`pointer-coarse:opacity-100`), zone de touche
       de 44 px, suppression confirmée (décision 6). Test, vu en échec : `ImageGalleryField.test.ts`, la suppression
       attend la confirmation.
 - [ ] **U-011 — Radios sur plusieurs lignes.** Règle globale `.el-radio` (`white-space: normal`, hauteur libre, rond
       aligné en haut) ; groupe de `ProposalConflicts` nommé par le libellé du champ, grille au lieu de `contents`. Test :
       `ProposalConflicts.test.ts` (nom du groupe).
-- [ ] **U-012 — En-tête public.** Logo sans son nom sous `sm`, langue et thème regroupés. Vérification à 375 px.
+- [ ] **U-012 — En-tête public.** Logo sans son nom sous `sm`, langue et thème regroupés ; boutons de langue et de
+      thème à 44 px au toucher. Confirmé par le lot 0 : la page publique fait 472 px de large à 375 px. Vérification :
+      entrées U-012 de `web/e2e/connus.json` retirées.
 - [ ] **U-013 — Colonne d'actions.** `fixed="right"` sur la colonne d'actions de `CollectionItemList`. Vérification à
       768 et 1 280 px.
-- [ ] **U-014 — Bordure des champs** (décision 5) : `--c-border` à `#838c82` en clair et `#61747f` en sombre (3:1 sur
-      la surface). **Avant le commit**, captures avant et après (`npm run e2e:captures`) en clair et en sombre : un
+- [ ] **U-014 — Bordure des champs** (décision 5) : `--el-border-color` à `#838c82` en clair et `#61747f` en sombre
+      (3:1 sur la surface et sur le fond). **Avant le commit**, captures avant et après (`npm run e2e:captures`) en clair et en sombre : un
       formulaire de fiche, la recherche du catalogue, un dialogue sur mobile, des cases et des radios ; soumises au
       mainteneur, qui valide ou ajuste les teintes. G10 : entrée retirée.
 - [ ] **U-015 — Déconnexion.** Bouton libellé, à part en bas de la feuille ; quand le serveur est injoignable,
@@ -188,8 +216,8 @@ contrôles Playwright passent en local et dans leur job CI, et échouent sur un 
 - [ ] **U-059 — Placeholder et étoile** : `#6b7480` / `#8796a0`, étoile moyenne `#bd7a10` en clair ; libellé visible
       pour le blocage par nom. G10 : entrées retirées ; test : `BlocksCard.test.ts` (libellé visible).
 
-**Vérification** : G10 vide ; exceptions Playwright du lot 2 retirées (tailles, défilement, en-tête public, colonne
-d'actions) ; captures d'U-014 validées par le mainteneur.
+**Vérification** : G10 vide ; entrées U-008, U-009 et U-012 de `web/e2e/connus.json` retirées (tailles, défilement,
+en-tête public) ; captures d'U-014 validées par le mainteneur.
 
 ## Lot 3 — Parcours d'ajout à une collection
 
@@ -302,7 +330,10 @@ Chaque point a son test de montage (nom, texte, attribut), sauf U-057, vérifié
 
 ## Constats sans test automatique
 
-Les contrôles Playwright (décision 3) voient U-002, U-006, U-008, U-009, U-011, U-012 et U-013. Restent sans test
+Les contrôles Playwright du lot 0 voient U-002, U-008, U-009 et U-012. Leurs trois règles (défilement, taille, élément
+fixe) ne voient pas un nom tronqué (U-006), un radio qui ne passe pas à la ligne (U-011) ni une colonne hors de la
+zone visible d'un tableau qui défile (U-013) : le lot qui les corrige ajoute à `mesures.ts` la règle qui les voit (texte
+coupé par `text-overflow`, cible hors de son conteneur qui défile), vue en échec avant le correctif. Restent sans test
 automatique :
 - la zone de sécurité de l'iPhone (U-002, U-043), vérifiée dans un simulateur ;
 - `prefers-reduced-motion` (U-057), vérifié en changeant le réglage du système ;

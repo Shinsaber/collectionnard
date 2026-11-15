@@ -27,12 +27,57 @@ plus que le pourcentage, qui n'est là que pour signaler une dérive.
 | Handlers | `internal/handler/*_test.go`, sur `MockStore` | Statuts, droits (401 / 403), validation (422), erreurs du store (404 / 409), et **ce que la réponse retire** (confidentialité) | `go test ./...` |
 | Store, intégration | `internal/store/*_integration_test.go`, PostgreSQL réel | Le SQL : filtres, verrous, cascades, déclencheurs, contraintes, migrations | `go test -tags integration -shuffle=on ./internal/store/` |
 | Front, logique | `web/src/lib/*.test.ts`, `stores/`, `composables/`, `api/` | Fonctions pures, lecture des schémas, états | `npm test` |
-| Front, montage | `*.test.ts` à côté de la vue ou du composant | Rendu nominal, une interaction, un cas d'erreur, avec les vrais composants Element Plus | `npm test` |
+| Front, montage | `*.test.ts` à côté de la vue ou du composant | Rendu nominal, une interaction, un cas d'erreur, avec les vrais composants Element Plus ; noms, rôles et liaisons par axe-core (`expectAccessible`) | `npm test` |
+| Navigateur | `web/e2e/*.spec.ts` (Playwright), sur une pile jetable | La mise en page réelle : défilement en largeur, taille des cibles, rien sous une barre fixe, à 375, 768 et 1 280 px | `nix develop .#e2e -c npm run e2e` |
 | Garde | § 4 | Une convention du projet, sur tout le code | avec les suites ci-dessus |
 
 Choisir le niveau le plus bas **qui voit le défaut**. Un défaut de SQL ne se voit pas dans un test de handler : le
 `MockStore` répond ce qu'on lui dit (le lot E1 l'a montré pour la casse des identifiants). Une règle de confidentialité
-appliquée en Go se teste au handler ; appliquée en SQL, à l'intégration.
+appliquée en Go se teste au handler ; appliquée en SQL, à l'intégration. Une mise en page ne se voit que dans un
+navigateur : jsdom ne calcule ni taille ni position (audit d'ergonomie du 2026-11-14, U-002 et U-006).
+
+### Accessibilité dans les tests de montage (axe-core)
+
+Adopté le 2026-11-15 (décision 2 de l'[audit d'ergonomie](audits/2026-11-14.md)). `expectAccessible(wrapper, "Sujet")`
+(`web/tests/a11y.ts`) lance axe-core sur un composant monté, ou sur `document.body` pour un contenu téléporté
+(dialogue, popover), et compare ses violations à `web/tests/a11y-known.json` : une violation inconnue fait échouer le
+test, une entrée devenue inutile aussi. Les règles qui demandent une mise en page (contraste, taille des cibles,
+défilement, `region`) sont coupées : jsdom ne les calcule pas, le garde G10 et le niveau navigateur s'en chargent.
+axe ne voit pas tout : un popover exposé en infobulle et dont le focus reste dehors (U-005) passe ; le test du composant
+garde ce comportement à part. Tout composant touché par un lot de l'audit d'ergonomie gagne un appel.
+
+### Le niveau navigateur (Playwright)
+
+Adopté le 2026-11-15 (décision 3 de l'audit d'ergonomie) : l'audit a relevé des défauts que jsdom ne peut pas voir
+(bouton flottant sur la pagination, nom d'un ami écrasé sur un téléphone, cibles trop petites).
+
+- **Ce qu'il vérifie.** Quatre pages (une collection de 25 lots, la fiche de Breaking Bad, les membres avec une
+  demande d'ami en attente, la page publique de la collection), dans trois projets : `mobile` (375 × 812, tactile),
+  `tablette` (768 × 1024, tactile), `bureau` (1 280 × 800, souris). Trois règles (`web/e2e/mesures.ts`) : pas de
+  défilement en largeur ; toute cible active d'au moins **44 × 44 px au toucher** (`pointer: coarse` ; WCAG 2.5.5,
+  guides d'Apple et de Google) et **24 × 24 px à la souris** (WCAG 2.5.8, exception d'espacement comprise), un lien
+  dans une phrase exempté ; une cible amenée au centre de l'écran, ou au plus près en fin de page, n'est pas sous un
+  élément fixe (bouton flottant, barre d'onglets, barre du haut). Une cible répétée (ligne d'une liste) compte une fois.
+- **Ce qu'il ne vérifie pas.** Les contrastes des couleurs rendues (G10 compare les jetons), un lecteur d'écran réel,
+  Firefox et Safari, ni aucun parcours fonctionnel : les tests de montage restent le niveau des comportements.
+- **Écarts connus.** `web/e2e/connus.json`, par projet : `page · règle · cible` → constat. Comme les autres listes
+  (§ 4), un écart inconnu fait échouer, une entrée devenue inutile aussi ; en ajouter une est une décision du
+  mainteneur. Une cible est nommée par son rôle et son nom accessible, et pour une cible répétée par sa première
+  occurrence suivie de « et semblables » : renommer un bouton change sa clé.
+- **La pile.** `web/e2e/stack.sh` démarre un PostgreSQL dans un dossier temporaire (port 55440), applique migrations,
+  paquets et seed, compile et lance le serveur (port 18080) ; `vite preview` sert le bundle de production (port 4180)
+  et relaie `/api` (`API_TARGET`). Le projet `données` (`donnees.setup.ts`) crée par l'API ce que le seed n'a pas,
+  puis écrit les sessions de `admin` et `shinsaber`. Tout disparaît à l'arrêt : rien ne touche `./.pgdata`, la base
+  de docker compose ni leurs ports (`E2E_PG_PORT`, `E2E_API_PORT`, `E2E_WEB_PORT` pour en changer).
+- **Le navigateur.** Chromium vient de nixpkgs (`nix develop .#e2e`), jamais de `npx playwright install` ;
+  `@playwright/test` est épinglé sur la version de Playwright de nixpkgs (garde « Playwright »).
+- **Captures avant / après.** `CAPTURES=avant npm run e2e:captures`, changer, puis `CAPTURES=apres …` : cinq scènes
+  (catalogue, collection, ajout d'un item, ajout depuis la fiche, modification d'une fiche) en clair et en sombre, à
+  375 et 1 280 px, dans `web/e2e/captures/<étiquette>/` (ignoré par git). Sert à faire valider un changement visuel
+  (décision 5 : bordure des champs).
+- **Quand ajouter un contrôle.** Un défaut de mise en page corrigé ajoute sa page à `PAGES` (`layout.spec.ts`) si
+  aucune ne le montre, avec les données qui le font apparaître dans `donnees.setup.ts` ; une règle nouvelle va dans
+  `mesures.ts`, avec un cas qui la voit échouer.
 
 ## 2. Planchers de couverture
 
@@ -178,6 +223,12 @@ L'audit relève la taille de chaque liste (`outils.sh`) : elle ne doit que baiss
 | Imports hors de `web/` | Aucun import relatif de `web/src` ne sort de `web/`, seul contexte de l'image du front (`npm run build` vérifie aussi les types des tests) | `web/src/conventions.test.ts` | en place (2026-11-14, après la branche) |
 | Lecture de `x-order` (Go) | Seul `label.PropertyKeys` lit `x-order` ; `privacy.StripSchema` n'en retire que les clés cachées | `label/label_test.go` (`TestXOrderReadByLabelOnly`) | en place (2026-11-14, point du lot F tranché) |
 | Budget du bundle | Chargement initial (chunk d'entrée et ses imports statiques, gzip) et précache du service worker sous leurs plafonds ; la police SVG de primeicons hors du précache ; la fiche d'un item n'embarque pas markdown-it | `web/scripts/bundle-budget.mjs`, `npm run budget` après `npm run build` | en place (lot G : 255 KiB pour 280, 3 854 KiB pour 4 100) |
+| G9 — sélection par ligne de tableau | Un `ElTable` qui choisit une ligne (`@current-change`, `@row-click`) porte un `RouterLink` : Element Plus 2.14 ne donne le focus à aucune ligne (U-003) | `web/src/conventions.test.ts` ; `tests/row-selection.json` | en place (2026-11-15, 2 exceptions : U-003, U-007) |
+| G10 — contrastes des jetons | Les couples de `tests/contrast-pairs.json` (textes, liens, boutons, étoiles, texte indicatif, contour des champs) atteignent 4,5:1 pour un texte, 3:1 pour un graphique ou un contour, dans les deux thèmes ; jetons lus dans `main.css` | idem ; exceptions dans `tests/contrast-pairs.json` | en place (2026-11-15, 7 exceptions : U-014, U-059) |
+| G11 — pagination affichée | Un `.vue` qui appelle `usePagination` contient une `ElPagination` (U-001) | idem ; `tests/pagination.json` | en place (2026-11-15, 1 exception : U-001) |
+| Accessibilité des composants | Les violations d'axe-core d'un composant passé à `expectAccessible` sont celles de `tests/a11y-known.json` (§ 1) | `web/tests/a11y.ts`, appelé par les tests de montage | en place (2026-11-15, 1 exception propre à jsdom) |
+| Écarts de mise en page | Ceux que relève le niveau navigateur sont ceux de `web/e2e/connus.json`, par projet (§ 1) | `web/e2e/layout.spec.ts` | en place (2026-11-15 : 44 exceptions à 375 px, 45 à 768 px, aucune à 1 280 px ; U-002, U-008, U-009, U-012) |
+| Version de Playwright | `@playwright/test` est épinglé sur la version de Playwright de nixpkgs (`PLAYWRIGHT_DRIVER_VERSION`, exportée par le flake) : sinon il cherche une révision de Chromium que le shell n'a pas | `web/src/conventions.test.ts` | en place (2026-11-15) |
 
 ## 5. Ce qu'un changement apporte
 
@@ -220,8 +271,9 @@ L'audit relève la taille de chaque liste (`outils.sh`) : elle ne doit que baiss
 | Tests unitaires Go, gardes G1 à G4 | `go` | `go test -race -shuffle=on ./...` |
 | Intégration et profil de couverture | `go-integration` | `go test -tags integration -shuffle=on -coverpkg=./... -coverprofile=cover.out ./...` (tous les paquets) |
 | Planchers Go | `go-integration` | `go run ./internal/tools/covercheck cover.out` |
-| Tests du front, gardes G5 à G8, version de Node, planchers | `web` | `npm run test:coverage` (seuils dans `vite.config.ts`) |
+| Tests du front, gardes G5 à G11, axe-core, versions de Node et de Playwright, planchers | `web` | `npm run test:coverage` (seuils dans `vite.config.ts`) |
 | Budget du bundle | `web` | `npm run budget` après `npm run build` |
+| Mise en page dans un navigateur, écarts connus | `e2e` | `nix develop .#e2e -c npm run e2e` (pile jetable, Chromium de nixpkgs) |
 | Les deux images se construisent | `images-build`, sur les pull requests | `docker/build-push-action`, sans publication, `linux/amd64` |
 
 Les gardes des lots A à G tournent avec ces suites. Hors CI : le modèle de pull request
@@ -234,7 +286,7 @@ planchers et relève la taille des listes d'exceptions.
   et les gardes G1 et G5 répondent au même besoin : un code nouveau sans test fait échouer la CI.
 - **Tests de mutation** : coûteux à faire tourner à chaque commit. À essayer ponctuellement sur `privacy` et `review`,
   où une assertion manquante coûte le plus.
-- **Tests de bout en bout dans un navigateur** : à reconsidérer pour un parcours (connexion, ajout à une collection)
-  avant l'ouverture publique. Les trois niveaux actuels voient les défauts relevés par les deux audits.
+- **Parcours de bout en bout dans un navigateur** (connexion, ajout à une collection) : le niveau navigateur, adopté le
+  2026-11-15 pour la mise en page (§ 1), ne joue aucun parcours. À reconsidérer avant l'ouverture publique.
 - **Viser 100 %** : `main`, les doubles de test et les appels de `client.ts` n'y gagneraient que des tests sans
   assertion.
