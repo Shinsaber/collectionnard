@@ -88,10 +88,13 @@ Pinia · Vue Router (lazy imports) · alias `@` → `src/`.
   de non-régression, écrit avant le correctif et vu en échec. Pièges vus au lot E : `Array.prototype.at` n'est pas dans
   la cible TS (`.slice(-1)[0]`) ; `beforeEach(() => mock.mockReset())` sans accolades renvoie le mock, que vitest
   appelle comme nettoyage ; la recherche différée d'`ElAutocomplete` (300 ms) survit au démontage et atteint le test
-  suivant ; `setValue` déclenche aussi `change`. Planchers de couverture (fournisseur **istanbul**, le v8 compte pour
-  zéro les fichiers qu'aucun test ne charge) : ensemble 82 / 79 / 72 / 83 % (instructions / branches / fonctions /
-  lignes), `src/lib/**` 90 / 85 / 92 / 92 % (relevés au lot E) ; jamais baissés sans décision du mainteneur. Les
-  seuils sont dans `test.coverage.thresholds` de `vite.config.ts` ; `npm run test:coverage` les vérifie (la CI le lance
+  suivant ; `setValue` déclenche aussi `change` ; un bouchon par nom ne remplace pas un composant
+  `defineAsyncComponent` (son `import()` survit au fichier, erreur non gérée « Vite module runner has been closed ») :
+  remplacer le module qui l'exporte (`vi.mock("@/components/review/lazy")`, 2026-11-15). Planchers de couverture
+  (fournisseur **istanbul**, le v8 compte pour zéro les fichiers qu'aucun test ne charge) : ensemble 82 / 79 / 72 /
+  83 % (instructions / branches / fonctions / lignes), `src/lib/**` 90 / 85 / 92 / 92 % (relevés au lot E) ;
+  jamais baissés sans décision du mainteneur. Les seuils sont dans `test.coverage.thresholds` de
+  `vite.config.ts` ; `npm run test:coverage` les vérifie (la CI le lance
   à la place de `npm test`, rapport détaillé dans `coverage/index.html`).
 - Tests de garde (`src/conventions.test.ts`, aides dans `tests/conventions.ts`, `docs/tests.md` § 4), lancés avec les
   autres tests : **G5** tout `.vue` de `views/` et `components/` est importé directement par un `*.test.ts`
@@ -111,10 +114,11 @@ Pinia · Vue Router (lazy imports) · alias `@` → `src/`.
 - `npm audit --audit-level=high` (CI) : les avis sous ce seuil sans correctif publié sont acceptés quand ils ne
   touchent que l'outillage — deepmerge ≤ 4.3.1 (faible, GHSA-gcqx-w48m-w2h4, empoisonnement de prototype) via
   vite-plugin-pwa → workbox-build → @rollup/plugin-node-resolve ; minimatch < 11.0.1 (modéré, GHSA-g3hv-75wg-m249, déni
-  de service par motif) via eslint / typescript-eslint ; glob ≤ 14.0.1 (modéré, GHSA-3g3m-2fjr-6pw4) via @vue/test-utils →
+  de service par motif) via typescript-eslint et editorconfig (plus par eslint depuis le 2026-11-15) ; glob ≤ 14.0.1 (modéré, GHSA-3g3m-2fjr-6pw4) via @vue/test-utils →
   js-beautify → editorconfig. Rien de tout cela n'est embarqué dans l'application. À réévaluer à chaque audit, **sans**
   `npm audit fix --force` (vérifié à blanc le 2026-11-13 : il rétrograderait eslint, @eslint/js, typescript-eslint, eslint-plugin-vue, vite-plugin-pwa et @vue/test-utils, changements qu'npm annonce majeurs) ;
-  `npm audit fix` seul reste permis (le 2026-10-31 : follow-redirects 1.16.2 sous axios, avis élevé).
+  `npm audit fix` seul reste permis (le 2026-10-31 : follow-redirects 1.16.2 sous axios, avis élevé ; le 2026-11-15 :
+  eslint 10.15, @eslint/config-array 0.23.6 et @vue/test-utils 2.6.0, qui sortent eslint de la chaîne de minimatch).
 - Après modification : `npm run lint && npm run format:check && npm run type-check && npm run test:coverage`
   (`npm run lint:fix` et `npm run format` corrigent automatiquement ; `npm test` pendant le développement). Tests unitaires : `vitest`,
   fichiers `src/**/*.test.ts` (environnement jsdom partagé par worker — `pool: "vmThreads"` —, stubs `matchMedia`, `ResizeObserver` et canvas 2D (`getContext` → `null`, sans bruit) dans
