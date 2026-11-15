@@ -29,6 +29,9 @@ const en: typeof fr = {
     linkUrl: "Address of link {n}",
     linkUrlPlaceholder: "Address (https://…)",
     linkRemove: "Remove link {n}",
+    noValue: "Not set",
+    clear: "Clear",
+    clearField: "Clear {field}",
   },
   gallery: {
     setDefault: "Set as default image",
@@ -40,6 +43,8 @@ const en: typeof fr = {
     cropBeforeUpload: "Crop before upload",
     file: "Image file for {category}",
     uploadFailed: "Image upload failed",
+    uploading: "Uploading image…",
+    uploadPending: "An image is still uploading: wait until it is done.",
     refused: "Image refused",
     warned: "Image added, but: {details}",
     ratioOff:
@@ -91,6 +96,8 @@ const en: typeof fr = {
       "Format {type} is not accepted as is: the image will be converted to JPEG on upload.",
   },
   builder: {
+    fixKeys:
+      "A field has no key, or shares its key with another: fix it before saving.",
     empty: "No field defined. Click “Add a field” to start.",
     fields: "Fields",
     addField: "Add a field",
@@ -129,6 +136,9 @@ const en: typeof fr = {
     moveDown: "Move field down",
     key: "Field key",
     keyPlaceholder: "key (e.g. title)",
+    keyMissing: "Key required: without it, the field is not saved.",
+    keyDuplicate: "“{key}” is already the key of another field.",
+    keyToFix: "To fix",
     type: "Field type",
     required: "Required field",
     requiredShort: "Req.",

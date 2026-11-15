@@ -253,6 +253,44 @@ describe("SchemaBuilder — liste repliable des champs", () => {
     expect(all).toHaveLength(3);
     expect(all[2]!.attributes("aria-expanded")).toBe("true");
   });
+
+  // Audit U-039 : un champ sans clé disparaissait du schéma sans message ; une clé en double écrasait l'autre.
+  it("signale une clé vide ou en double sous le champ, et le dit au parent", async () => {
+    const w = mount(SchemaBuilder, {
+      props: { modelValue: schema },
+      global: { plugins: [ElementPlus] },
+      attachTo: document.body,
+    });
+    await w.vm.$nextTick();
+    expect(w.emitted("invalid")).toEqual([[false]]);
+    await w
+      .findAll("button")
+      .find((b) => b.text().includes("Ajouter un champ"))!
+      .trigger("click");
+
+    const key = () =>
+      w
+        .findAll<HTMLInputElement>('input[aria-label="Clé du champ"]')
+        .slice(-1)[0]!;
+    expect(key().attributes("aria-invalid")).toBe("true");
+    const error = document.getElementById(
+      key().attributes("aria-describedby")!,
+    );
+    expect(error?.textContent).toContain("Clé requise");
+    expect(w.emitted("invalid")!.slice(-1)[0]).toEqual([true]);
+    expect(rows(w)[2]!.text()).toContain("À corriger");
+
+    await key().setValue("number");
+    expect(
+      document.getElementById(key().attributes("aria-describedby")!)
+        ?.textContent,
+    ).toContain("« number » est déjà la clé d'un autre champ");
+
+    await key().setValue("year");
+    expect(key().attributes("aria-invalid")).toBe("false");
+    expect(w.emitted("invalid")!.slice(-1)[0]).toEqual([false]);
+    w.unmount();
+  });
 });
 
 itTop("conserve les contrôles d'envoi des catégories d'images", async () => {

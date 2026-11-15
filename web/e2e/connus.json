@@ -11,9 +11,6 @@
     "collection · cible · liste « Type »": "U-008, lot 2 : composant Element Plus sous 44 px au toucher",
     "collection · cible · onglet « Exemplaires »": "U-008, lot 2 : composant Element Plus sous 44 px au toucher",
     "collection · cible · onglet « Statistiques »": "U-008, lot 2 : composant Element Plus sous 44 px au toucher",
-    "collection · masqué · bouton « Aller à la page suivante »": "U-002, lot 1 : le bouton flottant couvre la pagination",
-    "collection · masqué · li « page 1 »": "U-002, lot 1 : le bouton flottant couvre la pagination",
-    "collection · masqué · li « page 2 »": "U-002, lot 1 : le bouton flottant couvre la pagination",
     "fiche · cible · bouton « Ajouter à une collection… »": "U-008, lot 2 : composant Element Plus sous 44 px au toucher",
     "fiche · cible · bouton « Dans 1 de mes collections »": "U-009, lot 2 : cible maison sous 44 px au toucher",
     "fiche · cible · bouton « Dans vos collections : Mes DVDs »": "U-009, lot 2 : cible maison sous 44 px au toucher",
@@ -25,6 +22,7 @@
     "fiche · cible · lien « Items liés »": "U-009, lot 2 : cible maison sous 44 px au toucher",
     "fiche · cible · onglet « Dans vos collections · 1 » et semblables": "U-008, lot 2 : composant Element Plus sous 44 px au toucher",
     "fiche · cible · onglet « Relations · 2 »": "U-008, lot 2 : composant Element Plus sous 44 px au toucher",
+    "fiche · coupé · onglet « Avis · 0 » et semblables": "U-064, lot 2 : onglets de la fiche derrière les flèches d'Element Plus",
     "membres · cible · bouton « Accepter »": "U-008, lot 2 : composant Element Plus sous 44 px au toucher",
     "membres · cible · bouton « Bloquer l'auteur »": "U-008, lot 2 : composant Element Plus sous 44 px au toucher",
     "membres · cible · bouton « Créer un lien »": "U-008, lot 2 : composant Element Plus sous 44 px au toucher",
@@ -61,6 +59,8 @@
     "collection · cible · liste « Type »": "U-008, lot 2 : composant Element Plus sous 44 px au toucher",
     "collection · cible · onglet « Exemplaires »": "U-008, lot 2 : composant Element Plus sous 44 px au toucher",
     "collection · cible · onglet « Statistiques »": "U-008, lot 2 : composant Element Plus sous 44 px au toucher",
+    "collection · coupé · bouton « Actions sur « TF1 vidéo » » et semblables": "U-013, lot 2 : colonne d'actions hors de la partie visible du tableau",
+    "collection · coupé · bouton « Modifier les attributs » et semblables": "U-013, lot 2 : colonne d'actions hors de la partie visible du tableau",
     "fiche · cible · bouton « Ajouter à une collection… »": "U-008, lot 2 : composant Element Plus sous 44 px au toucher",
     "fiche · cible · bouton « Dans 1 de mes collections »": "U-009, lot 2 : cible maison sous 44 px au toucher",
     "fiche · cible · bouton « Dans vos collections : Mes DVDs »": "U-009, lot 2 : cible maison sous 44 px au toucher",
@@ -92,5 +92,8 @@
     "page publique · cible · onglet « Exemplaires »": "U-008, lot 2 : composant Element Plus sous 44 px au toucher",
     "page publique · cible · onglet « Statistiques »": "U-008, lot 2 : composant Element Plus sous 44 px au toucher"
   },
-  "bureau": {}
+  "bureau": {
+    "collection · coupé · bouton « Actions sur « TF1 vidéo » » et semblables": "U-013, lot 2 : colonne d'actions hors de la partie visible du tableau",
+    "collection · coupé · bouton « Modifier les attributs » et semblables": "U-013, lot 2 : colonne d'actions hors de la partie visible du tableau"
+  }
 }

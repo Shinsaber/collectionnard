@@ -1,7 +1,7 @@
 # Correctifs de l'audit d'ergonomie du 2026-11-14 — lots 0 à 7
 
 Branche `correctifs-ux-2026-11`, ouverte depuis `main` le 2026-11-15 ; son premier commit pose le rapport et ce plan.
-U-004 corrigé et lot 0 livré le 2026-11-15. Les décisions du mainteneur sont prises (2026-11-15, ci-dessous) ; les
+U-004 corrigé, lots 0 et 1 livrés le 2026-11-15. Les décisions du mainteneur sont prises (2026-11-15, ci-dessous) ; les
 lots les appliquent.
 
 Source : le [rapport d'audit du 2026-11-14](../audits/2026-11-14.md), premier audit d'ergonomie et d'accessibilité du
@@ -37,7 +37,7 @@ la base ni les paquets de domaine.
 | --- | --- | --- | --- |
 | 0 | Filet : règle fausse corrigée, gardes G9 à G11, axe-core et Playwright (décisions 2 et 3), documentation | prépare tous les autres | moyen |
 | 1 | Parcours bloqués et pertes de données | U-001, U-002, U-004, U-005, U-006, U-017, U-020, U-021, U-038, U-039 | petit à moyen |
-| 2 | Tactile, mise en page et contrastes | U-008 à U-015, U-043 à U-045, U-059 | petit |
+| 2 | Tactile, mise en page et contrastes | U-008 à U-015, U-043 à U-045, U-059, U-064 | petit |
 | 3 | Parcours d'ajout à une collection, en étapes | U-003, U-046 en partie (test d'U-004 gardé) | moyen |
 | 4 | Focus, annonces et erreurs de chargement | U-026, U-027, U-028, U-031, U-032, U-033, U-056 | moyen |
 | 5 | Formulaires et images | U-016, U-018, U-019, U-022, U-024, U-025, U-042, U-049, U-053, U-054 | moyen |
@@ -130,12 +130,16 @@ rien tourner, et échouent quand on retire l'entrée d'U-002 (pagination « sous
 
 ## Lot 1 — Parcours bloqués et pertes de données
 
-- [ ] **U-001 — « Mes collections » paginée.** `ElPagination` sous la liste, comme `CollectionDetailView`. Test, vu en
-      échec : `CollectionsView.test.ts`, 25 collections, la page 2 montre les 5 dernières. G11 : entrée retirée.
-- [ ] **U-002 — Bouton flottant.** Sous `md`, marge basse de la page égale à la hauteur du bouton plus la zone de
-      sécurité quand le bouton est affiché ; pagination centrée sous `md`. Test : la classe de marge est posée quand le
-      bouton l'est ; contrôle Playwright à 375 px (rien sous le bouton flottant) ; zone de sécurité vérifiée à la main
-      dans un simulateur d'iPhone.
+Livré le 2026-11-15. Chaque test ci-dessous a été vu en échec sur l'ancien code ; tous portent `// Audit U-0nn`.
+
+- [x] **U-001 — « Mes collections » paginée.** `ElPagination` sous la liste, comme `CollectionDetailView` ; un
+      changement de page garde le filtre par type. Test : `CollectionsView.test.ts`, 25 collections, la page 2 montre
+      les 5 dernières. G11 : entrée retirée, liste vide.
+- [x] **U-002 — Bouton flottant.** Sous `md`, la page réserve `calc(2.5rem + env(safe-area-inset-bottom))` en plus
+      des 7 rem de la coquille (bouton de 3,5 rem posé à 5,5 rem au-dessus de la zone de sécurité) ; pagination centrée
+      sous `md`. Tests : `CollectionDetailView.test.ts` (marge et pagination) ; contrôles Playwright, entrées
+      « masqué » d'U-002 retirées de `connus.json`. **Reste à voir à la main** : la zone de sécurité dans un simulateur
+      d'iPhone.
 - [x] **U-004 — Liste vide renvoyée en `null`.** Corrigé le 2026-11-15, premier commit de correctifs de la branche,
       avant le lot 0.
   - **Serveur** : `model.NewPaginatedResponse` remplace un slice `nil` par un slice vide de même type ; le handler
@@ -153,28 +157,53 @@ rien tourner, et échouent quand on retire l'entrée d'U-002 (pagination « sous
     La page « Scanner » n'avait pas de défaut propre : son test d'un code inconnu (`data: []`) passait déjà, il nomme
     désormais l'audit. Ces tests restent dans la refonte du lot 3. Les `?? []` du front deviennent inutiles ; ils
     peuvent rester.
-- [ ] **U-005 — Panneau des notifications.** Panneau en `role="dialog"` nommé, focus placé dedans à l'ouverture et
-      retenu, rendu à la cloche à la fermeture ; `aria-haspopup="dialog"` et `aria-expanded` sur la cloche. À vérifier
-      en ouvrant le lot : `ElPopover` transmet-il `role`, `focus-on-show` et `trapping` ? Sinon, panneau maison
-      (`Teleport`) ou `ElDrawer`, comme la feuille « Plus ». Test, vu en échec : `NotificationBell.test.ts`, rôle,
-      `aria-expanded`, focus dans le panneau puis rendu après Échap.
-- [ ] **U-006 — Demandes d'ami.** Ligne en `flex-wrap`, boutons sous le nom sous `sm` ; un état de chargement par
-      demande. Tests, vus en échec : `FriendsPanel.test.ts`, double clic sur « Accepter » → un seul appel ; contrôle
-      Playwright à 375 px, le nom de l'expéditeur visible en entier sur une ligne.
-- [ ] **U-017 — Envoi d'image en cours.** `ImageGalleryField` émet son état d'envoi, `DynamicForm` l'agrège et
-      l'expose (`busy`), `ItemEditDialog` désactive l'enregistrement ; vignette d'attente en `role="status"`. Test, vu
-      en échec : `ItemEditDialog.test.ts`, envoi simulé en attente → « Créer » désactivé.
-- [ ] **U-020 — Curseur vide.** Valeur absente affichée « — » avec un curseur atténué ; « Effacer » pour un champ non
-      requis. Test : `DynamicForm.test.ts`.
-- [ ] **U-021 — Date de retour.** Enregistrement à la sortie du champ ou à Entrée, plus de `PUT` par `change`. Test, vu
-      en échec : `LoanCard.test.ts` et `GiftCard.test.ts`, trois `change` successifs → aucun appel avant la validation,
-      un seul après. Vérifier aussi dans Firefox et Safari.
-- [ ] **U-038 — Second lancement.** Toutes les actions d'une section désactivées tant que `busy !== null`
-      (`ImportExportView`, `ImagesView`, `DomainsView`). Tests, vus en échec : pendant l'import réel, « Simuler »,
-      « Importer » et le fichier sont désactivés ; idem pour la purge et l'installation d'un domaine.
-- [ ] **U-039 — Champ sans clé.** Clé vide ou en double en erreur sous le champ (`aria-invalid`, message relié),
-      comptée dans `dirty`, enregistrement bloqué. Test, vu en échec : `SchemaBuilder.test.ts` et
-      `TypeEditorView.test.ts`.
+- [x] **U-005 — Panneau des notifications.** Vérifié en ouvrant le lot : `ElPopover` transmet `role` (la cloche
+      reçoit alors `aria-haspopup="dialog"`, `aria-expanded` et `aria-controls`, le panneau `role="dialog"` et
+      `aria-modal="false"`) et le nom (`aria-label` passé en attribut), mais **pas** `focus-on-show` ni `trapping`
+      (Element Plus 2.14 : `ElTooltipContent` ne les relaie pas). Le composant gère donc le focus : à la fin de
+      l'ouverture (`after-enter`), il va sur la première cible du panneau ; Tab et Maj+Tab restent dedans ; Échap
+      ferme et rend le focus à la cloche. Test : `NotificationBell.test.ts` (rôle, nom, `aria-expanded`, focus dans le
+      panneau, Tab retenu, Échap) ; transitions réelles dans ce test (`stubs: { transition: false }`), sinon
+      `after-enter` ne vient jamais.
+- [x] **U-006 — Demandes d'ami.** Ligne en `flex-wrap`, boutons sous le nom sous `sm` ; le nom n'est plus tronqué,
+      il passe à la ligne s'il est long (« sur une ligne » ne tient pas à 375 px pour un nom de 48 caractères : 411 px
+      pour 235) ; une action à la fois par demande (`:loading`, boutons voisins désactivés, appel refusé). Tests :
+      `FriendsPanel.test.ts` (double toucher sur « Accepter » → un seul appel) ; deux règles ajoutées à `mesures.ts`,
+      chacune vue en échec : **coupé** (une cible dépasse d'un ancêtre en `overflow: hidden` ou `clip` : « Bloquer
+      l'auteur » sortait de la carte, rogné par `el-tabs__content`) et **tronqué** (les textes qu'une page désigne,
+      ici le nom de l'expéditeur, se lisent en entier : vu en échec en remettant `truncate`).
+- [x] **U-017 — Envoi d'image en cours.** `ImageGalleryField` émet `busy`, `DynamicForm` l'agrège, l'émet et
+      l'expose, et refuse `validate()` pendant un envoi avec un avertissement : tous les formulaires à galerie qui
+      valident avant d'enregistrer sont protégés (lots, ajout à une collection, cadeau reçu…). `ItemEditDialog`
+      désactive en plus « Créer » / « Enregistrer ». Vignette d'attente « Envoi de l'image… » en `role="status"` ;
+      contrôles d'image déplacés dans `composables/useImageVerdict.ts` pour garder la galerie sous 400 lignes (G6).
+      Tests : `ItemEditDialog.test.ts` (envoi en attente → « Créer » désactivé, puis réactivé), `DynamicForm.test.ts`,
+      `useImageVerdict.test.ts`.
+- [x] **U-020 — Curseur vide.** « — » et curseur atténué tant que la valeur manque, « Non renseigné » pour les
+      lecteurs d'écran (`format-value-text`) ; « Effacer » sur un champ facultatif renseigné. Test :
+      `DynamicForm.test.ts`.
+- [x] **U-021 — Date de retour.** Composant `common/DateField.vue` pour les prêts et les cadeaux : saisie gardée,
+      enregistrée à la sortie du champ ou à Entrée, une seule fois ; une date incomplète (`badInput`), ou vide quand
+      elle est requise (cadeau), revient à la date enregistrée. Tests : `DateField.test.ts`, `LoanCard.test.ts` et
+      `GiftCard.test.ts` (trois `change` → aucun appel, puis un seul). **Reste à voir à la main** dans Firefox et
+      Safari.
+- [x] **U-038 — Second lancement.** Toutes les actions d'une section désactivées tant que `busy !== null`, et chaque
+      action refusée si une autre tourne (`ImportExportView` : « Simuler », « Importer » et le fichier ;
+      `ImagesView` ; `DomainsView` : toute la page). Tests : `ImportExportView.test.ts`, `ImagesView.test.ts`,
+      `DomainsView.test.ts`.
+- [x] **U-039 — Champ sans clé.** Clé vide ou en double en erreur sous la saisie (`aria-invalid`, message relié par
+      `aria-describedby`) et « À corriger » sur la ligne repliée ; `SchemaBuilder` émet `invalid`, que
+      `TypeEditorView` compte comme modification (« non enregistré », garde de sortie) ; l'enregistrement est refusé
+      avec un message et déplie les champs à corriger. Tests : `SchemaBuilder.test.ts`, `TypeEditorView.test.ts`.
+
+**Vu en plus par la règle « coupé »** : U-013 confirmé (à 768 et 1 280 px, « Modifier » et « ⋮ » des 20 lots hors de
+la partie visible du tableau) et un constat nouveau, **U-064** (à 375 px, « Avis », « Actualités » et « Historique »
+de la fiche cachés derrière les flèches d'Element Plus, sans nom ni taille de cible). Les deux sont inscrits dans
+`web/e2e/connus.json` ; U-064 va au lot 2 (décision du mainteneur, 2026-11-15).
+
+**Vérification** : `npm run lint`, `format:check`, `type-check`, `test:coverage` (1 093 tests ; couverture
+82,8 / 80,3 / 73,5 / 84,5 %, au-dessus des planchers) ; contrôles Playwright deux fois de suite (13 tests, 34 s),
+rien ne reste lancé.
 
 ## Lot 2 — Tactile, mise en page et contrastes
 
@@ -201,8 +230,11 @@ rien tourner, et échouent quand on retire l'entrée d'U-002 (pagination « sous
 - [ ] **U-012 — En-tête public.** Logo sans son nom sous `sm`, langue et thème regroupés ; boutons de langue et de
       thème à 44 px au toucher. Confirmé par le lot 0 : la page publique fait 472 px de large à 375 px. Vérification :
       entrées U-012 de `web/e2e/connus.json` retirées.
-- [ ] **U-013 — Colonne d'actions.** `fixed="right"` sur la colonne d'actions de `CollectionItemList`. Vérification à
-      768 et 1 280 px.
+- [ ] **U-013 — Colonne d'actions.** `fixed="right"` sur la colonne d'actions de `CollectionItemList`. Vérification :
+      entrées U-013 (règle « coupé », lot 1) retirées de `web/e2e/connus.json`, à 768 et 1 280 px.
+- [ ] **U-064 — Onglets de la fiche sur téléphone** (constat du lot 1, placé ici par le mainteneur le 2026-11-15) :
+      onglets atteignables sans les flèches d'Element Plus (barre qui défile au doigt, ou onglets moins nombreux sous
+      `sm`). Vérification : entrée U-064 retirée de `web/e2e/connus.json`.
 - [ ] **U-014 — Bordure des champs** (décision 5) : `--el-border-color` à `#838c82` en clair et `#61747f` en sombre
       (3:1 sur la surface et sur le fond). **Avant le commit**, captures avant et après (`npm run e2e:captures`) en clair et en sombre : un
       formulaire de fiche, la recherche du catalogue, un dialogue sur mobile, des cases et des radios ; soumises au
@@ -330,12 +362,11 @@ Chaque point a son test de montage (nom, texte, attribut), sauf U-057, vérifié
 
 ## Constats sans test automatique
 
-Les contrôles Playwright du lot 0 voient U-002, U-008, U-009 et U-012. Leurs trois règles (défilement, taille, élément
-fixe) ne voient pas un nom tronqué (U-006), un radio qui ne passe pas à la ligne (U-011) ni une colonne hors de la
-zone visible d'un tableau qui défile (U-013) : le lot qui les corrige ajoute à `mesures.ts` la règle qui les voit (texte
-coupé par `text-overflow`, cible hors de son conteneur qui défile), vue en échec avant le correctif. Restent sans test
-automatique :
+Les contrôles Playwright voient U-002, U-008, U-009 et U-012 depuis le lot 0, U-006, U-013 et U-064 depuis le lot 1
+(règles « coupé » et « tronqué »). Ils ne voient pas encore un radio qui ne passe pas à la ligne (U-011) : le lot 2
+ajoute à `mesures.ts` la règle qui le voit, vue en échec avant le correctif. Restent sans test automatique :
 - la zone de sécurité de l'iPhone (U-002, U-043), vérifiée dans un simulateur ;
+- la saisie d'une date au clavier dans Firefox et Safari (U-021) ;
 - `prefers-reduced-motion` (U-057), vérifié en changeant le réglage du système ;
 - le rendu de la bordure (U-014), validé sur captures par le mainteneur.
 

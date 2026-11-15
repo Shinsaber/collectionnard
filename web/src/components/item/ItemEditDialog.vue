@@ -55,6 +55,7 @@
         ref="dynamicFormRef"
         v-model="form.attributes"
         :schema="currentSchema"
+        @busy="uploading = $event"
       />
 
       <ElAlert
@@ -99,7 +100,7 @@
       <ElButton
         type="primary"
         :loading="saving"
-        :disabled="!!item && !dirty"
+        :disabled="(!!item && !dirty) || uploading"
         data-test="item-save"
         @click="save"
       >
@@ -150,6 +151,8 @@ const { t } = useI18n();
 const { lang } = useLang();
 const { notifyError, notifySuccess } = useNotify();
 const saving = ref(false);
+/** Une image s'envoie dans la galerie : pas d'enregistrement sans elle (audit U-017). */
+const uploading = ref(false);
 const dynamicFormRef = ref<InstanceType<typeof DynamicForm> | null>(null);
 
 const proposalTitle = ref("");

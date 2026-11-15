@@ -44,6 +44,7 @@
         identifier: kind === 'item',
         criteria: kind === 'review',
       }"
+      @invalid="schemaInvalid = $event"
     >
       <template #aside>
         <!-- Identité : identifiant technique, description, extrémités (relations) -->
@@ -277,7 +278,7 @@ const props = defineProps<{ kind: TypeKind; id?: string }>();
 const { t } = useI18n();
 const { lang } = useLang();
 const router = useRouter();
-const { notifyError, notifySuccess } = useNotify();
+const { notifyError, notifySuccess, notifyWarning } = useNotify();
 const { confirm } = useConfirmDialog();
 const metaTypes = useMetaTypes();
 const uid = useId();
@@ -289,7 +290,11 @@ const form = ref<TypeForm>(formOf());
 const builderRef = ref<InstanceType<typeof SchemaBuilder> | null>(null);
 /** Instantané de la dernière version enregistrée (détection des changements). */
 const saved = ref("");
-const dirty = computed(() => JSON.stringify(form.value) !== saved.value);
+/** Champ sans clé ou en double : absent du schéma émis, il compte pourtant comme une modification (audit U-039). */
+const schemaInvalid = ref(false);
+const dirty = computed(
+  () => schemaInvalid.value || JSON.stringify(form.value) !== saved.value,
+);
 
 const sides = computed(() => [
   {
@@ -336,6 +341,11 @@ async function load() {
 }
 
 async function save() {
+  if (schemaInvalid.value) {
+    builderRef.value?.revealInvalid();
+    notifyWarning(t("schema.builder.fixKeys"));
+    return;
+  }
   saving.value = true;
   try {
     await cfg.value.save(form.value, props.id);

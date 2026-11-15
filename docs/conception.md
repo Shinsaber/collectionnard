@@ -644,9 +644,12 @@ d'ajout sans résultat notées dans `docs/idées.md`.
       de tableau), G10 (contrastes des jetons) et G11 (pagination affichée) ; axe-core dans les tests de montage ;
       contrôles de mise en page dans un navigateur (Playwright, pile jetable, job CI `e2e`), documentés. U-004 corrigé
       avant le lot.
-- [ ] **Lot 1 — Parcours bloqués et pertes de données** (U-001, U-002, U-004 à U-006, U-017, U-020, U-021, U-038,
-      U-039).
-- [ ] **Lot 2 — Tactile, mise en page et contrastes** (U-008 à U-015, U-043 à U-045, U-059).
+- [x] **Lot 1 — Parcours bloqués et pertes de données** (2026-11-15 : U-001, U-002, U-004 à U-006, U-017, U-020,
+      U-021, U-038, U-039) : pagination de « Mes collections », place du bouton flottant, panneau des notifications en
+      dialogue, demandes d'ami lisibles sur téléphone, rien ne s'enregistre pendant un envoi d'image, curseur vide,
+      date enregistrée à la sortie du champ (`DateField`), une action d'administration à la fois, clé de champ vérifiée ;
+      règles « coupé » et « tronqué » des contrôles du navigateur.
+- [ ] **Lot 2 — Tactile, mise en page et contrastes** (U-008 à U-015, U-043 à U-045, U-059, U-064).
 - [ ] **Lot 3 — Ajout d'un item à une collection en étapes** (U-003).
 - [ ] **Lot 4 — Focus, annonces et erreurs de chargement** (U-026 à U-028, U-031 à U-033, U-056).
 - [ ] **Lot 5 — Formulaires et images** (U-016, U-018, U-019, U-022, U-024, U-025, U-042, U-049, U-053, U-054).

@@ -1,6 +1,12 @@
 <template>
   <AppSpinner v-if="loading" />
-  <div v-else-if="collection">
+  <!-- Sous `md`, le bas de la page réserve la place du bouton flottant (3,5 rem, posé à 5,5 rem au-dessus de
+       la zone de sécurité) en plus des 7 rem de la coquille : la pagination n'est plus dessous (audit U-002). -->
+  <div
+    v-else-if="collection"
+    class="max-md:pb-[calc(2.5rem+env(safe-area-inset-bottom))]"
+    data-test="collection-page"
+  >
     <RouterLink
       to="/collections"
       class="mb-4 inline-flex items-center gap-1.5 text-sm font-semibold text-link"
@@ -75,7 +81,7 @@
           @decline-gift="(ci, g) => lotDialogs?.decline(ci, g)"
         />
         <ElPagination
-          class="mt-4 justify-end"
+          class="mt-4 justify-center md:justify-end"
           hide-on-single-page
           :layout="isMobile ? 'prev, pager, next' : 'total, prev, pager, next'"
           :pager-count="isMobile ? 5 : 7"

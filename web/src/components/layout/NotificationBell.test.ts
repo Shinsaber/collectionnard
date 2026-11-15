@@ -33,12 +33,19 @@ async function mountBell(role: "user" | "contributor") {
   });
   await router.push("/");
   const w = mount(NotificationBell, {
-    global: { plugins: [ElementPlus, router] },
+    // Transitions réelles : le focus entre dans le panneau à la fin de la sienne (after-enter).
+    global: { plugins: [ElementPlus, router], stubs: { transition: false } },
     attachTo: document.body,
   });
   await flushPromises();
   return w;
 }
+
+/** Ouverture et fermeture passent par un minuteur d'Element Plus (`show-after`, `hide-after`). */
+const settle = async () => {
+  await new Promise((r) => setTimeout(r, 250));
+  await flushPromises();
+};
 
 describe("NotificationBell", () => {
   beforeEach(() => {
@@ -75,6 +82,48 @@ describe("NotificationBell", () => {
     expect(panel.textContent).toContain("3 propositions à relire");
     // Panneau téléporté dans body (décision 2 de l’audit UX).
     await expectAccessible(document.body, "NotificationBell");
+  });
+
+  // Audit U-005 : le panneau était une infobulle, et le focus restait sur la cloche.
+  it("ouvre un dialogue nommé qui prend le focus, et le rend à la cloche après Échap", async () => {
+    const w = await mountBell("user");
+    const bell = w.find<HTMLButtonElement>('[data-test="notification-bell"]');
+    expect(bell.attributes("aria-haspopup")).toBe("dialog");
+    expect(bell.attributes("aria-expanded")).toBe("false");
+
+    bell.element.focus();
+    await bell.trigger("click");
+    await settle();
+    const dialog = document
+      .querySelector('[data-test="notification-panel"]')!
+      .closest('[role="dialog"]')!;
+    expect(dialog).not.toBeNull();
+    expect(dialog.getAttribute("aria-label")).toBe("Notifications");
+    expect(bell.attributes("aria-expanded")).toBe("true");
+    expect(dialog.contains(document.activeElement)).toBe(true);
+
+    // Tab depuis la dernière cible revient à la première : le focus reste dans le panneau.
+    const targets = [...dialog.querySelectorAll<HTMLElement>("a, button")];
+    targets[targets.length - 1]!.focus();
+    const tab = new KeyboardEvent("keydown", {
+      key: "Tab",
+      bubbles: true,
+      cancelable: true,
+    });
+    document.activeElement!.dispatchEvent(tab);
+    expect(tab.defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(targets[0]);
+
+    document.activeElement!.dispatchEvent(
+      new KeyboardEvent("keydown", {
+        key: "Escape",
+        code: "Escape",
+        bubbles: true,
+      }),
+    );
+    await settle();
+    expect(bell.attributes("aria-expanded")).toBe("false");
+    expect(document.activeElement).toBe(bell.element);
   });
 
   it("un membre ne demande pas la file à relire ; un clic marque comme lu", async () => {

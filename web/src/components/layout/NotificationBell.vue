@@ -1,12 +1,19 @@
 <template>
+  <!-- Dialogue non modal (audit U-005) : avec role="dialog", la cloche porte aria-haspopup et aria-expanded. Element
+       Plus 2.14 ne transmet pas focus-on-show ni trapping au panneau : le focus y entre à l'ouverture, Tab y reste,
+       Échap le ferme et rend le focus à la cloche. -->
   <ElPopover
+    ref="popover"
     trigger="click"
     placement="bottom-end"
     :width="340"
-    @show="store.refresh().catch(notifyError)"
+    role="dialog"
+    :aria-label="t('notifications.title')"
+    @after-enter="onOpened"
   >
     <template #reference>
       <button
+        ref="bell"
         type="button"
         class="relative flex size-11 items-center justify-center rounded-full text-ink hover:bg-soft"
         :aria-label="t('notifications.open', { n: badge })"
@@ -22,7 +29,13 @@
       </button>
     </template>
 
-    <div class="flex flex-col gap-2" data-test="notification-panel">
+    <div
+      ref="panel"
+      tabindex="-1"
+      class="flex flex-col gap-2 outline-none"
+      data-test="notification-panel"
+      @keydown="onPanelKeydown"
+    >
       <div class="flex items-center justify-between gap-2">
         <strong>{{ t("notifications.title") }}</strong>
         <ElButton
@@ -75,7 +88,7 @@
 <script setup lang="ts">
 // Cloche des notifications (P4-3c) : non lues, et propositions à relire pour un modérateur.
 // Relue à chaque changement de page ; un clic sur une notification la marque comme lue.
-import { computed, onMounted, watch } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute } from "vue-router";
 import { useLang } from "@/composables/useLang";
@@ -91,6 +104,45 @@ const route = useRoute();
 const store = useNotificationsStore();
 
 const badge = computed(() => store.unread + store.toReview + store.toModerate);
+
+const popover = ref<{ hide: () => void }>();
+const bell = ref<HTMLButtonElement>();
+const panel = ref<HTMLElement>();
+
+function focusables(): HTMLElement[] {
+  return [
+    ...(panel.value?.querySelectorAll<HTMLElement>(
+      "a[href], button:not([disabled])",
+    ) ?? []),
+  ];
+}
+
+function onOpened() {
+  store.refresh().catch(notifyError);
+  (focusables()[0] ?? panel.value)?.focus();
+}
+
+function onPanelKeydown(e: KeyboardEvent) {
+  if (e.key === "Escape") {
+    e.stopPropagation();
+    popover.value?.hide();
+    bell.value?.focus();
+    return;
+  }
+  if (e.key !== "Tab") return;
+  const list = focusables();
+  const first = list[0];
+  const last = list[list.length - 1];
+  const active = document.activeElement;
+  if (!first || !last) e.preventDefault();
+  else if (e.shiftKey && (active === first || active === panel.value)) {
+    e.preventDefault();
+    last.focus();
+  } else if (!e.shiftKey && active === last) {
+    e.preventDefault();
+    first.focus();
+  }
+}
 
 function text(n: AppNotification): string {
   // Rappel de retard : texte du prêteur ou de l'emprunteur (P7-3).

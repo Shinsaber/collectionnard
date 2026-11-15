@@ -1,19 +1,23 @@
 // Mesures faites dans la page (passées à `page.evaluate` : la fonction est sérialisée, elle ne doit rien
-// importer ni rien lire hors d'elle). Trois règles de la décision 4 de l'audit d'ergonomie du 2026-11-14 :
+// importer ni rien lire hors d'elle). Règles de la décision 4 de l'audit d'ergonomie du 2026-11-14 :
 //   - défilement : la page ne défile pas en largeur ;
 //   - cible : toute cible active mesure au moins 44 × 44 px sur écran tactile (`pointer: coarse`, WCAG 2.5.5 et
 //     guides d'Apple et de Google), 24 × 24 px à la souris (WCAG 2.5.8) ; un lien dans une phrase est exempté ;
 //   - masqué : une cible amenée au centre de l'écran (ou au plus près, en fin de page) n'est pas sous un élément
-//     fixe qui ne la contient pas : bouton flottant, barre d'onglets, barre du haut (U-002).
+//     fixe qui ne la contient pas : bouton flottant, barre d'onglets, barre du haut (U-002) ;
+//   - coupé : aucune cible ne dépasse d'un ancêtre qui rogne son contenu (`overflow: hidden` ou `clip`) : un bouton
+//     sorti d'une carte (U-006) ;
+//   - tronqué : les textes que la page désigne (`entiers`, sélecteurs) se lisent en entier, sans points de
+//     suspension ni débordement : le nom de l'expéditeur d'une demande d'ami (U-006).
 
 export interface Ecart {
-  regle: "défilement" | "cible" | "masqué";
+  regle: "défilement" | "cible" | "masqué" | "coupé" | "tronqué";
   /** Clé stable, celle de `connus.json` : règle et cible (rôle et nom accessible). */
   cle: string;
   detail: string;
 }
 
-export function mesurer(): Ecart[] {
+export function mesurer(entiers: string[] = []): Ecart[] {
   const ecarts: Ecart[] = [];
   const racine = document.documentElement;
   if (racine.scrollWidth > racine.clientWidth + 1)
@@ -180,6 +184,55 @@ export function mesurer(): Ecart[] {
       detail: `${Math.round(r.width)} × ${Math.round(r.height)} px pour ${min}${fois >= 3 ? `, ${fois} fois` : ""}`,
     });
   }
+
+  // Cibles coupées, comptées par famille comme les petites : la première nomme la ligne d'une liste.
+  const coupees = new Map<
+    string,
+    { desc: string; detail: string; fois: number }
+  >();
+  cibles.forEach(({ t, desc }, i) => {
+    const r = t.getBoundingClientRect();
+    for (let n = t.parentElement; n; n = n.parentElement) {
+      const s = getComputedStyle(n);
+      if (!/hidden|clip/.test(s.overflowX + s.overflowY)) continue;
+      const b = n.getBoundingClientRect();
+      if (
+        r.left < b.left - 1 ||
+        r.right > b.right + 1 ||
+        r.top < b.top - 1 ||
+        r.bottom > b.bottom + 1
+      ) {
+        const deja = coupees.get(famille(i));
+        if (deja) deja.fois++;
+        else
+          coupees.set(famille(i), {
+            desc,
+            detail: `dépasse de ${n.tagName.toLowerCase()}.${[...n.classList].join(".")}`,
+            fois: 1,
+          });
+        break;
+      }
+    }
+  });
+  for (const { desc, detail, fois } of coupees.values())
+    ecarts.push({
+      regle: "coupé",
+      cle: `coupé · ${desc}${fois >= 3 ? " et semblables" : ""}`,
+      detail: fois >= 3 ? `${detail}, ${fois} fois` : detail,
+    });
+
+  for (const sel of entiers)
+    for (const el of document.querySelectorAll(sel)) {
+      if (
+        el.scrollWidth > el.clientWidth + 1 ||
+        el.scrollHeight > el.clientHeight + 1
+      )
+        ecarts.push({
+          regle: "tronqué",
+          cle: `tronqué · ${sel}`,
+          detail: `« ${texte(el.textContent)} » : ${el.scrollWidth} px pour ${el.clientWidth}`,
+        });
+    }
 
   for (const { t, desc } of cibles) {
     t.scrollIntoView({

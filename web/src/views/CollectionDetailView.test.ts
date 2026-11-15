@@ -149,6 +149,32 @@ describe("CollectionDetailView", () => {
     );
   });
 
+  // Audit U-002 : sur mobile, le bouton flottant couvrait la pagination, alignée à droite.
+  it("réserve sous la liste la place du bouton flottant et centre la pagination sur mobile", async () => {
+    api.listItems.mockResolvedValue({
+      data: [exemplaire],
+      total: 25,
+      page: 1,
+      per_page: 20,
+      total_pages: 2,
+    });
+    const w = await mountDetail();
+    const fab = w
+      .findAll("button")
+      .find(
+        (b) =>
+          b.text() === t("collections.detail.addItem") && b.classes("fixed"),
+      )!;
+    expect(fab.classes()).toContain("md:hidden");
+    expect(w.get('[data-test="collection-page"]').classes()).toContain(
+      "max-md:pb-[calc(2.5rem+env(safe-area-inset-bottom))]",
+    );
+    const pagination = w.getComponent({ name: "ElPagination" });
+    expect(pagination.classes()).toEqual(
+      expect.arrayContaining(["justify-center", "md:justify-end"]),
+    );
+  });
+
   it("modifie nom et description depuis le menu « Plus »", async () => {
     api.update.mockResolvedValue({ ...collection, name: "Mes mangas 2026" });
     const w = await mountDetail();

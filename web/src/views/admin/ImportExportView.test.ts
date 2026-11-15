@@ -98,6 +98,48 @@ describe("ImportExportView", () => {
     );
   });
 
+  // Audit U-038 : pendant l'import réel, « Simuler » relançait l'appel et rendait « Importer » cliquable.
+  it("pendant l'import, ni simulation, ni second import, ni autre fichier", async () => {
+    const clean: ImportReport = {
+      dry_run: true,
+      applied: false,
+      counts: {},
+      errors: [],
+    };
+    let applied!: (r: ImportReport) => void;
+    importMock
+      .mockResolvedValueOnce(clean)
+      .mockReturnValueOnce(new Promise((r) => (applied = r)));
+    const { wrapper } = await mountWithFile();
+    await simulateButton(wrapper).trigger("click");
+    await flushPromises();
+    const importButton = () =>
+      wrapper.findAll("button").find((b) => b.text().includes("Importer"))!;
+    await importButton().trigger("click");
+    await flushPromises();
+    document
+      .querySelector<HTMLButtonElement>(
+        ".el-message-box__btns .el-button--danger",
+      )!
+      .click();
+    await flushPromises();
+    expect(importMock).toHaveBeenCalledTimes(2);
+
+    expect(simulateButton(wrapper).attributes("disabled")).toBeDefined();
+    expect(importButton().attributes("disabled")).toBeDefined();
+    expect(
+      wrapper.find('input[type="file"]').attributes("disabled"),
+    ).toBeDefined();
+    await simulateButton(wrapper).trigger("click");
+    await importButton().trigger("click");
+    await flushPromises();
+    expect(importMock).toHaveBeenCalledTimes(2);
+
+    applied({ ...clean, dry_run: false, applied: true });
+    await flushPromises();
+    expect(simulateButton(wrapper).attributes("disabled")).toBeUndefined();
+  });
+
   it("changer de fichier réinitialise le rapport", async () => {
     importMock.mockResolvedValue({
       dry_run: true,

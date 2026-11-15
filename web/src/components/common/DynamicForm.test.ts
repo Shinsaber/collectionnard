@@ -1,8 +1,14 @@
 import { mount } from "@vue/test-utils";
-import ElementPlus, { ElInput, ElSelect, ElSlider } from "element-plus";
+import ElementPlus, {
+  ElInput,
+  ElMessage,
+  ElSelect,
+  ElSlider,
+} from "element-plus";
 import { describe, expect, it } from "vitest";
 import fixtures from "../../../tests/fixtures/seed-schemas.json";
 import DynamicForm from "./DynamicForm.vue";
+import ImageGalleryField from "./ImageGalleryField.vue";
 
 type Schema = Record<string, unknown>;
 
@@ -230,6 +236,60 @@ describe("DynamicForm", () => {
     // Retirer le dernier lien : champ absent (pas de tableau vide).
     await w.find('[aria-label="Retirer le lien 1"]').trigger("click");
     expect((lastEmitted(w) as Record<string, unknown>).links).toBe(undefined);
+  });
+
+  // Audit U-020 : un curseur vide affichait sa borne basse, et ne revenait plus à « non renseigné ».
+  it("curseur : une valeur absente se montre absente, « Effacer » la retire d'un champ facultatif", async () => {
+    const w = mountForm({
+      type: "object",
+      required: ["progress"],
+      "x-order": ["priority", "progress"],
+      properties: {
+        priority: { type: "integer", minimum: 1, maximum: 5 },
+        progress: { type: "integer", minimum: 0, maximum: 100 },
+      },
+    });
+    const [priority] = w.findAll("output");
+    expect(priority!.text()).toBe("—");
+    expect(w.findAllComponents(ElSlider)[0]!.classes()).toContain("opacity-50");
+    expect(w.find('[role="slider"]').attributes("aria-valuetext")).toBe(
+      "Non renseigné",
+    );
+    expect(w.find('[data-test="clear-priority"]').exists()).toBe(false);
+
+    await w.setProps({ modelValue: { priority: 1, progress: 30 } });
+    expect(priority!.text()).toBe("1");
+    expect(w.findAllComponents(ElSlider)[0]!.classes()).not.toContain(
+      "opacity-50",
+    );
+    // Requis : on ne l'efface pas.
+    expect(w.find('[data-test="clear-progress"]').exists()).toBe(false);
+    await w.get('[data-test="clear-priority"]').trigger("click");
+    expect(lastEmitted(w)).toEqual({ priority: undefined, progress: 30 });
+  });
+
+  // Audit U-017 : une galerie qui envoie une image retient le formulaire.
+  it("relaie l'envoi d'une image en cours, et refuse validate() tant qu'il dure", async () => {
+    const w = mountForm({
+      type: "object",
+      properties: {
+        images: {
+          type: "object",
+          "x-widget": "image-gallery",
+          "x-image-categories": { cover: { ratio: "2/3" } },
+        },
+      },
+    });
+    const vm = w.vm as unknown as { validate: () => boolean };
+    await w.findComponent(ImageGalleryField).vm.$emit("busy", true);
+    expect(w.emitted("busy")).toEqual([[true]]);
+    expect(vm.validate()).toBe(false);
+    expect(document.body.textContent).toContain("Une image s'envoie encore");
+
+    await w.findComponent(ImageGalleryField).vm.$emit("busy", false);
+    expect(w.emitted("busy")).toEqual([[true], [false]]);
+    expect(vm.validate()).toBe(true);
+    ElMessage.closeAll();
   });
 
   it("affiche un message quand le schéma n'a aucun attribut", () => {

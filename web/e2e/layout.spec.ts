@@ -14,6 +14,8 @@ interface Page {
   nom: string;
   chemin: (d: Donnees) => string;
   compte: "admin" | "shinsaber" | null;
+  /** Textes à lire en entier (règle « tronqué »). */
+  entiers?: string[];
 }
 
 const PAGES: Page[] = [
@@ -23,7 +25,12 @@ const PAGES: Page[] = [
     compte: "shinsaber",
   },
   { nom: "fiche", chemin: (d) => `/items/${d.itemId}`, compte: "shinsaber" },
-  { nom: "membres", chemin: () => "/members", compte: "shinsaber" },
+  {
+    nom: "membres",
+    chemin: () => "/members",
+    compte: "shinsaber",
+    entiers: ['[data-test="friend-request-name"]'],
+  },
   {
     nom: "page publique",
     chemin: (d) => `/c/${d.collectionId}`,
@@ -35,7 +42,7 @@ for (const p of PAGES) {
   test.describe(p.nom, () => {
     if (p.compte) test.use({ storageState: session(p.compte) });
 
-    test(`${p.nom} : défilement, taille des cibles, rien sous une barre fixe`, async ({
+    test(`${p.nom} : défilement, taille des cibles, rien sous une barre fixe ni coupé`, async ({
       page,
     }, info) => {
       await page.goto(p.chemin(donnees()));
@@ -48,7 +55,7 @@ for (const p of PAGES) {
         "pointer: coarse",
       ).toBe(info.project.name !== "bureau");
 
-      const ecarts = await page.evaluate(mesurer);
+      const ecarts = await page.evaluate(mesurer, p.entiers ?? []);
       const prefixe = `${p.nom} · `;
       const attendus = Object.fromEntries(
         Object.entries(connus[info.project.name] ?? {}).filter(([cle]) =>

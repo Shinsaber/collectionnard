@@ -10,14 +10,20 @@
       <p class="mb-4 text-sm text-muted">
         {{ t("admin.images.unusedHelp", { hours: report?.grace_hours ?? 24 }) }}
       </p>
+      <!-- Une action à la fois : pendant la suppression, rien ne se relance (audit U-038). -->
       <div class="flex flex-wrap gap-2">
-        <ElButton :loading="busy === 'dry'" @click="simulate">
+        <ElButton
+          :disabled="busy !== null"
+          :loading="busy === 'dry'"
+          @click="simulate"
+        >
           <i class="pi pi-search mr-2" aria-hidden="true"></i>
           {{ t("admin.images.search") }}
         </ElButton>
         <ElButton
           v-if="report?.files.length"
           type="danger"
+          :disabled="busy !== null"
           :loading="busy === 'apply'"
           @click="apply"
         >
@@ -100,6 +106,7 @@ const report = ref<UploadPurgeReport | null>(null);
 const busy = ref<"dry" | "apply" | null>(null);
 
 async function simulate() {
+  if (busy.value) return;
   busy.value = "dry";
   try {
     report.value = await uploadApi.purge(true);
@@ -111,7 +118,7 @@ async function simulate() {
 }
 
 async function apply() {
-  if (!report.value?.files.length) return;
+  if (!report.value?.files.length || busy.value) return;
   const n = report.value.files.length;
   const ok = await confirm({
     message: t(

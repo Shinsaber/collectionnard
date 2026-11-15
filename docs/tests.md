@@ -53,11 +53,15 @@ Adopté le 2026-11-15 (décision 3 de l'audit d'ergonomie) : l'audit a relevé d
 
 - **Ce qu'il vérifie.** Quatre pages (une collection de 25 lots, la fiche de Breaking Bad, les membres avec une
   demande d'ami en attente, la page publique de la collection), dans trois projets : `mobile` (375 × 812, tactile),
-  `tablette` (768 × 1024, tactile), `bureau` (1 280 × 800, souris). Trois règles (`web/e2e/mesures.ts`) : pas de
+  `tablette` (768 × 1024, tactile), `bureau` (1 280 × 800, souris). Cinq règles (`web/e2e/mesures.ts`) : pas de
   défilement en largeur ; toute cible active d'au moins **44 × 44 px au toucher** (`pointer: coarse` ; WCAG 2.5.5,
   guides d'Apple et de Google) et **24 × 24 px à la souris** (WCAG 2.5.8, exception d'espacement comprise), un lien
   dans une phrase exempté ; une cible amenée au centre de l'écran, ou au plus près en fin de page, n'est pas sous un
-  élément fixe (bouton flottant, barre d'onglets, barre du haut). Une cible répétée (ligne d'une liste) compte une fois.
+  élément fixe (bouton flottant, barre d'onglets, barre du haut) ; aucune cible ne dépasse d'un ancêtre qui rogne son
+  contenu (`overflow: hidden` ou `clip` : bouton sorti d'une carte, colonne hors de la partie visible d'un tableau,
+  onglet derrière les flèches, depuis le lot 1) ; les textes qu'une page désigne (`entiers` dans `PAGES`) se lisent
+  en entier, sans points de suspension (nom de l'expéditeur d'une demande d'ami, lot 1). Une cible répétée (ligne
+  d'une liste) compte une fois.
 - **Ce qu'il ne vérifie pas.** Les contrastes des couleurs rendues (G10 compare les jetons), un lecteur d'écran réel,
   Firefox et Safari, ni aucun parcours fonctionnel : les tests de montage restent le niveau des comportements.
 - **Écarts connus.** `web/e2e/connus.json`, par projet : `page · règle · cible` → constat. Comme les autres listes
@@ -227,7 +231,7 @@ L'audit relève la taille de chaque liste (`outils.sh`) : elle ne doit que baiss
 | G10 — contrastes des jetons | Les couples de `tests/contrast-pairs.json` (textes, liens, boutons, étoiles, texte indicatif, contour des champs) atteignent 4,5:1 pour un texte, 3:1 pour un graphique ou un contour, dans les deux thèmes ; jetons lus dans `main.css` | idem ; exceptions dans `tests/contrast-pairs.json` | en place (2026-11-15, 7 exceptions : U-014, U-059) |
 | G11 — pagination affichée | Un `.vue` qui appelle `usePagination` contient une `ElPagination` (U-001) | idem ; `tests/pagination.json` | en place (2026-11-15, 1 exception : U-001) |
 | Accessibilité des composants | Les violations d'axe-core d'un composant passé à `expectAccessible` sont celles de `tests/a11y-known.json` (§ 1) | `web/tests/a11y.ts`, appelé par les tests de montage | en place (2026-11-15, 1 exception propre à jsdom) |
-| Écarts de mise en page | Ceux que relève le niveau navigateur sont ceux de `web/e2e/connus.json`, par projet (§ 1) | `web/e2e/layout.spec.ts` | en place (2026-11-15 : 44 exceptions à 375 px, 45 à 768 px, aucune à 1 280 px ; U-002, U-008, U-009, U-012) |
+| Écarts de mise en page | Ceux que relève le niveau navigateur sont ceux de `web/e2e/connus.json`, par projet (§ 1) | `web/e2e/layout.spec.ts` | en place (2026-11-15 : 44 exceptions à 375 px, 45 à 768 px, aucune à 1 280 px ; U-002, U-008, U-009, U-012 ; après le lot 1 : 42, 47 et 2, U-002 retiré, U-013 et U-064 vus par la règle « coupé ») |
 | Version de Playwright | `@playwright/test` est épinglé sur la version de Playwright de nixpkgs (`PLAYWRIGHT_DRIVER_VERSION`, exportée par le flake) : sinon il cherche une révision de Chromium que le shell n'a pas | `web/src/conventions.test.ts` | en place (2026-11-15) |
 
 ## 5. Ce qu'un changement apporte

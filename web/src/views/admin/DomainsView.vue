@@ -70,13 +70,19 @@
             >
           </div>
         </div>
+        <!-- Une action à la fois sur toute la page (audit U-038). -->
         <div class="mt-4 flex flex-wrap gap-2">
-          <ElButton :loading="busy === `dry:${d.id}`" @click="simulate(d)">
+          <ElButton
+            :disabled="busy !== null"
+            :loading="busy === `dry:${d.id}`"
+            @click="simulate(d)"
+          >
             <i class="pi pi-search mr-2" aria-hidden="true"></i>
             {{ t("admin.domains.simulate") }}
           </ElButton>
           <ElButton
             type="primary"
+            :disabled="busy !== null"
             :loading="busy === `apply:${d.id}`"
             @click="apply(d)"
           >
@@ -148,6 +154,7 @@ async function load() {
 }
 
 async function simulate(d: DomainInfo) {
+  if (busy.value) return;
   busy.value = `dry:${d.id}`;
   try {
     reports[d.id] = await domainApi.install(d.id, true);
@@ -159,6 +166,7 @@ async function simulate(d: DomainInfo) {
 }
 
 async function apply(d: DomainInfo) {
+  if (busy.value) return;
   const name = text(d.title) || d.id;
   if (!(await confirm({ message: t("admin.domains.confirm", { name }) })))
     return;

@@ -22,6 +22,7 @@
           :features="ft"
           :type-options="availableTypeOptions"
           :open="expanded.has(ids[idx]!)"
+          :key-error="keyErrors[idx]"
           @toggle="toggle(ids[idx]!)"
           @update:field="patchField(idx, $event)"
           @move="move(idx, $event)"
@@ -144,6 +145,8 @@ const props = defineProps({
 
 const emit = defineEmits<{
   (e: "update:modelValue", value: Record<string, unknown>): void;
+  /** Un champ a une clé vide ou en double : le schéma émis l'écarte, le parent n'enregistre pas (audit U-039). */
+  (e: "invalid", value: boolean): void;
 }>();
 
 const { t } = useI18n();
@@ -236,6 +239,29 @@ const schema = computed<Record<string, unknown>>(() => {
   return result;
 });
 
+/** Clé vide ou en double par champ : le premier serait écarté du schéma, le second écraserait l'autre. */
+const keyErrors = computed(() => {
+  const count = new Map<string, number>();
+  for (const f of fields.value) {
+    const k = f.key.trim();
+    if (k) count.set(k, (count.get(k) ?? 0) + 1);
+  }
+  return fields.value.map((f) => {
+    const k = f.key.trim();
+    if (!k) return t("schema.field.keyMissing");
+    if ((count.get(k) ?? 0) > 1)
+      return t("schema.field.keyDuplicate", { key: k });
+    return undefined;
+  });
+});
+const invalid = computed(() => keyErrors.value.some(Boolean));
+watch(invalid, (v) => emit("invalid", v), { immediate: true });
+
+/** Déplie les champs à corriger (enregistrement refusé). */
+function revealInvalid() {
+  keyErrors.value.forEach((e, i) => e && expanded.value.add(ids.value[i]!));
+}
+
 // Sync schema to parent on change
 watch(
   schema,
@@ -280,7 +306,7 @@ function resetFromSchema(value: Record<string, unknown>) {
   loadFrom(value);
   initialized = true;
 }
-defineExpose({ resetFromSchema });
+defineExpose({ resetFromSchema, revealInvalid });
 
 // ── Field list operations ───────────────────────────────────────────
 function patchField(idx: number, patch: Partial<SchemaField>) {

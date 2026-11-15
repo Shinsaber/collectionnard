@@ -56,7 +56,8 @@
           />
         </ElSelect>
 
-        <!-- Integer / Number with slider (when min & max defined) -->
+        <!-- Integer / Number with slider (when min & max defined). Sans valeur : « — » et curseur atténué,
+             la borne basse n'est pas une valeur ; « Effacer » vide un champ facultatif (audit U-020). -->
         <div
           v-else-if="
             (field.type === 'integer' || field.type === 'number') &&
@@ -71,13 +72,24 @@
             :max="field.maximum"
             :step="field.type === 'integer' ? 1 : 0.01"
             class="flex-1"
+            :class="{ 'opacity-50': getNumber(field.name) === undefined }"
             :aria-label="field.label"
+            :format-value-text="(v: number) => sliderText(field.name, v)"
             @update:model-value="update(field.name, $event)"
           />
           <output
             :id="`${uid}-${field.name}`"
             class="text-sm font-mono w-12 text-right"
-            >{{ getNumber(field.name) ?? field.minimum }}</output
+            >{{ getNumber(field.name) ?? "—" }}</output
+          >
+          <ElButton
+            v-if="!field.required && getNumber(field.name) !== undefined"
+            text
+            size="small"
+            :aria-label="t('schema.form.clearField', { field: field.label })"
+            :data-test="`clear-${field.name}`"
+            @click="update(field.name, undefined)"
+            >{{ t("schema.form.clear") }}</ElButton
           >
         </div>
 
@@ -122,6 +134,7 @@
           :categories="field.imageCategories ?? []"
           :model-value="galleryValue(field.name)"
           @update:model-value="update(field.name, $event)"
+          @busy="setBusy(field.name, $event)"
         />
 
         <!-- Liens (x-widget: links) : libellé + adresse par ligne -->
@@ -164,10 +177,11 @@
 </template>
 
 <script setup lang="ts">
-import { computed, useId } from "vue";
+import { computed, ref, useId, watch } from "vue";
 import { useSchemaValidation } from "@/composables/useSchemaValidation";
 import { useI18n } from "vue-i18n";
 import { useLang } from "@/composables/useLang";
+import { useNotify } from "@/composables/useNotify";
 import {
   enumLabel,
   fieldLabel,
@@ -206,12 +220,15 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   "update:modelValue": [value: Record<string, unknown>];
+  /** Une image s'envoie (galerie) : le parent n'enregistre pas sans elle (audit U-017). */
+  busy: [value: boolean];
 }>();
 
 // Préfixe unique des ids (plusieurs formulaires peuvent coexister dans une page).
 const uid = useId();
 const { lang } = useLang();
 const { t } = useI18n();
+const { notifyWarning } = useNotify();
 const model = computed(() => props.modelValue);
 
 const fields = computed<SchemaField[]>(() => {
@@ -294,6 +311,11 @@ function getNumber(name: string): number | undefined {
   return typeof v === "number" ? v : undefined;
 }
 
+/** Valeur lue par un lecteur d'écran : « Non renseigné » plutôt que la borne basse. */
+function sliderText(name: string, v: number): string {
+  return getNumber(name) === undefined ? t("schema.form.noValue") : String(v);
+}
+
 function galleryValue(name: string): Record<string, unknown> | undefined {
   const v = model.value[name];
   return v && typeof v === "object" && !Array.isArray(v)
@@ -346,10 +368,23 @@ const {
   model,
 );
 
-/** Tous les champs, avant l'envoi (requis, motifs, longueurs, bornes, JSON…). */
+// ── Envois d'images en cours ─────────────────────────────────────────
+const busyFields = ref<string[]>([]);
+const busy = computed(() => busyFields.value.length > 0);
+function setBusy(name: string, on: boolean) {
+  busyFields.value = busyFields.value.filter((n) => n !== name);
+  if (on) busyFields.value.push(name);
+}
+watch(busy, (on) => emit("busy", on));
+
+/** Tous les champs, avant l'envoi (requis, motifs, longueurs, bornes, JSON…) ; jamais pendant un envoi d'image. */
 function validate(): boolean {
+  if (busy.value) {
+    notifyWarning(t("schema.gallery.uploadPending"));
+    return false;
+  }
   return validateFields(fields.value.map((f) => f.name));
 }
 
-defineExpose({ validate, setErrors, clearErrors });
+defineExpose({ validate, setErrors, clearErrors, busy });
 </script>

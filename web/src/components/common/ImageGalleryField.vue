@@ -73,6 +73,17 @@
           </button>
         </div>
 
+        <!-- Vignette d'attente : l'envoi se voit et s'annonce (audit U-017). -->
+        <span
+          v-if="uploading[cat.name]"
+          role="status"
+          class="flex w-20 flex-col items-center justify-center gap-1 rounded-lg bg-soft text-center text-xs text-muted"
+          :style="{ aspectRatio: cat.ratio || '1/1' }"
+        >
+          <i class="pi pi-spin pi-spinner text-base" aria-hidden="true"></i>
+          {{ t("schema.gallery.uploading") }}
+        </span>
+
         <!-- Ajout depuis un fichier ou la galerie du téléphone : `image/*` pour qu'Android propose
              ses photos et non le seul gestionnaire de fichiers ; un format non accepté par le
              serveur (HEIC…) mais décodable ici est converti par le recadrage. -->
@@ -91,11 +102,7 @@
           :disabled="uploading[cat.name] ?? false"
           @click="inputs[`${cat.name}/file`]?.click()"
         >
-          <i
-            class="pi text-base"
-            :class="uploading[cat.name] ? 'pi-spin pi-spinner' : 'pi-plus'"
-            aria-hidden="true"
-          ></i>
+          <i class="pi pi-plus text-base" aria-hidden="true"></i>
           {{ t("common.add") }}
         </button>
 
@@ -165,13 +172,9 @@ import {
   COARSE_POINTER_QUERY,
   useMediaQuery,
 } from "@/composables/useMediaQuery";
-import {
-  categoryLabel,
-  checkImage,
-  type ImageCategory,
-  type ImageIssue,
-} from "@/lib/schema";
-import { imageSize, UPLOAD_TYPES, type Size } from "@/lib/images";
+import { useImageVerdict } from "@/composables/useImageVerdict";
+import { categoryLabel, type ImageCategory } from "@/lib/schema";
+import { imageSize, UPLOAD_TYPES } from "@/lib/images";
 // cropperjs et la caméra ne sont chargés qu'au premier usage (hors du paquet de DynamicForm).
 const ImageCropDialog = defineAsyncComponent(
   () => import("./ImageCropDialog.vue"),
@@ -184,6 +187,7 @@ const CameraCaptureDialog = defineAsyncComponent(
 // affichée par son libellé : `label`, audit C-021) et une `default_image`. Les erreurs d'upload
 // (type refusé, 413 au-delà de MAX_UPLOAD_SIZE…) sont notifiées. Une photo passe toujours par le
 // recadrage ; un fichier hors format (catégorie `strict`) y est envoyé au lieu d'être refusé.
+// `busy` : un envoi est en cours, le formulaire ne s'enregistre pas sans l'image (audit U-017).
 const props = defineProps<{
   categories: ImageCategory[];
   modelValue: Record<string, unknown> | null | undefined;
@@ -191,17 +195,23 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   "update:modelValue": [value: Record<string, unknown>];
+  busy: [value: boolean];
 }>();
 
 const { notifyError, notifyWarning } = useNotify();
 const { lang } = useLang();
 const { t } = useI18n();
+const { verdictOf } = useImageVerdict();
 const label = (cat: ImageCategory) => categoryLabel(cat, lang.value);
 const coarsePointer = useMediaQuery(COARSE_POINTER_QUERY);
 
 const data = computed(() => props.modelValue ?? {});
 const defaultUrl = computed(() => (data.value.default_image as string) ?? "");
 const uploading = reactive<Record<string, boolean>>({});
+watch(
+  () => Object.values(uploading).some(Boolean),
+  (busy) => emit("busy", busy),
+);
 const inputs = ref<Record<string, HTMLInputElement | null>>({});
 
 function setInput(cat: string, kind: "file" | "camera", el: unknown) {
@@ -369,32 +379,5 @@ async function send(cat: ImageCategory, file: File) {
   } finally {
     uploading[cat.name] = false;
   }
-}
-
-/** Contrôles de la catégorie (ratio, taille minimale) : défauts décrits, et s'ils bloquent. */
-function verdictOf(
-  cat: ImageCategory,
-  size: Size,
-): { details: string; block: boolean } | undefined {
-  const { issues, block } = checkImage(cat, size.width, size.height);
-  if (!issues.length) return undefined;
-  return { details: issues.map((i) => describe(i, size)).join(" ; "), block };
-}
-
-function describe(issue: ImageIssue, size: Size): string {
-  const n = (v: number, digits = 0) =>
-    v.toLocaleString(lang.value, { maximumFractionDigits: digits });
-  return issue.kind === "ratio"
-    ? t("schema.gallery.ratioOff", {
-        actual: n(issue.actual, 2),
-        expected: issue.expected,
-        deviation: n(issue.deviation),
-        tolerance: n(issue.tolerance),
-      })
-    : t("schema.gallery.tooSmall", {
-        width: size.width,
-        height: size.height,
-        min: `${issue.minWidth || "–"} × ${issue.minHeight || "–"}`,
-      });
 }
 </script>

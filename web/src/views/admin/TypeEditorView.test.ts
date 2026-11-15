@@ -84,6 +84,25 @@ describe("TypeEditorView", () => {
     expect(push).toHaveBeenCalledWith("/admin/item-types");
   });
 
+  // Audit U-039 : un champ ajouté sans clé était écarté, sans marque « non enregistré » ni garde de sortie.
+  it("un champ sans clé compte comme une modification et bloque l'enregistrement", async () => {
+    api.get.mockResolvedValue(volume);
+    const { w } = await mountEditor("b15");
+    await new Promise((r) => setTimeout(r));
+    await w
+      .findAll("button")
+      .find((b) => b.text().includes("Ajouter un champ"))!
+      .trigger("click");
+    expect(w.text()).toContain("Modifications non enregistrées");
+
+    await button(w, "Enregistrer").trigger("click");
+    await flushPromises();
+    expect(api.update).not.toHaveBeenCalled();
+    expect(document.body.textContent).toContain(
+      "Un champ n'a pas de clé, ou partage la sienne",
+    );
+  });
+
   it("nouveau type : formulaire vide et création", async () => {
     api.create.mockResolvedValue(volume);
     const { w } = await mountEditor();

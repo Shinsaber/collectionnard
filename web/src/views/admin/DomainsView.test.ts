@@ -83,6 +83,43 @@ describe("DomainsView", () => {
     expect(w.text()).toContain("Manga");
   });
 
+  // Audit U-038 : pendant l'installation d'un paquet, simuler un autre rendait la première relançable.
+  it("pendant une installation, aucune autre action de la page", async () => {
+    api.list.mockResolvedValue([
+      info("books", "Livres"),
+      info("people", "Personnes et éditeurs"),
+    ]);
+    let installed!: (r: DomainInstallReport) => void;
+    api.install.mockReturnValueOnce(new Promise((r) => (installed = r)));
+    const w = mount(DomainsView, {
+      global: { plugins: [ElementPlus] },
+      attachTo: document.body,
+    });
+    await flushPromises();
+    const buttons = (text: string) =>
+      w.findAll("button").filter((b) => b.text() === text);
+    await buttons("Installer")[0]!.trigger("click");
+    await flushPromises();
+    document
+      .querySelector<HTMLButtonElement>(
+        ".el-message-box__btns .el-button--primary",
+      )!
+      .click();
+    await flushPromises();
+    expect(api.install).toHaveBeenCalledOnce();
+
+    for (const b of [...buttons("Simuler"), ...buttons("Installer")])
+      expect(b.attributes("disabled")).toBeDefined();
+    await buttons("Simuler")[1]!.trigger("click");
+    await flushPromises();
+    expect(api.install).toHaveBeenCalledOnce();
+
+    installed({ ...report("books", []), dry_run: false, applied: false });
+    await flushPromises();
+    expect(buttons("Simuler")[1]!.attributes("disabled")).toBeUndefined();
+    w.unmount();
+  });
+
   // Audit C-015 : le champ était dans le modèle Go et la spec, pas dans types.ts ni sur la page.
   it("affiche le nombre de types d'avis d'un paquet", async () => {
     api.list.mockResolvedValue([

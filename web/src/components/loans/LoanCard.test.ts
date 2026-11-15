@@ -57,6 +57,29 @@ describe("LoanCard", () => {
     expect(w.emitted("changed")).toBeTruthy();
   });
 
+  // Audit U-021 : Chrome émet `change` à chaque segment saisi au clavier ; chacun enregistrait la date.
+  it("enregistre la date de retour à la sortie du champ, une seule fois", async () => {
+    const w = mountCard({ loan });
+    const input = w.find('input[data-test="loan-due-edit"]');
+    for (const v of ["0002-11-20", "0020-11-20", "2027-11-20"])
+      await input.setValue(v);
+    await flushPromises();
+    expect(api.update).not.toHaveBeenCalled();
+
+    await input.trigger("blur");
+    await flushPromises();
+    expect(api.update).toHaveBeenCalledOnce();
+    expect(api.update).toHaveBeenCalledWith(
+      "p1",
+      expect.objectContaining({ due_at: "2027-11-20" }),
+    );
+    // Entrée puis sortie du champ : rien de plus.
+    await input.trigger("keydown", { key: "Enter" });
+    await input.trigger("blur");
+    await flushPromises();
+    expect(api.update).toHaveBeenCalledOnce();
+  });
+
   it("côté emprunteur : le prêteur nommé, sans action", () => {
     const w = mountCard({ loan, borrowerSide: true });
     expect(w.text()).toContain("Prêté par user");

@@ -1,9 +1,9 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
-import ElementPlus from "element-plus";
+import ElementPlus, { ElOption } from "element-plus";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createMemoryHistory, createRouter } from "vue-router";
-import type { Item } from "@/api/types";
+import type { Item, ItemType } from "@/api/types";
 import ItemEditDialog from "./ItemEditDialog.vue";
 
 const api = vi.hoisted(() => ({
@@ -11,6 +11,7 @@ const api = vi.hoisted(() => ({
   update: vi.fn(),
   create: vi.fn(),
   propose: vi.fn(),
+  upload: vi.fn(),
 }));
 vi.mock("@/api/client", () => ({
   itemApi: {
@@ -19,6 +20,7 @@ vi.mock("@/api/client", () => ({
     create: api.create,
   },
   proposalApi: { create: api.propose },
+  uploadApi: { upload: api.upload },
   extractApiError: () => ({ message: "" }),
 }));
 
@@ -40,6 +42,23 @@ const item = {
     },
   },
 } as unknown as Item;
+
+const illustrated = {
+  id: "t2",
+  name: "Book",
+  attributes_schema: {
+    type: "object",
+    "x-label": "{title}",
+    properties: {
+      title: { type: "string" },
+      images: {
+        type: "object",
+        "x-widget": "image-gallery",
+        "x-image-categories": { cover: { ratio: "2/3" } },
+      },
+    },
+  },
+} as unknown as ItemType;
 
 async function mountDialog(propose: boolean) {
   const router = createRouter({
@@ -75,6 +94,46 @@ const save = async () => {
 };
 
 describe("ItemEditDialog", () => {
+  // Audit U-017 : « Créer » pendant l'envoi d'une image créait la fiche sans elle.
+  it("garde « Créer » désactivé tant qu'une image s'envoie", async () => {
+    let uploaded!: (r: { url: string }) => void;
+    api.upload.mockReturnValue(new Promise((r) => (uploaded = r)));
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [{ path: "/:any(.*)*", component: { template: "<div />" } }],
+    });
+    const w = mount(ItemEditDialog, {
+      props: { visible: false, item: null, itemTypes: [illustrated] },
+      global: { plugins: [ElementPlus, router] },
+      attachTo: document.body,
+    });
+    await w.setProps({ visible: true });
+    await flushPromises();
+    await w.findComponent(ElOption).trigger("click");
+    await flushPromises();
+
+    const create = () =>
+      document.querySelector<HTMLButtonElement>('[data-test="item-save"]')!;
+    expect(create().disabled).toBe(false);
+    const input = document.querySelector<HTMLInputElement>(
+      '.el-dialog input[type="file"]:not([capture])',
+    )!;
+    Object.defineProperty(input, "files", {
+      value: [new File(["x"], "cover.png", { type: "image/png" })],
+    });
+    input.dispatchEvent(new Event("change"));
+    await flushPromises();
+    expect(api.upload).toHaveBeenCalledOnce();
+    expect(create().disabled).toBe(true);
+    expect(
+      document.querySelector('.el-dialog [role="status"]')?.textContent,
+    ).toContain("Envoi de l'image");
+
+    uploaded({ url: "/api/v1/uploads/cover.png" });
+    await flushPromises();
+    expect(create().disabled).toBe(false);
+  });
+
   beforeEach(() => {
     setActivePinia(createPinia());
     document.body.innerHTML = "";

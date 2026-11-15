@@ -28,6 +28,9 @@ export default {
     linkUrl: "Adresse du lien {n}",
     linkUrlPlaceholder: "Adresse (https://…)",
     linkRemove: "Retirer le lien {n}",
+    noValue: "Non renseigné",
+    clear: "Effacer",
+    clearField: "Effacer {field}",
   },
   gallery: {
     setDefault: "Définir comme image par défaut",
@@ -40,6 +43,8 @@ export default {
     cropBeforeUpload: "Recadrer avant l'envoi",
     file: "Fichier image pour {category}",
     uploadFailed: "Envoi de l'image impossible",
+    uploading: "Envoi de l'image…",
+    uploadPending: "Une image s'envoie encore : attendez la fin de l'envoi.",
     refused: "Image refusée",
     warned: "Image ajoutée, mais : {details}",
     ratioOff:
@@ -92,6 +97,8 @@ export default {
       "Format {type} non accepté tel quel : l'image sera convertie en JPEG à l'envoi.",
   },
   builder: {
+    fixKeys:
+      "Un champ n'a pas de clé, ou partage la sienne avec un autre : corrigez-le avant d'enregistrer.",
     empty:
       "Aucun champ défini. Cliquez sur « Ajouter un champ » pour commencer.",
     fields: "Champs",
@@ -131,6 +138,9 @@ export default {
     moveDown: "Descendre le champ",
     key: "Clé du champ",
     keyPlaceholder: "clé (ex. title)",
+    keyMissing: "Clé requise : sans elle, le champ n'est pas enregistré.",
+    keyDuplicate: "« {key} » est déjà la clé d'un autre champ.",
+    keyToFix: "À corriger",
     type: "Type du champ",
     required: "Champ requis",
     requiredShort: "Req.",

@@ -125,6 +125,33 @@ describe("ImagesView", () => {
     expect(button(w, "Supprimer 2 images")).toBeUndefined();
   });
 
+  // Audit U-038 : pendant la suppression, « Rechercher » restait actif et rendait « Supprimer » cliquable.
+  it("pendant la suppression, ni recherche ni seconde suppression", async () => {
+    let purged!: (r: UploadPurgeReport) => void;
+    api.purge
+      .mockResolvedValueOnce(report())
+      .mockReturnValueOnce(new Promise((r) => (purged = r)))
+      .mockResolvedValue(empty);
+    const w = await mountView();
+    await button(w, "Rechercher")!.trigger("click");
+    await flushPromises();
+    await button(w, "Supprimer 2 images")!.trigger("click");
+    await answer(true);
+    expect(api.purge.mock.calls).toEqual([[true], [false]]);
+
+    expect(button(w, "Rechercher")!.attributes("disabled")).toBeDefined();
+    expect(
+      button(w, "Supprimer 2 images")!.attributes("disabled"),
+    ).toBeDefined();
+    await button(w, "Rechercher")!.trigger("click");
+    await flushPromises();
+    expect(api.purge.mock.calls).toEqual([[true], [false]]);
+
+    purged(report({ dry_run: false, applied: true }));
+    await flushPromises();
+    expect(api.purge.mock.calls).toEqual([[true], [false], [true]]);
+  });
+
   it("ne supprime rien quand la confirmation est annulée", async () => {
     api.purge.mockResolvedValue(report());
     const w = await mountView();
