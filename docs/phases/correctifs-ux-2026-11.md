@@ -116,21 +116,23 @@ contrôles Playwright passent en local et dans leur job CI, et échouent sur un 
       sécurité quand le bouton est affiché ; pagination centrée sous `md`. Test : la classe de marge est posée quand le
       bouton l'est ; contrôle Playwright à 375 px (rien sous le bouton flottant) ; zone de sécurité vérifiée à la main
       dans un simulateur d'iPhone.
-- [ ] **U-004 — Liste vide renvoyée en `null`.**
-  - **Serveur** : `model.NewPaginatedResponse` remplace un slice `nil` par un slice vide de même type, et `ListTags`
-    part de `[]model.Tag{}`. La correction à la main de `ListModerationQueue` disparaît ; celle de
-    `ListItemCollections` (réponse sans enveloppe) reste. En ouvrant le correctif, recenser les autres réponses sans
-    enveloppe qui sérialisent un slice du store.
-  - **Dialogue** : `searchItems` vide la sélection avant chaque recherche ; « Aucun item ne correspond à « … » »
-    s'affiche en `role="status"`.
+- [x] **U-004 — Liste vide renvoyée en `null`.** Corrigé le 2026-11-15, premier commit de correctifs de la branche,
+      avant le lot 0.
+  - **Serveur** : `model.NewPaginatedResponse` remplace un slice `nil` par un slice vide de même type ; le handler
+    `ListTags` (réponse sans enveloppe) remplace `nil` par `[]`, comme `ListItemCollections`. La correction à la main
+    de `ListModerationQueue` disparaît. Recensement fait : aucune autre réponse ne sérialise un slice `nil` (les
+    autres listes partent de `[]T{}`, les champs `tags` et `required` sont en `omitempty`).
+  - **Dialogue** : chaque recherche repart d'un tableau neuf et sans choix ; « Aucun item ne correspond à « … » »
+    s'affiche sous le champ, en `role="status"`.
   - **Tests**, chacun vu en échec, avec le commentaire `// Audit U-004` :
-    - `model` : `NewPaginatedResponse` d'un `[]model.Item(nil)` s'encode `"data":[]` ;
-    - handlers : `GET /items` et `GET /tags` dont le store renvoie `nil` répondent un tableau vide ;
-    - `CollectionAddItemDialog.test.ts` : chercher, choisir, chercher sans résultat → « Ajouter » désactivé, plus de
-      `LotTargetPicker`, message affiché ;
-    - `ScanView.test.ts` : un code absent affiche « Absent du catalogue » et ses deux boutons.
+    - `model` : `TestNewPaginatedResponse_DataIsAlwaysAnArray` (`[]model.Item(nil)` s'encode `"data":[]`) ;
+    - handlers : `TestListItems_NoMatchIsEmptyArray`, `TestListTags_NoMatchIsEmptyArray` ;
+    - `CollectionAddItemDialog.test.ts` : chercher, choisir, chercher sans résultat → « Ajouter » désactivé, plus
+      d'attributs, message affiché.
 
-    Ces tests restent dans la refonte du lot 3. Les `?? []` du front deviennent inutiles ; ils peuvent rester.
+    La page « Scanner » n'avait pas de défaut propre : son test d'un code inconnu (`data: []`) passait déjà, il nomme
+    désormais l'audit. Ces tests restent dans la refonte du lot 3. Les `?? []` du front deviennent inutiles ; ils
+    peuvent rester.
 - [ ] **U-005 — Panneau des notifications.** Panneau en `role="dialog"` nommé, focus placé dedans à l'ouverture et
       retenu, rendu à la cloche à la fermeture ; `aria-haspopup="dialog"` et `aria-expanded` sur la cloche. À vérifier
       en ouvrant le lot : `ElPopover` transmet-il `role`, `focus-on-show` et `trapping` ? Sinon, panneau maison

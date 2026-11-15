@@ -93,6 +93,7 @@ const en: typeof fr = {
     notFound: "Collection not found",
     unavailable: "Collection unavailable",
     searchFailed: "Search failed",
+    noMatch: "No item matches “{search}”",
     itemAdded: "Item added",
     attributesUpdated: "Attributes updated",
     confirmRemove: "Remove “{label}” from the collection?",

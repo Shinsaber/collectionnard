@@ -245,6 +245,23 @@ describe("CollectionAddItemDialog", () => {
     expect(rows()).toHaveLength(0);
   });
 
+  // Audit U-004 : une recherche sans résultat retire le tableau sans qu'Element Plus efface
+  // la ligne choisie ; « Ajouter » restait actif pour un item que plus rien n'affichait.
+  it("une recherche sans résultat efface le choix précédent et le dit", async () => {
+    await openDialog();
+    await search("tintin");
+    await choose(1);
+    expect(addButton().disabled).toBe(false);
+    api.list.mockResolvedValue({ data: [], total: 0 });
+    await search("aieauie");
+    expect(rows()).toHaveLength(0);
+    expect(addButton().disabled).toBe(true);
+    expect(contextForm()).toBe(false);
+    expect(body().querySelector('[role="status"]')?.textContent?.trim()).toBe(
+      "Aucun item ne correspond à « aieauie »",
+    );
+  });
+
   it("signale l'échec de l'ajout et garde le dialogue ouvert", async () => {
     api.addItem.mockRejectedValue(new Error("refusé"));
     const w: W = await openDialog();

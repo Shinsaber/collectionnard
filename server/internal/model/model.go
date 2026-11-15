@@ -7,6 +7,7 @@ package model
 import (
 	"encoding/json"
 	"math"
+	"reflect"
 	"slices"
 	"time"
 
@@ -480,7 +481,12 @@ type PaginatedResponse struct {
 	TotalPages int `json:"total_pages"`
 }
 
+// NewPaginatedResponse wraps one page of a list. A nil slice (nothing found)
+// becomes an empty one: `data` is always a JSON array, never null (audit U-004).
 func NewPaginatedResponse(data any, total int, pg Pagination) PaginatedResponse {
+	if v := reflect.ValueOf(data); v.Kind() == reflect.Slice && v.IsNil() {
+		data = reflect.MakeSlice(v.Type(), 0, 0).Interface()
+	}
 	totalPages := int(math.Ceil(float64(total) / float64(pg.PerPage)))
 	return PaginatedResponse{
 		Data:       data,

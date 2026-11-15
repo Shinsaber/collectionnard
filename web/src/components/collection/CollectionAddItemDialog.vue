@@ -38,6 +38,11 @@
           </ElButton>
           <ScanButton @detected="onScanned" />
         </div>
+        <p role="status" class="text-sm text-muted">
+          <template v-if="noMatch !== null">{{
+            t("collections.detail.noMatch", { search: noMatch })
+          }}</template>
+        </p>
       </div>
 
       <ElTable
@@ -132,6 +137,8 @@ const typeFilter = ref<string>();
 
 const searchText = ref("");
 const searchResults = ref<Item[]>([]);
+/** Texte de la dernière recherche, quand elle n'a rien trouvé (annoncé sous le champ). */
+const noMatch = ref<string | null>(null);
 const selectedItem = ref<Item | null>(null);
 const attributes = ref<Record<string, unknown>>({});
 const formRef = ref<InstanceType<typeof DynamicForm> | null>(null);
@@ -159,6 +166,7 @@ async function selectItem(item: Item | null) {
 async function reset() {
   searchText.value = "";
   searchResults.value = [];
+  noMatch.value = null;
   selectedItem.value = null;
   attributes.value = {};
   lots.value = [];
@@ -171,13 +179,20 @@ async function reset() {
 }
 
 async function searchItems() {
+  // Audit U-004 : chaque recherche repart d'un tableau neuf et sans choix. Un tableau retiré
+  // (aucun résultat) ne prévient pas de sa ligne courante : le choix précédent restait actif.
+  searchResults.value = [];
+  noMatch.value = null;
+  void selectItem(null);
+  const search = searchText.value;
   try {
     const res = await itemApi.list({
-      search: searchText.value,
+      search,
       per_page: 10,
       ...(typeFilter.value ? { item_type_id: typeFilter.value } : {}),
     });
     searchResults.value = res.data;
+    if (!res.data.length) noMatch.value = search;
   } catch (e) {
     notifyError(e, t("collections.detail.searchFailed"));
   }

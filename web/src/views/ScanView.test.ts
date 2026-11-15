@@ -101,6 +101,8 @@ describe("ScanView", () => {
   });
 
   it("propose les sources externes et la création pour un code inconnu", async () => {
+    // Audit U-004 : le serveur répondait `data: null`, affiché « Recherche impossible » ;
+    // le contrat (`data: []`) est gardé par les tests des handlers.
     api.list.mockResolvedValue({ data: [], total: 0 });
     const w = await mountView();
     await scan(w, "5099902988216");

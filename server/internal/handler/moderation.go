@@ -150,9 +150,6 @@ func (h *Handler) ListModerationQueue(w http.ResponseWriter, r *http.Request) {
 		handleStoreError(w, r, err)
 		return
 	}
-	if items == nil {
-		items = []model.ModerationItem{}
-	}
 	respondJSON(w, http.StatusOK, model.NewPaginatedResponse(items, total, pg))
 }
 

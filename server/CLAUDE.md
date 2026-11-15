@@ -59,7 +59,9 @@ d'environnement (`config/config.go`) : `DATABASE_URL` et `JWT_SECRET` (≥ 32 ca
   connecteurs ne dépendent que de l'interface `connectors.Catalog` (sous-ensemble du store) ; erreurs → 400 `InputError`, 404 entité externe inconnue,
   409 `connector_unavailable` (types du domaine absents), 502 `external_unavailable` (source injoignable). L'import
   repasse par `Store.ImportCatalog` : jamais d'écriture directe. Tests sans réseau : `connectorstest.NewSources(t)`.
-- Les listes renvoient `model.PaginatedResponse` (`data`, `total`, …).
+- Les listes renvoient `model.PaginatedResponse` (`data`, `total`, …). `data` est toujours un tableau, jamais `null` :
+  `NewPaginatedResponse` remplace un slice `nil` (rien trouvé) par un slice vide ; une liste sans enveloppe le fait dans
+  son handler (`ListTags`, `ListItemCollections`). Audit U-004 : le front lisait `null` et cassait.
 - Lire un corps JSON avec `decodeJSON(w, r, &in)` + `respondDecodeError(w, err)` (limite 1 Mio → 413).
 - Logs : `log/slog` (JSON par défaut, `LOG_FORMAT=text` en dev) ; `respondInternal(w, r, err, msg)` et
   `handleStoreError(w, r, err)` loguent la cause des 500 avec le `request_id` — ne jamais renvoyer `err` au client.

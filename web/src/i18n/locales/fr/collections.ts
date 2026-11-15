@@ -96,6 +96,7 @@ export default {
     notFound: "Collection introuvable",
     unavailable: "Collection indisponible",
     searchFailed: "Recherche impossible",
+    noMatch: "Aucun item ne correspond à « {search} »",
     itemAdded: "Item ajouté",
     attributesUpdated: "Attributs modifiés",
     confirmRemove: "Retirer « {label} » de la collection ?",
