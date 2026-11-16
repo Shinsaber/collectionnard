@@ -2,7 +2,7 @@
   <div>
     <RouterLink
       :to="`/items/${id}`"
-      class="mb-4 inline-flex items-center gap-1.5 text-sm font-semibold text-link"
+      class="mb-4 inline-flex items-center gap-1.5 text-sm font-semibold text-link pointer-coarse:min-h-11"
     >
       <i class="pi pi-arrow-left text-xs" aria-hidden="true"></i>
       {{ t("common.back") }}

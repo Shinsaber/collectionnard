@@ -22,7 +22,7 @@
         <i class="pi pi-bell text-lg" aria-hidden="true"></i>
         <span
           v-if="badge > 0"
-          class="absolute top-1 right-1 min-w-4.5 rounded-full bg-accent px-1 font-mono text-[10px] font-bold text-accent-ink"
+          class="absolute top-1 right-1 min-w-5 rounded-full bg-accent px-1 font-mono text-[11px] font-bold text-accent-ink"
           aria-hidden="true"
           >{{ badge > 99 ? "99+" : badge }}</span
         >

@@ -92,6 +92,26 @@ export function rowSelectingTables(src: string): number[] {
     .map((m) => lineAt(code, m.index));
 }
 
+// Balise ouvrante lue jusqu'au `>` hors guillemets, comme TABLE_RE.
+const OPEN_TAG_RE = /<([a-zA-Z][\w-]*)((?:[^>"']|"[^"]*"|'[^']*')*)>/g;
+
+/**
+ * Textes sous 11 px (ligne de chaque balise) : `text-[Npx]` avec N < 11, sauf sur une icône `<i>`. 12 px au moins
+ * pour du contenu, 11 px pour les étiquettes en capitales de l'identité (audit U-044).
+ */
+export function tinyText(src: string): number[] {
+  const code = stripComments(src);
+  return [...code.matchAll(OPEN_TAG_RE)]
+    .filter(
+      ([, tag, attrs]) =>
+        tag !== "i" &&
+        [...attrs!.matchAll(/\btext-\[(\d+(?:\.\d+)?)px\]/g)].some(
+          ([, px]) => Number(px) < 11,
+        ),
+    )
+    .map((m) => lineAt(code, m.index));
+}
+
 /** Variables CSS en couleur hexadécimale du premier bloc `selecteur { … }` (en début de ligne) d'une feuille. */
 export function cssColorTokens(
   css: string,

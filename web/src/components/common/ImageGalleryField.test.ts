@@ -15,6 +15,10 @@ vi.mock("@/lib/images", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/images")>()),
   imageSize: () => Promise.resolve({ width: 200, height: 300 }),
 }));
+const confirm = vi.hoisted(() => vi.fn());
+vi.mock("@/composables/useConfirmDialog", () => ({
+  useConfirmDialog: () => ({ confirm }),
+}));
 // Le dialogue réel charge cropperjs : remplacé par un faux qui expose ce qu'il reçoit.
 vi.mock("./ImageCropDialog.vue", () => ({
   __esModule: true, // defineAsyncComponent prend alors `default`
@@ -148,5 +152,30 @@ describe("ImageGalleryField — libellé des catégories", () => {
     expect(
       lastValue(w as unknown as ReturnType<typeof mountGallery>).back,
     ).toEqual(["/api/v1/uploads/new.jpg"]);
+  });
+});
+
+// Audit U-010 : boutons de 24 px, invisibles sur une tablette tactile mais actifs, suppression immédiate.
+describe("ImageGalleryField — suppression d'une image", () => {
+  beforeEach(() => confirm.mockReset());
+
+  it("attend la confirmation, et garde les boutons visibles au toucher", async () => {
+    confirm.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    const B = "/api/v1/uploads/b.jpg";
+    const w = mountGallery({ poster: [OLD, B], default_image: OLD });
+    const remove = w.findAll('[data-test="gallery-remove"]')[0]!;
+    // Transparents seulement à la souris (survol) ; 44 px au toucher.
+    expect(remove.classes()).toContain("lg:pointer-fine:opacity-0");
+    expect(remove.classes()).not.toContain("lg:opacity-0");
+    expect(remove.classes()).toContain("pointer-coarse:size-11");
+
+    await remove.trigger("click");
+    await flushPromises();
+    expect(confirm).toHaveBeenCalledOnce();
+    expect(w.emitted("update:modelValue")).toBeUndefined();
+
+    await remove.trigger("click");
+    await flushPromises();
+    expect(lastValue(w)).toEqual({ poster: [B], default_image: "" });
   });
 });

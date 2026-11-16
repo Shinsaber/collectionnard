@@ -27,6 +27,7 @@ export default {
     help: "Un membre bloqué ne peut plus vous recommander d'item, ni commenter ou réagir à vos contenus signés ; ses avis, articles et commentaires vous sont masqués quand ils le nomment. Ses notes comptent toujours dans les moyennes. Un contenu qui ne nomme pas son auteur (avis anonyme, « Un membre ») reste visible et ne se bloque pas : signalez-le.",
     none: "Vous n'avez bloqué personne.",
     add: "Bloquer",
+    addLabel: "Bloquer un membre par son nom d'utilisateur",
     addPlaceholder: "Nom d'utilisateur",
     unknown: "Un membre",
     since: "depuis le {date}",

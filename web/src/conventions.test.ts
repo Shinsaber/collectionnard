@@ -10,6 +10,7 @@ import {
   rowSelectingTables,
   sameJson,
   stripComments,
+  tinyText,
   withoutReason,
 } from "../tests/conventions";
 import { expectAccessible } from "../tests/a11y";
@@ -436,6 +437,20 @@ describe("G11 — une vue paginée montre sa pagination", () => {
   });
 });
 
+describe("G12 — aucun texte sous 11 px", () => {
+  // Audit U-044 : pastilles à 9 et 10 px. 12 px au moins pour du contenu, 11 px pour les étiquettes en capitales ;
+  // une icône (`<i class="pi …">`) n'est pas du texte.
+  it("aucun text-[Npx] sous 11 px hors des icônes", () => {
+    const found = offenders((path, code) =>
+      path.endsWith(".vue") ? tinyText(code) : [],
+    );
+    expect(
+      [...found].map(([path, lines]) => `${path}:${lines.join(",")}`),
+      "G12 — texte sous 11 px : 12 px pour du contenu, 11 px pour une étiquette en capitales",
+    ).toEqual([]);
+  });
+});
+
 // Audit C-011 : Dependabot avait monté l'image de build d'une version majeure de Node sans le
 // flake ; le bundle publié sortait d'un Node que ni le développement ni la CI ne lançaient. Le Node
 // qui lance ces tests est celui du flake (`nix develop`, en local comme en CI).
@@ -604,6 +619,19 @@ describe("détection des gardes", () => {
     ['<!-- <ElTable @current-change="pick"></ElTable> -->', []],
   ])("tableau qui choisit une ligne : %s", (src, lines) => {
     expect(rowSelectingTables(src)).toEqual(lines);
+  });
+
+  it.each([
+    ['<span class="font-mono text-[10px] uppercase">Neuf</span>', [1]],
+    [
+      '<p\n  class="text-[11px] uppercase"\n>x</p>\n<b class="text-[9.5px]">y</b>',
+      [4],
+    ],
+    ['<i class="pi pi-times text-[10px]" aria-hidden="true"></i>', []],
+    ["<span :class=\"ok ? 'text-[10px]' : ''\">x</span>", [1]],
+    ['<button @click="n > 1 && go()" class="text-xs">x</button>', []],
+  ])("texte sous 11 px : %s", (src, lines) => {
+    expect(tinyText(src)).toEqual(lines);
   });
 
   it("lit les couleurs d'un bloc de variables et calcule un contraste", () => {

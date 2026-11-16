@@ -30,6 +30,8 @@ const en: typeof fr = {
   lightMode: "Light mode",
   darkMode: "Dark mode",
   logout: "Log out",
+  logoutOffline:
+    "The server cannot be reached: signing out deletes the offline copy of your collections, and you will not be able to sign in again until the network is back.",
   profile: "My profile",
 };
 

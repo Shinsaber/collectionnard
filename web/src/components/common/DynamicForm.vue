@@ -102,7 +102,6 @@
           :max="field.maximum"
           :precision="field.type === 'integer' ? 0 : 2"
           :step="field.type === 'integer' ? 1 : 0.1"
-          controls-position="right"
           class="w-full! font-mono"
           :class="{ 'is-error': !!errors[field.name] }"
           @update:model-value="update(field.name, $event ?? undefined)"

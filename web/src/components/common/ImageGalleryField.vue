@@ -8,11 +8,13 @@
         <div
           v-for="(url, imgIdx) in urlsOf(cat.name)"
           :key="imgIdx"
-          class="group relative"
+          class="group relative pointer-coarse:flex pointer-coarse:w-24 pointer-coarse:flex-wrap pointer-coarse:gap-2"
         >
+          <!-- Au toucher, supprimer et recadrer passent sous la vignette, à 44 px ; à la souris, dans ses coins,
+               visibles au survol (audit U-010). -->
           <button
             type="button"
-            class="block overflow-hidden rounded-lg shadow-cover"
+            class="block overflow-hidden rounded-lg shadow-cover pointer-coarse:w-full"
             :class="{
               'ring-2 ring-primary ring-offset-2 ring-offset-surface':
                 defaultUrl === url,
@@ -30,25 +32,26 @@
             <img
               :src="url"
               :alt="`${label(cat)} ${imgIdx + 1}`"
-              class="w-20 object-cover"
+              class="w-20 object-cover pointer-coarse:w-full"
               :style="{ aspectRatio: cat.ratio || '1/1' }"
             />
           </button>
           <span
             v-if="defaultUrl === url"
-            class="pointer-events-none absolute top-1.5 left-1.5 rounded-sm bg-primary px-1 font-mono text-[9px] uppercase text-primary-ink"
+            class="pointer-events-none absolute top-1.5 left-1.5 rounded-sm bg-primary px-1 font-mono text-[11px] uppercase text-primary-ink"
             >{{ t("items.gallery.default") }}</span
           >
           <button
             type="button"
-            class="absolute -top-2 -right-2 flex size-6 items-center justify-center rounded-full bg-danger text-xs text-surface shadow-control transition-opacity lg:opacity-0 lg:group-hover:opacity-100 lg:focus:opacity-100"
+            class="absolute -top-2 -right-2 flex size-6 items-center justify-center rounded-full bg-danger text-xs text-surface shadow-control transition-opacity pointer-coarse:static pointer-coarse:size-11 lg:pointer-fine:opacity-0 lg:group-hover:opacity-100 lg:focus:opacity-100"
+            data-test="gallery-remove"
             :aria-label="
               t('schema.gallery.removeN', {
                 n: imgIdx + 1,
                 category: label(cat),
               })
             "
-            @click="removeImage(cat.name, imgIdx)"
+            @click="removeImage(cat, imgIdx)"
           >
             <i class="pi pi-times text-[10px]" aria-hidden="true"></i>
           </button>
@@ -57,7 +60,7 @@
           <button
             v-if="isUpload(url)"
             type="button"
-            class="absolute -right-2 -bottom-2 flex size-6 items-center justify-center rounded-full bg-surface text-xs text-link shadow-control transition-opacity disabled:opacity-60 lg:opacity-0 lg:group-hover:opacity-100 lg:focus:opacity-100"
+            class="absolute -right-2 -bottom-2 flex size-6 items-center justify-center rounded-full bg-surface text-xs text-link shadow-control transition-opacity disabled:opacity-60 pointer-coarse:static pointer-coarse:size-11 lg:pointer-fine:opacity-0 lg:group-hover:opacity-100 lg:focus:opacity-100"
             :aria-label="
               t('schema.gallery.recropN', {
                 n: imgIdx + 1,
@@ -97,7 +100,7 @@
         />
         <button
           type="button"
-          class="flex w-20 flex-col items-center justify-center gap-1 rounded-lg border-[1.5px] border-dashed border-dash text-xs font-semibold text-link disabled:opacity-60"
+          class="flex w-20 flex-col items-center justify-center gap-1 rounded-lg border-[1.5px] border-dashed border-(--el-border-color) text-xs font-semibold text-link disabled:opacity-60"
           :style="{ aspectRatio: cat.ratio || '1/1' }"
           :disabled="uploading[cat.name] ?? false"
           @click="inputs[`${cat.name}/file`]?.click()"
@@ -122,7 +125,7 @@
           />
           <button
             type="button"
-            class="flex w-20 flex-col items-center justify-center gap-1 rounded-lg border-[1.5px] border-dashed border-dash text-xs font-semibold text-link disabled:opacity-60"
+            class="flex w-20 flex-col items-center justify-center gap-1 rounded-lg border-[1.5px] border-dashed border-(--el-border-color) text-xs font-semibold text-link disabled:opacity-60"
             :style="{ aspectRatio: cat.ratio || '1/1' }"
             :disabled="uploading[cat.name] ?? false"
             data-test="gallery-photo"
@@ -167,6 +170,7 @@ import { computed, defineAsyncComponent, reactive, ref, watch } from "vue";
 import { uploadApi } from "@/api/client";
 import { useI18n } from "vue-i18n";
 import { useNotify } from "@/composables/useNotify";
+import { useConfirmDialog } from "@/composables/useConfirmDialog";
 import { useLang } from "@/composables/useLang";
 import {
   COARSE_POINTER_QUERY,
@@ -199,6 +203,7 @@ const emit = defineEmits<{
 }>();
 
 const { notifyError, notifyWarning } = useNotify();
+const { confirm } = useConfirmDialog();
 const { lang } = useLang();
 const { t } = useI18n();
 const { verdictOf } = useImageVerdict();
@@ -226,11 +231,21 @@ function setDefault(url: string) {
   emit("update:modelValue", { ...data.value, default_image: url });
 }
 
-function removeImage(cat: string, imgIdx: number) {
+/** Suppression confirmée (décision 6 de l'audit d'ergonomie) : un toucher manqué ne perd plus une image. */
+async function removeImage(cat: ImageCategory, imgIdx: number) {
+  const ok = await confirm({
+    message: t("schema.gallery.removeConfirm", {
+      n: imgIdx + 1,
+      category: label(cat),
+    }),
+    confirmText: t("common.delete"),
+    danger: true,
+  });
+  if (!ok) return;
   const next = { ...data.value };
-  const arr = [...urlsOf(cat)];
+  const arr = [...urlsOf(cat.name)];
   const [removed] = arr.splice(imgIdx, 1);
-  next[cat] = arr;
+  next[cat.name] = arr;
   if (next.default_image === removed) next.default_image = "";
   emit("update:modelValue", next);
 }

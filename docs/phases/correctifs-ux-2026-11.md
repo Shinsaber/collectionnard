@@ -1,7 +1,7 @@
 # Correctifs de l'audit d'ergonomie du 2026-11-14 — lots 0 à 7
 
 Branche `correctifs-ux-2026-11`, ouverte depuis `main` le 2026-11-15 ; son premier commit pose le rapport et ce plan.
-U-004 corrigé, lots 0 et 1 livrés le 2026-11-15. Les décisions du mainteneur sont prises (2026-11-15, ci-dessous) ; les
+U-004 corrigé, lots 0 et 1 livrés le 2026-11-15, lot 2 le 2026-11-16. Les décisions du mainteneur sont prises (2026-11-15, ci-dessous) ; les
 lots les appliquent.
 
 Source : le [rapport d'audit du 2026-11-14](../audits/2026-11-14.md), premier audit d'ergonomie et d'accessibilité du
@@ -207,49 +207,65 @@ rien ne reste lancé.
 
 ## Lot 2 — Tactile, mise en page et contrastes
 
-- [ ] **U-008 — Petites variantes.** Dans `main.css`, sous `@media (pointer: coarse)` (décision 4) : boutons texte et
-      lien d'au moins 44 px de haut, `--el-component-size-small` à 44 px (`ElInputNumber`), boutons de pagination
-      (`--el-pagination-button-height` et `--el-pagination-button-width`) et radio-boutons à 44 px ; `gap-2` au moins
-      entre actions voisines dans les listes citées par le rapport. À la souris, rien sous 24 px. Le lot 0 a mesuré plus
-      large que les petites variantes : au toucher, les tailles par défaut d'Element Plus sont aussi sous 44 px (boutons
-      et onglets de 40 px, champs de 40 px à 768 px, sélecteurs et cases de 32 px) ; la règle couvre tous les composants,
-      liste exacte dans les entrées U-008 de `web/e2e/connus.json`.
-- [ ] **U-009 — Cibles maison.** `FilterChip`, `RelationTree` (« Items liés », « ⋮ »), pastilles d'`OfflineView`,
-      onglets de langue d'`I18nTextField` (et texte `sr-only` « rempli » ou « vide »), `ReviewReactions`,
-      `LotActionsMenu` : 44 px sur écran tactile, ou zone de touche élargie par un pseudo-élément ; 24 px au moins à la
-      souris. Relevées en plus par le lot 0 : titres des lots d'une collection, fil d'Ariane et retour (« Catalogue »,
-      « Mes collections »), logo de la barre du haut, pastilles de la fiche (« Dans 1 de mes collections », « Dans vos
-      collections : … »), résumé des avis, nom du propriétaire d'une page publique (entrées U-009 de
-      `web/e2e/connus.json`).
-- [ ] **U-010 — Vignettes d'image.** Boutons visibles sur écran tactile (`pointer-coarse:opacity-100`), zone de touche
-      de 44 px, suppression confirmée (décision 6). Test, vu en échec : `ImageGalleryField.test.ts`, la suppression
-      attend la confirmation.
-- [ ] **U-011 — Radios sur plusieurs lignes.** Règle globale `.el-radio` (`white-space: normal`, hauteur libre, rond
-      aligné en haut) ; groupe de `ProposalConflicts` nommé par le libellé du champ, grille au lieu de `contents`. Test :
-      `ProposalConflicts.test.ts` (nom du groupe).
-- [ ] **U-012 — En-tête public.** Logo sans son nom sous `sm`, langue et thème regroupés ; boutons de langue et de
-      thème à 44 px au toucher. Confirmé par le lot 0 : la page publique fait 472 px de large à 375 px. Vérification :
-      entrées U-012 de `web/e2e/connus.json` retirées.
-- [ ] **U-013 — Colonne d'actions.** `fixed="right"` sur la colonne d'actions de `CollectionItemList`. Vérification :
-      entrées U-013 (règle « coupé », lot 1) retirées de `web/e2e/connus.json`, à 768 et 1 280 px.
-- [ ] **U-064 — Onglets de la fiche sur téléphone** (constat du lot 1, placé ici par le mainteneur le 2026-11-15) :
-      onglets atteignables sans les flèches d'Element Plus (barre qui défile au doigt, ou onglets moins nombreux sous
-      `sm`). Vérification : entrée U-064 retirée de `web/e2e/connus.json`.
-- [ ] **U-014 — Bordure des champs** (décision 5) : `--el-border-color` à `#838c82` en clair et `#61747f` en sombre
-      (3:1 sur la surface et sur le fond). **Avant le commit**, captures avant et après (`npm run e2e:captures`) en clair et en sombre : un
-      formulaire de fiche, la recherche du catalogue, un dialogue sur mobile, des cases et des radios ; soumises au
-      mainteneur, qui valide ou ajuste les teintes. G10 : entrée retirée.
-- [ ] **U-015 — Déconnexion.** Bouton libellé, à part en bas de la feuille ; quand le serveur est injoignable,
-      avertissement « la copie hors ligne sera effacée ». Test, vu en échec : `AppUserCard.test.ts`.
-- [ ] **U-043 — `scroll-padding`** sur `html` sous `lg` (hauteur des deux barres et zones de sécurité).
-- [ ] **U-044 — Textes de 10 ou 11 px** passés à 12 px au moins ; les étiquettes en capitales de l'identité restent à
-      11 px.
-- [ ] **U-045 — Troncature** : `line-clamp-2` dans `RelationTree` et `OfflineItemRow`.
-- [ ] **U-059 — Placeholder et étoile** : `#6b7480` / `#8796a0`, étoile moyenne `#bd7a10` en clair ; libellé visible
-      pour le blocage par nom. G10 : entrées retirées ; test : `BlocksCard.test.ts` (libellé visible).
+Livré le 2026-11-16. Tests vus en échec sur l'ancien code, commentaire `// Audit U-0nn`. Les contrôles Playwright
+passent avec `web/e2e/connus.json` **vide** dans les trois projets.
 
-**Vérification** : G10 vide ; entrées U-008, U-009 et U-012 de `web/e2e/connus.json` retirées (tailles, défilement,
-en-tête public) ; captures d'U-014 validées par le mainteneur.
+- [x] **U-008 — Composants Element Plus au toucher.** Un bloc `@media (pointer: coarse)` de `main.css` porte à 44 px
+      les boutons de toutes variantes (petits, texte, lien, cercle), les onglets, la pagination, les cases, radios,
+      interrupteurs et radio-boutons, les champs (`--el-component-size` et `-small`), les sélecteurs (leur hauteur
+      est fixée à 32 px par Element Plus, hors de `--el-component-size`), la fermeture d'un dialogue (40 px à 768 px).
+      Les nombres perdent leurs flèches empilées (`controls-position="right"`, 32 × 15 px : sous 24 px même à la
+      souris, relevé par la scène du dialogue) au profit de − et + de part et d'autre, 44 px au toucher
+      (`DynamicForm`, `InvitationsCard`, `ItemSearchFilters`, `TypeEditorView`). Vérification : entrées U-008
+      retirées.
+- [x] **U-009 — Cibles maison**, variante `pointer-coarse:` (la souris garde ses tailles) : logo de la barre du haut,
+      liens de retour et fil d'Ariane (44 × 44 px, « Série » compris), pastilles de la fiche et
+      `RelationCollectionsBadge`, résumé des avis, titres des lots (cartes et tableau), « ⋮ » d'un lot à 768 px
+      (`md:pointer-fine:size-8`), « Items liés » et « ⋮ » de `RelationTree`, propriétaire d'une page publique,
+      `FilterChip`, `ReviewReactions` (`gap-2`), onglets de langue d'`I18nTextField` (état « renseigné » / « vide » en
+      `sr-only`, ● et ○ en `aria-hidden`), pastilles d'`OfflineView`. Tests : entrées U-009 retirées ; classes
+      affirmées dans `ItemsView`, `ReviewReactions`, `I18nTextField`, `OfflineView` (pages hors des contrôles).
+- [x] **U-010 — Vignettes d'image.** Au toucher, supprimer et recadrer passent sous la vignette, à 44 px ; à la souris,
+      transparents seulement sous `pointer-fine` (`lg:pointer-fine:opacity-0`) ; suppression confirmée (décision
+      6). Test : `ImageGalleryField.test.ts`, la suppression attend la confirmation.
+- [x] **U-011 — Radios sur plusieurs lignes.** Règle globale `.el-radio, .el-checkbox` (hauteur libre, `white-space:
+      normal`) ; groupe de `ProposalConflicts` nommé par le libellé du champ (`aria-labelledby`), en grille au lieu de
+      `contents`. Tests : `ProposalConflicts.test.ts` (nom du groupe, axe) ; **contrôle Playwright** : scène « cadeau
+      reçu » (dialogue « Bien reçu » ouvert sur la liste d'envies de shinsaber, cadeau remis par `camille`, compte
+      invité par `donnees.setup.ts`), mesure limitée au dialogue (`racine`) et règle « défilement · dialogue ». Vu en
+      échec sans la règle globale : corps du dialogue de 490 px pour 375, choix coupés.
+- [x] **U-012 — En-tête public.** Logo sans son nom sous `sm`, `flex-wrap`, langue, thème et logo à 44 px au toucher.
+      Tests : `PublicLayout.test.ts` ; entrées U-012 retirées (défilement compris).
+- [x] **U-013 — Colonne d'actions.** `fixed="right"`, 120 px (deux boutons de 44 px). Vérification : entrées « coupé »
+      d'U-013 retirées, à 768 et 1 280 px.
+- [x] **U-014 — Bordure des champs** (décision 5) : `--el-border-color` à `#838c82` en clair et `#61747f` en sombre ;
+      G10 compare aussi la barre. Captures avant et après (`e2e/captures/`, page `comparaison.html`) soumises au
+      mainteneur le 2026-11-16, **validées** après une retouche demandée : les boutons collés à un champ (scanner,
+      loupe de l'ajout d'un item) prennent la bordure du champ au lieu de l'ombre, sans la marge d'Element Plus
+      (classe `field-btn`, portée par `ScanButton`) ; dans l'`append` d'un champ `x-identifier`, ni bordure ni ombre ;
+      tuiles « Ajouter » et « Photo » de la galerie au contour des champs. Les autres boutons gardent l'ombre de
+      l'identité. G10 : entrées retirées.
+- [x] **U-015 — Déconnexion.** « Se déconnecter » libellé, sous un séparateur, hors de la grille langue / thème ; sans
+      réseau, confirmation qui dit que la copie hors ligne sera effacée. Test : `AppUserCard.test.ts`.
+- [x] **U-043 — `scroll-padding-block`** sur `html` sous `lg` (5 rem en haut, 6 rem et la zone de sécurité en bas ;
+      9,5 rem sous `md` quand la page a un bouton flottant, `html:has([data-fab])`). **Règle « focus »** ajoutée aux
+      contrôles Playwright : chaque cible reçoit le focus dans l'ordre de la page, le navigateur l'amène dans la vue
+      (marge comprise), elle ne doit pas finir sous une barre fixe (WCAG 2.4.11). Vue en échec sans la marge : lots
+      focalisés sous la barre d'onglets et sous « Ajouter un item ».
+- [x] **U-044 — Textes de 9 à 11 px.** Pastilles « Par défaut » à 11 px (capitales), « Nouveau », versions des domaines,
+      images à purger, contrôles d'image, journal de modération à 12 px ; badge de la cloche et couverture hors ligne à
+      11 px. **Garde G12** (`conventions.test.ts`) : aucun `text-[Npx]` sous 11 px hors d'une icône, sans liste
+      d'exceptions ; vu en échec sur l'ancien `ItemGallery`.
+- [x] **U-045 — Troncature** : `line-clamp-2 break-words` dans `RelationTree` et `OfflineItemRow`. Tests :
+      `RelationTree.test.ts`, `OfflineView.test.ts`.
+- [x] **U-059 — Texte indicatif et étoile** : `#6b7480` / `#8796a0`, étoile moyenne `#bd7a10` en clair ; libellé
+      visible « Bloquer un membre par son nom d'utilisateur ». G10 vide ; test : `BlocksCard.test.ts`.
+- [x] **U-064 — Onglets de la fiche sur téléphone** (constat du lot 1) : classe `tabs-wrap` sous `sm`, les onglets
+      passent à la ligne sans les flèches d'Element Plus, l'onglet actif est souligné à sa place. Vérification : entrée
+      U-064 retirée.
+
+**Vérification** : G10 et `connus.json` vides, G12 en place ; `npm run lint`, `format:check`, `type-check`,
+`test:coverage` ; contrôles Playwright (cinq pages, trois projets) deux fois de suite ; captures validées.
 
 ## Lot 3 — Parcours d'ajout à une collection
 
@@ -363,8 +379,9 @@ Chaque point a son test de montage (nom, texte, attribut), sauf U-057, vérifié
 ## Constats sans test automatique
 
 Les contrôles Playwright voient U-002, U-008, U-009 et U-012 depuis le lot 0, U-006, U-013 et U-064 depuis le lot 1
-(règles « coupé » et « tronqué »). Ils ne voient pas encore un radio qui ne passe pas à la ligne (U-011) : le lot 2
-ajoute à `mesures.ts` la règle qui le voit, vue en échec avant le correctif. Restent sans test automatique :
+(règles « coupé » et « tronqué »), U-011 et U-043 depuis le lot 2 (scène « cadeau reçu », défilement d'un dialogue ;
+règle « focus »). Restent
+sans test automatique :
 - la zone de sécurité de l'iPhone (U-002, U-043), vérifiée dans un simulateur ;
 - la saisie d'une date au clavier dans Firefox et Safari (U-021) ;
 - `prefers-reduced-motion` (U-057), vérifié en changeant le réglage du système ;

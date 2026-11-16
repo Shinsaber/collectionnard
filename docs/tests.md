@@ -51,13 +51,16 @@ garde ce comportement à part. Tout composant touché par un lot de l'audit d'er
 Adopté le 2026-11-15 (décision 3 de l'audit d'ergonomie) : l'audit a relevé des défauts que jsdom ne peut pas voir
 (bouton flottant sur la pagination, nom d'un ami écrasé sur un téléphone, cibles trop petites).
 
-- **Ce qu'il vérifie.** Quatre pages (une collection de 25 lots, la fiche de Breaking Bad, les membres avec une
-  demande d'ami en attente, la page publique de la collection), dans trois projets : `mobile` (375 × 812, tactile),
-  `tablette` (768 × 1024, tactile), `bureau` (1 280 × 800, souris). Cinq règles (`web/e2e/mesures.ts`) : pas de
-  défilement en largeur ; toute cible active d'au moins **44 × 44 px au toucher** (`pointer: coarse` ; WCAG 2.5.5,
+- **Ce qu'il vérifie.** Cinq pages (une collection de 25 lots, la fiche de Breaking Bad, les membres avec une
+  demande d'ami en attente, la page publique de la collection, et depuis le lot 2 le dialogue « Bien reçu » d'un cadeau
+  remis, ouvert par `ouvrir` et seul mesuré, `racine`), dans trois projets : `mobile` (375 × 812, tactile),
+  `tablette` (768 × 1024, tactile), `bureau` (1 280 × 800, souris). Sept règles (`web/e2e/mesures.ts`) : pas de
+  défilement en largeur, ni de la page ni du corps d'un dialogue ; toute cible active d'au moins **44 × 44 px au toucher** (`pointer: coarse` ; WCAG 2.5.5,
   guides d'Apple et de Google) et **24 × 24 px à la souris** (WCAG 2.5.8, exception d'espacement comprise), un lien
   dans une phrase exempté ; une cible amenée au centre de l'écran, ou au plus près en fin de page, n'est pas sous un
-  élément fixe (bouton flottant, barre d'onglets, barre du haut) ; aucune cible ne dépasse d'un ancêtre qui rogne son
+  élément fixe (bouton flottant, barre d'onglets, barre du haut) ; une cible focalisée dans l'ordre de la page, que le
+  navigateur amène dans la vue (`scroll-padding` compris), n'est pas non plus sous un élément fixe (WCAG 2.4.11, lot
+  2) ; aucune cible ne dépasse d'un ancêtre qui rogne son
   contenu (`overflow: hidden` ou `clip` : bouton sorti d'une carte, colonne hors de la partie visible d'un tableau,
   onglet derrière les flèches, depuis le lot 1) ; les textes qu'une page désigne (`entiers` dans `PAGES`) se lisent
   en entier, sans points de suspension (nom de l'expéditeur d'une demande d'ami, lot 1). Une cible répétée (ligne
@@ -228,10 +231,11 @@ L'audit relève la taille de chaque liste (`outils.sh`) : elle ne doit que baiss
 | Lecture de `x-order` (Go) | Seul `label.PropertyKeys` lit `x-order` ; `privacy.StripSchema` n'en retire que les clés cachées | `label/label_test.go` (`TestXOrderReadByLabelOnly`) | en place (2026-11-14, point du lot F tranché) |
 | Budget du bundle | Chargement initial (chunk d'entrée et ses imports statiques, gzip) et précache du service worker sous leurs plafonds ; la police SVG de primeicons hors du précache ; la fiche d'un item n'embarque pas markdown-it | `web/scripts/bundle-budget.mjs`, `npm run budget` après `npm run build` | en place (lot G : 255 KiB pour 280, 3 854 KiB pour 4 100) |
 | G9 — sélection par ligne de tableau | Un `ElTable` qui choisit une ligne (`@current-change`, `@row-click`) porte un `RouterLink` : Element Plus 2.14 ne donne le focus à aucune ligne (U-003) | `web/src/conventions.test.ts` ; `tests/row-selection.json` | en place (2026-11-15, 2 exceptions : U-003, U-007) |
-| G10 — contrastes des jetons | Les couples de `tests/contrast-pairs.json` (textes, liens, boutons, étoiles, texte indicatif, contour des champs) atteignent 4,5:1 pour un texte, 3:1 pour un graphique ou un contour, dans les deux thèmes ; jetons lus dans `main.css` | idem ; exceptions dans `tests/contrast-pairs.json` | en place (2026-11-15, 7 exceptions : U-014, U-059) |
-| G11 — pagination affichée | Un `.vue` qui appelle `usePagination` contient une `ElPagination` (U-001) | idem ; `tests/pagination.json` | en place (2026-11-15, 1 exception : U-001) |
+| G10 — contrastes des jetons | Les couples de `tests/contrast-pairs.json` (textes, liens, boutons, étoiles, texte indicatif, contour des champs) atteignent 4,5:1 pour un texte, 3:1 pour un graphique ou un contour, dans les deux thèmes ; jetons lus dans `main.css` | idem ; exceptions dans `tests/contrast-pairs.json` | en place (2026-11-15, 7 exceptions : U-014, U-059 ; vide depuis le lot 2) |
+| G11 — pagination affichée | Un `.vue` qui appelle `usePagination` contient une `ElPagination` (U-001) | idem ; `tests/pagination.json` | en place (2026-11-15, 1 exception : U-001 ; vide depuis le lot 1) |
+| G12 — aucun texte sous 11 px | Aucun `text-[Npx]` sous 11 px hors d'une icône `<i>` : 12 px pour du contenu, 11 px pour une étiquette en capitales (U-044) | idem | en place (2026-11-16, sans exception) |
 | Accessibilité des composants | Les violations d'axe-core d'un composant passé à `expectAccessible` sont celles de `tests/a11y-known.json` (§ 1) | `web/tests/a11y.ts`, appelé par les tests de montage | en place (2026-11-15, 1 exception propre à jsdom) |
-| Écarts de mise en page | Ceux que relève le niveau navigateur sont ceux de `web/e2e/connus.json`, par projet (§ 1) | `web/e2e/layout.spec.ts` | en place (2026-11-15 : 44 exceptions à 375 px, 45 à 768 px, aucune à 1 280 px ; U-002, U-008, U-009, U-012 ; après le lot 1 : 42, 47 et 2, U-002 retiré, U-013 et U-064 vus par la règle « coupé ») |
+| Écarts de mise en page | Ceux que relève le niveau navigateur sont ceux de `web/e2e/connus.json`, par projet (§ 1) | `web/e2e/layout.spec.ts` | en place (2026-11-15 : 44 exceptions à 375 px, 45 à 768 px, aucune à 1 280 px ; U-002, U-008, U-009, U-012 ; après le lot 1 : 42, 47 et 2, U-002 retiré, U-013 et U-064 vus par la règle « coupé » ; vide depuis le lot 2, le 2026-11-16) |
 | Version de Playwright | `@playwright/test` est épinglé sur la version de Playwright de nixpkgs (`PLAYWRIGHT_DRIVER_VERSION`, exportée par le flake) : sinon il cherche une révision de Chromium que le shell n'a pas | `web/src/conventions.test.ts` | en place (2026-11-15) |
 
 ## 5. Ce qu'un changement apporte
@@ -275,7 +279,7 @@ L'audit relève la taille de chaque liste (`outils.sh`) : elle ne doit que baiss
 | Tests unitaires Go, gardes G1 à G4 | `go` | `go test -race -shuffle=on ./...` |
 | Intégration et profil de couverture | `go-integration` | `go test -tags integration -shuffle=on -coverpkg=./... -coverprofile=cover.out ./...` (tous les paquets) |
 | Planchers Go | `go-integration` | `go run ./internal/tools/covercheck cover.out` |
-| Tests du front, gardes G5 à G11, axe-core, versions de Node et de Playwright, planchers | `web` | `npm run test:coverage` (seuils dans `vite.config.ts`) |
+| Tests du front, gardes G5 à G12, axe-core, versions de Node et de Playwright, planchers | `web` | `npm run test:coverage` (seuils dans `vite.config.ts`) |
 | Budget du bundle | `web` | `npm run budget` après `npm run build` |
 | Mise en page dans un navigateur, écarts connus | `e2e` | `nix develop .#e2e -c npm run e2e` (pile jetable, Chromium de nixpkgs) |
 | Les deux images se construisent | `images-build`, sur les pull requests | `docker/build-push-action`, sans publication, `linux/amd64` |

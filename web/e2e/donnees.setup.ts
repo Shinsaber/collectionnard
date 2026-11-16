@@ -1,5 +1,6 @@
 // Prépare, par l'API, ce que le seed n'a pas et que les pages contrôlées doivent montrer : une collection de plus
-// d'une page (pagination, bouton flottant : U-002), une demande d'ami au nom long (U-006), une page publique.
+// d'une page (pagination, bouton flottant : U-002), une demande d'ami au nom long (U-006), une page publique, un
+// cadeau remis par une amie invitée pour l'occasion (dialogue « Bien reçu » et ses choix radio : U-011).
 // Puis écrit les sessions de `admin` et `shinsaber` (jetons dans localStorage) pour les autres projets.
 import { mkdirSync, writeFileSync } from "node:fs";
 import {
@@ -11,16 +12,21 @@ import { AUTH_DIR, DATA_FILE, session, type Donnees } from "./donnees";
 
 const BREAKING_BAD = "e0000000-0000-0000-0000-000000000001";
 const OWNERSHIP = "d0000000-0000-0000-0000-000000000001";
+const WISHLIST = "d0000000-0000-0000-0000-000000000003";
 
 interface Tokens {
   token: string;
   refresh_token: string;
 }
 
-/** Client de l'API au nom d'un compte du seed (mot de passe = nom, comptes de démonstration). */
-async function as(request: APIRequestContext, username: string) {
+/** Client de l'API au nom d'un compte (seed : mot de passe = nom, comptes de démonstration). */
+async function as(
+  request: APIRequestContext,
+  username: string,
+  password = username,
+) {
   const login = await request.post("/api/v1/auth/login", {
-    data: { username, password: username },
+    data: { username, password },
   });
   expect(login.ok(), `connexion de ${username}`).toBeTruthy();
   const tokens = (await login.json()) as Tokens;
@@ -73,8 +79,63 @@ setup(
       visibility: "public",
     });
 
+    // Une amie invitée réserve un cadeau sur la liste d'envies de shinsaber, puis le remet : la page de la liste
+    // propose « Bien reçu », qui ouvre le choix de la collection où le ranger.
+    const { token } = (await admin.call("POST", "/invitations", {})) as {
+      token: string;
+    };
+    const register = await request.post("/api/v1/auth/register", {
+      data: {
+        token,
+        username: "camille",
+        email: "camille@example.test",
+        password: "camille-controle",
+      },
+    });
+    expect(
+      register.ok(),
+      `inscription : ${await register.text()}`,
+    ).toBeTruthy();
+    const camille = await as(request, "camille", "camille-controle");
+    await camille.call("POST", "/me/friends", { username: "shinsaber" });
+    const requests = (await shinsaber.call("GET", "/me/friend-requests")) as {
+      data: { id: string; incoming: boolean; user: { username: string } }[];
+    };
+    const fromCamille = requests.data.find(
+      (f) => f.incoming && f.user.username === "camille",
+    )!;
+    await shinsaber.call(
+      "POST",
+      `/me/friend-requests/${fromCamille.id}/accept`,
+    );
+    const wishlist = (await shinsaber.call("POST", "/collections", {
+      collection_type_id: WISHLIST,
+      name: "Envies de contrôle",
+    })) as { id: string };
+    await shinsaber.call("PUT", `/collections/${wishlist.id}`, {
+      name: "Envies de contrôle",
+      visibility: "friends",
+    });
+    const lot = (await shinsaber.call(
+      "POST",
+      `/collections/${wishlist.id}/items`,
+      {
+        item_id: items.data[0]!.id,
+      },
+    )) as { id: string };
+    const gift = (await camille.call(
+      "POST",
+      `/collections/${wishlist.id}/lots/${lot.id}/reservations`,
+      { quantity: 1 },
+    )) as { id: string };
+    await camille.call("POST", `/reservations/${gift.id}/hand-over`);
+
     mkdirSync(AUTH_DIR, { recursive: true });
-    const data: Donnees = { collectionId: collection.id, itemId: BREAKING_BAD };
+    const data: Donnees = {
+      collectionId: collection.id,
+      itemId: BREAKING_BAD,
+      wishlistId: wishlist.id,
+    };
     writeFileSync(DATA_FILE, JSON.stringify(data, null, 2));
     for (const [name, { tokens }] of [
       ["admin", admin],

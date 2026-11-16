@@ -18,7 +18,7 @@
         >
       </div>
     </RouterLink>
-    <div class="grid grid-cols-3 gap-1.5">
+    <div class="grid grid-cols-2 gap-1.5" data-test="user-settings">
       <!-- Sélecteur de langue : liste extensible issue du registre `langs` -->
       <ElDropdown trigger="click" class="block!" @command="setLang">
         <button
@@ -62,16 +62,18 @@
           aria-hidden="true"
         ></i>
       </button>
-      <button
-        type="button"
-        class="flex h-11 items-center justify-center rounded-lg bg-soft text-ink"
-        :title="t('layout.logout')"
-        :aria-label="t('layout.logout')"
-        @click="handleLogout"
-      >
-        <i class="pi pi-sign-out" aria-hidden="true"></i>
-      </button>
     </div>
+    <!-- Déconnexion libellée, à part des réglages : un toucher qui visait le thème ne déconnecte plus (audit U-015). -->
+    <hr class="-mx-3 border-line" />
+    <button
+      type="button"
+      class="flex h-11 items-center justify-center gap-2 rounded-lg text-sm font-semibold text-muted hover:bg-soft hover:text-ink"
+      data-test="logout"
+      @click="handleLogout"
+    >
+      <i class="pi pi-sign-out" aria-hidden="true"></i>
+      {{ t("layout.logout") }}
+    </button>
   </div>
 </template>
 
@@ -81,6 +83,7 @@ import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
 import { useAuthStore } from "@/stores/auth";
 import { useOfflineStore } from "@/stores/offline";
+import { useConfirmDialog } from "@/composables/useConfirmDialog";
 import { useTheme } from "@/composables/useTheme";
 import { useLang } from "@/composables/useLang";
 import UserAvatar from "@/components/account/UserAvatar.vue";
@@ -90,16 +93,28 @@ const router = useRouter();
 const { t } = useI18n();
 const { theme, toggle: toggleTheme } = useTheme();
 const { lang, setLang, langs, langNames } = useLang();
+const { confirm } = useConfirmDialog();
+const offline = useOfflineStore();
 
 const themeLabel = computed(() =>
   theme.value === "dark" ? t("layout.lightMode") : t("layout.darkMode"),
 );
 
 async function handleLogout() {
+  // Sans réseau, la copie hors ligne est tout ce qui reste consultable, et on ne pourra pas se reconnecter.
+  if (
+    !offline.reachable &&
+    !(await confirm({
+      message: t("layout.logoutOffline"),
+      confirmText: t("layout.logout"),
+      danger: true,
+    }))
+  )
+    return;
   // Quitter la page d'abord : ses requêtes en cours ou relancées par le changement de route
   // partiraient sinon sans jeton (401 affichés après la déconnexion).
   await router.push("/login");
   await auth.logout();
-  useOfflineStore().clear();
+  offline.clear();
 }
 </script>

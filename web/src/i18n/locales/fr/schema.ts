@@ -22,6 +22,8 @@ export default {
     choose: "Choisir…",
     noAttributes: "Aucun attribut défini pour ce type.",
     languages: "Langue de saisie",
+    langFilled: "renseigné",
+    langEmpty: "vide",
     linkAdd: "Ajouter un lien",
     linkLabel: "Libellé du lien {n}",
     linkLabelPlaceholder: "Libellé (facultatif)",
@@ -36,6 +38,7 @@ export default {
     setDefault: "Définir comme image par défaut",
     setDefaultN: "Définir l'image {n} de {category} comme image par défaut",
     removeN: "Supprimer l'image {n} de {category}",
+    removeConfirm: "Supprimer l'image {n} de {category} ?",
     recrop: "Recadrer (nouvelle image)",
     recropN:
       "Recadrer l'image {n} de {category} : le résultat est ajouté comme nouvelle image",

@@ -27,7 +27,7 @@
           >
           <RouterLink
             :to="`/u/${collection.owner.username}`"
-            class="flex items-center gap-1.5 text-sm font-semibold text-link"
+            class="flex items-center gap-1.5 text-sm font-semibold text-link pointer-coarse:min-h-11"
             data-test="public-owner"
           >
             <UserAvatar :user="collection.owner" :size="22" />

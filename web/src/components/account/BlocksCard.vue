@@ -7,10 +7,10 @@
       {{ t("recommendations.blocks.title") }}
     </h2>
     <p class="text-sm text-muted">{{ t("recommendations.blocks.help") }}</p>
+    <label :for="`${id}-user`" class="-mb-2 text-sm font-semibold">{{
+      t("recommendations.blocks.addLabel")
+    }}</label>
     <form class="flex max-w-sm gap-2" @submit.prevent="add">
-      <label :for="`${id}-user`" class="sr-only">{{
-        t("recommendations.blocks.addPlaceholder")
-      }}</label>
       <ElInput
         :id="`${id}-user`"
         v-model="username"

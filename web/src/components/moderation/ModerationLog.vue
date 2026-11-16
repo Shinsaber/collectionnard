@@ -23,7 +23,7 @@
         >
           {{ e.target_author?.username }}
         </button>
-        <span class="ml-auto font-mono text-[11px] text-muted">{{
+        <span class="ml-auto font-mono text-xs text-muted">{{
           new Date(e.created_at).toLocaleString(lang, {
             dateStyle: "short",
             timeStyle: "short",

@@ -5,13 +5,15 @@
       :aria-label="t('items.detail.breadcrumb')"
       class="-mb-2 flex flex-wrap items-center gap-2 text-sm text-muted"
     >
-      <RouterLink to="/items" class="font-semibold text-link">{{
-        t("items.list.title")
-      }}</RouterLink>
+      <RouterLink
+        to="/items"
+        class="inline-flex items-center justify-center font-semibold text-link pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+        >{{ t("items.list.title") }}</RouterLink
+      >
       <span aria-hidden="true">›</span>
       <RouterLink
         :to="{ path: '/items', query: { item_type_id: item.item_type_id } }"
-        class="font-semibold text-link"
+        class="inline-flex items-center justify-center font-semibold text-link pointer-coarse:min-h-11 pointer-coarse:min-w-11"
         >{{ typeTitle(item.item_type, lang) || "?" }}</RouterLink
       >
       <span aria-hidden="true">›</span>
@@ -59,7 +61,7 @@
           }}</span>
           <button
             type="button"
-            class="rounded-full bg-tint px-3.5 py-1.5 text-sm font-semibold text-tint-ink"
+            class="rounded-full bg-tint px-3.5 py-1.5 text-sm font-semibold text-tint-ink pointer-coarse:min-h-11"
             data-test="collections-pill"
             @click="openTab('collections')"
           >
@@ -134,7 +136,7 @@
 
     <!-- Onglets : relations, collections, images, historique -->
     <section ref="tabsRef">
-      <ElTabs v-model="tab">
+      <ElTabs v-model="tab" class="tabs-wrap">
         <ElTabPane
           name="relations"
           :label="`${t('items.detail.relations')} · ${relationsTotal}`"

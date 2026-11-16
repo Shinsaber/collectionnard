@@ -29,5 +29,7 @@ export default {
   lightMode: "Mode clair",
   darkMode: "Mode sombre",
   logout: "Se déconnecter",
+  logoutOffline:
+    "Le serveur est injoignable : se déconnecter efface la copie hors ligne de vos collections, et vous ne pourrez pas vous reconnecter avant le retour du réseau.",
   profile: "Mon profil",
 };

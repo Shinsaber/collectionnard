@@ -1,13 +1,53 @@
 {
   "pairs": [
-    { "fg": "--c-ink", "bg": "--c-canvas", "min": 4.5, "role": "texte" },
-    { "fg": "--c-ink", "bg": "--c-surface", "min": 4.5, "role": "texte" },
-    { "fg": "--c-ink", "bg": "--c-bar", "min": 4.5, "role": "texte" },
-    { "fg": "--c-muted", "bg": "--c-surface", "min": 4.5, "role": "texte" },
-    { "fg": "--c-muted", "bg": "--c-canvas", "min": 4.5, "role": "texte" },
-    { "fg": "--c-muted", "bg": "--c-soft", "min": 4.5, "role": "texte" },
-    { "fg": "--c-link", "bg": "--c-surface", "min": 4.5, "role": "lien" },
-    { "fg": "--c-link", "bg": "--c-canvas", "min": 4.5, "role": "lien" },
+    {
+      "fg": "--c-ink",
+      "bg": "--c-canvas",
+      "min": 4.5,
+      "role": "texte"
+    },
+    {
+      "fg": "--c-ink",
+      "bg": "--c-surface",
+      "min": 4.5,
+      "role": "texte"
+    },
+    {
+      "fg": "--c-ink",
+      "bg": "--c-bar",
+      "min": 4.5,
+      "role": "texte"
+    },
+    {
+      "fg": "--c-muted",
+      "bg": "--c-surface",
+      "min": 4.5,
+      "role": "texte"
+    },
+    {
+      "fg": "--c-muted",
+      "bg": "--c-canvas",
+      "min": 4.5,
+      "role": "texte"
+    },
+    {
+      "fg": "--c-muted",
+      "bg": "--c-soft",
+      "min": 4.5,
+      "role": "texte"
+    },
+    {
+      "fg": "--c-link",
+      "bg": "--c-surface",
+      "min": 4.5,
+      "role": "lien"
+    },
+    {
+      "fg": "--c-link",
+      "bg": "--c-canvas",
+      "min": 4.5,
+      "role": "lien"
+    },
     {
       "fg": "--c-primary-ink",
       "bg": "--c-primary",
@@ -26,7 +66,12 @@
       "min": 4.5,
       "role": "pastille d'accent"
     },
-    { "fg": "--c-danger", "bg": "--c-surface", "min": 4.5, "role": "erreur" },
+    {
+      "fg": "--c-danger",
+      "bg": "--c-surface",
+      "min": 4.5,
+      "role": "erreur"
+    },
     {
       "fg": "#ffffff",
       "bg": "--el-color-danger",
@@ -74,15 +119,13 @@
       "bg": "--c-canvas",
       "min": 3,
       "role": "contour d'un champ"
+    },
+    {
+      "fg": "--el-border-color",
+      "bg": "--c-bar",
+      "min": 3,
+      "role": "contour d'un champ"
     }
   ],
-  "exceptions": {
-    "clair : --el-text-color-placeholder sur --c-surface": "U-059, lot 2",
-    "sombre : --el-text-color-placeholder sur --c-surface": "U-059, lot 2",
-    "clair : --c-star-mid sur --c-surface": "U-059, lot 2",
-    "clair : --el-border-color sur --c-surface": "U-014, lot 2",
-    "clair : --el-border-color sur --c-canvas": "U-014, lot 2",
-    "sombre : --el-border-color sur --c-surface": "U-014, lot 2",
-    "sombre : --el-border-color sur --c-canvas": "U-014, lot 2"
-  }
+  "exceptions": {}
 }

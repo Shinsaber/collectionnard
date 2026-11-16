@@ -53,7 +53,7 @@
           v-for="c in filters"
           :key="c.id ?? 'all'"
           type="button"
-          class="shrink-0 rounded-full px-3 py-1 text-[13px] font-semibold"
+          class="shrink-0 rounded-full px-3 py-1 text-[13px] font-semibold pointer-coarse:min-h-11 pointer-coarse:px-4"
           :class="
             collectionId === c.id
               ? 'bg-primary text-primary-ink'

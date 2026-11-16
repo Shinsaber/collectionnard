@@ -4,7 +4,10 @@
     class="sticky top-0 z-20 flex items-center justify-between bg-bar px-4 pt-[env(safe-area-inset-top)] shadow-bar"
   >
     <div class="flex h-15 items-center">
-      <RouterLink to="/" class="rounded-md">
+      <RouterLink
+        to="/"
+        class="flex items-center rounded-md pointer-coarse:min-h-11"
+      >
         <AppLogo :size="28" />
       </RouterLink>
     </div>

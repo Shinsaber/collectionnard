@@ -23,7 +23,7 @@
               relation_type_id: group.typeId,
             },
           }"
-          class="flex size-7 items-center justify-center rounded-md text-muted hover:bg-soft hover:text-link"
+          class="flex size-7 items-center justify-center rounded-md text-muted hover:bg-soft hover:text-link pointer-coarse:size-11"
           :title="t('items.search.relatedItems')"
           :aria-label="t('items.search.relatedItems')"
           ><i class="pi pi-list text-xs" aria-hidden="true"></i
@@ -77,7 +77,7 @@
             <div class="flex min-w-0 flex-1 flex-col">
               <RouterLink
                 :to="`/items/${linkedId(rel)}`"
-                class="truncate text-[15px] font-semibold text-ink hover:text-link"
+                class="line-clamp-2 break-words text-[15px] font-semibold text-ink hover:text-link pointer-coarse:min-h-11"
                 >{{ linkedLabel(rel) }}</RouterLink
               >
               <span class="font-mono text-[11px] uppercase text-muted">{{
@@ -143,7 +143,7 @@
               >
                 <button
                   type="button"
-                  class="flex size-8 items-center justify-center rounded-md text-muted hover:bg-soft hover:text-ink"
+                  class="flex size-8 items-center justify-center rounded-md text-muted hover:bg-soft hover:text-ink pointer-coarse:size-11"
                   :aria-label="t('items.relations.moreActions')"
                   data-test="relation-more"
                 >

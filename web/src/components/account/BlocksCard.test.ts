@@ -78,6 +78,10 @@ describe("BlocksCard", () => {
     const add = w.find('[data-test="block-add"]');
     expect(add.attributes("disabled")).toBeDefined();
     const input = w.find("form input");
+    // Audit U-059 : le texte indicatif, sous 4,5:1, tenait lieu de libellé ; le libellé se voit.
+    const label = w.get(`label[for="${input.attributes("id")}"]`);
+    expect(label.classes()).not.toContain("sr-only");
+    expect(label.text()).toBe("Bloquer un membre par son nom d'utilisateur");
     await input.setValue("  lou ");
     expect(add.attributes("disabled")).toBeUndefined();
     await w.find("form").trigger("submit");

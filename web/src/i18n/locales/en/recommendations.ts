@@ -29,6 +29,7 @@ const en: typeof fr = {
     help: "A blocked member can no longer recommend items to you, nor comment on or react to your signed contents; their reviews, articles and comments are hidden from you when they name them. Their ratings still count in the averages. A content that does not name its author (anonymous review, “A member”) stays visible and cannot be blocked: report it instead.",
     none: "You have not blocked anyone.",
     add: "Block",
+    addLabel: "Block a member by username",
     addPlaceholder: "Username",
     unknown: "A member",
     since: "since {date}",

@@ -30,7 +30,7 @@
                 })
               }}
             </p>
-            <p class="font-mono text-[11px] uppercase text-muted">
+            <p class="font-mono text-xs uppercase text-muted">
               {{ t("admin.domains.version", { v: d.package_version }) }}
               <template v-if="d.installed_version">
                 ·

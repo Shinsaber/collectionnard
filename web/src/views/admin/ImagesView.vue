@@ -66,7 +66,7 @@
               loading="lazy"
               class="aspect-square w-full rounded-lg bg-soft object-cover shadow-cover"
             />
-            <span class="truncate font-mono text-[11px]" :title="f.filename">{{
+            <span class="truncate font-mono text-xs" :title="f.filename">{{
               f.filename
             }}</span>
             <span class="text-[11px] text-muted">

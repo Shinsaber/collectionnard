@@ -3,7 +3,7 @@
   <div v-else class="pb-20 md:pb-0">
     <RouterLink
       :to="cfg.listPath"
-      class="mb-4 inline-flex items-center gap-1.5 text-sm font-semibold text-link"
+      class="mb-4 inline-flex items-center gap-1.5 text-sm font-semibold text-link pointer-coarse:min-h-11"
     >
       <i class="pi pi-arrow-left text-xs" aria-hidden="true"></i>
       {{ t(cfg.listTitleKey) }}
@@ -89,7 +89,6 @@
               v-model="form.display_order"
               :min="0"
               :step="10"
-              controls-position="right"
               class="w-40!"
               :aria-describedby="`${uid}-order-help`"
             />

@@ -143,6 +143,8 @@ describe("ItemsView", () => {
           t("items.search.removeFilter", { label }),
       );
     expect(remove).toBeDefined();
+    // Audit U-009 : la croix d'un filtre fait 44 px au toucher.
+    expect(remove!.classes()).toContain("pointer-coarse:size-11");
     await remove!.trigger("click");
     await flushPromises();
     expect(router.currentRoute.value.query).toEqual({ tag: "drame" });

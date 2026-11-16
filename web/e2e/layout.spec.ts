@@ -2,7 +2,7 @@
 // `mesures.ts`. Les écarts connus sont listés par projet dans `connus.json`, chacun avec son constat ; la liste ne
 // fait que fondre (docs/tests.md § 4) : un écart inconnu fait échouer, une entrée devenue inutile aussi.
 import { readFileSync } from "node:fs";
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page as Onglet } from "@playwright/test";
 import { donnees, session, type Donnees } from "./donnees";
 import { mesurer } from "./mesures";
 
@@ -16,6 +16,9 @@ interface Page {
   compte: "admin" | "shinsaber" | null;
   /** Textes à lire en entier (règle « tronqué »). */
   entiers?: string[];
+  /** Ouvre un dialogue avant la mesure ; seul ce que `racine` contient est alors mesuré. */
+  ouvrir?: (onglet: Onglet) => Promise<void>;
+  racine?: string;
 }
 
 const PAGES: Page[] = [
@@ -30,6 +33,18 @@ const PAGES: Page[] = [
     chemin: () => "/members",
     compte: "shinsaber",
     entiers: ['[data-test="friend-request-name"]'],
+  },
+  {
+    nom: "cadeau reçu",
+    chemin: (d) => `/collections/${d.wishlistId}`,
+    compte: "shinsaber",
+    ouvrir: async (onglet) => {
+      await onglet.locator('[data-test="gift-receive"]:visible').click();
+      await expect(
+        onglet.locator('[data-test="receive-target"]'),
+      ).toBeVisible();
+    },
+    racine: ".el-dialog",
   },
   {
     nom: "page publique",
@@ -55,7 +70,15 @@ for (const p of PAGES) {
         "pointer: coarse",
       ).toBe(info.project.name !== "bureau");
 
-      const ecarts = await page.evaluate(mesurer, p.entiers ?? []);
+      if (p.ouvrir) {
+        await p.ouvrir(page);
+        // Fin de l'animation d'ouverture : les boîtes sont à leur place.
+        await page.waitForTimeout(400);
+      }
+      const ecarts = await page.evaluate(mesurer, {
+        entiers: p.entiers ?? [],
+        racine: p.racine,
+      });
       const prefixe = `${p.nom} · `;
       const attendus = Object.fromEntries(
         Object.entries(connus[info.project.name] ?? {}).filter(([cle]) =>

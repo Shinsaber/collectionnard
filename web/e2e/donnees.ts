@@ -16,6 +16,8 @@ export interface Donnees {
   collectionId: string;
   /** Fiche riche du seed : Breaking Bad (relations, collections). */
   itemId: string;
+  /** Liste d'envies de shinsaber : un cadeau remis par une amie, à confirmer (dialogue « Bien reçu », U-011). */
+  wishlistId: string;
 }
 
 export function donnees(): Donnees {

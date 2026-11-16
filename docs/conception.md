@@ -649,7 +649,11 @@ d'ajout sans résultat notées dans `docs/idées.md`.
       dialogue, demandes d'ami lisibles sur téléphone, rien ne s'enregistre pendant un envoi d'image, curseur vide,
       date enregistrée à la sortie du champ (`DateField`), une action d'administration à la fois, clé de champ vérifiée ;
       règles « coupé » et « tronqué » des contrôles du navigateur.
-- [ ] **Lot 2 — Tactile, mise en page et contrastes** (U-008 à U-015, U-043 à U-045, U-059, U-064).
+- [x] **Lot 2 — Tactile, mise en page et contrastes** (2026-11-16 : U-008 à U-015, U-043 à U-045, U-059, U-064) :
+      44 px au toucher (bloc `pointer: coarse` et variante `pointer-coarse:`), radios qui passent à la ligne, en-tête
+      public, colonne d'actions fixe, bordure des champs à 3:1 validée sur captures, déconnexion à part,
+      `scroll-padding`, textes de 11 px au moins (garde G12), onglets de la fiche à la ligne ; contrôles du navigateur
+      sans écart connu, dialogue « Bien reçu » et focus compris.
 - [ ] **Lot 3 — Ajout d'un item à une collection en étapes** (U-003).
 - [ ] **Lot 4 — Focus, annonces et erreurs de chargement** (U-026 à U-028, U-031 à U-033, U-056).
 - [ ] **Lot 5 — Formulaires et images** (U-016, U-018, U-019, U-022, U-024, U-025, U-042, U-049, U-053, U-054).

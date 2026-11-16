@@ -44,7 +44,7 @@
             >
             <span
               v-if="!rc.read_at"
-              class="rounded-full bg-accent px-2 py-0.5 font-mono text-[10px] font-bold text-accent-ink"
+              class="rounded-full bg-accent px-2 py-0.5 font-mono text-xs font-bold text-accent-ink"
               >{{ t("recommendations.new") }}</span
             >
           </div>

@@ -78,7 +78,7 @@ describe("DynamicForm", () => {
       synopsis: { fr: "Un professeur de chimie…" },
     });
     const tabs = w.findAll('[role="tab"]');
-    expect(tabs.map((b) => b.text())).toEqual(["● fr", "○ en"]);
+    expect(tabs.map((b) => b.text())).toEqual(["● fr renseigné", "○ en vide"]);
     expect(tabs[0]!.attributes("aria-selected")).toBe("true");
     const panels = w.findAll('[role="tabpanel"]');
     expect(panels[0]!.attributes("style") ?? "").not.toContain("display: none");

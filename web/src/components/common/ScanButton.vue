@@ -1,6 +1,8 @@
 <template>
-  <!-- Bouton « scanner un code-barres » (lot M2) : ouvre le scanner et relaie le code lu. -->
+  <!-- Bouton « scanner un code-barres » (lot M2) : ouvre le scanner et relaie le code lu. Toujours collé à un champ :
+       il en prend la bordure (`field-btn`). -->
   <ElButton
+    class="field-btn"
     :size="size"
     :type="type"
     :aria-label="t('common.scan.button')"

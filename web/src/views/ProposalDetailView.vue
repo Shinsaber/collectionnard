@@ -9,7 +9,7 @@
   <div v-else class="flex max-w-4xl flex-col gap-6">
     <RouterLink
       to="/proposals"
-      class="-mb-2 inline-flex items-center gap-1.5 text-sm font-semibold text-link"
+      class="-mb-2 inline-flex items-center gap-1.5 text-sm font-semibold text-link pointer-coarse:min-h-11"
     >
       <i class="pi pi-arrow-left text-xs" aria-hidden="true"></i>
       {{ t("proposals.title") }}

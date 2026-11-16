@@ -22,14 +22,17 @@
       <div
         v-for="field in conflictFields(c)"
         :key="field"
-        class="grid grid-cols-1 gap-2 sm:grid-cols-[10rem_1fr_1fr] sm:items-center"
+        class="grid grid-cols-1 gap-2 sm:grid-cols-[10rem_1fr] sm:items-center"
       >
-        <span class="text-sm text-muted">{{
+        <!-- Groupe nommé par le libellé du champ, en grille : `display: contents` lui faisait perdre son rôle
+             (audit U-011). -->
+        <span :id="`${uid}-${c.id}-${field}`" class="text-sm text-muted">{{
           fieldLabel(schemaOf(c), field, lang, "pretty")
         }}</span>
         <ElRadioGroup
           :model-value="choice(c.id, field)"
-          class="contents!"
+          :aria-labelledby="`${uid}-${c.id}-${field}`"
+          class="grid! grid-cols-1 gap-2 sm:grid-cols-2"
           @update:model-value="set(c.id, field, $event as Side)"
         >
           <ElRadio
@@ -63,6 +66,7 @@
 <script setup lang="ts">
 // Conflits à trois volets d'une proposition (P4-3b) : pour chaque champ changé des deux côtés depuis la
 // soumission, le modérateur garde la valeur actuelle ou la proposée (fusion : lib/proposals.ts).
+import { useId } from "vue";
 import { useI18n } from "vue-i18n";
 import { useLang } from "@/composables/useLang";
 import { useMetaTypes } from "@/stores/metaTypes";
@@ -79,6 +83,7 @@ const emit = defineEmits<{
   "update:choices": [value: Record<string, Record<string, Side>>];
 }>();
 const { t } = useI18n();
+const uid = useId();
 const { lang } = useLang();
 const metaTypes = useMetaTypes();
 

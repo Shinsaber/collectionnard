@@ -9,7 +9,7 @@
   >
     <RouterLink
       to="/collections"
-      class="mb-4 inline-flex items-center gap-1.5 text-sm font-semibold text-link"
+      class="mb-4 inline-flex items-center gap-1.5 text-sm font-semibold text-link pointer-coarse:min-h-11"
     >
       <i class="pi pi-arrow-left text-xs" aria-hidden="true"></i>
       {{ t("layout.nav.collections") }}
@@ -104,6 +104,7 @@
     <button
       type="button"
       class="fixed right-4 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-10 flex h-14 items-center gap-2 rounded-2xl bg-primary px-5 font-semibold text-primary-ink shadow-primary md:hidden"
+      data-fab
       @click="addVisible = true"
     >
       <i class="pi pi-plus" aria-hidden="true"></i>

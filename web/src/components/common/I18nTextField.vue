@@ -9,7 +9,7 @@
     <div
       role="tablist"
       :aria-label="t('schema.form.languages')"
-      class="flex gap-0.5 self-start rounded-lg bg-soft p-0.75"
+      class="flex gap-1 self-start rounded-lg bg-soft p-0.75 pointer-coarse:gap-2"
     >
       <button
         v-for="l in LANGS"
@@ -19,13 +19,16 @@
         role="tab"
         :aria-selected="shown === l"
         :aria-controls="`${id}-panel-${l}`"
-        class="h-7 rounded-md px-2.5 font-mono text-[11px] font-medium uppercase"
+        class="h-7 rounded-md px-2.5 font-mono text-[11px] font-medium uppercase pointer-coarse:h-11 pointer-coarse:px-3.5"
         :class="
           shown === l ? 'bg-surface text-ink shadow-control' : 'text-muted'
         "
         @click="active = l"
       >
-        {{ text(l) ? "●" : "○" }} {{ l }}
+        <span aria-hidden="true">{{ text(l) ? "●" : "○" }}</span> {{ l }}
+        <span class="sr-only">{{
+          text(l) ? t("schema.form.langFilled") : t("schema.form.langEmpty")
+        }}</span>
       </button>
     </div>
     <div

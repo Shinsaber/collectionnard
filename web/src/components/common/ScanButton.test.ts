@@ -62,6 +62,8 @@ describe("ScanButton", () => {
     const b = icon.find('[data-test="scan-button"]');
     expect(b.attributes("aria-label")).toBe("Scanner un code-barres");
     expect(b.text()).toBe("");
+    // Toujours collé à un champ : il en prend la bordure (retour du mainteneur sur les captures du lot 2).
+    expect(b.classes()).toContain("field-btn");
     // Rien n'est ouvert ni demandé à la caméra avant le clic.
     expect(document.body.querySelector(".el-dialog")).toBeNull();
     expect(getUserMedia).not.toHaveBeenCalled();

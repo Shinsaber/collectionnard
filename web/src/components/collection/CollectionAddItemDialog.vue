@@ -33,7 +33,11 @@
             clearable
             @keyup.enter="searchItems"
           />
-          <ElButton :aria-label="t('common.search')" @click="searchItems">
+          <ElButton
+            class="field-btn"
+            :aria-label="t('common.search')"
+            @click="searchItems"
+          >
             <i class="pi pi-search" aria-hidden="true"></i>
           </ElButton>
           <ScanButton @detected="onScanned" />

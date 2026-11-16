@@ -7,25 +7,45 @@
 //     fixe qui ne la contient pas : bouton flottant, barre d'onglets, barre du haut (U-002) ;
 //   - coupé : aucune cible ne dépasse d'un ancêtre qui rogne son contenu (`overflow: hidden` ou `clip`) : un bouton
 //     sorti d'une carte (U-006) ;
+//   - focus : une cible focalisée, que le navigateur amène dans la vue (`scroll-padding` compris), n'est pas sous
+//     une barre fixe (WCAG 2.4.11, U-043) ;
+//   - défilement d'un dialogue : quand la mesure se limite à un dialogue (`racine`), son corps ne défile pas en
+//     largeur : un choix radio qui ne passe pas à la ligne (U-011) ;
 //   - tronqué : les textes que la page désigne (`entiers`, sélecteurs) se lisent en entier, sans points de
 //     suspension ni débordement : le nom de l'expéditeur d'une demande d'ami (U-006).
 
 export interface Ecart {
-  regle: "défilement" | "cible" | "masqué" | "coupé" | "tronqué";
+  regle: "défilement" | "cible" | "masqué" | "focus" | "coupé" | "tronqué";
   /** Clé stable, celle de `connus.json` : règle et cible (rôle et nom accessible). */
   cle: string;
   detail: string;
 }
 
-export function mesurer(entiers: string[] = []): Ecart[] {
+export function mesurer({
+  entiers = [],
+  racine: selecteur,
+}: { entiers?: string[]; racine?: string } = {}): Ecart[] {
   const ecarts: Ecart[] = [];
-  const racine = document.documentElement;
-  if (racine.scrollWidth > racine.clientWidth + 1)
+  const page = document.documentElement;
+  if (page.scrollWidth > page.clientWidth + 1)
     ecarts.push({
       regle: "défilement",
       cle: "défilement · page",
-      detail: `${racine.scrollWidth} px de large pour ${racine.clientWidth}`,
+      detail: `${page.scrollWidth} px de large pour ${page.clientWidth}`,
     });
+  // Un dialogue ouvert : on ne mesure que lui (la page dessous est sous son voile).
+  const racine: ParentNode = selecteur
+    ? (document.querySelector(selecteur) ?? document)
+    : document;
+  for (const corps of racine.querySelectorAll(
+    ".el-dialog__body, .el-drawer__body",
+  ))
+    if (corps.scrollWidth > corps.clientWidth + 1)
+      ecarts.push({
+        regle: "défilement",
+        cle: "défilement · dialogue",
+        detail: `${corps.scrollWidth} px de large pour ${corps.clientWidth}`,
+      });
 
   const tactile = matchMedia("(pointer: coarse)").matches;
   const min = tactile ? 44 : 24;
@@ -34,12 +54,15 @@ export function mesurer(entiers: string[] = []): Ecart[] {
     '[role="tab"], [role="menuitem"], [role="checkbox"], [role="radio"], [role="switch"], [role="option"], ' +
     '[tabindex]:not([tabindex="-1"])';
 
-  /** Ce qu'on touche vraiment : le cadre d'un champ d'Element Plus, l'étiquette d'une case ou d'un radio. */
+  /** Ce qu'on touche vraiment : le cadre d'un champ d'Element Plus, l'étiquette d'une case, d'un radio ou d'un
+   *  interrupteur (un clic sur l'étiquette qui l'enveloppe l'actionne : WCAG compte les deux). */
   function cible(el: Element): Element {
     if (el.matches("input, textarea"))
       return (
         el.closest(".el-input__wrapper, .el-select__wrapper, .el-textarea") ??
-        el.closest(".el-checkbox, .el-radio, .el-radio-button, .el-switch") ??
+        el.closest(".el-checkbox, .el-radio, .el-radio-button") ??
+        el.closest("label") ??
+        el.closest(".el-switch") ??
         el
       );
     return el;
@@ -130,7 +153,7 @@ export function mesurer(entiers: string[] = []): Ecart[] {
 
   const vus = new Set<Element>();
   const cibles: { el: Element; t: Element; desc: string }[] = [];
-  for (const el of document.querySelectorAll(ACTIFS)) {
+  for (const el of racine.querySelectorAll(ACTIFS)) {
     const t = cible(el);
     if (vus.has(t) || !visible(t) || dansUnePhrase(el)) continue;
     if (el.matches(':disabled, [aria-disabled="true"]')) continue;
@@ -190,17 +213,20 @@ export function mesurer(entiers: string[] = []): Ecart[] {
     string,
     { desc: string; detail: string; fois: number }
   >();
+  // Plus bas dans un conteneur qui défile en hauteur (corps d'un dialogue), une cible s'atteint en défilant : seul
+  // un dépassement en largeur compte alors (colonne d'actions hors de vue : U-013).
   cibles.forEach(({ t, desc }, i) => {
     const r = t.getBoundingClientRect();
+    let enHauteur = false;
     for (let n = t.parentElement; n; n = n.parentElement) {
       const s = getComputedStyle(n);
+      if (/auto|scroll/.test(s.overflowY)) enHauteur = true;
       if (!/hidden|clip/.test(s.overflowX + s.overflowY)) continue;
       const b = n.getBoundingClientRect();
       if (
         r.left < b.left - 1 ||
         r.right > b.right + 1 ||
-        r.top < b.top - 1 ||
-        r.bottom > b.bottom + 1
+        (!enHauteur && (r.top < b.top - 1 || r.bottom > b.bottom + 1))
       ) {
         const deja = coupees.get(famille(i));
         if (deja) deja.fois++;
@@ -234,28 +260,51 @@ export function mesurer(entiers: string[] = []): Ecart[] {
         });
     }
 
+  /** L'élément fixe (barre, bouton flottant) qui recouvre le centre de la cible, s'il y en a un. */
+  function sousUnFixe(t: Element): Element | null {
+    const r = t.getBoundingClientRect();
+    const x = r.left + r.width / 2;
+    const y = r.top + r.height / 2;
+    if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) return null;
+    const dessus = document.elementFromPoint(x, y);
+    if (!dessus || t.contains(dessus) || dessus.contains(t)) return null;
+    let fixe: Element | null = dessus;
+    while (fixe && !/^(fixed|sticky)$/.test(getComputedStyle(fixe).position))
+      fixe = fixe.parentElement;
+    return fixe && !fixe.contains(t) ? (dessus.closest(ACTIFS) ?? fixe) : null;
+  }
+
   for (const { t, desc } of cibles) {
     t.scrollIntoView({
       block: "center",
       inline: "nearest",
       behavior: "instant",
     });
-    const r = t.getBoundingClientRect();
-    const x = r.left + r.width / 2;
-    const y = r.top + r.height / 2;
-    if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) continue;
-    const dessus = document.elementFromPoint(x, y);
-    if (!dessus || t.contains(dessus) || dessus.contains(t)) continue;
-    let fixe: Element | null = dessus;
-    while (fixe && !/^(fixed|sticky)$/.test(getComputedStyle(fixe).position))
-      fixe = fixe.parentElement;
-    if (fixe && !fixe.contains(t))
+    const dessus = sousUnFixe(t);
+    if (dessus)
       ecarts.push({
         regle: "masqué",
         cle: `masqué · ${desc}`,
-        detail: `sous ${decrire(dessus.closest(ACTIFS) ?? fixe)}`,
+        detail: `sous ${decrire(dessus)}`,
       });
   }
+
+  // Au clavier, dans l'ordre de la page : le navigateur amène la cible focalisée dans la vue au plus court, marge de
+  // défilement (`scroll-padding`) comprise ; elle ne doit pas finir sous une barre fixe (WCAG 2.4.11, U-043).
+  window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+  for (const { el, t, desc } of cibles) {
+    if (!(el instanceof HTMLElement || el instanceof SVGElement)) continue;
+    el.focus();
+    if (document.activeElement !== el) continue;
+    const dessus = sousUnFixe(t);
+    if (dessus)
+      ecarts.push({
+        regle: "focus",
+        cle: `focus · ${desc}`,
+        detail: `sous ${decrire(dessus)} une fois focalisé`,
+      });
+  }
+  (document.activeElement as HTMLElement | null)?.blur?.();
   window.scrollTo({ top: 0, left: 0, behavior: "instant" });
 
   const uniques = new Map(ecarts.map((e) => [e.cle, e]));

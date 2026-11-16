@@ -68,7 +68,16 @@ Pinia · Vue Router (lazy imports) · alias `@` → `src/`.
   avec `useId()`). Les lignes d'`ElTable` ne prennent pas le focus (Element Plus 2.14 : ni `tbody` ni les lignes,
   aucune touche gérée ; `highlight-current-row` ne fait que surligner) : une ligne cliquable porte un `RouterLink`, un
   choix parmi des résultats se fait par radios (garde G9, audit U-003). Couleurs : un couple de jetons ajouté à
-  l'interface se déclare dans `tests/contrast-pairs.json` (garde G10).
+  l'interface se déclare dans `tests/contrast-pairs.json` (garde G10). Cibles (décision 4 de l'audit d'ergonomie) :
+  44 px sur écran tactile, 24 px à la souris. Element Plus est réglé une fois pour toutes par le bloc
+  `@media (pointer: coarse)` de `main.css` (sélecteurs compris, que `--el-component-size` n'atteint pas) ; une cible
+  maison prend la variante `pointer-coarse:` (`pointer-coarse:size-11`, `pointer-coarse:min-h-11`), jamais un
+  agrandissement sous `md` seul (une tablette en paysage est tactile) ; pas de nombre à flèches empilées
+  (`controls-position="right"`, 15 px de haut). Un bouton flottant porte `data-fab` (`scroll-padding` qui le
+  réserve) ; des onglets nombreux prennent `tabs-wrap` (à la ligne sous `sm`, audit U-064). Un bouton collé à un champ
+  (recherche, scanner : `ScanButton` la porte d'office) prend `field-btn` : bordure du champ au lieu de l'ombre, sans
+  la marge d'Element Plus entre deux boutons (choix du mainteneur sur les captures du lot 2) ; les autres boutons
+  gardent l'ombre.
 - Composants UI : Element Plus uniquement (MIT). Lignes d'`ElTable` : le slot `#default="{ row }"` n'est
   pas générique, caster `(row as Item)`. Pagination serveur : `ElPagination` + `pag.goToPage(p)`.
   Jamais de dépendance UI sous licence non libre (PrimeVue ≥ 5 est sous PrimeUI License : exclu).
@@ -109,7 +118,8 @@ Pinia · Vue Router (lazy imports) · alias `@` → `src/`.
   `RouterLink` (`tests/row-selection.json`) ; **G10** les couples de `tests/contrast-pairs.json` atteignent leur seuil
   (4,5:1 texte, 3:1 graphique ou contour de contrôle) dans les deux thèmes, jetons lus dans `main.css` (Vitest rend
   vide un CSS importé : `test.css.include` laisse passer celui-ci) ; **G11** un `.vue` qui appelle `usePagination`
-  contient une `ElPagination` (`tests/pagination.json`) ; **G7** `v-html` (dans `review/MarkdownBody.vue` seulement), `axios` hors `isAxiosError`, lecture d'une clé `x-*` et noms ou UUID des
+  contient une `ElPagination` (`tests/pagination.json`) ; **G12** aucun `text-[Npx]` sous 11 px hors d'une icône
+  `<i>` (12 px pour du contenu, 11 px pour une étiquette en capitales) ; **G7** `v-html` (dans `review/MarkdownBody.vue` seulement), `axios` hors `isAxiosError`, lecture d'une clé `x-*` et noms ou UUID des
   types des paquets seulement aux endroits prévus (`tests/single-points.json`) ; **G8** la fixture des schémas
   correspond aux paquets (`tests/fixtures-missing.json`) ; **version de Node** : l'image de build (`Dockerfile`),
   `@types/node` et le Node qui lance les tests (celui du flake) ont la même version majeure — une montée se fait
@@ -123,8 +133,10 @@ Pinia · Vue Router (lazy imports) · alias `@` → `src/`.
   fondre. Règles de mise en page coupées (jsdom). Tout composant touché par un lot de l'audit d'ergonomie gagne un appel.
 - Contrôles dans un navigateur (`e2e/`, Playwright ; décision 3, `docs/tests.md` § 1) : `layout.spec.ts` contrôle quatre
   pages dans les projets `mobile` (375 px, tactile), `tablette` (768 px, tactile) et `bureau` (1 280 px) avec les
-  règles de `mesures.ts` (défilement en largeur, cibles de 44 px au toucher et 24 px à la souris, rien sous une barre
-  fixe, aucune cible rognée par un ancêtre en `overflow: hidden`, textes désignés par `entiers` lus en entier) ; écarts connus dans `e2e/connus.json` ; `donnees.setup.ts` (projet `données`) crée par l'API ce que le seed
+  règles de `mesures.ts` (défilement en largeur de la page et d'un dialogue, cibles de 44 px au toucher et 24 px à la
+  souris, rien sous une barre fixe, ni amenée par le focus, aucune cible rognée par un ancêtre en `overflow: hidden`,
+  textes désignés par `entiers` lus en entier) ; une page peut ouvrir un dialogue (`ouvrir`) et ne mesurer que lui
+  (`racine`, scène « cadeau reçu » : compte `camille` invité par `donnees.setup.ts`) ; écarts connus dans `e2e/connus.json` ; `donnees.setup.ts` (projet `données`) crée par l'API ce que le seed
   n'a pas et écrit les sessions (`e2e/.auth/`) ; `stack.sh` est la pile jetable (PostgreSQL 55440, serveur 18080),
   `vite preview` sert le bundle (4180, `API_TARGET`) ; `captures.spec.ts` (projet `captures`) produit les images avant
   / après d'un changement visuel. Commandes, depuis `web/` : `nix develop .#e2e -c npm run e2e` ;

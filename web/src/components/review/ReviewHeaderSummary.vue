@@ -1,7 +1,7 @@
 <template>
   <button
     type="button"
-    class="flex flex-wrap items-center gap-x-3 gap-y-1.5 self-start rounded-xl bg-bar px-3 py-2 text-left text-sm transition-colors hover:bg-soft"
+    class="flex flex-wrap items-center gap-x-3 gap-y-1.5 self-start rounded-xl bg-bar px-3 py-2 text-left text-sm transition-colors hover:bg-soft pointer-coarse:min-h-11"
     :aria-label="t('reviews.header.open')"
     data-test="review-header"
     @click="emit('open')"
