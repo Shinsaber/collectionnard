@@ -51,9 +51,10 @@ garde ce comportement à part. Tout composant touché par un lot de l'audit d'er
 Adopté le 2026-11-15 (décision 3 de l'audit d'ergonomie) : l'audit a relevé des défauts que jsdom ne peut pas voir
 (bouton flottant sur la pagination, nom d'un ami écrasé sur un téléphone, cibles trop petites).
 
-- **Ce qu'il vérifie.** Cinq pages (une collection de 25 lots, la fiche de Breaking Bad, les membres avec une
+- **Ce qu'il vérifie.** Six pages (une collection de 25 lots, la fiche de Breaking Bad, les membres avec une
   demande d'ami en attente, la page publique de la collection, et depuis le lot 2 le dialogue « Bien reçu » d'un cadeau
-  remis, ouvert par `ouvrir` et seul mesuré, `racine`), dans trois projets : `mobile` (375 × 812, tactile),
+  remis, ouvert par `ouvrir` et seul mesuré, `racine` ; depuis le lot 3, l'étape « Trouver » de l'ajout d'un item,
+  résultats affichés), dans trois projets : `mobile` (375 × 812, tactile),
   `tablette` (768 × 1024, tactile), `bureau` (1 280 × 800, souris). Sept règles (`web/e2e/mesures.ts`) : pas de
   défilement en largeur, ni de la page ni du corps d'un dialogue ; toute cible active d'au moins **44 × 44 px au toucher** (`pointer: coarse` ; WCAG 2.5.5,
   guides d'Apple et de Google) et **24 × 24 px à la souris** (WCAG 2.5.8, exception d'espacement comprise), un lien
@@ -230,7 +231,7 @@ L'audit relève la taille de chaque liste (`outils.sh`) : elle ne doit que baiss
 | Imports hors de `web/` | Aucun import relatif de `web/src` ne sort de `web/`, seul contexte de l'image du front (`npm run build` vérifie aussi les types des tests) | `web/src/conventions.test.ts` | en place (2026-11-14, après la branche) |
 | Lecture de `x-order` (Go) | Seul `label.PropertyKeys` lit `x-order` ; `privacy.StripSchema` n'en retire que les clés cachées | `label/label_test.go` (`TestXOrderReadByLabelOnly`) | en place (2026-11-14, point du lot F tranché) |
 | Budget du bundle | Chargement initial (chunk d'entrée et ses imports statiques, gzip) et précache du service worker sous leurs plafonds ; la police SVG de primeicons hors du précache ; la fiche d'un item n'embarque pas markdown-it | `web/scripts/bundle-budget.mjs`, `npm run budget` après `npm run build` | en place (lot G : 255 KiB pour 280, 3 854 KiB pour 4 100) |
-| G9 — sélection par ligne de tableau | Un `ElTable` qui choisit une ligne (`@current-change`, `@row-click`) porte un `RouterLink` : Element Plus 2.14 ne donne le focus à aucune ligne (U-003) | `web/src/conventions.test.ts` ; `tests/row-selection.json` | en place (2026-11-15, 2 exceptions : U-003, U-007) |
+| G9 — sélection par ligne de tableau | Un `ElTable` qui choisit une ligne (`@current-change`, `@row-click`) porte un `RouterLink` : Element Plus 2.14 ne donne le focus à aucune ligne (U-003) | `web/src/conventions.test.ts` ; `tests/row-selection.json` | en place (2026-11-15, 2 exceptions : U-003, U-007 ; U-007 seule depuis le lot 3) |
 | G10 — contrastes des jetons | Les couples de `tests/contrast-pairs.json` (textes, liens, boutons, étoiles, texte indicatif, contour des champs) atteignent 4,5:1 pour un texte, 3:1 pour un graphique ou un contour, dans les deux thèmes ; jetons lus dans `main.css` | idem ; exceptions dans `tests/contrast-pairs.json` | en place (2026-11-15, 7 exceptions : U-014, U-059 ; vide depuis le lot 2) |
 | G11 — pagination affichée | Un `.vue` qui appelle `usePagination` contient une `ElPagination` (U-001) | idem ; `tests/pagination.json` | en place (2026-11-15, 1 exception : U-001 ; vide depuis le lot 1) |
 | G12 — aucun texte sous 11 px | Aucun `text-[Npx]` sous 11 px hors d'une icône `<i>` : 12 px pour du contenu, 11 px pour une étiquette en capitales (U-044) | idem | en place (2026-11-16, sans exception) |

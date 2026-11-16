@@ -4,6 +4,10 @@ export default {
   back: "Retour",
   cancel: "Annuler",
   close: "Fermer",
+  closeGuard: {
+    message: "Fermer sans terminer ? Ce qui a été choisi ou saisi sera perdu.",
+    close: "Fermer",
+  },
   confirm: "Confirmer",
   confirmation: "Confirmation",
   create: "Créer",

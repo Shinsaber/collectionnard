@@ -5,6 +5,10 @@ const en: typeof fr = {
   back: "Back",
   cancel: "Cancel",
   close: "Close",
+  closeGuard: {
+    message: "Close without finishing? What you chose or entered will be lost.",
+    close: "Close",
+  },
   confirm: "Confirm",
   confirmation: "Confirmation",
   create: "Create",

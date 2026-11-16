@@ -1,120 +1,110 @@
 <template>
-  <!-- Ajout d'un item à une collection : recherche, choix, puis attributs contextuels. -->
+  <!-- Ajout d'un item à une collection, en étapes (audit U-003, demande du mainteneur) : trouver l'item, choisir le
+       lot et le nombre d'exemplaires, puis les détails d'un nouveau lot si le type de collection en a. -->
   <ElDialog
     v-model="visible"
     :title="t('collections.detail.addItem')"
     width="34rem"
+    :before-close="guard.beforeClose"
     @open="reset"
+    @opened="picker?.focus()"
   >
     <div class="flex flex-col gap-4">
-      <!-- Type de collection limité : la recherche ne porte que sur les types permis. -->
-      <div v-if="allowedTypes.length" class="flex flex-col gap-1">
-        <label :for="typeId" class="text-sm font-medium">{{
-          t("common.type")
-        }}</label>
-        <ElSelect :id="typeId" v-model="typeFilter" @change="searchItems">
-          <ElOption
-            v-for="it in allowedTypes"
-            :key="it.id"
-            :label="typeTitle(it, lang)"
-            :value="it.id"
-          />
-        </ElSelect>
-      </div>
-      <div class="flex flex-col gap-1">
-        <label :for="searchId" class="text-sm font-medium">{{
-          t("collections.detail.searchItem")
-        }}</label>
-        <div class="flex gap-2">
-          <ElInput
-            :id="searchId"
-            v-model="searchText"
-            :placeholder="t('collections.detail.searchPlaceholder')"
-            clearable
-            @keyup.enter="searchItems"
-          />
-          <ElButton
-            class="field-btn"
-            :aria-label="t('common.search')"
-            @click="searchItems"
-          >
-            <i class="pi pi-search" aria-hidden="true"></i>
-          </ElButton>
-          <ScanButton @detected="onScanned" />
-        </div>
-        <p role="status" class="text-sm text-muted">
-          <template v-if="noMatch !== null">{{
-            t("collections.detail.noMatch", { search: noMatch })
-          }}</template>
-        </p>
-      </div>
-
-      <ElTable
-        v-if="searchResults.length"
-        :data="searchResults"
-        highlight-current-row
-        row-key="id"
-        size="small"
-        class="cursor-pointer"
-        @current-change="selectItem"
+      <h3
+        ref="stepHeading"
+        tabindex="-1"
+        class="font-mono text-xs uppercase tracking-wider text-muted outline-none"
+        data-test="add-step"
       >
-        <ElTableColumn :label="t('common.type')" width="110">
-          <template #default="{ row }">{{
-            typeTitle((row as Item).item_type, lang) || "?"
-          }}</template>
-        </ElTableColumn>
-        <ElTableColumn :label="t('collections.detail.label')">
-          <template #default="{ row }">{{
-            itemLabel(row as Item, lang)
-          }}</template>
-        </ElTableColumn>
-      </ElTable>
+        {{ t("collections.add.step", { n: step, total: stepCount }) }} ·
+        {{ t(`collections.add.steps.${STEP_NAMES[step - 1]}`) }}
+      </h3>
 
-      <LotTargetPicker
-        v-if="selectedItem"
-        v-model:target="target"
-        v-model:quantity="quantity"
-        :lots="lots"
-        :schema="schema"
+      <!-- Gardée montée : « Changer » y revient sans perdre la recherche. -->
+      <ItemSearchPicker
+        v-show="step === 1"
+        ref="picker"
+        v-model:selected="selectedItem"
+        :allowed-type-ids="allowedTypeIds"
+        @confirm="next"
       />
 
-      <div v-if="selectedItem && schema && target === 'new'">
-        <h4 class="mb-2 text-sm font-medium">
-          {{ t("collections.detail.contextAttributes") }}
-        </h4>
-        <DynamicForm ref="formRef" v-model="attributes" :schema="schema" />
-      </div>
+      <template v-if="step === 2 && selectedItem">
+        <div
+          class="flex items-center gap-3 rounded-[14px] bg-bar p-3"
+          data-test="chosen-item"
+        >
+          <ItemCover
+            :item="selectedItem"
+            :label="itemLabel(selectedItem, lang)"
+            :width="40"
+          />
+          <span class="flex min-w-0 flex-1 flex-col">
+            <span class="text-[15px] font-bold break-words">{{
+              itemLabel(selectedItem, lang)
+            }}</span>
+            <span class="font-mono text-xs uppercase text-muted">{{
+              typeTitle(selectedItem.item_type, lang) || "?"
+            }}</span>
+          </span>
+          <ElButton text data-test="change-item" @click="goTo(1)">{{
+            t("collections.add.change")
+          }}</ElButton>
+        </div>
+        <LotTargetPicker
+          v-model:target="target"
+          v-model:quantity="quantity"
+          :lots="lots"
+          :schema="schema"
+        />
+      </template>
+
+      <DynamicForm
+        v-if="step === 3 && schema"
+        ref="formRef"
+        v-model="attributes"
+        :schema="schema"
+      />
     </div>
     <template #footer>
-      <ElButton text @click="visible = false">{{
-        t("common.cancel")
+      <ElButton text @click="guard.close()">{{ t("common.cancel") }}</ElButton>
+      <ElButton v-if="step > 1" data-test="step-back" @click="goTo(step - 1)">{{
+        t("common.back")
       }}</ElButton>
       <ElButton
         type="primary"
-        :disabled="!selectedItem || !target"
-        :loading="saving"
-        @click="addItem"
+        :disabled="!canGoOn"
+        :loading="saving || loadingLots"
+        data-test="step-next"
+        @click="next"
       >
-        <i class="pi pi-plus mr-2" aria-hidden="true"></i>
-        {{ t("common.add") }}
+        <i
+          class="pi mr-2"
+          :class="isLast ? 'pi-plus' : 'pi-arrow-right'"
+          aria-hidden="true"
+        ></i>
+        {{ isLast ? t("common.add") : t("collections.add.next") }}
       </ElButton>
     </template>
   </ElDialog>
 </template>
 
 <script setup lang="ts">
-import { computed, ref, useId } from "vue";
+import { computed, nextTick, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { itemApi } from "@/api/client";
+import { useCloseGuard } from "@/composables/useCloseGuard";
 import { useLang } from "@/composables/useLang";
 import { useNotify } from "@/composables/useNotify";
-import { useMetaTypes } from "@/stores/metaTypes";
 import { itemLabel, typeTitle, type Schema } from "@/lib/schema";
 import { addCopies, lotsIn, type LotTarget } from "@/lib/lots";
 import DynamicForm from "@/components/common/DynamicForm.vue";
-import ScanButton from "@/components/common/ScanButton.vue";
+import ItemCover from "@/components/item/ItemCover.vue";
+import ItemSearchPicker from "./ItemSearchPicker.vue";
 import LotTargetPicker from "./LotTargetPicker.vue";
 import type { Item, ItemCollectionMembership } from "@/api/types";
+
+const STEP_NAMES = ["find", "copies", "details"] as const;
 
 const props = defineProps<{
   collectionId: string;
@@ -129,83 +119,85 @@ const visible = defineModel<boolean>("visible", { required: true });
 const { t } = useI18n();
 const { lang } = useLang();
 const { notifyError, notifySuccess } = useNotify();
-const searchId = useId();
-const typeId = useId();
-const metaTypes = useMetaTypes();
-
-// Types permis, dans l'ordre d'affichage (celui de la liste des types).
-const allowedTypes = computed(() =>
-  metaTypes.itemTypes.filter((it) => props.allowedTypeIds?.includes(it.id)),
+// Un choix fait se perdrait à la fermeture : elle est alors confirmée.
+const guard = useCloseGuard(
+  () => selectedItem.value !== null,
+  () => (visible.value = false),
 );
-const typeFilter = ref<string>();
 
-const searchText = ref("");
-const searchResults = ref<Item[]>([]);
-/** Texte de la dernière recherche, quand elle n'a rien trouvé (annoncé sous le champ). */
-const noMatch = ref<string | null>(null);
+const picker = ref<InstanceType<typeof ItemSearchPicker> | null>(null);
+const stepHeading = ref<HTMLElement | null>(null);
+const formRef = ref<InstanceType<typeof DynamicForm> | null>(null);
+const step = ref(1);
 const selectedItem = ref<Item | null>(null);
 const attributes = ref<Record<string, unknown>>({});
-const formRef = ref<InstanceType<typeof DynamicForm> | null>(null);
 const saving = ref(false);
+const loadingLots = ref(false);
 /** Lots de l'item choisi dans cette collection : l'ajouter de nouveau demande quel lot augmenter (P7-1). */
 const lots = ref<ItemCollectionMembership[]>([]);
 const target = ref<LotTarget>("");
 const quantity = ref(1);
 
-async function selectItem(item: Item | null) {
-  selectedItem.value = item;
+/** Détails : seulement pour un nouveau lot, et si le type de collection a des attributs. */
+const hasDetails = computed(
+  () => Object.keys(props.schema?.properties ?? {}).length > 0,
+);
+const stepCount = computed(() =>
+  hasDetails.value && (target.value === "new" || target.value === "") ? 3 : 2,
+);
+const isLast = computed(() => step.value === stepCount.value);
+const canGoOn = computed(() =>
+  step.value === 1
+    ? selectedItem.value !== null
+    : step.value === 3 || !!target.value,
+);
+
+// Un autre item choisi : ses lots restent à charger, plus rien n'est décidé.
+watch(selectedItem, () => {
   lots.value = [];
   target.value = "";
-  if (!item) return;
+});
+
+/** Change d'étape et place le focus sur son titre : le lecteur d'écran l'annonce. */
+async function goTo(n: number) {
+  step.value = n;
+  await nextTick();
+  stepHeading.value?.focus();
+}
+
+async function next() {
+  if (!canGoOn.value || saving.value || loadingLots.value) return;
+  if (step.value === 1) {
+    if (await loadLots()) await goTo(2);
+  } else if (!isLast.value) await goTo(3);
+  else await addItem();
+}
+
+/** Lots de l'item choisi dans la collection ; aucun : un nouveau lot d'office. */
+async function loadLots(): Promise<boolean> {
+  const item = selectedItem.value;
+  if (!item) return false;
+  loadingLots.value = true;
   try {
     lots.value = lotsIn(await itemApi.collections(item.id), props.collectionId);
+    target.value = lots.value.length ? "" : "new";
+    return true;
   } catch (e) {
     notifyError(e);
+    return false;
+  } finally {
+    loadingLots.value = false;
   }
-  // La sélection a pu changer pendant le chargement.
-  if (selectedItem.value === item)
-    target.value = lots.value.length ? "" : "new";
 }
 
 async function reset() {
-  searchText.value = "";
-  searchResults.value = [];
-  noMatch.value = null;
+  step.value = 1;
   selectedItem.value = null;
   attributes.value = {};
   lots.value = [];
   target.value = "";
   quantity.value = 1;
-  typeFilter.value = undefined;
-  if (!props.allowedTypeIds?.length) return;
-  await metaTypes.loadItemTypes().catch((e) => notifyError(e));
-  typeFilter.value = allowedTypes.value[0]?.id;
-}
-
-async function searchItems() {
-  // Audit U-004 : chaque recherche repart d'un tableau neuf et sans choix. Un tableau retiré
-  // (aucun résultat) ne prévient pas de sa ligne courante : le choix précédent restait actif.
-  searchResults.value = [];
-  noMatch.value = null;
-  void selectItem(null);
-  const search = searchText.value;
-  try {
-    const res = await itemApi.list({
-      search,
-      per_page: 10,
-      ...(typeFilter.value ? { item_type_id: typeFilter.value } : {}),
-    });
-    searchResults.value = res.data;
-    if (!res.data.length) noMatch.value = search;
-  } catch (e) {
-    notifyError(e, t("collections.detail.searchFailed"));
-  }
-}
-
-/** Code-barres lu (lot M2) : cherché comme du texte, les identifiants sont indexés. */
-function onScanned(code: string) {
-  searchText.value = code;
-  void searchItems();
+  await picker.value?.reset();
 }
 
 async function addItem() {

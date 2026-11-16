@@ -654,7 +654,9 @@ d'ajout sans résultat notées dans `docs/idées.md`.
       public, colonne d'actions fixe, bordure des champs à 3:1 validée sur captures, déconnexion à part,
       `scroll-padding`, textes de 11 px au moins (garde G12), onglets de la fiche à la ligne ; contrôles du navigateur
       sans écart connu, dialogue « Bien reçu » et focus compris.
-- [ ] **Lot 3 — Ajout d'un item à une collection en étapes** (U-003).
+- [x] **Lot 3 — Ajout d'un item à une collection en étapes** (2026-11-16 : U-003) : Trouver, Exemplaires, Détails ;
+      résultats en cartes radio natives (`ItemSearchPicker`), annonces, focus sur chaque étape, fermeture confirmée
+      (`useCloseGuard`).
 - [ ] **Lot 4 — Focus, annonces et erreurs de chargement** (U-026 à U-028, U-031 à U-033, U-056).
 - [ ] **Lot 5 — Formulaires et images** (U-016, U-018, U-019, U-022, U-024, U-025, U-042, U-049, U-053, U-054).
 - [ ] **Lot 6 — Confirmations et état dans l'URL** (U-023, U-029, U-030, U-040, U-041, U-051, U-052).

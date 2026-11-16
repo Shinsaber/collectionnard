@@ -74,6 +74,18 @@ export default {
     unit: "item | item | items",
     created: "Collection créée",
   },
+  // Ajout d'un item en étapes (audit d'ergonomie, lot 3).
+  add: {
+    step: "Étape {n} sur {total}",
+    steps: { find: "Trouver", copies: "Exemplaires", details: "Détails" },
+    results: "Résultats de la recherche",
+    found: "{n} résultat pour « {search} » | {n} résultats pour « {search} »",
+    foundAll: "{n} item | {n} items",
+    refine:
+      "Les {shown} premiers résultats sur {total} : affinez la recherche.",
+    change: "Changer",
+    next: "Suivant",
+  },
   detail: {
     // Menu « Plus » (retours v0.4.0) : export, modification, suppression
     more: "Plus",
@@ -87,12 +99,10 @@ export default {
       "Supprimer la collection « {name} » ? Les items ne seront pas supprimés.",
     addItem: "Ajouter un item",
     item: "Item",
-    contextAttributes: "Attributs contextuels",
     editAttributes: "Modifier les attributs",
     removeFromCollection: "Retirer de la collection",
     searchItem: "Rechercher un item",
     searchPlaceholder: "Rechercher…",
-    label: "Libellé",
     notFound: "Collection introuvable",
     unavailable: "Collection indisponible",
     searchFailed: "Recherche impossible",

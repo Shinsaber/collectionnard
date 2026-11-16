@@ -35,6 +35,26 @@ const PAGES: Page[] = [
     entiers: ['[data-test="friend-request-name"]'],
   },
   {
+    // Étape « Trouver » de l'ajout d'un item, résultats affichés : cartes radio (U-003).
+    nom: "ajout d'un item",
+    chemin: (d) => `/collections/${d.collectionId}`,
+    compte: "shinsaber",
+    ouvrir: async (onglet) => {
+      await onglet
+        .getByRole("button", { name: "Ajouter un item" })
+        .filter({ visible: true })
+        .first()
+        .click();
+      const recherche = onglet.getByPlaceholder("Rechercher…");
+      await recherche.fill("le");
+      await recherche.press("Enter");
+      await expect(
+        onglet.locator('[data-test="search-result"]').first(),
+      ).toBeVisible();
+    },
+    racine: ".el-dialog",
+  },
+  {
     nom: "cadeau reçu",
     chemin: (d) => `/collections/${d.wishlistId}`,
     compte: "shinsaber",

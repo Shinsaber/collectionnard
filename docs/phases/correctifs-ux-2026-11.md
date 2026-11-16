@@ -1,7 +1,7 @@
 # Correctifs de l'audit d'ergonomie du 2026-11-14 — lots 0 à 7
 
 Branche `correctifs-ux-2026-11`, ouverte depuis `main` le 2026-11-15 ; son premier commit pose le rapport et ce plan.
-U-004 corrigé, lots 0 et 1 livrés le 2026-11-15, lot 2 le 2026-11-16. Les décisions du mainteneur sont prises (2026-11-15, ci-dessous) ; les
+U-004 corrigé, lots 0 et 1 livrés le 2026-11-15, lots 2 et 3 le 2026-11-16. Les décisions du mainteneur sont prises (2026-11-15, ci-dessous) ; les
 lots les appliquent.
 
 Source : le [rapport d'audit du 2026-11-14](../audits/2026-11-14.md), premier audit d'ergonomie et d'accessibilité du
@@ -269,37 +269,40 @@ passent avec `web/e2e/connus.json` **vide** dans les trois projets.
 
 ## Lot 3 — Parcours d'ajout à une collection
 
-Refonte demandée par le mainteneur. Aujourd'hui, un seul dialogue empile type, recherche, tableau de résultats, choix du
-lot, quantité et attributs ; il ne se manie pas au clavier (U-003) et ne dit rien d'une recherche vide (U-004). Le
-dialogue d'ajout de la fiche (`item/AddToCollectionDialog`) a déjà les bons éléments : cartes radio de 56 px pour le
-choix, `LotTargetPicker`, `DynamicForm`.
+Livré le 2026-11-16. Refonte demandée par le mainteneur : l'ancien dialogue empilait type, recherche, tableau de
+résultats, choix du lot, quantité et attributs ; il ne se maniait pas au clavier (U-003).
 
-**Étapes** (dans le même `ElDialog`, feuille du bas sur mobile) :
+- [x] **Étapes** dans le même `ElDialog` (feuille du bas sur mobile), « Étape 2 sur 3 · Exemplaires » en `h3` sous le
+      titre, le nombre d'étapes recalculé (2 ou 3) :
+  1. **Trouver** (`collection/ItemSearchPicker.vue`) : type si la collection en limite, recherche, scanner ; résultats
+     en **cartes radio natives** d'un `fieldset` (vignette `ItemCover`, libellé, type en mono), comme
+     `AddToCollectionDialog`. Tab entre dans le groupe, les flèches passent d'un résultat à l'autre, Entrée valide.
+     Région `role="status"` : « 3 résultats pour « Tome » », « Aucun item ne correspond à « … » » (message seul,
+     décision 7), ou au-delà de 10 : « Les 10 premiers résultats sur 37 : affinez la recherche. ». Toute nouvelle
+     recherche vide la sélection (U-004).
+  2. **Exemplaires** : rappel de l'item choisi avec « Changer », qui revient à l'étape 1 sans perdre la recherche
+     (le composant reste monté, `v-show`) ; `LotTargetPicker` si l'item est déjà dans la collection ; quantité.
+  3. **Détails** : `DynamicForm` du CollectionType, pour un nouveau lot et si le schéma a des propriétés ; sinon
+     l'étape 2 est la dernière et son bouton dit « Ajouter ».
+- [x] **Commun aux étapes** : pied « Annuler » (texte), « Retour » (dès l'étape 2), « Suivant » ou « Ajouter »
+      (principal, `:loading` pendant le chargement des lots et l'ajout) ; focus sur la recherche à l'ouverture
+      (`@opened`), sur le titre de l'étape à chaque changement ; fermeture (croix, Échap, voile, « Annuler »)
+      confirmée dès qu'un item est choisi : composable `useCloseGuard`, créé ici et repris au lot 5.
+- [x] **Découpage** : `CollectionAddItemDialog` orchestre ; `ItemSearchPicker` porte l'étape 1. Les étapes 2 et 3 ne
+      forment pas un composant commun avec `AddToCollectionDialog` : ils partagent déjà `LotTargetPicker` et
+      `DynamicForm`, et le dialogue de la fiche, d'un seul écran, garde son comportement.
+- [x] **U-046 (en partie)** : le `h4` du dialogue devient le `h3` de l'étape ; `LotSplitDialog`, `ReceiveGiftDialog` et
+      la fiche restent au lot 7.
 
-1. **Trouver** — type (si la collection en limite), recherche et scanner. Les résultats sont des **cartes radio
-   natives** dans un `fieldset` (vignette `ItemCover`, libellé, type en mono), comme `AddToCollectionDialog` : Tab
-   entre dans le groupe, les flèches passent d'un résultat à l'autre, Entrée valide. Une région `role="status"` dit
-   « 3 résultats pour « Tome » » ou « Aucun item ne correspond à « … » » (message seul, décision 7). Toute nouvelle
-   recherche vide la sélection. Au-delà de 10 résultats : « Affinez la recherche ».
-2. **Exemplaires** — rappel de l'item choisi (vignette, titre, type) avec « Changer », qui revient à l'étape 1 sans
-   perdre la recherche ; `LotTargetPicker` si l'item est déjà dans la collection ; quantité.
-3. **Détails** — attributs du CollectionType (`DynamicForm`), pour un nouveau lot seulement, et si le schéma a des
-   propriétés. Sinon, l'étape 2 est la dernière et son bouton dit « Ajouter ».
-
-**Commun aux étapes** : « Étape 2 sur 3 · Exemplaires » écrit sous le titre (le nombre d'étapes se recalcule, 2 ou 3) ;
-pied « Annuler » (texte), « Retour » (dès l'étape 2), « Suivant » ou « Ajouter » (principal, `:loading`) ; focus sur
-le titre de l'étape à chaque changement, sur la recherche à l'ouverture ; fermeture confirmée quand une saisie serait
-perdue (composable `useCloseGuard`, créé ici et repris au lot 5).
-
-**Découpage** : `CollectionAddItemDialog` orchestre ; `ItemSearchPicker.vue` (étape 1) ; les étapes 2 et 3 en un
-composant commun avec `AddToCollectionDialog` si le code s'y prête (à juger en ouvrant le lot, sans changer le
-comportement de la fiche).
-
-**Tests** : `CollectionAddItemDialog.test.ts` réécrit (parcours complet au clavier ; recherche vide, test d'U-004
-conservé ; « Changer » garde la recherche ; 2 ou 3 étapes selon le schéma et les lots ; focus sur le titre d'étape ;
-fermeture confirmée) ; `ItemSearchPicker.test.ts` (radios, annonce, message d'« aucun résultat ») ;
-`expectAccessible` sur chaque étape. G9 : entrée `CollectionAddItemDialog` retirée. U-046 : les `h4` du dialogue
-deviennent des `h3`.
+**Tests**, chacun vu en échec sur l'ancien dialogue quand il porte sur un défaut : `CollectionAddItemDialog.test.ts`
+réécrit (parcours complet au clavier, U-003 ; recherche vide, test d'U-004 conservé ; « Changer » garde la recherche ;
+2 ou 3 étapes selon le schéma et les lots ; focus sur la recherche à l'ouverture et sur le titre d'étape ; fermeture
+confirmée ; échecs de l'ajout et du chargement des lots ; `expectAccessible` à chaque étape) ;
+`ItemSearchPicker.test.ts` (radios d'un même groupe, annonces, choix effacé, type limité, scanner, échec) ;
+`useCloseGuard.test.ts`. G9 : entrée `CollectionAddItemDialog` retirée. Contrôles Playwright : page « ajout d'un item »
+(dialogue ouvert, résultats affichés, mesure limitée au dialogue) aux trois largeurs, sans écart. Parcours au clavier
+vérifié dans Chromium (focus dans la recherche, Tab jusqu'aux résultats, flèche, Entrée vers l'étape 2, focus sur son
+titre).
 
 ## Lot 4 — Focus, annonces et erreurs de chargement
 

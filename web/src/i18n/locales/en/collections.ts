@@ -71,6 +71,17 @@ const en: typeof fr = {
     unit: "item | item | items",
     created: "Collection created",
   },
+  // Adding an item in steps (usability audit, lot 3).
+  add: {
+    step: "Step {n} of {total}",
+    steps: { find: "Find", copies: "Copies", details: "Details" },
+    results: "Search results",
+    found: "{n} result for “{search}” | {n} results for “{search}”",
+    foundAll: "{n} item | {n} items",
+    refine: "The first {shown} results of {total}: refine the search.",
+    change: "Change",
+    next: "Next",
+  },
   detail: {
     // "More" menu (v0.4.0 feedback): export, edit, delete
     more: "More",
@@ -84,12 +95,10 @@ const en: typeof fr = {
       "Delete the collection “{name}”? Its items will not be deleted.",
     addItem: "Add an item",
     item: "Item",
-    contextAttributes: "Contextual attributes",
     editAttributes: "Edit attributes",
     removeFromCollection: "Remove from collection",
     searchItem: "Search for an item",
     searchPlaceholder: "Search…",
-    label: "Label",
     notFound: "Collection not found",
     unavailable: "Collection unavailable",
     searchFailed: "Search failed",
