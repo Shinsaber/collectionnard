@@ -4,6 +4,7 @@ const en: typeof fr = {
   shared: {
     newType: "New type",
     technicalName: "Technical identifier (English)",
+    nameTaken: "This name is already used by another type.",
     technicalNameHelp:
       "Used by the API and the data (English, no accents). The displayed name in French and English is set under “Display”.",
     loadFailed: "Loading failed",

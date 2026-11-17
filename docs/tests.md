@@ -133,7 +133,10 @@ instructions / branches / fonctions / lignes.
 Relevés quand la mesure dépasse le plancher de 2 points. Lot B (2026-11-11) : ensemble 55 / 54 / 43 / 56 %,
 `src/lib/**` **85 / 82 / 87 / 86 %**. Lot C : ensemble **55 / 56 / 45 / 56 %** (mesures : 56,2 / 56,3 / 45,9 / 57,3 %).
 Lot E (2026-11-13, tests de 83 vues et composants), cibles dépassées : ensemble **82 / 79 / 72 / 83 %** (mesures :
-82,1 / 79,4 / 72,5 / 83,7 %), `src/lib/**` **90 / 85 / 92 / 92 %** (90,9 / 85,9 / 92,2 / 92,8 %).
+82,1 / 79,4 / 72,5 / 83,7 %), `src/lib/**` **90 / 85 / 92 / 92 %** (90,9 / 85,9 / 92,2 / 92,8 %). Lot 5 de
+l'audit d'ergonomie (2026-11-17) : ensemble **84 / 81 / 75 / 85 %** (84,2 / 81,6 / 75,0 / 85,8 %), `src/lib/**`
+**90 / 87 / 92 / 92 %** (91,5 / 87,2 / 92,6 / 93,3 %) ; le lot 4 aurait déjà dû relever les fonctions et les lignes
+(74,2 et 85,1 %).
 
 Pour situer le reste (lignes, au lot C) : `stores` 71 %, `components` 56 %, `composables` 53 %, `views/admin` 45 %,
 `views` 37 %, `api` 28 % (`client.ts` est une suite d'appels que les tests remplacent par des doubles). 42 fichiers

@@ -68,6 +68,36 @@ const SCENES: Scene[] = [
       await dialogue(page);
     },
   },
+  {
+    // Recadrage d'une image choisie dans la fiche (boutons du cadre, audit U-024).
+    nom: "recadrage",
+    compte: "admin",
+    chemin: (d) => `/items/${d.itemId}`,
+    ouvrir: async (page) => {
+      await page.getByRole("button", { name: /Plus d'actions/ }).click();
+      await page.getByRole("menuitem", { name: "Modifier la fiche" }).click();
+      await dialogue(page);
+      const fiche = page.locator(".el-dialog").filter({ visible: true });
+      await fiche.locator('[data-test="gallery-crop-toggle"]').click();
+      await fiche
+        .locator('input[type="file"]:not([capture])')
+        .first()
+        .setInputFiles({
+          name: "affiche.png",
+          mimeType: "image/png",
+          // Un pixel : le cadre et ses boutons comptent, pas l'image.
+          buffer: Buffer.from(
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+            "base64",
+          ),
+        });
+      await page
+        .locator('[data-test="crop-frame"] button:not([disabled])')
+        .first()
+        .waitFor();
+      await page.waitForTimeout(400);
+    },
+  },
 ];
 
 const THEMES = { clair: "light", sombre: "dark" } as const;

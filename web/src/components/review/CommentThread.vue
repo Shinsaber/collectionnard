@@ -113,6 +113,7 @@
                 type="textarea"
                 :autosize="{ minRows: 2, maxRows: 10 }"
                 maxlength="5000"
+                :aria-label="t('reviews.comments.editLabel')"
               />
               <div class="flex justify-end gap-2">
                 <ElButton size="small" @click="editingId = null">{{

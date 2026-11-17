@@ -50,6 +50,7 @@ export default {
     articleAuthor: "Auteur de l'article",
     closedArticle: "Fil fermé par l'auteur de l'article.",
     placeholder: "Votre commentaire (Markdown restreint)",
+    editLabel: "Modifier le commentaire",
     send: "Publier",
     closed: "Fil fermé par l'auteur de l'avis.",
     close: "Fermer le fil",

@@ -1,7 +1,7 @@
 # Correctifs de l'audit d'ergonomie du 2026-11-14 — lots 0 à 7
 
 Branche `correctifs-ux-2026-11`, ouverte depuis `main` le 2026-11-15 ; son premier commit pose le rapport et ce plan.
-U-004 corrigé, lots 0 et 1 livrés le 2026-11-15, lots 2 et 3 le 2026-11-16, lot 4 le 2026-11-17. Les décisions du mainteneur sont prises (2026-11-15, ci-dessous) ; les
+U-004 corrigé, lots 0 et 1 livrés le 2026-11-15, lots 2 et 3 le 2026-11-16, lots 4 et 5 le 2026-11-17. Les décisions du mainteneur sont prises (2026-11-15, ci-dessous) ; les
 lots les appliquent.
 
 Source : le [rapport d'audit du 2026-11-14](../audits/2026-11-14.md), premier audit d'ergonomie et d'accessibilité du
@@ -342,27 +342,53 @@ Livré le 2026-11-17. Chaque test ci-dessous a été vu en échec sur l'ancien c
 
 ## Lot 5 — Formulaires et images
 
-- [ ] **U-016 — Erreurs des formulaires générés.** Message relié (`aria-describedby`), `aria-invalid`, `aria-required`
-      sur chaque contrôle ; règle `.is-error` en couleur `danger` ; `focusFirstError()` exposé par `DynamicForm`,
-      appelé par `ItemEditDialog`, `ProposalChanges` et le lot 3 quand `validate()` échoue. Tests, vus en échec :
-      `DynamicForm.test.ts`, `ItemEditDialog.test.ts`.
-- [ ] **U-018 — Reprise d'un envoi.** Dernier fichier préparé gardé par catégorie, « Réessayer » sur la tuile en échec.
-      Test : `ImageGalleryField.test.ts`.
-- [ ] **U-019 — Garde de fermeture** (`useCloseGuard` du lot 3) sur `ItemEditDialog` et `TextProposalDialog` ;
-      `OneTimeLinkDialog` ne se ferme plus par le voile, et confirme tant que « Copier » n'a pas servi. Tests, vus en
-      échec, dans les trois fichiers.
-- [ ] **U-022 — Mot de passe** : message d'erreur en `role="alert"`, relié, `aria-invalid`. Test : `PasswordFields.test.ts`.
-- [ ] **U-024 — Retouche d'image.** Boutons de zoom et de déplacement du cadre (`$zoom`, `$move`) ; anneau de focus
-      contrasté sur les coins du redressement, aide reliée par `aria-describedby`. Tests : `ImageCropDialog.test.ts`,
-      `PerspectiveEditor.test.ts`.
-- [ ] **U-025 — Avatar** : `ElButton` qui déclenche l'entrée de fichier. Test : `ProfileView.test.ts`.
-- [ ] **U-042 — Éditeur de type** : nom validé avant l'envoi, erreur du serveur sous le champ, focus dessus. Test :
-      `TypeEditorView.test.ts` (409).
-- [ ] **U-049 — Noms des champs** : prop `aria-label` d'`ElSlider` dans `ReviewForm`, libellé de la zone de
-      modification d'un commentaire. Tests.
-- [ ] **U-053 — Champs JSON** : exemple tiré des `properties` sous le champ, position de l'erreur de syntaxe.
-- [ ] **U-054 — Clavier numérique** : `inputmode="numeric"` quand le `pattern` n'accepte que des chiffres (fonction de
-      `lib/`, testée par cas).
+Livré le 2026-11-17. Chaque test ci-dessous a été vu en échec sur l'ancien code.
+
+- [x] **U-016 — Erreurs des formulaires générés.** Chaque contrôle porte `aria-required`, `aria-invalid` et son message
+      relié par `aria-describedby`. ElSelect et ElInputNumber gardent les attributs reçus sur leur `div` racine : la
+      directive `v-control-aria` (`lib/controlAria.ts`) les pose sur l'`input` intérieur. Le contour en erreur est
+      coloré par `main.css`, qu'Element Plus ne colore que dans un `ElFormItem`. Écart au plan : `validate()` place
+      lui-même le focus sur le premier champ en erreur, ce qui couvre les dix formulaires qui l'appellent (fiche,
+      lots, relations, cadeaux, propositions, sources externes, ajout en étapes du lot 3) au lieu de trois ;
+      `focusFirstError()` reste exposé, et `ItemEditDialog` l'appelle après les erreurs de champ du serveur. La
+      lecture des champs du schéma passe dans `lib/formFields.ts`, testée par cas, pour garder `DynamicForm` sous
+      400 lignes. Tests : `DynamicForm.test.ts`, `ItemEditDialog.test.ts`, `controlAria.test.ts`.
+- [x] **U-018 — Reprise d'un envoi.** Le dernier fichier préparé est gardé par catégorie (le résultat du recadrage,
+      pas l'image d'origine) ; une tuile « Réessayer » le renvoie tel quel et disparaît au succès. La vignette d'une
+      image passe dans `common/GalleryImageTile.vue` (G6). Tests : `ImageGalleryField.test.ts`,
+      `GalleryImageTile.test.ts`.
+- [x] **U-019 — Garde de fermeture** (`useCloseGuard` du lot 3) sur `ItemEditDialog` (modifications ou titre de
+      proposition) et `TextProposalDialog` (titre ou texte) ; `OneTimeLinkDialog` ne se ferme plus par le voile, et
+      demande confirmation tant que « Copier » n'a pas servi, avec sa propre question (troisième argument de
+      `useCloseGuard`). Tests, vus en échec, dans les trois fichiers et `useCloseGuard.test.ts`.
+- [x] **U-022 — Mot de passe** : « Trop court : 8 caractères au moins » remplace la consigne, en `role="alert"` avec
+      une icône ; consigne et erreurs reliées à leur champ, `aria-invalid` sur les deux champs. Test :
+      `PasswordFields.test.ts`.
+- [x] **U-024 — Retouche d'image.** Groupe « Cadre » : agrandir, réduire (`$zoom`) et déplacer de 10 px (`$move`) le
+      cadre, dans `common/ImageCropToolbar.vue` ; dans le redressement, anneau de focus sombre puis clair autour du
+      coin (visible sur toute photo), aide des flèches reliée par `aria-describedby`. La loupe passe dans
+      `common/PerspectiveLoupe.vue` (G6). Tests : `ImageCropDialog.test.ts`, `ImageCropToolbar.test.ts`,
+      `PerspectiveEditor.test.ts`, `PerspectiveLoupe.test.ts`.
+- [x] **U-025 — Avatar** : `ElButton` qui ouvre l'entrée de fichier, elle-même hors de l'ordre de tabulation. Test :
+      `ProfileView.test.ts`.
+- [x] **U-042 — Éditeur de type** : nom requis vérifié avant l'envoi, 409 dit sous le champ (« Ce nom est déjà pris
+      par un autre type. »), focus dessus, sans toast. L'identité du type passe dans
+      `components/admin/TypeIdentityCard.vue`. Tests : `TypeEditorView.test.ts`, `TypeIdentityCard.test.ts`.
+- [x] **U-049 — Noms des champs** : prop `aria-label` d'`ElSlider` dans `ReviewForm` (« Note sur 10 »), libellé
+      « Modifier le commentaire » de la zone de modification. Tests : `ReviewForm.test.ts`, `CommentThread.test.ts`.
+- [x] **U-053 — Champs JSON** : exemple tiré des `properties` sous le champ, relié (`jsonExample`) ; ligne et colonne
+      de l'erreur quand le navigateur les donne (`jsonErrorPosition`, `lib/validateValue.ts`) ; un champ sans valeur
+      est vide (il montrait `""`, le « Pays d'origine » noté au lot 4). Tests par cas, et `DynamicForm.test.ts`.
+- [x] **U-054 — Clavier numérique** : `inputmode="numeric"` quand le `pattern` n'accepte que des chiffres
+      (`isNumericPattern`, testée par cas : ISBN-13, EAN, identifiant TVmaze oui ; QID, ISBN-10 avec X non).
+
+**Vérification** : lint, format, types, `test:coverage` (planchers relevés à 84 / 81 / 75 / 85 %, branches de
+`src/lib` à 87 %, `docs/tests.md` § 2 ; le lot 4 aurait déjà dû relever fonctions et lignes) ; contrôles Playwright
+deux fois de suite, sans écart. Nouvelle scène « recadrage » (image choisie dans la fiche, seul le dialogue du recadrage
+mesuré, `layout.spec.ts` et `captures.spec.ts`) : elle a trouvé les étapes « Redresser | Recadrer » à 23 px au toucher,
+la règle du lot 2 perdant contre celle d'Element Plus pour la petite taille (`.el-radio-button--small`, corrigé dans
+`main.css`). Vu sur captures à 375 et 1 280 px, en clair et en sombre : à 1 280 × 900, la barre du cadre passait sous
+le pied du dialogue ; la zone de recadrage est ramenée à 416 px de haut au plus (`md:max-h-104`).
 
 ## Lot 6 — Confirmations et état dans l'URL
 

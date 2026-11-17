@@ -30,6 +30,7 @@ export default {
     new: "Nouveau mot de passe",
     confirm: "Confirmer le mot de passe",
     help: "Au moins {n} caractères.",
+    tooShort: "Trop court : {n} caractères au moins.",
     mismatch: "Les deux saisies diffèrent.",
     submit: "Changer le mot de passe",
     saved: "Mot de passe changé ; vos autres sessions sont fermées.",
@@ -47,6 +48,7 @@ export default {
     expires: "Valable jusqu'au {date}, pour un seul usage.",
     copy: "Copier le lien",
     copied: "Copié",
+    closeUncopied: "Ce lien ne sera plus montré. Fermer sans l'avoir copié ?",
   },
   invitations: {
     title: "Invitations",

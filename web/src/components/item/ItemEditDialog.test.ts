@@ -21,7 +21,9 @@ vi.mock("@/api/client", () => ({
   },
   proposalApi: { create: api.propose },
   uploadApi: { upload: api.upload },
-  extractApiError: () => ({ message: "" }),
+  // Une erreur simulée porte sa forme décodée dans `api` (champs en erreur renvoyés par le serveur).
+  extractApiError: (e: unknown) =>
+    (e as { api?: object }).api ?? { message: "" },
 }));
 
 const item = {
@@ -182,5 +184,113 @@ describe("ItemEditDialog", () => {
     expect(api.update).not.toHaveBeenCalled();
     await save();
     expect(api.update).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("ItemEditDialog — erreurs et fermeture", () => {
+  const required = {
+    id: "t3",
+    name: "Note",
+    attributes_schema: {
+      type: "object",
+      "x-label": "{title}",
+      required: ["title"],
+      properties: { title: { type: "string" } },
+    },
+  } as unknown as ItemType;
+
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    document.body.innerHTML = "";
+    Object.values(api).forEach((m) => m.mockReset());
+    api.duplicates.mockResolvedValue([]);
+  });
+
+  async function mountCreate() {
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [{ path: "/:any(.*)*", component: { template: "<div />" } }],
+    });
+    const w = mount(ItemEditDialog, {
+      props: { visible: false, item: null, itemTypes: [required] },
+      global: { plugins: [ElementPlus, router] },
+      attachTo: document.body,
+    });
+    await w.setProps({ visible: true });
+    await flushPromises();
+    await w.findComponent(ElOption).trigger("click");
+    await flushPromises();
+    return w;
+  }
+  const titleInput = () =>
+    document.querySelector<HTMLInputElement>(".el-dialog input[id$='-title']")!;
+
+  // Audit U-016 : « Créer » refusé ne faisait rien de visible, l'erreur restait hors de vue en haut de la feuille.
+  it("un envoi refusé place le focus sur le champ en erreur, et de même pour une erreur du serveur", async () => {
+    await mountCreate();
+    await save();
+    expect(api.create).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(titleInput());
+    expect(titleInput().getAttribute("aria-invalid")).toBe("true");
+
+    api.create.mockRejectedValue({
+      api: { message: "refusé", fieldErrors: { title: "déjà pris" } },
+    });
+    titleInput().value = "Liste de courses";
+    titleInput().dispatchEvent(new Event("input"));
+    await flushPromises();
+    (document.activeElement as HTMLElement).blur();
+    await save();
+    expect(api.create).toHaveBeenCalledOnce();
+    expect(document.activeElement).toBe(titleInput());
+    expect(
+      document.getElementById(titleInput().getAttribute("aria-describedby")!)
+        ?.textContent,
+    ).toContain("déjà pris");
+  });
+
+  // Audit U-019 : la croix, Échap ou le voile effaçaient la fiche saisie, images envoyées comprises.
+  it("une fiche modifiée ne se ferme qu'après confirmation ; intacte, elle se ferme d'emblée", async () => {
+    const w = await mountDialog(false);
+    const cancel = () =>
+      [
+        ...document.querySelectorAll<HTMLButtonElement>(
+          ".el-dialog__footer button",
+        ),
+      ]
+        .find((b) => b.textContent?.trim() === "Annuler")!
+        .click();
+    cancel();
+    await flushPromises();
+    expect(document.querySelector(".el-message-box")).toBeNull();
+    expect(w.emitted("update:visible")).toEqual([[false]]);
+
+    await w.setProps({ visible: false });
+    await w.setProps({ visible: true });
+    await flushPromises();
+    await edit("Tome 1 (corrigé)");
+    document.querySelector<HTMLElement>(".el-dialog__headerbtn")!.click();
+    await flushPromises();
+    const box = document.querySelector(".el-message-box")!;
+    expect(box.textContent).toContain("Fermer sans terminer ?");
+    box
+      .querySelector<HTMLButtonElement>(
+        ".el-message-box__btns button:first-child",
+      )!
+      .click();
+    await flushPromises();
+    expect(w.emitted("update:visible")).toHaveLength(1);
+
+    cancel();
+    await flushPromises();
+    [
+      ...document.querySelectorAll<HTMLButtonElement>(
+        ".el-message-box__btns .el-button--danger",
+      ),
+    ]
+      .slice(-1)[0]!
+      .click();
+    await flushPromises();
+    expect(w.emitted("update:visible")?.slice(-1)[0]).toEqual([false]);
   });
 });

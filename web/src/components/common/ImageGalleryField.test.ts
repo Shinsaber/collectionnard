@@ -2,6 +2,7 @@ import { flushPromises, mount } from "@vue/test-utils";
 import ElementPlus, { ElSwitch } from "element-plus";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { defineComponent } from "vue";
+import { expectAccessible } from "../../../tests/a11y";
 import ImageGalleryField from "./ImageGalleryField.vue";
 
 // Recadrage sur ordinateur : case « Recadrer avant l'envoi » et bouton « Recadrer » d'une image
@@ -39,10 +40,14 @@ vi.mock("./ImageCropDialog.vue", () => ({
 const categories = [{ name: "poster", ratio: "2/3" }];
 const OLD = "/api/v1/uploads/aaa.jpg";
 
-function mountGallery(modelValue: Record<string, unknown> = {}) {
+function mountGallery(
+  modelValue: Record<string, unknown> = {},
+  attach = false,
+) {
   return mount(ImageGalleryField, {
     props: { categories, modelValue },
     global: { plugins: [ElementPlus] },
+    attachTo: attach ? document.body : undefined,
   });
 }
 
@@ -177,5 +182,53 @@ describe("ImageGalleryField — suppression d'une image", () => {
     await remove.trigger("click");
     await flushPromises();
     expect(lastValue(w)).toEqual({ poster: [B], default_image: "" });
+  });
+});
+
+// Audit U-018 : après un échec d'envoi, ni le fichier ni le recadrage n'étaient gardés : photo, redressement et
+// recadrage étaient à refaire.
+describe("ImageGalleryField — envoi en échec", () => {
+  beforeEach(() => {
+    localStorage.removeItem("colec-crop-before-upload");
+    api.upload.mockReset();
+  });
+
+  it("garde le fichier préparé et le renvoie par « Réessayer »", async () => {
+    api.upload
+      .mockRejectedValueOnce(new Error("réseau"))
+      .mockResolvedValue({ url: "/api/v1/uploads/new.jpg" });
+    const w = mountGallery({}, true);
+    expect(w.find('[data-test="gallery-retry"]').exists()).toBe(false);
+    const original = photo();
+    await chooseFile(w, original);
+    expect(w.emitted("update:modelValue")).toBeUndefined();
+    const retry = w.get('[data-test="gallery-retry"]');
+    expect(retry.text()).toBe("Réessayer");
+    expect(retry.attributes("aria-label")).toMatch(/^Réessayer l'envoi/);
+    await expectAccessible(w, "ImageGalleryField");
+
+    await retry.trigger("click");
+    await flushPromises();
+    expect(api.upload).toHaveBeenCalledTimes(2);
+    expect(api.upload.mock.calls[1]![0]).toBe(original);
+    expect(lastValue(w).poster).toEqual(["/api/v1/uploads/new.jpg"]);
+    expect(w.find('[data-test="gallery-retry"]').exists()).toBe(false);
+  });
+
+  it("garde le résultat du recadrage, pas l'image d'origine", async () => {
+    api.upload.mockRejectedValue(new Error("réseau"));
+    const w = mountGallery();
+    w.findComponent(ElSwitch).vm.$emit("update:modelValue", true);
+    await flushPromises();
+    await chooseFile(w, photo());
+    const cropped = new File(["y"], "cover.jpg", { type: "image/jpeg" });
+    w.findComponent({ name: "ImageCropDialog" }).vm.$emit("done", cropped);
+    await flushPromises();
+    expect(api.upload).toHaveBeenCalledWith(cropped);
+
+    api.upload.mockReset().mockResolvedValue({ url: "/api/v1/uploads/c.jpg" });
+    await w.get('[data-test="gallery-retry"]').trigger("click");
+    await flushPromises();
+    expect(api.upload).toHaveBeenCalledWith(cropped);
   });
 });

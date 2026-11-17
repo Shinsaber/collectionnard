@@ -11,6 +11,7 @@
           : t('items.editDialog.createTitle')
     "
     width="34rem"
+    :before-close="guard.beforeClose"
     @update:model-value="$emit('update:visible', $event)"
   >
     <div class="flex flex-col gap-4">
@@ -94,9 +95,7 @@
       </div>
     </div>
     <template #footer>
-      <ElButton text @click="$emit('update:visible', false)">{{
-        t("common.cancel")
-      }}</ElButton>
+      <ElButton text @click="guard.close()">{{ t("common.cancel") }}</ElButton>
       <ElButton
         type="primary"
         :loading="saving"
@@ -124,6 +123,7 @@ import { reactive, computed, watch, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { itemApi, proposalApi, extractApiError } from "@/api/client";
 import { useLang } from "@/composables/useLang";
+import { useCloseGuard } from "@/composables/useCloseGuard";
 import { useDirty } from "@/composables/useDirty";
 import { useNotify } from "@/composables/useNotify";
 import { itemLabel, typeTitle } from "@/lib/schema";
@@ -193,6 +193,11 @@ const { dirty, markClean } = useDirty(() => ({
   attributes: form.attributes,
   tags: tagList(form.tagsText),
 }));
+// Une fiche saisie (images envoyées comprises) se perdrait à la fermeture : elle est alors confirmée (audit U-019).
+const guard = useCloseGuard(
+  () => dirty.value || proposalTitle.value.trim() !== "",
+  () => emit("update:visible", false),
+);
 
 const currentSchema = computed(() => {
   if (props.item?.item_type?.attributes_schema) {
@@ -283,6 +288,7 @@ async function save() {
     const apiErr = extractApiError(e);
     if (apiErr.fieldErrors && dynamicFormRef.value) {
       dynamicFormRef.value.setErrors(apiErr.fieldErrors);
+      void dynamicFormRef.value.focusFirstError();
     }
     notifyError(e);
   } finally {

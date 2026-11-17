@@ -22,6 +22,7 @@ const en: typeof fr = {
     keyPattern: "Key not allowed: {key}",
     unknownKey: "Unexpected key: {key}",
     json: "Invalid JSON",
+    jsonAt: "Invalid JSON (line {line}, column {column})",
     types: {
       string: "text",
       integer: "whole number",

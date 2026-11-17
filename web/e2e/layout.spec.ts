@@ -1,4 +1,4 @@
-// Mise en page de quatre pages, dans chaque projet (375 px tactile, 768 px tactile, 1 280 px souris) : règles de
+// Mise en page de quelques pages, dans chaque projet (375 px tactile, 768 px tactile, 1 280 px souris) : règles de
 // `mesures.ts`. Les écarts connus sont listés par projet dans `connus.json`, chacun avec son constat ; la liste ne
 // fait que fondre (docs/tests.md § 4) : un écart inconnu fait échouer, une entrée devenue inutile aussi.
 import { readFileSync } from "node:fs";
@@ -9,6 +9,10 @@ import { mesurer } from "./mesures";
 const connus = JSON.parse(
   readFileSync(new URL("connus.json", import.meta.url), "utf8"),
 ) as Record<string, Record<string, string>>;
+
+/** Image PNG d'un pixel, choisie dans la galerie pour ouvrir le recadrage. */
+const AFFICHE =
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
 
 interface Page {
   nom: string;
@@ -65,6 +69,30 @@ const PAGES: Page[] = [
       ).toBeVisible();
     },
     racine: ".el-dialog",
+  },
+  {
+    // Recadrage d'une image choisie dans la fiche : boutons du cadre (U-024), 44 px au toucher.
+    nom: "recadrage",
+    chemin: (d) => `/items/${d.itemId}`,
+    compte: "admin",
+    ouvrir: async (onglet) => {
+      await onglet.locator('[data-test="item-more"]').click();
+      await onglet.locator('[data-test="more-edit"]').click();
+      const dialogue = onglet.locator(".el-dialog").filter({ visible: true });
+      await dialogue.locator('[data-test="gallery-crop-toggle"]').click();
+      await dialogue
+        .locator('input[type="file"]:not([capture])')
+        .first()
+        .setInputFiles({
+          name: "affiche.png",
+          mimeType: "image/png",
+          buffer: Buffer.from(AFFICHE, "base64"),
+        });
+      await expect(
+        onglet.locator('[data-test="crop-frame"] button').first(),
+      ).toBeEnabled();
+    },
+    racine: ".image-crop-dialog",
   },
   {
     nom: "page publique",

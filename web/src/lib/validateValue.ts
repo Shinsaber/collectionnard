@@ -158,3 +158,24 @@ export function checkValue(
   }
   return null;
 }
+
+/**
+ * Ligne et colonne d'une erreur de `JSON.parse` (audit U-053), lues dans le message du navigateur : Chrome donne
+ * « position 7 (line 1 column 8) » ou « end of JSON input », Firefox « at line 1 column 8 », Safari « EOF » ; sans
+ * indication, null.
+ */
+export function jsonErrorPosition(
+  error: unknown,
+  text: string,
+): { line: number; column: number } | null {
+  const message = error instanceof Error ? error.message : String(error);
+  const lc = /line (\d+) column (\d+)/.exec(message);
+  if (lc) return { line: Number(lc[1]), column: Number(lc[2]) };
+  const pos = /position (\d+)/.exec(message);
+  let offset: number;
+  if (pos) offset = Number(pos[1]);
+  else if (/end of JSON input|EOF/i.test(message)) offset = text.length;
+  else return null;
+  const lines = text.slice(0, offset).split("\n");
+  return { line: lines.length, column: lines[lines.length - 1]!.length + 1 };
+}

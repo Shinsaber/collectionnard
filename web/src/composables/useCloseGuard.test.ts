@@ -43,3 +43,22 @@ describe("useCloseGuard", () => {
     });
   });
 });
+
+describe("useCloseGuard — question propre", () => {
+  beforeEach(() => confirm.mockReset().mockResolvedValue(true));
+
+  it("pose la question du dialogue quand il en donne une", async () => {
+    const onClose = vi.fn();
+    await useCloseGuard(
+      () => true,
+      onClose,
+      () => "Lien perdu ?",
+    ).close();
+    expect(confirm).toHaveBeenCalledWith({
+      message: "Lien perdu ?",
+      confirmText: "Fermer",
+      danger: true,
+    });
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+});

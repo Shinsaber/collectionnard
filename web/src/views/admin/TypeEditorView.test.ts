@@ -15,7 +15,9 @@ vi.mock("@/api/client", () => ({
   relationTypeApi: {},
   collectionTypeApi: {},
   reviewTypeApi: { list: () => Promise.resolve({ data: [], total_pages: 1 }) },
-  extractApiError: () => ({ message: "" }),
+  // Une erreur simulée porte sa forme décodée dans `api` (code renvoyé par le serveur).
+  extractApiError: (e: unknown) =>
+    (e as { api?: object }).api ?? { message: "" },
 }));
 
 import TypeEditorView from "./TypeEditorView.vue";
@@ -45,6 +47,7 @@ async function mountEditor(id?: string) {
   const w = mount(TypeEditorView, {
     props: { kind: "item", id },
     global: { plugins: [ElementPlus, router] },
+    attachTo: document.body,
   });
   await flushPromises();
   return { w, router };
@@ -57,6 +60,7 @@ function button(w: ReturnType<typeof mount>, text: string) {
 describe("TypeEditorView", () => {
   beforeEach(() => {
     setActivePinia(createPinia());
+    document.body.innerHTML = "";
     Object.values(api).forEach((m) => m.mockReset());
   });
 
@@ -112,5 +116,35 @@ describe("TypeEditorView", () => {
     await button(w, "Créer").trigger("click");
     await flushPromises();
     expect(api.create.mock.calls[0]![0].name).toBe("Comic");
+  });
+
+  // Audit U-042 : un nom vide ou déjà pris n'était signalé que par un toast générique, sans désigner le champ.
+  it("nom vide ou déjà pris : erreur sous le champ, focus dessus, sans toast", async () => {
+    api.create.mockRejectedValue({
+      api: { code: "conflict", message: "Conflit" },
+    });
+    const { w } = await mountEditor();
+    const name = w.get<HTMLInputElement>('input[placeholder^="Ex."]');
+    const described = () =>
+      (name.attributes("aria-describedby") ?? "")
+        .split(" ")
+        .map((id) => document.getElementById(id)?.textContent?.trim())
+        .join(" | ");
+    await button(w, "Créer").trigger("click");
+    await flushPromises();
+    expect(api.create).not.toHaveBeenCalled();
+    expect(name.attributes("aria-invalid")).toBe("true");
+    expect(described()).toMatch(/^Ce champ est requis/);
+    expect(document.activeElement).toBe(name.element);
+
+    await name.setValue("Volume");
+    expect(name.attributes("aria-invalid")).toBeUndefined();
+    await button(w, "Créer").trigger("click");
+    await flushPromises();
+    expect(api.create).toHaveBeenCalledOnce();
+    expect(described()).toMatch(/^Ce nom est déjà pris par un autre type\./);
+    expect(document.activeElement).toBe(name.element);
+    expect(document.querySelector(".el-message--error")).toBeNull();
+    w.unmount();
   });
 });

@@ -4,6 +4,8 @@
     :model-value="!!url"
     :title="title"
     width="520px"
+    :close-on-click-modal="false"
+    :before-close="guard.beforeClose"
     @update:model-value="(v: boolean) => !v && emit('close')"
   >
     <div class="flex flex-col gap-3">
@@ -27,7 +29,7 @@
       </p>
     </div>
     <template #footer>
-      <ElButton text @click="emit('close')">{{ t("common.close") }}</ElButton>
+      <ElButton text @click="guard.close()">{{ t("common.close") }}</ElButton>
       <slot name="actions" />
       <ElButton type="primary" @click="copy">
         <i class="pi pi-copy mr-2" aria-hidden="true"></i>
@@ -40,6 +42,7 @@
 <script setup lang="ts">
 import { ref, useId, watch } from "vue";
 import { useI18n } from "vue-i18n";
+import { useCloseGuard } from "@/composables/useCloseGuard";
 import { useLang } from "@/composables/useLang";
 import { useNotify } from "@/composables/useNotify";
 
@@ -50,6 +53,12 @@ const { lang } = useLang();
 const { notifyError } = useNotify();
 const id = useId();
 const copied = ref(false);
+// Le lien ne sera plus montré : pas de fermeture par le voile, et confirmée tant qu'il n'a pas été copié (audit U-019).
+const guard = useCloseGuard(
+  () => !copied.value,
+  () => emit("close"),
+  () => t("account.link.closeUncopied"),
+);
 
 watch(
   () => props.url,

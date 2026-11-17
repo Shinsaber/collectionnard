@@ -32,6 +32,7 @@ const en: typeof fr = {
     new: "New password",
     confirm: "Confirm the password",
     help: "At least {n} characters.",
+    tooShort: "Too short: at least {n} characters.",
     mismatch: "The two entries differ.",
     submit: "Change the password",
     saved: "Password changed; your other sessions are closed.",
@@ -49,6 +50,7 @@ const en: typeof fr = {
     expires: "Valid until {date}, for a single use.",
     copy: "Copy the link",
     copied: "Copied",
+    closeUncopied: "This link won't be shown again. Close without copying it?",
   },
   invitations: {
     title: "Invitations",

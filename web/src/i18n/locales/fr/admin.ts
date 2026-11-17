@@ -4,6 +4,7 @@ export default {
   shared: {
     newType: "Nouveau type",
     technicalName: "Identifiant technique (anglais)",
+    nameTaken: "Ce nom est déjà pris par un autre type.",
     technicalNameHelp:
       "Utilisé par l'API et les données (anglais, sans accents). Le nom affiché en français et en anglais se règle dans « Affichage ».",
     loadFailed: "Chargement impossible",

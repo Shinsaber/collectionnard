@@ -19,9 +19,7 @@
     </ElRadioGroup>
 
     <div v-if="mode === 'overall'" class="flex flex-col gap-1.5">
-      <span :id="`${uid}-rating`" class="text-[13px] font-bold">{{
-        t("reviews.form.rating")
-      }}</span>
+      <span class="text-[13px] font-bold">{{ t("reviews.form.rating") }}</span>
       <div class="flex items-center gap-3">
         <ElSlider
           v-model="rating"
@@ -29,7 +27,7 @@
           :max="10"
           :step="1"
           class="flex-1"
-          :aria-labelledby="`${uid}-rating`"
+          :aria-label="t('reviews.form.rating')"
         />
         <ReviewStars :rating="rating" />
       </div>

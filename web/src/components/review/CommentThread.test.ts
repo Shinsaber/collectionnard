@@ -186,6 +186,24 @@ describe("CommentThread (I-2)", () => {
     expect(blockable[0]!.text()).toContain("camille");
   });
 
+  // Audit U-049 : la zone de modification d'un commentaire n'avait pas de nom.
+  it("nomme la zone de modification de son propre commentaire", async () => {
+    api.list.mockResolvedValue({
+      data: [comment({ mine: true, author: { username: "moi" } })],
+      total: 1,
+    });
+    const w = mountThread();
+    await flushPromises();
+    await w
+      .findAll("button")
+      .find((b) => b.text() === "Modifier")!
+      .trigger("click");
+    const areas = w.findAll("textarea");
+    expect(areas.map((a) => a.attributes("aria-label"))).toContain(
+      "Modifier le commentaire",
+    );
+  });
+
   it("en visiteur, ni formulaire ni signalement", async () => {
     api.list.mockResolvedValue({
       data: [comment({ author: { username: "camille" } })],

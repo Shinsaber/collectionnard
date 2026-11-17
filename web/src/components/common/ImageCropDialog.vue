@@ -54,36 +54,21 @@
     <div v-show="step === 'crop'" class="flex flex-1 flex-col">
       <div
         ref="container"
-        class="min-h-56 flex-1 overflow-hidden rounded-lg bg-ink shadow-cover md:h-[60vh] md:max-h-128 md:flex-none"
+        class="min-h-56 flex-1 overflow-hidden rounded-lg bg-ink shadow-cover md:h-[60vh] md:max-h-104 md:flex-none"
         data-test="crop-container"
       ></div>
-      <div class="btn-row mt-3 flex flex-wrap items-center gap-2">
-        <ElButton
-          :aria-label="t('schema.gallery.rotateLeft')"
-          :disabled="!ready"
-          @click="rotate(-90)"
-        >
-          <i class="pi pi-replay" aria-hidden="true"></i>
-        </ElButton>
-        <ElButton
-          :aria-label="t('schema.gallery.rotateRight')"
-          :disabled="!ready"
-          @click="rotate(90)"
-        >
-          <i class="pi pi-refresh" aria-hidden="true"></i>
-        </ElButton>
-        <ElButton :disabled="!ready" @click="fit">
-          <i class="pi pi-expand mr-2" aria-hidden="true"></i>
-          {{ t("schema.gallery.fitImage") }}
-        </ElButton>
-        <span class="ml-auto text-xs text-muted">
-          {{
-            aspect
-              ? t("schema.gallery.cropHint", { ratio: category?.ratio })
-              : t("schema.gallery.cropHintFree")
-          }}
-        </span>
-      </div>
+      <ImageCropToolbar
+        :ready="ready"
+        :hint="
+          aspect
+            ? t('schema.gallery.cropHint', { ratio: category?.ratio })
+            : t('schema.gallery.cropHintFree')
+        "
+        @rotate="rotate"
+        @fit="fit"
+        @zoom="zoomFrame"
+        @move="moveFrame"
+      />
     </div>
     <template #footer>
       <ElButton text @click="visible = false">{{
@@ -139,6 +124,7 @@ import {
   outputType,
   shrinkIfNeeded,
 } from "@/lib/images";
+import ImageCropToolbar from "./ImageCropToolbar.vue";
 import PerspectiveEditor from "./PerspectiveEditor.vue";
 
 const props = defineProps<{
@@ -302,6 +288,15 @@ function fit() {
 function rotate(deg: number) {
   cropper?.getCropperImage()?.$rotate(`${deg}deg`);
   fit();
+}
+
+/** Cadre agrandi, réduit ou déplacé par boutons, sans glisser (audit U-024). */
+function zoomFrame(scale: number) {
+  cropper?.getCropperSelection()?.$zoom(scale);
+}
+
+function moveFrame(dx: number, dy: number) {
+  cropper?.getCropperSelection()?.$move(dx, dy);
 }
 
 /** Zone du cadre, en pixels de l'image recadrée, réduite et encodée. */

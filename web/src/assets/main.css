@@ -430,6 +430,17 @@ html.dark .el-button--primary {
   --el-button-hover-border-color: transparent;
 }
 
+/*
+  Champ en erreur d'un formulaire généré (audit U-016) : Element Plus ne colore le contour que dans un
+  `.el-form-item.is-error`, que DynamicForm n'emploie pas ; le contrôle porte aussi `aria-invalid`.
+*/
+.el-input.is-error .el-input__wrapper,
+.el-input-number.is-error .el-input__wrapper,
+.el-select.is-error .el-select__wrapper,
+.el-textarea.is-error .el-textarea__inner {
+  box-shadow: 0 0 0 1px var(--el-color-danger) inset;
+}
+
 /* Rangée de boutons en flex : l'espacement vient de `gap`, sans la marge d'Element Plus qui décale les lignes repliées. */
 .btn-row .el-button + .el-button {
   margin-left: 0;
@@ -576,6 +587,10 @@ html.dark .el-button--primary {
   }
   .el-radio-button__inner {
     padding-block: 14px;
+  }
+  /* Petite taille (étapes du recadrage) : texte de 12 px, et la règle d'Element Plus l'emporte sur la précédente. */
+  .el-radio-button--small .el-radio-button__inner {
+    padding-block: 16px;
   }
   /* Nombres : − et + de 44 px de part et d'autre (les flèches empilées, 15 px de haut, ne servent plus). */
   .el-input-number:not(.is-without-controls) .el-input-number__decrease,
