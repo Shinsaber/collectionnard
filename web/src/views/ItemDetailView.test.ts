@@ -3,6 +3,7 @@ import { createPinia, setActivePinia } from "pinia";
 import ElementPlus from "element-plus";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { nextTick } from "vue";
+import { createMemoryHistory, createRouter, type Router } from "vue-router";
 import { useLang } from "@/composables/useLang";
 import type { Item } from "@/api/types";
 import fixtures from "../../tests/fixtures/seed-schemas.json";
@@ -77,11 +78,22 @@ const stubs = {
   NavIcon: true,
 };
 
-async function mountDetail(attributes: Record<string, unknown>) {
+let router: Router;
+const memoryRouter = () =>
+  createRouter({
+    history: createMemoryHistory(),
+    routes: [{ path: "/:any(.*)*", component: { template: "<div />" } }],
+  });
+async function mountDetail(
+  attributes: Record<string, unknown>,
+  path = "/items/e0000000-0000-0000-0000-000000000501",
+) {
   api.get.mockResolvedValue(item(attributes));
+  router = memoryRouter();
+  await router.push(path);
   const w = mount(ItemDetailView, {
     props: { id: "e0000000-0000-0000-0000-000000000501" },
-    global: { plugins: [ElementPlus], stubs },
+    global: { plugins: [ElementPlus, router], stubs },
   });
   await flushPromises();
   return w;
@@ -186,7 +198,7 @@ describe("ItemDetailView", () => {
       .mockResolvedValue(item({ title: "Breaking Bad" }));
     const w = mount(ItemDetailView, {
       props: { id: "e0000000-0000-0000-0000-000000000501" },
-      global: { plugins: [ElementPlus], stubs },
+      global: { plugins: [ElementPlus, memoryRouter()], stubs },
     });
     await flushPromises();
     expect(w.find("h1").exists()).toBe(false);
@@ -202,7 +214,7 @@ describe("ItemDetailView", () => {
     api.get.mockRejectedValue(new Error("404"));
     const w = mount(ItemDetailView, {
       props: { id: "e0000000-0000-0000-0000-000000000999" },
-      global: { plugins: [ElementPlus], stubs },
+      global: { plugins: [ElementPlus, memoryRouter()], stubs },
     });
     await flushPromises();
     expect(w.find("h1").exists()).toBe(false);
@@ -367,5 +379,37 @@ describe("ItemDetailView — en-tête A2", () => {
     api.summary.mockResolvedValue({ enabled: false, count: 0, rating: null });
     w = await mountDetail({ name: "Glénat" });
     expect(w.find('[data-test="review-header"]').exists()).toBe(false);
+  });
+});
+
+// Audit U-029 : l'onglet et la page des relations étaient perdus au retour sur la fiche.
+describe("ItemDetailView — état dans l'URL", () => {
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    Object.values(api).forEach((m) => m.mockReset());
+    api.relations.mockResolvedValue({ ...page([]), total: 250, page: 2 });
+    api.collections.mockResolvedValue([]);
+    api.listTypes.mockResolvedValue(page([]));
+    api.summary.mockResolvedValue({ enabled: false, count: 0, rating: null });
+    api.mine.mockResolvedValue(null);
+  });
+
+  it("reprend l'onglet et la page des relations de l'URL, et y écrit l'onglet choisi", async () => {
+    const w = await mountDetail(
+      { title: "Breaking Bad" },
+      "/items/e0000000-0000-0000-0000-000000000501?tab=history&rpage=2",
+    );
+    expect(api.relations).toHaveBeenCalledWith(
+      "e0000000-0000-0000-0000-000000000501",
+      { page: 2, per_page: 100 },
+    );
+    const tabs = w.findComponent({ name: "ElTabs" });
+    expect(tabs.props("modelValue")).toBe("history");
+    tabs.vm.$emit("update:modelValue", "collections");
+    await flushPromises();
+    expect(router.currentRoute.value.query).toEqual({
+      tab: "collections",
+      rpage: "2",
+    });
   });
 });

@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createMemoryHistory, createRouter } from "vue-router";
 import type { Loan } from "@/api/types";
 import { today } from "@/lib/loans";
+import { answerConfirm } from "../../../tests/messageBox";
 import LoanCard from "./LoanCard.vue";
 
 const api = vi.hoisted(() => ({ update: vi.fn(), remove: vi.fn() }));
@@ -33,7 +34,11 @@ function mountCard(props: { loan: Loan; borrowerSide?: boolean }) {
     history: createMemoryHistory(),
     routes: [{ path: "/:any(.*)*", component: { template: "<div />" } }],
   });
-  return mount(LoanCard, { props, global: { plugins: [ElementPlus, router] } });
+  return mount(LoanCard, {
+    props,
+    global: { plugins: [ElementPlus, router] },
+    attachTo: document.body,
+  });
 }
 
 describe("LoanCard", () => {
@@ -46,6 +51,14 @@ describe("LoanCard", () => {
     expect(w.text()).toContain("Prêté à Camille");
     expect(w.find('[data-test="loan-overdue"]').exists()).toBe(true);
     await w.find('[data-test="loan-return"]').trigger("click");
+    // Audit U-052 : la carte quitte la liste et rien ne rouvre le prêt : un toucher manqué ne le clôt plus.
+    expect(await answerConfirm(false)).toMatch(
+      /^Camille a rendu ce prêt aujourd'hui \?/,
+    );
+    expect(api.update).not.toHaveBeenCalled();
+    await w.find('[data-test="loan-return"]').trigger("click");
+    await answerConfirm(true);
+    await vi.waitFor(() => expect(api.update).toHaveBeenCalled());
     await flushPromises();
     expect(api.update).toHaveBeenCalledWith("p1", {
       quantity: 2,

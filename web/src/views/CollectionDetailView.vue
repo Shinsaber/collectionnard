@@ -159,6 +159,8 @@ import { usePageTitle } from "@/composables/usePageTitle";
 import { useAnnounce } from "@/composables/useAnnounce";
 import { useNotify } from "@/composables/useNotify";
 import { useConfirmDialog } from "@/composables/useConfirmDialog";
+import { useQueryState } from "@/composables/useQueryState";
+import { useLotQueryUrl } from "@/composables/useLotQueryUrl";
 import { MOBILE_QUERY, useMediaQuery } from "@/composables/useMediaQuery";
 import { isLendable, itemLabel, typeTitle, type Schema } from "@/lib/schema";
 import { DEFAULT_LOT_SORT, emptyLotQuery, lotQueryParams } from "@/lib/lots";
@@ -203,6 +205,13 @@ const lotQuery = ref(emptyLotQuery());
 const filtered = computed(() =>
   Object.keys(lotQueryParams(lotQuery.value)).some((k) => k !== "sort"),
 );
+
+// Onglet, page et recherche des lots dans l'URL : le retour depuis une fiche les retrouve (audit U-029).
+const tab = useQueryState<"items" | "stats">("tab", "items");
+const lotUrl = useLotQueryUrl(
+  lotQuery,
+  () => collection.value?.default_sort || DEFAULT_LOT_SORT,
+);
 const metaTypes = useMetaTypes();
 /** Types d'item proposés : ceux que la collection accepte (tous si rien ne les limite). */
 const accepted = computed(() =>
@@ -217,6 +226,7 @@ const filterTypes = computed(() => {
 
 /** Le compte de l'en-tête reste le total : celui des lots trouvés est annoncé (audit U-028). */
 function onFilter() {
+  lotUrl.write();
   items.goToPage(1);
   items
     .load()
@@ -245,7 +255,6 @@ const exportCollection = (format: ExportFormat) =>
 const loadStats = () => statsApi.collection(props.id);
 const addVisible = ref(false);
 const shareVisible = ref(false);
-const tab = ref<"items" | "stats">("items");
 // Incrémenté à chaque modification : l'onglet Statistiques se recharge.
 const statsVersion = ref(0);
 
@@ -305,7 +314,8 @@ async function loadCollection() {
   loadError.value = null;
   try {
     collection.value = await collectionApi.get(props.id); // collection_type est toujours joint par l'API
-    lotQuery.value.sort = collection.value.default_sort || DEFAULT_LOT_SORT;
+    lotQuery.value = lotUrl.read();
+    items.goToPage(lotUrl.page.value);
     metaTypes.loadItemTypes().catch((e) => notifyError(e));
     await items.load();
   } catch (e) {
@@ -317,6 +327,7 @@ async function loadCollection() {
 onMounted(loadCollection);
 
 function onPageChange(p: number) {
+  lotUrl.page.value = p;
   items.goToPage(p);
   items.load().catch((e) => notifyError(e, t("collections.loadFailed")));
 }

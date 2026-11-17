@@ -166,6 +166,10 @@ export default {
       "Identifiant (ISBN, EAN, QID…) : un autre item portant la même valeur est signalé comme doublon possible",
     identifierShort: "Identifiant",
     remove: "Supprimer le champ",
+    removeConfirm:
+      "Supprimer le champ « {key} » ? Ses libellés, valeurs et réglages seront perdus.",
+    removeConfirmNoKey:
+      "Supprimer ce champ ? Ses libellés, valeurs et réglages seront perdus.",
     addAfter: "Ajouter un champ après",
   },
   constraints: {

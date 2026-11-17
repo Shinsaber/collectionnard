@@ -33,7 +33,7 @@ const volume = {
   },
 };
 
-async function mountEditor(id?: string) {
+async function mountEditor(id?: string, path = "/admin/item-types/b15") {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
@@ -43,7 +43,7 @@ async function mountEditor(id?: string) {
       },
     ],
   });
-  await router.push("/admin/item-types/b15");
+  await router.push(path);
   const w = mount(TypeEditorView, {
     props: { kind: "item", id },
     global: { plugins: [ElementPlus, router] },
@@ -85,7 +85,7 @@ describe("TypeEditorView", () => {
     expect(id).toBe("b15");
     expect(payload.name).toBe("Volume2");
     expect(payload.attributes_schema.properties).toHaveProperty("number");
-    expect(push).toHaveBeenCalledWith("/admin/item-types");
+    expect(push).toHaveBeenCalledWith({ path: "/admin/item-types", query: {} });
   });
 
   // Audit U-039 : un champ ajouté sans clé était écarté, sans marque « non enregistré » ni garde de sortie.
@@ -145,6 +145,37 @@ describe("TypeEditorView", () => {
     expect(described()).toMatch(/^Ce nom est déjà pris par un autre type\./);
     expect(document.activeElement).toBe(name.element);
     expect(document.querySelector(".el-message--error")).toBeNull();
+    w.unmount();
+  });
+});
+
+// Audit U-029 : l'éditeur ramenait toujours à la première page de la liste.
+describe("TypeEditorView — retour à la liste", () => {
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    Object.values(api).forEach((m) => m.mockReset());
+    document.body.innerHTML = "";
+  });
+
+  it("ramène à la page d'où l'on vient, par le lien et après l'enregistrement", async () => {
+    api.get.mockResolvedValue(volume);
+    api.update.mockResolvedValue(volume);
+    const { w, router } = await mountEditor(
+      "b15",
+      "/admin/item-types/b15?from=3",
+    );
+    await new Promise((r) => setTimeout(r));
+    expect(w.find('a[href^="/admin/item-types"]').attributes("href")).toBe(
+      "/admin/item-types?page=3",
+    );
+    await w.find('input[placeholder^="Ex."]').setValue("Volume2");
+    const push = vi.spyOn(router, "push");
+    await button(w, "Enregistrer").trigger("click");
+    await flushPromises();
+    expect(push).toHaveBeenCalledWith({
+      path: "/admin/item-types",
+      query: { page: "3" },
+    });
     w.unmount();
   });
 });

@@ -71,6 +71,10 @@ describe("session fermée par le serveur", () => {
   });
 
   it("un 401 non renouvelable vide la copie hors ligne et le cache des couvertures", async () => {
+    sessionStorage.setItem(
+      "colec-scan-entries",
+      '[{"code":"1","format":"ean_13","status":"missing","items":[]}]',
+    );
     vi.spyOn(axios, "post").mockRejectedValue(refused());
     await expect(collectionApi.get("c1")).rejects.toMatchObject({
       sessionExpired: true,
@@ -78,6 +82,8 @@ describe("session fermée par le serveur", () => {
     await vi.waitFor(() => expect(stored.size).toBe(0));
     expect(deleteCache).toHaveBeenCalledWith(COVERS_CACHE);
     expect(getAccessToken()).toBeNull();
+    // Audit U-030 : la liste du scanner part avec la session.
+    expect(sessionStorage.getItem("colec-scan-entries")).toBeNull();
     // La page n'est quittée qu'une fois la copie effacée.
     await vi.waitFor(() => expect(navigation.toLogin).toHaveBeenCalledOnce());
   });

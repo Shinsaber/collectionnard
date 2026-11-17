@@ -10,7 +10,7 @@
         row-key="id"
         highlight-current-row
         class="cursor-pointer"
-        @row-click="(row: AdminTypeRow) => router.push(`${basePath}/${row.id}`)"
+        @row-click="(row: AdminTypeRow) => router.push(editorOf(row.id))"
       >
         <ElTableColumn
           v-if="hasOrder"
@@ -28,7 +28,7 @@
           <template #default="{ row }">
             <div class="flex flex-col gap-0.5 py-1">
               <RouterLink
-                :to="`${basePath}/${(row as AdminTypeRow).id}`"
+                :to="editorOf((row as AdminTypeRow).id)"
                 class="text-[15px] font-bold text-ink hover:text-link"
                 @click.stop
                 >{{ (row as AdminTypeRow).title }}</RouterLink
@@ -63,9 +63,7 @@
                 text
                 circle
                 :aria-label="`${t('common.edit')} : ${(row as AdminTypeRow).title}`"
-                @click.stop="
-                  router.push(`${basePath}/${(row as AdminTypeRow).id}`)
-                "
+                @click.stop="router.push(editorOf((row as AdminTypeRow).id))"
               >
                 <i class="pi pi-pencil" aria-hidden="true"></i>
               </ElButton>
@@ -88,7 +86,7 @@
     <ul v-loading="loading" class="flex flex-col gap-2.5 md:hidden">
       <li v-for="row in rows" :key="row.id">
         <RouterLink
-          :to="`${basePath}/${row.id}`"
+          :to="editorOf(row.id)"
           class="flex min-h-16 items-center gap-3 rounded-2xl bg-surface px-3.5 py-3 text-ink shadow-card"
         >
           <div class="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -121,7 +119,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
-import { useRouter } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
 
 /** Ligne de la liste d'un méta-type, déjà mise en forme par la vue. */
 export interface AdminTypeRow {
@@ -148,6 +146,13 @@ const emit = defineEmits<{ remove: [row: AdminTypeRow] }>();
 
 const { t } = useI18n();
 const router = useRouter();
+const route = useRoute();
+
+/** Éditeur d'un type ; la page de la liste l'accompagne (`from`) pour y revenir (audit U-029). */
+function editorOf(id: string) {
+  const page = route.query.page;
+  return { path: `${props.basePath}/${id}`, query: page ? { from: page } : {} };
+}
 // Colonne « Ordre » pour les seules sortes qui en ont un (types d'item).
 const hasOrder = computed(() => props.rows.some((r) => r.order !== undefined));
 </script>

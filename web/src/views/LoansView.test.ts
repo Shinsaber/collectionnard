@@ -27,6 +27,7 @@ vi.mock("@/api/client", () => ({
   extractApiError: (e: { message?: string }) => ({ message: e?.message ?? "" }),
 }));
 
+import { answerConfirm } from "../../tests/messageBox";
 import LoansView from "./LoansView.vue";
 
 const manga = fixtures.find((f) => f.name === "Manga")!;
@@ -221,6 +222,8 @@ describe("LoansView", () => {
       .mockResolvedValueOnce(page([]));
     const w = await mountAt("/loans");
     await w.find('[data-test="loan-return"]').trigger("click");
+    await answerConfirm(true);
+    await vi.waitFor(() => expect(loans.mine).toHaveBeenCalledTimes(2));
     await flushPromises();
     expect(loans.update).toHaveBeenCalledWith(
       "p1",

@@ -146,6 +146,11 @@ describe("AppUserCard", () => {
     const { w, router } = await mountCard();
     const offline = useOfflineStore();
     offline.snapshot = { user: { id: "u1" } } as OfflineSnapshot;
+    // Audit U-030 : la liste du scanner, gardée pour la session de l'onglet, appartient au compte.
+    sessionStorage.setItem(
+      "colec-scan-entries",
+      '[{"code":"1","format":"ean_13","status":"missing","items":[]}]',
+    );
     // La page est quittée avant la fin de la session : ses requêtes ne partent pas sans jeton.
     let pathAtLogout = "";
     api.logout.mockImplementation(() => {
@@ -162,6 +167,7 @@ describe("AppUserCard", () => {
     expect(auth.isAuthenticated).toBe(false);
     expect(localStorage.getItem("token")).toBeNull();
     expect(localStorage.getItem("refresh_token")).toBeNull();
+    expect(sessionStorage.getItem("colec-scan-entries")).toBeNull();
     expect(offline.snapshot).toBeNull();
   });
 

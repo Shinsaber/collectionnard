@@ -41,6 +41,7 @@ import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
 import { itemTypeApi } from "@/api/client";
 import { usePagination } from "@/composables/usePagination";
+import { useQueryState } from "@/composables/useQueryState";
 import { useNotify } from "@/composables/useNotify";
 import { useConfirmDialog } from "@/composables/useConfirmDialog";
 import { useMetaTypes } from "@/stores/metaTypes";
@@ -60,6 +61,9 @@ const router = useRouter();
 const { notifyError, notifySuccess } = useNotify();
 const { confirm } = useConfirmDialog();
 const pag = usePagination(itemTypeApi.list);
+// Page de la liste dans l'URL : l'éditeur d'un type y ramène (audit U-029).
+const page = useQueryState("page", 1);
+pag.goToPage(page.value);
 const metaTypes = useMetaTypes();
 const { lang } = useLang();
 
@@ -81,6 +85,7 @@ function load() {
 }
 
 function onPageChange(p: number) {
+  page.value = p;
   pag.goToPage(p);
   load();
 }

@@ -64,6 +64,7 @@
             circle
             :aria-label="t('schema.field.moveUp')"
             :disabled="index === 0"
+            data-test="field-move-up"
             @click="emit('move', -1)"
           >
             <i class="pi pi-chevron-up" aria-hidden="true"></i>
@@ -73,6 +74,7 @@
             circle
             :aria-label="t('schema.field.moveDown')"
             :disabled="index === count - 1"
+            data-test="field-move-down"
             @click="emit('move', 1)"
           >
             <i class="pi pi-chevron-down" aria-hidden="true"></i>
@@ -145,6 +147,7 @@
             type="danger"
             circle
             :aria-label="t('schema.field.remove')"
+            data-test="field-remove"
             @click="emit('remove')"
           >
             <i class="pi pi-trash" aria-hidden="true"></i>

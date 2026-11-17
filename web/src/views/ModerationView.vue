@@ -86,6 +86,7 @@ import { moderationApi } from "@/api/client";
 import { useNotify } from "@/composables/useNotify";
 import { useConfirmDialog } from "@/composables/useConfirmDialog";
 import { useReasonPrompt } from "@/composables/useReasonPrompt";
+import { useQueryState } from "@/composables/useQueryState";
 import { useNotificationsStore } from "@/stores/notifications";
 import AppSpinner from "@/components/common/AppSpinner.vue";
 import PageHeader from "@/components/common/PageHeader.vue";
@@ -107,14 +108,15 @@ const { confirm } = useConfirmDialog();
 const { askReason } = useReasonPrompt();
 const notifications = useNotificationsStore();
 
-const tab = ref<"queue" | "articles" | "log">("queue");
+// Onglet et pages dans l'URL : le modérateur qui ouvre une fiche y revient au même endroit (audit U-029).
+const tab = useQueryState<"queue" | "articles" | "log">("tab", "queue");
 const queue = ref<ModerationItem[]>([]);
 const queueTotal = ref(0);
-const queuePage = ref(1);
+const queuePage = useQueryState("page", 1);
 const loadingQueue = ref(true);
 const log = ref<ModerationLogEntry[]>([]);
 const logTotal = ref(0);
-const logPage = ref(1);
+const logPage = useQueryState("lpage", 1);
 const loadingLog = ref(true);
 const historyDialog = ref<InstanceType<typeof ModerationHistoryDialog> | null>(
   null,
@@ -210,7 +212,10 @@ async function act(
   }
 }
 
-onMounted(loadQueue);
+onMounted(() => {
+  loadQueue();
+  if (tab.value === "log") loadLog();
+});
 watch(tab, (v) => {
   if (v === "log") loadLog();
 });

@@ -254,6 +254,7 @@ import { itemApi } from "@/api/client";
 import { useAuthStore } from "@/stores/auth";
 import { useLang } from "@/composables/useLang";
 import { usePageTitle } from "@/composables/usePageTitle";
+import { useQueryState } from "@/composables/useQueryState";
 import { useNotify } from "@/composables/useNotify";
 import { MOBILE_QUERY, useMediaQuery } from "@/composables/useMediaQuery";
 import {
@@ -324,7 +325,7 @@ usePageTitle(() => title.value);
 
 type Tab =
   "relations" | "collections" | "images" | "reviews" | "articles" | "history";
-const tab = ref<Tab>("relations");
+const tab = useQueryState<Tab>("tab", "relations");
 const tabsRef = ref<HTMLElement | null>(null);
 
 /** Ouvre un onglet et le fait défiler à l'écran (pastille des collections). */
@@ -371,7 +372,7 @@ async function loadItem(id: string) {
   loading.value = true;
   loadError.value = null;
   try {
-    const [i] = await Promise.all([itemApi.get(id), fetchRelations(id, 1)]);
+    const [i] = await Promise.all([itemApi.get(id), fetchRelations(id)]);
     item.value = i;
     historyVersion.value++;
     loadCollections(id);

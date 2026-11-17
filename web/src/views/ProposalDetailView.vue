@@ -113,13 +113,33 @@
       <label :for="`${uid}-comment`" class="text-sm font-bold">{{
         t("proposals.actions.commentLabel")
       }}</label>
+      <!-- Commentaire requis pour demander des modifications ou refuser : dit sous le champ, plus dans un toast ;
+           « Refuser », définitif, est confirmé et mis à l'écart (audit U-051). -->
       <ElInput
         :id="`${uid}-comment`"
+        ref="commentInput"
         v-model="comment"
         type="textarea"
         :autosize="{ minRows: 2, maxRows: 8 }"
         maxlength="10000"
+        :class="{ 'is-error': !!commentError }"
+        :aria-invalid="commentError ? 'true' : undefined"
+        :aria-describedby="
+          commentError
+            ? `${uid}-comment-error ${uid}-comment-help`
+            : `${uid}-comment-help`
+        "
       />
+      <small
+        v-if="commentError"
+        :id="`${uid}-comment-error`"
+        class="text-xs text-danger"
+        role="alert"
+        >{{ commentError }}</small
+      >
+      <small :id="`${uid}-comment-help`" class="text-xs text-muted">{{
+        t("proposals.actions.commentHelp")
+      }}</small>
       <div class="flex flex-wrap gap-2">
         <ElButton
           type="primary"
@@ -128,13 +148,18 @@
           @click="accept"
           >{{ t("proposals.actions.accept") }}</ElButton
         >
-        <ElButton :loading="busy" @click="decide('changes')">{{
-          t("proposals.actions.requestChanges")
-        }}</ElButton>
+        <ElButton
+          :loading="busy"
+          data-test="proposal-changes"
+          @click="decide('changes')"
+          >{{ t("proposals.actions.requestChanges") }}</ElButton
+        >
         <ElButton
           type="danger"
           plain
+          class="sm:ml-auto"
           :loading="busy"
+          data-test="proposal-reject"
           @click="decide('reject')"
           >{{ t("proposals.actions.reject") }}</ElButton
         >
@@ -158,6 +183,7 @@ import { proposalApi } from "@/api/client";
 import { useLang } from "@/composables/useLang";
 import { useNotify } from "@/composables/useNotify";
 import { useConfirmDialog } from "@/composables/useConfirmDialog";
+import type { InputInstance } from "element-plus";
 import { useAuthStore } from "@/stores/auth";
 import { useMetaTypes } from "@/stores/metaTypes";
 import { resolvePayload, statusClass, type Side } from "@/lib/proposals";
@@ -182,6 +208,9 @@ const payload = ref<ProposalPayload | null>(null);
 const conflicts = ref<ProposalConflict[]>([]);
 const choices = ref<Record<string, Record<string, Side>>>({});
 const comment = ref("");
+const commentError = ref("");
+const commentInput = ref<InputInstance | null>(null);
+watch(comment, () => (commentError.value = ""));
 const loading = ref(true);
 const busy = ref(false);
 
@@ -287,12 +316,22 @@ function accept() {
   );
 }
 
-function decide(kind: "changes" | "reject") {
+async function decide(kind: "changes" | "reject") {
   const text = comment.value.trim();
   if (!text) {
-    notifyError(new Error(t("proposals.actions.commentRequired")));
+    commentError.value = t("proposals.actions.commentRequired");
+    commentInput.value?.focus();
     return;
   }
+  if (
+    kind === "reject" &&
+    !(await confirm({
+      message: t("proposals.actions.rejectConfirm"),
+      confirmText: t("proposals.actions.reject"),
+      danger: true,
+    }))
+  )
+    return;
   const id = proposal.value!.id;
   return run(
     () =>

@@ -141,7 +141,8 @@ const page = <T>(data: T[], total = data.length, p = 1) => ({
   total_pages: Math.ceil(total / 20),
 });
 
-async function mountView() {
+let lastRouter: ReturnType<typeof createRouter>;
+async function mountView(path = "/moderation") {
   useAuthStore().user = {
     id: "u-modo",
     username: "modo",
@@ -154,6 +155,8 @@ async function mountView() {
     history: createMemoryHistory(),
     routes: [{ path: "/:any(.*)*", component: { template: "<div />" } }],
   });
+  await router.push(path);
+  lastRouter = router;
   const w = mount(ModerationView, {
     global: { plugins: [ElementPlus, router] },
     attachTo: document.body,
@@ -833,6 +836,33 @@ describe("ModerationView", () => {
     await openTab(w, "Journal");
     expect(errorShown()).toContain("réseau");
     expect(w.findAll('[data-test="moderation-log"] > li')).toHaveLength(0);
+    w.unmount();
+  });
+});
+
+// Audit U-029 : le modérateur qui ouvrait un item revenait sur la page 1 de la file, onglet perdu.
+describe("ModerationView — état dans l'URL", () => {
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    Object.values(api).forEach((m) => m.mockReset());
+    api.queue.mockResolvedValue({ ...page([reportedReview], 45), page: 2 });
+    api.log.mockResolvedValue(page([]));
+    document.body.innerHTML = "";
+  });
+
+  it("reprend l'onglet et les pages de l'URL, et y écrit la page choisie", async () => {
+    const w = await mountView("/moderation?tab=log&page=2&lpage=3");
+    expect(api.queue).toHaveBeenCalledWith({ page: 2, per_page: 20 });
+    expect(api.log).toHaveBeenCalledWith(expect.objectContaining({ page: 3 }));
+    expect(w.findComponent({ name: "ElTabs" }).props("modelValue")).toBe("log");
+    w.findComponent({ name: "ElTabs" }).vm.$emit("update:modelValue", "queue");
+    await flushPromises();
+    w.findComponent({ name: "ElPagination" }).vm.$emit("current-change", 3);
+    await flushPromises();
+    expect(lastRouter.currentRoute.value.query).toEqual({
+      page: "3",
+      lpage: "3",
+    });
     w.unmount();
   });
 });

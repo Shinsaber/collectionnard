@@ -67,7 +67,7 @@
           >
             {{ rc.message }}
           </p>
-          <div class="mt-1 flex flex-wrap items-center gap-1">
+          <div class="mt-1 flex flex-wrap items-center gap-2">
             <RouterLink
               :to="`/items/${rc.item_id}`"
               class="el-button el-button--small el-button--primary"
@@ -76,6 +76,7 @@
             <ElButton
               text
               size="small"
+              :loading="dismissing === rc.id"
               data-test="recommendation-dismiss"
               @click="dismiss(rc)"
               >{{ t("recommendations.dismiss") }}</ElButton
@@ -104,9 +105,10 @@
 <script setup lang="ts">
 // Recommandations reçues (I-4) : l'item, l'expéditeur et son mot ; ouvrir, écarter ou bloquer l'expéditeur.
 // Les nouvelles gardent leur pastille le temps de la visite, puis sont marquées lues.
-import { onMounted } from "vue";
+import { onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { recommendationApi } from "@/api/client";
+import { useConfirmDialog } from "@/composables/useConfirmDialog";
 import { useLang } from "@/composables/useLang";
 import { useNotify } from "@/composables/useNotify";
 import { usePagination } from "@/composables/usePagination";
@@ -121,6 +123,7 @@ import type { Recommendation } from "@/api/types";
 const { t } = useI18n();
 const { lang } = useLang();
 const { notifyError, notifySuccess } = useNotify();
+const { confirm } = useConfirmDialog();
 const list = usePagination((params: Record<string, unknown>) =>
   recommendationApi.mine(params),
 );
@@ -144,13 +147,24 @@ function onPage(p: number) {
   reload();
 }
 
+/** Écarter supprime le message d'un membre : confirmé (audit U-023, décision 6). */
+const dismissing = ref<string | null>(null);
 async function dismiss(rc: Recommendation) {
+  const ok = await confirm({
+    message: t("recommendations.dismissConfirm", { item: label(rc) }),
+    confirmText: t("recommendations.dismiss"),
+    danger: true,
+  });
+  if (!ok) return;
+  dismissing.value = rc.id;
   try {
     await recommendationApi.remove(rc.id);
     notifySuccess(t("recommendations.dismissed"));
     await reload();
   } catch (e) {
     notifyError(e);
+  } finally {
+    dismissing.value = null;
   }
 }
 

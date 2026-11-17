@@ -164,6 +164,10 @@ const en: typeof fr = {
       "Identifier (ISBN, EAN, QID…): another item with the same value is reported as a possible duplicate",
     identifierShort: "Identifier",
     remove: "Remove field",
+    removeConfirm:
+      "Delete the field “{key}”? Its labels, values and settings will be lost.",
+    removeConfirmNoKey:
+      "Delete this field? Its labels, values and settings will be lost.",
     addAfter: "Add a field after",
   },
   constraints: {

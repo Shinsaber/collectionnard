@@ -1,7 +1,7 @@
 # Correctifs de l'audit d'ergonomie du 2026-11-14 — lots 0 à 7
 
 Branche `correctifs-ux-2026-11`, ouverte depuis `main` le 2026-11-15 ; son premier commit pose le rapport et ce plan.
-U-004 corrigé, lots 0 et 1 livrés le 2026-11-15, lots 2 et 3 le 2026-11-16, lots 4 et 5 le 2026-11-17. Les décisions du mainteneur sont prises (2026-11-15, ci-dessous) ; les
+U-004 corrigé, lots 0 et 1 livrés le 2026-11-15, lots 2 et 3 le 2026-11-16, lots 4 à 6 le 2026-11-17. Les décisions du mainteneur sont prises (2026-11-15, ci-dessous) ; les
 lots les appliquent.
 
 Source : le [rapport d'audit du 2026-11-14](../audits/2026-11-14.md), premier audit d'ergonomie et d'accessibilité du
@@ -392,18 +392,41 @@ le pied du dialogue ; la zone de recadrage est ramenée à 416 px de haut au plu
 
 ## Lot 6 — Confirmations et état dans l'URL
 
-- [ ] **U-023, U-040, U-041, U-051 — Confirmations** (décision 6) : ignorer une recommandation (et `:loading`), bloquer
-      par nom, révoquer un lien d'ami, supprimer un champ du schéma (focus sur la carte voisine, sur « Descendre » quand
-      « Monter » se désactive), promouvoir vers administrateur ou modérateur et retirer le rôle administrateur, refuser
-      une proposition (bouton à l'écart, commentaire requis marqué sur le champ). Tests, vus en échec : refus de la
-      confirmation → aucun appel.
-- [ ] **U-052 — « Rendu aujourd'hui »** : confirmation (décision 6). Test, vu en échec : refus → aucun appel.
-- [ ] **U-029 — État dans l'URL.** Composable `useQueryState(clé, défaut)` (lit `route.query`, écrit par
-      `router.replace`) : collection (`q`, `sort`, `page`, `tab`), fiche (`tab`, `rpage`), modération (`tab`, `page`),
-      listes de types (`page`, et retour de l'éditeur à la page d'origine). Tests : composable par cas ; dans chaque vue,
-      état lu au montage et écrit au changement.
-- [ ] **U-030 — Page « Scanner »** : entrées dans un store doublé de `sessionStorage`, bouton « Vider la liste ».
-      Test : entrées retrouvées après remontage.
+Livré le 2026-11-17. Chaque test ci-dessous a été vu en échec sur l'ancien code. Les tests répondent aux
+confirmations par `tests/messageBox.ts` (dernière boîte ouverte ; l'effet s'attend par `vi.waitFor`, la promesse de la
+boîte ne se résolvant qu'après sa transition de sortie).
+
+- [x] **U-023, U-040, U-041, U-051 — Confirmations** (décision 6) :
+      - écarter une recommandation (le bouton montre son attente, et s'écarte de « Ouvrir la fiche ») ;
+      - bloquer un membre par son nom (même question que `BlockButton`) ;
+      - révoquer un lien d'ami ;
+      - supprimer un champ du schéma (sa clé dans la question), puis focus sur la carte qui prend sa place, ou la
+        précédente, ou « Ajouter un champ » ; après un déplacement, focus sur la même flèche de la carte déplacée, ou
+        sur l'autre quand elle se désactive en tête ou en fin de liste ;
+      - promouvoir vers modérateur ou administrateur, retirer le rôle administrateur (de membre à contributeur et
+        retour : sans question) ;
+      - refuser une proposition : bouton à l'écart (`sm:ml-auto`), commentaire requis dit sous le champ
+        (`role="alert"`, `aria-invalid`, focus) au lieu d'un toast, consigne reliée au champ.
+      Tests, vus en échec (refus de la confirmation → aucun appel) : `RecommendationsView`, `BlocksCard`,
+      `FriendLinksCard`, `SchemaBuilder`, `UsersView`, `ProposalDetailView`.
+- [x] **U-052 — « Rendu aujourd'hui »** : confirmation (décision 6), qui nomme l'emprunteur et dit que le prêt clos ne
+      se rouvre pas. Tests : `LoanCard`, `LoansView`, `LotLoansDialog`.
+- [x] **U-029 — État dans l'URL.** `composables/useQueryState(clé, défaut)` : lu dans `route.query` à la création et
+      au retour arrière, écrit par `router.replace` ; une valeur égale au défaut quitte la requête ; les écritures d'un
+      même tour partent en un seul `replace` (une recherche et le retour en page 1 ne s'écrasent pas). Collection :
+      `q`, `type`, `multiple`, `sort` (seulement s'il diffère du tri par défaut), `page` (`useLotQueryUrl`) et `tab` ;
+      fiche : `tab` et `rpage` (lue par `useItemRelations`) ; modération : `tab`, `page` et `lpage` (journal) ; listes
+      de types : `page`, transmise à l'éditeur (`from`) qui y ramène par son lien et après l'enregistrement. Tests :
+      `useQueryState.test.ts` (cas) ; dans chaque vue, état lu au montage et écrit au changement.
+- [x] **U-030 — Page « Scanner »** : écart au plan, sans store Pinia : les codes lus sont gardés dans `sessionStorage`
+      (`lib/scanEntries.ts`) et relus au montage de la page, qui seule les emploie ; une recherche interrompue en
+      quittant la page est relancée. « Vider la liste » existait ; la liste est aussi effacée à la déconnexion et quand
+      le serveur ferme la session (comme la copie hors ligne, audit S-012), un autre compte pouvant ouvrir l'onglet.
+      Tests : `ScanView.test.ts` (entrées retrouvées après remontage), `scanEntries.test.ts`, `AppUserCard.test.ts`,
+      `sessionExpiry.test.ts`.
+
+**Vérification** : lint, format, types, `test:coverage` (planchers tenus, aucun relèvement dû) ; contrôles Playwright
+deux fois de suite, sans écart. `CollectionDetailView` reste sous 400 lignes grâce à `useLotQueryUrl`.
 
 ## Lot 7 — Sémantique et finitions
 

@@ -1,7 +1,8 @@
-import { mount } from "@vue/test-utils";
+import { flushPromises, mount } from "@vue/test-utils";
 import ElementPlus from "element-plus";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import fixtures from "../../../tests/fixtures/seed-schemas.json";
+import { answerConfirm } from "../../../tests/messageBox";
 import SchemaBuilder from "./SchemaBuilder.vue";
 
 type Schema = Record<string, unknown>;
@@ -401,8 +402,8 @@ describe("SchemaBuilder — x-sort", () => {
     await w.vm.$nextTick();
     expect(last()["x-sort"]).toEqual(["disc"]);
     card("disc").vm.$emit("remove");
-    await w.vm.$nextTick();
-    expect(last()["x-sort"]).toBeUndefined();
+    await answerConfirm(true);
+    await vi.waitFor(() => expect(last()["x-sort"]).toBeUndefined());
   });
 });
 
@@ -486,5 +487,65 @@ describe("SchemaBuilder en mode critères (types d'avis)", () => {
       minimum: 0,
       maximum: 10,
     });
+  });
+});
+
+// Audit U-040 : la corbeille supprimait un champ d'un clic (libellés, enum, catégories perdus) et le focus repartait de
+// `body` ; de même quand « Monter » se désactivait en tête de liste.
+describe("SchemaBuilder — suppression et déplacement au clavier", () => {
+  const schema: Schema = {
+    type: "object",
+    properties: {
+      number: { type: "integer" },
+      title: { type: "string" },
+      isbn: { type: "string" },
+    },
+    "x-order": ["number", "title", "isbn"],
+  };
+  const rows = (w: ReturnType<typeof mount>) =>
+    w.findAll("li > button[aria-expanded]");
+  function mountBuilder() {
+    return mount(SchemaBuilder, {
+      props: { modelValue: schema },
+      global: { plugins: [ElementPlus] },
+      attachTo: document.body,
+    });
+  }
+
+  it("confirme la suppression d'un champ et passe le focus à la carte qui prend sa place", async () => {
+    const w = mountBuilder();
+    await rows(w)[1]!.trigger("click");
+    await w.get('[data-test="field-remove"]').trigger("click");
+    expect(await answerConfirm(false)).toBe(
+      "Supprimer le champ « title » ? Ses libellés, valeurs et réglages seront perdus.",
+    );
+    expect(rows(w)).toHaveLength(3);
+
+    await w.get('[data-test="field-remove"]').trigger("click");
+    await answerConfirm(true);
+    await vi.waitFor(() => expect(rows(w)).toHaveLength(2));
+    await flushPromises();
+    expect(rows(w)[1]!.text()).toContain("isbn");
+    expect(document.activeElement).toBe(rows(w)[1]!.element);
+    w.unmount();
+  });
+
+  it("garde le focus dans la carte déplacée, sur l'autre flèche quand la sienne se désactive", async () => {
+    const w = mountBuilder();
+    await rows(w)[1]!.trigger("click");
+    const button = (d: string) => w.get(`[data-test="field-move-${d}"]`);
+    await button("up").trigger("click");
+    await flushPromises();
+    expect(rows(w)[0]!.text()).toContain("title");
+    expect(document.activeElement).toBe(button("down").element);
+
+    await button("down").trigger("click");
+    await flushPromises();
+    expect(document.activeElement).toBe(button("down").element);
+    await button("down").trigger("click");
+    await flushPromises();
+    expect(rows(w)[2]!.text()).toContain("title");
+    expect(document.activeElement).toBe(button("up").element);
+    w.unmount();
   });
 });

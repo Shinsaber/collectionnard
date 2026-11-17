@@ -29,6 +29,8 @@ const en: typeof fr = {
   created: "Loan recorded.",
   markReturned: "Returned today",
   returnedDone: "Loan closed.",
+  returnConfirm:
+    "Did {name} return this loan today? The loan is closed and moves to the history; it cannot be reopened.",
   delete: "Delete",
   deleteConfirm:
     "Delete this loan? A returned loan is kept as history: only delete a loan entered by mistake.",

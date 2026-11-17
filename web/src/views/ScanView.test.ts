@@ -76,6 +76,7 @@ async function scan(w: Awaited<ReturnType<typeof mountView>>, code: string) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  sessionStorage.clear();
   api.collections.mockResolvedValue([
     { collection: { id: "c1", name: "Mes BD" }, attributes: {} },
   ]);
@@ -125,5 +126,55 @@ describe("ScanView", () => {
       .map((n) => n.text());
     expect(codes).toEqual(["1111111111116", "2222222222222"]);
     expect(w.text()).toContain("2 codes");
+  });
+});
+
+// Audit U-030 : en boutique, ouvrir une fiche ou les sources externes pour un code inconnu vidait la liste.
+describe("ScanView — liste gardée", () => {
+  const codes = (w: Awaited<ReturnType<typeof mountView>>) =>
+    w.findAll('[data-test="scan-entries"] li .font-mono').map((n) => n.text());
+
+  it("retrouve les codes lus en revenant sur la page, et « Vider la liste » les efface", async () => {
+    api.list.mockResolvedValue({ data: [volume], total: 1 });
+    const w = await mountView();
+    await scan(w, "9782505000945");
+    await scan(w, "1111111111116");
+    w.unmount();
+
+    const back = await mountView();
+    expect(codes(back)).toEqual(["1111111111116", "9782505000945"]);
+    expect(api.list).toHaveBeenCalledTimes(2);
+    expect(back.text()).toContain("Tome 1");
+    await back
+      .findAll("button")
+      .find((b) => b.text() === "Vider la liste")!
+      .trigger("click");
+    await flushPromises();
+    expect(back.find('[data-test="scan-entries"]').exists()).toBe(false);
+    back.unmount();
+
+    const empty = await mountView();
+    expect(empty.find('[data-test="scan-entries"]').exists()).toBe(false);
+  });
+
+  it("relance une recherche interrompue en quittant la page", async () => {
+    sessionStorage.setItem(
+      "colec-scan-entries",
+      JSON.stringify([
+        {
+          code: "9782505000945",
+          format: "ean_13",
+          status: "loading",
+          items: [],
+        },
+      ]),
+    );
+    api.list.mockResolvedValue({ data: [volume], total: 1 });
+    const w = await mountView();
+    expect(api.list).toHaveBeenCalledWith({
+      search: "9782505000945",
+      per_page: 10,
+    });
+    expect(w.text()).toContain("Tome 1");
   });
 });

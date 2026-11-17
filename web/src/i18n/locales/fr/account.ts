@@ -80,5 +80,9 @@ export default {
     disableConfirm:
       "Désactiver le compte de {name} ? Ses sessions sont fermées et il ne pourra plus se connecter.",
     saved: "Compte de {name} modifié",
+    promoteConfirm:
+      "Donner le rôle « {role} » à {name} ? Ses nouveaux droits s'appliquent aussitôt.",
+    demoteConfirm:
+      "Retirer le rôle « Admin » à {name} ? Son compte devient « {role} ».",
   },
 };

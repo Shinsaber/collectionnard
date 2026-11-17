@@ -8,6 +8,8 @@ export default {
   open: "Ouvrir la fiche",
   dismiss: "Écarter",
   dismissed: "Recommandation écartée",
+  dismissConfirm:
+    "Écarter la recommandation de « {item} » ? Elle disparaîtra de la liste.",
   send: {
     action: "Recommander à un membre…",
     title: "Recommander cet item",
@@ -29,6 +31,8 @@ export default {
     add: "Bloquer",
     addLabel: "Bloquer un membre par son nom d'utilisateur",
     addPlaceholder: "Nom d'utilisateur",
+    addConfirm:
+      "Bloquer « {name} » ? Ce membre ne pourra plus vous recommander d'item ni interagir avec vos contenus signés, et ses contenus vous seront masqués. Vous pourrez le débloquer ici.",
     unknown: "Un membre",
     since: "depuis le {date}",
     unblock: "Débloquer",

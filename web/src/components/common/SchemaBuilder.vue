@@ -11,6 +11,7 @@
 
       <ul
         v-if="fields.length"
+        ref="list"
         class="overflow-hidden rounded-2xl bg-surface shadow-card"
       >
         <SchemaFieldCard
@@ -38,6 +39,7 @@
       </p>
 
       <button
+        ref="addButton"
         type="button"
         class="flex h-13 items-center justify-center gap-2 rounded-[14px] border-[1.5px] border-dashed border-dash text-[15px] font-semibold text-link hover:border-primary"
         @click="addField(fields.length)"
@@ -103,8 +105,9 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch, type PropType } from "vue";
+import { computed, nextTick, ref, watch, type PropType } from "vue";
 import { useI18n } from "vue-i18n";
+import { useConfirmDialog } from "@/composables/useConfirmDialog";
 import { useLang } from "@/composables/useLang";
 import {
   isCompleteness,
@@ -150,6 +153,9 @@ const emit = defineEmits<{
 }>();
 
 const { t } = useI18n();
+const { confirm } = useConfirmDialog();
+const list = ref<HTMLUListElement | null>(null);
+const addButton = ref<HTMLButtonElement | null>(null);
 const { lang } = useLang();
 
 const ft = computed<SchemaBuilderFeatures>(() => ({
@@ -313,13 +319,23 @@ function patchField(idx: number, patch: Partial<SchemaField>) {
   fields.value[idx] = { ...fields.value[idx]!, ...patch };
 }
 
-function move(idx: number, dir: -1 | 1) {
+/**
+ * Échange deux champs. La carte change de place : le focus suit son bouton, ou passe à l'autre quand celui-ci se
+ * désactive en tête ou en fin de liste (audit U-040).
+ */
+async function move(idx: number, dir: -1 | 1) {
   const target = idx + dir;
   if (target < 0 || target >= fields.value.length) return;
   const arr = fields.value;
   [arr[idx], arr[target]] = [arr[target]!, arr[idx]!];
   const id = ids.value;
   [id[idx], id[target]] = [id[target]!, id[idx]!];
+  await nextTick();
+  const card = list.value?.children[target];
+  const [same, other] = (dir < 0 ? ["up", "down"] : ["down", "up"]).map((d) =>
+    card?.querySelector<HTMLButtonElement>(`[data-test="field-move-${d}"]`),
+  );
+  (same && !same.disabled ? same : other)?.focus();
 }
 
 /** Nouveau champ vide à la position donnée, déplié pour être saisi. */
@@ -336,9 +352,26 @@ function addField(at: number) {
   expanded.value = new Set(expanded.value).add(id);
 }
 
-function removeField(idx: number) {
+/**
+ * Supprime un champ après confirmation : ses libellés, valeurs et catégories partiraient d'un clic. Le focus passe à la
+ * carte qui prend sa place, sinon à la précédente, sinon à « Ajouter un champ » (audit U-040, décision 6).
+ */
+async function removeField(idx: number) {
+  const key = fields.value[idx]?.key.trim();
+  const ok = await confirm({
+    message: key
+      ? t("schema.field.removeConfirm", { key })
+      : t("schema.field.removeConfirmNoKey"),
+    confirmText: t("common.delete"),
+    danger: true,
+  });
+  if (!ok) return;
   fields.value.splice(idx, 1);
   ids.value.splice(idx, 1);
+  await nextTick();
+  const cards = list.value?.children ?? [];
+  const next = cards[Math.min(idx, cards.length - 1)];
+  (next?.querySelector("button") ?? addButton.value)?.focus();
 }
 
 function toggle(id: number) {

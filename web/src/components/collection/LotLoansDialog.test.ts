@@ -15,6 +15,7 @@ vi.mock("@/api/client", () => ({
   extractApiError: () => ({ message: "" }),
 }));
 
+import { answerConfirm } from "../../../tests/messageBox";
 import LotLoansDialog from "./LotLoansDialog.vue";
 
 const lot = {
@@ -132,7 +133,8 @@ describe("LotLoansDialog", () => {
     api.update.mockResolvedValue({});
     const w = await openDialog();
     (body().querySelector('[data-test="loan-return"]') as HTMLElement).click();
-    await flushPromises();
+    await answerConfirm(true);
+    await vi.waitFor(() => expect(api.listLot).toHaveBeenCalledTimes(2));
     expect(api.update).toHaveBeenCalledWith(
       "p1",
       expect.objectContaining({ returned_at: today() }),

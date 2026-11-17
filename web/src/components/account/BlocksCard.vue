@@ -70,6 +70,7 @@
 import { onMounted, ref, useId } from "vue";
 import { useI18n } from "vue-i18n";
 import { blockApi } from "@/api/client";
+import { useConfirmDialog } from "@/composables/useConfirmDialog";
 import { useLang } from "@/composables/useLang";
 import { useNotify } from "@/composables/useNotify";
 import { usePagination } from "@/composables/usePagination";
@@ -79,6 +80,7 @@ import type { Block } from "@/api/types";
 const { t } = useI18n();
 const { lang } = useLang();
 const { notifyError, notifySuccess } = useNotify();
+const { confirm } = useConfirmDialog();
 const id = useId();
 const list = usePagination((params: Record<string, unknown>) =>
   blockApi.list(params),
@@ -87,10 +89,20 @@ const reload = () => list.load().catch(notifyError);
 
 const username = ref("");
 const adding = ref(false);
+/** Un nom tapé bloque aussitôt prêts, cadeaux et demandes d'ami : confirmé, comme `BlockButton` (audit U-023). */
 async function add() {
+  const name = username.value.trim();
+  if (!name) return;
+  const ok = await confirm({
+    title: t("recommendations.block.confirmTitle"),
+    message: t("recommendations.blocks.addConfirm", { name }),
+    confirmText: t("recommendations.block.action"),
+    danger: true,
+  });
+  if (!ok) return;
   adding.value = true;
   try {
-    await blockApi.create({ username: username.value.trim() });
+    await blockApi.create({ username: name });
     username.value = "";
     notifySuccess(t("recommendations.block.done"));
     await reload();

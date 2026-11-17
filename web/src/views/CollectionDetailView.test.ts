@@ -1,6 +1,6 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
-import ElementPlus from "element-plus";
+import ElementPlus, { ElPagination, ElTabs } from "element-plus";
 import { useAnnounce } from "@/composables/useAnnounce";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { nextTick } from "vue";
@@ -20,6 +20,14 @@ const api = vi.hoisted(() => ({
   delete: vi.fn(),
   updateLot: vi.fn(),
   removeLot: vi.fn(),
+}));
+// Panneau chargé à la demande (ECharts) : remplacé par un faux, le module réel survivrait au fichier.
+vi.mock("@/components/stats/CollectionStatsPanel.vue", () => ({
+  __esModule: true,
+  default: {
+    name: "CollectionStatsPanel",
+    template: '<div data-test="stats-panel" />',
+  },
 }));
 vi.mock("@/api/client", () => ({
   collectionApi: api,
@@ -98,18 +106,21 @@ const stubs = {
   },
 };
 
-async function mountDetail() {
+async function mountDetail(path = "/collections/c1") {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [{ path: "/:any(.*)*", component: { template: "<div />" } }],
   });
+  await router.push(path);
   const w = mount(CollectionDetailView, {
     props: { id: "c1" },
     global: { plugins: [ElementPlus, router], stubs },
   });
   await flushPromises();
+  lastRouter = router;
   return w;
 }
+let lastRouter: ReturnType<typeof createRouter>;
 
 const t = i18n.global.t;
 
@@ -262,5 +273,62 @@ describe("CollectionDetailView", () => {
     const w = await mountDetail();
     expect(w.find("h1").exists()).toBe(false);
     expect(api.listItems).not.toHaveBeenCalled();
+  });
+});
+
+// Audit U-029 : recherche, tri, page et onglet étaient des `ref` locales, perdues au retour depuis une fiche.
+describe("CollectionDetailView — état dans l'URL", () => {
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    Object.values(api).forEach((m) => m.mockReset());
+    api.get.mockResolvedValue(collection);
+    api.listItems.mockResolvedValue({
+      data: [exemplaire],
+      total: 45,
+      page: 2,
+      per_page: 20,
+      total_pages: 3,
+    });
+  });
+
+  it("reprend recherche, tri, page et onglet de l'URL, et y écrit chaque changement", async () => {
+    const w = await mountDetail(
+      "/collections/c1?q=sonic&sort=-quantity&multiple=true&page=2&tab=stats",
+    );
+    expect(api.listItems).toHaveBeenCalledWith("c1", {
+      page: 2,
+      per_page: 20,
+      search: "sonic",
+      sort: "-quantity",
+      multiple: "true",
+    });
+    expect(
+      w.findComponent(CollectionItemsToolbar).props("modelValue"),
+    ).toMatchObject({ search: "sonic", sort: "-quantity", multiple: true });
+    expect(w.findComponent(ElTabs).props("modelValue")).toBe("stats");
+
+    w.findComponent(ElPagination).vm.$emit("current-change", 3);
+    await flushPromises();
+    expect(lastRouter.currentRoute.value.query).toEqual({
+      q: "sonic",
+      sort: "-quantity",
+      multiple: "true",
+      page: "3",
+      tab: "stats",
+    });
+
+    const bar = w.findComponent(CollectionItemsToolbar);
+    bar.vm.$emit("update:modelValue", {
+      search: "",
+      item_type_id: "",
+      sort: "-created_at",
+      multiple: false,
+    });
+    bar.vm.$emit("change");
+    await flushPromises();
+    expect(lastRouter.currentRoute.value.query).toEqual({ tab: "stats" });
+    w.findComponent(ElTabs).vm.$emit("update:modelValue", "items");
+    await flushPromises();
+    expect(lastRouter.currentRoute.value.query).toEqual({});
   });
 });

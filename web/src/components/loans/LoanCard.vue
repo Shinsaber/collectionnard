@@ -74,7 +74,7 @@
           size="small"
           type="primary"
           data-test="loan-return"
-          @click="save({ returned_at: today() }, 'loans.returnedDone')"
+          @click="markReturned"
           >{{ t("loans.markReturned") }}</ElButton
         >
       </template>
@@ -137,6 +137,16 @@ async function save(change: Partial<LoanUpdate>, done = "loans.dueSaved") {
   } catch (e) {
     notifyError(e);
   }
+}
+
+/** Clore le prêt : la carte quitte la liste et rien ne le rouvre, d'où la confirmation (audit U-052, décision 6). */
+async function markReturned() {
+  const ok = await confirm({
+    message: t("loans.returnConfirm", { name: borrowerName(props.loan) }),
+    confirmText: t("loans.markReturned"),
+    danger: true,
+  });
+  if (ok) await save({ returned_at: today() }, "loans.returnedDone");
 }
 
 async function remove() {

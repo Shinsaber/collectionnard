@@ -10,6 +10,8 @@ const en: typeof fr = {
   open: "Open the record",
   dismiss: "Dismiss",
   dismissed: "Recommendation dismissed",
+  dismissConfirm:
+    "Dismiss the recommendation of “{item}”? It will leave the list.",
   send: {
     action: "Recommend to a member…",
     title: "Recommend this item",
@@ -31,6 +33,8 @@ const en: typeof fr = {
     add: "Block",
     addLabel: "Block a member by username",
     addPlaceholder: "Username",
+    addConfirm:
+      "Block “{name}”? This member will no longer be able to recommend items to you or interact with your signed content, and their content will be hidden from you. You can unblock them here.",
     unknown: "A member",
     since: "since {date}",
     unblock: "Unblock",

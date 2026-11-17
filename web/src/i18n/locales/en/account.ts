@@ -81,6 +81,10 @@ const en: typeof fr = {
     disableConfirm:
       "Disable the account of {name}? Their sessions are closed and they can no longer sign in.",
     saved: "Account of {name} updated",
+    promoteConfirm:
+      "Give the “{role}” role to {name}? The new rights apply immediately.",
+    demoteConfirm:
+      "Remove the “Admin” role from {name}? The account becomes “{role}”.",
   },
 };
 

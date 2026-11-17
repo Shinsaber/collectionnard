@@ -2,7 +2,7 @@
   <AppSpinner v-if="loading" />
   <div v-else class="pb-20 md:pb-0">
     <RouterLink
-      :to="cfg.listPath"
+      :to="back"
       class="mb-4 inline-flex items-center gap-1.5 text-sm font-semibold text-link pointer-coarse:min-h-11"
     >
       <i class="pi pi-arrow-left text-xs" aria-hidden="true"></i>
@@ -19,7 +19,7 @@
           <span class="size-2 rounded-full bg-accent" aria-hidden="true"></span>
           {{ t("admin.shared.unsaved") }}
         </span>
-        <ElButton class="max-md:hidden!" @click="router.push(cfg.listPath)">
+        <ElButton class="max-md:hidden!" @click="router.push(back)">
           {{ t("common.cancel") }}
         </ElButton>
         <ElButton
@@ -61,7 +61,7 @@
     <div
       class="fixed inset-x-0 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-10 flex gap-2.5 bg-surface px-4 py-3 shadow-bar-up md:hidden"
     >
-      <ElButton class="flex-1" @click="router.push(cfg.listPath)">
+      <ElButton class="flex-1" @click="router.push(back)">
         {{ t("common.cancel") }}
       </ElButton>
       <ElButton
@@ -80,7 +80,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import { onBeforeRouteLeave, useRouter } from "vue-router";
+import { onBeforeRouteLeave, useRoute, useRouter } from "vue-router";
 import { useNotify } from "@/composables/useNotify";
 import { useConfirmDialog } from "@/composables/useConfirmDialog";
 import { useLang } from "@/composables/useLang";
@@ -101,11 +101,17 @@ const props = defineProps<{ kind: TypeKind; id?: string }>();
 const { t } = useI18n();
 const { lang } = useLang();
 const router = useRouter();
+const route = useRoute();
 const { notifyError, notifySuccess, notifyWarning } = useNotify();
 const { confirm } = useConfirmDialog();
 const metaTypes = useMetaTypes();
 
 const cfg = computed(() => TYPE_KINDS[props.kind]);
+/** Retour à la liste, à la page d'où l'on vient (`from`, audit U-029). */
+const back = computed(() => ({
+  path: cfg.value.listPath,
+  query: route.query.from ? { page: route.query.from } : {},
+}));
 const loading = ref(true);
 const saving = ref(false);
 const form = ref<TypeForm>(formOf());
@@ -180,7 +186,7 @@ async function save() {
     notifySuccess(t(props.id ? cfg.value.updatedKey : cfg.value.createdKey));
     metaTypes.invalidate();
     saved.value = JSON.stringify(form.value);
-    router.push(cfg.value.listPath);
+    router.push(back.value);
   } catch (e) {
     if (extractApiError(e).code === "conflict")
       rejectName(t("admin.shared.nameTaken"));

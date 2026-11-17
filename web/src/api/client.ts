@@ -106,6 +106,7 @@ import type {
 } from "./types";
 import { i18n } from "@/i18n";
 import { clearOfflineData } from "@/lib/offlineDb";
+import { clearScanEntries } from "@/lib/scanEntries";
 import { markSessionExpired } from "./session";
 
 const BASE_URL = "/api/v1";
@@ -197,9 +198,12 @@ function redirectToLogin(keepOfflineCopy = false): void {
   const leave = () => {
     if (window.location.pathname !== "/login") navigation.toLogin();
   };
-  // L'effacement d'abord : quitter la page l'interromprait.
+  // L'effacement d'abord : quitter la page l'interromprait. La liste du scanner (audit U-030) part avec.
   if (keepOfflineCopy) leave();
-  else void clearOfflineData().finally(leave);
+  else {
+    clearScanEntries();
+    void clearOfflineData().finally(leave);
+  }
 }
 
 http.interceptors.response.use(
