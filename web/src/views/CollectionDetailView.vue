@@ -139,6 +139,13 @@
       @changed="afterChange"
     />
   </div>
+  <LoadError
+    v-else-if="loadError"
+    :error="loadError"
+    :not-found-text="t('collections.detail.notFound')"
+    :back="{ to: '/collections', label: t('layout.nav.collections') }"
+    @retry="loadCollection"
+  />
 </template>
 
 <script setup lang="ts">
@@ -148,6 +155,8 @@ import { useRouter } from "vue-router";
 import { collectionApi, importExportApi, statsApi } from "@/api/client";
 import { usePagination } from "@/composables/usePagination";
 import { useLang } from "@/composables/useLang";
+import { usePageTitle } from "@/composables/usePageTitle";
+import { useAnnounce } from "@/composables/useAnnounce";
 import { useNotify } from "@/composables/useNotify";
 import { useConfirmDialog } from "@/composables/useConfirmDialog";
 import { MOBILE_QUERY, useMediaQuery } from "@/composables/useMediaQuery";
@@ -156,6 +165,7 @@ import { DEFAULT_LOT_SORT, emptyLotQuery, lotQueryParams } from "@/lib/lots";
 import { acceptedTypeIds, specializedTypeId } from "@/lib/collections";
 import { useMetaTypes } from "@/stores/metaTypes";
 import AppSpinner from "@/components/common/AppSpinner.vue";
+import LoadError from "@/components/common/LoadError.vue";
 import PageHeader from "@/components/common/PageHeader.vue";
 import type { ExportFormat } from "@/components/common/ExportButton.vue";
 import CollectionMoreMenu from "@/components/collection/CollectionMoreMenu.vue";
@@ -178,11 +188,15 @@ const { t } = useI18n();
 const router = useRouter();
 const { lang } = useLang();
 const { notifyError, notifySuccess } = useNotify();
+const { announce } = useAnnounce();
 const { confirm } = useConfirmDialog();
 const isMobile = useMediaQuery(MOBILE_QUERY);
 
 const collection = ref<Collection | null>(null);
 const loading = ref(true);
+usePageTitle(() => collection.value?.name);
+/** Échec du chargement, montré à la place de la page (audit U-027). */
+const loadError = ref<unknown>(null);
 
 // Recherche et tri des lots (P7-1) : type d'item, texte, lots de plusieurs exemplaires.
 const lotQuery = ref(emptyLotQuery());
@@ -201,9 +215,13 @@ const filterTypes = computed(() => {
     : metaTypes.itemTypes;
 });
 
+/** Le compte de l'en-tête reste le total : celui des lots trouvés est annoncé (audit U-028). */
 function onFilter() {
   items.goToPage(1);
-  items.load().catch((e) => notifyError(e, t("collections.loadFailed")));
+  items
+    .load()
+    .then(() => announce(t("collections.toolbar.results", items.total.value)))
+    .catch((e) => notifyError(e, t("collections.loadFailed")));
 }
 
 const items = usePagination((params: Record<string, unknown>) =>
@@ -282,18 +300,21 @@ async function confirmDeleteCollection() {
   }
 }
 
-onMounted(async () => {
+async function loadCollection() {
+  loading.value = true;
+  loadError.value = null;
   try {
     collection.value = await collectionApi.get(props.id); // collection_type est toujours joint par l'API
     lotQuery.value.sort = collection.value.default_sort || DEFAULT_LOT_SORT;
     metaTypes.loadItemTypes().catch((e) => notifyError(e));
     await items.load();
   } catch (e) {
-    notifyError(e, t("collections.detail.notFound"));
+    loadError.value = e;
   } finally {
     loading.value = false;
   }
-});
+}
+onMounted(loadCollection);
 
 function onPageChange(p: number) {
   items.goToPage(p);

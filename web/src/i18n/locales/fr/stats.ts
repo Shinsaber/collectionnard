@@ -4,7 +4,6 @@ export default {
   help: "Vue d'ensemble de mes collections.",
   tab: "Statistiques",
   itemsTab: "Exemplaires",
-  loadFailed: "Statistiques indisponibles.",
   empty:
     "Rien à compter pour l'instant : ajoutez des items à cette collection.",
   emptyAll: "Aucune collection pour l'instant.",

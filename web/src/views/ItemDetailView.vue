@@ -1,24 +1,7 @@
 <template>
   <AppSpinner v-if="loading" />
   <div v-else-if="item" class="flex flex-col gap-7">
-    <nav
-      :aria-label="t('items.detail.breadcrumb')"
-      class="-mb-2 flex flex-wrap items-center gap-2 text-sm text-muted"
-    >
-      <RouterLink
-        to="/items"
-        class="inline-flex items-center justify-center font-semibold text-link pointer-coarse:min-h-11 pointer-coarse:min-w-11"
-        >{{ t("items.list.title") }}</RouterLink
-      >
-      <span aria-hidden="true">›</span>
-      <RouterLink
-        :to="{ path: '/items', query: { item_type_id: item.item_type_id } }"
-        class="inline-flex items-center justify-center font-semibold text-link pointer-coarse:min-h-11 pointer-coarse:min-w-11"
-        >{{ typeTitle(item.item_type, lang) || "?" }}</RouterLink
-      >
-      <span aria-hidden="true">›</span>
-      <span aria-current="page" class="truncate">{{ title }}</span>
-    </nav>
+    <ItemBreadcrumb :item="item" :title="title" />
 
     <!-- En-tête : couverture, type et collections, titre, appartenance, tags, actions -->
     <section
@@ -252,15 +235,25 @@
       @saved="loadItem(item!.id)"
     />
   </div>
+  <LoadError
+    v-else-if="loadError"
+    :error="loadError"
+    :not-found-text="t('items.detail.notFound')"
+    :back="{ to: '/items', label: t('layout.nav.catalog') }"
+    @retry="loadItem(id)"
+  />
 </template>
 
 <script setup lang="ts">
 import { computed, nextTick, onMounted, reactive, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import AppSpinner from "@/components/common/AppSpinner.vue";
+import LoadError from "@/components/common/LoadError.vue";
+import ItemBreadcrumb from "@/components/item/ItemBreadcrumb.vue";
 import { itemApi } from "@/api/client";
 import { useAuthStore } from "@/stores/auth";
 import { useLang } from "@/composables/useLang";
+import { usePageTitle } from "@/composables/usePageTitle";
 import { useNotify } from "@/composables/useNotify";
 import { MOBILE_QUERY, useMediaQuery } from "@/composables/useMediaQuery";
 import {
@@ -313,6 +306,8 @@ const itemCollections = ref<ItemCollectionMembership[]>([]);
 // Notes du premier bloc et compteur des actualités (composables/useItemReviews).
 const reviews = reactive(useItemReviews());
 const loading = ref(true);
+/** Échec du chargement, montré à la place de la page (audit U-027). */
+const loadError = ref<unknown>(null);
 
 const editDialogVisible = ref(false);
 const addToCollectionVisible = ref(false);
@@ -325,6 +320,7 @@ const schema = computed(
 const title = computed(() =>
   item.value ? itemLabel(item.value, lang.value) : "",
 );
+usePageTitle(() => title.value);
 
 type Tab =
   "relations" | "collections" | "images" | "reviews" | "articles" | "history";
@@ -373,6 +369,7 @@ async function loadCollections(itemId: string) {
 
 async function loadItem(id: string) {
   loading.value = true;
+  loadError.value = null;
   try {
     const [i] = await Promise.all([itemApi.get(id), fetchRelations(id, 1)]);
     item.value = i;
@@ -380,7 +377,7 @@ async function loadItem(id: string) {
     loadCollections(id);
     reviews.load(id);
   } catch (e) {
-    notifyError(e, t("items.detail.notFound"));
+    loadError.value = e;
   } finally {
     loading.value = false;
   }

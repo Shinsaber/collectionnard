@@ -179,6 +179,25 @@ describe("ItemDetailView", () => {
     expect(w.html()).not.toContain("javascript:");
   });
 
+  // Audit U-027 : un échec laissait une page vide sous un message éphémère.
+  it("un échec du chargement se dit, et « Réessayer » recharge la fiche", async () => {
+    api.get
+      .mockRejectedValueOnce(new Error("réseau"))
+      .mockResolvedValue(item({ title: "Breaking Bad" }));
+    const w = mount(ItemDetailView, {
+      props: { id: "e0000000-0000-0000-0000-000000000501" },
+      global: { plugins: [ElementPlus], stubs },
+    });
+    await flushPromises();
+    expect(w.find("h1").exists()).toBe(false);
+    expect(w.get('[data-test="load-error"]').attributes("role")).toBe("alert");
+    await w.get('[data-test="load-retry"]').trigger("click");
+    await flushPromises();
+    expect(api.get).toHaveBeenCalledTimes(2);
+    expect(w.find('[data-test="load-error"]').exists()).toBe(false);
+    expect(w.find("h1").exists()).toBe(true);
+  });
+
   it("signale un item introuvable sans afficher de fiche", async () => {
     api.get.mockRejectedValue(new Error("404"));
     const w = mount(ItemDetailView, {

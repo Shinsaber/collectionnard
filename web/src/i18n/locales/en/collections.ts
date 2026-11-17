@@ -31,6 +31,7 @@ const en: typeof fr = {
     sortQuantity: "Most copies",
     multiple: "Several copies",
     noMatch: "No lot matches these criteria.",
+    results: "no lot found | {n} lot found | {n} lots found",
   },
   lots: {
     copies: "no copies | {n} copy | {n} copies",

@@ -5,6 +5,11 @@ const en: typeof fr = {
   back: "Back",
   cancel: "Cancel",
   close: "Close",
+  loadError: {
+    failed: "Loading failed",
+    notFound: "Not found",
+    retry: "Try again",
+  },
   closeGuard: {
     message: "Close without finishing? What you chose or entered will be lost.",
     close: "Close",

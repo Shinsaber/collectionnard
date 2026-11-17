@@ -183,15 +183,20 @@ describe("StatsView", () => {
     w.unmount();
   });
 
-  it("signale des statistiques indisponibles sans laisser tourner le chargement", async () => {
-    api.mine.mockRejectedValue(new Error("réseau"));
+  // Audit U-027 : un échec laissait la page vide, sous un message éphémère.
+  it("un échec dit l'échec, sans état vide, et « Réessayer » recharge", async () => {
+    api.mine
+      .mockRejectedValueOnce(new Error("réseau"))
+      .mockResolvedValue(sample());
     const { w } = await mountView();
-    expect(document.body.querySelector(".el-message")?.textContent).toContain(
-      "Statistiques indisponibles.",
+    expect(w.get('[data-test="load-error"]').text()).toContain(
+      "Chargement impossible",
     );
-    expect(w.find('[role="status"]').exists()).toBe(false);
-    expect(w.find('[data-test="stats-collections"]').exists()).toBe(false);
     expect(w.find('[data-test="stats-empty"]').exists()).toBe(false);
+    await w.get('[data-test="load-retry"]').trigger("click");
+    await flushPromises();
+    expect(w.find('[data-test="load-error"]').exists()).toBe(false);
+    expect(w.find('[data-test="stats-collections"]').exists()).toBe(true);
     w.unmount();
   });
 });

@@ -107,6 +107,7 @@ import { onMounted, reactive, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { domainApi } from "@/api/client";
 import { useLang } from "@/composables/useLang";
+import { useAnnounce } from "@/composables/useAnnounce";
 import { useNotify } from "@/composables/useNotify";
 import { useConfirmDialog } from "@/composables/useConfirmDialog";
 import { useMetaTypes } from "@/stores/metaTypes";
@@ -118,6 +119,7 @@ import type { DomainInfo, DomainInstallReport } from "@/api/types";
 const { t } = useI18n();
 const { lang } = useLang();
 const { notifyError, notifySuccess } = useNotify();
+const { announce } = useAnnounce();
 const { confirm } = useConfirmDialog();
 const metaTypes = useMetaTypes();
 
@@ -153,11 +155,24 @@ async function load() {
   }
 }
 
+/** Le rapport s'affiche sous le domaine sans être lu : il est annoncé (audit U-056). */
+function announceReport(d: DomainInfo, rep: DomainInstallReport) {
+  const name = text(d.title) || d.id;
+  announce(
+    rep.errors.length
+      ? t("admin.domains.errorsTitle")
+      : rep.applied
+        ? t("admin.domains.done", { name })
+        : t("admin.domains.simulated", { name }),
+  );
+}
+
 async function simulate(d: DomainInfo) {
   if (busy.value) return;
   busy.value = `dry:${d.id}`;
   try {
     reports[d.id] = await domainApi.install(d.id, true);
+    announceReport(d, reports[d.id]!);
   } catch (e) {
     notifyError(e);
   } finally {
@@ -174,6 +189,7 @@ async function apply(d: DomainInfo) {
   try {
     const rep = await domainApi.install(d.id, false);
     reports[d.id] = rep;
+    announceReport(d, rep);
     if (rep.applied) {
       notifySuccess(t("admin.domains.done", { name }));
       metaTypes.invalidate();

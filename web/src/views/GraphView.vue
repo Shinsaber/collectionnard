@@ -37,11 +37,21 @@
     />
 
     <AppSpinner v-if="loading" />
+    <LoadError
+      v-else-if="loadError"
+      :error="loadError"
+      :back="{ to: `/items/${id}`, label: t('graph.view.backToItem') }"
+      @retry="loadGraph"
+    />
 
-    <!-- Hauteur : l'écran moins l'en-tête (et la barre d'onglets sous `lg`). -->
+    <!-- Hauteur : l'écran moins l'en-tête (et la barre d'onglets sous `lg`). Une image pour les lecteurs d'écran,
+         résumée ; ses nœuds se lisent dans la liste dessous (audit U-033). -->
     <div
       v-else
+      role="img"
+      :aria-label="summary"
       class="h-[calc(100dvh-18rem)] min-h-105 overflow-hidden rounded-2xl bg-surface shadow-card lg:h-[calc(100dvh-13rem)]"
+      data-test="graph-canvas"
     >
       <div ref="cyContainer" class="size-full"></div>
     </div>
@@ -49,6 +59,7 @@
     <!-- Légende des types -->
     <ul
       v-if="!loading && Object.keys(typeColors).length"
+      data-test="graph-legend"
       class="mt-3 flex flex-wrap gap-x-4 gap-y-2 px-1"
     >
       <li
@@ -64,6 +75,15 @@
         {{ typeDisplay(String(typeName)) }}
       </li>
     </ul>
+
+    <GraphNodeList
+      v-if="graphData && !loading"
+      :root-id="graphData.root.id"
+      :nodes="allNodes"
+      :label="nodeTitle"
+      :type-label="(n) => typeDisplay(n.type)"
+      @open="openNode"
+    />
 
     <GraphNodeDialog
       v-model:visible="nodeDialogVisible"
@@ -90,6 +110,7 @@ import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
 import { useTheme } from "@/composables/useTheme";
 import AppSpinner from "@/components/common/AppSpinner.vue";
+import LoadError from "@/components/common/LoadError.vue";
 import PageHeader from "@/components/common/PageHeader.vue";
 import cytoscape from "cytoscape";
 import type { Core } from "cytoscape";
@@ -114,6 +135,7 @@ import {
   nodeWidth,
 } from "@/lib/graphStyle";
 import GraphNodeDialog from "@/components/graph/GraphNodeDialog.vue";
+import GraphNodeList from "@/components/graph/GraphNodeList.vue";
 import type { GraphNode, GraphEdge, GraphResponse } from "@/api/types";
 
 const props = defineProps<{ id: string }>();
@@ -128,10 +150,30 @@ const { lang } = useLang();
 const { t } = useI18n();
 const { notifyError } = useNotify();
 const loading = ref(true);
+/** Échec du chargement, montré à la place de la page (audit U-027). */
+const loadError = ref<unknown>(null);
 
 // Node detail modal
 const selectedNode = ref<GraphNode | null>(null);
 const nodeDialogVisible = ref(false);
+function openNode(n: GraphNode) {
+  selectedNode.value = n;
+  nodeDialogVisible.value = true;
+}
+
+/** Dernier graphe chargé : résumé et liste des nœuds, l'alternative non visuelle (audit U-033). */
+const graphData = ref<GraphResponse | null>(null);
+const allNodes = computed(() =>
+  graphData.value
+    ? [graphData.value.root, ...(graphData.value.nodes ?? [])]
+    : [],
+);
+const summary = computed(() =>
+  t("graph.view.summary", {
+    nodes: t("graph.view.nodeCount", allNodes.value.length),
+    edges: t("graph.view.edgeCount", graphData.value?.edges?.length ?? 0),
+  }),
+);
 
 let cy: Core | null = null;
 
@@ -217,11 +259,13 @@ function openItem(id: string) {
 // ── Graph loading ──
 async function loadGraph() {
   loading.value = true;
+  loadError.value = null;
   selectedNode.value = null;
 
   try {
     const graph = await itemApi.graph(props.id, { max_depth: maxDepth.value });
     truncated.value = graph.truncated;
+    graphData.value = graph;
 
     loading.value = false;
     await nextTick();
@@ -229,8 +273,8 @@ async function loadGraph() {
 
     renderGraph(graph);
   } catch (e) {
+    loadError.value = e;
     loading.value = false;
-    notifyError(e, t("graph.view.loadFailed"));
   }
 }
 
@@ -288,10 +332,9 @@ function renderGraph(graph: GraphResponse) {
   });
 
   // Node click → detail modal
-  cy.on("tap", "node", (evt) => {
-    selectedNode.value = evt.target.data("nodeData") as GraphNode;
-    nodeDialogVisible.value = true;
-  });
+  cy.on("tap", "node", (evt) =>
+    openNode(evt.target.data("nodeData") as GraphNode),
+  );
 
   // Click on empty space → close modal
   cy.on("tap", (evt) => {

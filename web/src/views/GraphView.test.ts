@@ -200,10 +200,9 @@ describe("GraphView", () => {
       label: "Contient le tome\n#3",
     });
     // Lot E (audit 2026-11-11) : la légende n'apparaissait qu'au rendu suivant (couleurs non réactives).
-    expect(w.findAll("ul li").map((li) => li.text())).toEqual([
-      "Édition",
-      "Tome",
-    ]);
+    expect(
+      w.findAll('[data-test="graph-legend"] li').map((li) => li.text()),
+    ).toEqual(["Édition", "Tome"]);
 
     expect(w.find(".el-alert").exists()).toBe(false);
     w.unmount();
@@ -250,6 +249,36 @@ describe("GraphView", () => {
     w.unmount();
   });
 
+  // Audit U-033 : le graphe n'avait ni rôle ni nom, et ses nœuds ne s'ouvraient qu'au toucher ou au clic.
+  it("résume le graphe, et liste ses nœuds par profondeur en boutons qui ouvrent leur détail", async () => {
+    api.graph.mockResolvedValue(graph());
+    const { w } = await mountView();
+    const canvas = w.get('[data-test="graph-canvas"]');
+    expect(canvas.attributes("role")).toBe("img");
+    expect(canvas.attributes("aria-label")).toBe("2 nœuds, 1 lien");
+
+    const groups = w.findAll('[data-test="graph-depth"]');
+    expect(groups.map((g) => g.find("h3").text())).toEqual([
+      "Point de départ",
+      "Profondeur 1",
+    ]);
+    const nodes = w.findAll('[data-test="graph-node"]');
+    expect(nodes.map((n) => n.text())).toEqual([
+      expect.stringContaining("Dragon Ball (Glénat)"),
+      expect.stringContaining("3. Le Roi"),
+    ]);
+    expect(nodes[1]!.element.tagName).toBe("BUTTON");
+    await nodes[1]!.trigger("click");
+    await flushPromises();
+    expect(
+      document.body.querySelector(".el-dialog .el-dialog__title")?.textContent,
+    ).toBe("3. Le Roi");
+    expect(w.get('[data-test="graph-relations-link"]').attributes("href")).toBe(
+      `/items/${ROOT}`,
+    );
+    w.unmount();
+  });
+
   it("referme le détail quand on touche le fond du graphe", async () => {
     api.graph.mockResolvedValue(graph());
     const { w } = await mountView();
@@ -285,10 +314,9 @@ describe("GraphView", () => {
     expect(cyto.instances).toHaveLength(2);
     expect(cyto.instances[0]!.destroyed).toBe(true);
     // Légende : nom affiché de chaque type (x-title), dans l'ordre d'apparition.
-    expect(w.findAll("ul li").map((li) => li.text())).toEqual([
-      "Édition",
-      "Tome",
-    ]);
+    expect(
+      w.findAll('[data-test="graph-legend"] li').map((li) => li.text()),
+    ).toEqual(["Édition", "Tome"]);
     w.unmount();
   });
 
@@ -314,14 +342,21 @@ describe("GraphView", () => {
     w.unmount();
   });
 
-  it("signale un graphe indisponible sans dessiner ni laisser tourner le chargement", async () => {
-    api.graph.mockRejectedValue(new Error("réseau"));
+  // Audit U-027 : un échec laissait le cadre du graphe vide.
+  it("un échec dit l'échec, sans dessiner, et « Réessayer » recharge", async () => {
+    api.graph
+      .mockRejectedValueOnce(new Error("réseau"))
+      .mockResolvedValue(graph());
     const { w } = await mountView();
-    expect(document.body.querySelector(".el-message")?.textContent).toContain(
-      "Graphe indisponible",
-    );
+    const alert = w.get('[data-test="load-error"]');
+    expect(alert.attributes("role")).toBe("alert");
+    expect(alert.text()).toContain("Chargement impossible");
     expect(cyto.instances).toHaveLength(0);
-    expect(w.find('[role="status"]').exists()).toBe(false);
+    await w.get('[data-test="load-retry"]').trigger("click");
+    await flushPromises();
+    expect(api.graph).toHaveBeenCalledTimes(2);
+    expect(w.find('[data-test="load-error"]').exists()).toBe(false);
+    expect(cyto.instances).toHaveLength(1);
     w.unmount();
   });
 

@@ -27,9 +27,14 @@
         >
       </div>
     </header>
-    <main class="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6">
+    <main
+      id="contenu"
+      tabindex="-1"
+      class="mx-auto w-full max-w-6xl flex-1 px-4 py-6 outline-none sm:px-6"
+    >
       <RouterView />
     </main>
+    <AnnounceRegion />
   </div>
 </template>
 
@@ -39,6 +44,7 @@
 import { useI18n } from "vue-i18n";
 import { useMediaQuery } from "@/composables/useMediaQuery";
 import { useAuthStore } from "@/stores/auth";
+import AnnounceRegion from "@/components/common/AnnounceRegion.vue";
 import AppLogo from "./AppLogo.vue";
 import LangSwitch from "./LangSwitch.vue";
 import ThemeToggle from "./ThemeToggle.vue";

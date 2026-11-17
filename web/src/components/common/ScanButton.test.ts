@@ -99,6 +99,12 @@ describe("ScanButton", () => {
     );
     expect(detect).not.toHaveBeenCalled();
     expect(w.emitted("detected")).toBeUndefined();
+    // Audit U-028 : région d'annonce toujours présente dans le dialogue (code lu, résultat de la page Scanner).
+    expect(
+      document.body
+        .querySelector('[data-test="scan-result"]')
+        ?.getAttribute("role"),
+    ).toBe("status");
 
     // Repli : lecture dans une photo, relayée elle aussi.
     const input =

@@ -13,7 +13,6 @@ const en: typeof fr = {
     graph: "Graph",
     viewGraph: "View graph",
     typesUnavailable: "Types unavailable",
-    loadFailed: "Loading failed",
     confirmDelete: "Delete “{label}”?",
     deleted: "Item deleted",
     count: "no results | {n} result | {n} results",

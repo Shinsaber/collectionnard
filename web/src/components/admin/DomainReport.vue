@@ -12,7 +12,7 @@
       </p>
       <DomainReport :report="r" :name-of="nameOf" />
     </div>
-    <p class="text-sm font-semibold" role="status">
+    <p class="text-sm font-semibold">
       {{
         report.from_version
           ? t("admin.domains.reportTitle", {

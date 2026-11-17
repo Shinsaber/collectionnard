@@ -2,16 +2,19 @@
   <AppSpinner v-if="loading && articles.length === 0" />
   <p
     v-else-if="articles.length === 0"
-    class="rounded-2xl bg-surface p-5 text-sm text-muted shadow-card"
+    ref="empty"
+    tabindex="-1"
+    class="rounded-2xl bg-surface p-5 text-sm text-muted shadow-card outline-none"
     data-test="pending-articles-none"
   >
     {{ t("moderation.noPendingArticles") }}
   </p>
-  <div v-else class="flex flex-col gap-4">
+  <div v-else ref="list" class="flex flex-col gap-4">
     <section
       v-for="a in articles"
       :key="a.id"
-      class="flex flex-col gap-2 rounded-2xl bg-bar p-4"
+      tabindex="-1"
+      class="flex flex-col gap-2 rounded-2xl bg-bar p-4 outline-none"
       data-test="pending-article"
     >
       <RouterLink
@@ -69,8 +72,9 @@
 // Articles en attente de validation (I-3), contenu de l'onglet « Articles à valider » de la page Modération :
 // publier se confirme, refuser demande un motif montré à l'auteur. La liste est paginée (audit Q-020) ; `total`
 // remonte à la vue, qui l'affiche dans le libellé de l'onglet.
-import { onMounted } from "vue";
+import { nextTick, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
+import { focusItem } from "@/lib/focus";
 import { moderationApi } from "@/api/client";
 import { useConfirmDialog } from "@/composables/useConfirmDialog";
 import { useLang } from "@/composables/useLang";
@@ -90,6 +94,8 @@ const { notifyError, notifySuccess } = useNotify();
 const { confirm } = useConfirmDialog();
 const { askReason } = useReasonPrompt();
 const notifications = useNotificationsStore();
+const list = ref<HTMLElement | null>(null);
+const empty = ref<HTMLElement | null>(null);
 const {
   data: articles,
   total,
@@ -136,12 +142,22 @@ async function review(id: string, publish: boolean) {
     if (given === null) return;
     reason = given;
   }
+  const index = articles.value.findIndex((a) => a.id === id);
   try {
     await moderationApi.reviewArticle(id, publish, reason);
     notifySuccess(
       t(publish ? "moderation.done.publish" : "moderation.done.reject"),
     );
     await load();
+    // L'article suivant prend la place de celui décidé, et le focus (audit U-032).
+    await nextTick();
+    focusItem(
+      list.value?.querySelectorAll<HTMLElement>(
+        '[data-test="pending-article"]',
+      ) ?? [],
+      index,
+      empty.value,
+    );
     notifications.refresh().catch(() => undefined);
   } catch (e) {
     notifyError(e);

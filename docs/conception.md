@@ -657,7 +657,9 @@ d'ajout sans résultat notées dans `docs/idées.md`.
 - [x] **Lot 3 — Ajout d'un item à une collection en étapes** (2026-11-16 : U-003) : Trouver, Exemplaires, Détails ;
       résultats en cartes radio natives (`ItemSearchPicker`), annonces, focus sur chaque étape, fermeture confirmée
       (`useCloseGuard`).
-- [ ] **Lot 4 — Focus, annonces et erreurs de chargement** (U-026 à U-028, U-031 à U-033, U-056).
+- [x] **Lot 4 — Focus, annonces et erreurs de chargement** (2026-11-17 : U-026 à U-028, U-031 à U-033, U-056) :
+      titre et focus à chaque page, `LoadError` aux onze emplacements, région d'annonce commune (`useAnnounce`),
+      visionneuse qui rend le focus, modération qui le garde, graphe lisible sans le dessin.
 - [ ] **Lot 5 — Formulaires et images** (U-016, U-018, U-019, U-022, U-024, U-025, U-042, U-049, U-053, U-054).
 - [ ] **Lot 6 — Confirmations et état dans l'URL** (U-023, U-029, U-030, U-040, U-041, U-051, U-052).
 - [ ] **Lot 7 — Sémantique et finitions** (U-034 à U-037, U-046 à U-048, U-050, U-055, U-057, U-058).

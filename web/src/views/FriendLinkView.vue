@@ -2,6 +2,7 @@
   <div class="mx-auto flex w-full max-w-md flex-col gap-6">
     <PageHeader :title="t('friends.link.title')" />
     <AppSpinner v-if="loading" />
+    <LoadError v-else-if="loadError" :error="loadError" @retry="open" />
     <p
       v-else-if="!link"
       class="rounded-2xl bg-surface p-5 text-muted shadow-card"
@@ -47,6 +48,7 @@ import { friendLinkApi } from "@/api/client";
 import { useNotify } from "@/composables/useNotify";
 import { useAuthStore } from "@/stores/auth";
 import AppSpinner from "@/components/common/AppSpinner.vue";
+import LoadError from "@/components/common/LoadError.vue";
 import PageHeader from "@/components/common/PageHeader.vue";
 import UserAvatar from "@/components/account/UserAvatar.vue";
 import type { FriendLink } from "@/api/types";
@@ -59,6 +61,8 @@ const { notifyError, notifySuccess } = useNotify();
 
 const link = ref<FriendLink | null>(null);
 const loading = ref(true);
+/** Échec du chargement, montré à la place de la page (audit U-027). */
+const loadError = ref<unknown>(null);
 const accepting = ref(false);
 
 const ownerName = computed(
@@ -68,20 +72,24 @@ const own = computed(
   () => !!link.value && link.value.user?.username === auth.user?.username,
 );
 
-onMounted(async () => {
+/** Lien inconnu ou usé : « invalide » ; toute autre erreur : l'échec, à réessayer (audit U-027). */
+async function open() {
   if (!props.token) {
     loading.value = false;
     return;
   }
+  loading.value = true;
+  loadError.value = null;
   try {
     link.value = await friendLinkApi.open(props.token);
   } catch (e) {
     const status = (e as { response?: { status?: number } })?.response?.status;
-    if (status !== 404) notifyError(e);
+    if (status !== 404) loadError.value = e;
   } finally {
     loading.value = false;
   }
-});
+}
+onMounted(open);
 
 async function accept() {
   accepting.value = true;

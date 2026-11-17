@@ -40,3 +40,63 @@ describe("routeur — lien d'ami", () => {
     expect(back.matched).toEqual([]);
   });
 });
+
+// Audit U-026 : aucun titre par page, et le focus restait sur le lien activé (ou tombait sur `body`) : un
+// changement de page n'était pas annoncé.
+describe("routeur — titre et focus à chaque page", () => {
+  beforeEach(async () => {
+    setActivePinia(createPinia());
+    localStorage.clear();
+    const { useAuthStore } = await import("@/stores/auth");
+    const auth = useAuthStore();
+    auth.token = "jeton";
+    auth.user = {
+      id: "u1",
+      username: "camille",
+      email: "",
+      role: "admin",
+      created_at: "",
+      updated_at: "",
+    };
+    // `localStorage.clear()` efface aussi la langue mémorisée des tests (`tests/setup.ts`).
+    const { useLang } = await import("@/composables/useLang");
+    useLang().setLang("fr");
+    document.body.innerHTML =
+      '<button id="lien">lien</button><main id="contenu" tabindex="-1"></main>';
+    await router.push("/");
+  });
+  afterEach(() => {
+    document.body.innerHTML = "";
+  });
+
+  it("chaque route nommée a son titre", async () => {
+    const { i18n } = await import("@/i18n");
+    const names = router
+      .getRoutes()
+      .map((r) => r.name)
+      .filter((n): n is string => typeof n === "string");
+    expect(names.length).toBeGreaterThan(30);
+    const missing = names.filter(
+      (n) => !i18n.global.te(`layout.titles.${n}`, "fr"),
+    );
+    expect(missing).toEqual([]);
+  });
+
+  it("pose le titre de la page et place le focus sur le contenu", async () => {
+    document.getElementById("lien")!.focus();
+    await router.push("/collections");
+    await new Promise((r) => setTimeout(r));
+    expect(document.title).toBe("Mes collections · Collectionnard");
+    expect(document.activeElement?.id).toBe("contenu");
+  });
+
+  it("ne déplace pas le focus quand seule la requête change", async () => {
+    await router.push("/collections");
+    await new Promise((r) => setTimeout(r));
+    document.getElementById("lien")!.focus();
+    await router.push("/collections?page=2");
+    await new Promise((r) => setTimeout(r));
+    expect(document.activeElement?.id).toBe("lien");
+    expect(document.title).toBe("Mes collections · Collectionnard");
+  });
+});

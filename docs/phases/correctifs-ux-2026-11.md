@@ -1,7 +1,7 @@
 # Correctifs de l'audit d'ergonomie du 2026-11-14 — lots 0 à 7
 
 Branche `correctifs-ux-2026-11`, ouverte depuis `main` le 2026-11-15 ; son premier commit pose le rapport et ce plan.
-U-004 corrigé, lots 0 et 1 livrés le 2026-11-15, lots 2 et 3 le 2026-11-16. Les décisions du mainteneur sont prises (2026-11-15, ci-dessous) ; les
+U-004 corrigé, lots 0 et 1 livrés le 2026-11-15, lots 2 et 3 le 2026-11-16, lot 4 le 2026-11-17. Les décisions du mainteneur sont prises (2026-11-15, ci-dessous) ; les
 lots les appliquent.
 
 Source : le [rapport d'audit du 2026-11-14](../audits/2026-11-14.md), premier audit d'ergonomie et d'accessibilité du
@@ -306,22 +306,39 @@ titre).
 
 ## Lot 4 — Focus, annonces et erreurs de chargement
 
-- [ ] **U-026 — Titre et focus au changement de page.** `meta.title` (clé i18n) sur chaque route ; `afterEach` qui pose
-      « Titre · Collectionnard » et place le focus sur `#contenu`, sauf quand seule la requête change ; titre dynamique
-      (fiche, collection, profil) par un composable `usePageTitle`. Test, vu en échec : `router/index.test.ts`.
-- [ ] **U-027 — Erreur de chargement.** Composant `LoadError.vue` (`role="alert"`, message de l'API, « Réessayer »,
-      lien de retour facultatif) ; un 404 reste « introuvable », les autres erreurs disent l'échec. Posé aux onze
-      emplacements du rapport. Tests : un cas « échec puis Réessayer » dans le test de chaque vue, vu en échec.
-- [ ] **U-028 — Annonces.** Région `role="status"` permanente dans `AppLayout` et `PublicLayout`, alimentée par
-      `useAnnounce()` : total du catalogue après chaque chargement, résultats filtrés d'une collection, résultat d'un
-      scan (région permanente qui englobe le slot du scan continu). Tests : texte de la région.
-- [ ] **U-031 — Visionneuse.** Focus rendu au déclencheur, Tab bouclé (`inert` sur `#app` pendant l'ouverture),
-      flèches pour déplacer l'image agrandie. Test : `ImageLightbox.test.ts`.
-- [ ] **U-032 — Modération.** Liste gardée pendant le rechargement (indicateur en surimpression), focus sur la carte
-      suivante après une décision ; idem dans `PendingArticles`. Test : `ModerationView.test.ts`.
-- [ ] **U-033 — Graphe.** `role="img"` et résumé sur le conteneur ; sous le graphe, liste des nœuds par profondeur en
-      boutons qui ouvrent `GraphNodeDialog` ; lien vers la fiche ; `LoadError`. Test : `GraphView.test.ts`.
-- [ ] **U-056 — Rapports d'import** annoncés par `useAnnounce`.
+Livré le 2026-11-17. Chaque test ci-dessous a été vu en échec sur l'ancien code.
+
+- [x] **U-026 — Titre et focus au changement de page.** Titre par nom de route dans `layout.titles` (plutôt qu'un
+      `meta.title` route par route : tout au même endroit, et le test du routeur exige un titre pour chaque route
+      nommée) ; `afterEach` pose « Titre · Collectionnard » et place le focus sur `#contenu` (ajouté à
+      `PublicLayout`), sauf au premier chargement et quand seule la requête change ; titre propre par
+      `usePageTitle` (fiche, collection, profil public, collection publique ou partagée), qui suit la langue. Tests :
+      `router/index.test.ts`, `usePageTitle.test.ts` ; vérifié dans Chromium.
+- [x] **U-027 — Erreur de chargement.** `common/LoadError.vue` (`role="alert"`, message de l'API, « Réessayer », lien
+      de retour facultatif ; un 404 reste « introuvable », sans « Réessayer »), posé aux onze emplacements : fiche,
+      catalogue, collection, statistiques et celles d'une collection, prêts et cadeaux, inscription (une coupure n'est
+      plus une invitation invalide), collection publique ou partagée, profil public, lien d'ami, graphe. Il remplace le
+      toast éphémère. Un cas « échec puis Réessayer » dans le test de chaque vue, et `LoadError.test.ts`. Le fil
+      d'Ariane de la fiche passe dans `item/ItemBreadcrumb.vue` pour garder `ItemDetailView` sous 400 lignes (G6).
+- [x] **U-028 — Annonces.** `common/AnnounceRegion` (`role="status"` permanent) dans `AppLayout` et `PublicLayout`,
+      alimentée par `useAnnounce()` (vidée puis remplie : une même phrase est redite) : total du catalogue après chaque
+      chargement, lots trouvés par le filtrage d'une collection. Dans le scanner, région permanente qui englobe le code
+      lu et le slot du scan continu, dans le dialogue même (`aria-modal` isole le reste de la page). Tests :
+      `AnnounceRegion.test.ts`, `ItemsView`, `CollectionDetailView`, `ScanButton`.
+- [x] **U-031 — Visionneuse.** À l'ouverture, le déclencheur est mémorisé et les autres enfants de `body` deviennent
+      inertes (un dialogue dessous compris) : Tab reste dans la visionneuse ; à la fermeture, focus rendu au
+      déclencheur ; flèches qui déplacent l'image agrandie (ajustée, elles changent d'image). Test :
+      `ImageLightbox.test.ts`.
+- [x] **U-032 — Modération.** La file reste affichée pendant le rechargement (`aria-busy`), puis le focus passe à la
+      cible qui prend la place de la décidée, ou au message de file vide (`lib/focus.ts`, `focusItem`) ; idem dans
+      `PendingArticles`. Tests : `ModerationView.test.ts`, `PendingArticles.test.ts`, `focus.test.ts`.
+- [x] **U-033 — Graphe.** `role="img"` et résumé (« 2 nœuds, 1 lien ») sur le conteneur ; dessous, la liste des nœuds
+      par profondeur en boutons qui ouvrent `GraphNodeDialog`, repliée dans un `details`, et un lien vers la fiche
+      (`graph/GraphNodeList.vue`) ; `LoadError` d'U-027. Tests : `GraphView.test.ts`, `GraphNodeList.test.ts`.
+- [x] **U-056 — Rapports d'import et de domaine** annoncés par `useAnnounce` ; le `role="status"` inséré avec son
+      contenu dans `DomainReport` est retiré. Tests : `ImportExportView.test.ts`, `DomainsView.test.ts`.
+
+**Vérification** : lint, format, types, `test:coverage` ; contrôles Playwright deux fois de suite, sans écart.
 
 ## Lot 5 — Formulaires et images
 

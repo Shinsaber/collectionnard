@@ -76,6 +76,7 @@
 import { computed, ref, useId } from "vue";
 import { useI18n } from "vue-i18n";
 import { importExportApi } from "@/api/client";
+import { useAnnounce } from "@/composables/useAnnounce";
 import { useNotify } from "@/composables/useNotify";
 import { useConfirmDialog } from "@/composables/useConfirmDialog";
 import { useMetaTypes } from "@/stores/metaTypes";
@@ -95,6 +96,7 @@ const ENTITIES: ImportEntity[] = [
 
 const { t } = useI18n();
 const { notifyError, notifySuccess } = useNotify();
+const { announce } = useAnnounce();
 const { confirm } = useConfirmDialog();
 const metaTypes = useMetaTypes();
 const fileId = useId();
@@ -135,6 +137,15 @@ async function run(dryRun: boolean): Promise<ImportReport | null> {
   busy.value = dryRun ? "dry" : "apply";
   try {
     report.value = await importExportApi.importCatalog(file.value, dryRun);
+    // Le rapport s'affiche sous les boutons sans être lu : il est annoncé (audit U-056).
+    const n = report.value.errors.length;
+    announce(
+      n
+        ? t("admin.importExport.hasErrors", n)
+        : dryRun
+          ? t("admin.importExport.simulationOk")
+          : t("admin.importExport.imported"),
+    );
     return report.value;
   } catch (e) {
     notifyError(e, t("admin.importExport.importFailed"));

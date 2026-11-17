@@ -5,7 +5,14 @@ export default {
     depth: "Profondeur :",
     truncated:
       "Graphe tronqué : la limite de nœuds du serveur est atteinte. Réduisez la profondeur pour voir l'ensemble des relations.",
-    loadFailed: "Graphe indisponible",
+    backToItem: "Retour à la fiche",
+    summary: "{nodes}, {edges}",
+    nodeCount: "aucun nœud | {n} nœud | {n} nœuds",
+    edgeCount: "aucun lien | {n} lien | {n} liens",
+    nodes: "Liste des nœuds ({n})",
+    root: "Point de départ",
+    atDepth: "Profondeur {n}",
+    relationsLink: "Les relations dans la fiche",
     schemasFailed: "Schémas des types indisponibles",
   },
   nodeDialog: {

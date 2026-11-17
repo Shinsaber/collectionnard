@@ -1,6 +1,7 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import ElementPlus from "element-plus";
+import { useAnnounce } from "@/composables/useAnnounce";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { nextTick } from "vue";
 import { useLang } from "@/composables/useLang";
@@ -75,6 +76,10 @@ describe("DomainsView", () => {
       .trigger("click");
     await flushPromises();
     expect(api.install).toHaveBeenCalledWith("books", true);
+    // Audit U-056 : le rapport est annoncé.
+    expect(useAnnounce().message.value).toBe(
+      "Simulation du domaine « Livres » terminée",
+    );
     const req = w.find('[data-test="required-report"]');
     expect(req.text()).toContain(
       "Paquet requis, installé d'abord : Personnes et éditeurs",

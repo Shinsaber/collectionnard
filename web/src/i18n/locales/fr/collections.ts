@@ -33,6 +33,7 @@ export default {
     sortQuantity: "Plus d'exemplaires",
     multiple: "Plusieurs exemplaires",
     noMatch: "Aucun lot ne correspond à ces critères.",
+    results: "aucun lot trouvé | {n} lot trouvé | {n} lots trouvés",
   },
   // Lots (P7-1) : exemplaires identiques d'un item ; un item peut former plusieurs lots d'une collection.
   lots: {

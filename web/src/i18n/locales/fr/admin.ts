@@ -142,6 +142,7 @@ export default {
     confirm:
       "Appliquer « {name} » sur cette instance ? Les types modifiés localement gardent leurs modifications.",
     done: "Domaine « {name} » appliqué",
+    simulated: "Simulation du domaine « {name} » terminée",
     failed: "Domaines indisponibles",
     reportTitle: "Simulation : v{from} → v{to}",
     reportTitleNew: "Simulation : installation de la v{to}",

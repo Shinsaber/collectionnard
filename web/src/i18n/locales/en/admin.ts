@@ -142,6 +142,7 @@ const en: typeof fr = {
     confirm:
       "Apply “{name}” on this instance? Types changed locally keep their changes.",
     done: "Domain “{name}” applied",
+    simulated: "Simulation of domain “{name}” finished",
     failed: "Domains unavailable",
     reportTitle: "Simulation: v{from} → v{to}",
     reportTitleNew: "Simulation: installing v{to}",

@@ -1,6 +1,7 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import ElementPlus from "element-plus";
+import { useAnnounce } from "@/composables/useAnnounce";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { nextTick } from "vue";
 import { createMemoryHistory, createRouter } from "vue-router";
@@ -237,6 +238,23 @@ describe("CollectionDetailView", () => {
     expect(w.findComponent(CollectionItemList).props("emptyText")).toBe(
       t("collections.toolbar.noMatch"),
     );
+    // Audit U-028 : l'en-tête garde le total ; le nombre de lots trouvés est annoncé.
+    await flushPromises();
+    expect(useAnnounce().message.value).toBe("1 lot trouvé");
+  });
+
+  // Audit U-027 : un échec laissait une page vide sous un message éphémère.
+  it("un échec du chargement se dit, et « Réessayer » recharge la collection", async () => {
+    api.get.mockRejectedValueOnce(new Error("réseau"));
+    const w = await mountDetail();
+    expect(w.find("h1").exists()).toBe(false);
+    expect(w.get('[data-test="load-error"]').text()).toContain(
+      "Chargement impossible",
+    );
+    await w.get('[data-test="load-retry"]').trigger("click");
+    await flushPromises();
+    expect(w.find("h1").text()).toBe("Mes mangas");
+    expect(api.listItems).toHaveBeenCalled();
   });
 
   it("n'affiche rien d'une collection introuvable", async () => {

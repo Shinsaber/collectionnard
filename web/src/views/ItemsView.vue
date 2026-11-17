@@ -56,7 +56,10 @@
 
     <div class="flex items-start gap-5">
       <section class="min-w-0 flex-1">
+        <!-- Un échec n'est pas un catalogue vide (audit U-027). -->
+        <LoadError v-if="loadError" :error="loadError" @retry="load" />
         <ItemList
+          v-else
           :items="pag.data.value"
           :loading="pag.loading.value"
           :can-edit="auth.canEditCatalog"
@@ -142,6 +145,7 @@ import { useRoute, useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
 import { importExportApi, itemApi } from "@/api/client";
 import { useMetaTypes } from "@/stores/metaTypes";
+import { useAnnounce } from "@/composables/useAnnounce";
 import { useNotify } from "@/composables/useNotify";
 import { useConfirmDialog } from "@/composables/useConfirmDialog";
 import { usePagination } from "@/composables/usePagination";
@@ -166,6 +170,7 @@ import {
 } from "@/lib/itemSearch";
 import ItemEditDialog from "@/components/item/ItemEditDialog.vue";
 import ItemList from "@/components/item/ItemList.vue";
+import LoadError from "@/components/common/LoadError.vue";
 import ItemsFilterBar from "@/components/item/ItemsFilterBar.vue";
 import ItemsSearchBar from "@/components/item/ItemsSearchBar.vue";
 import CatalogFilters from "@/components/item/CatalogFilters.vue";
@@ -180,6 +185,7 @@ const router = useRouter();
 const { t } = useI18n();
 const { lang } = useLang();
 const { notifyError, notifySuccess } = useNotify();
+const { announce } = useAnnounce();
 const { confirm } = useConfirmDialog();
 const isWide = useMediaQuery(WIDE_QUERY);
 const isMobile = useMediaQuery(MOBILE_QUERY);
@@ -188,6 +194,8 @@ const metaTypes = useMetaTypes();
 const itemTypes = computed(() => metaTypes.itemTypes);
 // Les paramètres viennent de toQuery (noms et valeurs déjà conformes à ItemListParams).
 const pag = usePagination((p) => itemApi.list(p as ItemListParams));
+/** Échec du chargement, montré à la place de la page (audit U-027). */
+const loadError = ref<unknown>(null);
 const total = computed(() => pag.total.value);
 
 const dialogVisible = ref(false);
@@ -326,7 +334,11 @@ const sortOptions = computed(() => {
 function load() {
   pag.page.value = state.value.page ?? 1;
   const { page: _page, ...params } = toQuery(state.value);
-  pag.load(params).catch((e) => notifyError(e, t("items.list.loadFailed")));
+  loadError.value = null;
+  pag
+    .load(params)
+    .then(() => announce(t("items.list.count", total.value)))
+    .catch((e) => (loadError.value = e));
 }
 
 onMounted(async () => {

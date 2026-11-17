@@ -237,28 +237,44 @@ const tools = computed(() => [
 ]);
 
 // ── Ouverture / fermeture ─────────────────────────────────────────────
+// Audit U-031 : ouverte, le reste de la page (y compris un dialogue dessous) est inerte, et Tab reste dans la
+// visionneuse ; fermée, le focus revient au déclencheur.
+let trigger: HTMLElement | null = null;
+let inerted: Element[] = [];
+/** Rend la page : défilement, écoute de la fenêtre, éléments inertes. */
+function release() {
+  document.documentElement.style.overflow = "";
+  window.removeEventListener("resize", measure);
+  inerted.forEach((el) => el.removeAttribute("inert"));
+  inerted = [];
+}
+
 async function opened() {
   cursor.value = Math.min(Math.max(0, props.index), props.urls.length - 1);
   resetView();
+  trigger = document.activeElement as HTMLElement | null;
   document.documentElement.style.overflow = "hidden";
   window.addEventListener("resize", measure);
   await nextTick();
+  inerted = [...document.body.children].filter(
+    (el) => el !== root.value && !el.hasAttribute("inert"),
+  );
+  inerted.forEach((el) => el.setAttribute("inert", ""));
   measure();
   root.value?.focus();
 }
-watch(visible, (open) => {
+watch(visible, async (open) => {
   if (open) return opened();
-  document.documentElement.style.overflow = "";
-  window.removeEventListener("resize", measure);
+  release();
+  await nextTick();
+  if (trigger?.isConnected) trigger.focus();
+  trigger = null;
 });
 // Montée déjà ouverte : aucun changement de `visible` ne viendra l'initialiser.
 onMounted(() => {
   if (visible.value) opened();
 });
-onBeforeUnmount(() => {
-  document.documentElement.style.overflow = "";
-  window.removeEventListener("resize", measure);
-});
+onBeforeUnmount(release);
 
 function close() {
   visible.value = false;
@@ -353,11 +369,23 @@ function onWheel(e: WheelEvent) {
   setZoom(zoom.value * (e.deltaY < 0 ? STEP : 1 / STEP), toStage(e));
 }
 
+/** Image agrandie : les flèches la déplacent d'un dixième de l'écran (audit U-031). */
+function pan(dx: number, dy: number) {
+  offset.value = {
+    x: offset.value.x + dx * viewport.value.width * 0.1,
+    y: offset.value.y + dy * viewport.value.height * 0.1,
+  };
+  settle();
+}
+
 function onKey(e: KeyboardEvent) {
+  const zoomed = zoom.value > 1;
   const actions: Record<string, () => void> = {
     Escape: close,
-    ArrowLeft: () => step(-1),
-    ArrowRight: () => step(1),
+    ArrowLeft: () => (zoomed ? pan(1, 0) : step(-1)),
+    ArrowRight: () => (zoomed ? pan(-1, 0) : step(1)),
+    ArrowUp: () => zoomed && pan(0, 1),
+    ArrowDown: () => zoomed && pan(0, -1),
     "+": () => zoomBy(STEP),
     "-": () => zoomBy(1 / STEP),
     "0": fit,

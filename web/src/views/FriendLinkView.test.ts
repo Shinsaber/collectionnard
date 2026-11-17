@@ -57,6 +57,23 @@ describe("FriendLinkView", () => {
     expect(push).toHaveBeenCalledWith("/members");
   });
 
+  // Audit U-027 : une panne du serveur ne se distinguait pas d'un lien invalide.
+  it("une panne n'est pas un lien invalide : elle se dit, et « Réessayer » rouvre le lien", async () => {
+    api.open
+      .mockRejectedValueOnce({ response: { status: 500 } })
+      .mockResolvedValue(link);
+    const { w } = await mountView();
+    expect(w.find('[data-test="friend-link-invalid"]').exists()).toBe(false);
+    expect(w.get('[data-test="load-error"]').text()).toContain(
+      "Chargement impossible",
+    );
+    await w.get('[data-test="load-retry"]').trigger("click");
+    await flushPromises();
+    expect(w.find('[data-test="friend-link-invites"]').text()).toContain(
+      "Camille",
+    );
+  });
+
   it("lien invalide : un seul message", async () => {
     api.open.mockRejectedValue({ response: { status: 404 } });
     const { w } = await mountView();

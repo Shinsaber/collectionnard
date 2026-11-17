@@ -335,6 +335,48 @@ describe("ModerationView", () => {
     w.unmount();
   });
 
+  // Audit U-032 : la file était remplacée par l'indicateur le temps du rechargement, et le focus tombait sur body.
+  it("garde la file pendant le rechargement, puis place le focus sur la cible suivante", async () => {
+    const second = { ...reportedReview, target_id: "r2" };
+    let reload!: (v: unknown) => void;
+    api.queue
+      .mockResolvedValueOnce(page([reportedReview, second]))
+      .mockReturnValueOnce(new Promise((r) => (reload = r)))
+      .mockResolvedValue(page([]));
+    const w = await mountView();
+    await w.find('[data-test="moderation-dismiss"]').trigger("click");
+    await flushPromises();
+    await confirmBox();
+    // Rechargement en cours : la file reste là, marquée occupée.
+    expect(w.findAll('[data-test="moderation-item"]')).toHaveLength(2);
+    expect(
+      w.find('[data-test="moderation-queue"]').attributes("aria-busy"),
+    ).toBe("true");
+
+    reload(page([second]));
+    await flushPromises();
+    const cards = w.findAll('[data-test="moderation-item"]');
+    expect(cards).toHaveLength(1);
+    expect(document.activeElement).toBe(cards[0]!.element);
+
+    // Plus rien à traiter : le focus va au message de file vide.
+    await cards[0]!.find('[data-test="moderation-dismiss"]').trigger("click");
+    await flushPromises();
+    // La première boîte peut encore être là, en train de se fermer : on répond à la dernière ouverte.
+    [
+      ...document.querySelectorAll<HTMLButtonElement>(
+        ".el-message-box__btns .el-button--primary",
+      ),
+    ]
+      .slice(-1)[0]!
+      .click();
+    await flushPromises();
+    expect(document.activeElement).toBe(
+      w.get('[data-test="moderation-empty"]').element,
+    );
+    w.unmount();
+  });
+
   it("ne classe rien quand la confirmation est annulée", async () => {
     api.queue.mockResolvedValue(page([reportedReview]));
     const w = await mountView();

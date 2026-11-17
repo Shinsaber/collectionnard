@@ -1,5 +1,6 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import ElementPlus from "element-plus";
+import { useAnnounce } from "@/composables/useAnnounce";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createMemoryHistory, createRouter, type Router } from "vue-router";
 import type { Item, ItemType } from "@/api/types";
@@ -104,6 +105,9 @@ describe("ItemsView", () => {
     );
     expect(w.text()).toContain("Breaking Bad");
     expect(w.find('[data-test="meta"]').text()).toBe(t("items.list.count", 1));
+    // Audit U-028 : le nombre de résultats est annoncé, pas seulement affiché.
+    await flushPromises();
+    expect(useAnnounce().message.value).toBe(t("items.list.count", 1));
     expect(w.text()).toContain(t("items.search.typeChip", { type: "Tome" }));
     // Le champ de recherche reprend la valeur de l'URL ; le tri par pertinence est proposé.
     expect((w.find("input").element as HTMLInputElement).value).toBe("bad");
@@ -151,6 +155,20 @@ describe("ItemsView", () => {
     expect(api.list).toHaveBeenLastCalledWith(
       expect.objectContaining({ tag: "drame" }),
     );
+  });
+
+  // Audit U-027 : un échec s'affichait « Le catalogue est vide ».
+  it("un échec n'est pas un catalogue vide : il se dit, et « Réessayer » recharge", async () => {
+    api.list.mockRejectedValueOnce(new Error("réseau"));
+    const { w } = await mountCatalog("/items");
+    expect(w.get('[data-test="load-error"]').text()).toContain(
+      "Chargement impossible",
+    );
+    expect(w.text()).not.toContain(t("items.list.emptyCatalog"));
+    await w.get('[data-test="load-retry"]').trigger("click");
+    await flushPromises();
+    expect(w.find('[data-test="load-error"]').exists()).toBe(false);
+    expect(w.text()).toContain("Breaking Bad");
   });
 
   it("la pagination passe par l'URL", async () => {

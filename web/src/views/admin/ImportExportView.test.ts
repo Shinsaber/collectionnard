@@ -1,6 +1,7 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import ElementPlus from "element-plus";
+import { useAnnounce } from "@/composables/useAnnounce";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { nextTick } from "vue";
 import { useLang } from "@/composables/useLang";
@@ -53,6 +54,10 @@ describe("ImportExportView", () => {
     await flushPromises();
 
     expect(importMock).toHaveBeenCalledWith(file, true);
+    // Audit U-056 : le rapport est annoncé.
+    expect(useAnnounce().message.value).toBe(
+      "Simulation sans erreur : vous pouvez importer le fichier.",
+    );
     const text = wrapper.find('[data-test="import-report"]').text();
     expect(text).toContain("Résultat de la simulation");
     expect(text).toContain("Types d'items");
