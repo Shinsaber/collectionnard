@@ -83,6 +83,11 @@ describe("ReceiveGiftDialog", () => {
       ...document.querySelectorAll('[data-test^="receive-into-"]'),
     ].map((e) => e.getAttribute("data-test"));
     expect(options).toEqual(["receive-into-possession", "receive-into-autre"]);
+    // Audit U-046 : sous le titre du dialogue (niveau 2), un h3, plus un h4.
+    expect(document.querySelector(".el-dialog h3")?.textContent).toContain(
+      "Le nouveau lot",
+    );
+    expect(document.querySelector(".el-dialog h4")).toBeNull();
     click('[data-test="receive-submit"]');
     await flushPromises();
     expect(api.receive).toHaveBeenCalledWith("wish", "g1", {

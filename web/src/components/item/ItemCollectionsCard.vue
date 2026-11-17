@@ -1,7 +1,8 @@
 <template>
   <!-- Fiche d'un item : collections de l'utilisateur qui le contiennent, avec leurs attributs contextuels. -->
   <section class="flex flex-col gap-3">
-    <h2 v-if="!bare" class="text-lg font-extrabold tracking-tight">
+    <!-- Dans un onglet (`bare`), le titre reste pour les lecteurs d'écran : un h2 par panneau (audit U-046). -->
+    <h2 :class="bare ? 'sr-only' : 'text-lg font-extrabold tracking-tight'">
       {{ t("items.detail.inYourCollections") }}
     </h2>
     <article

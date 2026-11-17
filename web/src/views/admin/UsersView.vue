@@ -67,7 +67,17 @@
         </ElTableColumn>
         <ElTableColumn width="190" align="right">
           <template #default="{ row }">
-            <ElButton size="small" @click="resetLink(row as User)">
+            <!-- Nommé par son compte, et occupé le temps de la requête : un double clic créait deux liens (audit U-048). -->
+            <ElButton
+              size="small"
+              :loading="linking === (row as User).id"
+              :aria-label="
+                t('account.users.resetLinkFor', {
+                  name: (row as User).username,
+                })
+              "
+              @click="resetLink(row as User)"
+            >
               <i class="pi pi-key mr-2" aria-hidden="true"></i>
               {{ t("account.users.resetLink") }}
             </ElButton>
@@ -171,7 +181,10 @@ async function update(u: User, change: UserUpdate) {
   }
 }
 
+const linking = ref<string | null>(null);
 async function resetLink(u: User) {
+  if (linking.value) return;
+  linking.value = u.id;
   try {
     const res = await userApi.resetLink(u.id);
     linkFor.value = u.username;
@@ -179,6 +192,8 @@ async function resetLink(u: User) {
     link.value = `${window.location.origin}/reset-password?token=${encodeURIComponent(res.token)}`;
   } catch (e) {
     notifyError(e);
+  } finally {
+    linking.value = null;
   }
 }
 

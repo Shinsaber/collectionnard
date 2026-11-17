@@ -86,6 +86,8 @@ const en: typeof fr = {
   },
   relations: {
     subRelations: "Sub-relations",
+    fromHere: "Link from this item:",
+    toHere: "Link to this item:",
     expand: "Expand sub-relations",
     collapse: "Collapse sub-relations",
     editRelation: "Edit relation",

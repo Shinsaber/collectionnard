@@ -441,6 +441,23 @@ html.dark .el-button--primary {
   box-shadow: 0 0 0 1px var(--el-color-danger) inset;
 }
 
+/*
+  « Réduire les animations » du système (audit U-057) : transitions et animations ramenées à presque rien, celles
+  d'Element Plus comprises (dialogues, feuilles, messages), comme le glissé et le balayage de la visionneuse. Elles se
+  terminent toujours, donc un composant qui attend leur fin se ferme encore. Défilement doux de la fiche et
+  animation des graphiques : `prefersReducedMotion()`.
+*/
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
 /* Rangée de boutons en flex : l'espacement vient de `gap`, sans la marge d'Element Plus qui décale les lignes repliées. */
 .btn-row .el-button + .el-button {
   margin-left: 0;

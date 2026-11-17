@@ -125,6 +125,7 @@
           :label="`${t('items.detail.relations')} · ${relationsTotal}`"
         >
           <div class="flex flex-col gap-3.5">
+            <h2 class="sr-only">{{ t("items.detail.relations") }}</h2>
             <ElButton
               v-if="auth.canEditCatalog"
               class="self-end"
@@ -254,9 +255,13 @@ import { itemApi } from "@/api/client";
 import { useAuthStore } from "@/stores/auth";
 import { useLang } from "@/composables/useLang";
 import { usePageTitle } from "@/composables/usePageTitle";
+import { useItemCollections } from "@/composables/useItemCollections";
 import { useQueryState } from "@/composables/useQueryState";
-import { useNotify } from "@/composables/useNotify";
-import { MOBILE_QUERY, useMediaQuery } from "@/composables/useMediaQuery";
+import {
+  MOBILE_QUERY,
+  prefersReducedMotion,
+  useMediaQuery,
+} from "@/composables/useMediaQuery";
 import {
   RELATIONS_PER_PAGE,
   useItemRelations,
@@ -282,13 +287,12 @@ import RelationTree from "@/components/item/RelationTree.vue";
 // Avis et articles à la demande (audit Q-021).
 import { ArticleSection, ReviewSection } from "@/components/review/lazy";
 import ReviewHeaderSummary from "@/components/review/ReviewHeaderSummary.vue";
-import type { Item, ItemCollectionMembership } from "@/api/types";
+import type { Item } from "@/api/types";
 
 const props = defineProps<{ id: string }>();
 const { t } = useI18n();
 const auth = useAuthStore();
 const { lang } = useLang();
-const { notifyError } = useNotify();
 const isMobile = useMediaQuery(MOBILE_QUERY);
 
 const item = ref<Item | null>(null);
@@ -303,7 +307,8 @@ const {
   load: fetchRelations,
   remove: forgetRelation,
 } = useItemRelations();
-const itemCollections = ref<ItemCollectionMembership[]>([]);
+const { memberships: itemCollections, load: loadCollections } =
+  useItemCollections();
 // Notes du premier bloc et compteur des actualités (composables/useItemReviews).
 const reviews = reactive(useItemReviews());
 const loading = ref(true);
@@ -332,7 +337,10 @@ const tabsRef = ref<HTMLElement | null>(null);
 async function openTab(name: Tab) {
   tab.value = name;
   await nextTick();
-  tabsRef.value?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+  tabsRef.value?.scrollIntoView?.({
+    behavior: prefersReducedMotion() ? "auto" : "smooth",
+    block: "start",
+  });
 }
 
 /** Appartenance : relations entrantes `x-completeness`, lues à part (lib/relations, audit Q-022). */
@@ -358,15 +366,6 @@ const relationActions = reactive(
     () => historyVersion.value++,
   ),
 );
-
-async function loadCollections(itemId: string) {
-  try {
-    itemCollections.value = await itemApi.collections(itemId);
-  } catch (e) {
-    itemCollections.value = [];
-    notifyError(e, t("items.detail.collectionsUnavailable"));
-  }
-}
 
 async function loadItem(id: string) {
   loading.value = true;

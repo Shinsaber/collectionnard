@@ -90,7 +90,7 @@ export default {
   detail: {
     // Menu « Plus » (retours v0.4.0) : export, modification, suppression
     more: "Plus",
-    moreActions: "Autres actions sur la collection",
+    moreActions: "Plus d'actions sur la collection",
     exportFormat: "Exporter en {format}",
     editTitle: "Modifier la collection",
     delete: "Supprimer la collection",

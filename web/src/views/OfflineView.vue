@@ -48,7 +48,11 @@
       </div>
 
       <!-- Filtre par collection : pastilles qui défilent sur mobile -->
-      <div class="mb-4 flex gap-2 overflow-x-auto pb-1" role="group">
+      <div
+        class="mb-4 flex gap-2 overflow-x-auto pb-1"
+        role="group"
+        :aria-label="t('offline.collectionFilter')"
+      >
         <button
           v-for="c in filters"
           :key="c.id ?? 'all'"

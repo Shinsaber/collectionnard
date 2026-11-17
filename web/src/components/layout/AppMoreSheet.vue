@@ -19,6 +19,7 @@
             ? 'bg-tint font-bold text-tint-ink'
             : 'font-medium text-ink'
         "
+        :aria-current="isNavActive(link.to, route.path) ? 'page' : undefined"
       >
         <NavIcon :name="link.icon" />
         <span class="flex-1">{{ link.label }}</span>
@@ -46,6 +47,9 @@
               isNavActive(link.to, route.path)
                 ? 'bg-tint font-bold text-tint-ink'
                 : 'font-medium text-ink'
+            "
+            :aria-current="
+              isNavActive(link.to, route.path) ? 'page' : undefined
             "
           >
             <NavIcon :name="link.icon" />

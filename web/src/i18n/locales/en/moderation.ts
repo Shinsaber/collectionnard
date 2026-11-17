@@ -16,6 +16,8 @@ const en: typeof fr = {
   reasonPrompt: "Reason of the hiding, shown to the author:",
   by: "by {name}",
   historyOf: "Record of {name}",
+  openHistory: "{name}: see their record",
+  logEmpty: "No decision yet.",
   noHistory: "Nothing of this member was moderated.",
   dismissedReports: "Their dismissed reports",
   commentBy: "Comment by {name}",

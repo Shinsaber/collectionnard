@@ -1,7 +1,7 @@
 # Correctifs de l'audit d'ergonomie du 2026-11-14 — lots 0 à 7
 
 Branche `correctifs-ux-2026-11`, ouverte depuis `main` le 2026-11-15 ; son premier commit pose le rapport et ce plan.
-U-004 corrigé, lots 0 et 1 livrés le 2026-11-15, lots 2 et 3 le 2026-11-16, lots 4 à 6 le 2026-11-17. Les décisions du mainteneur sont prises (2026-11-15, ci-dessous) ; les
+U-004 corrigé, lots 0 et 1 livrés le 2026-11-15, lots 2 et 3 le 2026-11-16, lots 4 à 7 le 2026-11-17. Les décisions du mainteneur sont prises (2026-11-15, ci-dessous) ; les
 lots les appliquent.
 
 Source : le [rapport d'audit du 2026-11-14](../audits/2026-11-14.md), premier audit d'ergonomie et d'accessibilité du
@@ -430,33 +430,57 @@ deux fois de suite, sans écart. `CollectionDetailView` reste sous 400 lignes gr
 
 ## Lot 7 — Sémantique et finitions
 
-- [ ] **U-034** — nom accessible du résumé des avis qui contient la note.
-- [ ] **U-035** — sens d'une relation en texte `sr-only`.
-- [ ] **U-036** — « · En retard » en texte visible dans `LoanFlag`.
-- [ ] **U-037** — résumé des chronologies sur les 12 derniers mois, tableau des valeurs repliable.
-- [ ] **U-046** — un `h2` par panneau d'onglet de la fiche ; `h3` dans les dialogues restants.
-- [ ] **U-047** — `aria-current` calculé par `isNavActive` dans les trois navigations.
-- [ ] **U-048** — noms accessibles qui commencent par le texte visible et nomment leur objet ; groupes nommés ;
-      `:loading` sur « Lien de réinitialisation ».
-- [ ] **U-050** — lien stylé en bouton, message « lien incomplet » sans jeton.
-- [ ] **U-055** — « Aucune décision pour l'instant » dans le journal.
-- [ ] **U-057** — bloc `@media (prefers-reduced-motion: reduce)` dans `main.css`, et dans la visionneuse.
-- [ ] **U-058** — `applyTheme` met à jour la balise `theme-color`.
+Livré le 2026-11-17. Chaque test ci-dessous a été vu en échec sur l'ancien code (27 tests).
 
-Chaque point a son test de montage (nom, texte, attribut), sauf U-057, vérifié à la main (réglage du système).
+- [x] **U-034** — le bouton du résumé des avis n'a plus d'`aria-label` : son nom est son texte (note, nombre d'avis,
+      la mienne) suivi de « Voir les avis » en `sr-only` ; les étoiles de la moyenne, qui redisent la note écrite,
+      sont masquées. `ReviewHeaderSummary.test.ts`, nouveau : son entrée de `tests/untested.json` (G5) est retirée.
+- [x] **U-035** — sens de chaque relation en `sr-only` : « Lien depuis cette fiche : », « Lien vers cette fiche : ».
+      Test : `RelationTree`.
+- [x] **U-036** — « · En retard » en texte visible dans `LoanFlag` ; l'infobulle est retirée. Test : `LoanFlag`.
+- [x] **U-037** — une courbe (toujours une chronologie mensuelle) résume ses 12 derniers mois, et le dit (« les 12
+      derniers sur 24 ») ; barres et anneau, leurs 12 premières valeurs ; sous chaque graphique, toutes les valeurs dans
+      un tableau replié (`details`, légende et en-têtes). Test : `StatsChart` sur 24 mois.
+- [x] **U-046** — un `h2` par panneau d'onglet de la fiche : les cartes en mode `bare` gardent le leur en `sr-only`
+      (collections, images, historique), avis et actualités en ont un, les relations aussi ; `h3` au lieu de `h4` dans
+      les dialogues de scission d'un lot et de remise d'un cadeau. Tests des panneaux, des dialogues et de la fiche.
+      `ItemDetailView` reste sous 400 lignes : le chargement des collections de l'item passe dans
+      `composables/useItemCollections.ts`.
+- [x] **U-047** — `aria-current="page"` calculé par `isNavActive` dans les trois navigations (sous-pages comprises),
+      `aria-current="true"` sur « Plus » quand il contient la page. Tests : `navigation`, `AppSidebar`,
+      `AppMoreSheet`.
+- [x] **U-048** — noms qui commencent par le texte visible et nomment leur objet : « Plus d'actions sur la
+      collection », « Simuler : Livres », « Installer : Livres », « Lien de réinitialisation pour lou » (avec
+      `:loading`, un seul lien à la fois), « Rétablir : Avis par camille », « camille : voir son historique » (journal
+      et signaleurs) ; groupes nommés : emprunteur (`aria-labelledby`), filtres hors ligne. Tests dans chaque composant,
+      `CollectionMoreMenu.test.ts` nouveau.
+- [x] **U-050** — lien stylé en bouton (classes d'`ElButton`, comme `PublicLayout`) ; sans jeton, le formulaire laisse
+      place au message « lien incomplet ». Test : `ResetPasswordView`.
+- [x] **U-055** — « Aucune décision pour l'instant. » dans le journal vide. Test : `ModerationLog`.
+- [x] **U-057** — bloc `@media (prefers-reduced-motion: reduce)` dans `main.css` : transitions et animations
+      ramenées à 0,01 ms (Element Plus et visionneuse compris : elles se terminent toujours, les composants qui
+      attendent leur fin se ferment) ; défilement de la fiche et animation des graphiques par `prefersReducedMotion()`
+      (`useMediaQuery.ts`). Vérifié dans Chromium en émulant le réglage : transition d'un bouton de 0,1 s à 0,01 ms.
+- [x] **U-058** — `applyTheme` donne la couleur du thème choisi aux deux balises `theme-color` d'`index.html`. Test :
+      `useTheme`.
+
+**Vérification** : lint, format, types, `test:coverage` (planchers tenus, aucun relèvement dû) ; contrôles Playwright
+deux fois de suite, sans écart.
 
 ## Constats sans test automatique
 
 Les contrôles Playwright voient U-002, U-008, U-009 et U-012 depuis le lot 0, U-006, U-013 et U-064 depuis le lot 1
 (règles « coupé » et « tronqué »), U-011 et U-043 depuis le lot 2 (scène « cadeau reçu », défilement d'un dialogue ;
-règle « focus »). Restent
-sans test automatique :
+règle « focus »), les boutons du recadrage (U-024) depuis le lot 5 (scène « recadrage »). Restent sans test
+automatique :
 - la zone de sécurité de l'iPhone (U-002, U-043), vérifiée dans un simulateur ;
 - la saisie d'une date au clavier dans Firefox et Safari (U-021) ;
-- `prefers-reduced-motion` (U-057), vérifié en changeant le réglage du système ;
+- `prefers-reduced-motion` (U-057), vérifié dans Chromium en émulant le réglage (lot 7) ;
 - le rendu de la bordure (U-014), validé sur captures par le mainteneur.
 
-Chacun est vérifié à la main (règle commune 6) et le lot consigne ce qui a été vu.
+Chacun est vérifié à la main (règle commune 6) et le lot consigne ce qui a été vu. Au 2026-11-17, après le lot 7, deux
+vérifications restent à faire, faute de simulateur iOS et de Firefox ou Safari sur le poste : la zone de sécurité de
+l'iPhone (U-002, U-043) et la saisie d'une date au clavier (U-021).
 
 ## Hors de ces lots
 

@@ -58,6 +58,12 @@
               <polyline v-if="isOutgoing(rel)" points="10,4 14,8 10,12" />
               <polyline v-else points="6,4 2,8 6,12" />
             </svg>
+            <!-- Le sens, dit aussi en mots : parent et enfants se mêlent dans un groupe (audit U-035). -->
+            <span class="sr-only">{{
+              isOutgoing(rel)
+                ? t("items.relations.fromHere")
+                : t("items.relations.toHere")
+            }}</span>
 
             <span
               v-if="rankOf(rel)"

@@ -6,6 +6,13 @@ const en: typeof fr = {
   help: "Overview of my collections.",
   tab: "Statistics",
   itemsTab: "Entries",
+  chart: {
+    values: "Show the values",
+    label: "Label",
+    value: "Value",
+    last: "the last {n} of {total}",
+    first: "the first {n} of {total}",
+  },
   empty: "Nothing to count yet: add items to this collection.",
   emptyAll: "No collection yet.",
   entries: "Entries",

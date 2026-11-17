@@ -1,5 +1,13 @@
 <template>
   <AppSpinner v-if="loading" />
+  <!-- Journal vide (instance neuve) : dit, comme la file et les articles (audit U-055). -->
+  <p
+    v-else-if="entries.length === 0"
+    class="rounded-2xl bg-surface p-5 text-sm text-muted shadow-card"
+    data-test="moderation-log-empty"
+  >
+    {{ t("moderation.logEmpty") }}
+  </p>
   <ul v-else class="flex flex-col gap-2" data-test="moderation-log">
     <li
       v-for="e in entries"
@@ -19,6 +27,9 @@
           v-if="e.author_id"
           type="button"
           class="text-link"
+          :aria-label="
+            t('moderation.openHistory', { name: e.target_author?.username })
+          "
           @click="emit('history', e.author_id)"
         >
           {{ e.target_author?.username }}
@@ -32,6 +43,7 @@
         <ElButton
           v-if="e.action === 'hide' && e.still_hidden"
           size="small"
+          :aria-label="restoreLabel(e)"
           data-test="moderation-restore"
           @click="emit('act', kindOf(e.target_kind), e.target_id, 'restore')"
           >{{ t("moderation.restore") }}</ElButton
@@ -79,4 +91,13 @@ const emit = defineEmits<{
 
 const { t } = useI18n();
 const { lang } = useLang();
+
+/** « Rétablir : Avis par lou » : le bouton nomme ce qu'il rétablit (audit U-048). */
+function restoreLabel(e: ModerationLogEntry): string {
+  const kind = t(`moderation.kinds.${kindOf(e.target_kind)}`);
+  const by = e.target_author
+    ? ` ${t("moderation.by", { name: e.target_author.username })}`
+    : "";
+  return `${t("moderation.restore")} : ${kind}${by}`;
+}
 </script>

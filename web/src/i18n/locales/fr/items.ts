@@ -91,6 +91,8 @@ export default {
   // Arbre des relations (RelationTree)
   relations: {
     subRelations: "Sous-relations",
+    fromHere: "Lien depuis cette fiche :",
+    toHere: "Lien vers cette fiche :",
     expand: "Déplier les sous-relations",
     collapse: "Replier les sous-relations",
     editRelation: "Modifier la relation",

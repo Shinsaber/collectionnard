@@ -13,8 +13,15 @@
       @submit.prevent="submit"
     >
       <div class="flex flex-col gap-1.5">
-        <span class="text-sm font-medium">{{ t("loans.borrower") }}</span>
-        <ElRadioGroup v-model="mode" data-test="loan-mode">
+        <!-- « Emprunteur » nomme le groupe de radios (audit U-048). -->
+        <span :id="`${uid}-borrower`" class="text-sm font-medium">{{
+          t("loans.borrower")
+        }}</span>
+        <ElRadioGroup
+          v-model="mode"
+          :aria-labelledby="`${uid}-borrower`"
+          data-test="loan-mode"
+        >
           <ElRadio value="friend">{{ t("loans.friend") }}</ElRadio>
           <ElRadio value="name">{{ t("loans.name") }}</ElRadio>
         </ElRadioGroup>

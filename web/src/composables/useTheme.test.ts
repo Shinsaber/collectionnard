@@ -52,3 +52,31 @@ describe("useTheme", () => {
     expect(document.documentElement.classList.contains("dark")).toBe(true);
   });
 });
+
+// Audit U-058 : la barre du navigateur suivait le thème du système, pas celui choisi dans l'application.
+describe("useTheme — barre du navigateur", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    document.head.innerHTML = `
+      <meta name="theme-color" content="#f7f8f5" media="(prefers-color-scheme: light)">
+      <meta name="theme-color" content="#16212a" media="(prefers-color-scheme: dark)">`;
+  });
+  afterEach(() => {
+    document.head.innerHTML = "";
+    localStorage.clear();
+  });
+
+  const colors = () =>
+    [
+      ...document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]'),
+    ].map((m) => m.content);
+
+  it("donne la couleur du thème choisi aux deux balises, et la change à la bascule", async () => {
+    localStorage.setItem("colec-theme", "dark");
+    const { toggle } = await freshTheme();
+    expect(colors()).toEqual(["#16212a", "#16212a"]);
+    toggle();
+    await nextTick();
+    expect(colors()).toEqual(["#f7f8f5", "#f7f8f5"]);
+  });
+});

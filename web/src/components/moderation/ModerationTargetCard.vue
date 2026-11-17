@@ -101,9 +101,15 @@
         <span>
           <strong>{{ t(`reviews.report.reasons.${r.reason}`) }}</strong>
           ·
+          <!-- Le nom du signaleur, et ce que fait le bouton : ouvrir son historique (audit U-048). -->
           <button
             type="button"
             class="text-link"
+            :aria-label="
+              t('moderation.openHistory', {
+                name: r.reporter?.display_name || r.reporter?.username,
+              })
+            "
             @click="emit('history', r.reporter_id)"
           >
             {{ r.reporter?.display_name || r.reporter?.username }}

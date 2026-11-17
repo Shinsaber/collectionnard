@@ -43,6 +43,20 @@ describe("LoanDialog", () => {
     document.body.innerHTML = "";
   });
 
+  // Audit U-048 : « Emprunteur » n'était pas relié à son groupe de radios.
+  it("nomme le choix de l'emprunteur", async () => {
+    api.friends.mockResolvedValue({ data: [], total: 0 });
+    const w = await open();
+    const group = document.querySelector<HTMLElement>(
+      '[data-test="loan-mode"]',
+    )!;
+    expect(
+      document.getElementById(group.getAttribute("aria-labelledby") ?? "")
+        ?.textContent,
+    ).toBe("Emprunteur");
+    w.unmount();
+  });
+
   it("sans ami, prête à un nom, dans la limite des exemplaires disponibles", async () => {
     api.friends.mockResolvedValue({ data: [], total: 0 });
     const w = await open();

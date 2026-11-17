@@ -69,9 +69,10 @@ describe("ItemGallery", () => {
     w.unmount();
   });
 
-  it("sans titre en mode « bare »", () => {
+  // Audit U-046 : dans un onglet de la fiche, le titre reste pour les lecteurs d'écran (un h2 par panneau).
+  it("en mode « bare », titre réservé aux lecteurs d'écran", () => {
     const w = mountGallery({ bare: true });
-    expect(w.find("h2").exists()).toBe(false);
+    expect(w.get("h2").classes()).toEqual(["sr-only"]);
     expect(w.findAll('[data-test="gallery-image"]')).toHaveLength(3);
     w.unmount();
   });

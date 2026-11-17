@@ -68,6 +68,26 @@ describe("ModerationLog", () => {
     expect(w.find(".el-pager").exists()).toBe(false);
   });
 
+  // Audit U-055 : sur une instance neuve, l'onglet « Journal » était une liste vide, sans un mot.
+  it("dit qu'il n'y a encore aucune décision", () => {
+    const w = mountLog([]);
+    expect(w.get('[data-test="moderation-log-empty"]').text()).toBe(
+      "Aucune décision pour l'instant.",
+    );
+    expect(w.find('[data-test="moderation-log"]').exists()).toBe(false);
+  });
+
+  // Audit U-048 : « Rétablir » et le nom de l'auteur ne disaient ni quoi ni ce qu'ils ouvrent.
+  it("nomme ce que rétablit le bouton, et l'historique qu'ouvre le nom de l'auteur", () => {
+    const w = mountLog([logEntry({})]);
+    expect(
+      w.get('[data-test="moderation-restore"]').attributes("aria-label"),
+    ).toMatch(/^Rétablir : .+ par camille$/);
+    expect(w.get("button.text-link").attributes("aria-label")).toBe(
+      "camille : voir son historique",
+    );
+  });
+
   it("ne propose de rétablir qu'un masquage encore en vigueur", () => {
     const w = mountLog([
       logEntry({}),

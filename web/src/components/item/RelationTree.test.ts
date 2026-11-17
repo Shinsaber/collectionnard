@@ -264,3 +264,26 @@ describe("RelationTree", () => {
     );
   });
 });
+
+// Audit U-035 : le sens d'une relation n'était donné que par une flèche masquée ; parent et enfants se confondaient.
+describe("RelationTree — sens en mots", () => {
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    api.relations.mockReset().mockResolvedValue(page([]));
+    api.relatedCollections.mockReset().mockResolvedValue([]);
+  });
+
+  it("dit le sens de chaque relation aux lecteurs d'écran", async () => {
+    const w = mountTree();
+    await flushPromises();
+    const directions = w
+      .findAll('[data-test="relation-group"] li .sr-only')
+      .map((s) => s.text())
+      .filter((s) => s.startsWith("Lien"));
+    expect(directions).toEqual([
+      "Lien depuis cette fiche :",
+      "Lien depuis cette fiche :",
+      "Lien vers cette fiche :",
+    ]);
+  });
+});

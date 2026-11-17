@@ -75,6 +75,7 @@
           <ElButton
             :disabled="busy !== null"
             :loading="busy === `dry:${d.id}`"
+            :aria-label="`${t('admin.domains.simulate')} : ${text(d.title) || d.id}`"
             @click="simulate(d)"
           >
             <i class="pi pi-search mr-2" aria-hidden="true"></i>
@@ -84,6 +85,7 @@
             type="primary"
             :disabled="busy !== null"
             :loading="busy === `apply:${d.id}`"
+            :aria-label="`${actionLabel(d)} : ${text(d.title) || d.id}`"
             @click="apply(d)"
           >
             <i class="pi pi-download mr-2" aria-hidden="true"></i>

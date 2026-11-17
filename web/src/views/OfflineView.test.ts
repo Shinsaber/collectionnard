@@ -198,6 +198,10 @@ describe("OfflineView", () => {
     await keep(snapshot());
     const w = await mountView();
     const pills = w.findAll('[role="group"] button');
+    // Audit U-048 : le groupe de pastilles n'avait pas de nom.
+    expect(w.get('[role="group"]').attributes("aria-label")).toBe(
+      "Filtrer par collection",
+    );
     // Audit U-009 : 44 px au toucher.
     expect(pills[0]!.classes()).toContain("pointer-coarse:min-h-11");
     await pills[2]!.trigger("click");

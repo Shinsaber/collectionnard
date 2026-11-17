@@ -70,6 +70,19 @@ describe("DomainsView", () => {
     expect(w.find('[data-test="requires"]').text()).toBe(
       "Requiert : Personnes et éditeurs (installé avec)",
     );
+    // Audit U-048 : « Simuler » et « Installer », répétés pour chaque domaine, nomment le leur.
+    expect(
+      w
+        .findAll("button")
+        .filter((b) => b.text() === "Simuler")
+        .map((b) => b.attributes("aria-label")),
+    ).toEqual(["Simuler : Livres", "Simuler : Personnes et éditeurs"]);
+    expect(
+      w
+        .findAll("button")
+        .find((b) => b.text() === "Installer")!
+        .attributes("aria-label"),
+    ).toBe("Installer : Livres");
     await w
       .findAll("button")
       .find((b) => b.text() === "Simuler")!

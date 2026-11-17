@@ -1,9 +1,13 @@
 <template>
   <section class="flex flex-col gap-3.5" data-test="item-history">
     <div class="flex flex-col gap-1">
+      <!-- Dans un onglet (`bare`), le titre reste pour les lecteurs d'écran (audit U-046). -->
       <h2
-        v-if="!bare"
-        class="text-xl font-extrabold tracking-tight sm:text-[22px]"
+        :class="
+          bare
+            ? 'sr-only'
+            : 'text-xl font-extrabold tracking-tight sm:text-[22px]'
+        "
       >
         {{ t("history.title") }}
       </h2>

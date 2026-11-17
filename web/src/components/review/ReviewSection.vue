@@ -1,5 +1,7 @@
 <template>
   <div class="flex flex-col gap-4" data-test="review-section">
+    <!-- Panneau d'onglet de la fiche : un h2 pour les lecteurs d'écran (audit U-046). -->
+    <h2 class="sr-only">{{ t("reviews.tab") }}</h2>
     <div class="flex flex-col gap-3 rounded-2xl bg-surface p-4 shadow-card">
       <div class="flex flex-wrap items-center gap-3">
         <template v-if="summary.rating != null">

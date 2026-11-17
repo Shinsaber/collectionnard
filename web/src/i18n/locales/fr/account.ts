@@ -23,6 +23,8 @@ export default {
     subtitle: "Choisir un nouveau mot de passe",
     submit: "Enregistrer le mot de passe",
     done: "Mot de passe changé : vous pouvez vous connecter.",
+    incomplete:
+      "Ce lien est incomplet : il lui manque son jeton. Recopiez-le en entier, ou demandez-en un nouveau à un administrateur.",
   },
   password: {
     title: "Mot de passe",
@@ -76,6 +78,7 @@ export default {
     active: "Actif",
     activeOf: "Compte de {name} actif",
     resetLink: "Lien de réinitialisation",
+    resetLinkFor: "Lien de réinitialisation pour {name}",
     resetLinkTitle: "Réinitialisation du mot de passe de {name}",
     disableConfirm:
       "Désactiver le compte de {name} ? Ses sessions sont fermées et il ne pourra plus se connecter.",

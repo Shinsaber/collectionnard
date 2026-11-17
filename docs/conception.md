@@ -669,7 +669,10 @@ d'ajout sans résultat notées dans `docs/idées.md`.
       confirmations avant d'écarter une recommandation, de bloquer par nom, de révoquer un lien d'ami, de supprimer un
       champ du schéma, de changer un rôle sensible, de refuser une proposition et de clore un prêt ; état des pages
       dans l'URL (`useQueryState`) ; liste du scanner gardée pour la session de l'onglet.
-- [ ] **Lot 7 — Sémantique et finitions** (U-034 à U-037, U-046 à U-048, U-050, U-055, U-057, U-058).
+- [x] **Lot 7 — Sémantique et finitions** (2026-11-17 : U-034 à U-037, U-046 à U-048, U-050, U-055, U-057, U-058) :
+      noms accessibles (résumé des avis, « Plus », boutons répétés, groupes), sens des relations, retard d'un prêt en
+      mots, résumé et tableau des courbes, titres de la fiche, `aria-current` des sous-pages, réinitialisation sans
+      jeton, journal vide, « réduire les animations », couleur de la barre du navigateur.
 
 ---
 

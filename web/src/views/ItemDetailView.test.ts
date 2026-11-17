@@ -413,3 +413,22 @@ describe("ItemDetailView — état dans l'URL", () => {
     });
   });
 });
+
+// Audit U-046 : la fiche passait du h1 aux h3 ; chaque panneau d'onglet a son h2.
+describe("ItemDetailView — titres", () => {
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    Object.values(api).forEach((m) => m.mockReset());
+    api.relations.mockResolvedValue(page([]));
+    api.collections.mockResolvedValue([]);
+    api.listTypes.mockResolvedValue(page([]));
+    api.summary.mockResolvedValue({ enabled: false, count: 0, rating: null });
+    api.mine.mockResolvedValue(null);
+  });
+
+  it("donne un h2 au panneau des relations", async () => {
+    const w = await mountDetail({ title: "Breaking Bad" });
+    const h2 = w.findAll("h2").map((h) => h.text());
+    expect(h2).toContain("Relations");
+  });
+});

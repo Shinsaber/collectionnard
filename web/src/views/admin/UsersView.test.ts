@@ -274,6 +274,28 @@ describe("UsersView", () => {
     w.unmount();
   });
 
+  // Audit U-048 : « Lien de réinitialisation » cinquante fois, sans objet ; un double clic créait deux liens.
+  it("nomme le compte de chaque lien de réinitialisation, et n'en crée qu'un à la fois", async () => {
+    let created!: (v: { token: string; expires_at: string }) => void;
+    api.resetLink.mockReturnValue(new Promise((r) => (created = r)));
+    const w = await mountView();
+    const button = rows(w)[1]!
+      .findAll("button")
+      .find((b) => b.text() === "Lien de réinitialisation")!;
+    expect(button.attributes("aria-label")).toBe(
+      "Lien de réinitialisation pour lou",
+    );
+    await button.trigger("click");
+    await button.trigger("click");
+    await flushPromises();
+    expect(api.resetLink).toHaveBeenCalledTimes(1);
+    expect(button.classes()).toContain("is-loading");
+    created({ token: "t", expires_at: "2026-11-14T10:00:00Z" });
+    await flushPromises();
+    expect(button.classes()).not.toContain("is-loading");
+    w.unmount();
+  });
+
   it("signale l'échec de la création du lien, sans ouvrir le dialogue", async () => {
     api.resetLink.mockRejectedValue(new Error("compte introuvable"));
     const w = await mountView();

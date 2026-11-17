@@ -97,6 +97,12 @@ describe("ArticleSection", () => {
     document.body.innerHTML = "";
   });
 
+  // Audit U-046 : le panneau « Actualités » de la fiche n'avait pas de titre de niveau 2.
+  it("porte un h2 pour les lecteurs d'écran", async () => {
+    const w = await mountSection();
+    expect(w.get("h2.sr-only").text()).toBe("Actualités");
+  });
+
   it("charge les articles de la fiche et annonce leur nombre", async () => {
     api.list.mockResolvedValue(page([article(), article({ id: "a2" })], 2));
     const w = await mountSection();

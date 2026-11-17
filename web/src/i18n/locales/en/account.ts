@@ -25,6 +25,8 @@ const en: typeof fr = {
     subtitle: "Choose a new password",
     submit: "Save the password",
     done: "Password changed: you can sign in.",
+    incomplete:
+      "This link is incomplete: its token is missing. Copy it in full, or ask an administrator for a new one.",
   },
   password: {
     title: "Password",
@@ -77,6 +79,7 @@ const en: typeof fr = {
     active: "Active",
     activeOf: "Account of {name} active",
     resetLink: "Reset link",
+    resetLinkFor: "Reset link for {name}",
     resetLinkTitle: "Password reset for {name}",
     disableConfirm:
       "Disable the account of {name}? Their sessions are closed and they can no longer sign in.",
