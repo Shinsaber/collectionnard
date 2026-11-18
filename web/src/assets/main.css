@@ -296,6 +296,10 @@ html.dark .el-button--primary {
   padding: 0 12px;
   border-radius: 8px;
 }
+/* Le grand bouton prend la hauteur du grand champ à côté duquel il se range : le scanner du catalogue (44 px). */
+.el-button--large:not(.is-text, .is-link, .is-circle) {
+  height: var(--el-component-size-large);
+}
 
 /* Choix radio et cases : le libellé passe à la ligne au lieu de sortir de la carte (audit U-011). */
 .el-radio,
@@ -362,6 +366,21 @@ html.dark .el-button--primary {
 :root {
   --el-component-size: 40px;
   --el-component-size-large: 44px;
+}
+
+/*
+  Le sélecteur ne suit pas ces tailles : Element Plus fixe sa hauteur (32 px, 40 en grande taille), si bien qu'il
+  paraissait plus petit que le champ de recherche voisin (retour du mainteneur, 2026-11-18). Il prend celle des champs,
+  au toucher compris (44 et 48 px, bloc `pointer: coarse`).
+*/
+.el-select__wrapper {
+  min-height: var(--el-component-size);
+}
+.el-select--large .el-select__wrapper {
+  min-height: var(--el-component-size-large);
+}
+.el-select--small .el-select__wrapper {
+  min-height: var(--el-component-size-small);
 }
 
 /*
@@ -585,6 +604,11 @@ html.dark .el-button--primary {
     height: 44px;
     min-width: 44px;
   }
+  /* Grand bouton : la hauteur des grands champs (48 px), à côté desquels il se range. */
+  .el-button--large:not(.is-text, .is-link, .is-circle) {
+    --el-button-size: 48px;
+    height: 48px;
+  }
   .el-button.is-circle {
     width: 44px;
   }
@@ -627,14 +651,6 @@ html.dark .el-button--primary {
     top: 10px;
     width: 44px;
     height: 44px;
-  }
-  /* Le sélecteur ne suit pas --el-component-size : hauteur fixée par Element Plus. */
-  .el-select__wrapper,
-  .el-select--small .el-select__wrapper {
-    min-height: 44px;
-  }
-  .el-select--large .el-select__wrapper {
-    min-height: 48px;
   }
 }
 

@@ -23,6 +23,8 @@ interface Page {
   /** Ouvre un dialogue avant la mesure ; seul ce que `racine` contient est alors mesuré. */
   ouvrir?: (onglet: Onglet) => Promise<void>;
   racine?: string;
+  /** Rangées où champs, sélecteurs et boutons voisins ont la même hauteur (retour du mainteneur, 2026-11-18). */
+  rangees?: string[];
 }
 
 const PAGES: Page[] = [
@@ -30,6 +32,14 @@ const PAGES: Page[] = [
     nom: "collection",
     chemin: (d) => `/collections/${d.collectionId}`,
     compte: "shinsaber",
+    rangees: ['[data-test="collection-toolbar"]'],
+  },
+  {
+    // Recherche, scanner et tri en grande taille : une seule hauteur (retour du mainteneur, 2026-11-18).
+    nom: "catalogue",
+    chemin: () => "/items",
+    compte: "shinsaber",
+    rangees: ['[data-test="items-search-bar"]'],
   },
   { nom: "fiche", chemin: (d) => `/items/${d.itemId}`, compte: "shinsaber" },
   {
@@ -57,6 +67,7 @@ const PAGES: Page[] = [
       ).toBeVisible();
     },
     racine: ".el-dialog",
+    rangees: ['.el-dialog [data-test="search-row"]'],
   },
   {
     nom: "cadeau reçu",
@@ -144,6 +155,28 @@ for (const p of PAGES) {
         Object.keys(attendus).filter((cle) => !trouves.has(cle)),
         `entrée inutile de e2e/connus.json (« ${info.project.name} ») : l'écart a disparu, retirer l'entrée`,
       ).toEqual([]);
+      // Champs, sélecteurs et boutons d'une même rangée : une seule hauteur (Element Plus fixe celle du sélecteur).
+      for (const rangee of p.rangees ?? []) {
+        const hauteurs = await page
+          .locator(rangee)
+          .first()
+          .evaluate((el) =>
+            [
+              ...el.querySelectorAll(
+                ".el-input__wrapper, .el-select__wrapper, .el-button",
+              ),
+            ]
+              .filter((e) => (e as HTMLElement).offsetParent !== null)
+              .map((e) => Math.round(e.getBoundingClientRect().height)),
+          );
+        expect(hauteurs.length, `${rangee} : rien à mesurer`).toBeGreaterThan(
+          1,
+        );
+        expect(
+          new Set(hauteurs).size,
+          `${rangee} : hauteurs ${hauteurs.join(", ")} px (${info.project.name})`,
+        ).toBe(1);
+      }
     });
   });
 }

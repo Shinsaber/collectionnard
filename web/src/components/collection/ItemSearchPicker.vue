@@ -19,7 +19,7 @@
       <label :for="`${uid}-search`" class="text-sm font-medium">{{
         t("collections.detail.searchItem")
       }}</label>
-      <div class="flex gap-2">
+      <div class="flex gap-2" data-test="search-row">
         <ElInput
           :id="`${uid}-search`"
           ref="input"

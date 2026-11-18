@@ -76,7 +76,9 @@ Pinia · Vue Router (lazy imports) · alias `@` → `src/`.
   choix parmi des résultats se fait par radios (garde G9, audit U-003). Couleurs : un couple de jetons ajouté à
   l'interface se déclare dans `tests/contrast-pairs.json` (garde G10). Cibles (décision 4 de l'audit d'ergonomie) :
   44 px sur écran tactile, 24 px à la souris. Element Plus est réglé une fois pour toutes par le bloc
-  `@media (pointer: coarse)` de `main.css` (sélecteurs compris, que `--el-component-size` n'atteint pas) ; une cible
+  `@media (pointer: coarse)` de `main.css` ; le sélecteur, dont Element Plus fixe la hauteur, suit
+  `--el-component-size` par une règle de `main.css`, à la souris comme au toucher, et le grand bouton la hauteur du grand
+  champ (même hauteur que le champ voisin, retour du 2026-11-18) ; une cible
   maison prend la variante `pointer-coarse:` (`pointer-coarse:size-11`, `pointer-coarse:min-h-11`), jamais un
   agrandissement sous `md` seul (une tablette en paysage est tactile) ; pas de nombre à flèches empilées
   (`controls-position="right"`, 15 px de haut). La navigation pose `aria-current` par `isNavActive` (sous-pages comprises), jamais par le seul RouterLink (audit U-047) ;
@@ -142,11 +144,12 @@ Pinia · Vue Router (lazy imports) · alias `@` → `src/`.
   fondre. Règles de mise en page coupées (jsdom). Tout composant touché par un lot de l'audit d'ergonomie gagne un appel. Une confirmation
   (`useConfirmDialog`) se répond par `answerConfirm(ok)` de `tests/messageBox.ts` ; son effet s'attend par `vi.waitFor`
   (la promesse de la boîte se résout après sa transition de sortie).
-- Contrôles dans un navigateur (`e2e/`, Playwright ; décision 3, `docs/tests.md` § 1) : `layout.spec.ts` contrôle sept
+- Contrôles dans un navigateur (`e2e/`, Playwright ; décision 3, `docs/tests.md` § 1) : `layout.spec.ts` contrôle huit
   scènes dans les projets `mobile` (375 px, tactile), `tablette` (768 px, tactile) et `bureau` (1 280 px) avec les
   règles de `mesures.ts` (défilement en largeur de la page et d'un dialogue, cibles de 44 px au toucher et 24 px à la
   souris, rien sous une barre fixe, ni amenée par le focus, aucune cible rognée par un ancêtre en `overflow: hidden`,
-  textes désignés par `entiers` lus en entier) ; une page peut ouvrir un dialogue (`ouvrir`) et ne mesurer que lui
+  textes désignés par `entiers` lus en entier) ; champs, sélecteurs et boutons d'une même rangée (`rangees`) de même
+  hauteur ; une page peut ouvrir un dialogue (`ouvrir`) et ne mesurer que lui
   (`racine`, scène « cadeau reçu » : compte `camille` invité par `donnees.setup.ts` ; scène « recadrage » : image d'un pixel choisie dans la fiche, audit U-024) ; écarts connus dans `e2e/connus.json` ; `donnees.setup.ts` (projet `données`) crée par l'API ce que le seed
   n'a pas et écrit les sessions (`e2e/.auth/`) ; `stack.sh` est la pile jetable (PostgreSQL 55440, serveur 18080),
   `vite preview` sert le bundle (4180, `API_TARGET`) ; `captures.spec.ts` (projet `captures`) produit les images avant

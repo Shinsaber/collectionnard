@@ -467,6 +467,24 @@ Livré le 2026-11-17. Chaque test ci-dessous a été vu en échec sur l'ancien c
 **Vérification** : lint, format, types, `test:coverage` (planchers tenus, aucun relèvement dû) ; contrôles Playwright
 deux fois de suite, sans écart.
 
+## Retours après les lots
+
+- **2026-11-18 — Hauteur des sélecteurs.** Vu par le mainteneur dans le catalogue et la page d'une collection : à la
+  souris, le champ de recherche faisait 40 px et les sélecteurs voisins 32 px (44 et 40 en grande taille). Écart
+  ancien, venu de la refonte graphique : `main.css` règle `--el-component-size` (40 px), que suivent champs et boutons,
+  mais Element Plus fixe en dur la hauteur du sélecteur ; seul le bloc `pointer: coarse` du lot 2 l'alignait au toucher.
+  Le sélecteur suit désormais `--el-component-size` (grande et petite tailles comprises) partout, et les règles du bloc
+  tactile qui le visaient sont retirées. Nouvelle règle des contrôles Playwright, `rangees` : champs, sélecteurs et
+  boutons d'une même rangée ont une seule hauteur (barre d'outils d'une collection, recherche du dialogue d'ajout,
+  barre du catalogue) ; vue en échec sur l'ancien `main.css` (bureau : 40, 32, 32 px).
+- **2026-11-18 — Bouton du scanner du catalogue.** Même défaut côté bouton, signalé ensuite par le mainteneur : la règle
+  de la refonte fixait tout bouton à 40 px à la souris, le grand champ de recherche en faisant 44 (44 contre 48 au
+  toucher). Le grand bouton prend la hauteur du grand champ (`--el-component-size-large`, 48 px au toucher). Le
+  catalogue entre dans les pages des contrôles Playwright, règle `rangees` comprise (vue en échec : 44, 40, 44 px) ; au
+  toucher, il montre deux écarts jamais mesurés, corrigés : U-065, bouton « Afficher les filtres » à 40 px ; U-066, titres
+  de la liste à 23 px sur tablette (`pointer-coarse:min-h-11`, comme la liste d'une collection). Captures avant et
+  après du catalogue et d'une collection, à 375 et 1 280 px.
+
 ## Constats sans test automatique
 
 Les contrôles Playwright voient U-002, U-008, U-009 et U-012 depuis le lot 0, U-006, U-013 et U-064 depuis le lot 1
