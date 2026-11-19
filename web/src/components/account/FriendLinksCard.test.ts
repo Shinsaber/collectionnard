@@ -13,6 +13,7 @@ vi.mock("@/api/client", () => ({
   extractApiError: () => ({ message: "" }),
 }));
 
+import { answerConfirm } from "../../../tests/messageBox";
 import FriendLinksCard from "./FriendLinksCard.vue";
 
 const link = (over: Partial<FriendLink> = {}): FriendLink => ({
@@ -44,9 +45,19 @@ describe("FriendLinksCard", () => {
     const w = await mountCard();
     expect(w.findAll('[data-test="friend-link"]')).toHaveLength(1);
     await w.find('[data-test="friend-link-revoke"]').trigger("click");
-    await flushPromises();
+    expect(await answerConfirm(true)).toMatch(/^Révoquer ce lien \?/);
+    await vi.waitFor(() => expect(api.list).toHaveBeenCalledTimes(2));
     expect(api.remove).toHaveBeenCalledWith("l1");
-    expect(api.list).toHaveBeenCalledTimes(2);
+    w.unmount();
+  });
+
+  // Audit U-023 : « Révoquer » tuait le lien d'un toucher, quand celui d'un lien de partage est confirmé.
+  it("ne révoque rien quand la confirmation est refusée", async () => {
+    api.list.mockResolvedValue([link()]);
+    const w = await mountCard();
+    await w.find('[data-test="friend-link-revoke"]').trigger("click");
+    await answerConfirm(false);
+    expect(api.remove).not.toHaveBeenCalled();
     w.unmount();
   });
 

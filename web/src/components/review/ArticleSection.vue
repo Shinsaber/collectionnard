@@ -1,5 +1,7 @@
 <template>
   <div class="flex flex-col gap-4" data-test="article-section">
+    <!-- Panneau d'onglet de la fiche : un h2 pour les lecteurs d'écran (audit U-046). -->
+    <h2 class="sr-only">{{ t("articles.tab") }}</h2>
     <ElButton
       v-if="!editing"
       type="primary"

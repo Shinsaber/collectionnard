@@ -22,6 +22,7 @@ export default {
   search: "Titre, numéro, ISBN…",
   searchLabel: "Rechercher dans mes collections",
   allCollections: "Toutes",
+  collectionFilter: "Filtrer par collection",
   results: "Aucun item | {n} item | {n} items",
   more: "{n} autres résultats : affinez la recherche.",
   empty: "Aucun item ne correspond.",

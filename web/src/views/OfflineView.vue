@@ -48,12 +48,16 @@
       </div>
 
       <!-- Filtre par collection : pastilles qui défilent sur mobile -->
-      <div class="mb-4 flex gap-2 overflow-x-auto pb-1" role="group">
+      <div
+        class="mb-4 flex gap-2 overflow-x-auto pb-1"
+        role="group"
+        :aria-label="t('offline.collectionFilter')"
+      >
         <button
           v-for="c in filters"
           :key="c.id ?? 'all'"
           type="button"
-          class="shrink-0 rounded-full px-3 py-1 text-[13px] font-semibold"
+          class="shrink-0 rounded-full px-3 py-1 text-[13px] font-semibold pointer-coarse:min-h-11 pointer-coarse:px-4"
           :class="
             collectionId === c.id
               ? 'bg-primary text-primary-ink'

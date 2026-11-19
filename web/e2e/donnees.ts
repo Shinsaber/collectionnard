@@ -1,0 +1,25 @@
+// Données et sessions partagées par les contrôles : écrites une fois par `donnees.setup.ts` (projet « données »),
+// lues par les autres. Le dossier `.auth/` est ignoré par git.
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+
+export const AUTH_DIR = fileURLToPath(new URL(".auth/", import.meta.url));
+export const DATA_FILE = `${AUTH_DIR}donnees.json`;
+
+/** Fichier de session (jetons dans localStorage) d'un compte du seed. */
+export const session = (username: "admin" | "shinsaber") =>
+  `${AUTH_DIR}${username}.json`;
+
+/** Ce que la préparation a créé par l'API, en plus du seed. */
+export interface Donnees {
+  /** Collection publique de shinsaber : 25 lots, au-delà d'une page de 20. */
+  collectionId: string;
+  /** Fiche riche du seed : Breaking Bad (relations, collections). */
+  itemId: string;
+  /** Liste d'envies de shinsaber : un cadeau remis par une amie, à confirmer (dialogue « Bien reçu », U-011). */
+  wishlistId: string;
+}
+
+export function donnees(): Donnees {
+  return JSON.parse(readFileSync(DATA_FILE, "utf8")) as Donnees;
+}

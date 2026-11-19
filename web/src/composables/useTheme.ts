@@ -18,8 +18,19 @@ function getInitialTheme(): Theme {
 
 const theme = ref<Theme>(getInitialTheme());
 
+/** Barres claire et sombre de l'identité (`index.html`, `main.css`). */
+const BAR_COLORS: Record<Theme, string> = { light: "#f7f8f5", dark: "#16212a" };
+
+/**
+ * Classe `dark`, et couleur de la barre du navigateur : celle du thème choisi, plus celle du système. Les deux balises
+ * `theme-color` d'`index.html` (une par `prefers-color-scheme`) prennent la même valeur (audit U-058).
+ */
 function applyTheme(t: Theme) {
   document.documentElement.classList.toggle("dark", t === "dark");
+  for (const meta of document.querySelectorAll<HTMLMetaElement>(
+    'meta[name="theme-color"]',
+  ))
+    meta.content = BAR_COLORS[t];
 }
 
 // Apply on load

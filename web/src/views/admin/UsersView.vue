@@ -67,7 +67,17 @@
         </ElTableColumn>
         <ElTableColumn width="190" align="right">
           <template #default="{ row }">
-            <ElButton size="small" @click="resetLink(row as User)">
+            <!-- Nommé par son compte, et occupé le temps de la requête : un double clic créait deux liens (audit U-048). -->
+            <ElButton
+              size="small"
+              :loading="linking === (row as User).id"
+              :aria-label="
+                t('account.users.resetLinkFor', {
+                  name: (row as User).username,
+                })
+              "
+              @click="resetLink(row as User)"
+            >
               <i class="pi pi-key mr-2" aria-hidden="true"></i>
               {{ t("account.users.resetLink") }}
             </ElButton>
@@ -143,15 +153,25 @@ async function load(p = page.value) {
   }
 }
 
+/**
+ * Question posée avant une modification, ou `null` : désactiver un compte, le promouvoir modérateur ou administrateur,
+ * lui retirer le rôle administrateur (audit U-041 : un choix sur la mauvaise ligne donnait aussitôt tous les droits).
+ */
+function question(u: User, change: UserUpdate): string | null {
+  if (change.disabled)
+    return t("account.users.disableConfirm", { name: u.username });
+  const role = change.role;
+  if (!role || role === u.role) return null;
+  const params = { name: u.username, role: t(`account.roles.${role}`) };
+  if (role === "admin" || role === "moderator")
+    return t("account.users.promoteConfirm", params);
+  if (u.role === "admin") return t("account.users.demoteConfirm", params);
+  return null;
+}
+
 async function update(u: User, change: UserUpdate) {
-  if (
-    change.disabled &&
-    !(await confirm({
-      message: t("account.users.disableConfirm", { name: u.username }),
-      danger: true,
-    }))
-  )
-    return;
+  const message = question(u, change);
+  if (message && !(await confirm({ message, danger: true }))) return;
   try {
     const updated = await userApi.update(u.id, change);
     users.value = users.value.map((x) => (x.id === u.id ? updated : x));
@@ -161,7 +181,10 @@ async function update(u: User, change: UserUpdate) {
   }
 }
 
+const linking = ref<string | null>(null);
 async function resetLink(u: User) {
+  if (linking.value) return;
+  linking.value = u.id;
   try {
     const res = await userApi.resetLink(u.id);
     linkFor.value = u.username;
@@ -169,6 +192,8 @@ async function resetLink(u: User) {
     link.value = `${window.location.origin}/reset-password?token=${encodeURIComponent(res.token)}`;
   } catch (e) {
     notifyError(e);
+  } finally {
+    linking.value = null;
   }
 }
 

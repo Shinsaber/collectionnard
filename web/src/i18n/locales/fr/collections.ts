@@ -33,6 +33,7 @@ export default {
     sortQuantity: "Plus d'exemplaires",
     multiple: "Plusieurs exemplaires",
     noMatch: "Aucun lot ne correspond à ces critères.",
+    results: "aucun lot trouvé | {n} lot trouvé | {n} lots trouvés",
   },
   // Lots (P7-1) : exemplaires identiques d'un item ; un item peut former plusieurs lots d'une collection.
   lots: {
@@ -74,10 +75,22 @@ export default {
     unit: "item | item | items",
     created: "Collection créée",
   },
+  // Ajout d'un item en étapes (audit d'ergonomie, lot 3).
+  add: {
+    step: "Étape {n} sur {total}",
+    steps: { find: "Trouver", copies: "Exemplaires", details: "Détails" },
+    results: "Résultats de la recherche",
+    found: "{n} résultat pour « {search} » | {n} résultats pour « {search} »",
+    foundAll: "{n} item | {n} items",
+    refine:
+      "Les {shown} premiers résultats sur {total} : affinez la recherche.",
+    change: "Changer",
+    next: "Suivant",
+  },
   detail: {
     // Menu « Plus » (retours v0.4.0) : export, modification, suppression
     more: "Plus",
-    moreActions: "Autres actions sur la collection",
+    moreActions: "Plus d'actions sur la collection",
     exportFormat: "Exporter en {format}",
     editTitle: "Modifier la collection",
     delete: "Supprimer la collection",
@@ -87,15 +100,14 @@ export default {
       "Supprimer la collection « {name} » ? Les items ne seront pas supprimés.",
     addItem: "Ajouter un item",
     item: "Item",
-    contextAttributes: "Attributs contextuels",
     editAttributes: "Modifier les attributs",
     removeFromCollection: "Retirer de la collection",
     searchItem: "Rechercher un item",
     searchPlaceholder: "Rechercher…",
-    label: "Libellé",
     notFound: "Collection introuvable",
     unavailable: "Collection indisponible",
     searchFailed: "Recherche impossible",
+    noMatch: "Aucun item ne correspond à « {search} »",
     itemAdded: "Item ajouté",
     attributesUpdated: "Attributs modifiés",
     confirmRemove: "Retirer « {label} » de la collection ?",

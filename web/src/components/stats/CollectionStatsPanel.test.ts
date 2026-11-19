@@ -124,6 +124,21 @@ describe("CollectionStatsPanel", () => {
     expect(row.find("a").attributes("href")).toBe("/items/e1");
   });
 
+  // Audit U-027 : un échec laissait l'onglet vide sous un message éphémère.
+  it("un échec n'est pas une collection vide : il se dit, et « Réessayer » recharge", async () => {
+    api.collection
+      .mockRejectedValueOnce(new Error("réseau"))
+      .mockResolvedValue(sample());
+    const w = await mountPanel();
+    expect(w.find('[data-test="stats-empty"]').exists()).toBe(false);
+    expect(w.get('[data-test="load-error"]').text()).toContain(
+      "Chargement impossible",
+    );
+    await w.get('[data-test="load-retry"]').trigger("click");
+    await flushPromises();
+    expect(w.find('[data-test="stats"]').exists()).toBe(true);
+  });
+
   it("signale une collection vide", async () => {
     api.collection.mockResolvedValue(
       sample({

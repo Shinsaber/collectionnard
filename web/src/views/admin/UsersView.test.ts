@@ -110,15 +110,47 @@ describe("UsersView", () => {
     w.unmount();
   });
 
-  it("change le rôle d'un compte sans confirmation", async () => {
+  it("passe un membre contributeur sans confirmation", async () => {
+    api.update.mockResolvedValue({ ...lou, role: "contributor" });
+    const w = await mountView();
+    roleSelect(w, "lou").vm.$emit("update:modelValue", "contributor");
+    await flushPromises();
+    expect(document.querySelector(".el-message-box")).toBeNull();
+    expect(api.update).toHaveBeenCalledWith("a2", { role: "contributor" });
+    expect(roleSelect(w, "lou").props("modelValue")).toBe("contributor");
+    expect(message("success")).toBe("Compte de lou modifié");
+    w.unmount();
+  });
+
+  // Audit U-041 : choisir « Admin » sur la mauvaise ligne donnait aussitôt tous les droits.
+  it("confirme une promotion vers modérateur ou admin, et le retrait du rôle admin", async () => {
+    const sam = user({ id: "a3", username: "sam", role: "admin" });
+    api.list.mockResolvedValue(page([admin, lou, sam]));
     api.update.mockResolvedValue({ ...lou, role: "moderator" });
     const w = await mountView();
     roleSelect(w, "lou").vm.$emit("update:modelValue", "moderator");
     await flushPromises();
-    expect(document.querySelector(".el-message-box")).toBeNull();
-    expect(api.update).toHaveBeenCalledWith("a2", { role: "moderator" });
-    expect(roleSelect(w, "lou").props("modelValue")).toBe("moderator");
-    expect(message("success")).toBe("Compte de lou modifié");
+    expect(document.querySelector(".el-message-box")?.textContent).toContain(
+      "Donner le rôle « Modérateur » à lou ? Ses nouveaux droits s'appliquent aussitôt.",
+    );
+    await answer(false);
+    expect(api.update).not.toHaveBeenCalled();
+    expect(roleSelect(w, "lou").props("modelValue")).toBe("user");
+
+    roleSelect(w, "lou").vm.$emit("update:modelValue", "moderator");
+    await answer(true);
+    await vi.waitFor(() =>
+      expect(api.update).toHaveBeenCalledWith("a2", { role: "moderator" }),
+    );
+
+    roleSelect(w, "sam").vm.$emit("update:modelValue", "contributor");
+    await flushPromises();
+    const boxes = document.querySelectorAll(".el-message-box");
+    expect(boxes[boxes.length - 1]?.textContent).toContain(
+      "Retirer le rôle « Admin » à sam ? Son compte devient « Contributeur ».",
+    );
+    await answer(false);
+    expect(api.update).toHaveBeenCalledTimes(1);
     w.unmount();
   });
 
@@ -233,10 +265,34 @@ describe("UsersView", () => {
     api.update.mockRejectedValue(new Error("dernier admin"));
     const w = await mountView();
     roleSelect(w, "lou").vm.$emit("update:modelValue", "admin");
-    await flushPromises();
-    expect(message("error")).toBe("Erreur : dernier admin");
+    await answer(true);
+    await vi.waitFor(() =>
+      expect(message("error")).toBe("Erreur : dernier admin"),
+    );
     expect(message("success")).toBeUndefined();
     expect(roleSelect(w, "lou").props("modelValue")).toBe("user");
+    w.unmount();
+  });
+
+  // Audit U-048 : « Lien de réinitialisation » cinquante fois, sans objet ; un double clic créait deux liens.
+  it("nomme le compte de chaque lien de réinitialisation, et n'en crée qu'un à la fois", async () => {
+    let created!: (v: { token: string; expires_at: string }) => void;
+    api.resetLink.mockReturnValue(new Promise((r) => (created = r)));
+    const w = await mountView();
+    const button = rows(w)[1]!
+      .findAll("button")
+      .find((b) => b.text() === "Lien de réinitialisation")!;
+    expect(button.attributes("aria-label")).toBe(
+      "Lien de réinitialisation pour lou",
+    );
+    await button.trigger("click");
+    await button.trigger("click");
+    await flushPromises();
+    expect(api.resetLink).toHaveBeenCalledTimes(1);
+    expect(button.classes()).toContain("is-loading");
+    created({ token: "t", expires_at: "2026-11-14T10:00:00Z" });
+    await flushPromises();
+    expect(button.classes()).not.toContain("is-loading");
     w.unmount();
   });
 

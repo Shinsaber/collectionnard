@@ -114,19 +114,50 @@ describe("AppUserCard", () => {
     );
   });
 
+  // Audit U-015 : la déconnexion n'était qu'une icône collée au choix du thème, et effaçait sans prévenir la copie
+  // hors ligne, seule consultable sans réseau.
+  it("la déconnexion est un bouton libellé, à part des réglages ; sans réseau, elle prévient", async () => {
+    const { w, router } = await mountCard();
+    const logout = w.get('[data-test="logout"]');
+    expect(logout.text()).toBe("Se déconnecter");
+    expect(
+      w.get('[data-test="user-settings"]').element.contains(logout.element),
+    ).toBe(false);
+
+    useOfflineStore().reachable = false;
+    await logout.trigger("click");
+    await flushPromises();
+    const box = document.querySelector(".el-message-box")!;
+    expect(box.textContent).toContain("copie hors ligne");
+    box
+      .querySelector<HTMLButtonElement>(
+        ".el-message-box__btns button:first-child",
+      )!
+      .click();
+    await flushPromises();
+    expect(api.logout).not.toHaveBeenCalled();
+    expect(useAuthStore().isAuthenticated).toBe(true);
+    expect(router.currentRoute.value.path).toBe("/collections");
+  });
+
   it("se déconnecte : quitte la page, révoque la session et efface la copie hors ligne", async () => {
     localStorage.setItem("token", "access-1");
     localStorage.setItem("refresh_token", "refresh-1");
     const { w, router } = await mountCard();
     const offline = useOfflineStore();
     offline.snapshot = { user: { id: "u1" } } as OfflineSnapshot;
+    // Audit U-030 : la liste du scanner, gardée pour la session de l'onglet, appartient au compte.
+    sessionStorage.setItem(
+      "colec-scan-entries",
+      '[{"code":"1","format":"ean_13","status":"missing","items":[]}]',
+    );
     // La page est quittée avant la fin de la session : ses requêtes ne partent pas sans jeton.
     let pathAtLogout = "";
     api.logout.mockImplementation(() => {
       pathAtLogout = router.currentRoute.value.path;
       return Promise.resolve();
     });
-    await button(w, "Se déconnecter").trigger("click");
+    await w.get('[data-test="logout"]').trigger("click");
     await flushPromises();
     expect(pathAtLogout).toBe("/login");
     expect(router.currentRoute.value.path).toBe("/login");
@@ -136,6 +167,7 @@ describe("AppUserCard", () => {
     expect(auth.isAuthenticated).toBe(false);
     expect(localStorage.getItem("token")).toBeNull();
     expect(localStorage.getItem("refresh_token")).toBeNull();
+    expect(sessionStorage.getItem("colec-scan-entries")).toBeNull();
     expect(offline.snapshot).toBeNull();
   });
 
@@ -143,7 +175,7 @@ describe("AppUserCard", () => {
     api.logout.mockRejectedValue(new Error("réseau"));
     localStorage.setItem("refresh_token", "refresh-1");
     const { w, router } = await mountCard();
-    await button(w, "Se déconnecter").trigger("click");
+    await w.get('[data-test="logout"]').trigger("click");
     await flushPromises();
     expect(router.currentRoute.value.path).toBe("/login");
     expect(useAuthStore().isAuthenticated).toBe(false);

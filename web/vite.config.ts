@@ -68,9 +68,11 @@ export default defineConfig({
   },
   server: {
     port: 5173,
+    // Aussi pour `vite preview` (preview.proxy reprend server.proxy). API_TARGET : serveur de la pile des contrôles
+    // dans un navigateur (web/e2e/stack.sh).
     proxy: {
       "/api": {
-        target: "http://localhost:8080",
+        target: process.env.API_TARGET ?? "http://localhost:8080",
         changeOrigin: true,
       },
     },
@@ -82,6 +84,8 @@ export default defineConfig({
     pool: "vmThreads",
     include: ["src/**/*.test.ts"],
     setupFiles: ["tests/setup.ts"],
+    // Vitest rend vide tout CSS importé, `?raw` compris ; le garde des contrastes (G10) lit les jetons de main.css.
+    css: { include: [/src\/assets\/main\.css/] },
     // Planchers de couverture (docs/tests.md § 2, `npm run test:coverage`) : ils ne baissent pas
     // sans décision du mainteneur et se relèvent quand la mesure les dépasse de 2 points.
     // Fournisseur istanbul : le fournisseur v8 compte pour zéro instruction les fichiers
@@ -94,15 +98,16 @@ export default defineConfig({
       // Relevés quand la mesure dépasse un seuil de 2 points (correctifs de l'audit du 2026-11-11) :
       // lot B, instructions 53 → 55, lignes 54 → 56, fonctions de src/lib 85 → 87 ;
       // lot C, branches 54 → 56, fonctions 43 → 45 ; lot E (tests de 83 vues et composants), cibles
-      // dépassées : ensemble 82 / 79 / 72 / 83, src/lib 90 / 85 / 92 / 92.
+      // dépassées : ensemble 82 / 79 / 72 / 83, src/lib 90 / 85 / 92 / 92. Lot 5 de l'audit d'ergonomie
+      // (2026-11-17) : ensemble 84 / 81 / 75 / 85, branches de src/lib 87.
       thresholds: {
-        statements: 82,
-        branches: 79,
-        functions: 72,
-        lines: 83,
+        statements: 84,
+        branches: 81,
+        functions: 75,
+        lines: 85,
         "src/lib/**": {
           statements: 90,
-          branches: 85,
+          branches: 87,
           functions: 92,
           lines: 92,
         },

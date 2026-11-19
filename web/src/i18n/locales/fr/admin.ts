@@ -4,6 +4,7 @@ export default {
   shared: {
     newType: "Nouveau type",
     technicalName: "Identifiant technique (anglais)",
+    nameTaken: "Ce nom est déjà pris par un autre type.",
     technicalNameHelp:
       "Utilisé par l'API et les données (anglais, sans accents). Le nom affiché en français et en anglais se règle dans « Affichage ».",
     loadFailed: "Chargement impossible",
@@ -142,6 +143,7 @@ export default {
     confirm:
       "Appliquer « {name} » sur cette instance ? Les types modifiés localement gardent leurs modifications.",
     done: "Domaine « {name} » appliqué",
+    simulated: "Simulation du domaine « {name} » terminée",
     failed: "Domaines indisponibles",
     reportTitle: "Simulation : v{from} → v{to}",
     reportTitleNew: "Simulation : installation de la v{to}",

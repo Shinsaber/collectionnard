@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import fixtures from "../../tests/fixtures/seed-schemas.json";
-import { checkValue, type Schema } from "./validateValue";
+import { checkValue, jsonErrorPosition, type Schema } from "./validateValue";
 
 const prop = (type: string, name: string) =>
   (
@@ -85,5 +85,36 @@ describe("checkValue (schémas des paquets)", () => {
     expect(checkValue(title, { Français: "Amélie" })).toMatchObject({
       key: "keyPattern",
     });
+  });
+});
+
+// Audit U-053 : « JSON invalide » ne disait pas où.
+describe("jsonErrorPosition", () => {
+  const text = '{\n  "a": 1,\n  "b" 2\n}';
+  it.each<[string, { line: number; column: number } | null]>([
+    [
+      "Expected ':' after property name in JSON at position 18 (line 3 column 7)",
+      { line: 3, column: 7 },
+    ],
+    ["Unexpected token 2 in JSON at position 18", { line: 3, column: 7 }],
+    [
+      "JSON.parse: expected ':' after property name in object at line 3 column 7 of the JSON data",
+      { line: 3, column: 7 },
+    ],
+    ["Unexpected end of JSON input", { line: 4, column: 2 }],
+    ["JSON Parse error: Unexpected EOF", { line: 4, column: 2 }],
+    ['JSON Parse error: Unexpected identifier "x"', null],
+  ])("%s", (message, position) => {
+    expect(jsonErrorPosition(new SyntaxError(message), text)).toEqual(position);
+  });
+
+  it("lit l'erreur réelle de JSON.parse", () => {
+    let error: unknown;
+    try {
+      JSON.parse(text);
+    } catch (e) {
+      error = e;
+    }
+    expect(jsonErrorPosition(error, text)).toEqual({ line: 3, column: 7 });
   });
 });

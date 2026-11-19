@@ -102,7 +102,7 @@ describe("ItemCollectionsCard", () => {
       [membership({ attributes: { photos: { condition: [] } } })],
       true,
     );
-    expect(w.find("h2").exists()).toBe(false);
+    expect(w.get("h2").classes()).toEqual(["sr-only"]);
     const article = w.find("article");
     expect(article.text()).not.toContain("exemplaire");
     expect(article.find("dl").exists()).toBe(false);
@@ -131,5 +131,14 @@ describe("ItemCollectionsCard", () => {
 
     const filled = mountCard([membership()]);
     expect(filled.find("button").text()).toBe("Ajouter à une collection");
+  });
+});
+
+// Audit U-046 : dans l'onglet de la fiche, le titre restait absent ; un h2 par panneau, réservé aux lecteurs d'écran.
+describe("ItemCollectionsCard — titre", () => {
+  it("garde son h2 en mode « bare », pour les lecteurs d'écran", () => {
+    const w = mountCard([], true);
+    expect(w.get("h2").classes()).toEqual(["sr-only"]);
+    expect(w.get("h2").text()).toBe("Dans vos collections");
   });
 });

@@ -46,15 +46,15 @@
         {{ message }}
       </p>
     </div>
-    <p
-      v-if="lastCode"
-      class="mt-3 font-mono text-sm text-ink"
-      aria-live="polite"
-    >
-      {{ t("common.scan.detected", { code: lastCode }) }}
-    </p>
-    <!-- Résultat du dernier code (page « Scanner ») sans quitter la caméra. -->
-    <slot />
+    <!-- Région toujours présente (audit U-028) : le code lu et, page « Scanner », son résultat sont annoncés sans
+         quitter la caméra. Dans le dialogue, que le lecteur d'écran isole du reste de la page. -->
+    <div role="status" aria-live="polite" data-test="scan-result">
+      <p v-if="lastCode" class="mt-3 font-mono text-sm text-ink">
+        {{ t("common.scan.detected", { code: lastCode }) }}
+      </p>
+      <!-- Résultat du dernier code (page « Scanner ») sans quitter la caméra. -->
+      <slot />
+    </div>
     <p class="mt-3 text-sm text-muted">{{ t("common.scan.hint") }}</p>
     <div class="mt-3 flex flex-wrap items-center gap-2">
       <ElButton

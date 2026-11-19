@@ -16,6 +16,7 @@ vi.mock("@/api/client", () => ({
   extractApiError: () => ({ message: "" }),
 }));
 
+import { expectAccessible } from "../../../tests/a11y";
 import ProposalConflicts from "./ProposalConflicts.vue";
 
 const fixture = (name: string) => fixtures.find((f) => f.name === name)!;
@@ -69,6 +70,7 @@ const payload: ProposalPayload = {
 function mountConflicts(
   conflicts: ProposalConflict[],
   choices: Record<string, Record<string, "current" | "proposed">> = {},
+  attachTo?: HTMLElement,
 ) {
   const router = createRouter({
     history: createMemoryHistory(),
@@ -77,6 +79,7 @@ function mountConflicts(
   return mount(ProposalConflicts, {
     props: { conflicts, payload, choices },
     global: { plugins: [ElementPlus, router] },
+    attachTo,
   });
 }
 
@@ -104,6 +107,20 @@ describe("ProposalConflicts", () => {
     expect(proposed.classes()).toContain("is-checked");
     expect(current.classes()).not.toContain("is-checked");
     expect(w.text()).not.toContain("supprimée depuis");
+  });
+
+  // Audit U-011 : le groupe n'avait pas de nom (« Actuel… 1 sur 2 » sans le champ) et perdait son rôle en `contents`.
+  it("nomme chaque groupe de choix par le libellé de son champ, sans `display: contents`", async () => {
+    const w = mountConflicts([itemConflict], {}, document.body);
+    const group = w.get('[role="radiogroup"]');
+    const name = w.element.querySelector(
+      `[id="${group.attributes("aria-labelledby")}"]`,
+    );
+    expect(w.element.contains(name)).toBe(true);
+    expect(name?.textContent).toBe("Nombre de pages");
+    expect(group.classes()).not.toContain("contents!");
+    await expectAccessible(w, "ProposalConflicts");
+    w.unmount();
   });
 
   it("émet le choix du modérateur sans perdre les autres", async () => {

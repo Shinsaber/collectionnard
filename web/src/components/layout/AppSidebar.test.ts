@@ -151,3 +151,26 @@ describe("AppSidebar", () => {
     expect(document.body.querySelector(".el-message--error")).toBeNull();
   });
 });
+
+// Audit U-047 : `aria-current` ne marquait que la route exacte, pas la section d'une sous-page.
+describe("AppSidebar — emplacement courant", () => {
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    api.list.mockResolvedValue({ data: [], total: 0, unread: 0 });
+    api.reviewCount.mockResolvedValue(0);
+    api.moderationCount.mockResolvedValue({ count: 0, pending_articles: 0 });
+  });
+
+  it("marque la section d'une sous-page, y compris dans l'administration", async () => {
+    const current = ({ w }: Awaited<ReturnType<typeof mountSidebar>>) =>
+      w
+        .findAll("a[aria-current]")
+        .map((a) => [a.attributes("href"), a.attributes("aria-current")]);
+    expect(current(await mountSidebar("user", "/collections/c1"))).toEqual([
+      ["/collections", "page"],
+    ]);
+    expect(
+      current(await mountSidebar("admin", "/admin/relation-types/c9")),
+    ).toEqual([["/admin/item-types", "page"]]);
+  });
+});

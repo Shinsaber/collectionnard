@@ -27,6 +27,8 @@ export default {
   created: "Prêt enregistré.",
   markReturned: "Rendu aujourd'hui",
   returnedDone: "Prêt clos.",
+  returnConfirm:
+    "{name} a rendu ce prêt aujourd'hui ? Le prêt est clos et passe dans l'historique ; il ne pourra pas être rouvert.",
   delete: "Supprimer",
   deleteConfirm:
     "Supprimer ce prêt ? Un prêt rendu se garde comme historique : ne supprimez qu'un prêt saisi par erreur.",

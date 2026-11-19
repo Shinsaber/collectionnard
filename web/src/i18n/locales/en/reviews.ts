@@ -51,6 +51,7 @@ const en: typeof fr = {
     articleAuthor: "Author of the article",
     closedArticle: "Thread closed by the author of the article.",
     placeholder: "Your comment (restricted Markdown)",
+    editLabel: "Edit the comment",
     send: "Post",
     closed: "Thread closed by the author of the review.",
     close: "Close the thread",

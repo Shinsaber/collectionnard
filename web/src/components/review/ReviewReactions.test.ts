@@ -66,6 +66,10 @@ describe("ReviewReactions", () => {
     expect(reaction(w, "funny").attributes("aria-pressed")).toBe("false");
     expect(count(w, "interesting")).toBe("3");
     expect(count(w, "tempting")).toBe("");
+    // Audit U-009 : 44 px au toucher.
+    expect(reaction(w, "interesting").classes()).toContain(
+      "pointer-coarse:h-11",
+    );
   });
 
   it("ajoute puis retire une réaction, compte à l'appui", async () => {

@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useAuthStore } from "@/stores/auth";
 import type { Item, Review, User, Visibility } from "@/api/types";
 import fixtures from "../../../tests/fixtures/seed-schemas.json";
+import { expectAccessible } from "../../../tests/a11y";
 
 const put = vi.hoisted(() => vi.fn());
 vi.mock("@/api/client", () => ({
@@ -139,6 +140,17 @@ describe("ReviewForm", () => {
     expect(w.emitted("saved")).toEqual([
       [review({ visibility: "anonymous", rating: 5 })],
     ]);
+    w.unmount();
+  });
+
+  // Audit U-049 : `aria-labelledby` restait sur la racine du curseur, qui s'annonçait « curseur entre 0 et 10 ».
+  it("nomme le curseur de la note", async () => {
+    const w = mountForm();
+    await flushPromises();
+    expect(w.get('[role="slider"]').attributes("aria-label")).toBe(
+      "Note sur 10",
+    );
+    await expectAccessible(w, "ReviewForm");
     w.unmount();
   });
 

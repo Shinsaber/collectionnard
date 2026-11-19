@@ -33,17 +33,24 @@
         :id="fileId"
         type="file"
         accept=".json,application/json"
-        class="mb-4 block w-full text-sm text-muted file:mr-3 file:h-10 file:rounded-[10px] file:border-0 file:bg-soft file:px-4 file:font-semibold file:text-ink"
+        class="mb-4 block w-full text-sm text-muted file:mr-3 file:h-10 file:rounded-[10px] file:border-0 file:bg-soft file:px-4 file:font-semibold file:text-ink disabled:opacity-60"
+        :disabled="busy !== null"
         @change="onFileChange"
       />
+      <!-- Une action à la fois : pendant l'import réel, rien ne se relance (audit U-038). -->
       <div class="flex flex-wrap gap-2">
-        <ElButton :disabled="!file" :loading="busy === 'dry'" @click="simulate">
+        <ElButton
+          :disabled="!file || busy !== null"
+          :loading="busy === 'dry'"
+          @click="simulate"
+        >
           <i class="pi pi-search mr-2" aria-hidden="true"></i>
           {{ t("admin.importExport.simulate") }}
         </ElButton>
         <ElButton
           v-if="canApply"
           type="danger"
+          :disabled="busy !== null"
           :loading="busy === 'apply'"
           @click="apply"
         >
@@ -69,6 +76,7 @@
 import { computed, ref, useId } from "vue";
 import { useI18n } from "vue-i18n";
 import { importExportApi } from "@/api/client";
+import { useAnnounce } from "@/composables/useAnnounce";
 import { useNotify } from "@/composables/useNotify";
 import { useConfirmDialog } from "@/composables/useConfirmDialog";
 import { useMetaTypes } from "@/stores/metaTypes";
@@ -88,6 +96,7 @@ const ENTITIES: ImportEntity[] = [
 
 const { t } = useI18n();
 const { notifyError, notifySuccess } = useNotify();
+const { announce } = useAnnounce();
 const { confirm } = useConfirmDialog();
 const metaTypes = useMetaTypes();
 const fileId = useId();
@@ -124,10 +133,19 @@ const canApply = computed(
 );
 
 async function run(dryRun: boolean): Promise<ImportReport | null> {
-  if (!file.value) return null;
+  if (!file.value || busy.value) return null;
   busy.value = dryRun ? "dry" : "apply";
   try {
     report.value = await importExportApi.importCatalog(file.value, dryRun);
+    // Le rapport s'affiche sous les boutons sans être lu : il est annoncé (audit U-056).
+    const n = report.value.errors.length;
+    announce(
+      n
+        ? t("admin.importExport.hasErrors", n)
+        : dryRun
+          ? t("admin.importExport.simulationOk")
+          : t("admin.importExport.imported"),
+    );
     return report.value;
   } catch (e) {
     notifyError(e, t("admin.importExport.importFailed"));
@@ -142,7 +160,7 @@ function simulate() {
 }
 
 async function apply() {
-  if (!file.value) return;
+  if (!file.value || busy.value) return;
   const ok = await confirm({
     title: t("admin.importExport.confirmTitle"),
     message: t("admin.importExport.confirmApply", { name: file.value.name }),

@@ -14,9 +14,11 @@
       <span
         class="flex min-w-0 flex-1 flex-col gap-0.5 sm:flex-row sm:items-center sm:gap-3"
       >
-        <span class="font-mono text-[13px] sm:w-40 sm:shrink-0 sm:truncate">{{
-          field.key || t("schema.field.keyPlaceholder")
-        }}</span>
+        <span
+          class="font-mono text-[13px] sm:w-40 sm:shrink-0 sm:truncate"
+          :class="{ 'text-danger': keyError }"
+          >{{ field.key || t("schema.field.keyPlaceholder") }}</span
+        >
         <span
           class="truncate text-[15px] font-semibold"
           :class="{ 'font-bold': open }"
@@ -26,6 +28,11 @@
       <span
         class="hidden shrink-0 rounded-full bg-soft px-2.5 py-0.5 text-xs sm:inline"
         >{{ typeLabel }}</span
+      >
+      <span
+        v-if="keyError"
+        class="shrink-0 rounded-sm bg-danger/12 px-2 py-0.5 font-mono text-[11px] uppercase text-danger"
+        >{{ t("schema.field.keyToFix") }}</span
       >
       <span
         v-if="field.required"
@@ -57,6 +64,7 @@
             circle
             :aria-label="t('schema.field.moveUp')"
             :disabled="index === 0"
+            data-test="field-move-up"
             @click="emit('move', -1)"
           >
             <i class="pi pi-chevron-up" aria-hidden="true"></i>
@@ -66,6 +74,7 @@
             circle
             :aria-label="t('schema.field.moveDown')"
             :disabled="index === count - 1"
+            data-test="field-move-down"
             @click="emit('move', 1)"
           >
             <i class="pi pi-chevron-down" aria-hidden="true"></i>
@@ -76,7 +85,10 @@
           :model-value="field.key"
           :placeholder="t('schema.field.keyPlaceholder')"
           :aria-label="t('schema.field.key')"
+          :aria-invalid="!!keyError"
+          :aria-describedby="keyError ? `${uid}-key-error` : undefined"
           class="min-w-40 flex-1 font-mono"
+          :class="{ 'is-error': !!keyError }"
           @update:model-value="set('key', $event)"
         />
 
@@ -135,12 +147,19 @@
             type="danger"
             circle
             :aria-label="t('schema.field.remove')"
+            data-test="field-remove"
             @click="emit('remove')"
           >
             <i class="pi pi-trash" aria-hidden="true"></i>
           </ElButton>
         </div>
       </div>
+      <small
+        v-if="keyError"
+        :id="`${uid}-key-error`"
+        class="text-xs text-danger"
+        >{{ keyError }}</small
+      >
 
       <SchemaFieldConstraints
         v-if="!features.criteria"
@@ -174,6 +193,8 @@ const props = defineProps<{
   features: SchemaBuilderFeatures;
   typeOptions: Option[];
   open: boolean;
+  /** Clé vide ou en double (audit U-039) : montrée sous la saisie, et sur la ligne repliée. */
+  keyError?: string;
 }>();
 
 const emit = defineEmits<{

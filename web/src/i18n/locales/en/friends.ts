@@ -42,6 +42,8 @@ const en: typeof fr = {
     expires: "Expires on {date}",
     revoke: "Revoke",
     revoked: "Link revoked.",
+    revokeConfirm:
+      "Revoke this link? Whoever received it will no longer be able to become your friend through it.",
   },
   link: {
     title: "Invitation",

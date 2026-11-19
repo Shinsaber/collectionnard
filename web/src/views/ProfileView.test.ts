@@ -227,6 +227,20 @@ describe("ProfileView", () => {
     w.unmount();
   });
 
+  // Audit U-025 : Tab atteignait une entrée de fichier invisible, sous une étiquette sans style de focus.
+  it("choisit l'avatar par un vrai bouton, qui ouvre le sélecteur de fichier", async () => {
+    const w = await mountAs(user());
+    const button = profileForm(w).get('[data-test="avatar-choose"]');
+    expect(button.element.tagName).toBe("BUTTON");
+    expect(button.text()).toBe("Choisir un avatar");
+    const input = profileForm(w).get<HTMLInputElement>('input[type="file"]');
+    expect(input.classes()).toContain("hidden");
+    const click = vi.spyOn(input.element, "click");
+    await button.trigger("click");
+    expect(click).toHaveBeenCalledOnce();
+    w.unmount();
+  });
+
   it("signale un avatar refusé, sans changer l'aperçu", async () => {
     uploads.upload.mockRejectedValue(new Error("fichier trop gros"));
     const w = await mountAs(user());

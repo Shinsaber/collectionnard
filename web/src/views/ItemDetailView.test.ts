@@ -3,6 +3,7 @@ import { createPinia, setActivePinia } from "pinia";
 import ElementPlus from "element-plus";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { nextTick } from "vue";
+import { createMemoryHistory, createRouter, type Router } from "vue-router";
 import { useLang } from "@/composables/useLang";
 import type { Item } from "@/api/types";
 import fixtures from "../../tests/fixtures/seed-schemas.json";
@@ -25,6 +26,13 @@ vi.mock("@/api/client", () => ({
   reviewApi: { summary: api.summary, mine: api.mine },
   articleApi: { list: () => Promise.resolve({ data: [], total: 0 }) },
   extractApiError: () => ({ message: "" }),
+}));
+// Sections d'avis et d'articles chargées à la demande (`defineAsyncComponent`) : un bouchon par nom
+// ne les remplace pas, et leur `import()` se résolvait après la fin du fichier (« Vite module runner
+// has been closed », erreur non gérée qui fait échouer la suite selon le moment).
+vi.mock("@/components/review/lazy", () => ({
+  ReviewSection: { name: "ReviewSection", render: () => null },
+  ArticleSection: { name: "ArticleSection", render: () => null },
 }));
 
 /** Réponse paginée de `GET /items/{id}/relations` (une page). */
@@ -70,11 +78,22 @@ const stubs = {
   NavIcon: true,
 };
 
-async function mountDetail(attributes: Record<string, unknown>) {
+let router: Router;
+const memoryRouter = () =>
+  createRouter({
+    history: createMemoryHistory(),
+    routes: [{ path: "/:any(.*)*", component: { template: "<div />" } }],
+  });
+async function mountDetail(
+  attributes: Record<string, unknown>,
+  path = "/items/e0000000-0000-0000-0000-000000000501",
+) {
   api.get.mockResolvedValue(item(attributes));
+  router = memoryRouter();
+  await router.push(path);
   const w = mount(ItemDetailView, {
     props: { id: "e0000000-0000-0000-0000-000000000501" },
-    global: { plugins: [ElementPlus], stubs },
+    global: { plugins: [ElementPlus, router], stubs },
   });
   await flushPromises();
   return w;
@@ -172,11 +191,30 @@ describe("ItemDetailView", () => {
     expect(w.html()).not.toContain("javascript:");
   });
 
+  // Audit U-027 : un échec laissait une page vide sous un message éphémère.
+  it("un échec du chargement se dit, et « Réessayer » recharge la fiche", async () => {
+    api.get
+      .mockRejectedValueOnce(new Error("réseau"))
+      .mockResolvedValue(item({ title: "Breaking Bad" }));
+    const w = mount(ItemDetailView, {
+      props: { id: "e0000000-0000-0000-0000-000000000501" },
+      global: { plugins: [ElementPlus, memoryRouter()], stubs },
+    });
+    await flushPromises();
+    expect(w.find("h1").exists()).toBe(false);
+    expect(w.get('[data-test="load-error"]').attributes("role")).toBe("alert");
+    await w.get('[data-test="load-retry"]').trigger("click");
+    await flushPromises();
+    expect(api.get).toHaveBeenCalledTimes(2);
+    expect(w.find('[data-test="load-error"]').exists()).toBe(false);
+    expect(w.find("h1").exists()).toBe(true);
+  });
+
   it("signale un item introuvable sans afficher de fiche", async () => {
     api.get.mockRejectedValue(new Error("404"));
     const w = mount(ItemDetailView, {
       props: { id: "e0000000-0000-0000-0000-000000000999" },
-      global: { plugins: [ElementPlus], stubs },
+      global: { plugins: [ElementPlus, memoryRouter()], stubs },
     });
     await flushPromises();
     expect(w.find("h1").exists()).toBe(false);
@@ -341,5 +379,56 @@ describe("ItemDetailView — en-tête A2", () => {
     api.summary.mockResolvedValue({ enabled: false, count: 0, rating: null });
     w = await mountDetail({ name: "Glénat" });
     expect(w.find('[data-test="review-header"]').exists()).toBe(false);
+  });
+});
+
+// Audit U-029 : l'onglet et la page des relations étaient perdus au retour sur la fiche.
+describe("ItemDetailView — état dans l'URL", () => {
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    Object.values(api).forEach((m) => m.mockReset());
+    api.relations.mockResolvedValue({ ...page([]), total: 250, page: 2 });
+    api.collections.mockResolvedValue([]);
+    api.listTypes.mockResolvedValue(page([]));
+    api.summary.mockResolvedValue({ enabled: false, count: 0, rating: null });
+    api.mine.mockResolvedValue(null);
+  });
+
+  it("reprend l'onglet et la page des relations de l'URL, et y écrit l'onglet choisi", async () => {
+    const w = await mountDetail(
+      { title: "Breaking Bad" },
+      "/items/e0000000-0000-0000-0000-000000000501?tab=history&rpage=2",
+    );
+    expect(api.relations).toHaveBeenCalledWith(
+      "e0000000-0000-0000-0000-000000000501",
+      { page: 2, per_page: 100 },
+    );
+    const tabs = w.findComponent({ name: "ElTabs" });
+    expect(tabs.props("modelValue")).toBe("history");
+    tabs.vm.$emit("update:modelValue", "collections");
+    await flushPromises();
+    expect(router.currentRoute.value.query).toEqual({
+      tab: "collections",
+      rpage: "2",
+    });
+  });
+});
+
+// Audit U-046 : la fiche passait du h1 aux h3 ; chaque panneau d'onglet a son h2.
+describe("ItemDetailView — titres", () => {
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    Object.values(api).forEach((m) => m.mockReset());
+    api.relations.mockResolvedValue(page([]));
+    api.collections.mockResolvedValue([]);
+    api.listTypes.mockResolvedValue(page([]));
+    api.summary.mockResolvedValue({ enabled: false, count: 0, rating: null });
+    api.mine.mockResolvedValue(null);
+  });
+
+  it("donne un h2 au panneau des relations", async () => {
+    const w = await mountDetail({ title: "Breaking Bad" });
+    const h2 = w.findAll("h2").map((h) => h.text());
+    expect(h2).toContain("Relations");
   });
 });

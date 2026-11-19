@@ -76,6 +76,28 @@ describe("PublicLayout", () => {
     expect(api.snapshot).not.toHaveBeenCalled();
   });
 
+  // Audit U-012 : l'en-tête faisait 472 px de large sur un téléphone de 375 px.
+  it("sur téléphone, le logo perd son nom ; il le retrouve à partir de sm", async () => {
+    const narrow = await open();
+    expect(narrow.w.get('[data-test="public-logo"]').text()).toBe("");
+    narrow.w.unmount();
+
+    const spy = vi.spyOn(window, "matchMedia").mockImplementation(
+      (q: string) =>
+        ({
+          matches: q === "(min-width: 640px)",
+          media: q,
+          addEventListener: () => undefined,
+          removeEventListener: () => undefined,
+        }) as unknown as MediaQueryList,
+    );
+    const wide = await open();
+    expect(wide.w.get('[data-test="public-logo"]').text()).toBe(
+      "collectionnard",
+    );
+    spy.mockRestore();
+  });
+
   it("propose la connexion à un lecteur anonyme, et y mène", async () => {
     const { w, router } = await open();
     const account = w.find('[data-test="public-account"]');

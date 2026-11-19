@@ -47,6 +47,10 @@ export default {
     reject: "Refuser",
     commentLabel: "Commentaire pour l'auteur",
     commentRequired: "Un commentaire est nécessaire.",
+    commentHelp:
+      "Facultatif pour accepter ; nécessaire pour demander des modifications ou refuser.",
+    rejectConfirm:
+      "Refuser cette proposition ? C'est définitif : son auteur ne pourra plus la modifier ni la renvoyer.",
     accepted: "Proposition acceptée et appliquée.",
     done: "Décision enregistrée.",
   },

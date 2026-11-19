@@ -1,0 +1,131 @@
+{
+  "pairs": [
+    {
+      "fg": "--c-ink",
+      "bg": "--c-canvas",
+      "min": 4.5,
+      "role": "texte"
+    },
+    {
+      "fg": "--c-ink",
+      "bg": "--c-surface",
+      "min": 4.5,
+      "role": "texte"
+    },
+    {
+      "fg": "--c-ink",
+      "bg": "--c-bar",
+      "min": 4.5,
+      "role": "texte"
+    },
+    {
+      "fg": "--c-muted",
+      "bg": "--c-surface",
+      "min": 4.5,
+      "role": "texte"
+    },
+    {
+      "fg": "--c-muted",
+      "bg": "--c-canvas",
+      "min": 4.5,
+      "role": "texte"
+    },
+    {
+      "fg": "--c-muted",
+      "bg": "--c-soft",
+      "min": 4.5,
+      "role": "texte"
+    },
+    {
+      "fg": "--c-link",
+      "bg": "--c-surface",
+      "min": 4.5,
+      "role": "lien"
+    },
+    {
+      "fg": "--c-link",
+      "bg": "--c-canvas",
+      "min": 4.5,
+      "role": "lien"
+    },
+    {
+      "fg": "--c-primary-ink",
+      "bg": "--c-primary",
+      "min": 4.5,
+      "role": "bouton principal"
+    },
+    {
+      "fg": "--c-tint-ink",
+      "bg": "--c-tint",
+      "min": 4.5,
+      "role": "pastille teintée"
+    },
+    {
+      "fg": "--c-accent-ink",
+      "bg": "--c-accent",
+      "min": 4.5,
+      "role": "pastille d'accent"
+    },
+    {
+      "fg": "--c-danger",
+      "bg": "--c-surface",
+      "min": 4.5,
+      "role": "erreur"
+    },
+    {
+      "fg": "#ffffff",
+      "bg": "--el-color-danger",
+      "min": 4.5,
+      "role": "bouton danger"
+    },
+    {
+      "fg": "--el-text-color-regular",
+      "bg": "--c-surface",
+      "min": 4.5,
+      "role": "texte d'Element Plus"
+    },
+    {
+      "fg": "--el-text-color-placeholder",
+      "bg": "--c-surface",
+      "min": 4.5,
+      "role": "texte indicatif d'un champ"
+    },
+    {
+      "fg": "--c-star-low",
+      "bg": "--c-surface",
+      "min": 3,
+      "role": "étoile basse"
+    },
+    {
+      "fg": "--c-star-mid",
+      "bg": "--c-surface",
+      "min": 3,
+      "role": "étoile moyenne"
+    },
+    {
+      "fg": "--c-star-high",
+      "bg": "--c-surface",
+      "min": 3,
+      "role": "étoile haute"
+    },
+    {
+      "fg": "--el-border-color",
+      "bg": "--c-surface",
+      "min": 3,
+      "role": "contour d'un champ"
+    },
+    {
+      "fg": "--el-border-color",
+      "bg": "--c-canvas",
+      "min": 3,
+      "role": "contour d'un champ"
+    },
+    {
+      "fg": "--el-border-color",
+      "bg": "--c-bar",
+      "min": 3,
+      "role": "contour d'un champ"
+    }
+  ],
+  "exceptions": {}
+}

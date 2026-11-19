@@ -70,17 +70,15 @@
     </div>
     <div class="flex flex-wrap items-center gap-2 sm:justify-end">
       <template v-if="reserved">
-        <ElInput
+        <DateField
           v-if="!gift.left_list"
           :model-value="gift.expires_at"
-          type="date"
-          size="small"
-          class="w-40!"
           :min="today()"
           :max="maxExpiry()"
-          :aria-label="t('gifts.until')"
+          :label="t('gifts.until')"
+          required
           data-test="gift-until"
-          @change="(v: string) => v && extend(v)"
+          @commit="extend"
         />
         <ElButton
           size="small"
@@ -115,6 +113,7 @@ import { useNotify } from "@/composables/useNotify";
 import { maxExpiry, personName } from "@/lib/gifts";
 import { formatDay, today } from "@/lib/loans";
 import { itemLabel } from "@/lib/schema";
+import DateField from "@/components/common/DateField.vue";
 import ItemCover from "@/components/item/ItemCover.vue";
 import type { GiftReservation } from "@/api/types";
 

@@ -63,21 +63,18 @@
       class="flex flex-wrap items-center gap-2 sm:justify-end"
     >
       <template v-if="!loan.returned_at">
-        <ElInput
+        <DateField
           :model-value="loan.due_at ?? ''"
-          type="date"
-          size="small"
-          class="w-40!"
           :min="loan.lent_at"
-          :aria-label="t('loans.dueAt')"
+          :label="t('loans.dueAt')"
           data-test="loan-due-edit"
-          @change="(v: string) => save({ due_at: v || undefined })"
+          @commit="(v) => save({ due_at: v || undefined })"
         />
         <ElButton
           size="small"
           type="primary"
           data-test="loan-return"
-          @click="save({ returned_at: today() }, 'loans.returnedDone')"
+          @click="markReturned"
           >{{ t("loans.markReturned") }}</ElButton
         >
       </template>
@@ -103,6 +100,7 @@ import { useLang } from "@/composables/useLang";
 import { useNotify } from "@/composables/useNotify";
 import { borrowerName, formatDay, today } from "@/lib/loans";
 import { itemLabel } from "@/lib/schema";
+import DateField from "@/components/common/DateField.vue";
 import ItemCover from "@/components/item/ItemCover.vue";
 import type { Loan, LoanUpdate } from "@/api/types";
 
@@ -139,6 +137,16 @@ async function save(change: Partial<LoanUpdate>, done = "loans.dueSaved") {
   } catch (e) {
     notifyError(e);
   }
+}
+
+/** Clore le prêt : la carte quitte la liste et rien ne le rouvre, d'où la confirmation (audit U-052, décision 6). */
+async function markReturned() {
+  const ok = await confirm({
+    message: t("loans.returnConfirm", { name: borrowerName(props.loan) }),
+    confirmText: t("loans.markReturned"),
+    danger: true,
+  });
+  if (ok) await save({ returned_at: today() }, "loans.returnedDone");
 }
 
 async function remove() {

@@ -74,7 +74,7 @@
   --c-danger: #a2342b;
   /* Étoiles des avis : basse (0–4), moyenne (5–7), haute (8–10). */
   --c-star-low: #c2412f;
-  --c-star-mid: #e39320;
+  --c-star-mid: #bd7a10;
   --c-star-high: #2e8b57;
 
   --s-card:
@@ -122,8 +122,9 @@
   --el-text-color-primary: #17202b;
   --el-text-color-regular: #3b4552;
   --el-text-color-secondary: #586270;
-  --el-text-color-placeholder: #8a949d;
-  --el-border-color: #d5d9d2;
+  /* Texte indicatif à 4,5:1 (U-059) ; bordure des champs à 3:1 sur la surface, la barre et le fond (U-014). */
+  --el-text-color-placeholder: #6b7480;
+  --el-border-color: #838c82;
   --el-border-color-light: #e3e6e0;
   --el-border-color-lighter: #eef0eb;
   --el-border-color-extra-light: #f3f4f1;
@@ -200,8 +201,8 @@ html.dark {
   --el-text-color-primary: #e8ecea;
   --el-text-color-regular: #c9d1d5;
   --el-text-color-secondary: #9aa7b0;
-  --el-text-color-placeholder: #6f7c86;
-  --el-border-color: #2f414c;
+  --el-text-color-placeholder: #8796a0;
+  --el-border-color: #61747f;
   --el-border-color-light: #24343e;
   --el-border-color-lighter: #1d2b34;
   --el-border-color-extra-light: #1a2730;
@@ -220,6 +221,20 @@ html.dark .el-button--primary {
 }
 
 @layer base {
+  /* Sous `lg`, barre du haut collante et barre d'onglets fixe : le défilement vers un champ focalisé les évite
+     (WCAG 2.4.11, audit U-043). */
+  @media (max-width: 1023.98px) {
+    html {
+      scroll-padding-block: 5rem calc(6rem + env(safe-area-inset-bottom));
+    }
+  }
+  /* Bouton flottant (`data-fab`, sous `md`) : posé à 5,5 rem, haut de 3,5 rem. */
+  @media (max-width: 767.98px) {
+    html:has([data-fab]) {
+      scroll-padding-bottom: calc(9.5rem + env(safe-area-inset-bottom));
+    }
+  }
+
   /* Tailwind 4 : bordure par défaut en `currentcolor` ; on garde un trait discret de la palette. */
   *,
   ::after,
@@ -281,6 +296,22 @@ html.dark .el-button--primary {
   padding: 0 12px;
   border-radius: 8px;
 }
+/* Le grand bouton prend la hauteur du grand champ à côté duquel il se range : le scanner du catalogue (44 px). */
+.el-button--large:not(.is-text, .is-link, .is-circle) {
+  height: var(--el-component-size-large);
+}
+
+/* Choix radio et cases : le libellé passe à la ligne au lieu de sortir de la carte (audit U-011). */
+.el-radio,
+.el-checkbox {
+  height: auto;
+  min-height: 32px;
+  white-space: normal;
+}
+.el-radio__label,
+.el-checkbox__label {
+  white-space: normal;
+}
 
 .el-table {
   --el-table-bg-color: transparent;
@@ -338,6 +369,21 @@ html.dark .el-button--primary {
 }
 
 /*
+  Le sélecteur ne suit pas ces tailles : Element Plus fixe sa hauteur (32 px, 40 en grande taille), si bien qu'il
+  paraissait plus petit que le champ de recherche voisin (retour du mainteneur, 2026-11-18). Il prend celle des champs,
+  au toucher compris (44 et 48 px, bloc `pointer: coarse`).
+*/
+.el-select__wrapper {
+  min-height: var(--el-component-size);
+}
+.el-select--large .el-select__wrapper {
+  min-height: var(--el-component-size-large);
+}
+.el-select--small .el-select__wrapper {
+  min-height: var(--el-component-size-small);
+}
+
+/*
   Dialogues : en-tête, corps et pied de page séparés (pied sur fond de barre) ; sur mobile,
   plein écran avec en-tête et pied collants (actions à portée du pouce).
 */
@@ -385,6 +431,50 @@ html.dark .el-button--primary {
 }
 .el-dialog__footer .el-button + .el-button {
   margin-left: 0;
+}
+
+/*
+  Bouton collé à un champ (recherche, scanner) : la bordure du champ au lieu de l'ombre, pour que la rangée se lise
+  d'un bloc, et l'écart de la rangée seul (sans la marge d'Element Plus entre deux boutons). Dans l'`append` d'un
+  champ, qui porte déjà la bordure : ni bordure ni ombre (choix du mainteneur, 2026-11-16).
+*/
+.el-button.field-btn:not(.is-text, .is-link) {
+  --el-button-border-color: var(--el-border-color);
+  --el-button-hover-border-color: var(--el-color-primary);
+  box-shadow: none;
+  margin-left: 0;
+}
+.el-input-group__append .el-button.field-btn {
+  --el-button-border-color: transparent;
+  --el-button-hover-border-color: transparent;
+}
+
+/*
+  Champ en erreur d'un formulaire généré (audit U-016) : Element Plus ne colore le contour que dans un
+  `.el-form-item.is-error`, que DynamicForm n'emploie pas ; le contrôle porte aussi `aria-invalid`.
+*/
+.el-input.is-error .el-input__wrapper,
+.el-input-number.is-error .el-input__wrapper,
+.el-select.is-error .el-select__wrapper,
+.el-textarea.is-error .el-textarea__inner {
+  box-shadow: 0 0 0 1px var(--el-color-danger) inset;
+}
+
+/*
+  « Réduire les animations » du système (audit U-057) : transitions et animations ramenées à presque rien, celles
+  d'Element Plus comprises (dialogues, feuilles, messages), comme le glissé et le balayage de la visionneuse. Elles se
+  terminent toujours, donc un composant qui attend leur fin se ferme encore. Défilement doux de la fiche et
+  animation des graphiques : `prefersReducedMotion()`.
+*/
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 /* Rangée de boutons en flex : l'espacement vient de `gap`, sans la marge d'Element Plus qui décale les lignes repliées. */
@@ -493,6 +583,105 @@ html.dark .el-button--primary {
     width: 100%;
     height: 50px;
     margin: 0 !important;
+  }
+}
+
+/*
+  Écran tactile (décision 4 de l'audit d'ergonomie, U-008) : toute cible d'Element Plus fait au moins 44 px, petites
+  variantes, boutons texte, lien et cercle compris, tablettes en paysage aussi. À la souris, les tailles d'Element Plus
+  (24 px et plus) suffisent (WCAG 2.5.8). Les cibles maison suivent avec la variante `pointer-coarse:`.
+*/
+@media (pointer: coarse) {
+  :root {
+    --el-component-size: 44px;
+    --el-component-size-small: 44px;
+    --el-component-size-large: 48px;
+  }
+  .el-button,
+  .el-button:not(.is-text, .is-link, .is-circle),
+  .el-button--small:not(.is-text, .is-link, .is-circle) {
+    --el-button-size: 44px;
+    height: 44px;
+    min-width: 44px;
+  }
+  /* Grand bouton : la hauteur des grands champs (48 px), à côté desquels il se range. */
+  .el-button--large:not(.is-text, .is-link, .is-circle) {
+    --el-button-size: 48px;
+    height: 48px;
+  }
+  .el-button.is-circle {
+    width: 44px;
+  }
+  .el-tabs {
+    --el-tabs-header-height: 44px;
+  }
+  .el-pagination {
+    --el-pagination-button-height: 44px;
+    --el-pagination-button-width: 44px;
+  }
+  .el-radio,
+  .el-checkbox {
+    min-height: 44px;
+  }
+  .el-switch {
+    height: 44px;
+  }
+  .el-radio-button__inner {
+    padding-block: 14px;
+  }
+  /* Petite taille (étapes du recadrage) : texte de 12 px, et la règle d'Element Plus l'emporte sur la précédente. */
+  .el-radio-button--small .el-radio-button__inner {
+    padding-block: 16px;
+  }
+  /* Nombres : − et + de 44 px de part et d'autre (les flèches empilées, 15 px de haut, ne servent plus). */
+  .el-input-number:not(.is-without-controls) .el-input-number__decrease,
+  .el-input-number:not(.is-without-controls) .el-input-number__increase {
+    top: 0;
+    bottom: 0;
+    width: 44px;
+  }
+  .el-input-number:not(.is-without-controls) .el-input__wrapper {
+    padding-inline: 54px;
+  }
+  .el-input-number--small {
+    width: 160px;
+    line-height: 42px;
+  }
+  .el-dialog__headerbtn {
+    top: 10px;
+    width: 44px;
+    height: 44px;
+  }
+}
+
+/*
+  Onglets qui passent à la ligne sur téléphone (`tabs-wrap`) : tous restent visibles, sans les flèches d'Element
+  Plus (audit U-064). La barre glissante suppose une seule ligne : l'onglet actif est souligné à sa place.
+*/
+@media (max-width: 639.98px) {
+  .tabs-wrap .el-tabs__nav-wrap.is-scrollable {
+    padding: 0;
+  }
+  .tabs-wrap .el-tabs__nav-prev,
+  .tabs-wrap .el-tabs__nav-next,
+  .tabs-wrap .el-tabs__active-bar {
+    display: none;
+  }
+  .tabs-wrap .el-tabs__nav-scroll {
+    overflow: visible;
+  }
+  .tabs-wrap .el-tabs__nav {
+    float: none;
+    flex-wrap: wrap;
+    column-gap: 20px;
+    white-space: normal;
+    transform: none !important;
+  }
+  .tabs-wrap .el-tabs__item {
+    padding: 0 !important;
+  }
+  .tabs-wrap .el-tabs__item.is-active {
+    box-shadow: inset 0 -2px 0 var(--el-color-primary);
   }
 }
 

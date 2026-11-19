@@ -156,6 +156,44 @@ describe("CollectionsView", () => {
     });
   });
 
+  // Audit U-001 : au-delà de 20 collections, les suivantes étaient introuvables.
+  it("pagine mes collections, en gardant le filtre d'une page à l'autre", async () => {
+    const all = Array.from({ length: 25 }, (_, i) =>
+      collection(`c${i + 1}`, `Collection ${i + 1}`, ownership, 1),
+    );
+    api.list.mockImplementation(({ page: p }: { page: number }) =>
+      Promise.resolve({
+        data: all.slice((p - 1) * 20, p * 20),
+        total: 25,
+        page: p,
+        per_page: 20,
+        total_pages: 2,
+      }),
+    );
+    const { w } = await mountView();
+    expect(w.findAll("ul.grid > li")).toHaveLength(20);
+    await pick(w, 0, "Possession");
+
+    const next = [...body().querySelectorAll(".el-pager li")].find(
+      (li) => li.textContent?.trim() === "2",
+    ) as HTMLElement;
+    next.click();
+    await flushPromises();
+    expect(api.list).toHaveBeenLastCalledWith({
+      page: 2,
+      per_page: 20,
+      collection_type_id: ownership.id,
+    });
+    const cards = w.findAll("ul.grid > li");
+    expect(cards.map((c) => c.find("a").text())).toEqual([
+      "Collection 21",
+      "Collection 22",
+      "Collection 23",
+      "Collection 24",
+      "Collection 25",
+    ]);
+  });
+
   it("sans collection, invite à en créer une", async () => {
     api.list.mockResolvedValue(page([]));
     const { w } = await mountView();

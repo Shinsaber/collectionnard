@@ -23,6 +23,7 @@ export default {
     keyPattern: "Clé non permise : {key}",
     unknownKey: "Clé non prévue : {key}",
     json: "JSON invalide",
+    jsonAt: "JSON invalide (ligne {line}, colonne {column})",
     types: {
       string: "texte",
       integer: "nombre entier",

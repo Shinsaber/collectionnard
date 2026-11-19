@@ -49,6 +49,9 @@ const en: typeof fr = {
     reject: "Reject",
     commentLabel: "Comment for the author",
     commentRequired: "A comment is required.",
+    commentHelp: "Optional to accept; required to request changes or reject.",
+    rejectConfirm:
+      "Reject this proposal? This is final: its author will no longer be able to edit or resubmit it.",
     accepted: "Proposal accepted and applied.",
     done: "Decision recorded.",
   },

@@ -1,6 +1,7 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import ElementPlus from "element-plus";
 import { describe, expect, it } from "vitest";
+import { expectAccessible } from "../../../tests/a11y";
 import PasswordFields from "./PasswordFields.vue";
 
 function mountFields(label?: string) {
@@ -76,5 +77,36 @@ describe("PasswordFields", () => {
     await second.setValue("motdepasso");
     expect(lastEmitted(w)).toBe("");
     expect(w.find('[role="alert"]').text()).toBe("Les deux saisies diffèrent.");
+  });
+});
+
+// Audit U-022 : « trop court » n'était dit que par la couleur, et la consigne n'était pas reliée au champ.
+describe("PasswordFields — erreurs", () => {
+  it("dit qu'un mot de passe est trop court, relié au champ et marqué invalide", async () => {
+    const w = mount(PasswordFields, {
+      props: { modelValue: "" },
+      global: { plugins: [ElementPlus] },
+      attachTo: document.body,
+    });
+    await flushPromises();
+    const [first, second] = w.findAll("input");
+    const described = (input: typeof first) =>
+      document.getElementById(input!.attributes("aria-describedby") ?? "")
+        ?.textContent ?? "";
+    expect(described(first)).toBe("Au moins 8 caractères.");
+    expect(first!.attributes("aria-invalid")).toBeUndefined();
+
+    await first!.setValue("abc");
+    await first!.trigger("blur");
+    expect(first!.attributes("aria-invalid")).toBe("true");
+    const alert = w.get('[role="alert"]');
+    expect(alert.text()).toBe("Trop court : 8 caractères au moins.");
+    expect(described(first).trim()).toBe(alert.text());
+
+    await second!.setValue("abd");
+    expect(second!.attributes("aria-invalid")).toBe("true");
+    expect(described(second).trim()).toBe("Les deux saisies diffèrent.");
+    await expectAccessible(document.body, "PasswordFields");
+    w.unmount();
   });
 });

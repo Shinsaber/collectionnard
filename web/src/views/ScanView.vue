@@ -139,7 +139,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
 import { itemApi } from "@/api/client";
@@ -154,22 +154,13 @@ import ItemCover from "@/components/item/ItemCover.vue";
 import AddToCollectionDialog from "@/components/item/AddToCollectionDialog.vue";
 import { collectionCount } from "@/lib/lots";
 import ItemEditDialog from "@/components/item/ItemEditDialog.vue";
-import type { Item, ItemCollectionMembership } from "@/api/types";
-
-interface Hit {
-  item: Item;
-  /** Mes collections contenant l'item ; null tant que non chargées. */
-  collections: ItemCollectionMembership[] | null;
-}
-
-type Status = "loading" | "found" | "missing" | "error";
-
-interface Entry {
-  code: string;
-  format: string;
-  status: Status;
-  items: Hit[];
-}
+import {
+  readScanEntries,
+  saveScanEntries,
+  type ScanEntry as Entry,
+  type ScanHit as Hit,
+  type ScanStatus as Status,
+} from "@/lib/scanEntries";
 
 const { t } = useI18n();
 const { lang } = useLang();
@@ -178,7 +169,9 @@ const router = useRouter();
 const auth = useAuthStore();
 const metaTypes = useMetaTypes();
 
-const entries = ref<Entry[]>([]);
+// Liste gardée pour la session de l'onglet : ouvrir une fiche ou les sources externes ne la vide plus (audit U-030).
+const entries = ref<Entry[]>(readScanEntries());
+watch(entries, saveScanEntries, { deep: true });
 const latest = computed(() => entries.value[0]);
 const scannerOpen = ref(false);
 const addTarget = ref<Hit | null>(null);
@@ -187,6 +180,9 @@ const createCode = ref("");
 
 onMounted(() => {
   metaTypes.loadItemTypes().catch((e: unknown) => notifyError(e));
+  // Recherche interrompue en quittant la page : relancée.
+  for (const entry of entries.value)
+    if (entry.status === "loading") void lookup(entry);
 });
 
 /** Un code déjà lu remonte en tête sans nouvelle requête ; un nouveau est cherché. */

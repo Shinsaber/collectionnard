@@ -7,6 +7,7 @@
     </PageHeader>
 
     <AppSpinner v-if="loading" />
+    <LoadError v-else-if="loadError" :error="loadError" @retry="load" />
     <p
       v-else-if="stats && stats.total_collections === 0"
       class="rounded-2xl bg-surface p-5 text-muted shadow-card"
@@ -88,11 +89,11 @@ import { computed, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { statsApi } from "@/api/client";
 import { useLang } from "@/composables/useLang";
-import { useNotify } from "@/composables/useNotify";
 import { useMetaTypes } from "@/stores/metaTypes";
 import { typeTitle } from "@/lib/schema";
 import { formatNumber, monthSeries, percent, type Series } from "@/lib/stats";
 import AppSpinner from "@/components/common/AppSpinner.vue";
+import LoadError from "@/components/common/LoadError.vue";
 import PageHeader from "@/components/common/PageHeader.vue";
 import ChartCard from "@/components/stats/ChartCard.vue";
 import StatTile from "@/components/stats/StatTile.vue";
@@ -100,11 +101,12 @@ import type { MeStats } from "@/api/types";
 
 const { t } = useI18n();
 const { lang } = useLang();
-const { notifyError } = useNotify();
 const metaTypes = useMetaTypes();
 
 const stats = ref<MeStats | null>(null);
 const loading = ref(true);
+/** Échec du chargement, montré à la place de la page (audit U-027). */
+const loadError = ref<unknown>(null);
 
 /** Les collections arrivent de la plus grande à la plus petite. */
 const largest = computed(() => stats.value?.collections[0]?.item_count ?? 0);
@@ -130,7 +132,9 @@ function collectionTypeTitle(id: string): string {
   );
 }
 
-onMounted(async () => {
+async function load() {
+  loading.value = true;
+  loadError.value = null;
   try {
     const [s] = await Promise.all([
       statsApi.mine(),
@@ -139,9 +143,10 @@ onMounted(async () => {
     ]);
     stats.value = s;
   } catch (e) {
-    notifyError(e, t("stats.loadFailed"));
+    loadError.value = e;
   } finally {
     loading.value = false;
   }
-});
+}
+onMounted(load);
 </script>

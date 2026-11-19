@@ -118,6 +118,25 @@ describe("FriendsPanel", () => {
     expect(api.accept).toHaveBeenCalledWith("r1");
   });
 
+  // Audit U-006 : un double toucher sur « Accepter » envoyait deux fois, sans rien montrer pendant l'appel.
+  it("n'accepte qu'une fois pendant l'appel, et montre la demande en cours", async () => {
+    let done!: (f: Friendship) => void;
+    api.accept.mockReturnValue(new Promise((r) => (done = r)));
+    const w = await mountView();
+    const accept = w.find('[data-test="friend-accept"]');
+    await accept.trigger("click");
+    await accept.trigger("click");
+    expect(api.accept).toHaveBeenCalledOnce();
+    expect(accept.classes()).toContain("is-loading");
+    expect(
+      w.find('[data-test="friend-refuse"]').attributes("disabled"),
+    ).toBeDefined();
+
+    done(friendship({ id: "r1" }));
+    await flushPromises();
+    expect(api.requests).toHaveBeenCalledTimes(2);
+  });
+
   // Audit S-011 : un demandeur au profil non visible ne se bloque pas par son nom ; la demande le nomme.
   it("bloque l'auteur d'une demande reçue, depuis la demande", async () => {
     block.create.mockReset().mockResolvedValue({ id: "b1" });

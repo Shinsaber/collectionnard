@@ -16,6 +16,8 @@ export default {
   reasonPrompt: "Motif du masquage, montré à l'auteur :",
   by: "par {name}",
   historyOf: "Historique de {name}",
+  openHistory: "{name} : voir son historique",
+  logEmpty: "Aucune décision pour l'instant.",
   noHistory: "Rien n'a été modéré chez ce membre.",
   dismissedReports: "Ses signalements classés sans suite",
   commentBy: "Commentaire de {name}",

@@ -1,20 +1,27 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import ElementPlus from "element-plus";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { defineComponent } from "vue";
+import { expectAccessible } from "../../../tests/a11y";
 import ImageCropDialog from "./ImageCropDialog.vue";
 
 // Sélecteur d'étapes « Redresser | Recadrer » en tête du dialogue.
+// Sans cropperjs dans jsdom : un faux, qui rend l'image, le cadre et la scène que le test lui donne.
+const fake = vi.hoisted(() => ({
+  image: null as unknown,
+  selection: null as unknown,
+  canvas: null as unknown,
+}));
 vi.mock("cropperjs", () => ({
   default: class {
     getCropperImage() {
-      return null;
+      return fake.image;
     }
     getCropperSelection() {
-      return null;
+      return fake.selection;
     }
     getCropperCanvas() {
-      return null;
+      return fake.canvas;
     }
   },
 }));
@@ -104,6 +111,79 @@ describe("ImageCropDialog — étapes", () => {
     await flushPromises();
     expect(w.find('[data-test="perspective-stub"]').exists()).toBe(false);
     expect(w.find('[data-test="perspective-apply"]').exists()).toBe(false);
+    w.unmount();
+  });
+});
+
+// Audit U-024 : le cadre ne se déplaçait qu'au glisser ; au clavier, le recadrage restait celui d'« Ajuster ».
+describe("ImageCropDialog — cadre sans glisser", () => {
+  afterEach(() => {
+    fake.image = fake.selection = fake.canvas = null;
+    document.body.innerHTML = "";
+  });
+
+  it("agrandit, réduit et déplace le cadre par des boutons nommés", async () => {
+    const rect = () => ({ left: 0, top: 0, width: 200, height: 300 });
+    const selection = {
+      $zoom: vi.fn(),
+      $move: vi.fn(),
+      $change: vi.fn(),
+      aspectRatio: NaN,
+    };
+    fake.selection = selection;
+    fake.image = {
+      $ready: () => Promise.resolve(),
+      $center: vi.fn(),
+      getBoundingClientRect: rect,
+    };
+    fake.canvas = { getBoundingClientRect: rect };
+    Object.defineProperty(URL, "createObjectURL", {
+      value: () => "blob:photo",
+      configurable: true,
+    });
+    Object.defineProperty(URL, "revokeObjectURL", {
+      value: () => {},
+      configurable: true,
+    });
+    // `opened` monte le recadrage : la transition d'entrée doit aller à son terme.
+    const w = mount(ImageCropDialog, {
+      props: {
+        visible: false,
+        file,
+        category: { name: "poster", ratio: "2/3" },
+      },
+      attachTo: document.body,
+      global: {
+        plugins: [ElementPlus],
+        stubs: { PerspectiveEditor: Perspective, transition: false },
+      },
+    });
+    await w.setProps({ visible: true });
+    const frame = (label: string) =>
+      document.querySelector<HTMLButtonElement>(
+        `[data-test="crop-frame"] button[aria-label="${label}"]`,
+      )!;
+    await vi.waitFor(() =>
+      expect(frame("Agrandir le cadre").disabled).toBe(false),
+    );
+    expect(
+      document.querySelector('[data-test="crop-frame"]')!.getAttribute("role"),
+    ).toBe("group");
+
+    frame("Agrandir le cadre").click();
+    frame("Réduire le cadre").click();
+    expect(selection.$zoom.mock.calls).toEqual([[0.1], [-0.1]]);
+    frame("Déplacer le cadre vers la gauche").click();
+    frame("Déplacer le cadre vers le haut").click();
+    frame("Déplacer le cadre vers le bas").click();
+    frame("Déplacer le cadre vers la droite").click();
+    expect(selection.$move.mock.calls).toEqual([
+      [-10, 0],
+      [0, -10],
+      [0, 10],
+      [10, 0],
+    ]);
+    await expectAccessible(document.body, "ImageCropDialog");
     w.unmount();
   });
 });

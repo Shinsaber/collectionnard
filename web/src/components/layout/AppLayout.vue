@@ -41,6 +41,7 @@
       @open-more="moreOpen = true"
     />
     <AppMoreSheet v-model="moreOpen" />
+    <AnnounceRegion />
   </div>
 </template>
 
@@ -49,6 +50,7 @@ import { onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useOfflineStore } from "@/stores/offline";
 import { useRoute } from "vue-router";
+import AnnounceRegion from "@/components/common/AnnounceRegion.vue";
 import NavIcon from "./NavIcon.vue";
 import AppMoreSheet from "./AppMoreSheet.vue";
 import AppSidebar from "./AppSidebar.vue";

@@ -4,7 +4,7 @@
       v-for="l in langs"
       :key="l"
       type="button"
-      class="h-9 rounded-full px-3.5 font-mono text-xs font-medium"
+      class="h-9 rounded-full px-3.5 font-mono text-xs font-medium pointer-coarse:h-11 pointer-coarse:min-w-11"
       :class="
         l === lang
           ? 'bg-tint text-tint-ink shadow-tint'

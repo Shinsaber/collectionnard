@@ -7,6 +7,7 @@
         : t('proposals.suggestion.title')
     "
     width="32rem"
+    :before-close="guard.beforeClose"
     @update:model-value="(v: boolean) => emit('update:visible', v)"
   >
     <form class="flex flex-col gap-3" @submit.prevent="send">
@@ -39,9 +40,7 @@
       />
     </form>
     <template #footer>
-      <ElButton text @click="emit('update:visible', false)">{{
-        t("common.cancel")
-      }}</ElButton>
+      <ElButton text @click="guard.close()">{{ t("common.cancel") }}</ElButton>
       <ElButton
         type="primary"
         :disabled="!text.trim()"
@@ -62,6 +61,7 @@
 import { computed, ref, useId, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { proposalApi } from "@/api/client";
+import { useCloseGuard } from "@/composables/useCloseGuard";
 import { useNotify } from "@/composables/useNotify";
 
 const props = defineProps<{
@@ -79,6 +79,11 @@ const uid = useId();
 const title = ref("");
 const text = ref("");
 const sending = ref(false);
+// Un texte saisi (jusqu'10 000 caractères) se perdrait à la fermeture : elle est alors confirmée (audit U-019).
+const guard = useCloseGuard(
+  () => title.value.trim() !== "" || text.value.trim() !== "",
+  () => emit("update:visible", false),
+);
 const defaultTitle = computed(() =>
   props.kind === "report"
     ? t("proposals.report.defaultTitle", { label: props.itemLabel ?? "" })

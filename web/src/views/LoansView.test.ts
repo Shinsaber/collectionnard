@@ -27,6 +27,7 @@ vi.mock("@/api/client", () => ({
   extractApiError: (e: { message?: string }) => ({ message: e?.message ?? "" }),
 }));
 
+import { answerConfirm } from "../../tests/messageBox";
 import LoansView from "./LoansView.vue";
 
 const manga = fixtures.find((f) => f.name === "Manga")!;
@@ -103,9 +104,6 @@ async function openTab(w: VueWrapper, label: string) {
     .trigger("click");
   await flushPromises();
 }
-
-const errorShown = () =>
-  document.querySelector(".el-message--error")?.textContent ?? "";
 
 describe("LoansView", () => {
   beforeEach(() => {
@@ -224,6 +222,8 @@ describe("LoansView", () => {
       .mockResolvedValueOnce(page([]));
     const w = await mountAt("/loans");
     await w.find('[data-test="loan-return"]').trigger("click");
+    await answerConfirm(true);
+    await vi.waitFor(() => expect(loans.mine).toHaveBeenCalledTimes(2));
     await flushPromises();
     expect(loans.update).toHaveBeenCalledWith(
       "p1",
@@ -345,11 +345,16 @@ describe("LoansView", () => {
     w.unmount();
   });
 
-  it("signale des prêts qui ne se chargent pas", async () => {
-    loans.mine.mockRejectedValue(new Error("réseau"));
+  // Audit U-027 : un échec s'affichait « Aucun prêt ».
+  it("des prêts qui ne se chargent pas ne passent pas pour « aucun prêt » ; « Réessayer » recharge", async () => {
+    loans.mine.mockRejectedValueOnce(new Error("réseau"));
     const w = await mountAt("/loans");
-    expect(errorShown()).toContain("réseau");
-    expect(w.find('[data-test="loans-none"]').text()).toBe("Aucun prêt.");
+    expect(w.get('[data-test="load-error"]').text()).toContain("réseau");
+    expect(w.find('[data-test="loans-none"]').exists()).toBe(false);
+    await w.get('[data-test="load-retry"]').trigger("click");
+    await flushPromises();
+    expect(w.find('[data-test="load-error"]').exists()).toBe(false);
+    expect(w.findAll('[data-test="loan"]')).toHaveLength(1);
     w.unmount();
   });
 });

@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -463,6 +464,21 @@ func TestListTags_Coverage(t *testing.T) {
 				}
 			}},
 		{"list tags anonymous", "GET", "/tags", "", "", mock, 401, nil},
+	})
+}
+
+// Audit U-004: GET /tags answers a bare list; no match is [], not null.
+func TestListTags_NoMatchIsEmptyArray(t *testing.T) {
+	mock := &testutil.MockStore{
+		ListTagsFn: func(context.Context, string) ([]model.Tag, error) { return nil, nil },
+	}
+	runRouteCases(t, []routeCase{
+		{"no match", "GET", "/tags?search=zz", testutil.UserToken(), "", mock, 200,
+			func(t *testing.T, b []byte) {
+				if got := strings.TrimSpace(string(b)); got != "[]" {
+					t.Errorf("body = %s, want []", got)
+				}
+			}},
 	})
 }
 

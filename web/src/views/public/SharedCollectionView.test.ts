@@ -217,10 +217,19 @@ describe("SharedCollectionView", () => {
     expect(errorToast()).toBeNull();
   });
 
-  it("une panne du serveur est signalée", async () => {
-    api.collection.mockRejectedValue(httpError(503));
+  // Audit U-027 : une panne s'affichait « n'existe pas ou n'est pas visible ».
+  it("une panne du serveur n'est pas « introuvable » : elle se dit, et « Réessayer » recharge", async () => {
+    api.collection
+      .mockRejectedValueOnce(httpError(503))
+      .mockResolvedValue(collection());
+    api.items.mockResolvedValue(page([lot("Le Petit Prince")]));
     const { w } = await open("/share?token=tok-123");
-    expect(w.find('[data-test="public-not-found"]').exists()).toBe(true);
-    expect(errorToast()?.textContent).toContain("Erreur");
+    expect(w.find('[data-test="public-not-found"]').exists()).toBe(false);
+    expect(w.get('[data-test="load-error"]').text()).toContain(
+      "Chargement impossible",
+    );
+    await w.get('[data-test="load-retry"]').trigger("click");
+    await flushPromises();
+    expect(w.find("h1").text()).toBe("Idées de cadeaux");
   });
 });

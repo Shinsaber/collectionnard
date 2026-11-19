@@ -1,6 +1,7 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
-import ElementPlus from "element-plus";
+import ElementPlus, { ElPagination, ElTabs } from "element-plus";
+import { useAnnounce } from "@/composables/useAnnounce";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { nextTick } from "vue";
 import { createMemoryHistory, createRouter } from "vue-router";
@@ -19,6 +20,14 @@ const api = vi.hoisted(() => ({
   delete: vi.fn(),
   updateLot: vi.fn(),
   removeLot: vi.fn(),
+}));
+// Panneau chargé à la demande (ECharts) : remplacé par un faux, le module réel survivrait au fichier.
+vi.mock("@/components/stats/CollectionStatsPanel.vue", () => ({
+  __esModule: true,
+  default: {
+    name: "CollectionStatsPanel",
+    template: '<div data-test="stats-panel" />',
+  },
 }));
 vi.mock("@/api/client", () => ({
   collectionApi: api,
@@ -97,18 +106,21 @@ const stubs = {
   },
 };
 
-async function mountDetail() {
+async function mountDetail(path = "/collections/c1") {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [{ path: "/:any(.*)*", component: { template: "<div />" } }],
   });
+  await router.push(path);
   const w = mount(CollectionDetailView, {
     props: { id: "c1" },
     global: { plugins: [ElementPlus, router], stubs },
   });
   await flushPromises();
+  lastRouter = router;
   return w;
 }
+let lastRouter: ReturnType<typeof createRouter>;
 
 const t = i18n.global.t;
 
@@ -146,6 +158,32 @@ describe("CollectionDetailView", () => {
     // Collection privée : cadenas sur le bouton de partage.
     expect(w.find('[data-test="share-button"] i').classes()).toContain(
       "pi-lock",
+    );
+  });
+
+  // Audit U-002 : sur mobile, le bouton flottant couvrait la pagination, alignée à droite.
+  it("réserve sous la liste la place du bouton flottant et centre la pagination sur mobile", async () => {
+    api.listItems.mockResolvedValue({
+      data: [exemplaire],
+      total: 25,
+      page: 1,
+      per_page: 20,
+      total_pages: 2,
+    });
+    const w = await mountDetail();
+    const fab = w
+      .findAll("button")
+      .find(
+        (b) =>
+          b.text() === t("collections.detail.addItem") && b.classes("fixed"),
+      )!;
+    expect(fab.classes()).toContain("md:hidden");
+    expect(w.get('[data-test="collection-page"]').classes()).toContain(
+      "max-md:pb-[calc(2.5rem+env(safe-area-inset-bottom))]",
+    );
+    const pagination = w.getComponent({ name: "ElPagination" });
+    expect(pagination.classes()).toEqual(
+      expect.arrayContaining(["justify-center", "md:justify-end"]),
     );
   });
 
@@ -211,6 +249,23 @@ describe("CollectionDetailView", () => {
     expect(w.findComponent(CollectionItemList).props("emptyText")).toBe(
       t("collections.toolbar.noMatch"),
     );
+    // Audit U-028 : l'en-tête garde le total ; le nombre de lots trouvés est annoncé.
+    await flushPromises();
+    expect(useAnnounce().message.value).toBe("1 lot trouvé");
+  });
+
+  // Audit U-027 : un échec laissait une page vide sous un message éphémère.
+  it("un échec du chargement se dit, et « Réessayer » recharge la collection", async () => {
+    api.get.mockRejectedValueOnce(new Error("réseau"));
+    const w = await mountDetail();
+    expect(w.find("h1").exists()).toBe(false);
+    expect(w.get('[data-test="load-error"]').text()).toContain(
+      "Chargement impossible",
+    );
+    await w.get('[data-test="load-retry"]').trigger("click");
+    await flushPromises();
+    expect(w.find("h1").text()).toBe("Mes mangas");
+    expect(api.listItems).toHaveBeenCalled();
   });
 
   it("n'affiche rien d'une collection introuvable", async () => {
@@ -218,5 +273,62 @@ describe("CollectionDetailView", () => {
     const w = await mountDetail();
     expect(w.find("h1").exists()).toBe(false);
     expect(api.listItems).not.toHaveBeenCalled();
+  });
+});
+
+// Audit U-029 : recherche, tri, page et onglet étaient des `ref` locales, perdues au retour depuis une fiche.
+describe("CollectionDetailView — état dans l'URL", () => {
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    Object.values(api).forEach((m) => m.mockReset());
+    api.get.mockResolvedValue(collection);
+    api.listItems.mockResolvedValue({
+      data: [exemplaire],
+      total: 45,
+      page: 2,
+      per_page: 20,
+      total_pages: 3,
+    });
+  });
+
+  it("reprend recherche, tri, page et onglet de l'URL, et y écrit chaque changement", async () => {
+    const w = await mountDetail(
+      "/collections/c1?q=sonic&sort=-quantity&multiple=true&page=2&tab=stats",
+    );
+    expect(api.listItems).toHaveBeenCalledWith("c1", {
+      page: 2,
+      per_page: 20,
+      search: "sonic",
+      sort: "-quantity",
+      multiple: "true",
+    });
+    expect(
+      w.findComponent(CollectionItemsToolbar).props("modelValue"),
+    ).toMatchObject({ search: "sonic", sort: "-quantity", multiple: true });
+    expect(w.findComponent(ElTabs).props("modelValue")).toBe("stats");
+
+    w.findComponent(ElPagination).vm.$emit("current-change", 3);
+    await flushPromises();
+    expect(lastRouter.currentRoute.value.query).toEqual({
+      q: "sonic",
+      sort: "-quantity",
+      multiple: "true",
+      page: "3",
+      tab: "stats",
+    });
+
+    const bar = w.findComponent(CollectionItemsToolbar);
+    bar.vm.$emit("update:modelValue", {
+      search: "",
+      item_type_id: "",
+      sort: "-created_at",
+      multiple: false,
+    });
+    bar.vm.$emit("change");
+    await flushPromises();
+    expect(lastRouter.currentRoute.value.query).toEqual({ tab: "stats" });
+    w.findComponent(ElTabs).vm.$emit("update:modelValue", "items");
+    await flushPromises();
+    expect(lastRouter.currentRoute.value.query).toEqual({});
   });
 });

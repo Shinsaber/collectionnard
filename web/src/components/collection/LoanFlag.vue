@@ -4,7 +4,6 @@
     v-if="lot.loans?.length"
     class="self-start rounded-full px-2 py-0.5 font-mono text-[11px]"
     :class="overdue ? 'bg-danger/10 text-danger' : 'bg-tint text-tint-ink'"
-    :title="overdue ? t('loans.overdue') : undefined"
     data-test="loan-flag"
   >
     <i
@@ -12,8 +11,8 @@
       class="pi pi-exclamation-triangle mr-1 text-[10px]"
       aria-hidden="true"
     ></i
-    >{{ t("loans.flag", { n: lent, who }, lent) }}
-  </span>
+    >{{ label }}</span
+  >
 </template>
 
 <script setup lang="ts">
@@ -31,4 +30,9 @@ const who = computed(() =>
   [...new Set((props.lot.loans ?? []).map(borrowerName))].join(", "),
 );
 const overdue = computed(() => (props.lot.loans ?? []).some((l) => l.overdue));
+/** « 1 prêté · Paul », suivi de « · En retard » : le retard en mots, pas par la seule couleur ni une infobulle (audit U-036). */
+const label = computed(() => {
+  const flag = t("loans.flag", { n: lent.value, who: who.value }, lent.value);
+  return overdue.value ? `${flag} · ${t("loans.overdue")}` : flag;
+});
 </script>

@@ -24,7 +24,7 @@ function row(name: string, order?: number): AdminTypeRow {
   };
 }
 
-async function mountList(rows: AdminTypeRow[]) {
+async function mountList(rows: AdminTypeRow[], path = BASE) {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
@@ -34,7 +34,7 @@ async function mountList(rows: AdminTypeRow[]) {
       },
     ],
   });
-  await router.push(BASE);
+  await router.push(path);
   const w = mount(AdminTypeList, {
     props: {
       rows,
@@ -115,5 +115,20 @@ describe("AdminTypeList", () => {
     const { w } = await mountList([]);
     expect(w.findAll(".el-table__row")).toHaveLength(0);
     expect(w.findAll("ul li")).toHaveLength(0);
+  });
+});
+
+// Audit U-029 : l'éditeur ramenait toujours à la première page de la liste.
+describe("AdminTypeList — page d'origine", () => {
+  it("passe la page de la liste à l'éditeur", async () => {
+    const { w } = await mountList([volume()], `${BASE}?page=3`);
+    const links = w.findAll(`a[href^="${BASE}/"]`);
+    expect(links.length).toBeGreaterThan(0);
+    for (const link of links)
+      expect(link.attributes("href")).toMatch(/\?from=3$/);
+    const { w: first } = await mountList([volume()]);
+    expect(first.find(`a[href^="${BASE}/"]`).attributes("href")).not.toContain(
+      "from",
+    );
   });
 });

@@ -3,6 +3,8 @@ import {
   createWebHistory,
   type RouteLocationNormalized,
 } from "vue-router";
+import { nextTick } from "vue";
+import { setRouteTitle } from "@/composables/usePageTitle";
 import { useAuthStore } from "@/stores/auth";
 import { useOfflineStore } from "@/stores/offline";
 
@@ -292,6 +294,18 @@ router.beforeEach(async (to) => {
   }
 
   return true;
+});
+
+// Audit U-026 : chaque page a son titre (`layout.titles.<nom de route>`, précisé par `usePageTitle`), et le focus
+// passe au contenu (`#contenu`), qu'un lecteur d'écran annonce. Rien au premier chargement, ni quand seule la
+// requête change (page d'une liste, onglet).
+router.afterEach((to, from, failure) => {
+  if (failure) return;
+  setRouteTitle(to.name);
+  if (!from.matched.length || to.path === from.path) return;
+  void nextTick(() =>
+    document.getElementById("contenu")?.focus({ preventScroll: true }),
+  );
 });
 
 export default router;

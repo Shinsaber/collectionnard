@@ -4,7 +4,13 @@ export default {
   help: "Vue d'ensemble de mes collections.",
   tab: "Statistiques",
   itemsTab: "Exemplaires",
-  loadFailed: "Statistiques indisponibles.",
+  chart: {
+    values: "Voir les valeurs",
+    label: "Libellé",
+    value: "Valeur",
+    last: "les {n} derniers sur {total}",
+    first: "les {n} premiers sur {total}",
+  },
   empty:
     "Rien à compter pour l'instant : ajoutez des items à cette collection.",
   emptyAll: "Aucune collection pour l'instant.",

@@ -1,6 +1,9 @@
 <template>
   <!-- Recherche, scanner et tri du catalogue (ItemsView) : l'état vit dans l'URL de la page. -->
-  <div class="mb-4 flex flex-wrap items-center gap-2.5">
+  <div
+    class="mb-4 flex flex-wrap items-center gap-2.5"
+    data-test="items-search-bar"
+  >
     <ElInput
       :model-value="modelValue"
       :placeholder="t('items.list.searchPlaceholder')"

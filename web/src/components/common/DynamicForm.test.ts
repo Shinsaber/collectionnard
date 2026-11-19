@@ -1,8 +1,16 @@
-import { mount } from "@vue/test-utils";
-import ElementPlus, { ElInput, ElSelect, ElSlider } from "element-plus";
+import { flushPromises, mount } from "@vue/test-utils";
+import ElementPlus, {
+  ElInput,
+  ElMessage,
+  ElSelect,
+  ElSlider,
+} from "element-plus";
 import { describe, expect, it } from "vitest";
 import fixtures from "../../../tests/fixtures/seed-schemas.json";
+import { expectAccessible } from "../../../tests/a11y";
+import mainCss from "@/assets/main.css?raw";
 import DynamicForm from "./DynamicForm.vue";
+import ImageGalleryField from "./ImageGalleryField.vue";
 
 type Schema = Record<string, unknown>;
 
@@ -72,7 +80,7 @@ describe("DynamicForm", () => {
       synopsis: { fr: "Un professeur de chimie…" },
     });
     const tabs = w.findAll('[role="tab"]');
-    expect(tabs.map((b) => b.text())).toEqual(["● fr", "○ en"]);
+    expect(tabs.map((b) => b.text())).toEqual(["● fr renseigné", "○ en vide"]);
     expect(tabs[0]!.attributes("aria-selected")).toBe("true");
     const panels = w.findAll('[role="tabpanel"]');
     expect(panels[0]!.attributes("style") ?? "").not.toContain("display: none");
@@ -232,6 +240,154 @@ describe("DynamicForm", () => {
     expect((lastEmitted(w) as Record<string, unknown>).links).toBe(undefined);
   });
 
+  // Audit U-020 : un curseur vide affichait sa borne basse, et ne revenait plus à « non renseigné ».
+  it("curseur : une valeur absente se montre absente, « Effacer » la retire d'un champ facultatif", async () => {
+    const w = mountForm({
+      type: "object",
+      required: ["progress"],
+      "x-order": ["priority", "progress"],
+      properties: {
+        priority: { type: "integer", minimum: 1, maximum: 5 },
+        progress: { type: "integer", minimum: 0, maximum: 100 },
+      },
+    });
+    const [priority] = w.findAll("output");
+    expect(priority!.text()).toBe("—");
+    expect(w.findAllComponents(ElSlider)[0]!.classes()).toContain("opacity-50");
+    expect(w.find('[role="slider"]').attributes("aria-valuetext")).toBe(
+      "Non renseigné",
+    );
+    expect(w.find('[data-test="clear-priority"]').exists()).toBe(false);
+
+    await w.setProps({ modelValue: { priority: 1, progress: 30 } });
+    expect(priority!.text()).toBe("1");
+    expect(w.findAllComponents(ElSlider)[0]!.classes()).not.toContain(
+      "opacity-50",
+    );
+    // Requis : on ne l'efface pas.
+    expect(w.find('[data-test="clear-progress"]').exists()).toBe(false);
+    await w.get('[data-test="clear-priority"]').trigger("click");
+    expect(lastEmitted(w)).toEqual({ priority: undefined, progress: 30 });
+  });
+
+  // Audit U-017 : une galerie qui envoie une image retient le formulaire.
+  it("relaie l'envoi d'une image en cours, et refuse validate() tant qu'il dure", async () => {
+    const w = mountForm({
+      type: "object",
+      properties: {
+        images: {
+          type: "object",
+          "x-widget": "image-gallery",
+          "x-image-categories": { cover: { ratio: "2/3" } },
+        },
+      },
+    });
+    const vm = w.vm as unknown as { validate: () => boolean };
+    await w.findComponent(ImageGalleryField).vm.$emit("busy", true);
+    expect(w.emitted("busy")).toEqual([[true]]);
+    expect(vm.validate()).toBe(false);
+    expect(document.body.textContent).toContain("Une image s'envoie encore");
+
+    await w.findComponent(ImageGalleryField).vm.$emit("busy", false);
+    expect(w.emitted("busy")).toEqual([[true], [false]]);
+    expect(vm.validate()).toBe(true);
+    ElMessage.closeAll();
+  });
+
+  // Audit U-016 : un champ en erreur s'annonçait comme un champ normal, et un envoi refusé ne menait nulle part.
+  it("relie l'erreur à son champ, marque requis et invalide, et place le focus sur le premier en erreur", async () => {
+    const w = mount(DynamicForm, {
+      props: {
+        schema: {
+          type: "object",
+          "x-order": ["title", "kind", "count", "note"],
+          required: ["title", "kind", "count"],
+          properties: {
+            title: { type: "string" },
+            kind: { type: "string", enum: ["tv", "web"] },
+            count: { type: "integer" },
+            note: { type: "string" },
+          },
+        },
+        modelValue: {},
+      },
+      global: { plugins: [ElementPlus] },
+      attachTo: document.body,
+    });
+    await flushPromises();
+    const control = (name: string) => w.get(`input[id$="-${name}"]`);
+    const required = ["title", "kind", "count"];
+    for (const name of required)
+      expect(control(name).attributes("aria-required")).toBe("true");
+    expect(control("note").attributes("aria-required")).toBeUndefined();
+    expect(control("title").attributes("aria-invalid")).toBeUndefined();
+
+    const vm = w.vm as unknown as { validate: () => boolean };
+    expect(vm.validate()).toBe(false);
+    await flushPromises();
+    for (const name of required) {
+      const input = control(name);
+      expect(input.attributes("aria-invalid")).toBe("true");
+      const message = document.getElementById(
+        input.attributes("aria-describedby") ?? "",
+      );
+      expect(message?.textContent).toContain("Ce champ est requis");
+    }
+    expect(document.activeElement).toBe(control("title").element);
+    await expectAccessible(w, "DynamicForm");
+
+    // Le titre rempli : le focus va au premier champ qui reste en erreur.
+    await w.setProps({ modelValue: { title: "Breaking Bad" } });
+    expect(vm.validate()).toBe(false);
+    await flushPromises();
+    expect(control("title").attributes("aria-invalid")).toBeUndefined();
+    expect(document.activeElement).toBe(control("kind").element);
+    w.unmount();
+  });
+
+  // Audit U-016 : Element Plus ne colore un champ en erreur que dans un ElFormItem, que DynamicForm n'emploie pas.
+  it("main.css colore le contour des champs marqués en erreur", () => {
+    for (const selector of [
+      ".el-input.is-error .el-input__wrapper",
+      ".el-input-number.is-error .el-input__wrapper",
+      ".el-select.is-error .el-select__wrapper",
+      ".el-textarea.is-error .el-textarea__inner",
+    ])
+      expect(mainCss).toContain(selector);
+  });
+
+  // Audit U-053 : un champ JSON se saisissait sans exemple, et son erreur ne disait pas où.
+  it("champ JSON : vide sans valeur, exemple relié, position de l'erreur", async () => {
+    const w = mountForm(serieSchema);
+    await flushPromises();
+    const json = w.get<HTMLTextAreaElement>('textarea[id$="-external_ids"]');
+    expect(json.element.value).toBe("");
+    const hint = () =>
+      (json.attributes("aria-describedby") ?? "")
+        .split(" ")
+        .map((id) => w.find(`[id="${id}"]`).text())
+        .join(" | ");
+    expect(hint()).toBe(
+      'Exemple : {"bnf_ark":"…","imdb":"…","tvmaze":"…","wikidata":"…"}',
+    );
+    await json.setValue('{"wikidata" "Q1"}');
+    expect(hint()).toBe(
+      'JSON invalide (ligne 1, colonne 13) | Exemple : {"bnf_ark":"…","imdb":"…","tvmaze":"…","wikidata":"…"}',
+    );
+    expect(json.attributes("aria-invalid")).toBe("true");
+  });
+
+  // Audit U-054 : les EAN et ISBN ouvraient le clavier alphabétique du téléphone.
+  it("ouvre le pavé numérique pour un identifiant en chiffres seuls", async () => {
+    const volume = fixtures.find((f) => f.name === "Volume")!.schema as Schema;
+    const w = mountForm(volume);
+    const serie = mountForm(serieSchema);
+    await flushPromises();
+    expect(w.get('input[id$="-isbn"]').attributes("inputmode")).toBe("numeric");
+    expect(
+      serie.get('input[id$="-original_title"]').attributes("inputmode"),
+    ).toBeUndefined();
+  });
   it("affiche un message quand le schéma n'a aucun attribut", () => {
     const w = mountForm({ type: "object" });
     expect(w.text()).toContain("Aucun attribut défini");

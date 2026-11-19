@@ -1,6 +1,45 @@
 import type fr from "../fr/layout";
 
 const en: typeof fr = {
+  // Titre de l'onglet par nom de route (audit U-026).
+  titles: {
+    login: "Sign in",
+    register: "Sign up",
+    "reset-password": "New password",
+    "public-profile": "Profile",
+    "public-collection": "Collection",
+    "shared-collection": "Shared collection",
+    dashboard: "Home",
+    items: "Catalogue",
+    "item-detail": "Item",
+    "item-graph": "Graph",
+    scan: "Scanner",
+    collections: "My collections",
+    "collection-detail": "Collection",
+    "item-types": "Item types",
+    "relation-types": "Relation types",
+    "collection-types": "Collection types",
+    "review-types": "Review types",
+    "item-type-editor": "Item type",
+    "relation-type-editor": "Relation type",
+    "collection-type-editor": "Collection type",
+    "review-type-editor": "Review type",
+    "import-export": "Import / export",
+    offline: "Offline",
+    moderation: "Moderation",
+    proposals: "Proposals",
+    proposal: "Proposal",
+    members: "Members",
+    "friend-link": "Friend link",
+    loans: "Loans and gifts",
+    recommendations: "Recommendations",
+    stats: "Statistics",
+    profile: "My profile",
+    "admin-users": "Users",
+    domains: "Domains",
+    images: "Images",
+    "external-import": "External sources",
+  },
   nav: {
     dashboard: "Home",
     catalog: "Catalog",
@@ -30,6 +69,8 @@ const en: typeof fr = {
   lightMode: "Light mode",
   darkMode: "Dark mode",
   logout: "Log out",
+  logoutOffline:
+    "The server cannot be reached: signing out deletes the offline copy of your collections, and you will not be able to sign in again until the network is back.",
   profile: "My profile",
 };
 

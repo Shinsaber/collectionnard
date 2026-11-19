@@ -5,6 +5,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createMemoryHistory, createRouter } from "vue-router";
 import { useAuthStore } from "@/stores/auth";
 import type { Proposal, Role } from "@/api/types";
+import { expectAccessible } from "../../tests/a11y";
+import { answerConfirm, confirmMessage } from "../../tests/messageBox";
 import ProposalDetailView from "./ProposalDetailView.vue";
 
 const api = vi.hoisted(() => ({
@@ -112,5 +114,84 @@ describe("ProposalDetailView", () => {
     w.unmount();
     w = await mountAs("autre", "user");
     expect(w.find('[data-test="moderation"]').exists()).toBe(false);
+  });
+});
+
+// Audit U-051 : « Refuser », définitif, partait sans confirmation à 8 px de « Demander des modifications » ; le
+// commentaire obligatoire n'était réclamé que par un toast.
+describe("ProposalDetailView — refus", () => {
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    Object.values(api).forEach((m) => m.mockReset());
+    api.get.mockResolvedValue(proposal);
+    api.comments.mockResolvedValue([]);
+    api.conflicts.mockResolvedValue([]);
+    api.reject.mockResolvedValue({ ...proposal, status: "rejected" });
+    document.body.innerHTML = "";
+  });
+
+  async function mountModerator() {
+    useAuthStore().user = {
+      id: "u",
+      username: "relecteur",
+      email: "",
+      role: "contributor",
+      created_at: "",
+      updated_at: "",
+    };
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [{ path: "/:any(.*)*", component: { template: "<div />" } }],
+    });
+    const w = mount(ProposalDetailView, {
+      props: { id: "p1" },
+      global: { plugins: [ElementPlus, router] },
+      attachTo: document.body,
+    });
+    await flushPromises();
+    return w;
+  }
+
+  it("réclame le commentaire sous le champ, avec le focus, sans toast", async () => {
+    const w = await mountModerator();
+    const area = w.get<HTMLTextAreaElement>(
+      '[data-test="moderation"] textarea',
+    );
+    expect(
+      document.getElementById(area.attributes("aria-describedby") ?? "")
+        ?.textContent,
+    ).toContain("nécessaire pour demander des modifications ou refuser");
+    await w.get('[data-test="proposal-reject"]').trigger("click");
+    await flushPromises();
+    expect(api.reject).not.toHaveBeenCalled();
+    expect(confirmMessage()).toBeNull();
+    expect(area.attributes("aria-invalid")).toBe("true");
+    expect(w.get('[role="alert"]').text()).toBe(
+      "Un commentaire est nécessaire.",
+    );
+    expect(document.activeElement).toBe(area.element);
+    expect(document.querySelector(".el-message--error")).toBeNull();
+    await area.setValue("Doublon du tome 3");
+    expect(area.attributes("aria-invalid")).toBeUndefined();
+    await expectAccessible(w, "ProposalDetailView");
+    w.unmount();
+  });
+
+  it("ne refuse qu'après confirmation", async () => {
+    const w = await mountModerator();
+    await w.get('[data-test="moderation"] textarea').setValue("Doublon");
+    await w.get('[data-test="proposal-reject"]').trigger("click");
+    expect(await answerConfirm(false)).toMatch(/^Refuser cette proposition \?/);
+    expect(api.reject).not.toHaveBeenCalled();
+
+    await w.get('[data-test="proposal-reject"]').trigger("click");
+    await answerConfirm(true);
+    await vi.waitFor(() =>
+      expect(api.reject).toHaveBeenCalledWith("p1", "Doublon"),
+    );
+    expect(w.get('[data-test="proposal-reject"]').classes()).toContain(
+      "sm:ml-auto",
+    );
+    w.unmount();
   });
 });

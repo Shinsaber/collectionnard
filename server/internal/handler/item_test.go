@@ -149,6 +149,27 @@ func TestListItems_Success(t *testing.T) {
 	}
 }
 
+// Audit U-004: a search that finds nothing answers "data": [], not null. The
+// store returns a nil slice; the front read null and broke the add dialog and
+// the scan page.
+func TestListItems_NoMatchIsEmptyArray(t *testing.T) {
+	mock := &testutil.MockStore{
+		ListItemsFn: func(_ context.Context, _ model.Pagination, _ store.ItemFilters) ([]model.Item, int, error) {
+			return nil, 0, nil
+		},
+	}
+	runRouteCases(t, []routeCase{
+		{"no match", "GET", "/items?search=aieauie", testutil.UserToken(), "", mock, 200,
+			func(t *testing.T, b []byte) {
+				var page map[string]json.RawMessage
+				_ = json.Unmarshal(b, &page)
+				if string(page["data"]) != "[]" {
+					t.Errorf("data = %s, want []", page["data"])
+				}
+			}},
+	})
+}
+
 func TestGetItem_NotFound(t *testing.T) {
 	mock := &testutil.MockStore{}
 	srv := testutil.NewTestServer(mock)

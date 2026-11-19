@@ -5,73 +5,44 @@
         >{{ label(cat) }} · {{ urlsOf(cat.name).length }}</span
       >
       <div class="flex flex-wrap gap-3">
-        <div
+        <GalleryImageTile
           v-for="(url, imgIdx) in urlsOf(cat.name)"
           :key="imgIdx"
-          class="group relative"
+          :url="url"
+          :index="imgIdx"
+          :category="label(cat)"
+          :ratio="cat.ratio"
+          :is-default="defaultUrl === url"
+          :busy="uploading[cat.name] ?? false"
+          @set-default="setDefault(url)"
+          @remove="removeImage(cat, imgIdx)"
+          @recrop="recrop(cat, url)"
+        />
+
+        <!-- Vignette d'attente : l'envoi se voit et s'annonce (audit U-017). -->
+        <span
+          v-if="uploading[cat.name]"
+          role="status"
+          class="flex w-20 flex-col items-center justify-center gap-1 rounded-lg bg-soft text-center text-xs text-muted"
+          :style="{ aspectRatio: cat.ratio || '1/1' }"
         >
-          <button
-            type="button"
-            class="block overflow-hidden rounded-lg shadow-cover"
-            :class="{
-              'ring-2 ring-primary ring-offset-2 ring-offset-surface':
-                defaultUrl === url,
-            }"
-            :title="t('schema.gallery.setDefault')"
-            :aria-label="
-              t('schema.gallery.setDefaultN', {
-                n: imgIdx + 1,
-                category: label(cat),
-              })
-            "
-            :aria-pressed="defaultUrl === url"
-            @click="setDefault(url)"
-          >
-            <img
-              :src="url"
-              :alt="`${label(cat)} ${imgIdx + 1}`"
-              class="w-20 object-cover"
-              :style="{ aspectRatio: cat.ratio || '1/1' }"
-            />
-          </button>
-          <span
-            v-if="defaultUrl === url"
-            class="pointer-events-none absolute top-1.5 left-1.5 rounded-sm bg-primary px-1 font-mono text-[9px] uppercase text-primary-ink"
-            >{{ t("items.gallery.default") }}</span
-          >
-          <button
-            type="button"
-            class="absolute -top-2 -right-2 flex size-6 items-center justify-center rounded-full bg-danger text-xs text-surface shadow-control transition-opacity lg:opacity-0 lg:group-hover:opacity-100 lg:focus:opacity-100"
-            :aria-label="
-              t('schema.gallery.removeN', {
-                n: imgIdx + 1,
-                category: label(cat),
-              })
-            "
-            @click="removeImage(cat.name, imgIdx)"
-          >
-            <i class="pi pi-times text-[10px]" aria-hidden="true"></i>
-          </button>
-          <!-- Recadrer à nouveau : le résultat s'ajoute en fin de liste, l'original reste
-               (à supprimer à la main s'il ne sert plus). -->
-          <button
-            v-if="isUpload(url)"
-            type="button"
-            class="absolute -right-2 -bottom-2 flex size-6 items-center justify-center rounded-full bg-surface text-xs text-link shadow-control transition-opacity disabled:opacity-60 lg:opacity-0 lg:group-hover:opacity-100 lg:focus:opacity-100"
-            :aria-label="
-              t('schema.gallery.recropN', {
-                n: imgIdx + 1,
-                category: label(cat),
-              })
-            "
-            :title="t('schema.gallery.recrop')"
-            :disabled="uploading[cat.name] ?? false"
-            data-test="gallery-recrop"
-            @click="recrop(cat, url)"
-          >
-            <i class="pi pi-pencil text-[10px]" aria-hidden="true"></i>
-          </button>
-        </div>
+          <i class="pi pi-spin pi-spinner text-base" aria-hidden="true"></i>
+          {{ t("schema.gallery.uploading") }}
+        </span>
+        <!-- Envoi en échec : le fichier préparé (photo redressée et recadrée comprise) est gardé, « Réessayer » le
+             renvoie tel quel (audit U-018). -->
+        <button
+          v-else-if="failed[cat.name]"
+          type="button"
+          class="flex w-20 flex-col items-center justify-center gap-1 rounded-lg border-[1.5px] border-dashed border-danger text-center text-xs font-semibold text-danger"
+          :style="{ aspectRatio: cat.ratio || '1/1' }"
+          :aria-label="t('schema.gallery.retryN', { category: label(cat) })"
+          data-test="gallery-retry"
+          @click="send(cat, failed[cat.name]!)"
+        >
+          <i class="pi pi-refresh text-base" aria-hidden="true"></i>
+          {{ t("schema.gallery.retry") }}
+        </button>
 
         <!-- Ajout depuis un fichier ou la galerie du téléphone : `image/*` pour qu'Android propose
              ses photos et non le seul gestionnaire de fichiers ; un format non accepté par le
@@ -86,16 +57,12 @@
         />
         <button
           type="button"
-          class="flex w-20 flex-col items-center justify-center gap-1 rounded-lg border-[1.5px] border-dashed border-dash text-xs font-semibold text-link disabled:opacity-60"
+          class="flex w-20 flex-col items-center justify-center gap-1 rounded-lg border-[1.5px] border-dashed border-(--el-border-color) text-xs font-semibold text-link disabled:opacity-60"
           :style="{ aspectRatio: cat.ratio || '1/1' }"
           :disabled="uploading[cat.name] ?? false"
           @click="inputs[`${cat.name}/file`]?.click()"
         >
-          <i
-            class="pi text-base"
-            :class="uploading[cat.name] ? 'pi-spin pi-spinner' : 'pi-plus'"
-            aria-hidden="true"
-          ></i>
+          <i class="pi pi-plus text-base" aria-hidden="true"></i>
           {{ t("common.add") }}
         </button>
 
@@ -115,7 +82,7 @@
           />
           <button
             type="button"
-            class="flex w-20 flex-col items-center justify-center gap-1 rounded-lg border-[1.5px] border-dashed border-dash text-xs font-semibold text-link disabled:opacity-60"
+            class="flex w-20 flex-col items-center justify-center gap-1 rounded-lg border-[1.5px] border-dashed border-(--el-border-color) text-xs font-semibold text-link disabled:opacity-60"
             :style="{ aspectRatio: cat.ratio || '1/1' }"
             :disabled="uploading[cat.name] ?? false"
             data-test="gallery-photo"
@@ -160,18 +127,16 @@ import { computed, defineAsyncComponent, reactive, ref, watch } from "vue";
 import { uploadApi } from "@/api/client";
 import { useI18n } from "vue-i18n";
 import { useNotify } from "@/composables/useNotify";
+import { useConfirmDialog } from "@/composables/useConfirmDialog";
 import { useLang } from "@/composables/useLang";
 import {
   COARSE_POINTER_QUERY,
   useMediaQuery,
 } from "@/composables/useMediaQuery";
-import {
-  categoryLabel,
-  checkImage,
-  type ImageCategory,
-  type ImageIssue,
-} from "@/lib/schema";
-import { imageSize, UPLOAD_TYPES, type Size } from "@/lib/images";
+import { useImageVerdict } from "@/composables/useImageVerdict";
+import { categoryLabel, type ImageCategory } from "@/lib/schema";
+import { imageSize, UPLOAD_TYPES } from "@/lib/images";
+import GalleryImageTile from "./GalleryImageTile.vue";
 // cropperjs et la caméra ne sont chargés qu'au premier usage (hors du paquet de DynamicForm).
 const ImageCropDialog = defineAsyncComponent(
   () => import("./ImageCropDialog.vue"),
@@ -184,6 +149,7 @@ const CameraCaptureDialog = defineAsyncComponent(
 // affichée par son libellé : `label`, audit C-021) et une `default_image`. Les erreurs d'upload
 // (type refusé, 413 au-delà de MAX_UPLOAD_SIZE…) sont notifiées. Une photo passe toujours par le
 // recadrage ; un fichier hors format (catégorie `strict`) y est envoyé au lieu d'être refusé.
+// `busy` : un envoi est en cours, le formulaire ne s'enregistre pas sans l'image (audit U-017).
 const props = defineProps<{
   categories: ImageCategory[];
   modelValue: Record<string, unknown> | null | undefined;
@@ -191,17 +157,26 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   "update:modelValue": [value: Record<string, unknown>];
+  busy: [value: boolean];
 }>();
 
 const { notifyError, notifyWarning } = useNotify();
+const { confirm } = useConfirmDialog();
 const { lang } = useLang();
 const { t } = useI18n();
+const { verdictOf } = useImageVerdict();
 const label = (cat: ImageCategory) => categoryLabel(cat, lang.value);
 const coarsePointer = useMediaQuery(COARSE_POINTER_QUERY);
 
 const data = computed(() => props.modelValue ?? {});
 const defaultUrl = computed(() => (data.value.default_image as string) ?? "");
 const uploading = reactive<Record<string, boolean>>({});
+/** Dernier fichier préparé dont l'envoi a échoué, par catégorie (audit U-018). */
+const failed = reactive<Record<string, File>>({});
+watch(
+  () => Object.values(uploading).some(Boolean),
+  (busy) => emit("busy", busy),
+);
 const inputs = ref<Record<string, HTMLInputElement | null>>({});
 
 function setInput(cat: string, kind: "file" | "camera", el: unknown) {
@@ -216,11 +191,21 @@ function setDefault(url: string) {
   emit("update:modelValue", { ...data.value, default_image: url });
 }
 
-function removeImage(cat: string, imgIdx: number) {
+/** Suppression confirmée (décision 6 de l'audit d'ergonomie) : un toucher manqué ne perd plus une image. */
+async function removeImage(cat: ImageCategory, imgIdx: number) {
+  const ok = await confirm({
+    message: t("schema.gallery.removeConfirm", {
+      n: imgIdx + 1,
+      category: label(cat),
+    }),
+    confirmText: t("common.delete"),
+    danger: true,
+  });
+  if (!ok) return;
   const next = { ...data.value };
-  const arr = [...urlsOf(cat)];
+  const arr = [...urlsOf(cat.name)];
   const [removed] = arr.splice(imgIdx, 1);
-  next[cat] = arr;
+  next[cat.name] = arr;
   if (next.default_image === removed) next.default_image = "";
   emit("update:modelValue", next);
 }
@@ -243,11 +228,6 @@ watch(cropBeforeUpload, (on) => {
     /* stockage indisponible : le choix vaut pour la page */
   }
 });
-
-/** Image envoyée sur ce serveur (seule source rechargeable pour un nouveau recadrage). */
-function isUpload(url: string): boolean {
-  return url.startsWith("/api/v1/uploads/");
-}
 
 /** Recadre de nouveau une image de la galerie ; le résultat est ajouté comme une nouvelle image. */
 async function recrop(cat: ImageCategory, url: string) {
@@ -364,37 +344,12 @@ async function send(cat: ImageCategory, file: File) {
     };
     if (!next.default_image) next.default_image = resp.url;
     emit("update:modelValue", next);
+    delete failed[cat.name];
   } catch (e) {
+    failed[cat.name] = file;
     notifyError(e, t("schema.gallery.uploadFailed"));
   } finally {
     uploading[cat.name] = false;
   }
-}
-
-/** Contrôles de la catégorie (ratio, taille minimale) : défauts décrits, et s'ils bloquent. */
-function verdictOf(
-  cat: ImageCategory,
-  size: Size,
-): { details: string; block: boolean } | undefined {
-  const { issues, block } = checkImage(cat, size.width, size.height);
-  if (!issues.length) return undefined;
-  return { details: issues.map((i) => describe(i, size)).join(" ; "), block };
-}
-
-function describe(issue: ImageIssue, size: Size): string {
-  const n = (v: number, digits = 0) =>
-    v.toLocaleString(lang.value, { maximumFractionDigits: digits });
-  return issue.kind === "ratio"
-    ? t("schema.gallery.ratioOff", {
-        actual: n(issue.actual, 2),
-        expected: issue.expected,
-        deviation: n(issue.deviation),
-        tolerance: n(issue.tolerance),
-      })
-    : t("schema.gallery.tooSmall", {
-        width: size.width,
-        height: size.height,
-        min: `${issue.minWidth || "–"} × ${issue.minHeight || "–"}`,
-      });
 }
 </script>
