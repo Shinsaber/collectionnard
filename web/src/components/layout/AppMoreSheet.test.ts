@@ -135,3 +135,17 @@ describe("AppMoreSheet", () => {
     expect(w.emitted("update:modelValue")).toEqual([[false], [false]]);
   });
 });
+
+// Audit U-047 : `aria-current` ne marquait que la route exacte, pas la section d'une sous-page.
+describe("AppMoreSheet — emplacement courant", () => {
+  it("marque la section d'une sous-page", async () => {
+    await openSheet("admin", "/admin/collection-types/d1");
+    expect(
+      [
+        ...document.body.querySelectorAll<HTMLAnchorElement>(
+          ".app-sheet a[aria-current]",
+        ),
+      ].map((a) => [a.getAttribute("href"), a.getAttribute("aria-current")]),
+    ).toEqual([["/admin/item-types", "page"]]);
+  });
+});

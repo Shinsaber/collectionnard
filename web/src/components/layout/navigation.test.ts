@@ -70,6 +70,21 @@ describe("AppTabBar", () => {
     expect(active.map((a) => a.text())).toEqual(["Catalogue"]);
   });
 
+  // Audit U-047 : RouterLink ne pose `aria-current` que sur la route exacte ; « Plus » actif n'exposait rien.
+  it("annonce l'emplacement courant sur les sous-pages, et « Plus » quand il le contient", async () => {
+    let w = await mountAt("/items/42");
+    expect(
+      w
+        .findAll("a")
+        .filter((a) => a.attributes("aria-current") === "page")
+        .map((a) => a.text()),
+    ).toEqual(["Catalogue"]);
+    expect(w.find("button").attributes("aria-current")).toBeUndefined();
+    w = await mountAt("/admin/item-types/b15");
+    expect(w.find("button").attributes("aria-current")).toBe("true");
+    expect(w.find("a[aria-current]").exists()).toBe(false);
+  });
+
   it("active « Plus » sur une page d'administration et signale la feuille", async () => {
     const w = await mountAt("/admin/item-types");
     const more = w.find("button");

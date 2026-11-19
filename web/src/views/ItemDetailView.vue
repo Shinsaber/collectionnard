@@ -1,22 +1,7 @@
 <template>
   <AppSpinner v-if="loading" />
   <div v-else-if="item" class="flex flex-col gap-7">
-    <nav
-      :aria-label="t('items.detail.breadcrumb')"
-      class="-mb-2 flex flex-wrap items-center gap-2 text-sm text-muted"
-    >
-      <RouterLink to="/items" class="font-semibold text-link">{{
-        t("items.list.title")
-      }}</RouterLink>
-      <span aria-hidden="true">›</span>
-      <RouterLink
-        :to="{ path: '/items', query: { item_type_id: item.item_type_id } }"
-        class="font-semibold text-link"
-        >{{ typeTitle(item.item_type, lang) || "?" }}</RouterLink
-      >
-      <span aria-hidden="true">›</span>
-      <span aria-current="page" class="truncate">{{ title }}</span>
-    </nav>
+    <ItemBreadcrumb :item="item" :title="title" />
 
     <!-- En-tête : couverture, type et collections, titre, appartenance, tags, actions -->
     <section
@@ -59,7 +44,7 @@
           }}</span>
           <button
             type="button"
-            class="rounded-full bg-tint px-3.5 py-1.5 text-sm font-semibold text-tint-ink"
+            class="rounded-full bg-tint px-3.5 py-1.5 text-sm font-semibold text-tint-ink pointer-coarse:min-h-11"
             data-test="collections-pill"
             @click="openTab('collections')"
           >
@@ -134,12 +119,13 @@
 
     <!-- Onglets : relations, collections, images, historique -->
     <section ref="tabsRef">
-      <ElTabs v-model="tab">
+      <ElTabs v-model="tab" class="tabs-wrap">
         <ElTabPane
           name="relations"
           :label="`${t('items.detail.relations')} · ${relationsTotal}`"
         >
           <div class="flex flex-col gap-3.5">
+            <h2 class="sr-only">{{ t("items.detail.relations") }}</h2>
             <ElButton
               v-if="auth.canEditCatalog"
               class="self-end"
@@ -250,17 +236,32 @@
       @saved="loadItem(item!.id)"
     />
   </div>
+  <LoadError
+    v-else-if="loadError"
+    :error="loadError"
+    :not-found-text="t('items.detail.notFound')"
+    :back="{ to: '/items', label: t('layout.nav.catalog') }"
+    @retry="loadItem(id)"
+  />
 </template>
 
 <script setup lang="ts">
 import { computed, nextTick, onMounted, reactive, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import AppSpinner from "@/components/common/AppSpinner.vue";
+import LoadError from "@/components/common/LoadError.vue";
+import ItemBreadcrumb from "@/components/item/ItemBreadcrumb.vue";
 import { itemApi } from "@/api/client";
 import { useAuthStore } from "@/stores/auth";
 import { useLang } from "@/composables/useLang";
-import { useNotify } from "@/composables/useNotify";
-import { MOBILE_QUERY, useMediaQuery } from "@/composables/useMediaQuery";
+import { usePageTitle } from "@/composables/usePageTitle";
+import { useItemCollections } from "@/composables/useItemCollections";
+import { useQueryState } from "@/composables/useQueryState";
+import {
+  MOBILE_QUERY,
+  prefersReducedMotion,
+  useMediaQuery,
+} from "@/composables/useMediaQuery";
 import {
   RELATIONS_PER_PAGE,
   useItemRelations,
@@ -286,13 +287,12 @@ import RelationTree from "@/components/item/RelationTree.vue";
 // Avis et articles à la demande (audit Q-021).
 import { ArticleSection, ReviewSection } from "@/components/review/lazy";
 import ReviewHeaderSummary from "@/components/review/ReviewHeaderSummary.vue";
-import type { Item, ItemCollectionMembership } from "@/api/types";
+import type { Item } from "@/api/types";
 
 const props = defineProps<{ id: string }>();
 const { t } = useI18n();
 const auth = useAuthStore();
 const { lang } = useLang();
-const { notifyError } = useNotify();
 const isMobile = useMediaQuery(MOBILE_QUERY);
 
 const item = ref<Item | null>(null);
@@ -307,10 +307,13 @@ const {
   load: fetchRelations,
   remove: forgetRelation,
 } = useItemRelations();
-const itemCollections = ref<ItemCollectionMembership[]>([]);
+const { memberships: itemCollections, load: loadCollections } =
+  useItemCollections();
 // Notes du premier bloc et compteur des actualités (composables/useItemReviews).
 const reviews = reactive(useItemReviews());
 const loading = ref(true);
+/** Échec du chargement, montré à la place de la page (audit U-027). */
+const loadError = ref<unknown>(null);
 
 const editDialogVisible = ref(false);
 const addToCollectionVisible = ref(false);
@@ -323,17 +326,21 @@ const schema = computed(
 const title = computed(() =>
   item.value ? itemLabel(item.value, lang.value) : "",
 );
+usePageTitle(() => title.value);
 
 type Tab =
   "relations" | "collections" | "images" | "reviews" | "articles" | "history";
-const tab = ref<Tab>("relations");
+const tab = useQueryState<Tab>("tab", "relations");
 const tabsRef = ref<HTMLElement | null>(null);
 
 /** Ouvre un onglet et le fait défiler à l'écran (pastille des collections). */
 async function openTab(name: Tab) {
   tab.value = name;
   await nextTick();
-  tabsRef.value?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+  tabsRef.value?.scrollIntoView?.({
+    behavior: prefersReducedMotion() ? "auto" : "smooth",
+    block: "start",
+  });
 }
 
 /** Appartenance : relations entrantes `x-completeness`, lues à part (lib/relations, audit Q-022). */
@@ -360,25 +367,17 @@ const relationActions = reactive(
   ),
 );
 
-async function loadCollections(itemId: string) {
-  try {
-    itemCollections.value = await itemApi.collections(itemId);
-  } catch (e) {
-    itemCollections.value = [];
-    notifyError(e, t("items.detail.collectionsUnavailable"));
-  }
-}
-
 async function loadItem(id: string) {
   loading.value = true;
+  loadError.value = null;
   try {
-    const [i] = await Promise.all([itemApi.get(id), fetchRelations(id, 1)]);
+    const [i] = await Promise.all([itemApi.get(id), fetchRelations(id)]);
     item.value = i;
     historyVersion.value++;
     loadCollections(id);
     reviews.load(id);
   } catch (e) {
-    notifyError(e, t("items.detail.notFound"));
+    loadError.value = e;
   } finally {
     loading.value = false;
   }

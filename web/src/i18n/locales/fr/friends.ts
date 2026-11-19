@@ -40,6 +40,8 @@ export default {
     expires: "Expire le {date}",
     revoke: "Révoquer",
     revoked: "Lien révoqué.",
+    revokeConfirm:
+      "Révoquer ce lien ? Celui qui l'a reçu ne pourra plus devenir votre ami par lui.",
   },
   link: {
     title: "Invitation",

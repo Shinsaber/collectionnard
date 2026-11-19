@@ -28,7 +28,7 @@
     </div>
     <button
       type="button"
-      class="ml-auto flex h-10 items-center gap-2.5 rounded-full bg-surface pr-2 pl-3.5 text-sm font-semibold text-ink shadow-control"
+      class="ml-auto flex h-10 items-center gap-2.5 rounded-full bg-surface pr-2 pl-3.5 text-sm font-semibold text-ink shadow-control pointer-coarse:h-11"
       v-bind="toggleAttrs"
       @click="emit('toggle')"
     >

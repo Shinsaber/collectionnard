@@ -24,9 +24,9 @@
         />
       </div>
       <div v-if="schema">
-        <h4 class="mb-2 text-sm font-medium">
+        <h3 class="mb-2 text-sm font-medium">
           {{ t("collections.lots.newLotAttributes") }}
-        </h4>
+        </h3>
         <DynamicForm ref="formRef" v-model="attributes" :schema="schema" />
       </div>
     </div>

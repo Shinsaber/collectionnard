@@ -37,9 +37,9 @@
         }}</ElRadio>
       </ElRadioGroup>
       <div v-if="targetSchema">
-        <h4 class="mb-2 text-sm font-medium">
+        <h3 class="mb-2 text-sm font-medium">
           {{ t("gifts.owner.attributes") }}
-        </h4>
+        </h3>
         <DynamicForm
           :key="target"
           ref="formRef"

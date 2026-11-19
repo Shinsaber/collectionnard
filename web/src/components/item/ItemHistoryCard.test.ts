@@ -93,6 +93,14 @@ describe("ItemHistoryCard", () => {
       .mockResolvedValue({ ...item, attributes: { title: "A" } });
   });
 
+  // Audit U-046 : dans un onglet de la fiche, le titre reste pour les lecteurs d'écran (un h2 par panneau).
+  it("en mode « bare », garde son h2 pour les lecteurs d'écran", async () => {
+    const w = await mountCard("user");
+    await w.setProps({ bare: true });
+    expect(w.get("h2").classes()).toEqual(["sr-only"]);
+    expect(w.get("h2").text()).toBe("Historique");
+  });
+
   it("attribue la fiche et montre les différences champ par champ", async () => {
     const w = await mountCard("user");
     expect(w.find('[data-test="attribution"]').text()).toContain(

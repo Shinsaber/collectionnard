@@ -1,4 +1,6 @@
 <template>
+  <!-- Consigne et erreurs reliées à leur champ ; « trop court » est dit en toutes lettres, pas par la seule couleur
+       (audit U-022). -->
   <div class="flex flex-col gap-1.5">
     <label :for="`${id}-new`" :class="labelClass">{{ label }}</label>
     <ElInput
@@ -8,9 +10,20 @@
       type="password"
       show-password
       autocomplete="new-password"
+      :aria-describedby="`${id}-help`"
+      :aria-invalid="tooShort ? 'true' : undefined"
       @blur="touched = true"
     />
-    <small class="text-xs" :class="tooShort ? 'text-danger' : 'text-muted'">{{
+    <small
+      v-if="tooShort"
+      :id="`${id}-help`"
+      class="text-xs text-danger"
+      role="alert"
+    >
+      <i class="pi pi-exclamation-circle mr-1" aria-hidden="true"></i
+      >{{ t("account.password.tooShort", { n: MIN }) }}
+    </small>
+    <small v-else :id="`${id}-help`" class="text-xs text-muted">{{
       t("account.password.help", { n: MIN })
     }}</small>
   </div>
@@ -25,10 +38,18 @@
       type="password"
       show-password
       autocomplete="new-password"
+      :aria-describedby="mismatch ? `${id}-mismatch` : undefined"
+      :aria-invalid="mismatch ? 'true' : undefined"
     />
-    <small v-if="mismatch" class="text-xs text-danger" role="alert">{{
-      t("account.password.mismatch")
-    }}</small>
+    <small
+      v-if="mismatch"
+      :id="`${id}-mismatch`"
+      class="text-xs text-danger"
+      role="alert"
+    >
+      <i class="pi pi-exclamation-circle mr-1" aria-hidden="true"></i
+      >{{ t("account.password.mismatch") }}
+    </small>
   </div>
 </template>
 

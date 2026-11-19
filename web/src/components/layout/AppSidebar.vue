@@ -16,6 +16,7 @@
         :to="link.to"
         class="flex h-11 items-center gap-3 rounded-[10px] px-3 text-[15px] transition-colors"
         :class="linkClass(link.to)"
+        :aria-current="current(link.to)"
       >
         <NavIcon :name="link.icon" />
         {{ link.label }}
@@ -38,6 +39,7 @@
         :to="link.to"
         class="flex h-10 items-center gap-3 rounded-[10px] px-3 text-sm transition-colors"
         :class="linkClass(link.to)"
+        :aria-current="current(link.to)"
       >
         <NavIcon :name="link.icon" :size="18" />
         {{ link.label }}
@@ -63,6 +65,11 @@ const route = useRoute();
 const { t } = useI18n();
 const { mainLinks, adminLinks } = useNavigation();
 const adminTitleId = useId();
+
+/** `aria-current` sur les sous-pages aussi (`/collections/:id`) : RouterLink ne le pose que sur la route exacte (audit U-047). */
+function current(to: string): "page" | undefined {
+  return isNavActive(to, route.path) ? "page" : undefined;
+}
 
 function linkClass(to: string): string {
   return isNavActive(to, route.path)

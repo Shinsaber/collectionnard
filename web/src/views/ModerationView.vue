@@ -11,17 +11,28 @@
         name="queue"
         :label="`${t('moderation.queue')} · ${queueTotal}`"
       >
-        <AppSpinner v-if="loadingQueue" />
+        <!-- Rechargée après une décision, la file reste affichée (audit U-032) : le focus passe à la cible suivante. -->
+        <AppSpinner v-if="loadingQueue && queue.length === 0" />
         <p
           v-else-if="queue.length === 0"
-          class="rounded-2xl bg-surface p-5 text-sm text-muted shadow-card"
+          ref="queueEmpty"
+          tabindex="-1"
+          class="rounded-2xl bg-surface p-5 text-sm text-muted shadow-card outline-none"
+          data-test="moderation-empty"
         >
           {{ t("moderation.empty") }}
         </p>
-        <div v-else class="flex flex-col gap-5">
+        <div
+          v-else
+          ref="queueList"
+          class="relative flex flex-col gap-5"
+          :aria-busy="loadingQueue"
+          data-test="moderation-queue"
+        >
           <ModerationTargetCard
             v-for="q in queue"
             :key="q.target_id"
+            tabindex="-1"
             :entry="q"
             @act="act"
             @history="openHistory"
@@ -68,12 +79,14 @@
 // toutes les actions, historique d'un membre. Aucune sanction automatique : les récapitulatifs éclairent la
 // décision. La carte d'une cible, le journal, l'historique et les articles à valider sont dans
 // `components/moderation/` ; la vue charge la file et le journal, et prend les décisions.
-import { onMounted, ref, watch } from "vue";
+import { nextTick, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
+import { focusItem } from "@/lib/focus";
 import { moderationApi } from "@/api/client";
 import { useNotify } from "@/composables/useNotify";
 import { useConfirmDialog } from "@/composables/useConfirmDialog";
 import { useReasonPrompt } from "@/composables/useReasonPrompt";
+import { useQueryState } from "@/composables/useQueryState";
 import { useNotificationsStore } from "@/stores/notifications";
 import AppSpinner from "@/components/common/AppSpinner.vue";
 import PageHeader from "@/components/common/PageHeader.vue";
@@ -95,18 +108,21 @@ const { confirm } = useConfirmDialog();
 const { askReason } = useReasonPrompt();
 const notifications = useNotificationsStore();
 
-const tab = ref<"queue" | "articles" | "log">("queue");
+// Onglet et pages dans l'URL : le modérateur qui ouvre une fiche y revient au même endroit (audit U-029).
+const tab = useQueryState<"queue" | "articles" | "log">("tab", "queue");
 const queue = ref<ModerationItem[]>([]);
 const queueTotal = ref(0);
-const queuePage = ref(1);
+const queuePage = useQueryState("page", 1);
 const loadingQueue = ref(true);
 const log = ref<ModerationLogEntry[]>([]);
 const logTotal = ref(0);
-const logPage = ref(1);
+const logPage = useQueryState("lpage", 1);
 const loadingLog = ref(true);
 const historyDialog = ref<InstanceType<typeof ModerationHistoryDialog> | null>(
   null,
 );
+const queueList = ref<HTMLElement | null>(null);
+const queueEmpty = ref<HTMLElement | null>(null);
 
 async function loadQueue() {
   loadingQueue.value = true;
@@ -174,17 +190,32 @@ async function act(
     });
     if (!ok) return;
   }
+  const index = queue.value.findIndex((q) => q.target_id === targetId);
   try {
     await moderationApi.act(kind, targetId, action, reason);
     notifySuccess(t(`moderation.done.${action}`));
     await Promise.all([loadQueue(), tab.value === "log" ? loadLog() : null]);
     notifications.refresh().catch(() => undefined);
+    // Décision prise depuis la file : la cible suivante prend la place, et le focus.
+    if (index >= 0) {
+      await nextTick();
+      focusItem(
+        queueList.value?.querySelectorAll<HTMLElement>(
+          '[data-test="moderation-item"]',
+        ) ?? [],
+        index,
+        queueEmpty.value,
+      );
+    }
   } catch (e) {
     notifyError(e);
   }
 }
 
-onMounted(loadQueue);
+onMounted(() => {
+  loadQueue();
+  if (tab.value === "log") loadLog();
+});
 watch(tab, (v) => {
   if (v === "log") loadLog();
 });

@@ -1,13 +1,19 @@
 <template>
   <button
     type="button"
-    class="flex flex-wrap items-center gap-x-3 gap-y-1.5 self-start rounded-xl bg-bar px-3 py-2 text-left text-sm transition-colors hover:bg-soft"
-    :aria-label="t('reviews.header.open')"
+    class="flex flex-wrap items-center gap-x-3 gap-y-1.5 self-start rounded-xl bg-bar px-3 py-2 text-left text-sm transition-colors hover:bg-soft pointer-coarse:min-h-11"
     data-test="review-header"
     @click="emit('open')"
   >
     <span v-if="summary.rating != null" class="flex items-center gap-2">
-      <ReviewStars :rating="summary.rating" :size="18" :show-value="false" />
+      <!-- Le nom du bouton est son texte (la note, le nombre d'avis, la mienne), plus son action : l'étiquette
+           « Voir les avis » le remplaçait tout entier (audit U-034). Ces étoiles redisent la note écrite à côté. -->
+      <ReviewStars
+        :rating="summary.rating"
+        :size="18"
+        :show-value="false"
+        aria-hidden="true"
+      />
       <span class="font-bold" data-test="review-header-average">{{
         t("reviews.header.average", { rating: format(summary.rating) })
       }}</span>
@@ -38,6 +44,7 @@
     >
       {{ t("reviews.write") }}
     </span>
+    <span class="sr-only">{{ t("reviews.header.open") }}</span>
   </button>
 </template>
 

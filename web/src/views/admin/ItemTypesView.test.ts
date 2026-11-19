@@ -46,7 +46,7 @@ const page = (data: ItemType[], total = data.length, p = 1) => ({
   total_pages: Math.ceil(total / 20),
 });
 
-async function mountView() {
+async function mountView(path = BASE) {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
@@ -56,7 +56,7 @@ async function mountView() {
       },
     ],
   });
-  await router.push(BASE);
+  await router.push(path);
   const w = mount(ItemTypesView, {
     global: { plugins: [ElementPlus, router] },
   });
@@ -154,6 +154,22 @@ describe("ItemTypesView", () => {
     expect(api.list).toHaveBeenLastCalledWith({ page: 2, per_page: 20 });
     expect(w.text()).toContain("Tome");
     expect(w.text()).not.toContain("Édition");
+  });
+
+  // Audit U-029 : la page de la liste était perdue au retour de l'éditeur.
+  it("reprend la page de l'URL et y écrit la page choisie", async () => {
+    api.list.mockImplementation(({ page: p }: { page: number }) =>
+      Promise.resolve(page(p === 2 ? [volume] : [edition], 41, p)),
+    );
+    const { w, router } = await mountView(`${BASE}?page=2`);
+    expect(api.list).toHaveBeenCalledWith({ page: 2, per_page: 20 });
+    expect(w.text()).toContain("Tome");
+    await w
+      .findAll(".el-pager li.number")
+      .find((li) => li.text() === "3")!
+      .trigger("click");
+    await flushPromises();
+    expect(router.currentRoute.value.fullPath).toBe(`${BASE}?page=3`);
   });
 
   it("revient à la page précédente quand la suppression vide la dernière", async () => {

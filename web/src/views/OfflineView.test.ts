@@ -128,7 +128,12 @@ async function mountView() {
 type W = Awaited<ReturnType<typeof mountView>>;
 
 const labels = (w: W) =>
-  w.findAll("ul li").map((li) => li.find(".text-\\[15px\\]").text());
+  w.findAll("ul li").map((li) => {
+    const title = li.find(".text-\\[15px\\]");
+    // Audit U-045 : hors ligne, la fiche n'est pas joignable : le titre passe à la ligne au lieu d'être coupé.
+    expect(title.classes()).toContain("line-clamp-2");
+    return title.text();
+  });
 const chips = (w: W) =>
   w.findAll('[role="group"] button').map((b) => b.text().replace(/\s+/g, " "));
 const syncButton = (w: W) =>
@@ -193,6 +198,12 @@ describe("OfflineView", () => {
     await keep(snapshot());
     const w = await mountView();
     const pills = w.findAll('[role="group"] button');
+    // Audit U-048 : le groupe de pastilles n'avait pas de nom.
+    expect(w.get('[role="group"]').attributes("aria-label")).toBe(
+      "Filtrer par collection",
+    );
+    // Audit U-009 : 44 px au toucher.
+    expect(pills[0]!.classes()).toContain("pointer-coarse:min-h-11");
     await pills[2]!.trigger("click");
     expect(labels(w)).toEqual(["Le Fabuleux Destin d'Amélie Poulain"]);
     expect(pills[2]!.attributes("aria-pressed")).toBe("true");

@@ -155,6 +155,9 @@ nix develop -c npm run type-check
 nix develop -c npm run test:coverage      # tests, tests de garde et planchers de couverture (`npm test` : sans couverture)
 nix develop -c npm run build
 nix develop -c npm audit --audit-level=high
+# Mise en page dans un navigateur (Playwright, Chromium de nixpkgs) : pile jetable lancée et arrêtée par la commande
+nix develop .#e2e -c npm run e2e
+CAPTURES=avant nix develop .#e2e -c npm run e2e:captures   # images avant / après d'un changement visuel
 ```
 
 Tout changement arrive avec ses tests, et la couverture ne baisse pas : la CI échoue sous un plancher
@@ -257,6 +260,7 @@ emplacement).
 | [docs/phases/interactions.md](docs/phases/interactions.md)                                   | Phase 6 (livrée en test) : avis à critères, modération et réactions, commentaires, articles, recommandations et blocage |
 | [docs/phases/exemplaires.md](docs/phases/exemplaires.md)                                     | Phase 7 (close le 2026-11-08, P7-4b et P7-4c le 2026-11-10) : exemplaires multiples, amis, prêts, cadeaux réservés              |
 | [docs/phases/correctifs-audit-2026-11.md](docs/phases/correctifs-audit-2026-11.md)           | Correctifs de l'audit du 2026-11-11 (lots 0 et A à G livrés) : décisions prises, lots 0 et A à G, test de chaque constat |
+| [docs/phases/correctifs-ux-2026-11.md](docs/phases/correctifs-ux-2026-11.md)                 | Correctifs de l'audit d'ergonomie du 2026-11-14 (lots 0 à 7 livrés) : décisions prises, lots 0 à 7, test de chaque constat |
 | [docs/tests.md](docs/tests.md)                                                               | Politique de tests : niveaux, planchers de couverture, tests de non-régression, tests de garde                          |
 | [docs/idées.md](docs/idées.md)                                                               | Pistes notées mais non retenues : prêts, cadeaux, comparaison de collections, suivi, suppression du compte…             |
 | [docs/audits/suivi.md](docs/audits/suivi.md)                                                 | Audits récurrents (`/audit`, lecture seule) : suivi des constats à identifiant stable et rapports datés `AAAA-MM-DD.md` |

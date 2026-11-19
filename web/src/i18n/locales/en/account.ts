@@ -25,6 +25,8 @@ const en: typeof fr = {
     subtitle: "Choose a new password",
     submit: "Save the password",
     done: "Password changed: you can sign in.",
+    incomplete:
+      "This link is incomplete: its token is missing. Copy it in full, or ask an administrator for a new one.",
   },
   password: {
     title: "Password",
@@ -32,6 +34,7 @@ const en: typeof fr = {
     new: "New password",
     confirm: "Confirm the password",
     help: "At least {n} characters.",
+    tooShort: "Too short: at least {n} characters.",
     mismatch: "The two entries differ.",
     submit: "Change the password",
     saved: "Password changed; your other sessions are closed.",
@@ -49,6 +52,7 @@ const en: typeof fr = {
     expires: "Valid until {date}, for a single use.",
     copy: "Copy the link",
     copied: "Copied",
+    closeUncopied: "This link won't be shown again. Close without copying it?",
   },
   invitations: {
     title: "Invitations",
@@ -75,10 +79,15 @@ const en: typeof fr = {
     active: "Active",
     activeOf: "Account of {name} active",
     resetLink: "Reset link",
+    resetLinkFor: "Reset link for {name}",
     resetLinkTitle: "Password reset for {name}",
     disableConfirm:
       "Disable the account of {name}? Their sessions are closed and they can no longer sign in.",
     saved: "Account of {name} updated",
+    promoteConfirm:
+      "Give the “{role}” role to {name}? The new rights apply immediately.",
+    demoteConfirm:
+      "Remove the “Admin” role from {name}? The account becomes “{role}”.",
   },
 };
 

@@ -14,7 +14,7 @@
     />
     <span
       v-else
-      class="absolute inset-0 flex items-end p-1.5 font-mono text-[10px] font-medium uppercase leading-none text-muted"
+      class="absolute inset-0 flex items-end p-1.5 font-mono text-[11px] font-medium uppercase leading-none text-muted"
       aria-hidden="true"
       >{{ initials }}</span
     >

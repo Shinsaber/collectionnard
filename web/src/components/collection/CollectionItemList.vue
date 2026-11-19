@@ -26,7 +26,7 @@
               <RouterLink
                 v-if="linkItems"
                 :to="`/items/${(row as CollectionItem).item_id}`"
-                class="text-[15px] font-bold text-ink hover:text-link"
+                class="flex items-center text-[15px] font-bold text-ink hover:text-link pointer-coarse:min-h-11"
                 >{{ labelOf(row as CollectionItem) }}</RouterLink
               >
               <span v-else class="text-[15px] font-bold text-ink">{{
@@ -88,9 +88,9 @@
             />
           </template>
         </ElTableColumn>
-        <ElTableColumn v-if="!readonly" width="104" align="right">
+        <ElTableColumn v-if="!readonly" width="120" align="right" fixed="right">
           <template #default="{ row }">
-            <div class="flex justify-end gap-1">
+            <div class="flex justify-end gap-2">
               <ElButton
                 text
                 circle
@@ -128,7 +128,7 @@
           <RouterLink
             v-if="linkItems"
             :to="`/items/${ci.item_id}`"
-            class="text-[15px] font-bold leading-tight text-ink"
+            class="flex items-center text-[15px] font-bold leading-tight text-ink pointer-coarse:min-h-11"
             >{{ labelOf(ci) }}</RouterLink
           >
           <span v-else class="text-[15px] font-bold leading-tight text-ink">{{

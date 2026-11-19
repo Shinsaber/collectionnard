@@ -1,11 +1,44 @@
 <template>
-  <div
-    ref="el"
-    class="w-full"
-    role="img"
-    :aria-label="summary"
-    :style="{ height: `${height}px` }"
-  ></div>
+  <div class="flex flex-col gap-2">
+    <div
+      ref="el"
+      class="w-full"
+      role="img"
+      :aria-label="summary"
+      :style="{ height: `${height}px` }"
+    ></div>
+    <!-- Toutes les valeurs en tableau, replié : le résumé lu n'en dit que douze (audit U-037). -->
+    <details v-if="labels.length" class="text-sm" data-test="chart-values">
+      <summary
+        class="cursor-pointer font-semibold text-link pointer-coarse:min-h-11"
+      >
+        {{ t("stats.chart.values") }}
+      </summary>
+      <table class="mt-2 w-full">
+        <caption class="sr-only">
+          {{
+            title
+          }}
+        </caption>
+        <thead class="text-left text-muted">
+          <tr>
+            <th scope="col" class="font-medium">
+              {{ t("stats.chart.label") }}
+            </th>
+            <th scope="col" class="text-right font-medium">
+              {{ t("stats.chart.value") }}
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="(label, i) in labels" :key="i">
+            <th scope="row" class="text-left font-normal">{{ label }}</th>
+            <td class="text-right font-mono">{{ fmt(values[i] ?? 0) }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </details>
+  </div>
 </template>
 
 <script setup lang="ts">
@@ -23,8 +56,10 @@ import {
   ref,
   watch,
 } from "vue";
+import { useI18n } from "vue-i18n";
 import { useLang } from "@/composables/useLang";
 import { useTheme } from "@/composables/useTheme";
+import { prefersReducedMotion } from "@/composables/useMediaQuery";
 
 echarts.use([
   BarChart,
@@ -50,17 +85,29 @@ const props = withDefaults(
 );
 
 const { lang } = useLang();
+const { t } = useI18n();
+/** Valeurs lues dans le résumé, au plus. */
+const SUMMARY_MAX = 12;
 const { theme } = useTheme();
 const el = ref<HTMLDivElement | null>(null);
 let chart: echarts.ECharts | null = null;
 let observer: ResizeObserver | null = null;
 
-/** Alternative textuelle : « Titre : A 3, B 1 » (les 12 premières valeurs). */
+/**
+ * Alternative textuelle : « Titre : A 3, B 1 », douze valeurs au plus. Une courbe est une chronologie : ses douze
+ * derniers mois, et le résumé le dit (audit U-037) ; barres et anneau : les douze premières, déjà rangées.
+ */
 const summary = computed(() => {
+  const n = props.labels.length;
+  const from = props.kind === "line" ? Math.max(0, n - SUMMARY_MAX) : 0;
   const parts = props.labels
-    .slice(0, 12)
-    .map((l, i) => `${l} ${fmt(props.values[i] ?? 0)}`);
-  return `${props.title} : ${parts.join(", ")}`;
+    .slice(from, from + SUMMARY_MAX)
+    .map((l, i) => `${l} ${fmt(props.values[from + i] ?? 0)}`);
+  const scope =
+    n > SUMMARY_MAX
+      ? ` (${t(props.kind === "line" ? "stats.chart.last" : "stats.chart.first", { n: SUMMARY_MAX, total: n })})`
+      : "";
+  return `${props.title}${scope} : ${parts.join(", ")}`;
 });
 
 function fmt(n: number): string {
@@ -132,6 +179,8 @@ function option(): echarts.EChartsCoreOption {
   };
   return {
     color: c.palette,
+    // « Réduire les animations » du système : courbes et barres posées d'emblée (audit U-057).
+    animation: !prefersReducedMotion(),
     tooltip,
     grid: { left: 8, right: 16, top: 16, bottom: 8 },
     xAxis: props.horizontal ? value : category,

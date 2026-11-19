@@ -1,6 +1,7 @@
 import { flushPromises, mount } from "@vue/test-utils";
-import ElementPlus from "element-plus";
+import ElementPlus, { ElDialog } from "element-plus";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { expectAccessible } from "../../../tests/a11y";
 import OneTimeLinkDialog from "./OneTimeLinkDialog.vue";
 
 vi.mock("@/api/client", () => ({
@@ -11,11 +12,19 @@ const writeText = vi.fn();
 const URL1 = "https://colec.example/register?token=abc";
 const URL2 = "https://colec.example/register?token=def";
 
-async function mountDialog(url = URL1, expiresAt?: string) {
+async function mountDialog(
+  url = URL1,
+  expiresAt?: string,
+  transitions = false,
+) {
   const w = mount(OneTimeLinkDialog, {
     props: { url, title: "Lien d'invitation", expiresAt },
     slots: { actions: '<button data-test="extra">Autre</button>' },
-    global: { plugins: [ElementPlus] },
+    // Le dialogue n'émet sa fermeture qu'à la fin de sa transition de sortie.
+    global: {
+      plugins: [ElementPlus],
+      stubs: transitions ? { transition: false } : {},
+    },
     attachTo: document.body,
   });
   await flushPromises();
@@ -24,6 +33,10 @@ async function mountDialog(url = URL1, expiresAt?: string) {
 const body = () => document.body;
 const input = () =>
   body().querySelector('input[data-test="one-time-link"]') as HTMLInputElement;
+const closeButton = () =>
+  [...body().querySelectorAll(".el-dialog__footer button")].find(
+    (b) => b.textContent?.trim() === "Fermer",
+  ) as HTMLButtonElement;
 const copyButton = () =>
   [...body().querySelectorAll(".el-dialog__footer button")].find((b) =>
     b.textContent?.includes("Cop"),
@@ -90,14 +103,48 @@ describe("OneTimeLinkDialog", () => {
     w.unmount();
   });
 
-  it("prévient le parent à la fermeture", async () => {
+  it("prévient le parent à la fermeture, sans rien demander une fois le lien copié", async () => {
+    writeText.mockResolvedValue(undefined);
     const w = await mountDialog();
-    const close = [
-      ...body().querySelectorAll(".el-dialog__footer button"),
-    ].find((b) => b.textContent?.trim() === "Fermer") as HTMLButtonElement;
-    close.click();
+    copyButton().click();
     await flushPromises();
+    closeButton().click();
+    await flushPromises();
+    expect(body().querySelector(".el-message-box")).toBeNull();
     expect(w.emitted("close")).toHaveLength(1);
+    w.unmount();
+  });
+
+  // Audit U-019 : un toucher sur le voile ou Échap effaçait un lien montré une seule fois.
+  it("ne se ferme ni par le voile, ni sans confirmation tant que le lien n'est pas copié", async () => {
+    const w = await mountDialog(URL1, undefined, true);
+    expect(w.findComponent(ElDialog).props("closeOnClickModal")).toBe(false);
+    await expectAccessible(body(), "OneTimeLinkDialog");
+    closeButton().click();
+    await flushPromises();
+    const box = body().querySelector(".el-message-box")!;
+    expect(box.textContent).toContain(
+      "Ce lien ne sera plus montré. Fermer sans l'avoir copié ?",
+    );
+    box
+      .querySelector<HTMLButtonElement>(
+        ".el-message-box__btns button:first-child",
+      )!
+      .click();
+    await flushPromises();
+    expect(w.emitted("close")).toBeUndefined();
+
+    body().querySelector<HTMLElement>(".el-dialog__headerbtn")!.click();
+    await flushPromises();
+    [
+      ...body().querySelectorAll<HTMLButtonElement>(
+        ".el-message-box__btns .el-button--danger",
+      ),
+    ]
+      .slice(-1)[0]!
+      .click();
+    // La confirmation ne répond qu'après sa propre transition de sortie.
+    await vi.waitFor(() => expect(w.emitted("close")).toHaveLength(1));
     w.unmount();
   });
 });

@@ -7,7 +7,7 @@
     loupe pendant le déplacement (le doigt cache le coin), rotation par quarts de tour.
   -->
   <div class="flex flex-1 flex-col gap-3">
-    <p class="text-sm text-muted">
+    <p :id="`${uid}-help`" class="text-sm text-muted">
       {{ t("schema.gallery.straightenHint") }}
       <span class="pointer-coarse:hidden">{{
         t("schema.gallery.straightenKeys")
@@ -38,7 +38,8 @@
           class="fill-surface/15 stroke-surface"
           :stroke-width="stroke"
         />
-        <!-- Poignée visible, et par-dessus un disque transparent bien plus large pour la saisir. -->
+        <!-- Poignée visible, son anneau de focus, et par-dessus un disque transparent bien plus large pour la saisir.
+             L'anneau, sombre puis clair, se voit sur toute photo (audit U-024). -->
         <g v-for="(p, i) in quad" :key="i" class="group">
           <circle
             :cx="p.x"
@@ -48,6 +49,17 @@
             :stroke-width="stroke"
           />
           <circle
+            v-for="ring in FOCUS_RINGS"
+            :key="ring.tone"
+            :cx="p.x"
+            :cy="p.y"
+            :r="handleRadius * 1.6"
+            class="pointer-events-none fill-none opacity-0 group-focus-within:opacity-100"
+            :class="ring.tone"
+            :stroke-width="stroke * ring.width"
+            data-test="perspective-focus-ring"
+          />
+          <circle
             :cx="p.x"
             :cy="p.y"
             :r="handleRadius * HIT_FACTOR"
@@ -55,6 +67,7 @@
             role="button"
             tabindex="0"
             :aria-label="t('schema.gallery.corner', { n: i + 1 })"
+            :aria-describedby="`${uid}-help`"
             data-test="perspective-handle"
             @pointerdown="onDown(i, $event)"
             @keydown="onKey(i, $event)"
@@ -62,42 +75,13 @@
         </g>
       </svg>
       <!-- Loupe : le voisinage du coin déplacé, agrandi, dans l'angle opposé au doigt. -->
-      <svg
+      <PerspectiveLoupe
         v-if="loupe && previewUrl && size"
-        :viewBox="loupe.viewBox"
-        class="pointer-events-none absolute top-2 size-32 rounded-lg bg-ink shadow-cover ring-2 ring-surface"
-        :class="loupe.right ? 'right-2' : 'left-2'"
-        aria-hidden="true"
-        data-test="perspective-loupe"
-      >
-        <image
-          :href="previewUrl"
-          :width="size.width"
-          :height="size.height"
-          preserveAspectRatio="none"
-        />
-        <polygon
-          :points="points"
-          class="fill-none stroke-surface"
-          :stroke-width="loupe.stroke"
-        />
-        <line
-          :x1="loupe.x - loupe.arm"
-          :y1="loupe.y"
-          :x2="loupe.x + loupe.arm"
-          :y2="loupe.y"
-          class="stroke-primary"
-          :stroke-width="loupe.stroke"
-        />
-        <line
-          :x1="loupe.x"
-          :y1="loupe.y - loupe.arm"
-          :x2="loupe.x"
-          :y2="loupe.y + loupe.arm"
-          class="stroke-primary"
-          :stroke-width="loupe.stroke"
-        />
-      </svg>
+        :loupe="loupe"
+        :href="previewUrl"
+        :size="size"
+        :points="points"
+      />
       <div v-if="busy" class="absolute inset-0 grid place-items-center">
         <AppSpinner />
       </div>
@@ -122,7 +106,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useNotify } from "@/composables/useNotify";
 import {
@@ -146,6 +130,7 @@ import {
   type Quad,
 } from "@/lib/perspective";
 import AppSpinner from "./AppSpinner.vue";
+import PerspectiveLoupe, { type Loupe } from "./PerspectiveLoupe.vue";
 import PerspectiveToolbar from "./PerspectiveToolbar.vue";
 
 const props = defineProps<{ file: File }>();
@@ -153,6 +138,7 @@ const emit = defineEmits<{ done: [file: File] }>();
 
 const { t } = useI18n();
 const { notifyError } = useNotify();
+const uid = useId();
 
 const svg = ref<SVGSVGElement | null>(null);
 const previewUrl = ref("");
@@ -164,6 +150,11 @@ const bitmap = ref<ImageBitmap | null>(null);
 
 /** Rayon du disque transparent qui saisit un coin, en multiples de la poignée visible. */
 const HIT_FACTOR = 2.6;
+/** Anneau de focus d'un coin : un trait sombre large, un clair par-dessus. */
+const FOCUS_RINGS = [
+  { tone: "stroke-ink", width: 3 },
+  { tone: "stroke-surface", width: 1.5 },
+];
 /** Côté de la loupe à l'écran (px) et grossissement par rapport à l'aperçu. */
 const LOUPE_PX = 128;
 const LOUPE_ZOOM = 3;
@@ -371,7 +362,7 @@ function toImage(e: PointerEvent): Point {
  * gauche de la scène, sauf si le coin s'y trouve (alors en haut à droite). Recalculée à chaque
  * déplacement puisqu'elle dépend du coin ; la taille de la scène est relue à ce moment-là.
  */
-const loupe = computed(() => {
+const loupe = computed<Loupe | null>(() => {
   const i = dragging.value;
   const q = quad.value;
   const el = svg.value;

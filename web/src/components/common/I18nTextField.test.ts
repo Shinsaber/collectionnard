@@ -31,9 +31,12 @@ describe("I18nTextField", () => {
     expect(tab(w, "en").attributes("aria-selected")).toBe("false");
     expect(panel(w, "fr").isVisible()).toBe(true);
     expect(panel(w, "en").isVisible()).toBe(false);
-    // ● langue renseignée, ○ langue vide
-    expect(tab(w, "fr").text()).toBe("● fr");
-    expect(tab(w, "en").text()).toBe("○ en");
+    // ● langue renseignée, ○ langue vide ; l'état est dit en toutes lettres aux lecteurs d'écran, et l'onglet fait
+    // 44 px au toucher (audit U-009).
+    expect(tab(w, "fr").text()).toBe("● fr renseigné");
+    expect(tab(w, "en").text()).toBe("○ en vide");
+    expect(tab(w, "fr").find('[aria-hidden="true"]').text()).toBe("●");
+    expect(tab(w, "fr").classes()).toContain("pointer-coarse:h-11");
     expect((w.find("#synopsis-fr").element as HTMLTextAreaElement).value).toBe(
       "Un chimiste",
     );
@@ -66,7 +69,7 @@ describe("I18nTextField", () => {
 
   it("ignore une valeur qui n'est pas un objet par langue", async () => {
     const w = await mountField(["pas", "un", "objet"]);
-    expect(tab(w, "fr").text()).toBe("○ fr");
+    expect(tab(w, "fr").text()).toBe("○ fr vide");
     await w.find("#synopsis-fr").setValue("Un chimiste");
     expect(w.emitted("update:modelValue")).toEqual([[{ fr: "Un chimiste" }]]);
   });

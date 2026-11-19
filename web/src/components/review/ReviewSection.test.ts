@@ -98,6 +98,12 @@ describe("ReviewSection", () => {
     api.list.mockResolvedValue({ data: [], total: 0 });
   });
 
+  // Audit U-046 : le panneau « Avis » de la fiche n'avait pas de titre de niveau 2.
+  it("porte un h2 pour les lecteurs d'écran", async () => {
+    const w = await mountSection();
+    expect(w.get("h2.sr-only").text()).toBe("Avis");
+  });
+
   it("cache la moyenne sous le seuil et dit pourquoi", async () => {
     const w = await mountSection();
     expect(w.find('[data-test="review-average"]').exists()).toBe(false);

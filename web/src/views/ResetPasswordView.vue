@@ -7,12 +7,22 @@
         show-icon
         :title="t('account.reset.done')"
       />
-      <RouterLink to="/login">
-        <ElButton type="primary" size="large" class="w-full">{{
-          t("auth.login")
-        }}</ElButton>
-      </RouterLink>
+      <!-- Un lien stylé en bouton, plus un bouton dans un lien (deux arrêts de tabulation, audit U-050). -->
+      <RouterLink
+        to="/login"
+        class="el-button el-button--primary el-button--large w-full"
+        >{{ t("auth.login") }}</RouterLink
+      >
     </div>
+    <!-- Lien sans jeton (copié en partie) : dit, au lieu d'un bouton grisé sans explication (audit U-050). -->
+    <ElAlert
+      v-else-if="!token"
+      type="error"
+      :closable="false"
+      show-icon
+      :title="t('account.reset.incomplete')"
+      data-test="reset-incomplete"
+    />
     <form v-else class="flex flex-col gap-4" @submit.prevent="submit">
       <PasswordFields v-model="password" />
       <ElAlert
@@ -28,7 +38,7 @@
         native-type="submit"
         class="mt-1"
         :loading="loading"
-        :disabled="!password || !token"
+        :disabled="!password"
       >
         {{ t("account.reset.submit") }}
       </ElButton>

@@ -22,17 +22,24 @@ export default {
     choose: "Choisir…",
     noAttributes: "Aucun attribut défini pour ce type.",
     languages: "Langue de saisie",
+    langFilled: "renseigné",
+    langEmpty: "vide",
     linkAdd: "Ajouter un lien",
     linkLabel: "Libellé du lien {n}",
     linkLabelPlaceholder: "Libellé (facultatif)",
     linkUrl: "Adresse du lien {n}",
     linkUrlPlaceholder: "Adresse (https://…)",
     linkRemove: "Retirer le lien {n}",
+    noValue: "Non renseigné",
+    clear: "Effacer",
+    clearField: "Effacer {field}",
+    example: "Exemple :",
   },
   gallery: {
     setDefault: "Définir comme image par défaut",
     setDefaultN: "Définir l'image {n} de {category} comme image par défaut",
     removeN: "Supprimer l'image {n} de {category}",
+    removeConfirm: "Supprimer l'image {n} de {category} ?",
     recrop: "Recadrer (nouvelle image)",
     recropN:
       "Recadrer l'image {n} de {category} : le résultat est ajouté comme nouvelle image",
@@ -40,6 +47,10 @@ export default {
     cropBeforeUpload: "Recadrer avant l'envoi",
     file: "Fichier image pour {category}",
     uploadFailed: "Envoi de l'image impossible",
+    retry: "Réessayer",
+    retryN: "Réessayer l'envoi de l'image ({category})",
+    uploading: "Envoi de l'image…",
+    uploadPending: "Une image s'envoie encore : attendez la fin de l'envoi.",
     refused: "Image refusée",
     warned: "Image ajoutée, mais : {details}",
     ratioOff:
@@ -57,6 +68,15 @@ export default {
     rotateLeft: "Pivoter d'un quart de tour vers la gauche",
     rotateRight: "Pivoter d'un quart de tour vers la droite",
     fitImage: "Ajuster",
+    frame: "Cadre",
+    frameActions: {
+      zoomIn: "Agrandir le cadre",
+      zoomOut: "Réduire le cadre",
+      left: "Déplacer le cadre vers la gauche",
+      up: "Déplacer le cadre vers le haut",
+      down: "Déplacer le cadre vers le bas",
+      right: "Déplacer le cadre vers la droite",
+    },
     asIs: "Sans recadrage",
     applyCrop: "Recadrer",
     cropFailed: "Recadrage impossible",
@@ -92,6 +112,8 @@ export default {
       "Format {type} non accepté tel quel : l'image sera convertie en JPEG à l'envoi.",
   },
   builder: {
+    fixKeys:
+      "Un champ n'a pas de clé, ou partage la sienne avec un autre : corrigez-le avant d'enregistrer.",
     empty:
       "Aucun champ défini. Cliquez sur « Ajouter un champ » pour commencer.",
     fields: "Champs",
@@ -131,6 +153,9 @@ export default {
     moveDown: "Descendre le champ",
     key: "Clé du champ",
     keyPlaceholder: "clé (ex. title)",
+    keyMissing: "Clé requise : sans elle, le champ n'est pas enregistré.",
+    keyDuplicate: "« {key} » est déjà la clé d'un autre champ.",
+    keyToFix: "À corriger",
     type: "Type du champ",
     required: "Champ requis",
     requiredShort: "Req.",
@@ -141,6 +166,10 @@ export default {
       "Identifiant (ISBN, EAN, QID…) : un autre item portant la même valeur est signalé comme doublon possible",
     identifierShort: "Identifiant",
     remove: "Supprimer le champ",
+    removeConfirm:
+      "Supprimer le champ « {key} » ? Ses libellés, valeurs et réglages seront perdus.",
+    removeConfirmNoKey:
+      "Supprimer ce champ ? Ses libellés, valeurs et réglages seront perdus.",
     addAfter: "Ajouter un champ après",
   },
   constraints: {

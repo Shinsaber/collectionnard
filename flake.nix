@@ -48,9 +48,7 @@
           rm -rf "$PWD/.pgdata"
           pg-start
         '';
-      in
-      {
-        default = pkgs.mkShell {
+        shell = {
           packages = with pkgs; [
             # Backend (Go 1.27 : go.mod exige ≥ 1.26, pgx ≥ 5.9 exige ≥ 1.25)
             go
@@ -72,12 +70,27 @@
           JWT_SECRET = "dev-secret-dev-secret-dev-secret-0000"; # ≥ 32 caractères (exigé par config.go)
           UPLOAD_DIR = "uploads";
           LOG_FORMAT = "text"; # logs lisibles en dev (json par défaut)
+          # Version de Playwright fournie par nixpkgs : `@playwright/test` (web/package.json) est épinglé sur
+          # elle, un test de garde compare les deux (web/src/conventions.test.ts). Une chaîne : rien à télécharger.
+          PLAYWRIGHT_DRIVER_VERSION = pkgs.playwright-driver.version;
 
           shellHook = ''
             echo "Collectionnard dev shell — go $(go env GOVERSION), node $(node --version)"
             echo "  pg-start | pg-stop | pg-reset   (PostgreSQL local dans ./.pgdata)"
           '';
         };
+      in
+      {
+        default = pkgs.mkShell shell;
+
+        # Contrôles dans un navigateur (web/e2e, Playwright) : le même shell, plus Chromium de nixpkgs, à la version
+        # de Playwright de nixpkgs. Shell à part pour que les autres jobs de la CI ne téléchargent pas le navigateur.
+        # `nix develop .#e2e -c sh -c 'cd web && npm run e2e'` ; jamais `npx playwright install`.
+        e2e = pkgs.mkShell (shell // {
+          PLAYWRIGHT_BROWSERS_PATH = pkgs.playwright-driver.browsers-chromium;
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD = "1";
+          PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS = "true";
+        });
       });
     };
 }

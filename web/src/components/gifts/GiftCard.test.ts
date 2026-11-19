@@ -59,9 +59,14 @@ describe("GiftCard", () => {
     const input = w.find(
       '[data-test="gift-until"] input, input[data-test="gift-until"]',
     );
-    await input.setValue("2026-12-24");
-    await input.trigger("change");
+    // Audit U-021 : chaque `change` (un par segment saisi dans Chrome) enregistrait ; Entrée valide.
+    for (const v of ["0002-12-24", "0202-12-24", "2026-12-24"])
+      await input.setValue(v);
     await flushPromises();
+    expect(api.update).not.toHaveBeenCalled();
+    await input.trigger("keydown", { key: "Enter" });
+    await flushPromises();
+    expect(api.update).toHaveBeenCalledOnce();
     expect(api.update).toHaveBeenCalledWith("g1", {
       quantity: 1,
       expires_at: "2026-12-24",

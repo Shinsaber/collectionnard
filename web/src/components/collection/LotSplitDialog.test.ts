@@ -69,6 +69,11 @@ describe("LotSplitDialog", () => {
     const w = await openDialog();
     expect(body().textContent).toContain("Ce lot compte 3 exemplaires.");
     expect(body().textContent).toContain("Détails du nouveau lot");
+    // Audit U-046 : sous le titre du dialogue (niveau 2), un h3, plus un h4.
+    expect(body().querySelector(".el-dialog h3")?.textContent).toContain(
+      "Détails du nouveau lot",
+    );
+    expect(body().querySelector(".el-dialog h4")).toBeNull();
     expect(quantity().value).toBe("1");
     submit();
     await flushPromises();

@@ -13,6 +13,8 @@ export default defineConfig([
       "dist/**",
       "node_modules/**",
       "coverage/**",
+      "e2e/.dist/**",
+      "e2e/.results/**",
       "*.d.ts",
       "*.tsbuildinfo",
     ],

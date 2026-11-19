@@ -1,6 +1,7 @@
 <template>
   <AuthShell :subtitle="t('account.register.subtitle')">
     <AppSpinner v-if="checking" />
+    <LoadError v-else-if="checkError" :error="checkError" @retry="check" />
     <ElAlert
       v-else-if="!valid"
       type="error"
@@ -72,6 +73,7 @@ import { useRoute, useRouter } from "vue-router";
 import { authApi, extractApiError } from "@/api/client";
 import { useAuthStore } from "@/stores/auth";
 import AppSpinner from "@/components/common/AppSpinner.vue";
+import LoadError from "@/components/common/LoadError.vue";
 import AuthShell from "@/components/layout/AuthShell.vue";
 import PasswordFields from "@/components/account/PasswordFields.vue";
 
@@ -83,6 +85,8 @@ const labelClass = "font-mono text-[11px] uppercase tracking-wider text-muted";
 
 const token = String(route.query.token ?? "");
 const checking = ref(true);
+/** Échec de la vérification de l'invitation (réseau, serveur), distinct d'une invitation invalide (audit U-027). */
+const checkError = ref<unknown>(null);
 const valid = ref(false);
 const username = ref("");
 const email = ref("");
@@ -91,15 +95,18 @@ const password = ref("");
 const loading = ref(false);
 const error = ref("");
 
-onMounted(async () => {
+async function check() {
+  checking.value = true;
+  checkError.value = null;
   try {
     valid.value = !!token && (await authApi.checkInvitation(token)).valid;
   } catch (e) {
-    error.value = extractApiError(e).message;
+    checkError.value = e;
   } finally {
     checking.value = false;
   }
-});
+}
+onMounted(check);
 
 async function submit() {
   error.value = "";

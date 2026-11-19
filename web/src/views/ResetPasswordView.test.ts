@@ -53,6 +53,9 @@ describe("ResetPasswordView", () => {
     expect(api.resetPassword).toHaveBeenCalledWith("tok-123", "longenough");
     expect(w.find("form").exists()).toBe(false);
     const done = w.find('[data-test="reset-done"]');
+    // Audit U-050 : un lien stylé en bouton, plus un bouton dans un lien (deux arrêts de tabulation).
+    expect(done.find("a").classes()).toContain("el-button");
+    expect(done.find("a button").exists()).toBe(false);
     expect(done.text()).toContain(
       "Mot de passe changé : vous pouvez vous connecter.",
     );
@@ -69,10 +72,13 @@ describe("ResetPasswordView", () => {
     expect(api.resetPassword).not.toHaveBeenCalled();
   });
 
-  it("sans jeton dans le lien, le bouton reste grisé", async () => {
+  // Audit U-050 : sans jeton, le bouton restait grisé sans un mot d'explication.
+  it("sans jeton dans le lien, dit qu'il est incomplet, sans formulaire", async () => {
     const { w } = await mountAt("/reset-password");
-    await typePassword(w, "longenough");
-    expect(submit(w).attributes("disabled")).toBeDefined();
+    expect(w.find("form").exists()).toBe(false);
+    expect(w.get('[data-test="reset-incomplete"]').text()).toContain(
+      "Ce lien est incomplet : il lui manque son jeton.",
+    );
     expect(api.resetPassword).not.toHaveBeenCalled();
   });
 

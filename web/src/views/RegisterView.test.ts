@@ -53,6 +53,20 @@ describe("RegisterView", () => {
     expect(wrapper.find("form").exists()).toBe(false);
   });
 
+  // Audit U-027 : une coupure réseau s'affichait « invitation invalide ».
+  it("une vérification impossible n'est pas une invitation invalide ; « Réessayer » la relance", async () => {
+    api.checkInvitation
+      .mockRejectedValueOnce(new Error("réseau coupé"))
+      .mockResolvedValue({ valid: true });
+    const { wrapper: w } = await mountAt("/register?token=tok");
+    expect(w.find('[data-test="invalid-invitation"]').exists()).toBe(false);
+    expect(w.get('[data-test="load-error"]').text()).toContain("réseau coupé");
+    await w.get('[data-test="load-retry"]').trigger("click");
+    await flushPromises();
+    expect(api.checkInvitation).toHaveBeenCalledTimes(2);
+    expect(w.find('[data-test="register-form"]').exists()).toBe(true);
+  });
+
   it("sans jeton, n'interroge pas le serveur", async () => {
     const { wrapper } = await mountAt("/register");
     expect(api.checkInvitation).not.toHaveBeenCalled();

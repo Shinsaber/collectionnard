@@ -60,6 +60,7 @@
 import { onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { friendLinkApi } from "@/api/client";
+import { useConfirmDialog } from "@/composables/useConfirmDialog";
 import { useLang } from "@/composables/useLang";
 import { useNotify } from "@/composables/useNotify";
 import OneTimeLinkDialog from "./OneTimeLinkDialog.vue";
@@ -68,6 +69,7 @@ import type { FriendLink } from "@/api/types";
 const { t } = useI18n();
 const { lang } = useLang();
 const { notifyError, notifySuccess } = useNotify();
+const { confirm } = useConfirmDialog();
 
 const links = ref<FriendLink[]>([]);
 const creating = ref(false);
@@ -112,7 +114,14 @@ async function share() {
   }
 }
 
+/** Révoquer tue un lien peut-être déjà envoyé : confirmé, comme pour un lien de partage (audit U-023). */
 async function revoke(l: FriendLink) {
+  const ok = await confirm({
+    message: t("friends.links.revokeConfirm"),
+    confirmText: t("friends.links.revoke"),
+    danger: true,
+  });
+  if (!ok) return;
   try {
     await friendLinkApi.remove(l.id);
     notifySuccess(t("friends.links.revoked"));

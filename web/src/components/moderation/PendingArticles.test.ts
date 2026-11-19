@@ -138,6 +138,28 @@ describe("PendingArticles", () => {
     expect(w.emitted("total")).toEqual([[2], [1]]);
   });
 
+  // Audit U-032 : la carte décidée disparaissait et le focus tombait sur body.
+  it("après une décision, place le focus sur l'article suivant", async () => {
+    api.pendingArticles
+      .mockResolvedValueOnce(page(articles(2), 2))
+      .mockResolvedValueOnce(page(articles(1, 2), 1));
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [{ path: "/:any(.*)*", component: { template: "<div />" } }],
+    });
+    const w = mount(PendingArticles, {
+      global: { plugins: [ElementPlus, router] },
+      attachTo: document.body,
+    });
+    await flushPromises();
+    await w.find('[data-test="article-publish"]').trigger("click");
+    await flushPromises();
+    expect(document.activeElement).toBe(
+      w.get('[data-test="pending-article"]').element,
+    );
+    w.unmount();
+  });
+
   it("ne publie pas sans confirmation", async () => {
     confirm.mockResolvedValue(false);
     api.pendingArticles.mockResolvedValue(page(articles(1), 1));

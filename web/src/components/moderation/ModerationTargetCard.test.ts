@@ -165,6 +165,10 @@ describe("ModerationTargetCard", () => {
     const w = mountCard(reportedReview);
     await w.find('[data-test="author-recap"]').trigger("click");
     const reporters = w.findAll('[data-test="moderation-reports"] button');
+    // Audit U-048 : le nom du signaleur ouvrait son historique sans le dire.
+    expect(reporters[1]!.attributes("aria-label")).toMatch(
+      / : voir son historique$/,
+    );
     await reporters[1]!.trigger("click");
     expect(w.emitted("history")).toEqual([["u-cam"], ["u-sam"]]);
   });

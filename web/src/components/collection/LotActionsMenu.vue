@@ -7,7 +7,7 @@
   >
     <button
       type="button"
-      class="flex size-11 items-center justify-center rounded-[10px] text-muted md:size-8"
+      class="flex size-11 items-center justify-center rounded-[10px] text-muted md:pointer-fine:size-8"
       :aria-label="t('collections.detail.itemActions', { label })"
       data-test="lot-actions"
     >

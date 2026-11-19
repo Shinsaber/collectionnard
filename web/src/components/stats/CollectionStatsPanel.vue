@@ -1,5 +1,6 @@
 <template>
   <AppSpinner v-if="loading" />
+  <LoadError v-else-if="loadError" :error="loadError" @retry="refresh" />
   <p
     v-else-if="stats && stats.total_items === 0"
     class="rounded-2xl bg-surface p-5 text-muted shadow-card"
@@ -70,7 +71,6 @@
 import { computed, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useLang } from "@/composables/useLang";
-import { useNotify } from "@/composables/useNotify";
 import { fieldLabel, typeTitle, type Schema } from "@/lib/schema";
 import {
   distributionSeries,
@@ -79,6 +79,7 @@ import {
   type Series,
 } from "@/lib/stats";
 import AppSpinner from "@/components/common/AppSpinner.vue";
+import LoadError from "@/components/common/LoadError.vue";
 import ChartCard from "./ChartCard.vue";
 import CompletenessList from "./CompletenessList.vue";
 import StatTile from "./StatTile.vue";
@@ -96,10 +97,11 @@ const props = withDefaults(
 );
 const { t } = useI18n();
 const { lang } = useLang();
-const { notifyError } = useNotify();
 
 const stats = ref<CollectionStats | null>(null);
 const loading = ref(true);
+/** Échec du chargement, montré à la place de la page (audit U-027). */
+const loadError = ref<unknown>(null);
 
 const words = computed(() => ({
   yes: t("stats.yes"),
@@ -137,10 +139,12 @@ function numberDetail(n: NumberStat): string {
 }
 
 async function refresh() {
+  loadError.value = null;
   try {
     stats.value = await props.load();
   } catch (e) {
-    notifyError(e, t("stats.loadFailed"));
+    stats.value = null;
+    loadError.value = e;
   } finally {
     loading.value = false;
   }

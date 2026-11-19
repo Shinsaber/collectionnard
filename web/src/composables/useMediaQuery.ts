@@ -25,3 +25,14 @@ export function useMediaQuery(query: string): Readonly<Ref<boolean>> {
   }
   return readonly(matches);
 }
+
+/** « Réduire les animations » du système (audit U-057). */
+export const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
+
+/** Le système demande de réduire les animations : défilement direct, graphiques sans animation. */
+export function prefersReducedMotion(): boolean {
+  return (
+    typeof window !== "undefined" &&
+    !!window.matchMedia?.(REDUCED_MOTION_QUERY).matches
+  );
+}

@@ -23,7 +23,7 @@
             <div class="flex flex-col gap-0.5 py-1">
               <RouterLink
                 :to="`/items/${(row as Item).id}`"
-                class="text-[15px] font-bold text-ink hover:text-link"
+                class="flex items-center text-[15px] font-bold text-ink hover:text-link pointer-coarse:min-h-11"
                 @click.stop
                 >{{ labelOf(row as Item) }}</RouterLink
               >

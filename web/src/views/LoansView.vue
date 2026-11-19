@@ -18,7 +18,8 @@
       <ElCheckbox v-model="all" data-test="loans-all" @change="reload">{{
         tab === "gifts" ? t("gifts.receivedAll") : t("loans.status.all")
       }}</ElCheckbox>
-      <AppSpinner v-if="current.loading.value && empty" />
+      <LoadError v-if="loadError" :error="loadError" @retry="reload" />
+      <AppSpinner v-else-if="current.loading.value && empty" />
       <p
         v-else-if="empty"
         class="rounded-2xl bg-surface p-5 text-muted shadow-card"
@@ -69,9 +70,9 @@ import { computed, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
 import { giftApi, loanApi } from "@/api/client";
-import { useNotify } from "@/composables/useNotify";
 import { usePagination } from "@/composables/usePagination";
 import AppSpinner from "@/components/common/AppSpinner.vue";
+import LoadError from "@/components/common/LoadError.vue";
 import PageHeader from "@/components/common/PageHeader.vue";
 import GiftCard from "@/components/gifts/GiftCard.vue";
 import ReceivedGiftsPanel from "@/components/gifts/ReceivedGiftsPanel.vue";
@@ -88,7 +89,6 @@ const tabLabel = (side: Side) =>
       : t(`loans.tabs.${side}`);
 
 const { t } = useI18n();
-const { notifyError } = useNotify();
 const route = useRoute();
 const router = useRouter();
 
@@ -115,6 +115,8 @@ const gifts = usePagination((params: Record<string, unknown>) =>
   }),
 );
 const current = computed(() => (tab.value === "gifts" ? gifts : loans));
+/** Échec du chargement, montré à la place de la page (audit U-027). */
+const loadError = ref<unknown>(null);
 const empty = computed(() =>
   tab.value === "gifts"
     ? gifts.data.value.length === 0
@@ -122,7 +124,8 @@ const empty = computed(() =>
 );
 
 function reload() {
-  current.value.load().catch(notifyError);
+  loadError.value = null;
+  current.value.load().catch((e) => (loadError.value = e));
 }
 
 function onPage(p: number) {

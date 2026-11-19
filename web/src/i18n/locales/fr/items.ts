@@ -13,7 +13,6 @@ export default {
     graph: "Graphe",
     viewGraph: "Voir le graphe",
     typesUnavailable: "Types indisponibles",
-    loadFailed: "Chargement impossible",
     confirmDelete: "Supprimer « {label} » ?",
     deleted: "Item supprimé",
     count: "aucun résultat | {n} résultat | {n} résultats",
@@ -92,6 +91,8 @@ export default {
   // Arbre des relations (RelationTree)
   relations: {
     subRelations: "Sous-relations",
+    fromHere: "Lien depuis cette fiche :",
+    toHere: "Lien vers cette fiche :",
     expand: "Déplier les sous-relations",
     collapse: "Replier les sous-relations",
     editRelation: "Modifier la relation",

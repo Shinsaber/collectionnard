@@ -36,29 +36,42 @@
     >
       <h2 class="text-lg font-extrabold tracking-tight">{{ group.title }}</h2>
       <ul class="flex flex-col gap-2">
+        <!-- Sous `sm`, les boutons passent sous le nom, qui garde toute la ligne et revient à la ligne s'il est
+             long : on voit de qui vient la demande (audit U-006). -->
         <li
           v-for="f in group.list"
           :key="f.id"
-          class="flex items-center gap-3 rounded-xl bg-soft px-3 py-2"
+          class="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl bg-soft px-3 py-2"
           data-test="friend-request"
         >
           <UserAvatar :user="f.user" :size="32" />
           <span class="flex min-w-0 flex-1 flex-col">
-            <span class="truncate font-semibold">{{ name(f) }}</span>
+            <span
+              class="font-semibold break-words"
+              data-test="friend-request-name"
+              >{{ name(f) }}</span
+            >
             <span class="font-mono text-[11px] text-muted">{{
               t("friends.requested", { date: day(f.created_at) })
             }}</span>
           </span>
-          <template v-if="f.incoming">
+          <span
+            v-if="f.incoming"
+            class="flex flex-wrap items-center gap-2 max-sm:w-full max-sm:pl-11"
+          >
             <ElButton
               type="primary"
               size="small"
+              :loading="busy[f.id] === 'accept'"
+              :disabled="!!busy[f.id]"
               data-test="friend-accept"
               @click="accept(f)"
               >{{ t("friends.accept") }}</ElButton
             >
             <ElButton
               size="small"
+              :loading="busy[f.id] === 'drop'"
+              :disabled="!!busy[f.id]"
               data-test="friend-refuse"
               @click="drop(f, 'friends.refused')"
               >{{ t("friends.refuse") }}</ElButton
@@ -68,11 +81,12 @@
               :content-id="f.id"
               @blocked="reload"
             />
-          </template>
+          </span>
           <ElButton
             v-else
             text
             size="small"
+            :loading="busy[f.id] === 'drop'"
             data-test="friend-cancel"
             @click="drop(f, 'friends.cancelled')"
             >{{ t("friends.cancel") }}</ElButton
@@ -227,23 +241,34 @@ async function invite() {
   }
 }
 
+/** Action en cours par demande ou par ami : un second toucher ne renvoie rien (audit U-006). */
+const busy = ref<Record<string, "accept" | "drop">>({});
+
 async function accept(f: Friendship) {
+  if (busy.value[f.id]) return;
+  busy.value[f.id] = "accept";
   try {
     await friendApi.accept(f.id);
     notifySuccess(t("friends.invite.accepted", { name: name(f) }));
     await reload();
   } catch (e) {
     notifyError(e);
+  } finally {
+    delete busy.value[f.id];
   }
 }
 
 async function drop(f: Friendship, done: string) {
+  if (busy.value[f.id]) return;
+  busy.value[f.id] = "drop";
   try {
     await friendApi.remove(f.id);
     notifySuccess(t(done));
     await reload();
   } catch (e) {
     notifyError(e);
+  } finally {
+    delete busy.value[f.id];
   }
 }
 

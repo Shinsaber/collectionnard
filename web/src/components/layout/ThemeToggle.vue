@@ -2,7 +2,7 @@
   <!-- Bascule clair / sombre des pages sans la coquille (publiques) ; mémorisée comme dans la carte utilisateur. -->
   <button
     type="button"
-    class="flex size-9 items-center justify-center rounded-full text-muted hover:bg-surface"
+    class="flex size-9 items-center justify-center rounded-full text-muted hover:bg-surface pointer-coarse:size-11"
     :title="label"
     :aria-label="label"
     data-test="theme-toggle"

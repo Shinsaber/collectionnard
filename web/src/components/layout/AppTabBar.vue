@@ -10,6 +10,7 @@
       :to="link.to"
       class="flex h-18 flex-col items-center justify-center gap-0.5 text-[11px]"
       :class="tabClass(isNavActive(link.to, route.path))"
+      :aria-current="isNavActive(link.to, route.path) ? 'page' : undefined"
     >
       <span
         class="flex h-7.5 w-15 items-center justify-center rounded-full transition-colors"
@@ -23,6 +24,7 @@
       type="button"
       class="flex h-18 flex-col items-center justify-center gap-0.5 text-[11px]"
       :class="tabClass(moreActive)"
+      :aria-current="moreActive ? 'true' : undefined"
       aria-haspopup="dialog"
       :aria-expanded="moreOpen"
       @click="emit('openMore')"

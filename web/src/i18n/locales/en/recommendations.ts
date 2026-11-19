@@ -10,6 +10,8 @@ const en: typeof fr = {
   open: "Open the record",
   dismiss: "Dismiss",
   dismissed: "Recommendation dismissed",
+  dismissConfirm:
+    "Dismiss the recommendation of “{item}”? It will leave the list.",
   send: {
     action: "Recommend to a member…",
     title: "Recommend this item",
@@ -29,7 +31,10 @@ const en: typeof fr = {
     help: "A blocked member can no longer recommend items to you, nor comment on or react to your signed contents; their reviews, articles and comments are hidden from you when they name them. Their ratings still count in the averages. A content that does not name its author (anonymous review, “A member”) stays visible and cannot be blocked: report it instead.",
     none: "You have not blocked anyone.",
     add: "Block",
+    addLabel: "Block a member by username",
     addPlaceholder: "Username",
+    addConfirm:
+      "Block “{name}”? This member will no longer be able to recommend items to you or interact with your signed content, and their content will be hidden from you. You can unblock them here.",
     unknown: "A member",
     since: "since {date}",
     unblock: "Unblock",

@@ -1,6 +1,9 @@
 // Relations d'un item pour sa fiche (views/ItemDetailView.vue) : une page à la fois (l'API les
-// pagine, audit Q-001), complétées de leurs méta-types depuis le cache (lib/relations.ts).
+// pagine, audit Q-001), complétées de leurs méta-types depuis le cache (lib/relations.ts). La page courante est
+// dans l'URL (`rpage`) : le retour sur la fiche la retrouve (audit U-029).
 import { ref } from "vue";
+import { useRoute } from "vue-router";
+import { readQuery, useQueryState } from "./useQueryState";
 import { itemApi } from "@/api/client";
 import { useMetaTypes } from "@/stores/metaTypes";
 import { byId, withTypes } from "@/lib/relations";
@@ -15,10 +18,14 @@ export function useItemRelations() {
   /** Appartenance (relations entrantes de composition), lue à part : elle ne dépend pas de la page (audit Q-022). */
   const membership = ref<ItemRelation[]>([]);
   const total = ref(0);
-  const page = ref(1);
+  const route = useRoute();
+  const page = useQueryState("rpage", 1);
 
-  /** Charge une page (la courante par défaut) ; les méta-types sont chargés une fois. */
-  async function load(itemId: string, p = page.value) {
+  /** Charge une page (celle de l'URL par défaut) ; les méta-types sont chargés une fois. */
+  async function load(
+    itemId: string,
+    p: number = readQuery(route.query, "rpage", 1),
+  ) {
     await Promise.all([
       metaTypes.loadItemTypes(),
       metaTypes.loadRelationTypes(),

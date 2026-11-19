@@ -73,6 +73,77 @@ export function axiosMisuses(src: string): number[] {
   return lines.sort((a, b) => a - b);
 }
 
+/** `<ElTable …>…</ElTable>` : attributs de la balise ouvrante (un `>` entre guillemets n'y met pas fin), puis contenu. */
+const TABLE_RE =
+  /<ElTable\b((?:[^>"']|"[^"]*"|'[^']*')*)>([\s\S]*?)<\/ElTable>/g;
+
+/**
+ * Tableaux qui choisissent une ligne (`@current-change`, `@row-click`) sans `RouterLink` dans leurs colonnes (ligne
+ * de chacun) : Element Plus 2.14 ne donne pas le focus aux lignes, un tel choix ne se fait qu'à la souris (audit U-003).
+ */
+export function rowSelectingTables(src: string): number[] {
+  const code = stripComments(src);
+  return [...code.matchAll(TABLE_RE)]
+    .filter(
+      ([, attrs, body]) =>
+        /@(?:current-change|row-click)\b/.test(attrs!) &&
+        !/<RouterLink\b/.test(body!),
+    )
+    .map((m) => lineAt(code, m.index));
+}
+
+// Balise ouvrante lue jusqu'au `>` hors guillemets, comme TABLE_RE.
+const OPEN_TAG_RE = /<([a-zA-Z][\w-]*)((?:[^>"']|"[^"]*"|'[^']*')*)>/g;
+
+/**
+ * Textes sous 11 px (ligne de chaque balise) : `text-[Npx]` avec N < 11, sauf sur une icône `<i>`. 12 px au moins
+ * pour du contenu, 11 px pour les étiquettes en capitales de l'identité (audit U-044).
+ */
+export function tinyText(src: string): number[] {
+  const code = stripComments(src);
+  return [...code.matchAll(OPEN_TAG_RE)]
+    .filter(
+      ([, tag, attrs]) =>
+        tag !== "i" &&
+        [...attrs!.matchAll(/\btext-\[(\d+(?:\.\d+)?)px\]/g)].some(
+          ([, px]) => Number(px) < 11,
+        ),
+    )
+    .map((m) => lineAt(code, m.index));
+}
+
+/** Variables CSS en couleur hexadécimale du premier bloc `selecteur { … }` (en début de ligne) d'une feuille. */
+export function cssColorTokens(
+  css: string,
+  selector: string,
+): Record<string, string> {
+  const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const block = new RegExp(`^${escaped} \\{([\\s\\S]*?)^\\}`, "m").exec(css);
+  const out: Record<string, string> = {};
+  for (const m of (block?.[1] ?? "").matchAll(
+    /(--[a-z0-9-]+):\s*(#[0-9a-f]{3,6})\s*;/gi,
+  ))
+    out[m[1]!] = m[2]!.toLowerCase();
+  return out;
+}
+
+/** Luminance relative d'une couleur `#rgb` ou `#rrggbb` (WCAG 2.x). */
+function luminance(hex: string): number {
+  const h = hex.replace("#", "");
+  const full = h.length === 3 ? [...h].map((c) => c + c).join("") : h;
+  const [r, g, b] = [0, 2, 4].map((i) => {
+    const c = parseInt(full.slice(i, i + 2), 16) / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+}
+
+/** Rapport de contraste de deux couleurs, de 1 à 21 (WCAG 2.x). */
+export function contrastRatio(a: string, b: string): number {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (hi! + 0.05) / (lo! + 0.05);
+}
+
 /** Écarts absents de la liste d'exceptions, et entrées de la liste devenues inutiles. */
 export function againstExceptions(
   found: Iterable<string>,

@@ -98,6 +98,19 @@
       </ElButton>
     </div>
 
+    <!-- Audit U-001 : au-delà d'une page, les collections suivantes restaient introuvables. -->
+    <ElPagination
+      v-if="!pag.loading.value"
+      class="mt-4 justify-center md:justify-end"
+      hide-on-single-page
+      :layout="isMobile ? 'prev, pager, next' : 'total, prev, pager, next'"
+      :pager-count="isMobile ? 5 : 7"
+      :total="pag.total.value"
+      :page-size="pag.perPage.value"
+      :current-page="pag.page.value"
+      @current-change="onPageChange"
+    />
+
     <!-- Création (la modification et la suppression sont dans la page de la collection, retours v0.4.0) -->
     <ElDialog
       v-model="dialogVisible"
@@ -175,6 +188,7 @@ import { useRouter } from "vue-router";
 import { collectionApi } from "@/api/client";
 import { usePagination } from "@/composables/usePagination";
 import { useLang } from "@/composables/useLang";
+import { MOBILE_QUERY, useMediaQuery } from "@/composables/useMediaQuery";
 import { useNotify } from "@/composables/useNotify";
 import { useMetaTypes } from "@/stores/metaTypes";
 import { typeTitle } from "@/lib/schema";
@@ -194,6 +208,7 @@ const pag = usePagination(collectionApi.list);
 const metaTypes = useMetaTypes();
 const collectionTypes = computed(() => metaTypes.collectionTypes);
 const filterTypeId = ref<string>();
+const isMobile = useMediaQuery(MOBILE_QUERY);
 
 const dialogVisible = ref(false);
 const saving = ref(false);
@@ -219,11 +234,20 @@ onMounted(async () => {
   reload();
 });
 
-function reload() {
-  pag.page.value = 1;
+function load() {
   pag
     .load(filterTypeId.value ? { collection_type_id: filterTypeId.value } : {})
     .catch((e) => notifyError(e, t("collections.loadFailed")));
+}
+
+function reload() {
+  pag.page.value = 1;
+  load();
+}
+
+function onPageChange(p: number) {
+  pag.goToPage(p);
+  load();
 }
 
 function openCreate() {

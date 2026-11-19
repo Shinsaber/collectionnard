@@ -1,5 +1,6 @@
 <template>
   <AppSpinner v-if="loading" />
+  <LoadError v-else-if="loadError" :error="loadError" @retry="load" />
   <p
     v-else-if="!profile"
     class="rounded-2xl bg-surface p-6 text-muted shadow-card"
@@ -96,9 +97,11 @@ import { onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { friendApi, publicApi } from "@/api/client";
 import { useLang } from "@/composables/useLang";
+import { usePageTitle } from "@/composables/usePageTitle";
 import { useNotify } from "@/composables/useNotify";
 import { typeTitle } from "@/lib/schema";
 import AppSpinner from "@/components/common/AppSpinner.vue";
+import LoadError from "@/components/common/LoadError.vue";
 import UserAvatar from "@/components/account/UserAvatar.vue";
 import ReviewUserList from "@/components/review/ReviewUserList.vue";
 import BlockButton from "@/components/review/BlockButton.vue";
@@ -117,8 +120,13 @@ const { lang } = useLang();
 const { notifyError, notifySuccess } = useNotify();
 
 const profile = ref<PublicProfile | null>(null);
+usePageTitle(
+  () => profile.value && (profile.value.display_name || profile.value.username),
+);
 const collections = ref<PublicCollection[]>([]);
 const loading = ref(true);
+/** Échec du chargement, montré à la place de la page (audit U-027). */
+const loadError = ref<unknown>(null);
 /** Change après un blocage : la liste des avis se recharge (ceux du membre bloqué me sont masqués). */
 const blocks = ref(0);
 const auth = useAuthStore();
@@ -148,6 +156,7 @@ async function inviteFriend() {
 
 async function load() {
   loading.value = true;
+  loadError.value = null;
   try {
     [profile.value, collections.value] = await Promise.all([
       publicApi.profile(props.username),
@@ -156,7 +165,7 @@ async function load() {
   } catch (e) {
     profile.value = null;
     const status = (e as { response?: { status?: number } })?.response?.status;
-    if (status !== 404) notifyError(e);
+    if (status !== 404) loadError.value = e;
   } finally {
     loading.value = false;
   }

@@ -1,9 +1,15 @@
 <template>
   <AppSpinner v-if="loading" />
-  <div v-else-if="collection">
+  <!-- Sous `md`, le bas de la page réserve la place du bouton flottant (3,5 rem, posé à 5,5 rem au-dessus de
+       la zone de sécurité) en plus des 7 rem de la coquille : la pagination n'est plus dessous (audit U-002). -->
+  <div
+    v-else-if="collection"
+    class="max-md:pb-[calc(2.5rem+env(safe-area-inset-bottom))]"
+    data-test="collection-page"
+  >
     <RouterLink
       to="/collections"
-      class="mb-4 inline-flex items-center gap-1.5 text-sm font-semibold text-link"
+      class="mb-4 inline-flex items-center gap-1.5 text-sm font-semibold text-link pointer-coarse:min-h-11"
     >
       <i class="pi pi-arrow-left text-xs" aria-hidden="true"></i>
       {{ t("layout.nav.collections") }}
@@ -75,7 +81,7 @@
           @decline-gift="(ci, g) => lotDialogs?.decline(ci, g)"
         />
         <ElPagination
-          class="mt-4 justify-end"
+          class="mt-4 justify-center md:justify-end"
           hide-on-single-page
           :layout="isMobile ? 'prev, pager, next' : 'total, prev, pager, next'"
           :pager-count="isMobile ? 5 : 7"
@@ -98,6 +104,7 @@
     <button
       type="button"
       class="fixed right-4 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-10 flex h-14 items-center gap-2 rounded-2xl bg-primary px-5 font-semibold text-primary-ink shadow-primary md:hidden"
+      data-fab
       @click="addVisible = true"
     >
       <i class="pi pi-plus" aria-hidden="true"></i>
@@ -132,6 +139,13 @@
       @changed="afterChange"
     />
   </div>
+  <LoadError
+    v-else-if="loadError"
+    :error="loadError"
+    :not-found-text="t('collections.detail.notFound')"
+    :back="{ to: '/collections', label: t('layout.nav.collections') }"
+    @retry="loadCollection"
+  />
 </template>
 
 <script setup lang="ts">
@@ -141,14 +155,19 @@ import { useRouter } from "vue-router";
 import { collectionApi, importExportApi, statsApi } from "@/api/client";
 import { usePagination } from "@/composables/usePagination";
 import { useLang } from "@/composables/useLang";
+import { usePageTitle } from "@/composables/usePageTitle";
+import { useAnnounce } from "@/composables/useAnnounce";
 import { useNotify } from "@/composables/useNotify";
 import { useConfirmDialog } from "@/composables/useConfirmDialog";
+import { useQueryState } from "@/composables/useQueryState";
+import { useLotQueryUrl } from "@/composables/useLotQueryUrl";
 import { MOBILE_QUERY, useMediaQuery } from "@/composables/useMediaQuery";
 import { isLendable, itemLabel, typeTitle, type Schema } from "@/lib/schema";
 import { DEFAULT_LOT_SORT, emptyLotQuery, lotQueryParams } from "@/lib/lots";
 import { acceptedTypeIds, specializedTypeId } from "@/lib/collections";
 import { useMetaTypes } from "@/stores/metaTypes";
 import AppSpinner from "@/components/common/AppSpinner.vue";
+import LoadError from "@/components/common/LoadError.vue";
 import PageHeader from "@/components/common/PageHeader.vue";
 import type { ExportFormat } from "@/components/common/ExportButton.vue";
 import CollectionMoreMenu from "@/components/collection/CollectionMoreMenu.vue";
@@ -171,16 +190,27 @@ const { t } = useI18n();
 const router = useRouter();
 const { lang } = useLang();
 const { notifyError, notifySuccess } = useNotify();
+const { announce } = useAnnounce();
 const { confirm } = useConfirmDialog();
 const isMobile = useMediaQuery(MOBILE_QUERY);
 
 const collection = ref<Collection | null>(null);
 const loading = ref(true);
+usePageTitle(() => collection.value?.name);
+/** Échec du chargement, montré à la place de la page (audit U-027). */
+const loadError = ref<unknown>(null);
 
 // Recherche et tri des lots (P7-1) : type d'item, texte, lots de plusieurs exemplaires.
 const lotQuery = ref(emptyLotQuery());
 const filtered = computed(() =>
   Object.keys(lotQueryParams(lotQuery.value)).some((k) => k !== "sort"),
+);
+
+// Onglet, page et recherche des lots dans l'URL : le retour depuis une fiche les retrouve (audit U-029).
+const tab = useQueryState<"items" | "stats">("tab", "items");
+const lotUrl = useLotQueryUrl(
+  lotQuery,
+  () => collection.value?.default_sort || DEFAULT_LOT_SORT,
 );
 const metaTypes = useMetaTypes();
 /** Types d'item proposés : ceux que la collection accepte (tous si rien ne les limite). */
@@ -194,9 +224,14 @@ const filterTypes = computed(() => {
     : metaTypes.itemTypes;
 });
 
+/** Le compte de l'en-tête reste le total : celui des lots trouvés est annoncé (audit U-028). */
 function onFilter() {
+  lotUrl.write();
   items.goToPage(1);
-  items.load().catch((e) => notifyError(e, t("collections.loadFailed")));
+  items
+    .load()
+    .then(() => announce(t("collections.toolbar.results", items.total.value)))
+    .catch((e) => notifyError(e, t("collections.loadFailed")));
 }
 
 const items = usePagination((params: Record<string, unknown>) =>
@@ -220,7 +255,6 @@ const exportCollection = (format: ExportFormat) =>
 const loadStats = () => statsApi.collection(props.id);
 const addVisible = ref(false);
 const shareVisible = ref(false);
-const tab = ref<"items" | "stats">("items");
 // Incrémenté à chaque modification : l'onglet Statistiques se recharge.
 const statsVersion = ref(0);
 
@@ -275,20 +309,25 @@ async function confirmDeleteCollection() {
   }
 }
 
-onMounted(async () => {
+async function loadCollection() {
+  loading.value = true;
+  loadError.value = null;
   try {
     collection.value = await collectionApi.get(props.id); // collection_type est toujours joint par l'API
-    lotQuery.value.sort = collection.value.default_sort || DEFAULT_LOT_SORT;
+    lotQuery.value = lotUrl.read();
+    items.goToPage(lotUrl.page.value);
     metaTypes.loadItemTypes().catch((e) => notifyError(e));
     await items.load();
   } catch (e) {
-    notifyError(e, t("collections.detail.notFound"));
+    loadError.value = e;
   } finally {
     loading.value = false;
   }
-});
+}
+onMounted(loadCollection);
 
 function onPageChange(p: number) {
+  lotUrl.page.value = p;
   items.goToPage(p);
   items.load().catch((e) => notifyError(e, t("collections.loadFailed")));
 }

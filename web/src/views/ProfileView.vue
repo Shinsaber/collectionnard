@@ -39,19 +39,27 @@
       >
         <div class="flex flex-wrap items-center gap-4">
           <UserAvatar :user="preview" :size="72" />
+          <!-- Un vrai bouton, qui ouvre le sélecteur de fichier : son focus se voit, l'entrée reste hors de
+               l'ordre de tabulation (audit U-025). -->
           <div class="flex flex-wrap gap-2">
-            <label
-              class="el-button el-button--default cursor-pointer"
-              :for="`${id}-avatar`"
+            <ElButton
+              :loading="uploading"
+              data-test="avatar-choose"
+              @click="avatarInput?.click()"
             >
-              <i class="pi pi-image mr-2" aria-hidden="true"></i>
+              <i
+                v-if="!uploading"
+                class="pi pi-image mr-2"
+                aria-hidden="true"
+              ></i>
               {{ t("account.profile.avatarChoose") }}
-            </label>
+            </ElButton>
             <input
-              :id="`${id}-avatar`"
+              ref="avatarInput"
               type="file"
               accept="image/*"
-              class="sr-only"
+              class="hidden"
+              :aria-label="t('account.profile.avatarChoose')"
               @change="uploadAvatar"
             />
             <ElButton v-if="avatar" text @click="avatar = ''">{{
@@ -207,6 +215,7 @@ const preview = computed(() => ({
 }));
 
 const uploading = ref(false);
+const avatarInput = ref<HTMLInputElement | null>(null);
 async function uploadAvatar(ev: Event) {
   const input = ev.target as HTMLInputElement;
   const file = input.files?.[0];

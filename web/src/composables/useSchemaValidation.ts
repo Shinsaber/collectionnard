@@ -3,7 +3,12 @@
 // les champs à l'envoi (`validate`). Les erreurs renvoyées par l'API passent par `setErrors`.
 import { reactive, type ComputedRef } from "vue";
 import { useI18n } from "vue-i18n";
-import { checkValue, type Issue, type Schema } from "@/lib/validateValue";
+import {
+  checkValue,
+  jsonErrorPosition,
+  type Issue,
+  type Schema,
+} from "@/lib/validateValue";
 
 export function useSchemaValidation(
   schema: ComputedRef<Schema>,
@@ -40,8 +45,10 @@ export function useSchemaValidation(
     if (name in drafts) {
       try {
         JSON.parse(drafts[name]!);
-      } catch {
-        return t("errors.check.json");
+      } catch (e) {
+        // Ligne et colonne quand le navigateur les donne (audit U-053).
+        const at = jsonErrorPosition(e, drafts[name]!);
+        return at ? t("errors.check.jsonAt", at) : t("errors.check.json");
       }
     }
     const empty =

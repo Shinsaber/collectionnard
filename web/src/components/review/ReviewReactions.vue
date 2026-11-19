@@ -1,6 +1,6 @@
 <template>
   <div
-    class="flex flex-wrap gap-1.5"
+    class="flex flex-wrap gap-2"
     role="group"
     :aria-label="t('reviews.reactions.label')"
     data-test="review-reactions"
@@ -9,7 +9,7 @@
       <button
         v-if="interactive"
         type="button"
-        class="inline-flex h-8 items-center gap-1.5 rounded-full border px-2.5 text-[13px] transition-colors"
+        class="inline-flex h-8 items-center gap-1.5 rounded-full border px-2.5 text-[13px] transition-colors pointer-coarse:h-11 pointer-coarse:px-3.5"
         :class="
           r.mine
             ? 'border-primary bg-tint font-semibold text-tint-ink'

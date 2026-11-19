@@ -1,12 +1,14 @@
 <template>
-  <!-- Deux colonnes dès que le conteneur le permet (dialogue large), une sinon (mobile). -->
-  <div class="@container">
+  <!-- Deux colonnes dès que le conteneur le permet (dialogue large), une sinon (mobile). Chaque contrôle porte
+       `aria-required`, `aria-invalid` et son message relié (audit U-016). -->
+  <div ref="root" class="@container">
     <div class="grid grid-cols-1 gap-x-4 gap-y-4.5 @md:grid-cols-2">
       <div
         v-for="field in fields"
         :key="field.name"
         class="flex min-w-0 flex-col gap-1.5"
-        :class="{ '@md:col-span-2': isWide(field) }"
+        :class="{ '@md:col-span-2': isWideField(field) }"
+        :data-field="field.name"
       >
         <label
           :id="`${uid}-${field.name}-label`"
@@ -19,12 +21,14 @@
           >
         </label>
 
-        <!-- String (texte, url, date) -->
+        <!-- String (texte, url, date) ; pavé numérique pour un motif en chiffres seuls (audit U-054) -->
         <ElInput
           v-if="field.type === 'string' && !field.enum"
           :id="`${uid}-${field.name}`"
+          v-control-aria="aria(field)"
           :model-value="getString(field.name)"
           :type="inputType(field)"
+          :inputmode="field.numeric ? 'numeric' : undefined"
           :placeholder="field.label"
           :class="{ 'is-error': !!errors[field.name] }"
           @update:model-value="update(field.name, $event)"
@@ -40,6 +44,7 @@
         <ElSelect
           v-else-if="field.enum"
           :id="`${uid}-${field.name}`"
+          v-control-aria="aria(field)"
           :model-value="enumValue(field)"
           :multiple="field.multiple"
           :placeholder="t('schema.form.choose')"
@@ -56,7 +61,8 @@
           />
         </ElSelect>
 
-        <!-- Integer / Number with slider (when min & max defined) -->
+        <!-- Integer / Number with slider (when min & max defined). Sans valeur : « — » et curseur atténué,
+             la borne basse n'est pas une valeur ; « Effacer » vide un champ facultatif (audit U-020). -->
         <div
           v-else-if="
             (field.type === 'integer' || field.type === 'number') &&
@@ -71,13 +77,24 @@
             :max="field.maximum"
             :step="field.type === 'integer' ? 1 : 0.01"
             class="flex-1"
+            :class="{ 'opacity-50': getNumber(field.name) === undefined }"
             :aria-label="field.label"
+            :format-value-text="(v: number) => sliderText(field.name, v)"
             @update:model-value="update(field.name, $event)"
           />
           <output
             :id="`${uid}-${field.name}`"
             class="text-sm font-mono w-12 text-right"
-            >{{ getNumber(field.name) ?? field.minimum }}</output
+            >{{ getNumber(field.name) ?? "—" }}</output
+          >
+          <ElButton
+            v-if="!field.required && getNumber(field.name) !== undefined"
+            text
+            size="small"
+            :aria-label="t('schema.form.clearField', { field: field.label })"
+            :data-test="`clear-${field.name}`"
+            @click="update(field.name, undefined)"
+            >{{ t("schema.form.clear") }}</ElButton
           >
         </div>
 
@@ -85,12 +102,12 @@
         <ElInputNumber
           v-else-if="field.type === 'integer' || field.type === 'number'"
           :id="`${uid}-${field.name}`"
+          v-control-aria="aria(field)"
           :model-value="getNumber(field.name)"
           :min="field.minimum"
           :max="field.maximum"
           :precision="field.type === 'integer' ? 0 : 2"
           :step="field.type === 'integer' ? 1 : 0.1"
-          controls-position="right"
           class="w-full! font-mono"
           :class="{ 'is-error': !!errors[field.name] }"
           @update:model-value="update(field.name, $event ?? undefined)"
@@ -122,6 +139,7 @@
           :categories="field.imageCategories ?? []"
           :model-value="galleryValue(field.name)"
           @update:model-value="update(field.name, $event)"
+          @busy="setBusy(field.name, $event)"
         />
 
         <!-- Liens (x-widget: links) : libellé + adresse par ligne -->
@@ -134,10 +152,11 @@
           @blur="touch(field.name)"
         />
 
-        <!-- Fallback: raw JSON for other objects/arrays -->
+        <!-- Repli : objet ou liste en JSON, avec un exemple tiré du schéma (audit U-053) -->
         <ElInput
           v-else
           :id="`${uid}-${field.name}`"
+          v-control-aria="aria(field)"
           type="textarea"
           :model-value="jsonText(field.name)"
           :rows="3"
@@ -146,10 +165,19 @@
           @update:model-value="updateJson(field.name, String($event ?? ''))"
           @blur="blurJson(field.name)"
         />
+        <small
+          v-if="field.example"
+          :id="`${uid}-${field.name}-hint`"
+          class="text-xs text-muted"
+        >
+          {{ t("schema.form.example") }}
+          <code class="font-mono break-all">{{ field.example }}</code>
+        </small>
 
-        <!-- Field error message -->
+        <!-- Message d'erreur, relié au contrôle par aria-describedby -->
         <small
           v-if="errors[field.name]"
+          :id="`${uid}-${field.name}-error`"
           class="text-xs text-danger"
           role="alert"
           >{{ errors[field.name] }}</small
@@ -164,40 +192,18 @@
 </template>
 
 <script setup lang="ts">
-import { computed, useId } from "vue";
+import { computed, nextTick, ref, useId, watch } from "vue";
 import { useSchemaValidation } from "@/composables/useSchemaValidation";
 import { useI18n } from "vue-i18n";
 import { useLang } from "@/composables/useLang";
-import {
-  enumLabel,
-  fieldLabel,
-  imageCategories,
-  type ImageCategory,
-  isIdentifier,
-  orderedKeys,
-  widgetOf,
-} from "@/lib/schema";
+import { useNotify } from "@/composables/useNotify";
+import { enumLabel } from "@/lib/schema";
+import { formFields, isWideField, type SchemaField } from "@/lib/formFields";
+import { vControlAria, type ControlAria } from "@/lib/controlAria";
 import ImageGalleryField from "./ImageGalleryField.vue";
 import LinksField from "./LinksField.vue";
 import I18nTextField from "./I18nTextField.vue";
 import ScanButton from "./ScanButton.vue";
-
-interface SchemaField {
-  name: string;
-  label: string;
-  type: string;
-  required: boolean;
-  enum?: string[];
-  /** Tableau dont les éléments sont un enum (`items.enum`) : sélection multiple. */
-  multiple?: boolean;
-  format?: string;
-  minimum?: number;
-  maximum?: number;
-  widget?: string;
-  imageCategories?: ImageCategory[];
-  /** `x-identifier` (ISBN, EAN…) : bouton scanner à côté du champ (lot M2). */
-  identifier?: boolean;
-}
 
 const props = defineProps<{
   schema: Record<string, unknown>;
@@ -206,61 +212,32 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   "update:modelValue": [value: Record<string, unknown>];
+  /** Une image s'envoie (galerie) : le parent n'enregistre pas sans elle (audit U-017). */
+  busy: [value: boolean];
 }>();
 
 // Préfixe unique des ids (plusieurs formulaires peuvent coexister dans une page).
 const uid = useId();
 const { lang } = useLang();
 const { t } = useI18n();
+const { notifyWarning } = useNotify();
 const model = computed(() => props.modelValue);
+const root = ref<HTMLElement | null>(null);
 
-const fields = computed<SchemaField[]>(() => {
-  const properties = props.schema?.properties as
-    Record<string, Record<string, unknown>> | undefined;
-  if (!properties) return [];
-  const required = (props.schema?.required as string[]) ?? [];
+const fields = computed(() => formFields(props.schema, lang.value));
 
-  return orderedKeys(props.schema)
-    .filter((name) => name in properties)
-    .map((name) => {
-      const prop = properties[name]!;
-      const itemsEnum =
-        prop.type === "array"
-          ? ((prop.items as Record<string, unknown> | undefined)?.enum as
-              string[] | undefined)
-          : undefined;
-      return {
-        name,
-        label: fieldLabel(props.schema, name, lang.value, "pretty"),
-        type: (prop.type as string) ?? "string",
-        required: required.includes(name),
-        enum: (prop.enum as string[] | undefined) ?? itemsEnum,
-        multiple: !!itemsEnum,
-        format: prop.format as string | undefined,
-        minimum: prop.minimum as number | undefined,
-        maximum: prop.maximum as number | undefined,
-        widget: widgetOf(props.schema, name),
-        imageCategories: imageCategories(props.schema, name),
-        identifier: isIdentifier(prop),
-      };
-    });
-});
-
-/**
- * Champ « large » : toute la largeur dans la grille à deux colonnes (texte libre, multilingue,
- * galerie, curseur, choix multiples, JSON). Nombres, dates, booléens et choix simples tiennent
- * sur une demi-ligne.
- */
-function isWide(field: SchemaField): boolean {
-  if (["i18n-text", "image-gallery", "links"].includes(field.widget ?? ""))
-    return true;
-  if (field.enum) return !!field.multiple;
-  if (field.type === "integer" || field.type === "number")
-    return field.minimum != null && field.maximum != null;
-  if (field.type === "boolean") return false;
-  if (field.type === "string")
-    return !["date", "date-time", "email"].includes(field.format ?? "");
-  return true;
+/** Requis, en erreur, message et exemple reliés : ce que le contrôle annonce (audit U-016). */
+function aria(field: SchemaField): ControlAria {
+  const error = !!errors[field.name];
+  const described = [
+    error && `${uid}-${field.name}-error`,
+    field.example && `${uid}-${field.name}-hint`,
+  ].filter(Boolean);
+  return {
+    "aria-required": field.required ? "true" : undefined,
+    "aria-invalid": error ? "true" : undefined,
+    "aria-describedby": described.join(" ") || undefined,
+  };
 }
 
 function enumValue(field: SchemaField): string | string[] | undefined {
@@ -294,6 +271,11 @@ function getNumber(name: string): number | undefined {
   return typeof v === "number" ? v : undefined;
 }
 
+/** Valeur lue par un lecteur d'écran : « Non renseigné » plutôt que la borne basse. */
+function sliderText(name: string, v: number): string {
+  return getNumber(name) === undefined ? t("schema.form.noValue") : String(v);
+}
+
 function galleryValue(name: string): Record<string, unknown> | undefined {
   const v = model.value[name];
   return v && typeof v === "object" && !Array.isArray(v)
@@ -307,9 +289,13 @@ function update(name: string, value: unknown) {
 }
 
 // Champ JSON : la saisie est gardée telle quelle ; une valeur valide est transmise, une
-// invalide est signalée (« JSON invalide ») sans écraser la valeur précédente.
+// invalide est signalée (« JSON invalide », avec sa position) sans écraser la valeur précédente.
+// Sans valeur, le champ est vide (il montrait `""`).
 function jsonText(name: string): string {
-  return drafts[name] ?? JSON.stringify(model.value[name] ?? "", null, 2);
+  const value = model.value[name];
+  return (
+    drafts[name] ?? (value === undefined ? "" : JSON.stringify(value, null, 2))
+  );
 }
 
 function updateJson(name: string, raw: string) {
@@ -346,10 +332,46 @@ const {
   model,
 );
 
-/** Tous les champs, avant l'envoi (requis, motifs, longueurs, bornes, JSON…). */
+// ── Envois d'images en cours ─────────────────────────────────────────
+const busyFields = ref<string[]>([]);
+const busy = computed(() => busyFields.value.length > 0);
+function setBusy(name: string, on: boolean) {
+  busyFields.value = busyFields.value.filter((n) => n !== name);
+  if (on) busyFields.value.push(name);
+}
+watch(busy, (on) => emit("busy", on));
+
+/** Tous les champs, avant l'envoi (requis, motifs, longueurs, bornes, JSON…) ; jamais pendant un envoi d'image. */
 function validate(): boolean {
-  return validateFields(fields.value.map((f) => f.name));
+  if (busy.value) {
+    notifyWarning(t("schema.gallery.uploadPending"));
+    return false;
+  }
+  const ok = validateFields(fields.value.map((f) => f.name));
+  if (!ok) void focusFirstError();
+  return ok;
 }
 
-defineExpose({ validate, setErrors, clearErrors });
+const FOCUSABLE =
+  'input:not([type="file"]):not([type="hidden"]), textarea, [role="slider"], button';
+
+/**
+ * Focus sur le premier champ en erreur, dans l'ordre du formulaire (audit U-016) : le message est hors de vue au bas
+ * d'une feuille. `validate()` l'appelle ; un parent l'appelle après `setErrors` (erreurs renvoyées par l'API).
+ */
+async function focusFirstError() {
+  await nextTick();
+  const field = fields.value.find((f) => errors[f.name]);
+  if (!field) return;
+  const own = document.getElementById(`${uid}-${field.name}`);
+  const box = [
+    ...(root.value?.querySelectorAll<HTMLElement>("[data-field]") ?? []),
+  ].find((el) => el.dataset.field === field.name);
+  const target = own?.matches(FOCUSABLE)
+    ? own
+    : box?.querySelector<HTMLElement>(FOCUSABLE);
+  target?.focus();
+}
+
+defineExpose({ validate, setErrors, clearErrors, focusFirstError, busy });
 </script>

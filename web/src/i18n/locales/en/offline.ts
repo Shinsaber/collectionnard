@@ -22,6 +22,7 @@ const en: typeof fr = {
   search: "Title, number, ISBN…",
   searchLabel: "Search my collections",
   allCollections: "All",
+  collectionFilter: "Filter by collection",
   results: "No item | {n} item | {n} items",
   more: "{n} more results: refine the search.",
   empty: "No item matches.",

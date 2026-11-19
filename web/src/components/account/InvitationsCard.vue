@@ -35,7 +35,6 @@
           v-model="days"
           :min="1"
           :max="90"
-          controls-position="right"
           class="w-28!"
         />
       </div>

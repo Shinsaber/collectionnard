@@ -12,7 +12,7 @@
       </p>
       <DomainReport :report="r" :name-of="nameOf" />
     </div>
-    <p class="text-sm font-semibold" role="status">
+    <p class="text-sm font-semibold">
       {{
         report.from_version
           ? t("admin.domains.reportTitle", {
@@ -44,7 +44,7 @@
       >
         <div class="flex items-center gap-2">
           <span
-            class="rounded-full px-2 py-0.5 font-mono text-[11px] uppercase"
+            class="rounded-full px-2 py-0.5 font-mono text-xs uppercase"
             :class="badgeClass(e.outcome)"
             >{{ t(`admin.domains.outcome.${e.outcome}`) }}</span
           >

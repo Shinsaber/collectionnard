@@ -18,6 +18,7 @@ vi.mock("@/api/client", () => ({
   extractApiError: (e: { message?: string }) => ({ message: e?.message ?? "" }),
 }));
 
+import { answerConfirm } from "../../tests/messageBox";
 import RecommendationsView from "./RecommendationsView.vue";
 
 // Une BD du paquet books : libellé `{title}`, type affiché « BD ».
@@ -150,10 +151,38 @@ describe("RecommendationsView", () => {
       page([reco({ id: "rc2", read_at: "2026-11-09T10:00:00Z" })]),
     );
     await w.find('[data-test="recommendation-dismiss"]').trigger("click");
-    await flushPromises();
+    expect(await answerConfirm(true)).toBe(
+      "Écarter la recommandation de « Blacksad » ? Elle disparaîtra de la liste.",
+    );
+    await vi.waitFor(() => expect(api.mine).toHaveBeenCalledTimes(2));
     expect(api.remove).toHaveBeenCalledWith("rc1");
-    expect(api.mine).toHaveBeenCalledTimes(2);
+    await flushPromises();
     expect(w.findAll('[data-test="recommendation"]')).toHaveLength(1);
+    w.unmount();
+  });
+
+  // Audit U-023 : « Écarter » supprimait le message d'un ami d'un toucher, sans confirmation ni attente visible.
+  it("n'écarte rien quand la confirmation est refusée", async () => {
+    const w = await mountView();
+    await w.find('[data-test="recommendation-dismiss"]').trigger("click");
+    await answerConfirm(false);
+    expect(api.remove).not.toHaveBeenCalled();
+    expect(w.findAll('[data-test="recommendation"]')).toHaveLength(2);
+    w.unmount();
+  });
+
+  it("montre l'attente sur « Écarter » pendant la suppression", async () => {
+    let removed!: () => void;
+    api.remove.mockReturnValue(new Promise<void>((r) => (removed = r)));
+    const w = await mountView();
+    const dismiss = w.find('[data-test="recommendation-dismiss"]');
+    await dismiss.trigger("click");
+    await answerConfirm(true);
+    await vi.waitFor(() => expect(api.remove).toHaveBeenCalled());
+    await flushPromises();
+    expect(dismiss.classes()).toContain("is-loading");
+    removed();
+    await flushPromises();
     w.unmount();
   });
 
@@ -180,8 +209,8 @@ describe("RecommendationsView", () => {
     api.remove.mockRejectedValue(new Error("refusé"));
     const w = await mountView();
     await w.find('[data-test="recommendation-dismiss"]').trigger("click");
-    await flushPromises();
-    expect(errorShown()).toContain("refusé");
+    await answerConfirm(true);
+    await vi.waitFor(() => expect(errorShown()).toContain("refusé"));
     expect(api.mine).toHaveBeenCalledTimes(1);
     expect(w.findAll('[data-test="recommendation"]')).toHaveLength(2);
     w.unmount();

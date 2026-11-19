@@ -13,7 +13,6 @@ const en: typeof fr = {
     graph: "Graph",
     viewGraph: "View graph",
     typesUnavailable: "Types unavailable",
-    loadFailed: "Loading failed",
     confirmDelete: "Delete “{label}”?",
     deleted: "Item deleted",
     count: "no results | {n} result | {n} results",
@@ -87,6 +86,8 @@ const en: typeof fr = {
   },
   relations: {
     subRelations: "Sub-relations",
+    fromHere: "Link from this item:",
+    toHere: "Link to this item:",
     expand: "Expand sub-relations",
     collapse: "Collapse sub-relations",
     editRelation: "Edit relation",

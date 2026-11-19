@@ -59,7 +59,8 @@ describe("LoanFlag", () => {
     expect(flag(lot([loan({})])).text()).toBe("1 prêté · Camille");
   });
 
-  it("signale un prêt en retard par une marque d'alerte", () => {
+  // Audit U-036 : le retard n'était dit que par le rouge, une icône masquée et une infobulle, que le toucher n'ouvre pas.
+  it("dit en toutes lettres qu'un prêt est en retard, en plus de la marque d'alerte", () => {
     const f = flag(
       lot([
         loan({ id: "p1" }),
@@ -67,7 +68,8 @@ describe("LoanFlag", () => {
       ]),
     );
     expect(f.find(".pi-exclamation-triangle").exists()).toBe(true);
-    expect(f.attributes("title")).toBe("En retard");
+    expect(f.text()).toBe("2 prêtés · Camille, Dom · En retard");
+    expect(f.attributes("title")).toBeUndefined();
     expect(f.classes()).toContain("text-danger");
     expect(f.classes()).not.toContain("bg-tint");
   });

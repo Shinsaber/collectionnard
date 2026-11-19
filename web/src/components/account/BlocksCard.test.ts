@@ -2,6 +2,7 @@ import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
 import ElementPlus from "element-plus";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Block } from "@/api/types";
+import { answerConfirm } from "../../../tests/messageBox";
 import BlocksCard from "./BlocksCard.vue";
 
 const api = vi.hoisted(() => ({
@@ -78,11 +79,18 @@ describe("BlocksCard", () => {
     const add = w.find('[data-test="block-add"]');
     expect(add.attributes("disabled")).toBeDefined();
     const input = w.find("form input");
+    // Audit U-059 : le texte indicatif, sous 4,5:1, tenait lieu de libellé ; le libellé se voit.
+    const label = w.get(`label[for="${input.attributes("id")}"]`);
+    expect(label.classes()).not.toContain("sr-only");
+    expect(label.text()).toBe("Bloquer un membre par son nom d'utilisateur");
     await input.setValue("  lou ");
     expect(add.attributes("disabled")).toBeUndefined();
     await w.find("form").trigger("submit");
+    expect(await answerConfirm(true)).toMatch(/^Bloquer « lou » \?/);
+    await vi.waitFor(() =>
+      expect(api.create).toHaveBeenCalledWith({ username: "lou" }),
+    );
     await flushPromises();
-    expect(api.create).toHaveBeenCalledWith({ username: "lou" });
     expect((input.element as HTMLInputElement).value).toBe("");
     expect(api.list).toHaveBeenCalledTimes(2);
     expect(body().querySelector(".el-message--success")?.textContent).toContain(
@@ -96,10 +104,23 @@ describe("BlocksCard", () => {
     const input = w.find("form input");
     await input.setValue("personne");
     await w.find("form").trigger("submit");
-    await flushPromises();
-    expect(body().querySelector(".el-message--error")).not.toBeNull();
+    await answerConfirm(true);
+    await vi.waitFor(() =>
+      expect(body().querySelector(".el-message--error")).not.toBeNull(),
+    );
     expect((input.element as HTMLInputElement).value).toBe("personne");
     expect(api.list).toHaveBeenCalledTimes(1);
+  });
+
+  // Audit U-023 : le blocage par nom partait à la touche Entrée, sans la confirmation de `BlockButton`.
+  it("ne bloque rien quand la confirmation est refusée", async () => {
+    const w = await mountCard();
+    const input = w.find("form input");
+    await input.setValue("lou");
+    await w.find("form").trigger("submit");
+    await answerConfirm(false);
+    expect(api.create).not.toHaveBeenCalled();
+    expect((input.element as HTMLInputElement).value).toBe("lou");
   });
 
   it("débloque un membre, puis recharge la liste", async () => {

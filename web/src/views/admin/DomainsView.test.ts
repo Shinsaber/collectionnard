@@ -1,6 +1,7 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import ElementPlus from "element-plus";
+import { useAnnounce } from "@/composables/useAnnounce";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { nextTick } from "vue";
 import { useLang } from "@/composables/useLang";
@@ -69,18 +70,72 @@ describe("DomainsView", () => {
     expect(w.find('[data-test="requires"]').text()).toBe(
       "Requiert : Personnes et éditeurs (installé avec)",
     );
+    // Audit U-048 : « Simuler » et « Installer », répétés pour chaque domaine, nomment le leur.
+    expect(
+      w
+        .findAll("button")
+        .filter((b) => b.text() === "Simuler")
+        .map((b) => b.attributes("aria-label")),
+    ).toEqual(["Simuler : Livres", "Simuler : Personnes et éditeurs"]);
+    expect(
+      w
+        .findAll("button")
+        .find((b) => b.text() === "Installer")!
+        .attributes("aria-label"),
+    ).toBe("Installer : Livres");
     await w
       .findAll("button")
       .find((b) => b.text() === "Simuler")!
       .trigger("click");
     await flushPromises();
     expect(api.install).toHaveBeenCalledWith("books", true);
+    // Audit U-056 : le rapport est annoncé.
+    expect(useAnnounce().message.value).toBe(
+      "Simulation du domaine « Livres » terminée",
+    );
     const req = w.find('[data-test="required-report"]');
     expect(req.text()).toContain(
       "Paquet requis, installé d'abord : Personnes et éditeurs",
     );
     expect(req.text()).toContain("Publisher");
     expect(w.text()).toContain("Manga");
+  });
+
+  // Audit U-038 : pendant l'installation d'un paquet, simuler un autre rendait la première relançable.
+  it("pendant une installation, aucune autre action de la page", async () => {
+    api.list.mockResolvedValue([
+      info("books", "Livres"),
+      info("people", "Personnes et éditeurs"),
+    ]);
+    let installed!: (r: DomainInstallReport) => void;
+    api.install.mockReturnValueOnce(new Promise((r) => (installed = r)));
+    const w = mount(DomainsView, {
+      global: { plugins: [ElementPlus] },
+      attachTo: document.body,
+    });
+    await flushPromises();
+    const buttons = (text: string) =>
+      w.findAll("button").filter((b) => b.text() === text);
+    await buttons("Installer")[0]!.trigger("click");
+    await flushPromises();
+    document
+      .querySelector<HTMLButtonElement>(
+        ".el-message-box__btns .el-button--primary",
+      )!
+      .click();
+    await flushPromises();
+    expect(api.install).toHaveBeenCalledOnce();
+
+    for (const b of [...buttons("Simuler"), ...buttons("Installer")])
+      expect(b.attributes("disabled")).toBeDefined();
+    await buttons("Simuler")[1]!.trigger("click");
+    await flushPromises();
+    expect(api.install).toHaveBeenCalledOnce();
+
+    installed({ ...report("books", []), dry_run: false, applied: false });
+    await flushPromises();
+    expect(buttons("Simuler")[1]!.attributes("disabled")).toBeUndefined();
+    w.unmount();
   });
 
   // Audit C-015 : le champ était dans le modèle Go et la spec, pas dans types.ts ni sur la page.

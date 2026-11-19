@@ -16,7 +16,6 @@
   "src/components/layout/AuthShell.vue": "sans fonctionnel (décision 6) : monté par LoginView.test.ts",
   "src/components/layout/LangSwitch.vue": "sans fonctionnel (décision 6) : monté par PublicLayout.test.ts",
   "src/components/layout/NavIcon.vue": "sans fonctionnel (décision 6) : monté par navigation.test.ts",
-  "src/components/review/ReviewHeaderSummary.vue": "sans fonctionnel (décision 6) : monté par ItemDetailView.test.ts",
   "src/components/review/ReviewStars.vue": "sans fonctionnel (décision 6) : monté par ReviewSection.test.ts",
   "src/components/sharing/VisibilitySelect.vue": "sans fonctionnel (décision 6) : monté par CollectionShareDialog.test.ts",
   "src/components/stats/ChartCard.vue": "sans fonctionnel (décision 6) : monté par StatsView.test.ts",

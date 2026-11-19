@@ -207,3 +207,53 @@ describe("ImageLightbox", () => {
     w.unmount();
   });
 });
+
+// Audit U-031 : à la fermeture, le focus retombait en haut de la page ; ouverte, Tab passait dans la page cachée sous
+// le voile ; une image agrandie ne se déplaçait qu'au pointeur.
+describe("ImageLightbox — clavier", () => {
+  beforeEach(() => {
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(
+      DOMRect.fromRect({ x: 0, y: 0, width: 1000, height: 800 }),
+    );
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    document.body.innerHTML = "";
+    document.documentElement.style.overflow = "";
+  });
+
+  it("rend la page inerte pendant l'ouverture, puis le focus au déclencheur", async () => {
+    document.body.innerHTML =
+      '<div id="app"><button id="trigger">Agrandir</button></div>';
+    const trigger = document.getElementById("trigger")!;
+    trigger.focus();
+    const w = await openLightbox();
+    expect(document.getElementById("app")!.hasAttribute("inert")).toBe(true);
+    expect(q("lightbox")!.closest("[inert]")).toBeNull();
+    expect(document.activeElement).toBe(q("lightbox"));
+
+    await key("Escape");
+    expect(q("lightbox")).toBeNull();
+    expect(document.getElementById("app")!.hasAttribute("inert")).toBe(false);
+    expect(document.activeElement).toBe(trigger);
+    w.unmount();
+  });
+
+  it("agrandie, l'image se déplace aux flèches ; ajustée, les flèches changent d'image", async () => {
+    const w = await openLightbox();
+    await loaded();
+    await key("+");
+    await key("+");
+    const before = image().style.transform;
+    await key("ArrowLeft");
+    expect(image().style.transform).not.toBe(before);
+    expect(counter()).toBe("1 / 3");
+    await key("ArrowUp");
+    expect(counter()).toBe("1 / 3");
+
+    await key("0");
+    await key("ArrowRight");
+    expect(counter()).toBe("2 / 3");
+    w.unmount();
+  });
+});

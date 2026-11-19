@@ -1,5 +1,6 @@
 <template>
   <AppSpinner v-if="loading" />
+  <LoadError v-else-if="loadError" :error="loadError" @retry="load" />
   <p
     v-else-if="!collection"
     class="rounded-2xl bg-surface p-6 text-muted shadow-card"
@@ -27,7 +28,7 @@
           >
           <RouterLink
             :to="`/u/${collection.owner.username}`"
-            class="flex items-center gap-1.5 text-sm font-semibold text-link"
+            class="flex items-center gap-1.5 text-sm font-semibold text-link pointer-coarse:min-h-11"
             data-test="public-owner"
           >
             <UserAvatar :user="collection.owner" :size="22" />
@@ -93,11 +94,13 @@
 import { computed, defineAsyncComponent, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useLang } from "@/composables/useLang";
+import { usePageTitle } from "@/composables/usePageTitle";
 import { useNotify } from "@/composables/useNotify";
 import { usePagination } from "@/composables/usePagination";
 import { useAuthStore } from "@/stores/auth";
 import { itemLabel, typeTitle, type Schema } from "@/lib/schema";
 import AppSpinner from "@/components/common/AppSpinner.vue";
+import LoadError from "@/components/common/LoadError.vue";
 import PageHeader from "@/components/common/PageHeader.vue";
 import CollectionItemList from "@/components/collection/CollectionItemList.vue";
 import UserAvatar from "@/components/account/UserAvatar.vue";
@@ -129,7 +132,10 @@ const { notifyError } = useNotify();
 const auth = useAuthStore();
 
 const collection = ref<PublicCollection | null>(null);
+usePageTitle(() => collection.value?.name);
 const loading = ref(true);
+/** Échec du chargement, montré à la place de la page (audit U-027). */
+const loadError = ref<unknown>(null);
 const tab = ref<"items" | "stats">("items");
 const items = usePagination((params: Record<string, unknown>) =>
   props.loadItems(params),
@@ -144,17 +150,21 @@ function isNotFound(e: unknown): boolean {
   return status === 404 || status === 400;
 }
 
-onMounted(async () => {
+/** Invisible ou inconnue : « introuvable » ; toute autre erreur : l'échec, à réessayer (audit U-027). */
+async function load() {
+  loading.value = true;
+  loadError.value = null;
   try {
     collection.value = await props.loadCollection();
     await items.load();
   } catch (e) {
     collection.value = null;
-    if (!isNotFound(e)) notifyError(e);
+    if (!isNotFound(e)) loadError.value = e;
   } finally {
     loading.value = false;
   }
-});
+}
+onMounted(load);
 
 // Cadeaux (P7-4) : un ami du propriétaire réserve un lot de sa liste de souhaits.
 const reserveVisible = ref(false);

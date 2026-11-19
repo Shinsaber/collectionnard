@@ -64,7 +64,7 @@
         <label
           v-for="num in NUMBERS"
           :key="num.key"
-          class="flex flex-col gap-1 text-[11px] text-muted"
+          class="flex flex-col gap-1 text-xs text-muted"
         >
           {{ t(num.labelKey) }}
           <ElInputNumber

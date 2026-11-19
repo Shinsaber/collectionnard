@@ -30,7 +30,7 @@
                 })
               }}
             </p>
-            <p class="font-mono text-[11px] uppercase text-muted">
+            <p class="font-mono text-xs uppercase text-muted">
               {{ t("admin.domains.version", { v: d.package_version }) }}
               <template v-if="d.installed_version">
                 ·
@@ -70,14 +70,22 @@
             >
           </div>
         </div>
+        <!-- Une action à la fois sur toute la page (audit U-038). -->
         <div class="mt-4 flex flex-wrap gap-2">
-          <ElButton :loading="busy === `dry:${d.id}`" @click="simulate(d)">
+          <ElButton
+            :disabled="busy !== null"
+            :loading="busy === `dry:${d.id}`"
+            :aria-label="`${t('admin.domains.simulate')} : ${text(d.title) || d.id}`"
+            @click="simulate(d)"
+          >
             <i class="pi pi-search mr-2" aria-hidden="true"></i>
             {{ t("admin.domains.simulate") }}
           </ElButton>
           <ElButton
             type="primary"
+            :disabled="busy !== null"
             :loading="busy === `apply:${d.id}`"
+            :aria-label="`${actionLabel(d)} : ${text(d.title) || d.id}`"
             @click="apply(d)"
           >
             <i class="pi pi-download mr-2" aria-hidden="true"></i>
@@ -101,6 +109,7 @@ import { onMounted, reactive, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { domainApi } from "@/api/client";
 import { useLang } from "@/composables/useLang";
+import { useAnnounce } from "@/composables/useAnnounce";
 import { useNotify } from "@/composables/useNotify";
 import { useConfirmDialog } from "@/composables/useConfirmDialog";
 import { useMetaTypes } from "@/stores/metaTypes";
@@ -112,6 +121,7 @@ import type { DomainInfo, DomainInstallReport } from "@/api/types";
 const { t } = useI18n();
 const { lang } = useLang();
 const { notifyError, notifySuccess } = useNotify();
+const { announce } = useAnnounce();
 const { confirm } = useConfirmDialog();
 const metaTypes = useMetaTypes();
 
@@ -147,10 +157,24 @@ async function load() {
   }
 }
 
+/** Le rapport s'affiche sous le domaine sans être lu : il est annoncé (audit U-056). */
+function announceReport(d: DomainInfo, rep: DomainInstallReport) {
+  const name = text(d.title) || d.id;
+  announce(
+    rep.errors.length
+      ? t("admin.domains.errorsTitle")
+      : rep.applied
+        ? t("admin.domains.done", { name })
+        : t("admin.domains.simulated", { name }),
+  );
+}
+
 async function simulate(d: DomainInfo) {
+  if (busy.value) return;
   busy.value = `dry:${d.id}`;
   try {
     reports[d.id] = await domainApi.install(d.id, true);
+    announceReport(d, reports[d.id]!);
   } catch (e) {
     notifyError(e);
   } finally {
@@ -159,6 +183,7 @@ async function simulate(d: DomainInfo) {
 }
 
 async function apply(d: DomainInfo) {
+  if (busy.value) return;
   const name = text(d.title) || d.id;
   if (!(await confirm({ message: t("admin.domains.confirm", { name }) })))
     return;
@@ -166,6 +191,7 @@ async function apply(d: DomainInfo) {
   try {
     const rep = await domainApi.install(d.id, false);
     reports[d.id] = rep;
+    announceReport(d, rep);
     if (rep.applied) {
       notifySuccess(t("admin.domains.done", { name }));
       metaTypes.invalidate();

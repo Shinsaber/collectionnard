@@ -10,7 +10,7 @@
     <template #reference>
       <button
         type="button"
-        class="inline-flex max-w-44 shrink-0 items-center gap-1 rounded-full bg-tint px-2 py-0.5 text-xs font-semibold text-tint-ink"
+        class="inline-flex max-w-44 shrink-0 items-center gap-1 rounded-full bg-tint px-2 py-0.5 text-xs font-semibold text-tint-ink pointer-coarse:min-h-11 pointer-coarse:px-3"
         :aria-label="
           t('items.relations.inCollectionsLabel', {
             names: names.join(', '),

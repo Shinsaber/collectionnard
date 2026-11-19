@@ -7,12 +7,14 @@
         <RouterLink
           v-if="linkable"
           :to="`/items/${row.item.id}`"
-          class="truncate text-[15px] font-semibold text-ink hover:text-link"
+          class="line-clamp-2 break-words text-[15px] font-semibold text-ink hover:text-link pointer-coarse:min-h-11"
           >{{ row.label }}</RouterLink
         >
-        <span v-else class="truncate text-[15px] font-semibold">{{
-          row.label
-        }}</span>
+        <span
+          v-else
+          class="line-clamp-2 break-words text-[15px] font-semibold"
+          >{{ row.label }}</span
+        >
         <span class="font-mono text-[11px] uppercase text-muted">{{
           row.type
         }}</span>

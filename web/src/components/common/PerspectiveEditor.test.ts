@@ -1,6 +1,7 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import ElementPlus from "element-plus";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { expectAccessible } from "../../../tests/a11y";
 import PerspectiveEditor from "./PerspectiveEditor.vue";
 
 // jsdom ne décode ni ne dessine aucune image : `createImageBitmap` et les URL d'objets sont
@@ -187,6 +188,31 @@ describe("PerspectiveEditor", () => {
       .find((b) => b.text() === "Image entière")!
       .trigger("click");
     expect(corner(w, 0)).toEqual({ x: 0, y: 0 });
+    w.unmount();
+  });
+
+  // Audit U-024 : le coin qui avait le focus ne se distinguait que par sa teinte (1,3:1), et l'aide des flèches
+  // n'était pas reliée aux coins.
+  it("relie l'aide des flèches à chaque coin et l'entoure d'un anneau de focus sombre et clair", async () => {
+    const w = await mountEditor();
+    for (const handle of handles(w)) {
+      const help = document.getElementById(
+        handle.attributes("aria-describedby") ?? "",
+      );
+      expect(help?.textContent).toContain("Flèches au clavier");
+    }
+    const rings = w.findAll('[data-test="perspective-focus-ring"]');
+    expect(rings).toHaveLength(8);
+    expect(
+      rings.map((r) =>
+        r.classes().find((c) => /^stroke-(ink|surface)$/.test(c)),
+      ),
+    ).toEqual(Array(4).fill(["stroke-ink", "stroke-surface"]).flat());
+    for (const ring of rings)
+      expect(ring.classes()).toEqual(
+        expect.arrayContaining(["opacity-0", "group-focus-within:opacity-100"]),
+      );
+    await expectAccessible(w, "PerspectiveEditor");
     w.unmount();
   });
 

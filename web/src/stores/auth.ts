@@ -15,6 +15,7 @@ import type {
   User,
 } from "@/api/types";
 import { clearOfflineData } from "@/lib/offlineDb";
+import { clearScanEntries } from "@/lib/scanEntries";
 import { useOfflineStore } from "@/stores/offline";
 import axios from "axios";
 
@@ -88,7 +89,8 @@ export const useAuthStore = defineStore("auth", () => {
   async function logout() {
     const refreshToken = getRefreshToken();
     clearSession();
-    // La copie hors ligne (lot E5) appartient à l'utilisateur : effacée de l'appareil.
+    // La copie hors ligne (lot E5) et la liste du scanner (audit U-030) appartiennent à l'utilisateur : effacées.
+    clearScanEntries();
     await clearOfflineData();
     if (refreshToken) {
       try {

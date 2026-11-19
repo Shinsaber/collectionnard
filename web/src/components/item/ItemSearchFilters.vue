@@ -60,7 +60,6 @@
               :min="f.minimum"
               :max="f.maximum"
               :precision="f.integer ? 0 : undefined"
-              controls-position="right"
               class="min-w-0 flex-1"
               :placeholder="t(`items.search.${op}`)"
               :aria-label="t(`items.search.${op}`)"

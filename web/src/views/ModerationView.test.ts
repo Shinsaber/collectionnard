@@ -141,7 +141,8 @@ const page = <T>(data: T[], total = data.length, p = 1) => ({
   total_pages: Math.ceil(total / 20),
 });
 
-async function mountView() {
+let lastRouter: ReturnType<typeof createRouter>;
+async function mountView(path = "/moderation") {
   useAuthStore().user = {
     id: "u-modo",
     username: "modo",
@@ -154,6 +155,8 @@ async function mountView() {
     history: createMemoryHistory(),
     routes: [{ path: "/:any(.*)*", component: { template: "<div />" } }],
   });
+  await router.push(path);
+  lastRouter = router;
   const w = mount(ModerationView, {
     global: { plugins: [ElementPlus, router] },
     attachTo: document.body,
@@ -332,6 +335,48 @@ describe("ModerationView", () => {
     await confirmBox();
     expect(api.act).toHaveBeenCalledWith("comment", "c1", "dismiss", "");
     expect(api.queue).toHaveBeenCalledTimes(2);
+    w.unmount();
+  });
+
+  // Audit U-032 : la file était remplacée par l'indicateur le temps du rechargement, et le focus tombait sur body.
+  it("garde la file pendant le rechargement, puis place le focus sur la cible suivante", async () => {
+    const second = { ...reportedReview, target_id: "r2" };
+    let reload!: (v: unknown) => void;
+    api.queue
+      .mockResolvedValueOnce(page([reportedReview, second]))
+      .mockReturnValueOnce(new Promise((r) => (reload = r)))
+      .mockResolvedValue(page([]));
+    const w = await mountView();
+    await w.find('[data-test="moderation-dismiss"]').trigger("click");
+    await flushPromises();
+    await confirmBox();
+    // Rechargement en cours : la file reste là, marquée occupée.
+    expect(w.findAll('[data-test="moderation-item"]')).toHaveLength(2);
+    expect(
+      w.find('[data-test="moderation-queue"]').attributes("aria-busy"),
+    ).toBe("true");
+
+    reload(page([second]));
+    await flushPromises();
+    const cards = w.findAll('[data-test="moderation-item"]');
+    expect(cards).toHaveLength(1);
+    expect(document.activeElement).toBe(cards[0]!.element);
+
+    // Plus rien à traiter : le focus va au message de file vide.
+    await cards[0]!.find('[data-test="moderation-dismiss"]').trigger("click");
+    await flushPromises();
+    // La première boîte peut encore être là, en train de se fermer : on répond à la dernière ouverte.
+    [
+      ...document.querySelectorAll<HTMLButtonElement>(
+        ".el-message-box__btns .el-button--primary",
+      ),
+    ]
+      .slice(-1)[0]!
+      .click();
+    await flushPromises();
+    expect(document.activeElement).toBe(
+      w.get('[data-test="moderation-empty"]').element,
+    );
     w.unmount();
   });
 
@@ -791,6 +836,33 @@ describe("ModerationView", () => {
     await openTab(w, "Journal");
     expect(errorShown()).toContain("réseau");
     expect(w.findAll('[data-test="moderation-log"] > li')).toHaveLength(0);
+    w.unmount();
+  });
+});
+
+// Audit U-029 : le modérateur qui ouvrait un item revenait sur la page 1 de la file, onglet perdu.
+describe("ModerationView — état dans l'URL", () => {
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    Object.values(api).forEach((m) => m.mockReset());
+    api.queue.mockResolvedValue({ ...page([reportedReview], 45), page: 2 });
+    api.log.mockResolvedValue(page([]));
+    document.body.innerHTML = "";
+  });
+
+  it("reprend l'onglet et les pages de l'URL, et y écrit la page choisie", async () => {
+    const w = await mountView("/moderation?tab=log&page=2&lpage=3");
+    expect(api.queue).toHaveBeenCalledWith({ page: 2, per_page: 20 });
+    expect(api.log).toHaveBeenCalledWith(expect.objectContaining({ page: 3 }));
+    expect(w.findComponent({ name: "ElTabs" }).props("modelValue")).toBe("log");
+    w.findComponent({ name: "ElTabs" }).vm.$emit("update:modelValue", "queue");
+    await flushPromises();
+    w.findComponent({ name: "ElPagination" }).vm.$emit("current-change", 3);
+    await flushPromises();
+    expect(lastRouter.currentRoute.value.query).toEqual({
+      page: "3",
+      lpage: "3",
+    });
     w.unmount();
   });
 });

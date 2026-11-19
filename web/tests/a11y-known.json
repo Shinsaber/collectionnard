@@ -1,0 +1,5 @@
+{
+  "AppLayout": {
+    "landmark-unique": "jsdom seulement : le menu latéral (dès lg) et la barre d'onglets (sous lg), tous deux « Navigation principale », ne sont jamais affichés ensemble ; jsdom n'applique pas les classes de Tailwind"
+  }
+}

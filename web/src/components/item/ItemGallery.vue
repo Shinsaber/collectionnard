@@ -1,8 +1,12 @@
 <template>
   <section v-if="gallery" class="flex flex-col gap-3.5">
+    <!-- Dans un onglet (`bare`), le titre reste pour les lecteurs d'écran (audit U-046). -->
     <h2
-      v-if="!bare"
-      class="text-xl font-extrabold tracking-tight sm:text-[22px]"
+      :class="
+        bare
+          ? 'sr-only'
+          : 'text-xl font-extrabold tracking-tight sm:text-[22px]'
+      "
     >
       {{ fieldLabel(schema, gallery.key, lang) }}
     </h2>
@@ -57,7 +61,7 @@
               </button>
               <span
                 v-if="defaultUrl === url"
-                class="pointer-events-none absolute top-1.5 left-1.5 rounded-sm bg-primary px-1.5 py-0.5 font-mono text-[10px] uppercase text-primary-ink"
+                class="pointer-events-none absolute top-1.5 left-1.5 rounded-sm bg-primary px-1.5 py-0.5 font-mono text-[11px] uppercase text-primary-ink"
                 >{{ t("items.gallery.default") }}</span
               >
             </div>
