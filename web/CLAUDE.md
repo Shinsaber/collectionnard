@@ -171,10 +171,13 @@ Pinia · Vue Router (lazy imports) · alias `@` → `src/`.
   la 3.3.14 refuse du code valide (`ArticleSection.vue`, `auth.isAuthenticated` dans un gabarit : TS2339) ; à
   réessayer à chaque audit, sans toucher au code pour la contourner.
 - `npm audit --audit-level=high` (CI) : les avis sous ce seuil sans correctif publié sont acceptés quand ils ne
-  touchent que l'outillage — deepmerge ≤ 4.3.1 (faible, GHSA-gcqx-w48m-w2h4, empoisonnement de prototype) via
-  vite-plugin-pwa → workbox-build → @rollup/plugin-node-resolve ; minimatch < 11.0.1 (modéré, GHSA-g3hv-75wg-m249, déni
-  de service par motif) via editorconfig et workbox-build (plus par eslint depuis le 2026-11-15, ni par typescript-eslint depuis le 2026-11-17) ; glob ≤ 14.0.1 (modéré, GHSA-3g3m-2fjr-6pw4) via @vue/test-utils →
-  js-beautify → editorconfig. Rien de tout cela n'est embarqué dans l'application. À réévaluer à chaque audit, **sans**
+  touchent que l'outillage — minimatch < 11.0.1 (modéré, GHSA-g3hv-75wg-m249, déni de service par motif) via
+  editorconfig et glob (plus par eslint depuis le 2026-11-15, ni par typescript-eslint depuis le 2026-11-17) ; glob ≤
+  14.0.1 (modéré, GHSA-3g3m-2fjr-6pw4) via @vue/test-utils → js-beautify et vite-plugin-pwa → workbox-build. Rien de
+  tout cela n'est embarqué dans l'application. Avis retirés par GitHub : deepmerge ≤ 4.3.1 (faible, GHSA-gcqx-w48m-w2h4)
+  le 2026-11-16 ; picomatch ≤ 4.0.7 (élevé, GHSA-fc5q-39xc-vjpf, ReDoS, via vite, vitest, vue-router et vue-tsc, hors
+  du bundle) le 2026-11-18, le jour où le mainteneur en acceptait le risque : s'il est republié, il reste accepté, et
+  picomatch se met à jour dès qu'une version corrigée paraît. À réévaluer à chaque audit, **sans**
   `npm audit fix --force` (vérifié à blanc le 2026-11-13 : il rétrograderait eslint, @eslint/js, typescript-eslint, eslint-plugin-vue, vite-plugin-pwa et @vue/test-utils, changements qu'npm annonce majeurs) ;
   `npm audit fix` seul reste permis (le 2026-10-31 : follow-redirects 1.16.2 sous axios, avis élevé ; le 2026-11-15 :
   eslint 10.15, @eslint/config-array 0.23.6 et @vue/test-utils 2.6.0, qui sortent eslint de la chaîne de minimatch ; le
