@@ -113,5 +113,9 @@ export default {
     blocked: "Ce membre n'accepte pas vos interactions.",
     author_not_named:
       "Ce contenu ne nomme pas son auteur : il ne se bloque pas, signalez-le.",
+    terms_required:
+      "Acceptez les conditions d'utilisation pour créer votre compte.",
+    terms_outdated:
+      "Les conditions d'utilisation viennent de changer : relisez-les, puis acceptez la nouvelle version.",
   },
 };

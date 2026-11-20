@@ -664,6 +664,11 @@ describe("détection des gardes", () => {
     ['const area = "localStorage";', []],
     ["// localStorage.getItem(k)", []],
     ["sw.caches.keys();", []],
+    ['const areas = { indexedDB: "Base IndexedDB" };', []],
+    [
+      "const s = local ? localStorage : sessionStorage;",
+      ["localStorage:1", "sessionStorage:1"],
+    ],
   ])("stockage du navigateur : %s", (src, found) => {
     expect(storageAccesses(src).map((a) => `${a.api}:${a.line}`)).toEqual(
       found,

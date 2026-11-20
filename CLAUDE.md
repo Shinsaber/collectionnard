@@ -253,3 +253,8 @@ libre, catalogue en CC BY-SA 4.0 (images exclues), refresh token en cookie `Http
 lien vers le dépôt git remis à plus tard (réglage d'instance vide : l'historique porte le nom civil du mainteneur).
 **Lot 0 livré le 2026-11-20** : registre des stockages du navigateur (`web/src/lib/storage.ts`, `readStored` / `writeStored`)
 et gardes G13 à G16 (stockages, CSP sans tiers, cookies déclarés, carte des données personnelles par colonne).
+**Lot 1a livré le même jour** : textes légaux versionnés (migration 031, `GET` public et `POST` admin `/legal/{kind}`,
+`POST /me/terms`, `terms_version` à l'inscription, `pending_terms_version`), pages `/legal/*`, pied de page
+`LegalFooter` dans les trois coquilles, écran `/accept-terms` imposé par le routeur, page admin « Textes légaux » et
+modèles fr / en (`web/src/legal/templates/`), mode « document » de `lib/markdown.ts` ; reste le lot 1b (sources et
+licences).

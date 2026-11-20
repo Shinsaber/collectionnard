@@ -54,7 +54,7 @@ func noTokens(mock *testutil.MockStore) {
 func TestRegister(t *testing.T) {
 	var gotHash string
 	mock := &testutil.MockStore{
-		RegisterWithInvitationFn: func(_ context.Context, tokenHash, username, email, _ string) (*model.User, error) {
+		RegisterWithInvitationFn: func(_ context.Context, tokenHash, username, email, _ string, _ *int) (*model.User, error) {
 			gotHash = tokenHash
 			switch username {
 			case "taken":

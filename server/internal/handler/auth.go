@@ -130,11 +130,17 @@ func (h *Handler) GetCurrentUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	user.CanInvite = h.canInvite(r)
+	if !h.withPendingTerms(w, r, user) {
+		return
+	}
 	respondJSON(w, http.StatusOK, user)
 }
 
 // issueTokens generates an access token and a fresh refresh token for user.
 func (h *Handler) issueTokens(w http.ResponseWriter, r *http.Request, user *model.User) {
+	if !h.withPendingTerms(w, r, user) {
+		return
+	}
 	access, err := h.Auth.GenerateToken(user.ID, user.Role)
 	if err != nil {
 		respondInternal(w, r, err, "token generation failed")
@@ -159,6 +165,18 @@ func (h *Handler) issueTokens(w http.ResponseWriter, r *http.Request, user *mode
 		ExpiresIn:    int(h.Auth.AccessTTL().Seconds()),
 		User:         *user,
 	})
+}
+
+// withPendingTerms sets the version of the terms the user must accept (Phase 8);
+// it answers 500 itself and returns false on a failure.
+func (h *Handler) withPendingTerms(w http.ResponseWriter, r *http.Request, user *model.User) bool {
+	pending, err := h.Store.PendingTermsVersion(r.Context(), user.ID)
+	if err != nil {
+		respondInternal(w, r, err, "internal error")
+		return false
+	}
+	user.PendingTermsVersion = pending
+	return true
 }
 
 // hashToken returns the hex SHA-256 of a refresh token: only this value is stored.

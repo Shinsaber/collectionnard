@@ -92,7 +92,7 @@ export function rowSelectingTables(src: string): number[] {
     .map((m) => lineAt(code, m.index));
 }
 
-/** Stockages du navigateur : `window.`, `globalThis.` ou `self.` devant, ou rien (ni membre, ni chaîne). */
+/** Stockages du navigateur : `window.`, `globalThis.` ou `self.` devant, ou rien (ni membre, ni chaîne, ni clé d'objet). */
 const STORAGE_RE =
   /(?:\b(?:window|globalThis|self)\.|(?<![\w$."'`]))(localStorage|sessionStorage|indexedDB|caches|cookieStore)\b|\bdocument\.(cookie)\b/g;
 
@@ -102,10 +102,16 @@ const STORAGE_RE =
  */
 export function storageAccesses(src: string): { api: string; line: number }[] {
   const code = stripComments(src);
-  return [...code.matchAll(STORAGE_RE)].map((m) => ({
-    api: m[1] ?? "document.cookie",
-    line: lineAt(code, m.index),
-  }));
+  // `{ indexedDB: … }` : une clé d'objet (catalogue i18n), pas un accès ; la branche d'un ternaire en reste un.
+  const isKey = (at: number, length: number) =>
+    /[{,]\s*$/.test(code.slice(Math.max(0, at - 80), at)) &&
+    /^\s*:/.test(code.slice(at + length));
+  return [...code.matchAll(STORAGE_RE)]
+    .filter((m) => !isKey(m.index, m[0].length))
+    .map((m) => ({
+      api: m[1] ?? "document.cookie",
+      line: lineAt(code, m.index),
+    }));
 }
 
 /** Nom de base ou de cache écrit en chaîne au lieu d'être pris dans le registre (ligne de chacun). */

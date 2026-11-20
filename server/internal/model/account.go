@@ -85,6 +85,8 @@ type RegisterRequest struct {
 	Username string `json:"username"`
 	Email    string `json:"email"`
 	Password string `json:"password"`
+	// TermsVersion accepts the terms of use; required once a version is published.
+	TermsVersion *int `json:"terms_version,omitempty"`
 }
 
 // ResetLink answers POST /users/{id}/reset-link: the token is shown this once.

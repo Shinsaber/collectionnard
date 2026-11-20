@@ -111,12 +111,16 @@ func (h *Handler) Register(w http.ResponseWriter, r *http.Request) {
 		respondError(w, http.StatusBadRequest, "weak_password", msg)
 		return
 	}
+	terms, ok := h.acceptedTerms(w, r, req.TermsVersion)
+	if !ok {
+		return
+	}
 	hash, err := bcrypt.GenerateFromPassword([]byte(req.Password), bcrypt.DefaultCost)
 	if err != nil {
 		respondInternal(w, r, err, "internal error")
 		return
 	}
-	user, err := h.Store.RegisterWithInvitation(r.Context(), hashToken(req.Token), req.Username, req.Email, string(hash))
+	user, err := h.Store.RegisterWithInvitation(r.Context(), hashToken(req.Token), req.Username, req.Email, string(hash), terms)
 	switch {
 	case errors.Is(err, store.ErrNotFound):
 		respondError(w, http.StatusUnauthorized, "invalid_invitation", "invitation unknown, used or expired")

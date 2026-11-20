@@ -39,6 +39,9 @@ const en: typeof fr = {
     domains: "Domains",
     images: "Images",
     "external-import": "External sources",
+    legal: "Legal information",
+    "accept-terms": "Terms of use",
+    "admin-legal": "Legal texts",
   },
   nav: {
     dashboard: "Home",
@@ -51,6 +54,7 @@ const en: typeof fr = {
     importExport: "Import / export",
     externalImport: "External sources",
     images: "Images",
+    legal: "Legal texts",
     domains: "Domains",
     users: "Users",
     offline: "Offline",

@@ -71,6 +71,12 @@ d'environnement (`config/config.go`) : `DATABASE_URL` et `JWT_SECRET` (≥ 32 ca
   fond s'ajoute à la liste passée à `runServer` et surveille le contexte qu'elle reçoit.
 - Erreurs comparées par `errors.Is` / `errors.As`, jamais par `==` ni par assertion de type : le linter
   `errorlint` le vérifie (audit Q-023).
+- Textes légaux (`handler/legal.go`, `store/legal.go`, Phase 8, migration 031) : une version par publication
+  (`PublishLegalDocument`, numéro calculé dans l'`INSERT`, deux publications simultanées → 409 `conflict`), lecture
+  publique sans jeton ; les conditions qui `requires_acceptance` posent `pending_terms_version` sur `/auth/me` et les
+  réponses de connexion (`withPendingTerms`, défaut du `MockStore` : rien à accepter) ; l'inscription vérifie
+  `terms_version` contre `TermsStatus` (`acceptedTerms` : 400 `terms_required`, 409 `terms_outdated`) et l'enregistre
+  avec sa date.
 - Données personnelles (Phase 8, garde G16, `TestPersonalDataIsMapped`, intégration) : toute clé étrangère vers `users`
   (avec sa règle `ON DELETE`) et toute colonne de `users` figurent dans `store/testdata/personal_data.txt`, avec leur
   sort à la suppression du compte et leur présence dans l'export. Une table qui nomme un membre, ou une règle changée,

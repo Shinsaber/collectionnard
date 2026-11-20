@@ -38,6 +38,9 @@ export default {
     domains: "Domaines",
     images: "Images",
     "external-import": "Sources externes",
+    legal: "Informations légales",
+    "accept-terms": "Conditions d'utilisation",
+    "admin-legal": "Textes légaux",
   },
   nav: {
     dashboard: "Accueil",
@@ -50,6 +53,7 @@ export default {
     importExport: "Import / export",
     externalImport: "Sources externes",
     images: "Images",
+    legal: "Textes légaux",
     domains: "Domaines",
     users: "Utilisateurs",
     offline: "Hors ligne",

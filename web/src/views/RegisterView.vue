@@ -44,6 +44,15 @@
         />
       </div>
       <PasswordFields v-model="password" />
+      <ElCheckbox v-if="terms" v-model="accepted" data-test="accept-terms">
+        {{ acceptParts[0]
+        }}<RouterLink
+          :to="legalPath('terms')"
+          target="_blank"
+          class="text-link underline"
+          >{{ t("legal.register.link") }}</RouterLink
+        >{{ acceptParts[1] }}
+      </ElCheckbox>
       <ElAlert
         v-if="error"
         type="error"
@@ -57,7 +66,7 @@
         native-type="submit"
         class="mt-1"
         :loading="loading"
-        :disabled="!password"
+        :disabled="!password || (!!terms && !accepted)"
       >
         {{ t("account.register.submit") }}
       </ElButton>
@@ -67,10 +76,13 @@
 
 <script setup lang="ts">
 // Création d'un compte depuis un lien d'invitation (/register?token=…), puis connexion (P4-0).
-import { onMounted, ref } from "vue";
+import { computed, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
-import { authApi, extractApiError } from "@/api/client";
+import { isAxiosError } from "axios";
+import { authApi, extractApiError, legalApi } from "@/api/client";
+import type { LegalDocument } from "@/api/types";
+import { legalPath } from "@/lib/legal";
 import { useAuthStore } from "@/stores/auth";
 import AppSpinner from "@/components/common/AppSpinner.vue";
 import LoadError from "@/components/common/LoadError.vue";
@@ -94,12 +106,29 @@ const email = ref("");
 const password = ref("");
 const loading = ref(false);
 const error = ref("");
+/** Conditions d'utilisation à accepter (Phase 8) ; `null` sur une instance qui n'en a pas publié. */
+const terms = ref<LegalDocument | null>(null);
+const accepted = ref(false);
+/** Phrase de la case, coupée autour du lien vers les conditions. */
+const acceptParts = computed(() =>
+  t("legal.register.accept", { link: "\u0000" }).split("\u0000"),
+);
+
+async function loadTerms(): Promise<LegalDocument | null> {
+  try {
+    return await legalApi.get("terms");
+  } catch (e) {
+    if (isAxiosError(e) && e.response?.status === 404) return null;
+    throw e;
+  }
+}
 
 async function check() {
   checking.value = true;
   checkError.value = null;
   try {
     valid.value = !!token && (await authApi.checkInvitation(token)).valid;
+    if (valid.value) terms.value = await loadTerms();
   } catch (e) {
     checkError.value = e;
   } finally {
@@ -117,6 +146,7 @@ async function submit() {
       username: username.value.trim(),
       email: email.value.trim(),
       password: password.value,
+      terms_version: terms.value?.version,
     });
     router.push("/");
   } catch (e) {

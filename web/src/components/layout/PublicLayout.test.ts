@@ -68,7 +68,10 @@ describe("PublicLayout", () => {
     expect(w.find('a[aria-label="Mon espace"]').attributes("href")).toBe("/");
     expect(w.find('[data-test="theme-toggle"]').exists()).toBe(true);
     expect(w.find('[role="group"][aria-label="Langue"]').exists()).toBe(true);
-    expect(w.find("nav").exists()).toBe(false);
+    // Pour seule navigation, les textes légaux (Phase 8).
+    expect(w.findAll("nav").map((n) => n.attributes("aria-label"))).toEqual([
+      "Informations légales",
+    ]);
     expect(w.find('a[href^="/admin"]').exists()).toBe(false);
     expect(w.find('[data-test="notification-bell"]').exists()).toBe(false);
     // Lecteur sans compte : ni notifications ni copie hors ligne demandées.

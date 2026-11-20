@@ -276,7 +276,7 @@ User "shinsaber" :
 
 | Rôle                | Droits                                                                                                                                                                                                                             |
 | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Admin**           | Crée / modifie les ItemTypes, RelationTypes, CollectionTypes et installe les paquets de domaine. Écrit et supprime dans le catalogue. Gère les comptes, les invitations, l'import / export et les images. Modère les propositions. |
+| **Admin**           | Crée / modifie les ItemTypes, RelationTypes, CollectionTypes et installe les paquets de domaine. Écrit et supprime dans le catalogue. Gère les comptes, les invitations, l'import / export et les images. Modère les propositions. Publie les textes légaux (Phase 8). |
 | **Contributeur**    | (Phase 4, P4-3) Écrit directement dans le catalogue (items, relations, images, sources externes), sans supprimer d'item ; modère les propositions des autres. Ni méta-types ni administration.                                     |
 | **Modérateur**      | (Phase 6, I-1) Traite les signalements avec les admins : masque, rétablit ou classe sans suite un avis, un commentaire ou un article (I-1 à I-3), valide les articles proposés, consulte le journal et l'historique d'un membre ; n'écrit pas dans le catalogue (rôle unique par compte)                   |
 | **Membre** (`user`) | Crée ses collections (visibilité au choix), y ajoute des items existants, consulte le catalogue ; propose des créations ou corrections, modérées ; signale ; invite si `MEMBER_INVITES`.                                           |
@@ -684,8 +684,11 @@ CC BY-SA 4.0 ; refresh token en cookie `HttpOnly`.
 
 - [x] **Lot 0 — Filet de la vie privée** (2026-11-20) : registre des stockages du navigateur, gardes G13 à G16
       (stockages déclarés, CSP sans tiers, cookies déclarés, carte des données personnelles par colonne).
-- [ ] **Lot 1 — Textes légaux** : mentions légales, conditions d'utilisation, confidentialité, sources et licences ;
-      pied de page partout, acceptation des conditions à l'inscription et à chaque nouvelle version.
+- [x] **Lot 1a — Textes légaux** (2026-11-20) : mentions légales, conditions d'utilisation et confidentialité éditées
+      et versionnées par un admin (modèles fr / en livrés), pied de page partout, acceptation des conditions à
+      l'inscription et à chaque version qui la demande.
+- [ ] **Lot 1b — Sources et licences** : attribution des sources, notices des bibliothèques et des polices, licence
+      CC BY-SA du catalogue sur les fiches et dans l'export, lien vers le code source (réglage d'instance).
 - [ ] **Lot 2 — Droits sur ses données** : export du compte, rectification de l'e-mail, suppression du compte.
 - [ ] **Lot 3 — Conservation** : traces d'identification (LCEN), purges selon les durées décidées, rotation des
       journaux.

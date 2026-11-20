@@ -51,10 +51,13 @@ type User struct {
 	// CanInvite: GET /auth/me only — the user may create invitations.
 	ProfileVisibility string `json:"profile_visibility"`
 	// AcceptsRecommendations: other members may recommend items to them (I-4).
-	AcceptsRecommendations bool      `json:"accepts_recommendations"`
-	CanInvite              bool      `json:"can_invite,omitempty"`
-	CreatedAt              time.Time `json:"created_at"`
-	UpdatedAt              time.Time `json:"updated_at"`
+	AcceptsRecommendations bool `json:"accepts_recommendations"`
+	CanInvite              bool `json:"can_invite,omitempty"`
+	// PendingTermsVersion: GET /auth/me and sign-in answers only — the version of
+	// the terms the member must accept (POST /me/terms), nil when none.
+	PendingTermsVersion *int      `json:"pending_terms_version,omitempty"`
+	CreatedAt           time.Time `json:"created_at"`
+	UpdatedAt           time.Time `json:"updated_at"`
 }
 
 // ---------------------------------------------------------------------------

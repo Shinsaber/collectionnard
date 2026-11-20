@@ -14,6 +14,7 @@ import graph from "./graph";
 import history from "./history";
 import items from "./items";
 import layout from "./layout";
+import legal from "./legal";
 import loans from "./loans";
 import moderation from "./moderation";
 import notifications from "./notifications";
@@ -41,6 +42,7 @@ const fr = {
   history,
   items,
   layout,
+  legal,
   loans,
   moderation,
   notifications,

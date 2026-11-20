@@ -32,6 +32,7 @@
           }}</RouterLink>
         </div>
         <router-view />
+        <LegalFooter class="mt-12" />
       </main>
     </div>
 
@@ -55,6 +56,7 @@ import NavIcon from "./NavIcon.vue";
 import AppMoreSheet from "./AppMoreSheet.vue";
 import AppSidebar from "./AppSidebar.vue";
 import AppTabBar from "./AppTabBar.vue";
+import LegalFooter from "./LegalFooter.vue";
 import AppTopBar from "./AppTopBar.vue";
 
 const { t } = useI18n();

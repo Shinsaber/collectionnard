@@ -26,11 +26,11 @@ func TestInvitationLifecycle(t *testing.T) {
 	if _, err := st.CheckInvitation(ctx, "hash-1"); err != nil {
 		t.Errorf("check: %v", err)
 	}
-	u, err := st.RegisterWithInvitation(ctx, "hash-1", "camille", "camille@example.org", "pw")
+	u, err := st.RegisterWithInvitation(ctx, "hash-1", "camille", "camille@example.org", "pw", nil)
 	if err != nil || u.Role != model.RoleUser {
 		t.Fatalf("register: %v %+v", err, u)
 	}
-	if _, err := st.RegisterWithInvitation(ctx, "hash-1", "other", "other@example.org", "pw"); !errors.Is(err, store.ErrNotFound) {
+	if _, err := st.RegisterWithInvitation(ctx, "hash-1", "other", "other@example.org", "pw", nil); !errors.Is(err, store.ErrNotFound) {
 		t.Errorf("second use: %v", err)
 	}
 	if _, err := st.CheckInvitation(ctx, "hash-1"); !errors.Is(err, store.ErrNotFound) {
@@ -48,10 +48,10 @@ func TestInvitationLifecycle(t *testing.T) {
 	if _, err := st.CreateInvitation(ctx, "hash-2", admin.ID, model.RoleAdmin, "", time.Now().Add(time.Hour)); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := st.RegisterWithInvitation(ctx, "hash-2", "CAMILLE", "c2@example.org", "pw"); !errors.Is(err, store.ErrConflict) {
+	if _, err := st.RegisterWithInvitation(ctx, "hash-2", "CAMILLE", "c2@example.org", "pw", nil); !errors.Is(err, store.ErrConflict) {
 		t.Errorf("taken username: %v", err)
 	}
-	if u, err := st.RegisterWithInvitation(ctx, "hash-2", "dom", "dom@example.org", "pw"); err != nil || u.Role != model.RoleAdmin {
+	if u, err := st.RegisterWithInvitation(ctx, "hash-2", "dom", "dom@example.org", "pw", nil); err != nil || u.Role != model.RoleAdmin {
 		t.Errorf("admin invitation after a conflict: %v %+v", err, u)
 	}
 
@@ -60,7 +60,7 @@ func TestInvitationLifecycle(t *testing.T) {
 	if exp.Status != model.InvitationExpired {
 		t.Errorf("expired status: %s", exp.Status)
 	}
-	if _, err := st.RegisterWithInvitation(ctx, "hash-3", "late", "late@example.org", "pw"); !errors.Is(err, store.ErrNotFound) {
+	if _, err := st.RegisterWithInvitation(ctx, "hash-3", "late", "late@example.org", "pw", nil); !errors.Is(err, store.ErrNotFound) {
 		t.Errorf("expired: %v", err)
 	}
 	if err := st.DeleteInvitation(ctx, exp.ID); err != nil {

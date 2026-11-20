@@ -93,6 +93,7 @@ describe("AppMoreSheet", () => {
       "/admin/import-export",
       "/admin/external-import",
       "/admin/images",
+      "/admin/legal",
     ]);
   });
 

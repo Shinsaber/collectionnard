@@ -302,6 +302,11 @@ tags:
     description: |
       État de santé de l'API (connexion à la base). Public, utilisé par le healthcheck
       docker-compose et la supervision.
+  - name: Legal
+    description: |
+      Textes légaux de l'instance (Phase 8) : mentions légales, conditions d'utilisation, politique de
+      confidentialité. Lus par tous, publiés par un admin, versionnés ; l'acceptation des conditions est gardée par
+      membre (version et date).
 
 # =============================================================================
 # Sécurité
@@ -429,6 +434,12 @@ components:
           description: |
             `GET /auth/me` seulement — l'utilisateur peut créer des invitations (admin, ou membre si
             `MEMBER_INVITES` est activé).
+        pending_terms_version:
+          type: integer
+          minimum: 1
+          description: |
+            `GET /auth/me` et réponses de connexion seulement — version des conditions d'utilisation que le membre
+            doit accepter (`POST /me/terms`) ; absente quand il n'a rien à accepter.
         created_at:
           type: string
           format: date-time
@@ -524,7 +535,55 @@ components:
         username: { type: string, minLength: 2, maxLength: 100, pattern: "^[A-Za-z0-9_.-]+$" }
         email: { type: string, format: email }
         password: { type: string, minLength: 8 }
+        terms_version:
+          type: integer
+          minimum: 1
+          description: |
+            Version des conditions d'utilisation acceptée (`GET /legal/terms`), avec l'âge minimum qu'elles fixent.
+            Requise dès qu'une version est publiée.
 
+    LegalKind:
+      type: string
+      description: |
+        Sorte de texte légal (Phase 8) : mentions légales (`legal_notice`), conditions d'utilisation (`terms`),
+        politique de confidentialité (`privacy`).
+      enum: [legal_notice, terms, privacy]
+
+    LegalText:
+      type: object
+      description: Texte en Markdown, une entrée par langue de l'interface (au moins une).
+      minProperties: 1
+      propertyNames: { enum: [fr, en] }
+      additionalProperties: { type: string, minLength: 1, maxLength: 100000 }
+      example: { fr: "## Éditeur\n\nParticulier, à titre non professionnel.", en: "## Publisher\n\nAn individual." }
+
+    LegalDocument:
+      type: object
+      description: Une version publiée d'un texte légal.
+      required: [kind, version, body, requires_acceptance, published_at]
+      properties:
+        kind: { $ref: "#/components/schemas/LegalKind" }
+        version: { type: integer, minimum: 1 }
+        body: { $ref: "#/components/schemas/LegalText" }
+        requires_acceptance:
+          type: boolean
+          description: Conditions d'utilisation seulement — cette version demande une nouvelle acceptation.
+        published_at: { type: string, format: date-time }
+
+    LegalDocumentCreate:
+      type: object
+      required: [body]
+      properties:
+        body: { $ref: "#/components/schemas/LegalText" }
+        requires_acceptance:
+          type: boolean
+          description: Conditions d'utilisation seulement ; absent = faux.
+
+    TermsAcceptance:
+      type: object
+      required: [version]
+      properties:
+        version: { type: integer, minimum: 1, description: Version des conditions d'utilisation acceptée. }
     ResetLink:
       type: object
       description: Lien de réinitialisation du mot de passe, montré cette seule fois (`/reset-password?token=…`).
@@ -2696,7 +2755,8 @@ components:
             `already_recommended` (409), `author_not_named` (422). Lots (P7-1) : `invalid_quantity`,
             `lots_not_mergeable`, `invalid_sort` (422). Amis (P7-2) : `friendship_exists`, `member_blocked`,
             `friend_links_limit` (409). Prêts (P7-3) : `not_lendable`, `borrower_not_friend`, `loan_exceeds_lot`
-            (422). Cadeaux (P7-4) : `reservation_exceeds_lot` (422), `gift_state` (409).
+            (422). Cadeaux (P7-4) : `reservation_exceeds_lot` (422), `gift_state` (409). Textes légaux (Phase 8) :
+            `terms_required` (400), `terms_outdated` (409).
 
             Chaque réponse d'erreur d'une opération nomme les codes qu'elle émet : entre accents graves dans sa
             description, ou par son exemple. Un client doit prévoir un libellé générique pour un code inconnu.
@@ -2755,6 +2815,8 @@ components:
             - loan_exceeds_lot
             - reservation_exceeds_lot
             - gift_state
+            - terms_required
+            - terms_outdated
           example: validation_error
         message:
           type: string
@@ -3675,6 +3737,128 @@ paths:
                 error: database
 
   # ===========================================================================
+  # Legal
+  # ===========================================================================
+  /legal/{kind}:
+    parameters:
+      - name: kind
+        in: path
+        required: true
+        description: Sorte de texte.
+        schema: { $ref: "#/components/schemas/LegalKind" }
+    get:
+      tags: [Legal]
+      summary: Lire un texte légal
+      description: |
+        Public, sans authentification : la dernière version publiée du texte, ou celle que nomme `version`
+        (les versions passées restent lisibles). Le corps est en Markdown, une entrée par langue ; le front se
+        replie sur une autre langue quand celle du lecteur manque.
+      operationId: getLegalDocument
+      security: []
+      parameters:
+        - name: version
+          in: query
+          required: false
+          description: Version à lire ; absente, la dernière.
+          schema: { type: integer, minimum: 1 }
+      responses:
+        "200":
+          description: Le texte.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LegalDocument" }
+        "400":
+          description: "`version` n'est pas un entier positif (`bad_request`)."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "404":
+          description: Sorte inconnue, aucune version publiée, ou version inconnue (`not_found`).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/InternalError" }
+    post:
+      tags: [Legal]
+      summary: Publier une version d'un texte légal
+      description: |
+        **Admin uniquement.** Publie la version suivante du texte (la première est la 1), sans brouillon : elle
+        devient aussitôt celle que lisent les visiteurs. Pour les conditions d'utilisation,
+        `requires_acceptance` demande à chaque membre de les accepter à nouveau (changement important) ; une
+        correction de forme le laisse à faux. Ignoré pour les autres sortes.
+      operationId: publishLegalDocument
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/LegalDocumentCreate" }
+      responses:
+        "201":
+          description: Version publiée.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LegalDocument" }
+        "400":
+          description: JSON invalide (`bad_request`).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404":
+          description: Sorte inconnue (`not_found`).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: Une autre version vient d'être publiée en même temps (`conflict`) ; relire puis republier.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "422":
+          description: |
+            Corps vide, langue inconnue ou texte trop long (`validation_error`) ; au moins une langue est
+            requise, chaque texte fait 100 000 caractères au plus.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/InternalError" }
+
+  /me/terms:
+    post:
+      tags: [Legal]
+      summary: Accepter les conditions d'utilisation
+      description: |
+        Enregistre l'acceptation par le membre de la version `version` des conditions d'utilisation (date
+        comprise). La version doit exister et ne pas être antérieure à la dernière version qui demande une
+        acceptation (`pending_terms_version` de `GET /auth/me`).
+      operationId: acceptTerms
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TermsAcceptance" }
+      responses:
+        "204":
+          description: Acceptation enregistrée.
+        "400":
+          description: JSON invalide ou version manquante (`bad_request`).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "409":
+          description: |
+            Version inconnue, ou antérieure à celle qu'il faut accepter (`terms_outdated`) : une nouvelle version
+            a été publiée entre-temps.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+              example: { error: terms_outdated, message: a newer version of the terms must be accepted }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "500": { $ref: "#/components/responses/InternalError" }
+  # ===========================================================================
   # Auth
   # ===========================================================================
   /auth/login:
@@ -3865,7 +4049,8 @@ paths:
       summary: Créer un compte depuis une invitation
       description: |
         Public. Crée le compte avec le rôle de l'invitation, consomme l'invitation (usage unique) et connecte
-        l'utilisateur (même réponse que `POST /auth/login`). Limité comme `/auth/login`.
+        l'utilisateur (même réponse que `POST /auth/login`). Limité comme `/auth/login`. Dès qu'une version des
+        conditions d'utilisation est publiée, `terms_version` l'accepte : elle est enregistrée avec sa date.
       operationId: register
       security: []
       requestBody:
@@ -3883,7 +4068,8 @@ paths:
           description: |
             JSON invalide ou jeton manquant (`bad_request`) ; nom d'utilisateur hors format, 2 à 100 lettres,
             chiffres, « _ », « . » ou « - » (`invalid_username`) ; adresse e-mail invalide (`invalid_email`) ;
-            mot de passe de moins de 8 caractères ou de plus de 72 octets (`weak_password`).
+            mot de passe de moins de 8 caractères ou de plus de 72 octets (`weak_password`) ; conditions
+            d'utilisation publiées mais non acceptées (`terms_required`).
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
@@ -3894,7 +4080,9 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
         "409":
-          description: Nom d'utilisateur (sans casse) ou adresse e-mail déjà utilisé (`account_exists`).
+          description: |
+            Nom d'utilisateur (sans casse) ou adresse e-mail déjà utilisé (`account_exists`) ; version des conditions
+            inconnue, ou antérieure à celle qu'il faut accepter (`terms_outdated`).
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }

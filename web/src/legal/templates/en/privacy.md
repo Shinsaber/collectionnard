@@ -1,0 +1,59 @@
+## Data controller
+
+[Identity or capacity of the data controller, and how to reach them: contact email address.]
+
+## Data processed
+
+- **Account**: username, email address, password (kept as a hash, never in clear), role, creation date and acceptance
+  of the terms of use; optional profile (display name, bio, avatar) and visibility settings. To create and manage your
+  account, under the terms of use.
+- **Collections and activity**: collections, copies and their photos, loans, wish lists and gifts, reviews, comments,
+  articles, reactions, proposals, recommendations, friends, blocks, notifications. To provide the service, under the
+  terms of use.
+- **Catalogue contributions**: history of the changes to records. For the quality and traceability of the shared
+  catalogue (legitimate interest).
+- **Moderation**: reports, decisions and moderation log, including a copy of the content concerned. To enforce the
+  rules and answer reports (legitimate interest, obligations of the host).
+- **Security**: technical logs (IP address, date, requested page, result) and rate limits. To protect the service
+  (legitimate interest).
+- **Identification of content authors**: for each published content, the IP address, date and type of operation; the
+  identifiers of a closed account. Legal obligation of the host (French LCEN, article 6; decrees no. 2021-1362 and
+  2021-1363): this data is disclosed only at the request of a judicial authority.
+
+No data is sold, used for advertising or profiling, or subject to an automated decision.
+
+## Recipients
+
+The data is hosted by [host], in the European Union; none leaves it. Other members only see what your visibility
+settings show them. Searches in open sources (Wikidata, BnF, MusicBrainz, TVmaze) are made by the server: they send
+neither your identity nor your IP address.
+
+## Retention periods
+
+- Account and content: as long as the account exists. When it is deleted, your reviews, comments and articles are
+  erased or anonymised, as you choose; your catalogue contributions remain, without your name.
+- Identifiers of a closed account and traces of content creation: one year.
+- Technical logs: six months.
+- Notifications: six months after being read, one year otherwise.
+- Invitations: three months after they expire, one year after they are used.
+- Reset links, friend links and revoked share links: thirty days.
+- Closed reports: one year; moderation log: two years.
+- Backups: thirty rolling days (a deleted account still appears in them during that time).
+
+## Your rights
+
+You have the rights of access, rectification, erasure, restriction, objection and portability. From "My profile", you
+change your information, export your data and delete your account; for any other request, write to the contact
+address (answer within one month). You can lodge a complaint with the French data protection authority, the
+[CNIL](https://www.cnil.fr/en/home).
+
+## Security
+
+Passwords kept as hashes, encrypted connections, access limited by role, regular audits. A data breach that presents a
+risk is notified to the CNIL within 72 hours, and you are informed if the risk is high.
+
+## Cookies and storage on your device
+
+The site sets no audience measurement or advertising cookie, and loads no resource from another site. It keeps on
+your device only what the service needs: your session, your preferences and, if you ask for it, the offline copy of
+your collections. These storages are exempt from consent; the full list follows.

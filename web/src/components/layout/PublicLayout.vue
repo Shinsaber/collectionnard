@@ -34,6 +34,7 @@
     >
       <RouterView />
     </main>
+    <LegalFooter class="px-4 pb-6" />
     <AnnounceRegion />
   </div>
 </template>
@@ -47,6 +48,7 @@ import { useAuthStore } from "@/stores/auth";
 import AnnounceRegion from "@/components/common/AnnounceRegion.vue";
 import AppLogo from "./AppLogo.vue";
 import LangSwitch from "./LangSwitch.vue";
+import LegalFooter from "./LegalFooter.vue";
 import ThemeToggle from "./ThemeToggle.vue";
 
 const { t } = useI18n();

@@ -39,6 +39,7 @@ const ADMIN = [
   "/admin/import-export",
   "/admin/external-import",
   "/admin/images",
+  "/admin/legal",
 ];
 
 async function mountSidebar(role: Role, path = "/") {

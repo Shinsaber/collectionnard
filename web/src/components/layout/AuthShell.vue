@@ -15,12 +15,14 @@
 
     <!-- Sélecteur de langue (la coquille de l'application n'est pas visible ici) -->
     <LangSwitch />
+    <LegalFooter />
   </main>
 </template>
 
 <script setup lang="ts">
 import AppLogo from "@/components/layout/AppLogo.vue";
 import LangSwitch from "@/components/layout/LangSwitch.vue";
+import LegalFooter from "@/components/layout/LegalFooter.vue";
 
 defineProps<{ subtitle: string }>();
 </script>

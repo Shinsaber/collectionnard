@@ -69,6 +69,8 @@ func (h *Handler) Router() chi.Router {
 
 	// Public: liveness/readiness (compose healthcheck, monitoring)
 	r.Get("/api/v1/healthz", h.Healthz)
+	// Textes légaux (Phase 8) : lus par tous, sans jeton.
+	r.Get("/api/v1/legal/{kind}", h.GetLegalDocument)
 
 	// Public, rate-limited per IP (LOGIN_RATE_LIMIT per minute), with two separate
 	// counters: the routes that take credentials or one-time tokens (credential
@@ -139,6 +141,7 @@ func (h *Handler) Router() chi.Router {
 		r.Get("/api/v1/auth/me", h.GetCurrentUser)
 		r.Put("/api/v1/me/profile", h.UpdateProfile)
 		r.Put("/api/v1/me/password", h.ChangePassword)
+		r.Post("/api/v1/me/terms", h.AcceptTerms)
 		// Invitations : admins, ou membres si MEMBER_INVITES (contrôlé par le handler).
 		r.Get("/api/v1/invitations", h.ListInvitations)
 		r.Post("/api/v1/invitations", h.CreateInvitation)
@@ -320,6 +323,7 @@ func (h *Handler) Router() chi.Router {
 			r.Get("/api/v1/users", h.ListUsers)
 			r.Put("/api/v1/users/{id}", h.UpdateUser)
 			r.Post("/api/v1/users/{id}/reset-link", h.CreateResetLink)
+			r.Post("/api/v1/legal/{kind}", h.PublishLegalDocument)
 
 			r.Get("/api/v1/export", h.ExportCatalog)
 			r.Post("/api/v1/import", h.ImportCatalog)

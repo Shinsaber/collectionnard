@@ -7,6 +7,9 @@ import {
 } from "./tokens";
 import type {
   Article,
+  LegalDocument,
+  LegalDocumentCreate,
+  LegalKind,
   ArticleWrite,
   Block,
   BlockCreate,
@@ -1150,4 +1153,22 @@ export const externalApi = {
     http
       .post<Proposal>(`${external(connector)}/propose`, req)
       .then((r) => r.data),
+};
+
+// ── Textes légaux (Phase 8, lot 1) ────────────────────────────────────
+export const legalApi = {
+  /** Dernière version publiée, ou `version` (public, sans session). */
+  get: (kind: LegalKind, version?: number) =>
+    http
+      .get<LegalDocument>(`/legal/${kind}`, {
+        ...publicRead,
+        params: version ? { version } : undefined,
+      })
+      .then((r) => r.data),
+  /** Admin : publie la version suivante. */
+  publish: (kind: LegalKind, data: LegalDocumentCreate) =>
+    http.post<LegalDocument>(`/legal/${kind}`, data).then((r) => r.data),
+  /** Le membre accepte cette version des conditions d'utilisation. */
+  acceptTerms: (version: number) =>
+    http.post<void>("/me/terms", { version }).then(() => undefined),
 };

@@ -37,6 +37,8 @@ export interface User {
   /** Les autres membres peuvent lui recommander des items (I-4). */
   accepts_recommendations?: boolean;
   can_invite?: boolean;
+  /** GET /auth/me et réponses de connexion : version des conditions d'utilisation à accepter (Phase 8). */
+  pending_terms_version?: number;
   created_at: string;
   updated_at: string;
 }
@@ -98,6 +100,8 @@ export interface RegisterRequest {
   username: string;
   email: string;
   password: string;
+  /** Version des conditions d'utilisation acceptée ; requise dès qu'une version est publiée. */
+  terms_version?: number;
 }
 
 export interface ResetLink {
@@ -1327,4 +1331,22 @@ export interface ConnectorInfo {
   editions_by_work: boolean;
   /** Code de recherche d'une édition : `editions?isbn=` ou `editions?barcode=`. */
   edition_code: "isbn" | "barcode";
+}
+
+// ---------- Textes légaux (Phase 8, lot 1 : docs/phases/ouverture-publique.md) ----------
+export type LegalKind = "legal_notice" | "terms" | "privacy";
+
+/** Une version publiée : Markdown par langue de l'interface (au moins une). */
+export interface LegalDocument {
+  kind: LegalKind;
+  version: number;
+  body: Record<string, string>;
+  /** Conditions seulement : cette version demande une nouvelle acceptation. */
+  requires_acceptance: boolean;
+  published_at: string;
+}
+
+export interface LegalDocumentCreate {
+  body: Record<string, string>;
+  requires_acceptance?: boolean;
 }

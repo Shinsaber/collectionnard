@@ -246,24 +246,45 @@ lot, chacun avec ses tests ([`tests.md`](../tests.md) § 5).
 
 ### Lot 1 — Textes légaux et acceptation des conditions
 
-- **Modèle** (migration 031) : table des textes (`legal_notice`, `terms`, `privacy`), une ligne par langue et par
-  version, corps en Markdown, date et auteur de publication ; `users.terms_version` et `users.terms_accepted_at`.
-- **API** : lecture publique d'un texte dans sa dernière version ; édition et publication par un admin ; acceptation
-  par le membre ; `POST /auth/register` exige l'acceptation (case non cochée d'avance, âge de la décision 4) ; la
-  connexion signale des conditions à accepter.
-- **Front** : pages publiques « Mentions légales », « Conditions d'utilisation », « Confidentialité » (section des
-  stockages tirée du registre du lot 0) et « Sources et licences » (attribution des sources de données, notices des
-  bibliothèques et des polices, produites à la construction) ; pied de page dans les trois coquilles (application,
-  pages publiques, connexion et inscription) ; écran d'acceptation d'une nouvelle version ; page admin d'édition, avec
-  aperçu par `MarkdownBody`.
+Livré en deux commits : 1a (les textes, leur acceptation) puis 1b (sources et licences).
+
+#### 1a — Textes et acceptation (livré le 2026-11-20)
+
+- **Modèle** (migration 031) : `legal_documents`, une ligne par version et par sorte (`legal_notice`, `terms`,
+  `privacy`), numérotée à partir de 1 pour chacune, corps en Markdown par langue (JSONB), `requires_acceptance`, date
+  et auteur de publication (`SET NULL`, déclaré dans la carte du lot 0) ; `users.terms_version` et
+  `users.terms_accepted_at`, preuve de l'acceptation.
+- **API** : `GET /legal/{kind}` (public, sans jeton ; `?version=` pour une version passée) ; `POST /legal/{kind}`
+  (admin) publie la version suivante, sans brouillon ; `POST /me/terms` enregistre l'acceptation ; `POST
+  /auth/register` exige `terms_version` dès qu'une version est publiée (400 `terms_required`, 409 `terms_outdated` pour
+  une version inconnue ou antérieure à celle qu'il faut accepter) ; `GET /auth/me` et les réponses de connexion portent
+  `pending_terms_version`. Une version qui ne demande pas d'acceptation (correction de forme) ne redemande rien.
+- **Rendu** : mode « document » de `lib/markdown.ts`, pour un texte écrit par un admin : titres (le moins profond
+  devient un h2 sous le h1 de la page, qu'on écrive `#` ou `##` : axe l'a relevé sur le premier essai) et liens vers une
+  page de l'application gardés dans l'onglet ; même liste blanche que les avis pour le reste.
+- **Front** : pages publiques `/legal/notice`, `/legal/terms`, `/legal/privacy` (la politique est suivie de la liste
+  des stockages, tirée du registre du lot 0) ; pied de page `LegalFooter` dans les trois coquilles (application, pages
+  publiques, connexion et inscription) ; case « J'ai l'âge requis et j'accepte les conditions d'utilisation » à
+  l'inscription, non cochée d'avance ; écran `/accept-terms`, où le routeur mène tant qu'une version reste à accepter
+  (les textes légaux restent lisibles ; refuser, c'est se déconnecter) ; page admin « Textes légaux » (un onglet par
+  texte, une langue à la fois, aperçu, « Partir du modèle », alerte sur les passages entre crochets, confirmation avant
+  de publier et avant de quitter sans publier).
+- **Modèles livrés** (`web/src/legal/templates/<langue>/<sorte>.md`), en français et en anglais : ils décrivent le
+  service tel qu'il sera à l'ouverture, lots 2 à 4 compris (export, suppression avec choix, traces d'identification,
+  signalement par tous) ; restent à compléter l'hébergeur (OVH) et le contact.
+- **Défaut trouvé par les contrôles du navigateur** : sur téléphone, le bouton flottant « Ajouter un item » cachait le
+  pied de page d'une collection ; une page qui a un bouton flottant réserve désormais sa place sous le contenu
+  (`main.css`).
+
+#### 1b — Sources et licences (à faire)
+
+- **Page « Sources et licences »** (`/legal/sources`, dans le pied de page) : attribution des sources de données,
+  notices des bibliothèques et des polices embarquées, produites à la construction.
 - **Licence du catalogue** (décision 11) : CC BY-SA 4.0 dite sur la fiche d'un item (avec un lien vers son
   historique, qui nomme les contributeurs) et dans « Sources et licences » ; l'export du catalogue porte la licence et
   l'attribution des sources. Les images, les avis, commentaires, articles et profils en sont exclus.
 - **Lien vers le code source** : réglage de l'instance (URL vide = pas de lien), affiché dans « Sources et licences » ;
   vide tant que le mainteneur ne le remplit pas (§ 3).
-- **Modèles livrés** en français et en anglais, déjà remplis de ce que fait le logiciel (stockages, durées, droits,
-  sources, licence du catalogue, règles de modération au sens de l'art. 14 du DSA, âge minimum) ; restent à compléter
-  par l'instance l'hébergeur (OVH, décision 2) et le contact.
 
 ### Lot 2 — Droits sur ses données
 

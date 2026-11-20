@@ -220,6 +220,14 @@ html.dark .el-button--primary {
   --el-button-active-text-color: var(--c-primary-ink);
 }
 
+/* Bouton flottant (`data-fab`, sous `md`, de 5,5 à 9 rem du bas) : le bas du contenu reste au-dessus de lui, pied de
+   page des textes légaux compris (Phase 8). Hors couche, pour l'emporter sur le `pb-28` de la coquille. */
+@media (max-width: 767.98px) {
+  #contenu:has([data-fab]) {
+    padding-bottom: calc(10rem + env(safe-area-inset-bottom));
+  }
+}
+
 @layer base {
   /* Sous `lg`, barre du haut collante et barre d'onglets fixe : le défilement vers un champ focalisé les évite
      (WCAG 2.4.11, audit U-043). */
@@ -725,4 +733,31 @@ html.dark .el-button--primary {
 }
 .review-body pre {
   overflow-x: auto;
+}
+
+/* Texte légal (mode « document » de lib/markdown.ts, Phase 8) : titres et paragraphes aérés. */
+.legal-body {
+  line-height: 1.6;
+}
+.legal-body h2 {
+  margin-block: 1.6em 0.4em;
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+.legal-body h3 {
+  margin-block: 1.2em 0.3em;
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+.legal-body h4 {
+  margin-block: 1em 0.2em;
+  font-weight: 700;
+}
+.legal-body > :first-child {
+  margin-block-start: 0;
+}
+.legal-body p,
+.legal-body ul,
+.legal-body ol {
+  margin-block: 0.7em;
 }

@@ -1,6 +1,6 @@
 import { defineStore } from "pinia";
 import { ref, computed } from "vue";
-import { authApi, meApi } from "@/api/client";
+import { authApi, legalApi, meApi } from "@/api/client";
 import {
   clearTokens,
   getAccessToken,
@@ -61,6 +61,12 @@ export const useAuthStore = defineStore("auth", () => {
     if (user.value) user.value.can_invite = canInvite;
   }
 
+  /** Le membre accepte cette version des conditions d'utilisation (Phase 8) : plus rien à accepter. */
+  async function acceptTerms(version: number) {
+    await legalApi.acceptTerms(version);
+    if (user.value) user.value.pending_terms_version = undefined;
+  }
+
   async function fetchMe() {
     if (!isAuthenticated.value) return;
     try {
@@ -111,6 +117,7 @@ export const useAuthStore = defineStore("auth", () => {
     login,
     register,
     changePassword,
+    acceptTerms,
     fetchMe,
     logout,
   };

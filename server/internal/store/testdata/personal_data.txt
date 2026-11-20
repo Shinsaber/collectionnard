@@ -22,6 +22,8 @@ users.profile_visibility      | supprimée ; exportée
 users.accepts_recommendations | supprimé ; exporté
 users.disabled_at             | supprimée ; exportée
 users.updated_at              | supprimée ; exportée
+users.terms_version           | gardée un an avec les identifiants du compte fermé, preuve de l'acceptation des conditions (décision 6) ; exportée
+users.terms_accepted_at       | gardée un an avec les identifiants du compte fermé, preuve de l'acceptation des conditions (décision 6) ; exportée
 
 # Ce que le membre possède ou écrit.
 collections.user_id → users NO ACTION       | collections, lots, prêts et liens de partage supprimés avec le compte (lot 2 : passer en CASCADE, la suppression échoue aujourd'hui) ; exportées
@@ -62,3 +64,4 @@ proposals.reviewer_id → users SET NULL      | décision gardée sans nom ; non
 reports.handled_by → users SET NULL         | traitement gardé sans nom ; non exporté
 moderation_log.moderator_id → users SET NULL | journal gardé deux ans sans le nom du modérateur (décision 7) ; non exporté
 password_resets.created_by → users SET NULL | lien purgé 30 jours après usage ou expiration (décision 7) ; non exporté
+legal_documents.published_by → users SET NULL | version du texte gardée sans le nom de l'admin qui l'a publiée ; non exportée

@@ -81,9 +81,9 @@ func (m *MockStore) CheckInvitation(ctx context.Context, tokenHash string) (time
 	return time.Time{}, store.ErrNotFound
 }
 
-func (m *MockStore) RegisterWithInvitation(ctx context.Context, tokenHash, username, email, passwordHash string) (*model.User, error) {
+func (m *MockStore) RegisterWithInvitation(ctx context.Context, tokenHash, username, email, passwordHash string, termsVersion *int) (*model.User, error) {
 	if m.RegisterWithInvitationFn != nil {
-		return m.RegisterWithInvitationFn(ctx, tokenHash, username, email, passwordHash)
+		return m.RegisterWithInvitationFn(ctx, tokenHash, username, email, passwordHash, termsVersion)
 	}
 	return nil, store.ErrNotFound
 }

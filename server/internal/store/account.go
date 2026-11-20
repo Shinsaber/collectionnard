@@ -206,7 +206,9 @@ func (s *PgStore) CheckInvitation(ctx context.Context, tokenHash string) (time.T
 // RegisterWithInvitation creates an account with the role of a usable
 // invitation and consumes it, in one transaction. ErrNotFound: invitation
 // unknown, used or expired; ErrConflict: username or email taken.
-func (s *PgStore) RegisterWithInvitation(ctx context.Context, tokenHash, username, email, passwordHash string) (*model.User, error) {
+// termsVersion, when set, is the version of the terms accepted at sign-up
+// (checked by the handler against TermsStatus), recorded with the date.
+func (s *PgStore) RegisterWithInvitation(ctx context.Context, tokenHash, username, email, passwordHash string, termsVersion *int) (*model.User, error) {
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
 		return nil, err
@@ -222,8 +224,9 @@ func (s *PgStore) RegisterWithInvitation(ctx context.Context, tokenHash, usernam
 	if err != nil {
 		return nil, err
 	}
-	u, err := scanUser(tx.QueryRow(ctx, `INSERT INTO users (username, email, password, role) VALUES ($1, $2, $3, $4)
-		RETURNING `+userColumns, username, email, passwordHash, role))
+	u, err := scanUser(tx.QueryRow(ctx, `INSERT INTO users (username, email, password, role, terms_version, terms_accepted_at)
+		VALUES ($1, $2, $3, $4, $5, CASE WHEN $5::int IS NULL THEN NULL ELSE now() END)
+		RETURNING `+userColumns, username, email, passwordHash, role, termsVersion))
 	if err != nil {
 		if isUniqueViolation(err) {
 			return nil, ErrConflict

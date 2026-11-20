@@ -100,3 +100,58 @@ describe("routeur — titre et focus à chaque page", () => {
     expect(document.title).toBe("Mes collections · Collectionnard");
   });
 });
+
+// Phase 8 : une version des conditions d'utilisation qui demande une acceptation passe avant toute autre page ; les
+// textes légaux restent lisibles, avec ou sans session.
+describe("routeur — conditions d'utilisation à accepter", () => {
+  async function signIn(pending?: number) {
+    setActivePinia(createPinia());
+    localStorage.clear();
+    const { useAuthStore } = await import("@/stores/auth");
+    const auth = useAuthStore();
+    auth.token = "jeton";
+    auth.user = {
+      id: "u1",
+      username: "camille",
+      email: "",
+      role: "user",
+      pending_terms_version: pending,
+      created_at: "",
+      updated_at: "",
+    };
+    // Le routeur est partagé entre les tests : on part d'une page publique, pour que chaque navigation ait lieu.
+    await router.push("/legal/notice");
+    return auth;
+  }
+  afterEach(() => {
+    window.history.replaceState({}, "", "/");
+  });
+
+  it("mène à l'acceptation, avec le retour vers la page demandée", async () => {
+    await signIn(3);
+    await router.push("/collections?page=2");
+    const current = router.currentRoute.value;
+    expect(current.name).toBe("accept-terms");
+    expect(current.query.redirect).toBe("/collections?page=2");
+  });
+
+  it("laisse lire les textes légaux pendant ce temps", async () => {
+    await signIn(3);
+    await router.push("/legal/terms");
+    expect(router.currentRoute.value.name).toBe("legal");
+  });
+
+  it("sans rien à accepter, l'écran d'acceptation renvoie à l'accueil", async () => {
+    await signIn();
+    await router.push("/accept-terms");
+    expect(router.currentRoute.value.name).toBe("dashboard");
+  });
+
+  it("ouvre les textes légaux sans session, et seulement les pages connues", async () => {
+    setActivePinia(createPinia());
+    localStorage.clear();
+    await router.push("/legal/privacy");
+    expect(router.currentRoute.value.name).toBe("legal");
+    expect(router.resolve("/legal/cookies").name).not.toBe("legal");
+  });
+});

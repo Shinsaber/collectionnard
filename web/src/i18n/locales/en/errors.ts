@@ -106,6 +106,9 @@ const en: typeof fr = {
     blocked: "This member does not accept your interactions.",
     author_not_named:
       "This content does not name its author: it cannot be blocked, report it instead.",
+    terms_required: "Accept the terms of use to create your account.",
+    terms_outdated:
+      "The terms of use have just changed: read them again, then accept the new version.",
   },
 };
 

@@ -63,9 +63,16 @@ type Store interface {
 	ListInvitations(ctx context.Context, createdBy *uuid.UUID) ([]model.Invitation, error)
 	DeleteInvitation(ctx context.Context, id uuid.UUID) error
 	CheckInvitation(ctx context.Context, tokenHash string) (time.Time, error)
-	RegisterWithInvitation(ctx context.Context, tokenHash, username, email, passwordHash string) (*model.User, error)
+	RegisterWithInvitation(ctx context.Context, tokenHash, username, email, passwordHash string, termsVersion *int) (*model.User, error)
 	CreatePasswordReset(ctx context.Context, userID uuid.UUID, tokenHash string, createdBy uuid.UUID, expiresAt time.Time) error
 	ResetPassword(ctx context.Context, tokenHash, passwordHash string) error
+
+	// Legal documents and acceptance of the terms (Phase 8, lot 1)
+	GetLegalDocument(ctx context.Context, kind string, version int) (*model.LegalDocument, error)
+	PublishLegalDocument(ctx context.Context, kind string, in model.LegalDocumentCreate, by uuid.UUID) (*model.LegalDocument, error)
+	TermsStatus(ctx context.Context) (model.TermsStatus, error)
+	PendingTermsVersion(ctx context.Context, userID uuid.UUID) (*int, error)
+	AcceptTerms(ctx context.Context, userID uuid.UUID, version int) error
 
 	// RefreshToken (hash SHA-256 du token, jamais le token brut)
 	CreateRefreshToken(ctx context.Context, userID uuid.UUID, tokenHash string, expiresAt time.Time) error

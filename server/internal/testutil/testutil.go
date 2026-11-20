@@ -42,7 +42,12 @@ type MockStore struct {
 	ListInvitationsFn            func(ctx context.Context, createdBy *uuid.UUID) ([]model.Invitation, error)
 	DeleteInvitationFn           func(ctx context.Context, id uuid.UUID) error
 	CheckInvitationFn            func(ctx context.Context, tokenHash string) (time.Time, error)
-	RegisterWithInvitationFn     func(ctx context.Context, tokenHash, username, email, passwordHash string) (*model.User, error)
+	RegisterWithInvitationFn     func(ctx context.Context, tokenHash, username, email, passwordHash string, termsVersion *int) (*model.User, error)
+	GetLegalDocumentFn           func(ctx context.Context, kind string, version int) (*model.LegalDocument, error)
+	PublishLegalDocumentFn       func(ctx context.Context, kind string, in model.LegalDocumentCreate, by uuid.UUID) (*model.LegalDocument, error)
+	TermsStatusFn                func(ctx context.Context) (model.TermsStatus, error)
+	PendingTermsVersionFn        func(ctx context.Context, userID uuid.UUID) (*int, error)
+	AcceptTermsFn                func(ctx context.Context, userID uuid.UUID, version int) error
 	CreatePasswordResetFn        func(ctx context.Context, userID uuid.UUID, tokenHash string, createdBy uuid.UUID, expiresAt time.Time) error
 	ResetPasswordFn              func(ctx context.Context, tokenHash, passwordHash string) error
 	CreateRefreshTokenFn         func(ctx context.Context, userID uuid.UUID, tokenHash string, expiresAt time.Time) error
