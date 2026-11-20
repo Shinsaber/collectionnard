@@ -674,6 +674,28 @@ d'ajout sans résultat notées dans `docs/idées.md`.
       mots, résumé et tableau des courbes, titres de la fiche, `aria-current` des sous-pages, réinitialisation sans
       jeton, journal vide, « réduire les animations », couleur de la barre du navigateur.
 
+### Phase 8 : Ouverture au public
+
+Ouverte le 2026-11-19, branche `ouverture-publique` (état des lieux, obligations légales, décisions et lots :
+`docs/phases/ouverture-publique.md`), un commit par lot. Décisions du 2026-11-20 : éditeur anonyme, hébergé chez OVH ;
+inscription sur invitation pour la V1 ; 15 ans ; suppression immédiate du compte, le membre choisissant d'effacer ou
+d'anonymiser ses contributions ; traces LCEN d'un an ; journaux à 6 mois ; textes légaux édités en base ; catalogue en
+CC BY-SA 4.0 ; refresh token en cookie `HttpOnly`.
+
+- [ ] **Lot 0 — Filet de la vie privée** : registre des stockages du navigateur, gardes (clés de stockage, CSP sans
+      tiers, cookies déclarés), carte des données personnelles par table.
+- [ ] **Lot 1 — Textes légaux** : mentions légales, conditions d'utilisation, confidentialité, sources et licences ;
+      pied de page partout, acceptation des conditions à l'inscription et à chaque nouvelle version.
+- [ ] **Lot 2 — Droits sur ses données** : export du compte, rectification de l'e-mail, suppression du compte.
+- [ ] **Lot 3 — Conservation** : traces d'identification (LCEN), purges selon les durées décidées, rotation des
+      journaux.
+- [ ] **Lot 4 — Signalement et modération** : signalement par tout visiteur, motif « illicite », profil signalable,
+      exposé des motifs et recours.
+- [ ] **Lot 5 — Durcissement** : limites de débit, quotas, refresh token, anti-robot selon le mode d'inscription.
+- [ ] **Lot 6 — Accueil et parcours** : page d'accueil des visiteurs, parcours Playwright de bout en bout.
+- [ ] **Lot 7 — Exploitation et clôture** : sauvegardes et restauration, procédure de violation de données, registre
+      des traitements, recherche d'antériorité sur le nom, audit final.
+
 ---
 
 ## 9. Stack technique

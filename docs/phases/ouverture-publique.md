@@ -1,0 +1,346 @@
+# Phase 8 — Ouverture au public : état des lieux, obligations et lots
+
+Ouverte le 2026-11-19 sur la branche `ouverture-publique`, après la fusion des correctifs d'ergonomie dans `main`
+(PR #25). Ce document dit ce qu'il manque à une instance ouverte à tous : le cadre légal d'abord, puis le durcissement
+et l'exploitation, puis le découpage en lots. Les décisions du mainteneur sont prises (2026-11-20, § 3 ; le lien
+vers le code source est remis à plus tard) ; les lots les appliquent.
+
+> **Ce n'est pas un avis juridique.** Les textes ont été relus le 2026-11-19 à partir des pages de la CNIL et
+> d'articles d'avocats (§ 5). La numérotation de la LCEN issue de la loi SREN et le contenu exact des décrets de 2021
+> sont à vérifier sur Légifrance avant d'écrire les pages légales. Un doute qui engage la responsabilité pénale de
+> l'éditeur (mentions légales, conservation des données d'identification) mérite l'avis d'un juriste.
+
+**Hypothèses** : l'instance est éditée par une personne physique, à titre non professionnel : service gratuit, sans
+publicité, affiliation ni vente. Elle vise la France et l'Union européenne, en français et en anglais. Collectionnard
+est un logiciel libre (MIT) que d'autres peuvent installer : ce qui est propre à une instance (éditeur, hébergeur,
+contact, textes) se règle dans l'instance, jamais en dur dans le code.
+
+## 1. État des lieux (code relu le 2026-11-19)
+
+| N°  | Sujet                         | Constaté                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | Conséquence                                                                                                                          |
+| --- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| 1   | Cookies                       | **Aucun** : le serveur n'écrit aucun `Set-Cookie`, le front ne lit ni n'écrit `document.cookie`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | Pas de bandeau de consentement tant que cela dure (§ 2.1)                                                                            |
+| 2   | Stockage dans le navigateur   | `localStorage` : jetons de session ([`api/tokens.ts`](../../web/src/api/tokens.ts)), langue ([`useLang`](../../web/src/composables/useLang.ts)), thème ([`useTheme`](../../web/src/composables/useTheme.ts)), préférences d'affichage (recadrage d'[`ImageGalleryField`](../../web/src/components/common/ImageGalleryField.vue), panneau d'[`ItemsView`](../../web/src/views/ItemsView.vue)), réglages de la copie hors ligne ; IndexedDB et Cache Storage : copie hors ligne demandée par le membre ([`offlineDb`](../../web/src/lib/offlineDb.ts), [`offlineCovers`](../../web/src/lib/offlineCovers.ts)), effacée à la déconnexion ; `sessionStorage` : codes du scanner ([`scanEntries`](../../web/src/lib/scanEntries.ts)) ; service worker de la PWA | Tous exemptés de consentement (authentification, choix de l'utilisateur, service demandé). La CNIL recommande d'en informer (§ 2.1) |
+| 3   | Tiers appelés par le navigateur | **Aucun** : CSP `default-src 'self'` sans origine tierce ([`nginx-security-headers.conf`](../../web/nginx-security-headers.conf)), polices servies par l'application (`@fontsource`), images des sources externes copiées sur le serveur                                                                                                                                                                                                                                                                                                                                                  | L'adresse IP d'un visiteur ne part chez aucun tiers. À garder : gardes du lot 0                                                      |
+| 4   | Tiers appelés par le serveur  | Connecteurs (Wikidata, BnF, MusicBrainz, TVmaze) : termes de recherche et identifiants, aucune donnée du membre                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | Aucun transfert de données personnelles ; à dire dans la politique de confidentialité                                               |
+| 5   | Inscription                   | Sur invitation seulement (P4-0), `MEMBER_INVITES` faux par défaut ; aucun e-mail envoyé (pas de SMTP)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | Décision 3                                                                                                                           |
+| 6   | Adresse e-mail                | Demandée à l'inscription, unique, jamais envoyée ni montrée aux autres membres ; le membre ne peut pas la modifier (`ProfileUpdate` n'a pas de champ `email`)                                                                                                                                                                                                                                                                                                                                                                                                                              | Finalité à écrire (contact par l'éditeur) ; droit de rectification à ouvrir (lot 2)                                                  |
+| 7   | Suppression du compte         | **Absente** : un admin désactive un compte (`disabled_at`). `collections.user_id` n'a pas de règle `ON DELETE` : supprimer un compte qui a une collection échoue. Ailleurs, les règles varient : avis, commentaires, articles, réactions, propositions, cadeaux réservés en cascade ; historique du catalogue, emprunteur d'un prêt, journal de modération en `SET NULL`                                                                                                                                                                                                                      | Droit à l'effacement (RGPD art. 17) : lot 2, décision 5                                                                              |
+| 8   | Export des données            | Par collection (`/collections/{id}/export`) et catalogue entier (admin) ; rien pour le reste du compte (avis, commentaires, amis, prêts, cadeaux, notifications…), manque relevé dès la [Phase 6](interactions.md)                                                                                                                                                                                                                                                                                                                                                                          | Droits d'accès et à la portabilité (art. 15 et 20) : lot 2                                                                          |
+| 9   | Journaux                      | nginx (format `colec` de [`nginx.conf`](../../web/nginx.conf) : IP, méthode, chemin sans requête, statut) et serveur ([`middleware/logger.go`](../../server/internal/middleware/logger.go) : IP, chemin, statut) sur la sortie des conteneurs ; aucune rotation dans [`docker-compose.prod.yml`](../../docker-compose.prod.yml)                                                                                                                                                                                                                                                             | Durée de conservation indéfinie : lot 3                                                                                              |
+| 10  | Durées de conservation        | Seuls les jetons de rafraîchissement expirés sont purgés. Notifications, invitations, liens de réinitialisation, signalements clos, journal de modération, comptes désactivés : gardés sans limite (le journal est déjà noté dans [`idées.md`](../idées.md))                                                                                                                                                                                                                                                                                                                                 | Lot 3, décision 7                                                                                                                    |
+| 11  | Signalement                   | Réservé aux membres connectés (I-1), motifs `abusive`, `harassment`, `spoiler`, `spam`, `off_topic`, `other` ; un visiteur des pages publiques (`/u`, `/c`, `/share`) ne peut rien signaler ; un profil ne se signale pas ([`idées.md`](../idées.md))                                                                                                                                                                                                                                                                                                                                       | DSA art. 16 : lot 4                                                                                                                  |
+| 12  | Décision de modération        | L'auteur d'un contenu masqué est notifié avec le motif écrit par le modérateur ([`handler/moderation.go`](../../server/internal/handler/moderation.go), `notifyModeration`) ; ni le fondement (règle des CGU ou contenu illicite) ni le recours ne sont donnés ; un compte désactivé ne reçoit aucune explication (401 `account_disabled`)                                                                                                                                                                                                                                                  | DSA art. 17 : lot 4                                                                                                                  |
+| 13  | Pages légales                 | **Aucune** : ni mentions légales, ni conditions d'utilisation, ni politique de confidentialité, ni pied de page                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | Lot 1                                                                                                                                |
+| 14  | Indexation                    | `noindex, nofollow` sur toutes les pages ([`web/index.html`](../../web/index.html))                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | Décision 10                                                                                                                          |
+| 15  | Images                        | Couvertures envoyées par les membres (œuvres protégées), photos de l'état d'un exemplaire (données personnelles) ; URL publiques non devinables (S-006, [conception § 5](../conception.md))                                                                                                                                                                                                                                                                                                                                                                                                 | Conditions d'utilisation (garantie de l'envoyeur, retrait sur notification) ; décision 11                                            |
+| 16  | Licences                      | Sources de données : attribution dans l'attribut `sources` des items (source et date de récupération). Bibliothèques (MIT, Apache-2.0) et polices (OFL 1.1 : Schibsted Grotesk, IBM Plex Mono) embarquées dans le front : aucune page ne reprend leurs notices                                                                                                                                                                                                                                                                                                                             | Page « Sources et licences » : lot 1                                                                                                 |
+| 17  | Durcissement remis à l'ouverture | Refresh token en cookie `HttpOnly` ([conception § 5](../conception.md)) ; `limit_req` nginx sur les lectures publiques, plafond des notifications, journal de modération en ajout seul, quotas d'envoi, jetons dans le journal d'erreurs de nginx, `govulncheck -mode=binary` ([correctifs de l'audit](correctifs-audit-2026-11.md), « Hors de cette branche ») ; limites de débit des avis, commentaires, articles, réactions et recommandations ([Phase 6](interactions.md), « Questions transverses »)                                                                                  | Lot 5, décision 12                                                                                                                   |
+| 18  | Parcours                      | Aucun test de bout en bout ([`tests.md`](../tests.md) § 8 : « à reconsidérer avant l'ouverture publique »)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | Lot 6                                                                                                                                |
+
+## 2. Obligations applicables
+
+### 2.1 Cookies et autres traceurs (article 82 de la loi Informatique et Libertés)
+
+- Le consentement préalable vaut pour **toute** lecture ou écriture dans le terminal — cookies, `localStorage`,
+  IndexedDB, Cache Storage —, sauf pour ce qui est strictement nécessaire au service demandé : authentification,
+  conservation d'un choix de l'utilisateur (langue, thème), fonction demandée expressément (copie hors ligne).
+- **Collectionnard n'a donc pas besoin de bandeau de consentement**, à trois conditions : aucune mesure d'audience,
+  aucune ressource d'un tiers (polices, vidéos, boutons de partage, CAPTCHA hébergé ailleurs), aucun usage des stockages
+  exemptés à une autre fin. Un refresh token en cookie `HttpOnly` (décision 12) serait un cookie d'authentification,
+  exempté lui aussi.
+- La loi n'impose pas d'informer des traceurs exemptés, mais la CNIL le recommande et admet que ce soit dans la
+  politique relative aux traceurs (questions-réponses du 29 avril 2026, Q18). Le RGPD, lui, impose d'informer de tout
+  traitement de données personnelles : la politique de confidentialité liste les stockages (lot 1).
+- Si un traceur soumis au consentement arrivait un jour (mesure d'audience non anonyme, contenu d'un tiers), il
+  faudrait un bandeau où « Tout refuser » est au même niveau que « Tout accepter », où poursuivre la navigation vaut
+  refus, et où retirer son accord est aussi simple que le donner. Les gardes du lot 0 rendent ce changement visible.
+- Une mesure d'audience exemptée reste possible (anonyme, pour le seul éditeur, sans recoupement ni transmission) :
+  hors de cette phase.
+
+### 2.2 Mentions légales (LCEN, articles 1-1 et 1-2 depuis la loi SREN du 21 mai 2024)
+
+- Un éditeur personne physique publie ses nom, prénoms, domicile et téléphone, le nom du directeur de la publication,
+  et le nom, l'adresse et le téléphone de son hébergeur (art. 1-1, I).
+- Un éditeur **non professionnel** peut ne publier que le nom et l'adresse de son hébergeur, s'il a transmis à ce
+  dernier ses éléments d'identification ; ils ne sont communiqués que sur réquisition judiciaire (art. 1-1, II).
+  Ce régime tombe dès qu'une contrepartie économique apparaît (publicité, affiliation, vente).
+- Un mainteneur qui héberge l'instance lui-même (serveur à domicile) est son propre hébergeur : l'anonymat n'a alors
+  plus d'objet.
+- Absence ou inexactitude des mentions : jusqu'à un an d'emprisonnement et 75 000 € d'amende pour une personne
+  physique (art. 1-2).
+- Les mentions doivent être accessibles directement et en permanence : lien dans le pied de **toutes** les pages,
+  pages publiques et de connexion comprises.
+
+### 2.3 RGPD
+
+- **Responsable de traitement** : l'éditeur de l'instance. L'exemption domestique ne couvre pas un service ouvert au
+  public.
+- **Bases légales** proposées : le contrat (conditions d'utilisation) pour le compte, les collections et les fonctions
+  sociales ; l'intérêt légitime pour la sécurité (journaux, limites de débit), la modération et l'historique du
+  catalogue ; l'obligation légale pour la conservation des données d'identification (§ 2.4). Aucun traitement ne
+  repose sur le consentement.
+- **Information** (art. 13) : politique de confidentialité — responsable et moyen de le joindre, finalités et bases
+  légales, destinataires (l'hébergeur seul), absence de transfert hors de l'UE (si l'hébergement y est, décision 2),
+  durées de conservation, droits, réclamation auprès de la CNIL. L'article 13 demande « l'identité et les coordonnées
+  du responsable du traitement » : avec l'anonymat de la LCEN (décision 1), il faut vérifier comment y répondre.
+- **Droits** : accès et portabilité (export du compte), rectification (profil, e-mail), effacement (suppression du
+  compte), opposition et limitation (à la main, sur demande au contact). Réponse sous un mois.
+- **Registre des activités de traitement** (art. 30) : l'exemption des structures de moins de 250 personnes ne vaut
+  pas pour un traitement régulier ; la CNIL en propose un modèle simplifié (lot 7).
+- **Violation de données** (art. 33 et 34) : notification à la CNIL sous 72 heures en cas de risque, registre des
+  violations, information des membres si le risque est élevé ; procédure écrite (lot 7).
+- Ni délégué à la protection des données (pas de suivi à grande échelle) ni analyse d'impact a priori (pas de donnée
+  sensible, pas de profilage) : à confirmer en remplissant le registre.
+- **Mineurs** : la France fixe à 15 ans l'âge auquel un mineur consent seul aux services en ligne (art. 45 de la loi
+  Informatique et Libertés). Le compte reposant sur le contrat, c'est l'âge minimum des conditions d'utilisation qu'il
+  faut fixer (décision 4).
+- **Sécurité** (art. 32) : audits de sécurité en place ; un `/audit tout` juste avant l'ouverture (lot 7).
+
+### 2.4 Contenus des membres : LCEN et DSA
+
+- Pour les avis, commentaires, articles, profils et images de ses membres, l'éditeur est **hébergeur** : il n'en
+  répond que s'il a eu connaissance d'un contenu manifestement illicite sans le retirer promptement.
+- **DSA** (règlement (UE) 2022/2065). Les obligations propres aux plateformes en ligne (section 3 : réclamations
+  internes, signaleurs de confiance, mesures contre les abus) ne s'appliquent pas aux micro et petites entreprises
+  (art. 19), ni les rapports de transparence (art. 15). Restent, pour tout hébergeur :
+  - art. 11 et 12 : un point de contact électronique pour les autorités et pour les utilisateurs, langues indiquées ;
+  - art. 14 : des conditions d'utilisation qui décrivent, en termes clairs, les restrictions et la modération (règles,
+    procédure, outils, recours) ;
+  - art. 16 : un mécanisme de notification ouvert à **toute personne**, connectée ou non : emplacement exact du
+    contenu, explication, nom et e-mail du notifiant (sauf pour les abus sexuels sur mineurs), déclaration de bonne
+    foi ; accusé de réception, puis décision communiquée au notifiant ;
+  - art. 17 : un exposé des motifs à l'auteur de tout contenu restreint ou compte suspendu : faits, fondement (règle
+    des conditions d'utilisation ou illégalité), voies de recours ;
+  - art. 18 : signaler aux autorités tout soupçon d'infraction qui menace la vie ou la sécurité de personnes.
+- Le DSA vise les services « normalement fournis contre rémunération » : un service gratuit et non commercial pourrait
+  en sortir. Ces obligations coûtent peu au regard de la modération existante (I-1) : on les applique.
+- **Conservation des données d'identification** (LCEN, art. 6 ; décrets n° 2021-1362 et 2021-1363 du 20 octobre
+  2021) : un hébergeur conserve de quoi identifier l'auteur d'un contenu, **un an** : les informations fournies à la
+  création du compte (pseudonyme, e-mail), un an après sa fermeture ; pour chaque création de contenu, l'identifiant
+  de connexion, l'adresse IP, la date et l'heure, la nature de l'opération et l'identifiant du contenu. La liste exacte
+  (le port source, par exemple) est à relire dans le décret. Cette conservation l'emporte sur l'effacement (RGPD
+  art. 17.3.b) : données isolées, lecture réservée, purge à l'échéance (décision 6).
+
+### 2.5 Propriété intellectuelle et licences
+
+- **Contenus des membres** : ils en restent titulaires et concèdent à l'éditeur une licence pour les héberger et les
+  afficher (conditions d'utilisation). L'envoyeur d'une image garantit en avoir le droit ; une couverture (œuvre
+  protégée) est retirée sur notification de l'ayant droit.
+- **Catalogue partagé** : base de données de l'éditeur (droit du producteur) ; licence des contributions à fixer
+  (décision 11). Licences des sources ([`sources-externes.md`](../sources-externes.md)) : Wikidata et données de base de
+  MusicBrainz en CC0 ; BnF en Licence Ouverte (mention de la source et de la date) ; TVmaze en CC BY-SA (attribution,
+  partage à l'identique d'une base dérivée).
+- **Logiciels** : le code est sous MIT ; les bibliothèques embarquées (MIT, Apache-2.0) et les polices (OFL 1.1)
+  demandent que leurs notices accompagnent le front servi : page « Sources et licences » produite à la construction
+  (lot 1).
+- **Nom** : vérifier qu'aucune marque antérieure ne couvre « Collectionnard » pour les logiciels et services en ligne
+  (bases de l'INPI et de l'EUIPO) avant de le mettre en avant (lot 7).
+
+### 2.6 Hors champ, sauf changement
+
+- Accessibilité : ni le RGAA (secteur public, grandes entreprises) ni l'acte européen sur l'accessibilité (commerce,
+  microentreprises exemptées). Une déclaration d'accessibilité facultative peut reprendre les audits d'ergonomie.
+- Droit de la consommation et commerce électronique : aucun paiement.
+- Article 17 de la directive sur le droit d'auteur (accords de licence, filtrage) : grandes plateformes de partage.
+
+## 3. Décisions du mainteneur
+
+### Prises le 2026-11-20
+
+| N°  | Sujet                                  | Décision                                                                                                                                                                                                                                                                                                                                                                  | Lots    |
+| --- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| 1   | Identité de l'éditeur                  | **Anonymat de l'éditeur non professionnel** : les mentions légales donnent l'hébergeur seul ; un compte client OVH à son identité réelle vaut en principe transmission des éléments d'identification (à confirmer). Reste à vérifier comment la politique de confidentialité nomme le responsable de traitement (§ 2.3). Lien vers le code source : remis à plus tard (ci-dessous) | 1       |
+| 2   | Hébergement                            | **OVH** (hébergeur établi dans l'UE, données en France) : aucun transfert hors de l'UE. Coordonnées d'OVH reprises de son site au moment d'écrire les mentions. Sauvegardes : lieu précisé au lot 7 (une autre région ou un second prestataire de l'UE)                                                                                                                      | 1, 7    |
+| 3   | Inscription                            | **Sur invitation pour la V1** (actuel ; `MEMBER_INVITES` reste un réglage de l'instance). L'inscription libre, son anti-robot et ses quotas viennent plus tard (§ « Plus tard »)                                                                                                                                                                                          | 6       |
+| 4   | Âge minimum                            | **15 ans**, déclaré à l'inscription (case non cochée d'avance), sans vérification d'âge                                                                                                                                                                                                                                                                                   | 1       |
+| 5   | Suppression du compte                  | **Immédiate**, après saisie du mot de passe et rappel de l'export. **Le membre choisit**, par une case, d'effacer ou d'anonymiser (« Membre supprimé ») ses avis, commentaires et articles ; ses réactions suivent le même choix (anonymisées, elles restent comptées). Le catalogue garde le contenu sans auteur ; un prêt garde le nom de l'emprunteur figé ; un cadeau réservé par le compte disparaît. Piste reprise d'[`idées.md`](../idées.md) | 2       |
+| 6   | Données d'identification (LCEN)        | **Table dédiée** des créations de contenu (compte, IP, date, opération, contenu) et identifiants des comptes fermés, gardés un an, lecture réservée aux admins                                                                                                                                                                                                            | 2, 3    |
+| 7   | Durées de conservation                 | **Tableau ci-dessous**, validé avec trois ajustements : compte désactivé, journaux, journal de modération. Les lignes que le mainteneur n'a pas commentées sont reprises telles que proposées le 2026-11-19                                                                                                                                                              | 3       |
+| 8   | Textes légaux                          | **Édités par un admin dans l'application**, en Markdown, versionnés en base, modèles livrés ; publier une version des conditions déclenche leur nouvelle acceptation                                                                                                                                                                                                       | 1       |
+| 9   | Signalement par un visiteur            | **Formulaire public**, suivi par un lien à jeton (comme les invitations), sans SMTP                                                                                                                                                                                                                                                                                      | 4       |
+| 10  | Indexation par les moteurs             | **`noindex` gardé pour la V1** ; à rouvrir avec l'inscription libre                                                                                                                                                                                                                                                                                                       | —       |
+| 11  | Licence des contributions au catalogue | **CC BY-SA 4.0 dès l'ouverture** (compatible avec les données de TVmaze, de la BnF, de Wikidata et de MusicBrainz). Elle couvre les données du catalogue (items, attributs, relations) ; **pas les images** (une couverture n'appartient pas à l'envoyeur, qui ne peut pas la placer sous licence libre) ni les avis, commentaires, articles et profils, qui restent aux membres avec une licence d'usage à l'éditeur. Irrévocable pour ce qui est publié. L'attribution renvoie aux contributeurs de l'instance (historique de l'item) | 1, 2    |
+| 12  | Refresh token                          | **Le plus sûr** : jeton d'accès en mémoire seulement (plus rien en `localStorage`), refresh token dans un cookie `__Secure-` `HttpOnly; Secure; SameSite=Strict`, limité au chemin `/api/v1/auth`, accepté seulement avec un en-tête propre à l'application (protection CSRF en plus de `SameSite`) ; rotations coordonnées entre onglets (Web Locks). Cookie d'authentification : exempté de consentement, déclaré dans la politique | 5       |
+
+### Remis à plus tard (2026-11-20)
+
+- **Lien vers le code source** (question du mainteneur à la décision 1) : utile pour la transparence et les licences
+  (le MIT ne l'impose pas). Mais l'historique git du dépôt `Shinsaber/collectionnard` porte le nom civil du mainteneur
+  et deux adresses e-mail, dont une professionnelle : un lien depuis l'instance le rend identifiable, à l'inverse de ce
+  que l'anonymat cherche. Réécrire l'historique n'effacerait pas les copies (forks, caches, références des pull
+  requests). Le logiciel en fait un **réglage de l'instance** (URL du code, vide = pas de lien), utile aussi à une
+  instance qui tourne sur un fork. Le mainteneur décidera plus tard de le remplir sur l'instance publique ; d'ici là,
+  il reste vide. Pour les commits à venir, une adresse `noreply` de GitHub évite d'en ajouter.
+
+**Durées de conservation** (décision 7) :
+
+| Données                                                           | Durée                                                                                       | Fondement                     |
+| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------- | ----------------------------- |
+| Compte actif et ce qu'il contient                                 | Tant que le compte existe                                                                   | Contrat                       |
+| Compte inactif                                                    | Pas de suppression automatique : aucun moyen de prévenir le membre (pas d'e-mail)           | À revoir avec un SMTP         |
+| Compte désactivé par la modération                                | Jusqu'à sa suppression par un admin, ou par une demande d'effacement du membre (RGPD), reçue au contact puisqu'il ne peut plus se connecter | Intérêt légitime |
+| Identifiants d'un compte fermé (nom, e-mail, dates)               | 1 an après la fermeture                                                                     | Obligation légale (LCEN)      |
+| Traces de création de contenu (IP, date, opération)               | 1 an                                                                                        | Obligation légale (LCEN)      |
+| Journaux d'accès (nginx, serveur)                                 | 6 mois, appliqués par le compose ; hors Docker, consigne du README (CNIL : de six mois à un an) | Intérêt légitime (sécurité) |
+| Notifications                                                     | Lues : 6 mois ; non lues : 1 an                                                             | Contrat                       |
+| Invitations                                                       | Expirées : 3 mois ; utilisées : 1 an (qui a invité qui, en cas d'abus)                      | Intérêt légitime              |
+| Liens de réinitialisation, liens d'ami, liens de partage révoqués | 30 jours après usage, expiration ou révocation                                              | Contrat                       |
+| Signalements clos                                                 | 1 an                                                                                        | Intérêt légitime (modération) |
+| Journal de modération (copies de contenu comprises)               | 2 ans (piste reprise d'[`idées.md`](../idées.md))                                           | Intérêt légitime (modération) |
+| Images orphelines                                                 | Purge actuelle (`RunUploadPurge`)                                                           | —                             |
+| Sauvegardes                                                       | 30 jours glissants : un compte supprimé y survit 30 jours, à dire dans la politique         | Intérêt légitime (continuité) |
+
+### Plus tard : l'inscription libre
+
+Hors de la V1 (décisions 3 et 10), à reprendre ensemble : inscription sans invitation, anti-robot auto-hébergé (preuve
+de travail : pas de tiers, donc pas de consentement), quotas des nouveaux comptes, indexation des pages publiques, et
+peut-être un SMTP (réinitialisation sans admin, vérification de l'e-mail : un sous-traitant de plus à déclarer).
+
+## 4. Lots
+
+| Lot | Contenu                                                                                  | Décisions      | Effort        |
+| --- | ---------------------------------------------------------------------------------------- | -------------- | ------------- |
+| 0   | Filet de la vie privée : registre des stockages, gardes, carte des données personnelles  | aucune         | petit         |
+| 1   | Textes légaux, pied de page, acceptation des conditions, sources et licences             | 1, 2, 4, 8, 11 | moyen à grand |
+| 2   | Droits sur ses données : export, rectification de l'e-mail, suppression du compte        | 5, 6           | grand         |
+| 3   | Conservation : traces d'identification, purges, journaux à 6 mois                        | 6, 7           | moyen         |
+| 4   | Signalement par tous, exposé des motifs, recours, signalement d'un profil                | 9              | moyen         |
+| 5   | Durcissement remis à l'ouverture, refresh token en cookie                                | 12             | moyen         |
+| 6   | Accueil des visiteurs et parcours de bout en bout                                        | 3              | moyen         |
+| 7   | Exploitation et documents internes, audit final                                          | 2              | petit à moyen |
+
+Le lot 0 ne dépend d'aucune décision et peut partir tout de suite. Les lots 1 et 2 peuvent avancer en parallèle ;
+le 3 suit le 2 (même carte des données), le 6 rejoue les parcours des lots 1 à 4, le 7 clôt la phase. Un commit par
+lot, chacun avec ses tests ([`tests.md`](../tests.md) § 5).
+
+### Lot 0 — Filet de la vie privée
+
+- **Registre des stockages du navigateur** (`web/src/lib/storage.ts`) : clé, stockage (`localStorage`,
+  `sessionStorage`, IndexedDB, Cache Storage), finalité, durée, motif d'exemption. Chaque module prend sa clé dans le
+  registre ; la politique de confidentialité l'affiche (lot 1), si bien qu'un nouveau stockage ne peut plus échapper
+  à l'information.
+- **Garde G13** (`web/src/conventions.test.ts`) : aucun accès à un stockage du navigateur avec une clé absente du
+  registre.
+- **Garde G14** : la CSP de `nginx-security-headers.conf` ne nomme aucune origine tierce (`'self'`, `data:`, `blob:`
+  seulement). Y ajouter un tiers est une décision du mainteneur, avec revue du § 2.1.
+- **Garde côté serveur** : aucun `Set-Cookie` hors de la liste des cookies déclarés (vide aujourd'hui).
+- **Carte des données personnelles** : un test d'intégration du store lit dans `information_schema` les colonnes qui
+  référencent `users` et les compare à `server/internal/store/testdata/personal-data.txt` (table, colonne, sort à la
+  suppression du compte, présence dans l'export). Une nouvelle table qui nomme un membre doit dire ce qu'elle devient
+  (lots 2 et 3).
+
+### Lot 1 — Textes légaux et acceptation des conditions
+
+- **Modèle** (migration 031) : table des textes (`legal_notice`, `terms`, `privacy`), une ligne par langue et par
+  version, corps en Markdown, date et auteur de publication ; `users.terms_version` et `users.terms_accepted_at`.
+- **API** : lecture publique d'un texte dans sa dernière version ; édition et publication par un admin ; acceptation
+  par le membre ; `POST /auth/register` exige l'acceptation (case non cochée d'avance, âge de la décision 4) ; la
+  connexion signale des conditions à accepter.
+- **Front** : pages publiques « Mentions légales », « Conditions d'utilisation », « Confidentialité » (section des
+  stockages tirée du registre du lot 0) et « Sources et licences » (attribution des sources de données, notices des
+  bibliothèques et des polices, produites à la construction) ; pied de page dans les trois coquilles (application,
+  pages publiques, connexion et inscription) ; écran d'acceptation d'une nouvelle version ; page admin d'édition, avec
+  aperçu par `MarkdownBody`.
+- **Licence du catalogue** (décision 11) : CC BY-SA 4.0 dite sur la fiche d'un item (avec un lien vers son
+  historique, qui nomme les contributeurs) et dans « Sources et licences » ; l'export du catalogue porte la licence et
+  l'attribution des sources. Les images, les avis, commentaires, articles et profils en sont exclus.
+- **Lien vers le code source** : réglage de l'instance (URL vide = pas de lien), affiché dans « Sources et licences » ;
+  vide tant que le mainteneur ne le remplit pas (§ 3).
+- **Modèles livrés** en français et en anglais, déjà remplis de ce que fait le logiciel (stockages, durées, droits,
+  sources, licence du catalogue, règles de modération au sens de l'art. 14 du DSA, âge minimum) ; restent à compléter
+  par l'instance l'hébergeur (OVH, décision 2) et le contact.
+
+### Lot 2 — Droits sur ses données
+
+- **Export du compte** (`GET /me/export`, format `collectionnard.account`) : profil, collections et lots, prêts,
+  cadeaux offerts et reçus, avis, réactions, commentaires, articles, propositions, recommandations, amis et liens
+  d'ami, blocages, notifications, invitations, liens de partage, URL des images. Il respecte les règles de visibilité
+  existantes : les réservations faites sur ses propres listes de souhaits restent cachées au propriétaire (P7-4).
+- **Rectification de l'e-mail** (`PUT /me/email`, mot de passe demandé).
+- **Suppression du compte** (`DELETE /me`, mot de passe et choix des contributions dans le corps ; `DELETE
+  /users/{id}` pour un admin, qui efface les contributions) : migration qui fixe la règle de chaque clé étrangère selon
+  la carte du lot 0 (`collections.user_id` en cascade) et rend l'auteur facultatif sur les avis, commentaires,
+  articles et réactions ; dernier admin protégé (409 `last_admin`), identifiants gardés un an (décision 6), images
+  orphelines laissées à la purge.
+- **Contributions anonymisées** (décision 5) : affichées « Membre supprimé », sans lien de profil ; une note anonymisée
+  reste dans les moyennes, une réaction reste comptée ; le contenu reste soumis à la modération. Les traces de la
+  décision 6 relient encore le contenu au compte fermé pendant un an, en lecture admin seule.
+- **Front** : section « Mes données » de « Mon profil » : exporter, modifier l'e-mail, supprimer le compte (rappel de
+  l'export, case « Effacer mes avis, commentaires et articles » — décochée, ils sont anonymisés —, saisie du mot de
+  passe, confirmation `danger`).
+- **Tests** : après une suppression, plus aucune ligne ne nomme le compte hors des exceptions déclarées dans la carte,
+  dans les deux choix ; l'export couvre chaque table de la carte et ne contient aucune réservation faite sur les listes
+  du propriétaire.
+
+### Lot 3 — Conservation
+
+- **Traces d'identification** (décision 6) : table écrite à chaque création de contenu (avis, commentaire, article,
+  proposition, image, profil) ; identifiants des comptes fermés ; lecture réservée aux admins, sur réquisition.
+- **Tâche `RunRetention`**, sur le modèle de `RunUploadPurge`, qui applique le tableau des durées de la décision 7.
+- **Journaux à 6 mois** (décision 7) : la rotation des pilotes de journaux de Docker se règle en taille, jamais en
+  durée (une instance peu visitée garderait des années de journaux). Le compose écrit donc les journaux de nginx et du
+  serveur dans des fichiers datés d'un volume, et un service de purge efface ceux de plus de 6 mois (durée réglable,
+  183 jours par défaut). Hors Docker, le README donne la consigne (logrotate ou journald, `MaxRetentionSec`).
+- **Tests** : un test d'intégration par règle de purge (la ligne trop ancienne part, la plus récente reste).
+
+### Lot 4 — Signalement et décisions de modération
+
+- **Formulaire public « Signaler un contenu illicite »** (pages publiques et pied de page) : contenu visé, catégorie,
+  explication, nom et e-mail (facultatifs pour les abus sexuels sur mineurs), déclaration de bonne foi ; limite de
+  débit et anti-robot auto-hébergé (preuve de travail, aucun tiers : il resservira à l'inscription libre) ; accusé de
+  réception et lien de suivi à jeton (décision 9).
+- **Motif `illegal`** pour les membres aussi, en tête de la file de modération.
+- **Signaler un profil** (pseudo, présentation, avatar), repris d'[`idées.md`](../idées.md).
+- **Exposé des motifs** : la notification d'un masquage donne le fondement (règle des conditions citée, ou contenu
+  illicite) et le recours (« Contester » : revue par un autre modérateur ou un admin) ; le motif d'une désactivation
+  s'affiche à la connexion.
+- **Contact** des art. 11 et 12 dans les mentions légales ; procédure de l'art. 18 et lien vers PHAROS dans les
+  conditions d'utilisation.
+
+### Lot 5 — Durcissement
+
+Ce que les audits ont remis à l'ouverture (§ 1, ligne 17) : `limit_req` nginx sur les lectures publiques ; limites de
+débit par compte (avis, commentaires, articles, réactions, recommandations, signalements) ; plafond des notifications ;
+quotas d'envoi d'images par compte ; journal de modération en ajout seul au niveau SQL ; jetons hors du journal
+d'erreurs de nginx ; `govulncheck -mode=binary` sur l'image.
+
+**Refresh token** (décision 12) : `/auth/login`, `/auth/register` et `/auth/refresh` posent le cookie
+`__Secure-` (`HttpOnly; Secure; SameSite=Strict; Path=/api/v1/auth`) et ne renvoient plus que le jeton d'accès,
+gardé en mémoire ; `/auth/refresh` et `/auth/logout` lisent le cookie et exigent l'en-tête propre à l'application ;
+au chargement d'une page, le front demande un jeton d'accès par `/auth/refresh`. Les rotations sont coordonnées entre
+onglets (Web Locks), pour qu'un onglet ne présente pas un jeton déjà consommé par un autre. La copie hors ligne, lue
+sans jeton, n'en dépend pas. Rupture du contrat d'`/auth/*` : spec, `client.ts`, `stores/auth.ts`,
+`api/tokens.ts` (qui disparaît), garde des cookies déclarés du lot 0.
+
+### Lot 6 — Accueil et parcours
+
+- Page d'accueil des visiteurs : ce qu'est l'instance, qu'on la rejoint sur invitation (décision 3), liens légaux
+  (aujourd'hui, la connexion seule).
+- Parcours Playwright de bout en bout : inscription par invitation avec acceptation des conditions, ajout d'un item,
+  avis, signalement par un visiteur, export puis suppression du compte.
+
+### Lot 7 — Exploitation et clôture
+
+- `docs/exploitation.md` : sauvegarde de la base et d'`UPLOAD_DIR` (chiffrée, 30 jours, hors du serveur : une autre
+  région d'OVH ou un second prestataire de l'UE) et restauration essayée ; TLS et HSTS au reverse-proxy ; surveillance ; mises à jour ; procédure de violation de données (72 heures,
+  registre des violations).
+- Registre des activités de traitement (modèle simplifié de la CNIL), à tenir hors du dépôt s'il nomme l'éditeur.
+- Recherche d'antériorité sur le nom (§ 2.5).
+- `/audit tout` juste avant l'ouverture ; les constats hauts sont corrigés avant d'ouvrir.
+
+## 5. Sources (consultées le 2026-11-19)
+
+- CNIL, [Cookies et traceurs : que dit la loi ?](https://cnil.fr/fr/cookies-traceurs-que-dit-la-loi) et
+  [questions-réponses sur les lignes directrices modificatives et la recommandation](https://cnil.fr/questions-reponses-lignes-directrices-modificatives-et-recommandation-cookies-traceurs)
+  (29 avril 2026 ; Q18 pour l'information sur les traceurs exemptés).
+- CNIL, [recommandation relative aux mesures de journalisation](https://cnil.fr/la-cnil-publie-une-recommandation-relative-aux-mesures-de-journalisation)
+  (délibération n° 2021-122 du 14 octobre 2021 : de six mois à un an dans le cas général).
+- CNIL, [recommandation 4 sur les droits numériques des mineurs](https://cnil.fr/fr/recommandation-4-rechercher-le-consentement-dun-parent-pour-les-mineurs-de-moins-de-15-ans)
+  (article 45 de la loi Informatique et Libertés).
+- Simonnet Avocat, [Mentions légales d'un site internet](https://www.simonnetavocat.fr/mentions-legales-dun-site-internet-obligations-sanctions-et-modele/)
+  (22 avril 2026 : articles 1-1 et 1-2 de la LCEN après la loi SREN). Texte officiel à relire sur Légifrance.
+- [Règlement (UE) 2022/2065 (DSA)](https://eur-lex.europa.eu/eli/reg/2022/2065/oj), articles 11 à 19.
+- Décrets n° [2021-1362](https://www.dalloz-actualite.fr/document/decr-n-2021-1362-20-oct-2021-jo-21-oct) et
+  [2021-1363](https://www.dalloz-actualite.fr/document/decr-n-2021-1363-20-oct-2021-jo-21-oct) du 20 octobre 2021
+  (données à conserver par les hébergeurs, durée d'un an). Texte officiel à relire sur Légifrance.
