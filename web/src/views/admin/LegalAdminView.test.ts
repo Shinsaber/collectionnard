@@ -50,6 +50,7 @@ describe("LegalAdminView", () => {
       "Mentions légales",
       "Conditions d'utilisation",
       "Confidentialité",
+      "Sources et licences",
     ]);
     expect(api.get).toHaveBeenCalledWith("privacy");
     await expectAccessible(wrapper, "LegalAdminView");

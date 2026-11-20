@@ -7,7 +7,7 @@ import LegalFooter from "./LegalFooter.vue";
 enableAutoUnmount(afterEach);
 
 describe("LegalFooter", () => {
-  it("mène aux trois textes légaux de toute page", async () => {
+  it("mène aux quatre textes légaux de toute page", async () => {
     const router = createRouter({
       history: createMemoryHistory(),
       routes: [{ path: "/:any(.*)*", component: { template: "<div />" } }],
@@ -22,11 +22,13 @@ describe("LegalFooter", () => {
       "/legal/notice",
       "/legal/terms",
       "/legal/privacy",
+      "/legal/sources",
     ]);
     expect(links.map((a) => a.text())).toEqual([
       "Mentions légales",
       "Conditions d'utilisation",
       "Confidentialité",
+      "Sources et licences",
     ]);
     expect(wrapper.get("nav").attributes("aria-label")).toBe(
       "Informations légales",

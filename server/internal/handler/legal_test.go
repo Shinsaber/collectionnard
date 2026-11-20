@@ -225,3 +225,23 @@ func TestPendingTermsInSignInAnswers(t *testing.T) {
 		t.Errorf("me, failure: %d %s", status, raw)
 	}
 }
+
+// Phase 8, lot 1b : la licence du catalogue (CATALOG_LICENSE) est écrite dans son export.
+func TestCatalogExportCarriesLicense(t *testing.T) {
+	mock := &testutil.MockStore{
+		ExportCatalogFn: func(context.Context) (*model.CatalogExport, error) {
+			return &model.CatalogExport{Format: model.CatalogFormat, Version: model.ExportVersion}, nil
+		},
+	}
+	for _, license := range []string{"", "CC-BY-SA-4.0"} {
+		cfg := testutil.TestConfig()
+		cfg.CatalogLicense = license
+		srv := testutil.NewTestServerFromHandler(testutil.NewTestHandlerWithConfig(mock, cfg))
+		_, _, raw := callJSON(t, srv, "GET", "/api/v1/export", testutil.AdminToken(), nil)
+		srv.Close()
+		var cat model.CatalogExport
+		if err := json.Unmarshal(raw, &cat); err != nil || cat.License != license {
+			t.Errorf("licence %q: %v %s", license, err, raw)
+		}
+	}
+}

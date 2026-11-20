@@ -1334,7 +1334,7 @@ export interface ConnectorInfo {
 }
 
 // ---------- Textes légaux (Phase 8, lot 1 : docs/phases/ouverture-publique.md) ----------
-export type LegalKind = "legal_notice" | "terms" | "privacy";
+export type LegalKind = "legal_notice" | "terms" | "privacy" | "sources";
 
 /** Une version publiée : Markdown par langue de l'interface (au moins une). */
 export interface LegalDocument {
@@ -1349,4 +1349,12 @@ export interface LegalDocument {
 export interface LegalDocumentCreate {
   body: Record<string, string>;
   requires_acceptance?: boolean;
+}
+
+/** Un logiciel embarqué dans le front et sa licence (`/third-party-licenses.json`, produit à la construction). */
+export interface ThirdPartyLicense {
+  name: string;
+  version: string;
+  license: string;
+  homepage?: string;
 }

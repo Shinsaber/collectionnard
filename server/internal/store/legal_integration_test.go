@@ -32,6 +32,10 @@ func TestLegalDocuments(t *testing.T) {
 	if n, err := st.PublishLegalDocument(ctx, model.LegalNotice, model.LegalDocumentCreate{Body: body}, admin.ID); err != nil || n.Version != 1 {
 		t.Fatalf("notice: %v %+v", err, n)
 	}
+	// Migration 032 : « Sources et licences » est une sorte de texte comme les autres.
+	if s, err := st.PublishLegalDocument(ctx, model.LegalSources, model.LegalDocumentCreate{Body: body}, admin.ID); err != nil || s.Version != 1 {
+		t.Fatalf("sources: %v %+v", err, s)
+	}
 	v2, err := st.PublishLegalDocument(ctx, model.LegalTerms, model.LegalDocumentCreate{Body: map[string]string{"fr": "v2"}}, admin.ID)
 	if err != nil || v2.Version != 2 || v2.RequiresAcceptance {
 		t.Fatalf("v2: %v %+v", err, v2)

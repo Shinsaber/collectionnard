@@ -56,6 +56,7 @@ services:
       GRAPH_MAX_NODES: ${GRAPH_MAX_NODES:-500}
       EXTERNAL_USER_AGENT: ${EXTERNAL_USER_AGENT:-} # vide : défaut du serveur (Wikidata, BnF)
       MEMBER_INVITES: ${MEMBER_INVITES:-false}
+      CATALOG_LICENSE: ${CATALOG_LICENSE:-}
       PROPOSAL_QUOTA: ${PROPOSAL_QUOTA:-5}
       LOG_FORMAT: ${LOG_FORMAT:-json}
       LOG_LEVEL: ${LOG_LEVEL:-info}

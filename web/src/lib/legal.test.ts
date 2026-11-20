@@ -19,11 +19,17 @@ const doc = (body: Record<string, string>): LegalDocument => ({
 
 describe("textes légaux", () => {
   it("relie chaque sorte à sa page publique", () => {
-    expect(LEGAL_KINDS).toEqual(["legal_notice", "terms", "privacy"]);
+    expect(LEGAL_KINDS).toEqual([
+      "legal_notice",
+      "terms",
+      "privacy",
+      "sources",
+    ]);
     expect(LEGAL_KINDS.map(legalPath)).toEqual([
       "/legal/notice",
       "/legal/terms",
       "/legal/privacy",
+      "/legal/sources",
     ]);
     expect(isLegalPage("privacy")).toBe(true);
     expect(isLegalPage("legal_notice")).toBe(false);

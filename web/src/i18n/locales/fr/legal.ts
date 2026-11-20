@@ -4,6 +4,7 @@ export default {
     legal_notice: "Mentions légales",
     terms: "Conditions d'utilisation",
     privacy: "Confidentialité",
+    sources: "Sources et licences",
   },
   footer: "Informations légales",
   version: "Version {version}, publiée le {date}",
@@ -47,6 +48,14 @@ export default {
       offlineCovers: "Couvertures gardées hors ligne",
       appShell: "Fichiers de l'application, pour l'ouvrir hors ligne",
     },
+  },
+  thirdParty: {
+    title: "Logiciels et polices",
+    intro:
+      "L'application est construite avec ces logiciels libres et ces polices, chacun sous sa licence.",
+    fullTexts: "Textes complets des licences",
+    unavailable:
+      "La liste est produite à la construction de l'application : elle manque en développement.",
   },
   register: {
     accept: "J'ai l'âge requis et j'accepte les {link}.",

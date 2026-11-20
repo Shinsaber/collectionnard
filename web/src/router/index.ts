@@ -67,7 +67,7 @@ const router = createRouter({
       meta: { public: true },
       children: [
         {
-          path: ":page(notice|terms|privacy)",
+          path: ":page(notice|terms|privacy|sources)",
           name: "legal",
           component: () => import("@/views/public/LegalView.vue"),
           meta: { public: true },

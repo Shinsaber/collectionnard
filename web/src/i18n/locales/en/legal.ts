@@ -6,6 +6,7 @@ const en: typeof fr = {
     legal_notice: "Legal notice",
     terms: "Terms of use",
     privacy: "Privacy",
+    sources: "Sources and licences",
   },
   footer: "Legal information",
   version: "Version {version}, published on {date}",
@@ -49,6 +50,14 @@ const en: typeof fr = {
       offlineCovers: "Covers kept offline",
       appShell: "Application files, to open it offline",
     },
+  },
+  thirdParty: {
+    title: "Software and fonts",
+    intro:
+      "The application is built with this free software and these fonts, each under its own licence.",
+    fullTexts: "Full texts of the licences",
+    unavailable:
+      "The list is produced when the application is built: it is missing in development.",
   },
   register: {
     accept: "I am old enough and I accept the {link}.",

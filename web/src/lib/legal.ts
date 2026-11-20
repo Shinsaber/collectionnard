@@ -8,6 +8,7 @@ export const LEGAL_PAGES = {
   notice: "legal_notice",
   terms: "terms",
   privacy: "privacy",
+  sources: "sources",
 } as const satisfies Record<string, LegalKind>;
 
 export type LegalPage = keyof typeof LEGAL_PAGES;

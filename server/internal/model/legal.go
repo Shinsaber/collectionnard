@@ -11,10 +11,12 @@ const (
 	LegalNotice  = "legal_notice"
 	LegalTerms   = "terms"
 	LegalPrivacy = "privacy"
+	// LegalSources: licence of the catalogue, open data sources, link to the code (lot 1b).
+	LegalSources = "sources"
 )
 
 // LegalKinds are the kinds of legal documents.
-var LegalKinds = []string{LegalNotice, LegalTerms, LegalPrivacy}
+var LegalKinds = []string{LegalNotice, LegalTerms, LegalPrivacy, LegalSources}
 
 // IsLegalKind tells whether kind names a legal document.
 func IsLegalKind(kind string) bool { return slices.Contains(LegalKinds, kind) }

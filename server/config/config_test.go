@@ -116,3 +116,20 @@ func TestLoad_UploadGuards(t *testing.T) {
 		t.Setenv(name, "")
 	}
 }
+
+// Phase 8, lot 1b: the licence of the catalogue, written in its export, is an instance setting.
+func TestLoad_CatalogLicense(t *testing.T) {
+	setBaseEnv(t)
+	cfg, err := Load()
+	if err != nil || cfg.CatalogLicense != "" {
+		t.Fatalf("the default states none: %v %+v", err, cfg)
+	}
+	t.Setenv("CATALOG_LICENSE", "CC-BY-SA-4.0")
+	if cfg, err = Load(); err != nil || cfg.CatalogLicense != "CC-BY-SA-4.0" {
+		t.Errorf("set: %v %+v", err, cfg)
+	}
+	t.Setenv("CATALOG_LICENSE", "MIT")
+	if _, err := Load(); err == nil || !strings.Contains(err.Error(), "CATALOG_LICENSE") {
+		t.Errorf("MIT is not a licence of the catalogue: %v", err)
+	}
+}

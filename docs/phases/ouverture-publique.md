@@ -169,9 +169,8 @@ contact, textes) se règle dans l'instance, jamais en dur dans le code.
   (le MIT ne l'impose pas). Mais l'historique git du dépôt `Shinsaber/collectionnard` porte le nom civil du mainteneur
   et deux adresses e-mail, dont une professionnelle : un lien depuis l'instance le rend identifiable, à l'inverse de ce
   que l'anonymat cherche. Réécrire l'historique n'effacerait pas les copies (forks, caches, références des pull
-  requests). Le logiciel en fait un **réglage de l'instance** (URL du code, vide = pas de lien), utile aussi à une
-  instance qui tourne sur un fork. Le mainteneur décidera plus tard de le remplir sur l'instance publique ; d'ici là,
-  il reste vide. Pour les commits à venir, une adresse `noreply` de GitHub évite d'en ajouter.
+  requests). Depuis le lot 1b, le lien est une phrase du texte « Sources et licences », écrit par l'admin : le
+  mainteneur décidera plus tard de l'y mettre ; le modèle la laisse entre crochets. Pour les commits à venir, une adresse `noreply` de GitHub évite d'en ajouter.
 
 **Durées de conservation** (décision 7) :
 
@@ -276,15 +275,27 @@ Livré en deux commits : 1a (les textes, leur acceptation) puis 1b (sources et l
   pied de page d'une collection ; une page qui a un bouton flottant réserve désormais sa place sous le contenu
   (`main.css`).
 
-#### 1b — Sources et licences (à faire)
+#### 1b — Sources et licences (livré le 2026-11-20)
 
-- **Page « Sources et licences »** (`/legal/sources`, dans le pied de page) : attribution des sources de données,
-  notices des bibliothèques et des polices embarquées, produites à la construction.
-- **Licence du catalogue** (décision 11) : CC BY-SA 4.0 dite sur la fiche d'un item (avec un lien vers son
-  historique, qui nomme les contributeurs) et dans « Sources et licences » ; l'export du catalogue porte la licence et
-  l'attribution des sources. Les images, les avis, commentaires, articles et profils en sont exclus.
-- **Lien vers le code source** : réglage de l'instance (URL vide = pas de lien), affiché dans « Sources et licences » ;
-  vide tant que le mainteneur ne le remplit pas (§ 3).
+Décision du mainteneur du même jour : « Sources et licences » est un **quatrième texte édité**, comme les trois
+autres, plutôt que des réglages de l'instance lus par une route publique (`GET /about` ne pouvait rien refuser : il
+aurait fallu deux exceptions aux gardes, la règle redocly « une réponse 4XX » et G1).
+
+- **Texte `sources`** (migration 032, sorte ajoutée à la contrainte de `legal_documents`) : modèle fr / en livré —
+  licence CC BY-SA 4.0 des contributions au catalogue (images, avis, commentaires, articles et profils exclus),
+  sources de données ouvertes et leurs licences (Wikidata et MusicBrainz en CC0, BnF en Licence Ouverte, TVmaze en
+  CC BY-SA 4.0), et une phrase entre crochets pour un lien vers le code, à compléter ou à retirer (« Remis à plus
+  tard », § 3). Page publique `/legal/sources`, quatrième lien du pied de page, quatrième onglet de l'édition.
+- **Notices des logiciels embarqués** : `web/scripts/licenses.mjs`, lancé par `npm run build`, suit les dépendances de
+  production et les leurs (159 paquets : MIT, Apache-2.0, BSD, ISC, OFL-1.1 des polices…) et écrit
+  `third-party-licenses.json` (liste) et `third-party-licenses.txt` (textes complets) dans `public/`, non suivis par
+  git. La page « Sources et licences » les liste à la suite du texte de l'instance, publié ou non ; de même, la liste
+  des stockages suit toujours la politique de confidentialité.
+- **Fiche d'un item** : lien « Licence et sources de ces données » sous ses informations.
+- **Export du catalogue** : champ `license`, pris dans le réglage `CATALOG_LICENSE` (identifiant SPDX, vide par défaut :
+  le logiciel n'affirme rien qu'une instance n'aurait pas écrit dans ses conditions) ; écarté d'une proposition,
+  ignoré à l'import. L'instance publique le pose à `CC-BY-SA-4.0`.
+- Reste au lot 7 : les notices des modules Go dans l'image du serveur.
 
 ### Lot 2 — Droits sur ses données
 

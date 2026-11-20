@@ -256,5 +256,7 @@ et gardes G13 à G16 (stockages, CSP sans tiers, cookies déclarés, carte des d
 **Lot 1a livré le même jour** : textes légaux versionnés (migration 031, `GET` public et `POST` admin `/legal/{kind}`,
 `POST /me/terms`, `terms_version` à l'inscription, `pending_terms_version`), pages `/legal/*`, pied de page
 `LegalFooter` dans les trois coquilles, écran `/accept-terms` imposé par le routeur, page admin « Textes légaux » et
-modèles fr / en (`web/src/legal/templates/`), mode « document » de `lib/markdown.ts` ; reste le lot 1b (sources et
-licences).
+modèles fr / en (`web/src/legal/templates/`), mode « document » de `lib/markdown.ts`. **Lot 1b** le même jour :
+« Sources et licences », quatrième texte édité (décision du mainteneur, plutôt qu'une route `/about` qui aurait
+demandé deux exceptions aux gardes ; migration 032), notices des logiciels produites par `web/scripts/licenses.mjs` à la
+construction, lien depuis chaque fiche, `CATALOG_LICENSE` dans l'export du catalogue.

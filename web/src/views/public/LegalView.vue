@@ -12,9 +12,11 @@
       data-test="not-published"
     />
     <LoadError v-else-if="error" :error="error" @retry="load" />
-    <template v-else-if="doc">
-      <LegalArticle :doc="doc" />
+    <LegalArticle v-else-if="doc" :doc="doc" />
+    <!-- Ce que fait le logiciel, publié ou non par l'admin : stockages de l'appareil, notices des logiciels. -->
+    <template v-if="!loading">
       <StorageList v-if="kind === 'privacy'" />
+      <ThirdPartyLicenses v-if="kind === 'sources'" />
     </template>
   </article>
 </template>
@@ -33,10 +35,11 @@ import LoadError from "@/components/common/LoadError.vue";
 import PageHeader from "@/components/common/PageHeader.vue";
 import LegalArticle from "@/components/legal/LegalArticle.vue";
 import StorageList from "@/components/legal/StorageList.vue";
+import ThirdPartyLicenses from "@/components/legal/ThirdPartyLicenses.vue";
 
 const { t } = useI18n();
 const route = useRoute();
-// La route n'accepte que les pages connues (`/legal/:page(notice|terms|privacy)`).
+// La route n'accepte que les pages connues (`/legal/:page(notice|terms|privacy|sources)`).
 const kind = computed(() => {
   const page = route.params.page;
   return LEGAL_PAGES[isLegalPage(page) ? page : "notice"];

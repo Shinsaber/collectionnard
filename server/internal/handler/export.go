@@ -32,6 +32,7 @@ func (h *Handler) ExportCatalog(w http.ResponseWriter, r *http.Request) {
 		handleStoreError(w, r, err)
 		return
 	}
+	cat.License = h.Config.CatalogLicense
 	body, err := json.MarshalIndent(cat, "", "  ")
 	if err != nil {
 		respondInternal(w, r, err, "internal error")

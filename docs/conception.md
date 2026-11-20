@@ -687,8 +687,9 @@ CC BY-SA 4.0 ; refresh token en cookie `HttpOnly`.
 - [x] **Lot 1a — Textes légaux** (2026-11-20) : mentions légales, conditions d'utilisation et confidentialité éditées
       et versionnées par un admin (modèles fr / en livrés), pied de page partout, acceptation des conditions à
       l'inscription et à chaque version qui la demande.
-- [ ] **Lot 1b — Sources et licences** : attribution des sources, notices des bibliothèques et des polices, licence
-      CC BY-SA du catalogue sur les fiches et dans l'export, lien vers le code source (réglage d'instance).
+- [x] **Lot 1b — Sources et licences** (2026-11-20) : quatrième texte édité (licence du catalogue, sources ouvertes,
+      lien éventuel vers le code ; migration 032), notices des logiciels et polices produites à la construction, lien
+      depuis chaque fiche, licence `CATALOG_LICENSE` dans l'export du catalogue.
 - [ ] **Lot 2 — Droits sur ses données** : export du compte, rectification de l'e-mail, suppression du compte.
 - [ ] **Lot 3 — Conservation** : traces d'identification (LCEN), purges selon les durées décidées, rotation des
       journaux.

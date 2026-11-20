@@ -24,6 +24,13 @@
         </dd>
       </template>
     </dl>
+    <!-- Phase 8 : licence du catalogue et sources ouvertes, écrites par l'instance. -->
+    <RouterLink
+      :to="legalPath('sources')"
+      class="inline-flex min-h-6 items-center self-start text-xs text-muted underline pointer-coarse:min-h-11"
+      data-test="data-sources"
+      >{{ t("items.detail.dataSources") }}</RouterLink
+    >
   </section>
 </template>
 
@@ -34,6 +41,7 @@ import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 import { useLang } from "@/composables/useLang";
 import { attributeRows } from "@/lib/attributeView";
+import { legalPath } from "@/lib/legal";
 import type { Schema } from "@/lib/schema";
 import AttributeValue from "./AttributeValue.vue";
 

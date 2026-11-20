@@ -95,6 +95,7 @@ var payloadRules = map[string]int{
 	"items":            payloadKept,
 	"relations":        payloadKept,
 	"exported_at":      payloadDropped,
+	"license":          payloadDropped,
 	"item_types":       payloadRefused,
 	"collection_types": payloadRefused,
 	"relation_types":   payloadRefused,

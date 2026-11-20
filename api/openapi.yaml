@@ -305,7 +305,7 @@ tags:
   - name: Legal
     description: |
       Textes légaux de l'instance (Phase 8) : mentions légales, conditions d'utilisation, politique de
-      confidentialité. Lus par tous, publiés par un admin, versionnés ; l'acceptation des conditions est gardée par
+      confidentialité, sources et licences. Lus par tous, publiés par un admin, versionnés ; l'acceptation des conditions est gardée par
       membre (version et date).
 
 # =============================================================================
@@ -546,8 +546,9 @@ components:
       type: string
       description: |
         Sorte de texte légal (Phase 8) : mentions légales (`legal_notice`), conditions d'utilisation (`terms`),
-        politique de confidentialité (`privacy`).
-      enum: [legal_notice, terms, privacy]
+        politique de confidentialité (`privacy`), sources et licences (`sources` : licence du catalogue, sources de
+        données ouvertes, lien éventuel vers le code).
+      enum: [legal_notice, terms, privacy, sources]
 
     LegalText:
       type: object
@@ -2999,6 +3000,13 @@ components:
           type: string
           format: date-time
           description: Informatif, ignoré à l'import.
+        license:
+          type: string
+          enum: [CC0-1.0, CC-BY-4.0, CC-BY-SA-4.0]
+          description: |
+            Licence des données du catalogue (`CATALOG_LICENSE`, Phase 8) ; absente quand l'instance n'en déclare
+            aucune. Les données reprises de sources ouvertes gardent la leur, nommée avec sa date dans l'attribut
+            `sources` de chaque item. Ignorée par l'import.
         review_types:
           type: array
           description: Types d'avis (absent des fichiers antérieurs à I-0).

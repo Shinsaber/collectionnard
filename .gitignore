@@ -31,6 +31,8 @@ web/tsconfig.node.tsbuildinfo
 web/vite.config.js
 web/vite.config.d.ts
 web/vite.config.d.ts.map
+# Notices des logiciels embarqués, produites à la construction (web/scripts/licenses.mjs, Phase 8)
+web/public/third-party-licenses.*
 # Contrôles dans un navigateur (web/e2e) : sessions, bundle servi, traces, captures
 web/e2e/.auth/
 web/e2e/.dist/

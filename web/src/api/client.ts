@@ -10,6 +10,7 @@ import type {
   LegalDocument,
   LegalDocumentCreate,
   LegalKind,
+  ThirdPartyLicense,
   ArticleWrite,
   Block,
   BlockCreate,
@@ -1171,4 +1172,12 @@ export const legalApi = {
   /** Le membre accepte cette version des conditions d'utilisation. */
   acceptTerms: (version: number) =>
     http.post<void>("/me/terms", { version }).then(() => undefined),
+  /** Logiciels embarqués et leurs licences : fichier statique produit à la construction (lot 1b). */
+  thirdParty: () =>
+    http
+      .get<ThirdPartyLicense[]>("/third-party-licenses.json", {
+        ...publicRead,
+        baseURL: "/",
+      })
+      .then((r) => r.data),
 };

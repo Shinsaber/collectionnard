@@ -6,7 +6,7 @@ import type { LegalDocument, LegalKind } from "@/api/types";
 import { expectAccessible } from "../../../tests/a11y";
 import LegalView from "./LegalView.vue";
 
-const api = vi.hoisted(() => ({ get: vi.fn() }));
+const api = vi.hoisted(() => ({ get: vi.fn(), thirdParty: vi.fn() }));
 vi.mock("@/api/client", () => ({
   legalApi: api,
   extractApiError: (e: { message?: string }) => ({ message: e.message ?? "" }),
@@ -24,7 +24,10 @@ async function mountAt(path: string) {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
-      { path: "/legal/:page(notice|terms|privacy)", component: LegalView },
+      {
+        path: "/legal/:page(notice|terms|privacy|sources)",
+        component: LegalView,
+      },
     ],
   });
   await router.push(path);
@@ -43,6 +46,9 @@ describe("LegalView", () => {
     api.get
       .mockReset()
       .mockImplementation((kind: LegalKind) => Promise.resolve(doc(kind)));
+    api.thirdParty
+      .mockReset()
+      .mockResolvedValue([{ name: "vue", version: "3.5.0", license: "MIT" }]);
   });
 
   it("montre la politique de confidentialité, suivie des stockages de l'appareil", async () => {
@@ -87,5 +93,34 @@ describe("LegalView", () => {
     await wrapper.get('[data-test="load-retry"]').trigger("click");
     await flushPromises();
     expect(wrapper.text()).toContain("Texte terms");
+  });
+});
+
+// Lot 1b : les notices des logiciels accompagnent l'application, que l'admin ait écrit son texte ou non.
+describe("LegalView, sources et licences", () => {
+  beforeEach(() => {
+    api.thirdParty
+      .mockReset()
+      .mockResolvedValue([{ name: "vue", version: "3.5.0", license: "MIT" }]);
+  });
+
+  it("montre le texte de l'instance, puis les logiciels embarqués", async () => {
+    api.get.mockReset().mockResolvedValue(doc("sources"));
+    const { wrapper } = await mountAt("/legal/sources");
+    expect(wrapper.get("h1").text()).toBe("Sources et licences");
+    expect(wrapper.text()).toContain("Texte sources");
+    expect(wrapper.get('[data-test="third-party-list"]').text()).toContain(
+      "vue",
+    );
+  });
+
+  it("montre les logiciels embarqués même sans texte publié", async () => {
+    api.get.mockReset().mockRejectedValue({
+      isAxiosError: true,
+      response: { status: 404 },
+    });
+    const { wrapper } = await mountAt("/legal/sources");
+    expect(wrapper.find('[data-test="not-published"]').exists()).toBe(true);
+    expect(wrapper.find('[data-test="third-party-list"]').exists()).toBe(true);
   });
 });
