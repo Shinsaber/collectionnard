@@ -3,6 +3,7 @@
 // fin de session l'effacent avec les autres données du compte sur l'appareil (`clearOfflineData`). Stockage
 // indisponible (navigation privée, quota) : la liste vit le temps de la page.
 import type { Item, ItemCollectionMembership } from "@/api/types";
+import { readStored, removeStored, writeStored } from "@/lib/storage";
 
 export interface ScanHit {
   item: Item;
@@ -19,11 +20,9 @@ export interface ScanEntry {
   items: ScanHit[];
 }
 
-const KEY = "colec-scan-entries";
-
 export function readScanEntries(): ScanEntry[] {
   try {
-    const raw = sessionStorage.getItem(KEY);
+    const raw = readStored("scanEntries");
     const parsed: unknown = raw ? JSON.parse(raw) : [];
     return Array.isArray(parsed) ? (parsed as ScanEntry[]) : [];
   } catch {
@@ -32,12 +31,8 @@ export function readScanEntries(): ScanEntry[] {
 }
 
 export function saveScanEntries(entries: ScanEntry[]): void {
-  try {
-    if (entries.length) sessionStorage.setItem(KEY, JSON.stringify(entries));
-    else sessionStorage.removeItem(KEY);
-  } catch {
-    /* stockage indisponible : la liste vit le temps de la page */
-  }
+  if (entries.length) writeStored("scanEntries", JSON.stringify(entries));
+  else removeStored("scanEntries");
 }
 
 export function clearScanEntries(): void {

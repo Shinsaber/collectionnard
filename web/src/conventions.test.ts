@@ -7,15 +7,19 @@ import {
   importedVueFiles,
   lineAt,
   lineCount,
+  literalStorageNames,
   rowSelectingTables,
   sameJson,
+  storageAccesses,
   stripComments,
   tinyText,
   withoutReason,
 } from "../tests/conventions";
 import { expectAccessible } from "../tests/a11y";
+import { STORAGE, type StorageEntry } from "./lib/storage";
 import dockerfile from "../Dockerfile?raw";
 import packageJson from "../package.json";
+import viteConfig from "../vite.config.ts?raw";
 import mainCss from "./assets/main.css?raw";
 import contrastPairsJson from "../tests/contrast-pairs.json";
 import fixtureJson from "../tests/fixtures/seed-schemas.json";
@@ -451,6 +455,78 @@ describe("G12 — aucun texte sous 11 px", () => {
   });
 });
 
+// Phase 8, lot 0 (docs/phases/ouverture-publique.md § 2.1) : tout ce que l'application garde sur l'appareil est déclaré
+// dans le registre `lib/storage.ts`, que la politique de confidentialité liste, et tout y est exempté de consentement.
+// Un stockage hors du registre échapperait à l'information ; un traceur soumis au consentement demanderait un bandeau.
+describe("G13 — stockages du navigateur déclarés", () => {
+  /** Seuls fichiers qui touchent à un stockage, et les API que chacun emploie. */
+  const POINTS: Record<string, string[]> = {
+    "src/lib/storage.ts": ["localStorage", "sessionStorage"],
+    "src/lib/offlineDb.ts": ["indexedDB", "caches"],
+    "src/lib/offlineCovers.ts": ["caches"],
+  };
+
+  it("seuls le registre et les deux modules hors ligne touchent aux stockages", () => {
+    const found = appCode.flatMap(([path, code]) =>
+      storageAccesses(code)
+        .filter(({ api }) => !POINTS[path]?.includes(api))
+        .map(({ api, line }) => `${path}:${line} ${api}`),
+    );
+    expect(
+      found,
+      "G13 — passer par readStored / writeStored de lib/storage.ts (une entrée du registre) ; aucun cookie écrit par le script",
+    ).toEqual([]);
+  });
+
+  it("chaque fichier prévu emploie encore ses API", () => {
+    const stale = Object.entries(POINTS).flatMap(([path, apis]) => {
+      const used = new Set(
+        storageAccesses(tsSources[path] ?? "").map(({ api }) => api),
+      );
+      return apis
+        .filter((api) => !used.has(api))
+        .map((api) => `${path} ${api}`);
+    });
+    expect(
+      stale,
+      "G13 — API qui n'est plus employée : la retirer de POINTS",
+    ).toEqual([]);
+  });
+
+  it("aucun nom de base ou de cache écrit en dur", () => {
+    const found = offenders((_, code) => literalStorageNames(code));
+    expect(
+      [...found].map(([path, lines]) => `${path}:${lines.join(",")}`),
+      "G13 — prendre le nom dans STORAGE (lib/storage.ts)",
+    ).toEqual([]);
+  });
+
+  it("chaque entrée du registre sert encore, une seule fois par stockage", () => {
+    const others = appCode.filter(([path]) => path !== "src/lib/storage.ts");
+    const unused = Object.entries(STORAGE as Record<string, StorageEntry>)
+      .filter(([id, entry]) =>
+        entry.managedBy
+          ? !viteConfig.includes("VitePWA(")
+          : !others.some(([, code]) =>
+              new RegExp(
+                `\\b(?:read|write|remove)Stored\\(\\s*["']${id}["']|\\bSTORAGE\\.${id}\\b`,
+              ).test(code),
+            ),
+      )
+      .map(([id]) => id);
+    expect(
+      unused,
+      "G13 — entrée du registre que le code n'emploie plus : la retirer",
+    ).toEqual([]);
+    const keys = Object.values(STORAGE as Record<string, StorageEntry>).map(
+      (e) => `${e.area}:${e.key}`,
+    );
+    expect(new Set(keys).size, "G13 — deux entrées pour la même clé").toBe(
+      keys.length,
+    );
+  });
+});
+
 // Audit C-011 : Dependabot avait monté l'image de build d'une version majeure de Node sans le
 // flake ; le bundle publié sortait d'un Node que ni le développement ni la CI ne lançaient. Le Node
 // qui lance ces tests est celui du flake (`nix develop`, en local comme en CI).
@@ -576,6 +652,31 @@ describe("détection des gardes", () => {
     ['const { default: axios } = await import("axios");', [1, 1]],
   ])("axios : %s", (src, lines) => {
     expect(axiosMisuses(src)).toEqual(lines);
+  });
+
+  it.each([
+    ['localStorage.getItem("k");', ["localStorage:1"]],
+    ["window.sessionStorage.clear();", ["sessionStorage:1"]],
+    ["if (typeof indexedDB === 'undefined') return;", ["indexedDB:1"]],
+    ["await caches.open(NAME);", ["caches:1"]],
+    ['document.cookie = "a=1";', ["document.cookie:1"]],
+    ["await cookieStore.get('a');", ["cookieStore:1"]],
+    ['const area = "localStorage";', []],
+    ["// localStorage.getItem(k)", []],
+    ["sw.caches.keys();", []],
+  ])("stockage du navigateur : %s", (src, found) => {
+    expect(storageAccesses(src).map((a) => `${a.api}:${a.line}`)).toEqual(
+      found,
+    );
+  });
+
+  it.each([
+    ['indexedDB.open("colec-offline", 1);', [1]],
+    ["await caches.open(`covers`);", [1]],
+    ['caches.match(url, { cacheName: "covers" });', [1]],
+    ["indexedDB.open(DB_NAME, 1);\ncaches.delete(COVERS_CACHE);", []],
+  ])("nom de stockage en dur : %s", (src, lines) => {
+    expect(literalStorageNames(src)).toEqual(lines);
   });
 
   it("compte les lignes comme wc -l", () => {

@@ -16,6 +16,7 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"io/fs"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -570,4 +571,127 @@ func TestReferrerPolicySendsNoPath(t *testing.T) {
 	if !slices.Contains([]string{"no-referrer", "origin", "strict-origin"}, m[1]) {
 		t.Errorf("%s : Referrer-Policy %s envoie le chemin et la chaîne de requête de la page à la même origine", file, m[1])
 	}
+}
+
+// G14 — Phase 8, lot 0 (docs/phases/ouverture-publique.md § 2.1): the browser
+// calls no third party, so no visitor's address leaves for another site and no
+// consent banner is needed. The policy of nginx names no origin but its own, and
+// index.html loads nothing from elsewhere (the dev server sends no policy).
+// Adding an origin is a decision of the maintainer, who reviews § 2.1 first.
+func TestCSPNamesNoThirdParty(t *testing.T) {
+	const headers = "../../../web/nginx-security-headers.conf"
+	allowed := []string{"'self'", "'none'", "'unsafe-inline'", "'wasm-unsafe-eval'", "data:", "blob:"}
+	policy := regexp.MustCompile(`(?m)^\s*add_header\s+Content-Security-Policy\s+"([^"]+)"`)
+	for _, file := range []string{headers, "../../../web/nginx.conf"} {
+		raw, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		policies := policy.FindAllStringSubmatch(string(raw), -1)
+		switch {
+		case file == headers && len(policies) != 1:
+			t.Fatalf("%s : %d Content-Security-Policy lues, une attendue : le garde ne voit plus la politique", file, len(policies))
+		case file != headers && len(policies) > 0:
+			t.Errorf("%s : Content-Security-Policy hors de %s, que le garde lit", file, headers)
+		}
+		for _, p := range policies {
+			directives := map[string]bool{}
+			for _, d := range strings.Split(p[1], ";") {
+				fields := strings.Fields(d)
+				if len(fields) == 0 {
+					continue
+				}
+				directives[fields[0]] = true
+				for _, src := range fields[1:] {
+					if !slices.Contains(allowed, src) {
+						t.Errorf("%s : %s autorise %s, une origine tierce (consentement à revoir : docs/phases/ouverture-publique.md § 2.1)", file, fields[0], src)
+					}
+				}
+			}
+			if !directives["default-src"] {
+				t.Errorf("%s : pas de default-src, une ressource non nommée viendrait de partout", file)
+			}
+		}
+	}
+	const index = "../../../web/index.html"
+	raw, err := os.ReadFile(index)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, m := range regexp.MustCompile(`(?i)\b(?:src|href)\s*=\s*["']((?:https?:)?//[^"']*)`).FindAllStringSubmatch(string(raw), -1) {
+		t.Errorf("%s charge %s, hors de l'application", index, m[1])
+	}
+}
+
+// G15 — Phase 8, lot 0: every cookie the server sets is declared, with its
+// purpose, in testdata/cookies.txt, which the privacy policy repeats. None
+// today: the tokens live in the browser storage (registry web/src/lib/storage.ts).
+// A cookie is an http.Cookie literal with a literal name; a Set-Cookie header
+// written by hand would escape the list.
+func TestCookiesAreDeclared(t *testing.T) {
+	var names []string
+	fset := token.NewFileSet()
+	err := filepath.WalkDir("../..", func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() {
+			if d.Name() == "testdata" {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
+			return nil
+		}
+		file, err := parser.ParseFile(fset, path, nil, parser.SkipObjectResolution)
+		if err != nil {
+			return err
+		}
+		ast.Inspect(file, func(n ast.Node) bool {
+			switch n := n.(type) {
+			case *ast.CompositeLit:
+				if name, ok := cookieName(n); ok && name == "" {
+					t.Errorf("%s : cookie sans nom littéral, que le garde ne peut pas lire", fset.Position(n.Pos()))
+				} else if ok {
+					names = append(names, name)
+				}
+			case *ast.BasicLit:
+				if v, err := strconv.Unquote(n.Value); n.Kind == token.STRING && err == nil && strings.EqualFold(v, "Set-Cookie") {
+					t.Errorf("%s : en-tête Set-Cookie écrit à la main : construire un http.Cookie", fset.Position(n.Pos()))
+				}
+			}
+			return true
+		})
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	guard.CheckDeclared(t, "testdata/cookies.txt", names)
+}
+
+// cookieName tells whether lit is an http.Cookie literal, and its literal name
+// ("" when the name is not a string literal).
+func cookieName(lit *ast.CompositeLit) (string, bool) {
+	sel, ok := lit.Type.(*ast.SelectorExpr)
+	if !ok || sel.Sel.Name != "Cookie" {
+		return "", false
+	}
+	if pkg, ok := sel.X.(*ast.Ident); !ok || pkg.Name != "http" {
+		return "", false
+	}
+	for _, elt := range lit.Elts {
+		kv, ok := elt.(*ast.KeyValueExpr)
+		if !ok {
+			continue
+		}
+		if key, ok := kv.Key.(*ast.Ident); ok && key.Name == "Name" {
+			if v, ok := kv.Value.(*ast.BasicLit); ok && v.Kind == token.STRING {
+				name, _ := strconv.Unquote(v.Value)
+				return name, true
+			}
+		}
+	}
+	return "", true
 }

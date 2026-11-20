@@ -211,7 +211,11 @@ Production : images publiées par la CI sur ghcr.io (job `images`, tags `v*` et 
      version de Playwright (`web/src/conventions.test.ts`, listes `web/tests/*.json`), violations d'axe-core
      (`web/tests/a11y-known.json`), écarts de mise en page dans le navigateur (`web/e2e/connus.json`), variables d'environnement
      transmises par compose et présentées par `.env.example` (`server/config/deploy_test.go`). Corriger un écart
-     listé = retirer son entrée, le garde échoue sinon.
+     listé = retirer son entrée, le garde échoue sinon. Gardes de la vie privée (Phase 8, lot 0), à listes de
+     **déclarations** (ce que le code détient, avec sa raison) : G13 stockages du navigateur passés par le registre
+     `web/src/lib/storage.ts`, G14 aucune origine tierce dans la CSP ni dans `index.html`, G15 cookies déclarés
+     (`handler/testdata/cookies.txt`, vide), G16 carte des données personnelles (`store/testdata/personal_data.txt` :
+     toute colonne qui nomme un membre, son sort à la suppression du compte et dans l'export).
    - **Tout nouveau code arrive avec ses tests dans le même commit** (route, requête SQL, vue, composant, code d'erreur,
      extension `x-*`, type de paquet : tableau du § 5). Ni `t.Skip`, ni `it.skip`, ni `.only` dans un commit.
    - La CI vérifie planchers et gardes depuis le lot 0 de `docs/phases/correctifs-audit-2026-11.md` (2026-11-11) :
@@ -247,3 +251,5 @@ d'anonymiser avis, commentaires et articles, traces LCEN d'un an en table dédi�
 modération à 2 ans, textes légaux édités en base, signalement public avec lien de suivi, `noindex` jusqu'à l'inscription
 libre, catalogue en CC BY-SA 4.0 (images exclues), refresh token en cookie `HttpOnly` et jeton d'accès en mémoire ;
 lien vers le dépôt git remis à plus tard (réglage d'instance vide : l'historique porte le nom civil du mainteneur).
+**Lot 0 livré le 2026-11-20** : registre des stockages du navigateur (`web/src/lib/storage.ts`, `readStored` / `writeStored`)
+et gardes G13 à G16 (stockages, CSP sans tiers, cookies déclarés, carte des données personnelles par colonne).

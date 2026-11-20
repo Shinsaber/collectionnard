@@ -1,0 +1,64 @@
+# Carte des données qui nomment un membre (garde G16, Phase 8 lot 0 : docs/phases/ouverture-publique.md § 4).
+# Une ligne par colonne : toute clé étrangère vers users, avec sa règle ON DELETE telle que le schéma la porte, et
+# toute colonne de users. Après la barre : ce qu'elle devient à la suppression du compte (décisions 5 à 7 du
+# 2026-11-20, mises en œuvre aux lots 2 et 3), puis si l'export du compte la contient.
+#
+# Une table ajoutée avec une référence à un membre fait échouer le garde tant que sa ligne n'est pas écrite ; changer
+# une règle ON DELETE change la ligne. Ce que le garde ne voit pas : les tables atteintes par cascade depuis une ligne
+# du membre (lots, prêts et liens de partage d'une collection), et les copies en texte (journal de modération, nom
+# figé d'un emprunteur, notifications) : elles suivent la ligne qui les porte.
+
+# Le compte lui-même.
+users.id                      | gardé un an avec les identifiants du compte fermé (décision 6) ; exporté
+users.username                | gardé un an (décision 6) ; exporté
+users.email                   | gardée un an, lecture admin seule (décision 6) ; exportée
+users.created_at              | gardée un an (décision 6) ; exportée
+users.password                | supprimé (empreinte bcrypt) ; jamais exporté
+users.role                    | supprimé ; exporté
+users.display_name            | supprimé ; exporté
+users.bio                     | supprimée ; exportée
+users.avatar                  | référence supprimée, image laissée à la purge ; exportée (URL)
+users.profile_visibility      | supprimée ; exportée
+users.accepts_recommendations | supprimé ; exporté
+users.disabled_at             | supprimée ; exportée
+users.updated_at              | supprimée ; exportée
+
+# Ce que le membre possède ou écrit.
+collections.user_id → users NO ACTION       | collections, lots, prêts et liens de partage supprimés avec le compte (lot 2 : passer en CASCADE, la suppression échoue aujourd'hui) ; exportées
+reviews.user_id → users CASCADE             | avis effacés ou anonymisés, au choix du membre (décision 5) ; exportés
+review_reactions.user_id → users CASCADE    | réactions effacées ou anonymisées et toujours comptées, au choix (décision 5) ; exportées
+comments.author_id → users CASCADE          | commentaires effacés (place vide dans le fil) ou anonymisés, au choix (décision 5) ; exportés
+item_articles.author_id → users CASCADE     | articles effacés ou anonymisés, au choix (décision 5) ; exportés
+proposals.author_id → users CASCADE         | propositions supprimées (acceptée, elle est déjà dans le catalogue, sans auteur) ; exportées
+proposal_comments.author_id → users CASCADE | messages des propositions supprimés ; exportés
+reports.reporter_id → users CASCADE         | signalements faits supprimés (à revoir au lot 2 : un signalement clos se garde un an, décision 7) ; exportés
+recommendations.sender_id → users CASCADE   | recommandations envoyées supprimées ; exportées
+recommendations.recipient_id → users CASCADE | recommandations reçues supprimées ; exportées
+gift_reservations.giver_id → users CASCADE  | cadeaux réservés par le membre supprimés (décision 5) ; exportés
+gift_reservations.owner_id → users CASCADE  | réservations sur ses listes supprimées ; seules les remises et les reçues sont exportées (une réservation non remise reste cachée au propriétaire, P7-4)
+notifications.user_id → users CASCADE       | supprimées ; exportées
+user_blocks.blocker_id → users CASCADE      | blocages faits supprimés ; exportés
+user_blocks.blocked_id → users CASCADE      | blocages qui le visent supprimés ; jamais exportés (le bloqué ne sait pas qui le bloque)
+friendships.requester_id → users CASCADE    | amitiés et demandes supprimées des deux côtés ; exportées
+friendships.addressee_id → users CASCADE    | amitiés et demandes supprimées des deux côtés ; exportées
+friend_links.user_id → users CASCADE        | liens d'ami supprimés ; exportés
+refresh_tokens.user_id → users CASCADE      | sessions fermées ; jamais exportées (jetons)
+password_resets.user_id → users CASCADE     | liens de réinitialisation supprimés ; jamais exportés (jetons)
+
+# Ce qui reste sans nom : la trace survit au compte.
+item_history.user_id → users SET NULL       | contributions au catalogue gardées sans auteur (CC BY-SA 4.0, décision 11) ; exportées (fiches et dates)
+relation_history.user_id → users SET NULL   | contributions au catalogue gardées sans auteur (décision 11) ; exportées (relations et dates)
+loans.borrower_id → users SET NULL          | prêt gardé chez le prêteur, nom de l'emprunteur figé (décision 5) ; exportés (« Empruntés »)
+invitations.created_by → users SET NULL     | invitations envoyées gardées sans auteur, purgées selon la décision 7 ; exportées
+invitations.used_by → users SET NULL        | invitation qui a ouvert le compte gardée sans invité, purgée selon la décision 7 ; non exportée
+moderation_log.target_author_id → users SET NULL | copie du contenu gardée deux ans, sans auteur (décision 7) ; non exportée (les décisions sont dans les notifications)
+
+# Actes de modération ou d'administration : la décision reste, sans le nom de qui l'a prise.
+reviews.hidden_by → users SET NULL          | masquage gardé sans nom ; non exporté
+comments.hidden_by → users SET NULL         | masquage gardé sans nom ; non exporté
+item_articles.hidden_by → users SET NULL    | masquage gardé sans nom ; non exporté
+item_articles.reviewed_by → users SET NULL  | validation ou refus gardés sans nom ; non exporté
+proposals.reviewer_id → users SET NULL      | décision gardée sans nom ; non exportée
+reports.handled_by → users SET NULL         | traitement gardé sans nom ; non exporté
+moderation_log.moderator_id → users SET NULL | journal gardé deux ans sans le nom du modérateur (décision 7) ; non exporté
+password_resets.created_by → users SET NULL | lien purgé 30 jours après usage ou expiration (décision 7) ; non exporté

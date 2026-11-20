@@ -211,6 +211,12 @@ entrée par écart, avec le constat ou la raison. Côté Go, des fichiers texte 
 
 L'audit relève la taille de chaque liste (`outils.sh`) : elle ne doit que baisser d'un audit à l'autre.
 
+**Listes de déclarations.** Certains gardes ne listent pas des écarts mais ce que le code a le droit de détenir, avec
+sa raison : les cookies posés (G15), les colonnes qui nomment un membre (G16), les stockages du navigateur (G13, dans le
+registre `web/src/lib/storage.ts`). Même format côté Go (`chose | raison`, `guard.CheckDeclared`), mêmes règles : ce que
+le code détient sans déclaration fait échouer le garde, une déclaration que plus rien ne justifie aussi, et en ajouter
+une est une décision du mainteneur. Ces listes ne fondent pas : elles suivent ce que l'application garde des personnes.
+
 | Garde | Règle protégée | Où | État |
 | --- | --- | --- | --- |
 | Routes ↔ spec | Toute route est dans `api/openapi.yaml`, et l'inverse | `handler/routes_spec_test.go` | en place |
@@ -242,6 +248,10 @@ L'audit relève la taille de chaque liste (`outils.sh`) : elle ne doit que baiss
 | Accessibilité des composants | Les violations d'axe-core d'un composant passé à `expectAccessible` sont celles de `tests/a11y-known.json` (§ 1) | `web/tests/a11y.ts`, appelé par les tests de montage | en place (2026-11-15, 1 exception propre à jsdom) |
 | Écarts de mise en page | Ceux que relève le niveau navigateur sont ceux de `web/e2e/connus.json`, par projet (§ 1) | `web/e2e/layout.spec.ts` | en place (2026-11-15 : 44 exceptions à 375 px, 45 à 768 px, aucune à 1 280 px ; U-002, U-008, U-009, U-012 ; après le lot 1 : 42, 47 et 2, U-002 retiré, U-013 et U-064 vus par la règle « coupé » ; vide depuis le lot 2, le 2026-11-16) |
 | Version de Playwright | `@playwright/test` est épinglé sur la version de Playwright de nixpkgs (`PLAYWRIGHT_DRIVER_VERSION`, exportée par le flake) : sinon il cherche une révision de Chromium que le shell n'a pas | `web/src/conventions.test.ts` | en place (2026-11-15) |
+| G13 — stockages du navigateur déclarés | Seuls `lib/storage.ts` (registre : clé, stockage, motif d'exemption de consentement, durée), `lib/offlineDb.ts` et `lib/offlineCovers.ts` touchent à `localStorage`, `sessionStorage`, IndexedDB ou Cache Storage, chacun à ses API ; aucun `document.cookie` ni `cookieStore` ; aucun nom de base ou de cache en chaîne ; chaque entrée du registre sert encore, une seule par clé. La politique de confidentialité liste le registre (Phase 8) | `web/src/conventions.test.ts` | en place (2026-11-20, Phase 8 lot 0, sans exception) |
+| G14 — aucune origine tierce | La `Content-Security-Policy` de `nginx-security-headers.conf`, seule du front, n'autorise que `'self'`, `'none'`, `'unsafe-inline'`, `'wasm-unsafe-eval'`, `data:` et `blob:`, et a un `default-src` ; `index.html` ne charge rien d'ailleurs. Un tiers appelé par le navigateur obligerait à revoir le consentement (`docs/phases/ouverture-publique.md` § 2.1) | `handler/guards_test.go` (`TestCSPNamesNoThirdParty`) | en place (2026-11-20, Phase 8 lot 0) |
+| G15 — cookies déclarés | Tout cookie posé par le serveur (littéral `http.Cookie` au nom littéral ; aucun en-tête `Set-Cookie` écrit à la main) est déclaré avec sa finalité | `handler/guards_test.go` (`TestCookiesAreDeclared`) ; `testdata/cookies.txt` (déclarations, lues par `guard.CheckDeclared`) | en place (2026-11-20, Phase 8 lot 0 : aucun cookie) |
+| G16 — carte des données personnelles | Toute clé étrangère vers `users` (avec sa règle `ON DELETE`) et toute colonne de `users` sont déclarées avec leur sort à la suppression du compte et leur présence dans l'export | `store/schema_guards_integration_test.go` (`TestPersonalDataIsMapped`, intégration) ; `store/testdata/personal_data.txt` (déclarations) | en place (2026-11-20, Phase 8 lot 0 : 47 colonnes) |
 
 ## 5. Ce qu'un changement apporte
 

@@ -1,16 +1,11 @@
 import { ref, watch } from "vue";
+import { readStored, writeStored } from "@/lib/storage";
 
 type Theme = "light" | "dark";
 
-const STORAGE_KEY = "colec-theme";
-
 function getInitialTheme(): Theme {
-  try {
-    const stored = localStorage.getItem(STORAGE_KEY);
-    if (stored === "dark" || stored === "light") return stored;
-  } catch {
-    /* stockage indisponible */
-  }
+  const stored = readStored("theme");
+  if (stored === "dark" || stored === "light") return stored;
   return window.matchMedia("(prefers-color-scheme: dark)").matches
     ? "dark"
     : "light";
@@ -38,11 +33,7 @@ applyTheme(theme.value);
 
 watch(theme, (t) => {
   applyTheme(t);
-  try {
-    localStorage.setItem(STORAGE_KEY, t);
-  } catch {
-    /* ignoré : le thème vaut pour la session */
-  }
+  writeStored("theme", t);
 });
 
 export function useTheme() {

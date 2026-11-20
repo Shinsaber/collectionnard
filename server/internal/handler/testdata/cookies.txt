@@ -1,0 +1,7 @@
+# Cookies posés par le serveur (garde G15, Phase 8 lot 0 : docs/phases/ouverture-publique.md § 2.1). Une ligne par
+# cookie : « nom | finalité, durée et motif de l'exemption de consentement ». La politique de confidentialité les
+# reprend. Un cookie soumis au consentement (mesure d'audience, publicité) n'a pas sa place ici : il demanderait un
+# bandeau. Ajouter une ligne est une décision du mainteneur ; une ligne que le code ne pose plus fait échouer le garde.
+#
+# Aucun à la pose du garde (2026-11-20) : les jetons de session vivent dans le stockage du navigateur
+# (web/src/lib/storage.ts). Le refresh token y passera en cookie HttpOnly au lot 5 (décision 12).

@@ -214,21 +214,35 @@ Le lot 0 ne dépend d'aucune décision et peut partir tout de suite. Les lots 1 
 le 3 suit le 2 (même carte des données), le 6 rejoue les parcours des lots 1 à 4, le 7 clôt la phase. Un commit par
 lot, chacun avec ses tests ([`tests.md`](../tests.md) § 5).
 
-### Lot 0 — Filet de la vie privée
+### Lot 0 — Filet de la vie privée (livré le 2026-11-20)
 
-- **Registre des stockages du navigateur** (`web/src/lib/storage.ts`) : clé, stockage (`localStorage`,
-  `sessionStorage`, IndexedDB, Cache Storage), finalité, durée, motif d'exemption. Chaque module prend sa clé dans le
-  registre ; la politique de confidentialité l'affiche (lot 1), si bien qu'un nouveau stockage ne peut plus échapper
-  à l'information.
-- **Garde G13** (`web/src/conventions.test.ts`) : aucun accès à un stockage du navigateur avec une clé absente du
-  registre.
-- **Garde G14** : la CSP de `nginx-security-headers.conf` ne nomme aucune origine tierce (`'self'`, `data:`, `blob:`
-  seulement). Y ajouter un tiers est une décision du mainteneur, avec revue du § 2.1.
-- **Garde côté serveur** : aucun `Set-Cookie` hors de la liste des cookies déclarés (vide aujourd'hui).
-- **Carte des données personnelles** : un test d'intégration du store lit dans `information_schema` les colonnes qui
-  référencent `users` et les compare à `server/internal/store/testdata/personal-data.txt` (table, colonne, sort à la
-  suppression du compte, présence dans l'export). Une nouvelle table qui nomme un membre doit dire ce qu'elle devient
-  (lots 2 et 3).
+- **Registre des stockages du navigateur** ([`web/src/lib/storage.ts`](../../web/src/lib/storage.ts)) : onze entrées
+  (jetons, langue, thème, trois préférences d'affichage, réglages et copie hors ligne, cache des couvertures, codes du
+  scanner, coquille de l'application précachée par le service worker), chacune avec sa clé, son stockage, son motif
+  d'exemption (`authentication`, `preference`, `requested`) et sa durée (`logout`, `tab`, `persistent`, `update`).
+  `localStorage` et `sessionStorage` ne se lisent plus que par `readStored` / `writeStored` / `removeStored`, qui
+  absorbent un stockage indisponible ; les modules hors ligne prennent leurs noms de base et de cache dans le
+  registre. Les clés n'ont pas changé : aucune session ni préférence perdue à la mise à jour. La politique de
+  confidentialité listera le registre (lot 1).
+- **G13** (`web/src/conventions.test.ts`) : seuls le registre, `lib/offlineDb.ts` et `lib/offlineCovers.ts` touchent à
+  un stockage, chacun à ses API ; ni `document.cookie` ni `cookieStore` ; aucun nom de base ou de cache en chaîne ;
+  chaque entrée du registre sert encore, une seule par clé.
+- **G14** (`TestCSPNamesNoThirdParty`) : la CSP de `nginx-security-headers.conf`, seule du front, n'autorise que
+  `'self'`, `'none'`, `'unsafe-inline'`, `'wasm-unsafe-eval'`, `data:` et `blob:` ; `index.html` ne charge rien
+  d'ailleurs. Y ajouter un tiers est une décision du mainteneur, avec revue du § 2.1.
+- **G15** (`TestCookiesAreDeclared`) : tout cookie posé par le serveur est un `http.Cookie` au nom littéral, déclaré
+  dans `handler/testdata/cookies.txt` avec sa finalité (aucun aujourd'hui) ; un en-tête `Set-Cookie` écrit à la main
+  est refusé.
+- **G16** (`TestPersonalDataIsMapped`, intégration) : les 34 clés étrangères vers `users`, avec leur règle `ON DELETE`
+  lue dans le schéma, et les 13 colonnes de `users` sont déclarées dans
+  [`store/testdata/personal_data.txt`](../../server/internal/store/testdata/personal_data.txt), avec leur sort à la
+  suppression du compte (décisions 5 à 7) et leur présence dans l'export. Deux points pour le lot 2 :
+  `collections.user_id` est en `NO ACTION` (la suppression d'un compte qui a une collection échoue aujourd'hui), et
+  `reports.reporter_id` en cascade effacerait les signalements que la décision 7 garde un an.
+- `guard.CheckDeclared` : les listes de G15 et G16 déclarent ce que le code détient, au lieu d'écarts qui fondent
+  ([`tests.md`](../tests.md) § 4, « Listes de déclarations »).
+- Chaque garde a été vu en échec sur un écart introduit pour l'occasion (accès direct à `localStorage`, nom de cache en
+  dur, origine tierce dans la CSP, cookie et `Set-Cookie`, ligne retirée de la carte).
 
 ### Lot 1 — Textes légaux et acceptation des conditions
 

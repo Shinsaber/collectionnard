@@ -61,6 +61,10 @@ func (e *Exceptions) Len() int { return len(e.reasons) }
 // message per deviation that is not listed, and one per entry that nothing
 // justifies any more: fixing a deviation means removing its line.
 func (e *Exceptions) Diff(found []string) []string {
+	return e.diff(found, "écart non listé dans %s : le corriger", "entrée devenue inutile : la retirer de %s")
+}
+
+func (e *Exceptions) diff(found []string, unlisted, stale string) []string {
 	seen := map[string]bool{}
 	var msgs []string
 	for _, f := range found {
@@ -70,12 +74,12 @@ func (e *Exceptions) Diff(found []string) []string {
 		}
 		seen[f] = true
 		if _, listed := e.reasons[f]; !listed {
-			msgs = append(msgs, fmt.Sprintf("%s — écart non listé dans %s : le corriger", f, e.file))
+			msgs = append(msgs, f+" — "+fmt.Sprintf(unlisted, e.file))
 		}
 	}
 	for entry := range e.reasons {
 		if !seen[entry] {
-			msgs = append(msgs, fmt.Sprintf("%s — entrée devenue inutile : la retirer de %s", entry, e.file))
+			msgs = append(msgs, entry+" — "+fmt.Sprintf(stale, e.file))
 		}
 	}
 	sort.Strings(msgs)
@@ -99,6 +103,22 @@ func Check(t Reporter, file string, found []string) {
 		return
 	}
 	for _, msg := range e.Diff(found) {
+		t.Errorf("%s", msg)
+	}
+}
+
+// CheckDeclared is Check for a list of declarations rather than deviations: a
+// file "thing | what it is for" where everything the code holds must appear (a
+// cookie, a column that names a member), and a line nothing matches any more is
+// removed. Adding a line is a decision of the maintainer, as for Check.
+func CheckDeclared(t Reporter, file string, found []string) {
+	t.Helper()
+	e, err := Load(file)
+	if err != nil {
+		t.Fatalf("liste des déclarations : %v", err)
+		return
+	}
+	for _, msg := range e.diff(found, "non déclaré dans %s : le déclarer, avec sa raison", "déclaration devenue inutile : la retirer de %s") {
 		t.Errorf("%s", msg)
 	}
 }

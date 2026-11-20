@@ -1,24 +1,14 @@
-// Stockage des tokens (localStorage). Seul point d'accès : le store auth, le client HTTP et la copie hors ligne
-// (qui n'en lit que le compte).
+// Stockage des tokens (localStorage, entrées du registre `lib/storage.ts`). Seul point d'accès : le store auth, le
+// client HTTP et la copie hors ligne (qui n'en lit que le compte).
 // Tout accès est protégé : localStorage peut être indisponible (navigation privée, quotas).
-
-const ACCESS_KEY = "token";
-const REFRESH_KEY = "refresh_token";
-
-function read(key: string): string | null {
-  try {
-    return localStorage.getItem(key);
-  } catch {
-    return null;
-  }
-}
+import { readStored, removeStored, writeStored } from "@/lib/storage";
 
 export function getAccessToken(): string | null {
-  return read(ACCESS_KEY);
+  return readStored("accessToken");
 }
 
 export function getRefreshToken(): string | null {
-  return read(REFRESH_KEY);
+  return readStored("refreshToken");
 }
 
 /**
@@ -38,20 +28,13 @@ export function accessTokenSubject(): string | null {
   }
 }
 
+/** Stockage indisponible : la session ne survivra pas au rechargement. */
 export function setTokens(access: string, refresh: string): void {
-  try {
-    localStorage.setItem(ACCESS_KEY, access);
-    localStorage.setItem(REFRESH_KEY, refresh);
-  } catch {
-    /* stockage indisponible : la session ne survivra pas au rechargement */
-  }
+  writeStored("accessToken", access);
+  writeStored("refreshToken", refresh);
 }
 
 export function clearTokens(): void {
-  try {
-    localStorage.removeItem(ACCESS_KEY);
-    localStorage.removeItem(REFRESH_KEY);
-  } catch {
-    /* ignoré */
-  }
+  removeStored("accessToken");
+  removeStored("refreshToken");
 }

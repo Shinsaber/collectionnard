@@ -682,8 +682,8 @@ inscription sur invitation pour la V1 ; 15 ans ; suppression immédiate du compt
 d'anonymiser ses contributions ; traces LCEN d'un an ; journaux à 6 mois ; textes légaux édités en base ; catalogue en
 CC BY-SA 4.0 ; refresh token en cookie `HttpOnly`.
 
-- [ ] **Lot 0 — Filet de la vie privée** : registre des stockages du navigateur, gardes (clés de stockage, CSP sans
-      tiers, cookies déclarés), carte des données personnelles par table.
+- [x] **Lot 0 — Filet de la vie privée** (2026-11-20) : registre des stockages du navigateur, gardes G13 à G16
+      (stockages déclarés, CSP sans tiers, cookies déclarés, carte des données personnelles par colonne).
 - [ ] **Lot 1 — Textes légaux** : mentions légales, conditions d'utilisation, confidentialité, sources et licences ;
       pied de page partout, acceptation des conditions à l'inscription et à chaque nouvelle version.
 - [ ] **Lot 2 — Droits sur ses données** : export du compte, rectification de l'e-mail, suppression du compte.

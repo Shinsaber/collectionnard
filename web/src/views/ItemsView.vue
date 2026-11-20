@@ -177,6 +177,7 @@ import CatalogFilters from "@/components/item/CatalogFilters.vue";
 import ExportButton from "@/components/common/ExportButton.vue";
 import PageHeader from "@/components/common/PageHeader.vue";
 import { defaultDelimiter } from "@/lib/csv";
+import { readStored, writeStored } from "@/lib/storage";
 import type { Item, ItemListParams } from "@/api/types";
 
 const auth = useAuthStore();
@@ -267,21 +268,9 @@ function resetAll() {
 }
 
 // ── Panneau de filtres ──────────────────────────────────────────────
-const PANEL_KEY = "colec-catalog-filters";
-function readPanel(): boolean {
-  try {
-    return localStorage.getItem(PANEL_KEY) !== "0";
-  } catch {
-    return true;
-  }
-}
-const panelOpen = ref(readPanel());
+const panelOpen = ref(readStored("catalogFilters") !== "0");
 watch(panelOpen, (open) => {
-  try {
-    localStorage.setItem(PANEL_KEY, open ? "1" : "0");
-  } catch {
-    /* stockage indisponible : le choix vaut pour la session */
-  }
+  writeStored("catalogFilters", open ? "1" : "0");
 });
 const sheetOpen = ref(false);
 

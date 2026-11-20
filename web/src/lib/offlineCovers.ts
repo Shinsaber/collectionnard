@@ -5,11 +5,11 @@
 // (localStorage).
 import { defaultImage, type Schema } from "@/lib/schema";
 import { COVERS_CACHE, idbGet, idbSet } from "@/lib/offlineDb";
+import { readStored, writeStored } from "@/lib/storage";
 import type { OfflineSnapshot } from "@/api/types";
 
 export const THUMB_WIDTH = 240;
 export const COVER_LIMITS_MB = [20, 50, 100, 200] as const;
-const SETTINGS_KEY = "colec-offline-covers";
 const MB = 1024 * 1024;
 
 export interface CoverSettings {
@@ -22,7 +22,7 @@ export type CoverIndex = Record<string, { size: number; used: number }>;
 
 export function loadCoverSettings(): CoverSettings {
   try {
-    const raw = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? "{}");
+    const raw = JSON.parse(readStored("offlineCoverSettings") ?? "{}");
     return {
       enabled: raw.enabled !== false,
       limitMb: COVER_LIMITS_MB.includes(raw.limitMb) ? raw.limitMb : 50,
@@ -32,12 +32,9 @@ export function loadCoverSettings(): CoverSettings {
   }
 }
 
+/** Stockage indisponible : réglages par défaut au prochain lancement. */
 export function saveCoverSettings(s: CoverSettings): void {
-  try {
-    localStorage.setItem(SETTINGS_KEY, JSON.stringify(s));
-  } catch {
-    /* stockage indisponible : réglages par défaut au prochain lancement */
-  }
+  writeStored("offlineCoverSettings", JSON.stringify(s));
 }
 
 /** Vignette de l'image par défaut d'un item ; vide pour une image externe ou absente. */

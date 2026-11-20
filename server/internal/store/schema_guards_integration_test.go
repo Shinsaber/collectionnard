@@ -59,3 +59,35 @@ func TestForeignKeysAreIndexed(t *testing.T) {
 	}
 	guard.Check(t, "testdata/unindexed_foreign_keys.txt", missing)
 }
+
+// G16 — every column that names a member (a foreign key to users, and the
+// columns of users itself) is declared in testdata/personal_data.txt with what
+// becomes of it when the account is deleted and whether the account export
+// carries it (Phase 8, docs/phases/ouverture-publique.md, lots 0 and 2). A table
+// added with a reference to a member fails here until its fate is written; the
+// declared ON DELETE rule is read from the schema, so changing it changes the line.
+func TestPersonalDataIsMapped(t *testing.T) {
+	conn := schemaConn(t)
+	rows, err := conn.Query(ctx, `
+		SELECT c.conrelid::regclass::text || '.' || a.attname || ' → users ' ||
+			CASE c.confdeltype WHEN 'c' THEN 'CASCADE' WHEN 'n' THEN 'SET NULL' WHEN 'r' THEN 'RESTRICT'
+				WHEN 'd' THEN 'SET DEFAULT' ELSE 'NO ACTION' END
+		FROM pg_constraint c
+		JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = c.conkey[1]
+		WHERE c.contype = 'f' AND c.confrelid = 'users'::regclass
+		UNION ALL
+		SELECT 'users.' || column_name FROM information_schema.columns
+		WHERE table_schema = 'public' AND table_name = 'users'
+		ORDER BY 1`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	found, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(found) < 40 {
+		t.Fatalf("only %d columns read: the guard no longer sees the schema", len(found))
+	}
+	guard.CheckDeclared(t, "testdata/personal_data.txt", found)
+}

@@ -15,7 +15,7 @@ d'environnement (`config/config.go`) : `DATABASE_URL` et `JWT_SECRET` (≥ 32 ca
 | `middleware` | Six niveaux d'accès du `Router()` : public ; `OptionalAuthenticate` (routes `/public/…`, `/share` : anonyme ou jeton valide) ; `Authenticate` (JWT HS256, `exp` obligatoire) ; `RequireRole(admin, contributor)` (écriture du catalogue, modération des propositions, import externe) ; `RequireRole(admin, moderator)` (modération des avis, I-1) ; `RequireAdmin` (méta-types, administration, suppression d'item). Plus `RateLimiter` (`/auth/*`, deux compteurs), `TrustedProxyRealIP`, `RequestLogger` |
 | `validator`  | `ValidateAttributes(schema, data)` + `FormatValidationError`                                         |
 | `testutil`   | `MockStore` (champs `XxxFn`), `NewTestServer`, `AdminToken`/`UserToken`, `AuthHeader` ; `RouteHits` : ce que chaque route a répondu aux serveurs de test, statut et code d'erreur (`Answer` ; gardes G1 et G2) |
-| `guard`      | Support des tests de garde : listes d'exceptions `écart \| raison` qui ne font que diminuer (`Load`, `Diff`, `Check`) |
+| `guard`      | Support des tests de garde : listes d'exceptions `écart \| raison` qui ne font que diminuer (`Load`, `Diff`, `Check`), et listes de déclarations `chose \| raison` (`CheckDeclared` : cookies G15, carte des données personnelles G16) |
 | `tools/covercheck` | Commande de la CI : compare un profil de couverture aux planchers de `coverage-floors.txt` |
 | `label`      | `Render(schema, attrs, lang)` : libellé d'un item via `x-label` ; `PropertyKeys(schema)` : clés dans l'ordre d'affichage, **seule lecture de `x-order`** côté Go (garde `TestXOrderReadByLabelOnly`, utilisée par `privacy`, `csvexport`, `collstats`, `review`) — pendant de `web/src/lib/schema.ts`, cas partagés avec Vitest dans `web/tests/fixtures/label-cases.json` |
 | `itemquery`  | Recherche avancée de `GET /items` : filtres `attr.<clé>[.<op>]`, tri `attr.<clé>`, requête plein texte — validés contre le schéma du type (pendant de `web/src/lib/itemSearch.ts`) |
@@ -71,6 +71,12 @@ d'environnement (`config/config.go`) : `DATABASE_URL` et `JWT_SECRET` (≥ 32 ca
   fond s'ajoute à la liste passée à `runServer` et surveille le contexte qu'elle reçoit.
 - Erreurs comparées par `errors.Is` / `errors.As`, jamais par `==` ni par assertion de type : le linter
   `errorlint` le vérifie (audit Q-023).
+- Données personnelles (Phase 8, garde G16, `TestPersonalDataIsMapped`, intégration) : toute clé étrangère vers `users`
+  (avec sa règle `ON DELETE`) et toute colonne de `users` figurent dans `store/testdata/personal_data.txt`, avec leur
+  sort à la suppression du compte et leur présence dans l'export. Une table qui nomme un membre, ou une règle changée,
+  fait échouer le garde tant que sa ligne n'est pas écrite. Un cookie posé par le serveur est un `http.Cookie` au nom
+  littéral, déclaré dans `handler/testdata/cookies.txt` (G15, vide : aucun cookie) ; la CSP de nginx ne nomme aucune
+  origine tierce (G14, `TestCSPNamesNoThirdParty`).
 - Schéma : toute clé étrangère a un index dont elle est la première colonne, sauf exception justifiée dans
   `store/testdata/unindexed_foreign_keys.txt` (`TestForeignKeysAreIndexed`, intégration ; audit Q-019). Une table
   ajoutée sans index sur ses clés fait échouer le garde.
