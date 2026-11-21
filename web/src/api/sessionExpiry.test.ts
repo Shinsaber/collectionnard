@@ -7,7 +7,7 @@ import axios, {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { COVERS_CACHE } from "@/lib/offlineDb";
 import { collectionApi, httpForTests, navigation, publicApi } from "./client";
-import { getAccessToken, setTokens } from "./tokens";
+import { getAccessToken, openSession, sessionAccount } from "./session";
 
 // Audit S-012 : la copie hors ligne suit la session. Une session fermée par le serveur (expirée, révoquée,
 // compte désactivé) efface de l'appareil les collections copiées et les couvertures gardées, comme une
@@ -60,7 +60,7 @@ describe("session fermée par le serveur", () => {
     httpForTests.defaults.adapter = adapter;
     // Audit Q-024 : jsdom ne navigue pas, l'espion dit si la page serait quittée.
     vi.spyOn(navigation, "toLogin").mockImplementation(() => {});
-    setTokens("vieux-jeton", "vieux-refresh");
+    openSession("vieux-jeton", "u1");
   });
 
   afterEach(() => {
@@ -82,6 +82,7 @@ describe("session fermée par le serveur", () => {
     await vi.waitFor(() => expect(stored.size).toBe(0));
     expect(deleteCache).toHaveBeenCalledWith(COVERS_CACHE);
     expect(getAccessToken()).toBeNull();
+    expect(sessionAccount()).toBeNull();
     // Audit U-030 : la liste du scanner part avec la session.
     expect(sessionStorage.getItem("colec-scan-entries")).toBeNull();
     // La page n'est quittée qu'une fois la copie effacée.
@@ -90,10 +91,14 @@ describe("session fermée par le serveur", () => {
 
   it("une session révoquée après un renouvellement réussi la vide aussi", async () => {
     vi.spyOn(axios, "post").mockResolvedValue({
-      data: { token: "nouveau-jeton", refresh_token: "nouveau-refresh" },
+      data: { token: "nouveau-jeton", user: { id: "u1" } },
     });
     await expect(collectionApi.get("c1")).rejects.toMatchObject({
       sessionExpired: true,
+    });
+    // Phase 8, lot 5b : le renouvellement présente le cookie, que le navigateur envoie seul, et l'en-tête du client.
+    expect(axios.post).toHaveBeenCalledWith("/api/v1/auth/refresh", undefined, {
+      headers: { "X-Colec-Client": "1" },
     });
     await vi.waitFor(() => expect(stored.size).toBe(0));
     expect(deleteCache).toHaveBeenCalledWith(COVERS_CACHE);

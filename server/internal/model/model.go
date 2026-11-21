@@ -23,16 +23,12 @@ type LoginRequest struct {
 	Password string `json:"password"`
 }
 
+// LoginResponse answers a sign-in, a registration and a refresh. The refresh token (opaque, rotated at each use)
+// goes in the session cookie only (Phase 8, lot 5b): no script of the page reads it.
 type LoginResponse struct {
-	Token        string `json:"token"`         // access token JWT (courte durée)
-	RefreshToken string `json:"refresh_token"` // token opaque, rotation à chaque utilisation
-	ExpiresIn    int    `json:"expires_in"`    // durée de vie de `token` en secondes
-	User         User   `json:"user"`
-}
-
-// RefreshRequest is the body of POST /auth/refresh and POST /auth/logout.
-type RefreshRequest struct {
-	RefreshToken string `json:"refresh_token"`
+	Token     string `json:"token"`      // access token JWT (courte durée), gardé en mémoire par la page
+	ExpiresIn int    `json:"expires_in"` // durée de vie de `token` en secondes
+	User      User   `json:"user"`
 }
 
 // ---------------------------------------------------------------------------

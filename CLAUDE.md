@@ -277,4 +277,7 @@ admin), motif d'une désactivation montré à la connexion (`users.disabled_reas
 même jour** : lectures publiques limitées par adresse IP (zone nginx `public_reads`), jetons des liens publics dans
 l'en-tête `X-Token`, plafond de 500 notifications par membre, journal de modération en ajout seul par déclencheur et
 table `uploads` du plafond cumulé `UPLOAD_STORAGE_QUOTA` (migration 038), `mem_limit` en production, job CI `image-vuln`
-(`govulncheck -mode=binary`) ; reste le lot 5b (refresh token en cookie).
+(`govulncheck -mode=binary`), puis le **lot 5b** : refresh token dans le cookie
+`__Secure-colec_refresh` (`HttpOnly`, `SameSite=Strict`, en-tête `X-Colec-Client` exigé, déclaré au garde G15), jeton
+d'accès en mémoire (`api/session.ts`, `api/tokens.ts` retiré), renouvellements sérialisés entre onglets (Web Locks),
+Playwright connecté à chaque contrôle ; le lot 5 est complet.

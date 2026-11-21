@@ -37,8 +37,12 @@ export default {
       update: "jusqu'à la version suivante de l'application",
     },
     purposes: {
-      accessToken: "Jeton de session (15 minutes), envoyé avec chaque requête",
-      refreshToken: "Jeton qui renouvelle la session (30 jours au plus)",
+      session:
+        "Compte dont la session est ouverte sur cet appareil (son identifiant, sans secret) ; la session elle-même tient dans un cookie que seul le serveur lit",
+      legacyAccessToken:
+        "Ancien jeton de session, écrit par une version précédente : effacé au lancement de celle-ci",
+      legacyRefreshToken:
+        "Ancien jeton de renouvellement, écrit par une version précédente : effacé au lancement de celle-ci",
       lang: "Langue de l'interface",
       theme: "Thème clair ou sombre",
       cropBeforeUpload: "Recadrer ou non une image avant son envoi",

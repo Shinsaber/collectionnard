@@ -39,8 +39,12 @@ const en: typeof fr = {
       update: "until the next version of the application",
     },
     purposes: {
-      accessToken: "Session token (15 minutes), sent with every request",
-      refreshToken: "Token that renews the session (30 days at most)",
+      session:
+        "Account whose session is open on this device (its identifier, no secret); the session itself lives in a cookie only the server reads",
+      legacyAccessToken:
+        "Former session token, written by an earlier version: erased when this one starts",
+      legacyRefreshToken:
+        "Former renewal token, written by an earlier version: erased when this one starts",
       lang: "Language of the interface",
       theme: "Light or dark theme",
       cropBeforeUpload: "Whether to crop an image before sending it",

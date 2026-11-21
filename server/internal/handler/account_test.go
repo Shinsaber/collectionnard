@@ -138,8 +138,11 @@ func TestDisabledAccount(t *testing.T) {
 	if status, code, _ := callJSON(t, srv, "POST", "/api/v1/auth/login", "", model.LoginRequest{Username: "u", Password: "secret-pass"}); status != 401 || code != "account_disabled" {
 		t.Errorf("login: %d %s", status, code)
 	}
-	if status, code, _ := callJSON(t, srv, "POST", "/api/v1/auth/refresh", "", model.RefreshRequest{RefreshToken: "r"}); status != 401 || code != "account_disabled" {
-		t.Errorf("refresh: %d %s", status, code)
+	resp := postSession(t, srv, "/api/v1/auth/refresh", "r", false)
+	var refused model.APIError
+	_ = json.NewDecoder(resp.Body).Decode(&refused)
+	if resp.StatusCode != 401 || refused.Error != "account_disabled" {
+		t.Errorf("refresh: %d %s", resp.StatusCode, refused.Error)
 	}
 }
 
@@ -328,7 +331,7 @@ func TestProfileAndPassword(t *testing.T) {
 	status, _, raw := callJSON(t, srv, "PUT", "/api/v1/me/password", tok, model.PasswordChange{CurrentPassword: "old-password", NewPassword: "new-password"})
 	var res model.LoginResponse
 	_ = json.Unmarshal(raw, &res)
-	if status != 200 || !setCalled || res.RefreshToken == "" {
+	if status != 200 || !setCalled || res.Token == "" {
 		t.Errorf("password change: %d %s", status, raw)
 	}
 	if status, _, _ := callJSON(t, srv, "POST", "/api/v1/auth/reset-password", "", model.ResetPasswordRequest{Token: "t", Password: "brand-new-pass"}); status != 204 {

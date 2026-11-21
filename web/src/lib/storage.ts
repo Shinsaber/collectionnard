@@ -29,17 +29,27 @@ export interface StorageEntry {
 }
 
 export const STORAGE = {
-  accessToken: {
-    key: "token",
+  // Phase 8, lot 5b : la session tient dans un cookie HttpOnly que le script ne lit pas, et le jeton d'accès en
+  // mémoire. Reste ici l'identifiant du compte dont la session est ouverte sur l'appareil, sans secret : il dit au
+  // client qu'un renouvellement a un sens, et à qui appartient la copie hors ligne (audit S-012).
+  session: {
+    key: "colec-session",
     area: "local",
     exemption: "authentication",
     lifetime: "logout",
   },
-  refreshToken: {
+  // Jetons qu'écrivaient les versions d'avant le lot 5b : effacés au lancement de celle-ci, jamais relus.
+  legacyAccessToken: {
+    key: "token",
+    area: "local",
+    exemption: "authentication",
+    lifetime: "update",
+  },
+  legacyRefreshToken: {
     key: "refresh_token",
     area: "local",
     exemption: "authentication",
-    lifetime: "logout",
+    lifetime: "update",
   },
   lang: {
     key: "colec-lang",

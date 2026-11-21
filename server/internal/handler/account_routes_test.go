@@ -27,8 +27,8 @@ func TestAccountRoutes_Refusals(t *testing.T) {
 		},
 	}
 	runRouteCases(t, []routeCase{
-		{"logout without a refresh token", "POST", "/auth/logout", "", `{}`, nil, 400, nil},
-		{"logout: invalid JSON", "POST", "/auth/logout", "", `{`, nil, 400, nil},
+		// The session cookie goes with the client header (Phase 8, lot 5b): without it, a forged request.
+		{"logout without the client header", "POST", "/auth/logout", "", "", nil, 403, nil},
 
 		// MEMBER_INVITES is off in the test configuration: invitations are the admins'.
 		{"list invitations (member)", "GET", "/invitations", testutil.UserToken(), "", invitations, 403,

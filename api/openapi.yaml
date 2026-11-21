@@ -349,10 +349,13 @@ components:
     LoginResponse:
       type: object
       description: |
-        Réponse d'authentification : un access token JWT de courte durée, un refresh token
-        opaque pour le renouveler, et le profil utilisateur. Renvoyée par `POST /auth/login`
-        et `POST /auth/refresh`.
-      required: [token, refresh_token, expires_in, user]
+        Réponse d'authentification : un access token JWT de courte durée, que la page garde en mémoire, et le profil
+        utilisateur. Renvoyée par `POST /auth/login`, `POST /auth/register`, `POST /auth/refresh` et
+        `PUT /me/password`. Le refresh token, lui, n'est jamais dans la réponse : il est posé dans le cookie
+        `__Secure-colec_refresh` (`HttpOnly; Secure; SameSite=Strict; Path=/api/v1/auth`, durée `REFRESH_TOKEN_TTL`,
+        30 jours par défaut), qu'aucun script de la page ne lit (Phase 8, lot 5b). Opaque (256 bits), à usage
+        unique : chaque `POST /auth/refresh` le remplace (rotation) ; `POST /auth/logout` le révoque et l'efface.
+      required: [token, expires_in, user]
       properties:
         token:
           type: string
@@ -360,29 +363,12 @@ components:
             Access token JWT (HS256, claims `sub`, `role`, `iss`, `iat`, `exp`) à envoyer dans le
             header `Authorization: Bearer <token>`. Durée de vie `ACCESS_TOKEN_TTL` (défaut 15 min).
           example: eyJhbGciOiJIUzI1NiIs...
-        refresh_token:
-          type: string
-          description: |
-            Token opaque (256 bits, base64url) permettant d'obtenir un nouveau couple de tokens via
-            `POST /auth/refresh`. **Usage unique** : chaque refresh invalide le token présenté et en
-            renvoie un nouveau (rotation). Durée de vie `REFRESH_TOKEN_TTL` (défaut 30 jours).
-            Révocable via `POST /auth/logout`.
-          example: 3q2-7wAAAQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHw
         expires_in:
           type: integer
           description: Durée de validité de `token` en secondes.
           example: 900
         user:
           $ref: "#/components/schemas/User"
-
-    RefreshRequest:
-      type: object
-      description: Corps de `POST /auth/refresh` et `POST /auth/logout`.
-      required: [refresh_token]
-      properties:
-        refresh_token:
-          type: string
-          description: Refresh token reçu lors du login ou du dernier refresh.
 
     # -------------------------------------------------------------------------
     # User
@@ -3619,6 +3605,20 @@ components:
       required: true
       description: Identifiant de la ressource que nomme le chemin (item, collection, avis, prêt, réservation…).
       schema: { type: string, format: uuid }
+    sessionCookie:
+      name: __Secure-colec_refresh
+      in: cookie
+      required: true
+      description: |
+        Refresh token de la session, posé par la connexion, l'inscription, le changement de mot de passe et chaque
+        refresh (`HttpOnly; Secure; SameSite=Strict; Path=/api/v1/auth`) ; le navigateur l'envoie seul.
+      schema: { type: string }
+    clientHeader:
+      name: X-Colec-Client
+      in: header
+      required: true
+      description: Toute valeur non vide ; un formulaire d'un autre site ne peut pas poser d'en-tête (CSRF).
+      schema: { type: string, example: "1" }
     linkToken:
       name: X-Token
       in: header
@@ -4346,7 +4346,8 @@ paths:
       tags: [Auth]
       summary: Authentification
       description: |
-        Authentifie un utilisateur et retourne un access token JWT et un refresh token.
+        Authentifie un utilisateur et retourne un access token JWT ; le refresh token est posé dans le cookie
+        `__Secure-colec_refresh`, qu'aucun script ne lit (Phase 8, lot 5b).
         L'access token doit être envoyé dans le header `Authorization: Bearer <token>`
         pour tous les appels authentifiés.
 
@@ -4406,43 +4407,39 @@ paths:
       tags: [Auth]
       summary: Renouvellement des tokens
       description: |
-        Échange un refresh token valide contre un nouvel access token **et** un nouveau
-        refresh token. Le refresh token présenté est invalidé (rotation) : un token déjà
-        consommé, expiré ou révoqué renvoie 401 et le client doit se reconnecter.
+        Échange le refresh token du cookie de session contre un nouvel access token, renvoyé, **et** un nouveau
+        refresh token, posé dans le cookie (Phase 8, lot 5b). Le refresh token présenté est invalidé (rotation) : un
+        token déjà consommé, expiré ou révoqué renvoie 401, efface le cookie, et le client doit se reconnecter. Au
+        chargement d'une page, c'est par cet appel que le client obtient son jeton d'accès ; ses onglets le font l'un
+        après l'autre (Web Locks), pour ne pas présenter un jeton qu'un autre vient de consommer.
 
-        L'utilisateur est relu en base : un compte supprimé ou dont le rôle a changé est
-        pris en compte au plus tard au prochain refresh.
+        Exige l'en-tête `X-Colec-Client`, qu'un formulaire d'un autre site ne peut pas poser (en plus de
+        `SameSite=Strict`). L'utilisateur est relu en base : un compte supprimé ou dont le rôle a changé est pris en
+        compte au plus tard au prochain refresh.
 
         Soumis à la même limitation de débit que `/auth/login`.
       operationId: refreshToken
       security: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/RefreshRequest"
+      parameters:
+        - $ref: "#/components/parameters/sessionCookie"
+        - $ref: "#/components/parameters/clientHeader"
       responses:
-        "413":
-          $ref: "#/components/responses/PayloadTooLarge"
         "500":
           $ref: "#/components/responses/InternalError"
         "200":
-          description: Nouveaux tokens.
+          description: Nouveaux tokens (le refresh token dans le cookie `__Secure-colec_refresh`).
+          headers:
+            Set-Cookie:
+              description: Le nouveau refresh token (`__Secure-colec_refresh`, `HttpOnly; Secure; SameSite=Strict`).
+              schema: { type: string }
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/LoginResponse"
-        "400":
-          description: "`bad_request` : JSON invalide, ou `refresh_token` manquant."
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
         "401":
           description: |
-            Refresh token inconnu, expiré, déjà utilisé ou utilisateur supprimé (`unauthorized`) ;
-            compte désactivé entre-temps (`account_disabled`).
+            Pas de cookie de session, refresh token inconnu, expiré, déjà utilisé ou utilisateur supprimé
+            (`unauthorized`) ; compte désactivé entre-temps (`account_disabled`). Le cookie est effacé.
           content:
             application/json:
               schema:
@@ -4450,6 +4447,12 @@ paths:
               example:
                 error: unauthorized
                 message: invalid or expired refresh token
+        "403":
+          description: "En-tête `X-Colec-Client` absent (`forbidden`) : une requête qu'un autre site aurait pu forger."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "429":
           $ref: "#/components/responses/TooManyRequests"
 
@@ -4458,26 +4461,27 @@ paths:
       tags: [Auth]
       summary: Déconnexion
       description: |
-        Révoque le refresh token présenté. L'access token courant reste valide jusqu'à
-        son expiration (au plus `ACCESS_TOKEN_TTL`). Révoquer un token inconnu n'est pas
-        une erreur (204 également).
+        Révoque le refresh token du cookie de session et efface le cookie (Phase 8, lot 5b). L'access token courant
+        reste valide jusqu'à son expiration (au plus `ACCESS_TOKEN_TTL`) ; la page l'oublie. Révoquer un token inconnu
+        n'est pas une erreur (204 également). Exige l'en-tête `X-Colec-Client`, comme `POST /auth/refresh`.
       operationId: logout
       security: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/RefreshRequest"
+      parameters:
+        - $ref: "#/components/parameters/sessionCookie"
+        - $ref: "#/components/parameters/clientHeader"
       responses:
-        "413":
-          $ref: "#/components/responses/PayloadTooLarge"
         "500":
           $ref: "#/components/responses/InternalError"
         "204":
-          description: Refresh token révoqué.
-        "400":
-          description: "`bad_request` : JSON invalide, ou `refresh_token` manquant."
+          description: Refresh token révoqué, cookie effacé.
+        "401":
+          description: "Pas de cookie de session (`unauthorized`)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: "En-tête `X-Colec-Client` absent (`forbidden`)."
           content:
             application/json:
               schema:

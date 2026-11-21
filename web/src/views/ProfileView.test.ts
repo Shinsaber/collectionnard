@@ -4,7 +4,7 @@ import ElementPlus, { ElMessage } from "element-plus";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createMemoryHistory, createRouter } from "vue-router";
 import fixtures from "../../tests/fixtures/seed-schemas.json";
-import { clearTokens, getAccessToken } from "@/api/tokens";
+import { closeSession, getAccessToken } from "@/api/session";
 import { useAuthStore } from "@/stores/auth";
 import type { Item, Review, User } from "@/api/types";
 
@@ -106,7 +106,7 @@ describe("ProfileView", () => {
   });
   afterEach(() => {
     ElMessage.closeAll();
-    clearTokens();
+    closeSession();
     document.body.innerHTML = "";
   });
 
@@ -277,7 +277,7 @@ describe("ProfileView", () => {
   it("change le mot de passe une fois le nouveau confirmé, garde la session et vide le formulaire", async () => {
     me.changePassword.mockResolvedValue({
       token: "nouveau-jeton",
-      refresh_token: "nouveau-refresh",
+
       expires_in: 900,
       user: user(),
     });

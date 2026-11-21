@@ -151,8 +151,8 @@ enableAutoUnmount(afterEach);
 describe("PublicProfileView", () => {
   beforeEach(() => {
     setActivePinia(createPinia());
-    localStorage.removeItem("token");
-    localStorage.removeItem("refresh_token");
+    // Aucune session ouverte sur l'appareil (Phase 8, lot 5b : la session elle-même est un cookie).
+    localStorage.removeItem("colec-session");
     Object.values(api).forEach((m) => m.mockReset());
     document.body.innerHTML = "";
     api.profile.mockResolvedValue(profile());

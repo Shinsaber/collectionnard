@@ -58,4 +58,6 @@ est élevé.
 
 Le site ne dépose aucun cookie de mesure d'audience ni de publicité, et ne charge aucune ressource d'un autre site. Il
 garde sur votre appareil seulement ce qui est nécessaire au service : votre session, vos préférences et, si vous la
-demandez, la copie hors ligne de vos collections. Ces stockages sont exemptés de consentement ; la liste complète suit.
+demandez, la copie hors ligne de vos collections. Votre session tient dans un cookie, `__Secure-colec_refresh`, que
+seul le serveur lit (HttpOnly) et qui ne sert qu'à vous garder connecté : 30 jours au plus, effacé à la déconnexion.
+Ces stockages sont exemptés de consentement ; la liste complète suit.

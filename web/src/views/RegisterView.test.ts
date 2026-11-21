@@ -86,7 +86,6 @@ describe("RegisterView", () => {
     api.checkInvitation.mockResolvedValue({ valid: true });
     api.register.mockResolvedValue({
       token: "access",
-      refresh_token: "refresh",
       expires_in: 900,
       user: {
         id: "u1",
@@ -122,7 +121,8 @@ describe("RegisterView", () => {
       email: "c@example.org",
       password: "longenough",
     });
-    expect(localStorage.getItem("refresh_token")).toBe("refresh");
+    // Phase 8, lot 5b : la session ouverte, son refresh token dans le cookie que la réponse a posé.
+    expect(localStorage.getItem("colec-session")).toBe("u1");
     expect(router.currentRoute.value.path).toBe("/");
   });
 });
@@ -146,7 +146,6 @@ describe("RegisterView, conditions d'utilisation", () => {
     });
     api.register.mockResolvedValue({
       token: "access",
-      refresh_token: "refresh",
       expires_in: 900,
       user: { id: "u1", username: "camille", email: "c@x.org", role: "user" },
     });

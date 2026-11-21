@@ -6,15 +6,11 @@ export interface LoginRequest {
   password: string;
 }
 
+/** Le refresh token n'y est plus (Phase 8, lot 5b) : il vit dans un cookie HttpOnly que le script ne lit pas. */
 export interface LoginResponse {
-  token: string; // access token JWT (courte durée)
-  refresh_token: string; // token opaque, rotation à chaque refresh
+  token: string; // access token JWT (courte durée), gardé en mémoire
   expires_in: number; // durée de vie de `token` en secondes
   user: User;
-}
-
-export interface RefreshRequest {
-  refresh_token: string;
 }
 
 // ---------- User ----------

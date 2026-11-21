@@ -2,11 +2,11 @@ import { defineStore } from "pinia";
 import { ref, computed } from "vue";
 import { authApi, legalApi, meApi } from "@/api/client";
 import {
-  clearTokens,
+  closeSession,
   getAccessToken,
-  getRefreshToken,
-  setTokens,
-} from "@/api/tokens";
+  openSession as keepSession,
+  sessionAccount,
+} from "@/api/session";
 import type {
   AccountDeletion,
   LoginRequest,
@@ -24,9 +24,9 @@ export const useAuthStore = defineStore("auth", () => {
   const user = ref<User | null>(null);
   const token = ref<string | null>(getAccessToken());
 
-  // Un refresh token suffit à considérer la session ouverte : le client HTTP
-  // renouvelle l'access token à la première requête si nécessaire.
-  const isAuthenticated = computed(() => !!token.value || !!getRefreshToken());
+  // Une session ouverte sur l'appareil suffit (Phase 8, lot 5b) : le cookie, que le script ne lit pas, redonne un
+  // jeton d'accès à la première requête.
+  const isAuthenticated = computed(() => !!token.value || !!sessionAccount());
   const isAdmin = computed(() => user.value?.role === "admin");
   /** Écriture directe du catalogue (P4-3) : admins et contributeurs, sans suppression d'item. */
   const canEditCatalog = computed(
@@ -38,9 +38,10 @@ export const useAuthStore = defineStore("auth", () => {
     () => user.value?.role === "admin" || user.value?.role === "moderator",
   );
 
-  // Session ouverte (connexion, inscription, nouveau mot de passe) : jetons et profil.
+  // Session ouverte (connexion, inscription, nouveau mot de passe) : jeton d'accès et profil ; le refresh token est
+  // dans le cookie que la réponse a posé.
   function openSession(res: LoginResponse) {
-    setTokens(res.token, res.refresh_token);
+    keepSession(res.token, res.user.id);
     token.value = res.token;
     user.value = res.user;
   }
@@ -88,7 +89,7 @@ export const useAuthStore = defineStore("auth", () => {
   }
 
   function clearSession() {
-    clearTokens();
+    closeSession();
     token.value = null;
     user.value = null;
   }
@@ -102,14 +103,14 @@ export const useAuthStore = defineStore("auth", () => {
   }
 
   async function logout() {
-    const refreshToken = getRefreshToken();
+    const open = !!sessionAccount();
     clearSession();
     // La copie hors ligne (lot E5) et la liste du scanner (audit U-030) appartiennent à l'utilisateur : effacées.
     clearScanEntries();
     await clearOfflineData();
-    if (refreshToken) {
+    if (open) {
       try {
-        await authApi.logout(refreshToken);
+        await authApi.logout();
       } catch {
         /* révocation côté serveur impossible (réseau) : la session locale est déjà purgée */
       }

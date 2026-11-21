@@ -42,10 +42,6 @@ function fakeIndexedDB(data: Map<string, unknown>) {
 const stored = new Map<string, unknown>();
 
 const USER = "a0000000-0000-0000-0000-000000000002";
-/** Jeton d'accès de la session (seul son `sub` est lu, pour reconnaître le propriétaire de la copie). */
-const token = (sub: string) =>
-  `x.${btoa(JSON.stringify({ sub })).replace(/=+$/, "")}.y`;
-
 const fixture = (name: string) => {
   const f = fixtures.find((x) => x.name === name)!;
   return { id: f.id, name: f.name, attributes_schema: f.schema };
@@ -150,10 +146,11 @@ describe("OfflineView", () => {
     setActivePinia(createPinia());
     api.snapshot.mockReset();
     stored.clear();
-    localStorage.setItem("token", token(USER));
+    // Session ouverte sur l'appareil : son compte reconnaît le propriétaire de la copie (audit S-012, Phase 8 lot 5b).
+    localStorage.setItem("colec-session", USER);
   });
   afterEach(() => {
-    localStorage.removeItem("token");
+    localStorage.removeItem("colec-session");
     ElMessage.closeAll();
     document.body.innerHTML = "";
   });

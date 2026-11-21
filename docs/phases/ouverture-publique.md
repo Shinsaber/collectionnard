@@ -20,7 +20,7 @@ contact, textes) se règle dans l'instance, jamais en dur dans le code.
 | N°  | Sujet                         | Constaté                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | Conséquence                                                                                                                          |
 | --- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
 | 1   | Cookies                       | **Aucun** : le serveur n'écrit aucun `Set-Cookie`, le front ne lit ni n'écrit `document.cookie`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | Pas de bandeau de consentement tant que cela dure (§ 2.1)                                                                            |
-| 2   | Stockage dans le navigateur   | `localStorage` : jetons de session ([`api/tokens.ts`](../../web/src/api/tokens.ts)), langue ([`useLang`](../../web/src/composables/useLang.ts)), thème ([`useTheme`](../../web/src/composables/useTheme.ts)), préférences d'affichage (recadrage d'[`ImageGalleryField`](../../web/src/components/common/ImageGalleryField.vue), panneau d'[`ItemsView`](../../web/src/views/ItemsView.vue)), réglages de la copie hors ligne ; IndexedDB et Cache Storage : copie hors ligne demandée par le membre ([`offlineDb`](../../web/src/lib/offlineDb.ts), [`offlineCovers`](../../web/src/lib/offlineCovers.ts)), effacée à la déconnexion ; `sessionStorage` : codes du scanner ([`scanEntries`](../../web/src/lib/scanEntries.ts)) ; service worker de la PWA | Tous exemptés de consentement (authentification, choix de l'utilisateur, service demandé). La CNIL recommande d'en informer (§ 2.1) |
+| 2   | Stockage dans le navigateur   | `localStorage` : jetons de session (`api/tokens.ts`, remplacé au lot 5b par le cookie de session et [`api/session.ts`](../../web/src/api/session.ts)), langue ([`useLang`](../../web/src/composables/useLang.ts)), thème ([`useTheme`](../../web/src/composables/useTheme.ts)), préférences d'affichage (recadrage d'[`ImageGalleryField`](../../web/src/components/common/ImageGalleryField.vue), panneau d'[`ItemsView`](../../web/src/views/ItemsView.vue)), réglages de la copie hors ligne ; IndexedDB et Cache Storage : copie hors ligne demandée par le membre ([`offlineDb`](../../web/src/lib/offlineDb.ts), [`offlineCovers`](../../web/src/lib/offlineCovers.ts)), effacée à la déconnexion ; `sessionStorage` : codes du scanner ([`scanEntries`](../../web/src/lib/scanEntries.ts)) ; service worker de la PWA | Tous exemptés de consentement (authentification, choix de l'utilisateur, service demandé). La CNIL recommande d'en informer (§ 2.1) |
 | 3   | Tiers appelés par le navigateur | **Aucun** : CSP `default-src 'self'` sans origine tierce ([`nginx-security-headers.conf`](../../web/nginx-security-headers.conf)), polices servies par l'application (`@fontsource`), images des sources externes copiées sur le serveur                                                                                                                                                                                                                                                                                                                                                  | L'adresse IP d'un visiteur ne part chez aucun tiers. À garder : gardes du lot 0                                                      |
 | 4   | Tiers appelés par le serveur  | Connecteurs (Wikidata, BnF, MusicBrainz, TVmaze) : termes de recherche et identifiants, aucune donnée du membre                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | Aucun transfert de données personnelles ; à dire dans la politique de confidentialité                                               |
 | 5   | Inscription                   | Sur invitation seulement (P4-0), `MEMBER_INVITES` faux par défaut ; aucun e-mail envoyé (pas de SMTP)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | Décision 3                                                                                                                           |
@@ -459,8 +459,8 @@ recours, motif d'une désactivation) et 4c (profil signalable), livrés le 2026-
 
 ### Lot 5 — Durcissement
 
-Découpé en deux commits : 5a (durcissement remis à l'ouverture), livré le 2026-11-21 ; 5b (refresh token en cookie),
-à suivre. Décisions du mainteneur du 2026-11-21 : jetons des liens publics dans un en-tête plutôt que `error_log …
+Découpé en deux commits : 5a (durcissement remis à l'ouverture) et 5b (refresh token en cookie), livrés le
+2026-11-21. Décisions du mainteneur du même jour : jetons des liens publics dans un en-tête plutôt que `error_log …
 crit` ; plafond cumulé de stockage dès la V1, 1 Gio par compte.
 
 **Lot 5a (livré le 2026-11-21)**
@@ -492,13 +492,30 @@ crit` ; plafond cumulé de stockage dès la V1, 1 Gio par compte.
   (modification, suppression, `TRUNCATE` refusées ; compte supprimé et purge admis), plafond des notifications, comptes
   des envois, export ; client : six appels en en-tête, jamais dans l'adresse.
 
-**Lot 5b — Refresh token (décision 12, à suivre)** : `/auth/login`, `/auth/register` et `/auth/refresh` posent le
-cookie `__Secure-` (`HttpOnly; Secure; SameSite=Strict; Path=/api/v1/auth`) et ne renvoient plus que le jeton d'accès,
-gardé en mémoire ; `/auth/refresh` et `/auth/logout` lisent le cookie et exigent l'en-tête propre à l'application ;
-au chargement d'une page, le front demande un jeton d'accès par `/auth/refresh`. Les rotations sont coordonnées entre
-onglets (Web Locks), pour qu'un onglet ne présente pas un jeton déjà consommé par un autre. La copie hors ligne, lue
-sans jeton, n'en dépend pas. Rupture du contrat d'`/auth/*` : spec, `client.ts`, `stores/auth.ts`,
-`api/tokens.ts` (qui disparaît), garde des cookies déclarés du lot 0.
+**Lot 5b (livré le 2026-11-21 ; décision 12) — Refresh token en cookie**
+
+- **Serveur** (`handler/session_cookie.go`) : la connexion, l'inscription, le changement de mot de passe et chaque
+  refresh posent le cookie `__Secure-colec_refresh` (`HttpOnly; Secure; SameSite=Strict; Path=/api/v1/auth`, durée
+  `REFRESH_TOKEN_TTL`) et ne renvoient plus que le jeton d'accès. `/auth/refresh` et `/auth/logout` lisent le cookie et
+  exigent l'en-tête `X-Colec-Client`, qu'un formulaire d'un autre site ne peut pas poser (403 sinon, 401 sans cookie) ;
+  la déconnexion et un refresh refusé (jeton mort, compte supprimé ou désactivé) effacent le cookie. Le cookie est
+  déclaré au garde G15, avec sa raison d'être exempté de consentement (authentification). Rupture du contrat
+  d'`/auth/*` : `refresh_token` et `RefreshRequest` disparaissent.
+- **Front** : `api/tokens.ts` disparaît. `api/session.ts` garde le jeton d'accès en mémoire et, sur l'appareil, le seul
+  compte de la session (entrée `session` du registre, sans secret), qui dit qu'un renouvellement a un sens et à qui
+  appartient la copie hors ligne (S-012). Au premier appel d'une page, `client.ts` obtient un jeton par le cookie
+  avant l'appel ; sur un 401, il renouvelle et rejoue, comme avant. Les renouvellements sont sérialisés entre onglets
+  (`navigator.locks`, verrou `colec-session-refresh`) : un onglet ne présente jamais un cookie qu'un autre vient de
+  consommer. Une coupure de réseau laisse la session ouverte (mode hors ligne) ; un refus du serveur la ferme. Les
+  jetons qu'écrivaient les versions précédentes (`token`, `refresh_token`) sont effacés au lancement.
+- **Textes et documentation** : la politique de confidentialité nomme le cookie ; le registre des stockages, ses
+  nouvelles entrées ; le README rappelle qu'une instance servie en HTTP ne garde personne connecté (`Secure`), hors
+  `localhost` en développement.
+- **Tests** : cookie posé (attributs, aucune réponse ne nomme le refresh token, empreinte seule en base), rotation,
+  sessions fermées (cookie effacé), en-tête et cookie exigés, déconnexion ; front : module de session (anciens jetons
+  effacés, rien d'autre que le compte sur l'appareil), renouvellement avant le premier appel partagé par les appels
+  concurrents, verrou Web Locks, session refusée fermée et coupure gardée, déconnexion par le cookie ; Playwright se
+  connecte à chaque contrôle (`connecter`), le cookie ne servant qu'une fois.
 
 ### Lot 6 — Accueil et parcours
 

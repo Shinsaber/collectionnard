@@ -118,7 +118,12 @@ d'environnement (`config/config.go`) : `DATABASE_URL` et `JWT_SECRET` (≥ 32 ca
   par compte, admins exemptés, 429 `upload_quota`), purge automatique `RunUploadPurge` (`UPLOAD_PURGE_INTERVAL`) en plus
   du bouton admin ; `purgeUploads` est la logique commune.
 - Auth : access token JWT court (`Auth.GenerateToken`) + refresh token opaque dont seul le hash
-  SHA-256 est stocké (`store/refresh_token.go`, rotation à chaque `/auth/refresh`).
+  SHA-256 est stocké (`store/refresh_token.go`, rotation à chaque `/auth/refresh`). Depuis le lot 5b de la Phase 8, le
+  refresh token ne voyage que dans le cookie `__Secure-colec_refresh` (`handler/session_cookie.go` : `HttpOnly`,
+  `Secure`, `SameSite=Strict`, `Path=/api/v1/auth`, déclaré au garde G15), posé par `issueTokens` (connexion,
+  inscription, nouveau mot de passe, refresh), relu par `sessionToken` avec l'en-tête `X-Colec-Client` exigé
+  (`/auth/refresh`, `/auth/logout`), effacé par la déconnexion et par un refresh refusé ; aucune réponse ne le
+  contient.
 - Comptes (`handler/account.go`, `store/account.go`, P4-0) : invitations et liens de réinitialisation suivent le même
   principe (jeton aléatoire `newToken` montré une fois, seul son hash stocké, lien construit par le front). Inscription
   en une transaction (invitation verrouillée `FOR UPDATE`). Désactiver un compte, changer ou réinitialiser son mot de

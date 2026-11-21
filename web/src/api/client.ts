@@ -1,10 +1,11 @@
 import axios, { type InternalAxiosRequestConfig } from "axios";
 import {
-  clearTokens,
+  closeSession,
   getAccessToken,
-  getRefreshToken,
-  setTokens,
-} from "./tokens";
+  markSessionExpired,
+  openSession,
+  sessionAccount,
+} from "./session";
 import type {
   AccountDeletion,
   Appeal,
@@ -60,7 +61,6 @@ import type {
   RegisterRequest,
   ResetLink,
   UserUpdate,
-  RefreshRequest,
   User,
   ItemType,
   ItemTypeCreate,
@@ -123,7 +123,6 @@ import type {
 import { i18n } from "@/i18n";
 import { clearOfflineData } from "@/lib/offlineDb";
 import { clearScanEntries } from "@/lib/scanEntries";
-import { markSessionExpired } from "./session";
 
 const BASE_URL = "/api/v1";
 
@@ -145,18 +144,31 @@ const publicRead = { publicRead: true };
 /** Jeton d'un lien public, en en-tête (Phase 8, lot 5) : ni le chemin ni la requête d'un appel, que les journaux écrivent. */
 const linkToken = (token: string) => ({ headers: { "X-Token": token } });
 
-// Inject the access token
-http.interceptors.request.use((config) => {
+/**
+ * En-tête que `/auth/refresh` et `/auth/logout` exigent avec le cookie de session (Phase 8, lot 5b) : un formulaire
+ * d'un autre site ne peut pas le poser.
+ */
+const SESSION_HEADER = { "X-Colec-Client": "1" };
+
+/** Routes d'authentification qui n'ont pas besoin d'une session (connexion, inscription, invitation…). */
+const sessionless = (url: string) =>
+  url.startsWith("/auth/") && !url.startsWith("/auth/me");
+
+// Jeton d'accès de chaque appel. La page n'en a pas au chargement (il vit en mémoire, Phase 8 lot 5b) : si une
+// session est ouverte sur l'appareil, le cookie en redonne un avant l'appel. Une coupure de réseau laisse l'appel
+// partir sans jeton, et la session ouverte.
+http.interceptors.request.use(async (config) => {
+  if (config._anonymous) return config;
+  if (!getAccessToken() && sessionAccount() && !sessionless(config.url ?? ""))
+    await refreshOnce();
   const token = getAccessToken();
-  if (token && !config._anonymous) {
-    config.headers.Authorization = `Bearer ${token}`;
-  }
+  if (token) config.headers.Authorization = `Bearer ${token}`;
   return config;
 });
 
 // ── Refresh automatique ──────────────────────────────────────────────
-// Sur un 401, on tente une fois de renouveler l'access token avec le refresh
-// token, puis on rejoue la requête. Un seul refresh est en vol à la fois
+// Sur un 401, on tente une fois de renouveler l'access token par le cookie de
+// session, puis on rejoue la requête. Un seul refresh est en vol à la fois
 // (les requêtes concurrentes attendent la même promesse). En cas d'échec,
 // la session est purgée et l'utilisateur renvoyé sur /login. La copie hors ligne
 // suit la session : refusée par le serveur, elle quitte l'appareil (audit S-012).
@@ -184,20 +196,40 @@ export const navigation = {
   },
 };
 
+/**
+ * Nouveau jeton d'accès par le cookie de session, qu'il remplace (rotation). Un onglet à la fois (Web Locks) : un
+ * second onglet présenterait sinon un cookie que le premier vient de consommer, et perdrait sa session. Un refus du
+ * serveur ferme la session de l'appareil ; une coupure de réseau la laisse.
+ */
 async function refreshAccessToken(): Promise<Refreshed> {
-  const refreshToken = getRefreshToken();
-  if (!refreshToken) return { token: null, unreachable: false };
-  try {
-    // axios « nu » : on ne veut pas repasser par les intercepteurs de `http`.
-    const { data } = await axios.post<LoginResponse>(
-      `${BASE_URL}/auth/refresh`,
-      { refresh_token: refreshToken } satisfies RefreshRequest,
-    );
-    setTokens(data.token, data.refresh_token);
-    return { token: data.token, unreachable: false };
-  } catch (e) {
-    return { token: null, unreachable: axios.isAxiosError(e) && !e.response };
-  }
+  if (!sessionAccount()) return { token: null, unreachable: false };
+  const run = async (): Promise<Refreshed> => {
+    try {
+      // axios « nu » : on ne veut pas repasser par les intercepteurs de `http`. Le cookie part seul (même origine).
+      const { data } = await axios.post<LoginResponse>(
+        `${BASE_URL}/auth/refresh`,
+        undefined,
+        { headers: SESSION_HEADER },
+      );
+      openSession(data.token, data.user.id);
+      return { token: data.token, unreachable: false };
+    } catch (e) {
+      const unreachable = axios.isAxiosError(e) && !e.response;
+      if (!unreachable) closeSession();
+      return { token: null, unreachable };
+    }
+  };
+  return typeof navigator !== "undefined" && navigator.locks
+    ? navigator.locks.request("colec-session-refresh", run)
+    : run();
+}
+
+/** Le renouvellement en vol, partagé par les appels qui l'attendent. */
+function refreshOnce(): Promise<Refreshed> {
+  refreshing ??= refreshAccessToken().finally(() => {
+    refreshing = null;
+  });
+  return refreshing;
 }
 
 function sessionExpired(error: unknown, unreachable = false): Promise<never> {
@@ -212,7 +244,7 @@ function sessionExpired(error: unknown, unreachable = false): Promise<never> {
  * (audit S-012) ; `keepOfflineCopy` les laisse quand seul le réseau a manqué.
  */
 function redirectToLogin(keepOfflineCopy = false): void {
-  clearTokens();
+  closeSession();
   const leave = () => {
     if (window.location.pathname !== "/login") navigation.toLogin();
   };
@@ -240,12 +272,9 @@ http.interceptors.response.use(
     if (!config || config._retried) return sessionExpired(error);
     config._retried = true;
 
-    refreshing ??= refreshAccessToken().finally(() => {
-      refreshing = null;
-    });
-    const { token: newToken, unreachable } = await refreshing;
+    const { token: newToken, unreachable } = await refreshOnce();
     if (!newToken && config.publicRead) {
-      clearTokens();
+      closeSession();
       // Session refusée par le serveur : la copie hors ligne part avec elle, même sans quitter la page.
       if (!unreachable) void clearOfflineData();
       config._anonymous = true;
@@ -312,16 +341,9 @@ export function extractApiError(e: unknown): {
 export const authApi = {
   login: (data: LoginRequest) =>
     http.post<LoginResponse>("/auth/login", data).then((r) => r.data),
-  refresh: (refreshToken: string) =>
-    http
-      .post<LoginResponse>("/auth/refresh", {
-        refresh_token: refreshToken,
-      } satisfies RefreshRequest)
-      .then((r) => r.data),
-  logout: (refreshToken: string) =>
-    http.post<void>("/auth/logout", {
-      refresh_token: refreshToken,
-    } satisfies RefreshRequest),
+  /** Révoque la session du cookie et l'efface (le renouvellement, lui, est le fait de l'intercepteur). */
+  logout: () =>
+    http.post<void>("/auth/logout", undefined, { headers: SESSION_HEADER }),
   me: () => http.get<User>("/auth/me").then((r) => r.data),
   /** Invitation encore utilisable ? (public) */
   checkInvitation: (token: string) =>

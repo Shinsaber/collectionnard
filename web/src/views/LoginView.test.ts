@@ -4,6 +4,7 @@ import ElementPlus from "element-plus";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { nextTick } from "vue";
 import { createMemoryHistory, createRouter } from "vue-router";
+import { closeSession, getAccessToken } from "@/api/session";
 import { useLang } from "@/composables/useLang";
 import LoginView from "./LoginView.vue";
 
@@ -37,6 +38,7 @@ describe("LoginView", () => {
     setActivePinia(createPinia());
     loginMock.mockReset();
     localStorage.clear();
+    closeSession(); // le jeton d'accès vit en mémoire (Phase 8, lot 5b)
     // jsdom annonce en-US : on fixe la langue de l'interface (textes attendus en français).
     useLang().setLang("fr");
     await nextTick();
@@ -45,7 +47,6 @@ describe("LoginView", () => {
   it("connecte l'utilisateur et redirige vers l'accueil", async () => {
     loginMock.mockResolvedValue({
       token: "access",
-      refresh_token: "refresh",
       expires_in: 900,
       user: { id: "u1", username: "admin", email: "a@b", role: "admin" },
     });
@@ -62,14 +63,15 @@ describe("LoginView", () => {
       password: "secret",
     });
     expect(push).toHaveBeenCalledWith("/");
-    expect(localStorage.getItem("token")).toBe("access");
-    expect(localStorage.getItem("refresh_token")).toBe("refresh");
+    // Phase 8, lot 5b : le jeton d'accès en mémoire, le compte sur l'appareil, le refresh token dans le cookie.
+    expect(getAccessToken()).toBe("access");
+    expect(localStorage.getItem("colec-session")).toBe("u1");
+    expect(localStorage.getItem("refresh_token")).toBeNull();
   });
 
   it("revient à la page demandée avant la connexion, interne seulement", async () => {
     loginMock.mockResolvedValue({
       token: "access",
-      refresh_token: "refresh",
       expires_in: 900,
       user: { id: "u1", username: "admin", email: "a@b", role: "admin" },
     });
@@ -101,7 +103,8 @@ describe("LoginView", () => {
     await flushPromises();
 
     expect(wrapper.text()).toContain("Identifiants invalides");
-    expect(localStorage.getItem("token")).toBeNull();
+    expect(getAccessToken()).toBeNull();
+    expect(localStorage.getItem("colec-session")).toBeNull();
   });
 
   it("signale un compte désactivé", async () => {

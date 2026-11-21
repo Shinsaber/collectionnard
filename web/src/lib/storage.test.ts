@@ -23,9 +23,11 @@ describe("registre des stockages", () => {
   });
 
   it("garde les clés déjà employées sur les appareils des membres", () => {
-    // Changer une clé ferait perdre la session ou les choix de chacun à la mise à jour.
-    expect(STORAGE.accessToken.key).toBe("token");
-    expect(STORAGE.refreshToken.key).toBe("refresh_token");
+    // Changer une clé ferait perdre la session ou les choix de chacun à la mise à jour ; les anciens jetons (avant le
+    // lot 5b de la Phase 8) gardent la leur pour être effacés.
+    expect(STORAGE.legacyAccessToken.key).toBe("token");
+    expect(STORAGE.legacyRefreshToken.key).toBe("refresh_token");
+    expect(STORAGE.session.key).toBe("colec-session");
     expect(STORAGE.theme.key).toBe("colec-theme");
     expect(STORAGE.offlineDb.key).toBe("colec-offline");
   });

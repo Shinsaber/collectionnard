@@ -284,8 +284,12 @@ User "shinsaber" :
 
 ### Décisions de sécurité consignées (audit du 2026-11-01)
 
-- **Jetons côté client** (S-005) : l'access token (15 min) et le refresh token (30 jours, à usage unique) sont gardés en
-  `localStorage` (`web/src/api/tokens.ts`), lisibles par tout script de l'origine. Compromis assumé : la CSP de nginx
+- **Jetons côté client** (S-005 ; revu au lot 5b de la Phase 8, décision 12) : le refresh token (30 jours, à usage
+  unique) vit dans le cookie `__Secure-colec_refresh` (`HttpOnly; Secure; SameSite=Strict; Path=/api/v1/auth`), qu'aucun
+  script ne lit ; `/auth/refresh` et `/auth/logout` exigent en plus l'en-tête `X-Colec-Client`. L'access token (15 min)
+  reste en mémoire (`web/src/api/session.ts`), perdu au rechargement : le cookie en redonne un, un onglet à la fois (Web
+  Locks). Sur l'appareil ne reste que le compte de la session, sans secret. Un script injecté pourrait encore se servir
+  du jeton d'accès de la page pendant qu'elle est ouverte, plus emporter la session. La CSP de nginx
   n'autorise que les scripts de l'application (`script-src 'self' 'wasm-unsafe-eval'`, aucun `unsafe-inline`) et
   les liens externes sont filtrés (`http(s)` seulement, `rel="noopener noreferrer"`). Depuis la phase 6, un gabarit
   emploie `v-html`, et un seul : `components/review/MarkdownBody.vue`, pour le texte des avis et des commentaires
@@ -294,14 +298,12 @@ User "shinsaber" :
   d'attributs (`href` en `http(s)` ou `mailto`). Le risque accepté repose donc sur ces deux bibliothèques et sur la
   CSP ; un test de garde interdit tout autre `v-html` et des entrées hostiles sont rejouées à chaque exécution des
   tests. La copie hors ligne suit la session : fermée par le serveur, elle quitte l'appareil (S-012).
-  À réévaluer avant l'ouverture publique : refresh token en cookie `HttpOnly; SameSite=Strict` posé par `/auth/login`
-  et relu par `/auth/refresh` (touche `client.ts`, `stores/auth.ts`, `handler/auth.go`, OpenAPI).
 - **Jetons dans les liens** (S-003, S-010) : les liens de partage, d'invitation, de réinitialisation et d'ami portent
   leur jeton dans la chaîne de requête de la page (`?token=…`), jamais dans un chemin, et les appels d'API le passent
-  en paramètre ou dans le corps. Le journal d'accès de nginx n'écrit ni la chaîne de requête ni le `Referer`, et
-  `Referrer-Policy: no-referrer` empêche les pages d'envoyer leur URL avec chaque appel. Limite connue : quand un
-  appel porteur d'un jeton en paramètre tombe en erreur côté serveur (redémarrage, délai dépassé), nginx écrit la
-  requête complète dans son journal d'erreurs, dont le format ne se règle pas.
+  dans l'en-tête `X-Token` ou dans le corps (Phase 8, lot 5) : le journal d'erreurs de nginx, dont le format ne se
+  règle pas, écrit la ligne de requête entière quand le serveur échoue. Le journal d'accès de nginx n'écrit ni la
+  chaîne de requête ni le `Referer`, et `Referrer-Policy: no-referrer` empêche les pages d'envoyer leur URL avec chaque
+  appel.
 - **Images servies sans authentification** (S-006) : `/api/v1/uploads/<sha256>.<ext>` est public, car une balise `<img>`
   n'envoie pas d'en-tête `Authorization`, et nginx le met en cache un an (`immutable`). La protection tient au nom
   (empreinte du contenu, non devinable). Conséquence acceptée : une URL connue (page publique un temps, lien de partage
@@ -707,7 +709,8 @@ CC BY-SA 4.0 ; refresh token en cookie `HttpOnly`.
 - [x] **Lot 5a — Durcissement** (2026-11-21) : lectures publiques limitées par adresse IP, jetons des liens dans
       l'en-tête `X-Token`, plafond des notifications, journal de modération en ajout seul (migration 038), plafond
       cumulé de stockage, `mem_limit`, binaire de l'image analysé par `govulncheck`.
-- [ ] **Lot 5b — Refresh token** en cookie `HttpOnly`, jeton d'accès en mémoire (rupture d'`/auth/*`).
+- [x] **Lot 5b — Refresh token** (2026-11-21) en cookie `__Secure-colec_refresh` `HttpOnly`, jeton d'accès en mémoire,
+      renouvellements sérialisés entre onglets (Web Locks) ; rupture d'`/auth/*`.
 - [ ] **Lot 6 — Accueil et parcours** : page d'accueil des visiteurs, parcours Playwright de bout en bout.
 - [ ] **Lot 7 — Exploitation et clôture** : sauvegardes et restauration, procédure de violation de données, registre
       des traitements, recherche d'antériorité sur le nom, audit final.

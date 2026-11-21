@@ -14,9 +14,10 @@ const BREAKING_BAD = "e0000000-0000-0000-0000-000000000001";
 const OWNERSHIP = "d0000000-0000-0000-0000-000000000001";
 const WISHLIST = "d0000000-0000-0000-0000-000000000003";
 
+// Phase 8, lot 5b : la réponse de connexion ne porte que le jeton d'accès ; le refresh token est dans un cookie.
 interface Tokens {
   token: string;
-  refresh_token: string;
+  user: { id: string };
 }
 
 /** Client de l'API au nom d'un compte (seed : mot de passe = nom, comptes de démonstration). */
@@ -173,9 +174,10 @@ setup(
           origins: [
             {
               origin: baseURL,
+              // Le compte de la session (sans secret) : chaque contrôle se connecte ensuite lui-même (`connecter`),
+              // le refresh token, renouvelé à chaque usage, ne pouvant servir qu'une fois.
               localStorage: [
-                { name: "token", value: tokens.token },
-                { name: "refresh_token", value: tokens.refresh_token },
+                { name: "colec-session", value: tokens.user.id },
                 { name: "colec-lang", value: "fr" },
               ],
             },

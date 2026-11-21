@@ -3,5 +3,6 @@
 # reprend. Un cookie soumis au consentement (mesure d'audience, publicité) n'a pas sa place ici : il demanderait un
 # bandeau. Ajouter une ligne est une décision du mainteneur ; une ligne que le code ne pose plus fait échouer le garde.
 #
-# Aucun à la pose du garde (2026-11-20) : les jetons de session vivent dans le stockage du navigateur
-# (web/src/lib/storage.ts). Le refresh token y passera en cookie HttpOnly au lot 5 (décision 12).
+# Aucun à la pose du garde (2026-11-20) ; le refresh token y est passé au lot 5b (décision 12 du 2026-11-20).
+
+__Secure-colec_refresh | jeton de rafraîchissement de la session (opaque, renouvelé à chaque usage, seule son empreinte est gardée en base), HttpOnly, Secure, SameSite=Strict, limité à /api/v1/auth ; durée REFRESH_TOKEN_TTL (30 jours par défaut), effacé à la déconnexion ; strictement nécessaire à l'authentification demandée par le membre, exempté de consentement (CNIL, délibération 2020-091, art. 82 de la loi Informatique et Libertés)

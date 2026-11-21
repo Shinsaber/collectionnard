@@ -57,4 +57,6 @@ risk is notified to the CNIL within 72 hours, and you are informed if the risk i
 
 The site sets no audience measurement or advertising cookie, and loads no resource from another site. It keeps on
 your device only what the service needs: your session, your preferences and, if you ask for it, the offline copy of
-your collections. These storages are exempt from consent; the full list follows.
+your collections. Your session lives in a cookie, `__Secure-colec_refresh`, that only the server reads (HttpOnly) and
+that only keeps you signed in: 30 days at most, erased when you sign out. These storages are exempt from consent; the
+full list follows.

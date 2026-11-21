@@ -224,6 +224,11 @@ les ajouts du paquet (champs, valeurs, libellés) sont appliqués.
   Traefik, nginx) : l'API suppose HTTPS pour les mots de passe et les tokens, et l'application
   installable (mode hors ligne) l'exige, comme l'accès à la caméra (photo de couverture, scanner de
   codes-barres ; `Permissions-Policy: camera=(self)` et CSP `'wasm-unsafe-eval'` dans `web/nginx-security-headers.conf`).
+- La session tient dans un cookie `Secure` (`__Secure-colec_refresh`, Phase 8) : servie en HTTP, l'instance ne garde
+  personne connecté. En développement, `localhost` et `127.0.0.1` comptent pour des origines sûres ; une adresse du
+  réseau local (`http://192.168.…`), non. Les lectures publiques sont limitées par adresse IP dans nginx (zone
+  `public_reads`, 10 requêtes par seconde, rafale de 40), et `mem_limit` borne chaque service (`POSTGRES_MEM_LIMIT`,
+  `SERVER_MEM_LIMIT`, `WEB_MEM_LIMIT`).
 - `REAL_IP_FROM` (`.env`) : adresse ou réseau CIDR du reverse-proxy (ex. `172.18.0.0/16`). Sans elle, nginx
   ne voit que l'adresse du proxy : le limiteur de débit par IP de `/auth/*` deviendrait global à l'instance
   et les journaux inutilisables. Avec elle, nginx relit l'adresse du client dans `X-Forwarded-For` (dernier

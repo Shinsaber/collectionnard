@@ -67,22 +67,19 @@ func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
 	h.issueTokens(w, r, user)
 }
 
-// Refresh exchanges a valid refresh token for a new access token and a new
-// refresh token (rotation: the presented token is invalidated).
+// Refresh exchanges the refresh token of the session cookie for a new access token and a new refresh token, set in
+// the cookie (rotation: the presented token is invalidated; Phase 8, lot 5b). A session that no longer opens loses its
+// cookie.
 func (h *Handler) Refresh(w http.ResponseWriter, r *http.Request) {
-	var req model.RefreshRequest
-	if err := decodeJSON(w, r, &req); err != nil {
-		respondDecodeError(w, err)
-		return
-	}
-	if req.RefreshToken == "" {
-		respondError(w, http.StatusBadRequest, "bad_request", "refresh_token is required")
+	refresh, ok := sessionToken(w, r)
+	if !ok {
 		return
 	}
 
-	userID, err := h.Store.ConsumeRefreshToken(r.Context(), hashToken(req.RefreshToken))
+	userID, err := h.Store.ConsumeRefreshToken(r.Context(), hashToken(refresh))
 	if err != nil {
 		if errors.Is(err, store.ErrNotFound) {
+			clearRefreshCookie(w)
 			respondError(w, http.StatusUnauthorized, "unauthorized", "invalid or expired refresh token")
 			return
 		}
@@ -102,6 +99,7 @@ func (h *Handler) Refresh(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if user.DisabledAt != nil {
+		clearRefreshCookie(w)
 		respondError(w, http.StatusUnauthorized, "account_disabled", "this account is disabled")
 		return
 	}
@@ -109,21 +107,18 @@ func (h *Handler) Refresh(w http.ResponseWriter, r *http.Request) {
 	h.issueTokens(w, r, user)
 }
 
-// Logout revokes a refresh token. The access token stays valid until it expires.
+// Logout revokes the refresh token of the session cookie and deletes the cookie. The access token stays valid until
+// it expires (the page forgets it).
 func (h *Handler) Logout(w http.ResponseWriter, r *http.Request) {
-	var req model.RefreshRequest
-	if err := decodeJSON(w, r, &req); err != nil {
-		respondDecodeError(w, err)
+	refresh, ok := sessionToken(w, r)
+	if !ok {
 		return
 	}
-	if req.RefreshToken == "" {
-		respondError(w, http.StatusBadRequest, "bad_request", "refresh_token is required")
-		return
-	}
-	if err := h.Store.DeleteRefreshToken(r.Context(), hashToken(req.RefreshToken)); err != nil {
+	if err := h.Store.DeleteRefreshToken(r.Context(), hashToken(refresh)); err != nil {
 		respondInternal(w, r, err, "internal error")
 		return
 	}
+	clearRefreshCookie(w)
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -144,7 +139,8 @@ func (h *Handler) GetCurrentUser(w http.ResponseWriter, r *http.Request) {
 	respondJSON(w, http.StatusOK, user)
 }
 
-// issueTokens generates an access token and a fresh refresh token for user.
+// issueTokens generates an access token, answered, and a fresh refresh token, set in the session cookie only
+// (Phase 8, lot 5b).
 func (h *Handler) issueTokens(w http.ResponseWriter, r *http.Request, user *model.User) {
 	if !h.withPendingTerms(w, r, user) {
 		return
@@ -170,11 +166,11 @@ func (h *Handler) issueTokens(w http.ResponseWriter, r *http.Request, user *mode
 		return
 	}
 
+	setRefreshCookie(w, refresh, h.Config.RefreshTokenTTL)
 	respondJSON(w, http.StatusOK, model.LoginResponse{
-		Token:        access,
-		RefreshToken: refresh,
-		ExpiresIn:    int(h.Auth.AccessTTL().Seconds()),
-		User:         *user,
+		Token:     access,
+		ExpiresIn: int(h.Auth.AccessTTL().Seconds()),
+		User:      *user,
 	})
 }
 
