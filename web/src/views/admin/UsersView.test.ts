@@ -160,7 +160,8 @@ describe("UsersView", () => {
     w.unmount();
   });
 
-  it("désactive un compte après confirmation seulement", async () => {
+  // Phase 8, lot 4b : la désactivation demande un motif, que la personne lit quand elle tente de se connecter.
+  it("désactive un compte avec un motif, après confirmation seulement", async () => {
     api.update.mockResolvedValue({
       ...lou,
       disabled_at: "2026-11-13T10:00:00Z",
@@ -176,8 +177,16 @@ describe("UsersView", () => {
     expect(activeSwitch(w, "lou").props("modelValue")).toBe(true);
 
     activeSwitch(w, "lou").vm.$emit("update:modelValue", false);
+    await flushPromises();
+    const boxes = document.querySelectorAll(".el-message-box__input input");
+    const input = boxes[boxes.length - 1] as HTMLInputElement;
+    input.value = "  Harcèlement répété. ";
+    input.dispatchEvent(new Event("input"));
     await answer(true);
-    expect(api.update).toHaveBeenCalledWith("a2", { disabled: true });
+    expect(api.update).toHaveBeenCalledWith("a2", {
+      disabled: true,
+      disabled_reason: "Harcèlement répété.",
+    });
     expect(activeSwitch(w, "lou").props("modelValue")).toBe(false);
     w.unmount();
   });

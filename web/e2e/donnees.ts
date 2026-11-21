@@ -18,6 +18,8 @@ export interface Donnees {
   itemId: string;
   /** Liste d'envies de shinsaber : un cadeau remis par une amie, à confirmer (dialogue « Bien reçu », U-011). */
   wishlistId: string;
+  /** Avis de shinsaber masqué par l'admin : page de la décision et sa contestation (Phase 8, lot 4b). */
+  hiddenReviewId: string;
 }
 
 export function donnees(): Donnees {

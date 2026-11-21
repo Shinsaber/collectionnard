@@ -116,6 +116,12 @@ const PAGES: Page[] = [
     chemin: (d) => `/report?url=/c/${d.collectionId}`,
     compte: null,
   },
+  // Exposé des motifs d'un masquage et sa contestation (Phase 8, lot 4b).
+  {
+    nom: "décision",
+    chemin: (d) => `/decision/review/${d.hiddenReviewId}`,
+    compte: "shinsaber",
+  },
 ];
 
 for (const p of PAGES) {

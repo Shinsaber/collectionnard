@@ -28,9 +28,11 @@ const api = vi.hoisted(() => ({
 }));
 const notifications = vi.hoisted(() => ({ list: vi.fn() }));
 const notices = vi.hoisted(() => ({ list: vi.fn(), decide: vi.fn() }));
+const appeals = vi.hoisted(() => ({ list: vi.fn(), decide: vi.fn() }));
 vi.mock("@/api/client", () => ({
   moderationApi: api,
   noticeApi: notices,
+  appealApi: appeals,
   notificationApi: notifications,
   proposalApi: { reviewCount: vi.fn().mockResolvedValue(0) },
   extractApiError: (e: { message?: string }) => ({ message: e?.message ?? "" }),
@@ -199,10 +201,12 @@ describe("ModerationView", () => {
     api.log.mockResolvedValue(page([]));
     api.pendingArticles.mockResolvedValue(page([]));
     notices.list.mockReset().mockResolvedValue(page([]));
+    appeals.list.mockReset().mockResolvedValue(page([]));
     api.count.mockResolvedValue({
       count: 0,
       pending_articles: 0,
       open_notices: 0,
+      open_appeals: 0,
     });
     api.act.mockResolvedValue(undefined);
     api.reviewArticle.mockResolvedValue(undefined);
@@ -274,6 +278,7 @@ describe("ModerationView", () => {
       count: 4,
       pending_articles: 1,
       open_notices: 0,
+      open_appeals: 0,
     });
     const w = await mountView();
     await w.find('[data-test="moderation-hide"]').trigger("click");
@@ -289,10 +294,63 @@ describe("ModerationView", () => {
       "r1",
       "hide",
       "Publicité déguisée",
+      "terms",
     );
     expect(api.queue).toHaveBeenCalledTimes(2);
     expect(w.text()).toContain("Aucun contenu signalé.");
     expect(useNotificationsStore().toModerate).toBe(5);
+    w.unmount();
+  });
+
+  // Phase 8, lot 4b : le fondement d'un masquage (DSA art. 17) est demandé, « illicite » d'abord si on le signale.
+  it("propose le fondement « illicite » quand un signalement le dit, et l'envoie", async () => {
+    api.queue.mockResolvedValue(
+      page([{ ...reportedReview, reports: [report({ reason: "illegal" })] }]),
+    );
+    const w = await mountView();
+    await w.find('[data-test="moderation-hide"]').trigger("click");
+    await flushPromises();
+    const radios = [
+      ...document.querySelectorAll<HTMLInputElement>(
+        '[data-test="hide-ground"] input[type="radio"]',
+      ),
+    ];
+    expect(radios.map((r) => r.checked)).toEqual([false, true]);
+    const input = document.querySelector(
+      ".el-message-box__input input",
+    ) as HTMLInputElement;
+    input.value = "Menaces";
+    input.dispatchEvent(new Event("input"));
+    await confirmBox();
+    expect(api.act).toHaveBeenCalledWith(
+      "review",
+      "r1",
+      "hide",
+      "Menaces",
+      "illegal",
+    );
+    w.unmount();
+  });
+
+  it("affiche dans l'onglet le nombre de contestations en attente", async () => {
+    appeals.list.mockResolvedValue(
+      page([
+        {
+          id: "ap1",
+          target_kind: "review" as const,
+          target_id: "r1",
+          message: "C'est une critique du livre.",
+          status: "open" as const,
+          created_at: "2026-11-20T10:00:00Z",
+          author: { username: "camille" },
+        },
+      ]),
+    );
+    const w = await mountView("/moderation?tab=appeals");
+    expect(w.find('[data-test="moderation-tabs"]').text()).toContain(
+      "Contestations · 1",
+    );
+    expect(w.findAll('[data-test="appeal"]')).toHaveLength(1);
     w.unmount();
   });
 
@@ -344,7 +402,13 @@ describe("ModerationView", () => {
       "Classer sans suite les signalements",
     );
     await confirmBox();
-    expect(api.act).toHaveBeenCalledWith("comment", "c1", "dismiss", "");
+    expect(api.act).toHaveBeenCalledWith(
+      "comment",
+      "c1",
+      "dismiss",
+      "",
+      undefined,
+    );
     expect(api.queue).toHaveBeenCalledTimes(2);
     w.unmount();
   });
@@ -431,7 +495,13 @@ describe("ModerationView", () => {
     await w.find('[data-test="moderation-dismiss"]').trigger("click");
     await flushPromises();
     await confirmBox();
-    expect(api.act).toHaveBeenCalledWith("article", "a1", "dismiss", "");
+    expect(api.act).toHaveBeenCalledWith(
+      "article",
+      "a1",
+      "dismiss",
+      "",
+      undefined,
+    );
     w.unmount();
   });
 
@@ -534,6 +604,7 @@ describe("ModerationView", () => {
         "c1",
         "hide",
         "Divulgâcheur",
+        "terms",
       );
       expect(successText()).toContain("Contenu masqué, auteur prévenu");
       w.unmount();
@@ -551,7 +622,13 @@ describe("ModerationView", () => {
         "Rétablir ce contenu ? Son auteur sera prévenu.",
       );
       await confirmBox();
-      expect(api.act).toHaveBeenCalledWith("article", "a1", "restore", "");
+      expect(api.act).toHaveBeenCalledWith(
+        "article",
+        "a1",
+        "restore",
+        "",
+        undefined,
+      );
       expect(successText()).toContain("Contenu rétabli, auteur prévenu");
       w.unmount();
     });
@@ -862,7 +939,13 @@ describe("ModerationView", () => {
       "Rétablir ce contenu ?",
     );
     await confirmBox();
-    expect(api.act).toHaveBeenCalledWith("review", "r1", "restore", "");
+    expect(api.act).toHaveBeenCalledWith(
+      "review",
+      "r1",
+      "restore",
+      "",
+      undefined,
+    );
     expect(api.log).toHaveBeenCalledTimes(2);
     expect(api.queue).toHaveBeenCalledTimes(2);
     expect(w.findAll('[data-test="moderation-log"] > li')).toHaveLength(2);

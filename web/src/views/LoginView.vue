@@ -39,6 +39,12 @@
         :closable="false"
         show-icon
         :title="error"
+        :description="
+          disabledReason
+            ? t('auth.disabledReason', { reason: disabledReason })
+            : ''
+        "
+        data-test="login-error"
       />
 
       <ElButton
@@ -80,19 +86,24 @@ const password = ref("");
 const loading = ref(false);
 // Clé de catalogue plutôt que texte : le message suit un changement de langue.
 const errorKey = ref("");
+// Motif d'une désactivation, donné une fois le mot de passe vérifié (Phase 8, lot 4b).
+const disabledReason = ref("");
 const error = computed(() => (errorKey.value ? t(errorKey.value) : ""));
 
 async function handleLogin() {
   errorKey.value = "";
+  disabledReason.value = "";
   loading.value = true;
   try {
     await auth.login({ username: username.value, password: password.value });
     router.push(nextPath());
   } catch (e) {
+    const err = extractApiError(e);
     errorKey.value =
-      extractApiError(e).code === "account_disabled"
+      err.code === "account_disabled"
         ? "errors.api.account_disabled"
         : "auth.invalidCredentials";
+    disabledReason.value = err.reason ?? "";
   } finally {
     loading.value = false;
   }

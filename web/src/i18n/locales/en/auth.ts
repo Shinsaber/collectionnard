@@ -6,6 +6,7 @@ const en: typeof fr = {
   password: "Password",
   login: "Log in",
   invalidCredentials: "Invalid credentials",
+  disabledReason: "Reason: {reason}",
   language: "Language",
   tagline: "The catalog of your collections",
 };

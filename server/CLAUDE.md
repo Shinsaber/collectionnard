@@ -112,6 +112,8 @@ d'environnement (`config/config.go`) : `DATABASE_URL` et `JWT_SECRET` (≥ 32 ca
   principe (jeton aléatoire `newToken` montré une fois, seul son hash stocké, lien construit par le front). Inscription
   en une transaction (invitation verrouillée `FOR UPDATE`). Désactiver un compte, changer ou réinitialiser son mot de
   passe révoque ses refresh tokens ; `Login` / `Refresh` refusent un compte désactivé (401 `account_disabled`).
+  Désactiver exige un motif (`disabled_reason`, 422 sinon ; Phase 8 lot 4b), que `Login` donne dans `details.reason`
+  une fois le mot de passe vérifié, jamais avant.
   `UpdateUser` verrouille les admins et refuse de retirer le dernier actif (`store.ErrLastAdmin` → 409 `last_admin`).
   Toute colonne qui référence un envoi (comme `users.avatar`) doit figurer dans `ReferencedUploads` (purge des images).
 - Historique du catalogue (P4-3a, migration 010) : des déclencheurs PostgreSQL écrivent `item_history` /
@@ -155,6 +157,14 @@ d'environnement (`config/config.go`) : `DATABASE_URL` et `JWT_SECRET` (≥ 32 ca
   `newToken` montré une fois, hash seul gardé, lu par `GET /notices/status?token=…` (jamais dans un chemin). Décision
   par la modération (`DecideNotice`, état gardé en SQL, 409 `notice_state`), motifs obligatoires ; `open_notices` dans
   `GET /moderation/count`. Le motif `illegal` des membres passe en tête de la file (`ListModerationQueue`).
+- Exposé des motifs et contestations (`handler/appeal.go`, `store/appeal.go`, Phase 8 lot 4b, migration 036 ; DSA
+  art. 17 et 20) : un masquage exige un fondement (`model.ModerationGrounds` : `terms`, `illegal`), écrit au journal
+  et dans la notification avec le contenu visé (`target_kind`, `target_id`). L'auteur lit le dernier masquage de son
+  contenu (`ModerationDecisionOf`, sans le nom du modérateur ni du décideur) et le conteste tant qu'il est masqué (une
+  contestation ouverte par contenu, 409 `appeal_exists` / `appeal_state`). `DecideAppeal` rétablit dans la même
+  transaction que la décision (`moderationStep.apply`, partagé avec `Moderate`), `ErrNotHidden` → 409
+  `moderation_state` ; jamais par l'auteur (403 `own_content`) ni par le modérateur qui a masqué, sauf un admin (403
+  `own_decision`). Un rétablissement direct clôt la contestation ouverte. `open_appeals` dans `GET /moderation/count`.
 - Articles (`handler/article.go`, `store/article.go`, I-3) : `pending` pour un membre (et après modification),
   `published` directement pour un admin ou un modérateur ; validation par `ReviewArticle` (jamais son propre article) ;
   lien `http(s)` vérifié, jamais récupéré ; motif d'un refus : 500 caractères au plus. Le fil d'un article n'existe

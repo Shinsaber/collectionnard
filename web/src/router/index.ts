@@ -265,6 +265,13 @@ const router = createRouter({
           name: "recommendations",
           component: () => import("@/views/RecommendationsView.vue"),
         },
+        // Exposé des motifs d'un masquage et sa contestation, par son auteur (Phase 8, lot 4b).
+        {
+          path: "decision/:kind(review|comment|article)/:id",
+          name: "moderation-decision",
+          component: () => import("@/views/ModerationDecisionView.vue"),
+          props: true,
+        },
         {
           path: "stats",
           name: "stats",

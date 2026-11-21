@@ -120,5 +120,10 @@ export default {
     challenge_failed:
       "La vérification anti-robot a échoué ou expiré : réessayez.",
     notice_state: "Ce signalement est déjà décidé.",
+    appeal_exists: "Une contestation de cette décision est déjà en cours.",
+    appeal_state:
+      "Cette contestation ne peut plus changer : le contenu n'est plus masqué, ou la décision est prise.",
+    own_decision:
+      "Un autre modérateur, ou un administrateur, décide de la contestation de votre propre masquage.",
   },
 };

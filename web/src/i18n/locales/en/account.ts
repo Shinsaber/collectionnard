@@ -114,8 +114,9 @@ const en: typeof fr = {
       "Delete the account of {name}? Their reviews, comments and articles are erased, their identifiers kept for one year. This cannot be undone.",
     deleted: "Account of {name} deleted.",
     resetLinkTitle: "Password reset for {name}",
+    disable: "Disable",
     disableConfirm:
-      "Disable the account of {name}? Their sessions are closed and they can no longer sign in.",
+      "Disable the account of {name}? Their sessions are closed and they can no longer sign in. Reason, shown to them when they sign in:",
     saved: "Account of {name} updated",
     promoteConfirm:
       "Give the “{role}” role to {name}? The new rights apply immediately.",

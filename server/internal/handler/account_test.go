@@ -261,14 +261,21 @@ func TestUsersAdmin(t *testing.T) {
 	if status, _, raw := callJSON(t, srv, "GET", "/api/v1/users", testutil.AdminToken(), nil); status != 200 || !bytes.Contains(raw, []byte(`"total":2`)) {
 		t.Errorf("list: %d %s", status, raw)
 	}
-	yes, user := true, "user"
-	if status, code, _ := callJSON(t, srv, "PUT", "/api/v1/users/"+testutil.AdminID.String(), testutil.AdminToken(), model.UserUpdate{Disabled: &yes}); status != 409 || code != "self_lockout" {
+	yes, user, why := true, "user", "Harcèlement répété de plusieurs membres."
+	if status, code, _ := callJSON(t, srv, "PUT", "/api/v1/users/"+testutil.AdminID.String(), testutil.AdminToken(), model.UserUpdate{Disabled: &yes, DisabledReason: &why}); status != 409 || code != "self_lockout" {
 		t.Errorf("self disable: %d %s", status, code)
 	}
 	if status, code, _ := callJSON(t, srv, "PUT", "/api/v1/users/"+uuid.NewString(), testutil.AdminToken(), model.UserUpdate{Role: &user}); status != 409 || code != "last_admin" {
 		t.Errorf("last admin: %d %s", status, code)
 	}
-	if status, _, _ := callJSON(t, srv, "PUT", "/api/v1/users/"+testutil.UserID.String(), testutil.AdminToken(), model.UserUpdate{Disabled: &yes}); status != 200 {
+	// Une désactivation dit pourquoi (Phase 8, lot 4b) : son titulaire lit le motif à la connexion.
+	blank := "  "
+	for _, reason := range []*string{nil, &blank} {
+		if status, code, raw := callJSON(t, srv, "PUT", "/api/v1/users/"+testutil.UserID.String(), testutil.AdminToken(), model.UserUpdate{Disabled: &yes, DisabledReason: reason}); status != 422 || code != "validation_error" {
+			t.Errorf("disable without a reason: %d %s", status, raw)
+		}
+	}
+	if status, _, _ := callJSON(t, srv, "PUT", "/api/v1/users/"+testutil.UserID.String(), testutil.AdminToken(), model.UserUpdate{Disabled: &yes, DisabledReason: &why}); status != 200 {
 		t.Errorf("disable: %d", status)
 	}
 	status, _, raw := callJSON(t, srv, "POST", "/api/v1/users/"+testutil.UserID.String()+"/reset-link", testutil.AdminToken(), nil)

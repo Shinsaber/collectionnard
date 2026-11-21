@@ -436,73 +436,101 @@ func (s *PgStore) moderationTarget(ctx context.Context, kind string, id uuid.UUI
 
 // Moderate hides or restores a review or a comment, or dismisses its open
 // reports, in one transaction with its journal entry. A hide or a dismiss closes
-// the open reports; an action that does not apply (hide a hidden content…) is
-// ErrConflict.
-func (s *PgStore) Moderate(ctx context.Context, kind string, targetID, moderatorID uuid.UUID, action, reason string) (*model.ModerationResult, error) {
-	table, ok := moderationTables[kind]
-	if !ok {
-		return nil, ErrNotFound
-	}
-	author, item, excerpt, err := s.moderationTarget(ctx, kind, targetID)
+// the open reports, a restore the open appeal; an action that does not apply
+// (hide a hidden content…) is ErrConflict.
+func (s *PgStore) Moderate(ctx context.Context, kind string, targetID, moderatorID uuid.UUID, action, reason, ground string) (*model.ModerationResult, error) {
+	step, err := s.moderationStepOf(ctx, kind, targetID)
 	if err != nil {
 		return nil, err
 	}
-	reviewID := targetID
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
 		return nil, err
 	}
 	defer func() { _ = tx.Rollback(ctx) }() // sans effet après Commit
-
-	var sql, status string
-	var args []any
-	switch action {
-	case model.ModerationHide:
-		sql, status = `UPDATE `+table+` SET hidden_at = now(), hidden_by = $2, hidden_reason = $3
-			WHERE id = $1 AND hidden_at IS NULL`, model.ReportActioned
-		args = []any{reviewID, moderatorID, reason}
-	case model.ModerationRestore:
-		sql = `UPDATE ` + table + ` SET hidden_at = NULL, hidden_by = NULL, hidden_reason = NULL
-			WHERE id = $1 AND hidden_at IS NOT NULL`
-		args = []any{reviewID}
-	case model.ModerationDismiss:
-		status = model.ReportDismissed
-	default:
-		return nil, ErrConflict
-	}
-	if sql != "" {
-		ct, err := tx.Exec(ctx, sql, args...)
-		if err != nil {
-			return nil, err
-		}
-		if ct.RowsAffected() == 0 {
-			return nil, ErrConflict
-		}
-	}
-	if status != "" {
-		ct, err := tx.Exec(ctx,
-			`UPDATE reports SET status = $3, handled_by = $2, handled_at = now()
-			 WHERE target_kind = $4 AND target_id = $1 AND status = 'open'`, reviewID, moderatorID, status, kind)
-		if err != nil {
-			return nil, err
-		}
-		if action == model.ModerationDismiss && ct.RowsAffected() == 0 {
-			return nil, ErrConflict
-		}
-	}
-	if _, err := tx.Exec(ctx,
-		`INSERT INTO moderation_log (action, target_kind, target_id, target_author_id, moderator_id, reason, excerpt)
-		 VALUES ($1, $7, $2, $3, $4, $5, $6)`,
-		action, reviewID, author, moderatorID, reason, excerpt, kind); err != nil {
+	if err := step.apply(ctx, tx, moderatorID, action, reason, ground); err != nil {
 		return nil, err
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return nil, err
 	}
-	return &model.ModerationResult{AuthorID: author, ItemID: item}, nil
+	return &model.ModerationResult{AuthorID: step.author, ItemID: step.item}, nil
 }
 
-const logColumns = `l.id, l.action, l.target_kind, l.target_id, l.target_author_id, l.reason, l.excerpt, l.created_at,
+// moderationStep is a moderated content, read before the transaction that acts on it.
+type moderationStep struct {
+	kind, table  string
+	id           uuid.UUID
+	author, item uuid.UUID
+	excerpt      string
+}
+
+func (s *PgStore) moderationStepOf(ctx context.Context, kind string, id uuid.UUID) (*moderationStep, error) {
+	table, ok := moderationTables[kind]
+	if !ok {
+		return nil, ErrNotFound
+	}
+	author, item, excerpt, err := s.moderationTarget(ctx, kind, id)
+	if err != nil {
+		return nil, err
+	}
+	return &moderationStep{kind: kind, table: table, id: id, author: author, item: item, excerpt: excerpt}, nil
+}
+
+// apply runs one moderation action and its journal entry in tx (Moderate, DecideAppeal).
+func (m *moderationStep) apply(ctx context.Context, tx pgx.Tx, moderatorID uuid.UUID, action, reason, ground string) error {
+	var sql, status string
+	var args []any
+	switch action {
+	case model.ModerationHide:
+		sql, status = `UPDATE `+m.table+` SET hidden_at = now(), hidden_by = $2, hidden_reason = $3
+			WHERE id = $1 AND hidden_at IS NULL`, model.ReportActioned
+		args = []any{m.id, moderatorID, reason}
+	case model.ModerationRestore:
+		sql = `UPDATE ` + m.table + ` SET hidden_at = NULL, hidden_by = NULL, hidden_reason = NULL
+			WHERE id = $1 AND hidden_at IS NOT NULL`
+		args = []any{m.id}
+	case model.ModerationDismiss:
+		status = model.ReportDismissed
+	default:
+		return ErrConflict
+	}
+	if sql != "" {
+		ct, err := tx.Exec(ctx, sql, args...)
+		if err != nil {
+			return err
+		}
+		if ct.RowsAffected() == 0 {
+			return ErrConflict
+		}
+	}
+	if status != "" {
+		ct, err := tx.Exec(ctx,
+			`UPDATE reports SET status = $3, handled_by = $2, handled_at = now()
+			 WHERE target_kind = $4 AND target_id = $1 AND status = 'open'`, m.id, moderatorID, status, m.kind)
+		if err != nil {
+			return err
+		}
+		if action == model.ModerationDismiss && ct.RowsAffected() == 0 {
+			return ErrConflict
+		}
+	}
+	if action == model.ModerationRestore {
+		// Restored without an appeal decision (Phase 8, lot 4b): the open appeal has its answer.
+		if _, err := tx.Exec(ctx,
+			`UPDATE moderation_appeals SET status = 'overturned', decision = NULLIF($3, ''), decided_by = $4, decided_at = now()
+			 WHERE target_kind = $1 AND target_id = $2 AND status = 'open'`, m.kind, m.id, reason, moderatorID); err != nil {
+			return err
+		}
+	}
+	_, err := tx.Exec(ctx,
+		`INSERT INTO moderation_log (action, target_kind, target_id, target_author_id, moderator_id, reason, excerpt, ground)
+		 VALUES ($1, $7, $2, $3, $4, $5, $6, NULLIF($8, ''))`,
+		action, m.id, m.author, moderatorID, reason, m.excerpt, m.kind, ground)
+	return err
+}
+
+const logColumns = `l.id, l.action, l.target_kind, l.target_id, l.target_author_id, l.reason, l.ground, l.excerpt, l.created_at,
 	a.username, a.display_name, a.avatar, m.username, m.display_name, m.avatar,
 	EXISTS (SELECT 1 FROM reviews r WHERE l.target_kind = 'review' AND r.id = l.target_id AND r.hidden_at IS NOT NULL)
 		OR EXISTS (SELECT 1 FROM comments c WHERE l.target_kind = 'comment' AND c.id = l.target_id AND c.hidden_at IS NOT NULL)
@@ -516,7 +544,7 @@ func scanLog(rows pgx.Rows) ([]model.ModerationLogEntry, error) {
 		var e model.ModerationLogEntry
 		var au, mu *string
 		var a, m model.ReviewAuthor
-		if err := rows.Scan(&e.ID, &e.Action, &e.TargetKind, &e.TargetID, &e.AuthorID, &e.Reason, &e.Excerpt, &e.CreatedAt,
+		if err := rows.Scan(&e.ID, &e.Action, &e.TargetKind, &e.TargetID, &e.AuthorID, &e.Reason, &e.Ground, &e.Excerpt, &e.CreatedAt,
 			&au, &a.DisplayName, &a.Avatar, &mu, &m.DisplayName, &m.Avatar, &e.StillHidden); err != nil {
 			return nil, err
 		}

@@ -111,6 +111,11 @@ const en: typeof fr = {
       "The terms of use have just changed: read them again, then accept the new version.",
     challenge_failed: "The anti-robot check failed or expired: try again.",
     notice_state: "This notice is already decided.",
+    appeal_exists: "An appeal of this decision is already open.",
+    appeal_state:
+      "This appeal can no longer change: the content is no longer hidden, or the decision is made.",
+    own_decision:
+      "Another moderator, or an admin, decides on the appeal of your own hide.",
   },
 };
 

@@ -361,8 +361,8 @@ aurait fallu deux exceptions aux gardes, la règle redocly « une réponse 4XX �
 
 ### Lot 4 — Signalement et décisions de modération
 
-Découpé en deux commits : 4a (signalement par toute personne, motif « illicite »), livré le 2026-11-21 ; 4b (profil
-signalable, exposé des motifs, recours, motif d'une désactivation), à suivre.
+Découpé en trois commits : 4a (signalement par toute personne, motif « illicite ») et 4b (exposé des motifs,
+recours, motif d'une désactivation), livrés le 2026-11-21 ; 4c (profil signalable), à suivre.
 
 **Lot 4a (livré le 2026-11-21)**
 
@@ -398,14 +398,44 @@ signalable, exposé des motifs, recours, motif d'une désactivation), à suivre.
   « collection » sur tablette démarre pendant « recadrage » et attend ses données plus de 5 s : le `h1` des scènes est
   désormais attendu 15 s (passe seule, vérifié aussi sur le commit du lot 3, qui passait en entier).
 
-**Lot 4b (à suivre)**
+**Lot 4b (livré le 2026-11-21)**
 
-- **Signaler un profil** (pseudo, présentation, avatar), repris d'[`idées.md`](../idées.md).
-- **Exposé des motifs** : la notification d'un masquage donne le fondement (règle des conditions citée, ou contenu
-  illicite) et le recours (« Contester » : revue par un autre modérateur ou un admin) ; le motif d'une désactivation
-  s'affiche à la connexion.
-- **Contact** des art. 11 et 12 dans les mentions légales ; procédure de l'art. 18 et lien vers PHAROS dans les
-  conditions d'utilisation.
+- **Fondement d'un masquage** (DSA art. 17.3) : le modérateur choisit « règles des conditions d'utilisation » ou
+  « contenu illicite » au-dessus du motif (`askHide` de `useReasonPrompt`, « illicite » proposé d'abord quand un
+  signalement le dit) ; obligatoire pour masquer (422 sinon), gardé au journal (`moderation_log.ground`, migration 036),
+  affiché dans le journal de la modération.
+- **Exposé des motifs** : la notification d'un masquage mène à la page « Décision de modération »
+  (`/decision/:kind/:id`, `ModerationDecisionView`, `GET /me/moderation/{kind}/{id}`) : sorte de contenu et date, motif,
+  fondement, décision humaine sans traitement automatisé, copie du contenu au moment de la décision, état actuel, et
+  voies de recours (contestation, règlement extrajudiciaire, justice). Seul l'auteur la lit ; ni le modérateur ni le
+  décideur d'une contestation n'y sont nommés.
+- **Recours « Contester »** (art. 20, appliqué bien que l'art. 19 en dispense une micro-entreprise) : l'auteur conteste
+  un masquage encore en vigueur depuis cette page (`POST /me/moderation/{kind}/{id}/appeal`, table
+  `moderation_appeals`, une contestation ouverte par contenu, 20 par heure). Onglet « Contestations » de la modération
+  (`AppealsPanel`) : la contestation avec le masquage contesté ; maintenir ou rétablir, motifs obligatoires, notifiés à
+  l'auteur (`appeal_upheld`, `appeal_overturned`). Le modérateur qui a masqué ne décide pas (403 `own_decision`), sauf un
+  admin : sur une petite instance, il est souvent seul à modérer. Rétablir le contenu, par la contestation ou
+  directement, clôt la contestation ouverte. Comptée dans la pastille de la cloche (`open_appeals`).
+- **Motif d'une désactivation** : obligatoire pour désactiver un compte (`users.disabled_reason`, 422 sinon, demandé par
+  la page des comptes à la place de la confirmation), montré à la connexion dans `details.reason` du 401
+  `account_disabled`, une fois le mot de passe vérifié, jamais avant ; effacé à la réactivation.
+- **Textes** : les conditions d'utilisation décrivent l'exposé des motifs, la contestation, le motif d'une
+  désactivation, la transmission aux autorités d'un contenu menaçant la vie ou la sécurité (art. 18) et PHAROS ; le
+  contact des art. 11 et 12 était déjà dans les mentions légales (lot 1a).
+- **Conservation** : une contestation décidée est purgée deux ans après sa décision, comme le journal ; elle part avec
+  le compte de son auteur et figure dans son export (G16).
+- **Tests** : fondement exigé et transmis à la notification ; exposé lu par le seul auteur, contestation (unique, sur
+  un contenu encore masqué, message de 10 à 2 000 caractères), décision (droits, sa propre contestation, son propre
+  masquage sauf un admin, issue, motifs, conflits) ; intégration : décision, liste avec le masquage et son modérateur,
+  rétablissement dans la même transaction avec son entrée au journal, contestation close par un rétablissement direct,
+  contenu supprimé entre-temps, motif d'une désactivation ; front : boîte du fondement, page de la décision, onglet des
+  contestations, liens de la cloche, motif à la connexion, désactivation motivée ; scène Playwright « décision ».
+
+**Lot 4c (à suivre)**
+
+- **Signaler un profil** (nom affiché, présentation, avatar), repris d'[`idées.md`](../idées.md). Le nom affiché et
+  l'avatar se lisent à 19 endroits du store : masquer un profil ne passe pas par un filtre à la lecture, mais par une
+  mise à l'écart de ces champs, rendus à l'auteur si le masquage est levé.
 
 ### Lot 5 — Durcissement
 

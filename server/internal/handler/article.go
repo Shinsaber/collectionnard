@@ -224,6 +224,6 @@ func (h *Handler) reviewArticle(w http.ResponseWriter, r *http.Request, publish 
 	if !publish {
 		kind = model.NotifyArticleRejected
 	}
-	h.notifyModeration(r, &model.ModerationResult{AuthorID: a.AuthorID, ItemID: a.ItemID}, kind, in.Reason)
+	h.notifyModeration(r, &model.ModerationResult{AuthorID: a.AuthorID, ItemID: a.ItemID}, kind, map[string]any{"reason": in.Reason})
 	w.WriteHeader(http.StatusNoContent)
 }

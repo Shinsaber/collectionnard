@@ -174,10 +174,10 @@ func TestModerationQueue_BatchedQueries(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if _, err := st.Moderate(ctx, model.ReportTargetComment, hidden, mod.ID, model.ModerationHide, "Hors sujet"); err != nil {
+	if _, err := st.Moderate(ctx, model.ReportTargetComment, hidden, mod.ID, model.ModerationHide, "Hors sujet", model.GroundTerms); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := st.Moderate(ctx, model.ReportTargetComment, dismissed, mod.ID, model.ModerationDismiss, ""); err != nil {
+	if _, err := st.Moderate(ctx, model.ReportTargetComment, dismissed, mod.ID, model.ModerationDismiss, "", ""); err != nil {
 		t.Fatal(err)
 	}
 

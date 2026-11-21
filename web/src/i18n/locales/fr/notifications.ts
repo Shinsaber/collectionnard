@@ -25,6 +25,9 @@ export default {
     article_hidden:
       "Un de vos articles a été masqué par la modération : {reason}",
     article_restored: "Un de vos articles a été rétabli par la modération",
+    appeal_upheld: "Votre contestation a été rejetée : {decision}",
+    appeal_overturned:
+      "Votre contestation a été acceptée, le contenu est rétabli : {decision}",
     article_comment: "{by} a commenté un article",
     recommendation: "{by} vous recommande un item",
     friend_request: "{by} vous propose d'être amis",

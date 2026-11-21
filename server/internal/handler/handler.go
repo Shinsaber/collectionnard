@@ -156,6 +156,9 @@ func (h *Handler) Router() chi.Router {
 		r.Get("/api/v1/me/export", h.ExportAccount)
 		r.Put("/api/v1/me/email", h.ChangeEmail)
 		r.Delete("/api/v1/me", h.DeleteMyAccount)
+		// Exposé des motifs d'un masquage et contestation par son auteur (Phase 8, lot 4b).
+		r.Get("/api/v1/me/moderation/{kind}/{id}", h.GetModerationDecision)
+		r.Post("/api/v1/me/moderation/{kind}/{id}/appeal", h.CreateAppeal)
 		// Invitations : admins, ou membres si MEMBER_INVITES (contrôlé par le handler).
 		r.Get("/api/v1/invitations", h.ListInvitations)
 		r.Post("/api/v1/invitations", h.CreateInvitation)
@@ -275,6 +278,8 @@ func (h *Handler) Router() chi.Router {
 			r.Get("/api/v1/moderation/log", h.ListModerationLog)
 			r.Get("/api/v1/moderation/notices", h.ListNotices)
 			r.Post("/api/v1/moderation/notices/{id}/decide", h.DecideNotice)
+			r.Get("/api/v1/moderation/appeals", h.ListAppeals)
+			r.Post("/api/v1/moderation/appeals/{id}/decide", h.DecideAppeal)
 			r.Get("/api/v1/moderation/users/{id}/history", h.GetModerationHistory)
 			r.Post("/api/v1/moderation/reviews/{id}/hide", h.HideReview)
 			r.Post("/api/v1/moderation/reviews/{id}/restore", h.RestoreReview)

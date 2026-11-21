@@ -122,7 +122,7 @@ func moderationMock(m *moderated) *testutil.MockStore {
 			}
 			return &model.Comment{ID: id, TargetKind: model.CommentTargetReview, TargetID: reviewID, AuthorID: authorID, Body: "x"}, nil
 		},
-		ModerateFn: func(_ context.Context, kind string, target, moderator uuid.UUID, action, reason string) (*model.ModerationResult, error) {
+		ModerateFn: func(_ context.Context, kind string, target, moderator uuid.UUID, action, reason, _ string) (*model.ModerationResult, error) {
 			if target == conflictID {
 				return nil, store.ErrConflict
 			}
@@ -166,7 +166,7 @@ func TestModerationActionRoutes(t *testing.T) {
 	article := "/moderation/articles/" + articleID.String()
 	comment := "/moderation/comments/" + moderatedCommentID.String()
 	review := "/moderation/reviews/" + reviewID.String()
-	reason := `{"reason":" Lien publicitaire "}`
+	reason := `{"reason":" Lien publicitaire ","ground":"terms"}`
 	runRouteCases(t, []routeCase{
 		// Articles.
 		{"hide an article", "POST", article + "/hide", testutil.ModeratorToken(), reason, mock, 204,

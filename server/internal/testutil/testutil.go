@@ -51,6 +51,12 @@ type MockStore struct {
 	ListNoticesFn                func(ctx context.Context, status string, pg model.Pagination) ([]model.Notice, int, error)
 	CountOpenNoticesFn           func(ctx context.Context) (int, error)
 	DecideNoticeFn               func(ctx context.Context, id, by uuid.UUID, in model.NoticeDecision) (*model.Notice, error)
+	ModerationDecisionOfFn       func(ctx context.Context, kind string, targetID, authorID uuid.UUID) (*model.ModerationDecision, error)
+	CreateAppealFn               func(ctx context.Context, kind string, targetID, authorID uuid.UUID, message string) (*model.Appeal, error)
+	GetAppealFn                  func(ctx context.Context, id uuid.UUID) (*model.Appeal, error)
+	ListAppealsFn                func(ctx context.Context, status string, pg model.Pagination) ([]model.Appeal, int, error)
+	CountOpenAppealsFn           func(ctx context.Context) (int, error)
+	DecideAppealFn               func(ctx context.Context, id, moderatorID uuid.UUID, in model.AppealDecision) (*model.Appeal, error)
 	RecordTraceFn                func(ctx context.Context, tr model.Trace) error
 	PurgeExpiredFn               func(ctx context.Context, now time.Time) (map[string]int64, error)
 	GetLegalDocumentFn           func(ctx context.Context, kind string, version int) (*model.LegalDocument, error)
@@ -216,7 +222,7 @@ type MockStore struct {
 	CountModerationQueueFn           func(ctx context.Context) (int, error)
 	ListModerationQueueFn            func(ctx context.Context, pg model.Pagination) ([]model.ModerationItem, int, error)
 	ModerationRecapFn                func(ctx context.Context, userID uuid.UUID) (*model.ModerationRecap, error)
-	ModerateFn                       func(ctx context.Context, kind string, targetID, moderatorID uuid.UUID, action, reason string) (*model.ModerationResult, error)
+	ModerateFn                       func(ctx context.Context, kind string, targetID, moderatorID uuid.UUID, action, reason, ground string) (*model.ModerationResult, error)
 	ListModerationLogFn              func(ctx context.Context, pg model.Pagination) ([]model.ModerationLogEntry, int, error)
 	ModerationHistoryFn              func(ctx context.Context, userID uuid.UUID) (*model.ModerationHistory, error)
 	SetReactionFn                    func(ctx context.Context, reviewID, userID uuid.UUID, kind string, on bool) error
@@ -370,9 +376,9 @@ func (m *MockStore) ModerationRecap(ctx context.Context, userID uuid.UUID) (*mod
 	return &model.ModerationRecap{}, nil
 }
 
-func (m *MockStore) Moderate(ctx context.Context, kind string, targetID, moderatorID uuid.UUID, action, reason string) (*model.ModerationResult, error) {
+func (m *MockStore) Moderate(ctx context.Context, kind string, targetID, moderatorID uuid.UUID, action, reason, ground string) (*model.ModerationResult, error) {
 	if m.ModerateFn != nil {
-		return m.ModerateFn(ctx, kind, targetID, moderatorID, action, reason)
+		return m.ModerateFn(ctx, kind, targetID, moderatorID, action, reason, ground)
 	}
 	return nil, store.ErrNotFound
 }

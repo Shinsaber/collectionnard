@@ -32,6 +32,8 @@ export interface User {
   avatar?: string;
   /** Compte désactivé depuis cette date. */
   disabled_at?: string;
+  /** Motif de la désactivation (Phase 8, lot 4b). */
+  disabled_reason?: string;
   /** GET /auth/me seulement : peut créer des invitations. */
   profile_visibility?: Visibility;
   /** Les autres membres peuvent lui recommander des items (I-4). */
@@ -47,6 +49,8 @@ export interface User {
 export interface UserUpdate {
   role?: Role;
   disabled?: boolean;
+  /** Obligatoire pour désactiver (Phase 8, lot 4b) : montré au titulaire à la connexion. */
+  disabled_reason?: string;
 }
 
 export interface ProfileUpdate {
@@ -440,6 +444,8 @@ export interface ModerationLogEntry {
   author_id?: string;
   moderator?: { username: string; display_name?: string };
   reason: string;
+  /** Fondement d'un masquage (Phase 8, lot 4b). */
+  ground?: ModerationGround;
   excerpt: string;
   still_hidden: boolean;
   created_at: string;
@@ -1008,6 +1014,8 @@ export type NotificationKind =
   | "article_rejected"
   | "article_hidden"
   | "article_restored"
+  | "appeal_upheld"
+  | "appeal_overturned"
   | "article_comment"
   | "recommendation"
   | "friend_request"
@@ -1048,6 +1056,11 @@ export interface AppNotification {
     expires_at?: string;
     /** Cadeau remis (P7-4b) : la liste où le confirmer. */
     collection_id?: string;
+    /** Masquage et contestation (Phase 8, lot 4b) : le contenu visé, le fondement, la réponse. */
+    target_kind?: ModeratedKind;
+    target_id?: string;
+    ground?: ModerationGround;
+    decision?: string;
   };
   created_at: string;
   read_at?: string;
@@ -1429,4 +1442,41 @@ export interface Notice {
 export interface NoticeDecision {
   status: "actioned" | "dismissed";
   decision: string;
+}
+
+// ---------- Exposé des motifs et contestation d'un masquage (Phase 8, lot 4b) ----------
+/** Fondement d'un masquage : une règle des conditions d'utilisation, ou un contenu illicite. */
+export type ModerationGround = "terms" | "illegal";
+export type ModeratedKind = "review" | "comment" | "article";
+
+export interface Appeal {
+  id: string;
+  target_kind: ModeratedKind;
+  target_id: string;
+  message: string;
+  status: "open" | "upheld" | "overturned";
+  decision?: string;
+  decided_at?: string;
+  created_at: string;
+  /** Pour la modération seulement : auteur et masquage contesté (avec son modérateur). */
+  author?: { username: string; display_name?: string };
+  hide?: ModerationLogEntry;
+}
+
+export interface AppealDecision {
+  outcome: "upheld" | "overturned";
+  decision: string;
+}
+
+/** Exposé des motifs du dernier masquage d'un contenu, tel que son auteur le lit (DSA art. 17). */
+export interface ModerationDecision {
+  target_kind: ModeratedKind;
+  target_id: string;
+  item_id?: string;
+  hidden: boolean;
+  reason: string;
+  ground?: ModerationGround;
+  excerpt: string;
+  decided_at: string;
+  appeal?: Appeal;
 }

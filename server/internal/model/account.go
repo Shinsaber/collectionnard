@@ -19,6 +19,8 @@ const (
 type UserUpdate struct {
 	Role     *string `json:"role,omitempty"`
 	Disabled *bool   `json:"disabled,omitempty"`
+	// DisabledReason: required to disable (Phase 8, lot 4b), shown to the holder at login.
+	DisabledReason *string `json:"disabled_reason,omitempty"`
 }
 
 // ProfileUpdate replaces the profile of the current user (PUT /me/profile); "" clears a field.

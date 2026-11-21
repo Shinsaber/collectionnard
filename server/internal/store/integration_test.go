@@ -1135,10 +1135,10 @@ func TestModeration(t *testing.T) {
 		t.Fatalf("file : %d %+v %v", total, queue, err)
 	}
 
-	if _, err := s.Moderate(ctx, "review", rv.ID, moderator.ID, model.ModerationHide, "Propos injurieux"); err != nil {
+	if _, err := s.Moderate(ctx, "review", rv.ID, moderator.ID, model.ModerationHide, "Propos injurieux", model.GroundTerms); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.Moderate(ctx, "review", rv.ID, moderator.ID, model.ModerationHide, "encore"); !errors.Is(err, store.ErrConflict) {
+	if _, err := s.Moderate(ctx, "review", rv.ID, moderator.ID, model.ModerationHide, "encore", model.GroundTerms); !errors.Is(err, store.ErrConflict) {
 		t.Errorf("masquer un avis masqué : %v", err)
 	}
 	if n, _ := s.CountModerationQueue(ctx); n != 0 {
@@ -1172,13 +1172,13 @@ func TestModeration(t *testing.T) {
 	// Signalement classé sans suite : compté chez le signaleur.
 	rv2, _ := s.PutReview(ctx, item.ID, author.ID, model.ReviewWrite{Rating: 9, Body: "avis correct", Lang: "fr", Visibility: "public"})
 	_, _ = s.CreateReport(ctx, reporter.ID, model.ReportCreate{TargetKind: "review", TargetID: rv2.ID, Reason: "spam"})
-	if _, err := s.Moderate(ctx, "review", rv2.ID, moderator.ID, model.ModerationDismiss, ""); err != nil {
+	if _, err := s.Moderate(ctx, "review", rv2.ID, moderator.ID, model.ModerationDismiss, "", ""); err != nil {
 		t.Fatal(err)
 	}
 	if recap, _ := s.ModerationRecap(ctx, reporter.ID); recap.Dismissed90d != 1 {
 		t.Errorf("signalements classés du signaleur : %+v", recap)
 	}
-	if _, err := s.Moderate(ctx, "review", rv2.ID, moderator.ID, model.ModerationDismiss, ""); !errors.Is(err, store.ErrConflict) {
+	if _, err := s.Moderate(ctx, "review", rv2.ID, moderator.ID, model.ModerationDismiss, "", ""); !errors.Is(err, store.ErrConflict) {
 		t.Errorf("rien à classer : %v", err)
 	}
 	log, n, _ := s.ListModerationLog(ctx, model.Pagination{Page: 1, PerPage: 20})
@@ -1243,7 +1243,7 @@ func TestComments(t *testing.T) {
 	}
 
 	// Masqué : hors du fil et du compte, visible de son auteur seulement.
-	if _, err := s.Moderate(ctx, "comment", c1.ID, mod.ID, model.ModerationHide, "Hors sujet"); err != nil {
+	if _, err := s.Moderate(ctx, "comment", c1.ID, mod.ID, model.ModerationHide, "Hors sujet", model.GroundTerms); err != nil {
 		t.Fatal(err)
 	}
 	if list, _, _ := s.ListComments(ctx, "review", rv.ID, author.ID, model.Pagination{Page: 1, PerPage: 50}); len(list) != 2 || list[0].HiddenAt == nil {
@@ -1330,13 +1330,13 @@ func TestArticles(t *testing.T) {
 		t.Errorf("compte des commentaires : %d", got.CommentCount)
 	}
 	// Masquer l'article, puis le commentaire d'un fil d'article : l'item est retrouvé pour la notification.
-	if res, err := s.Moderate(ctx, "article", a.ID, mod.ID, model.ModerationHide, "Lien mort"); err != nil || res.ItemID != item.ID || res.AuthorID != author.ID {
+	if res, err := s.Moderate(ctx, "article", a.ID, mod.ID, model.ModerationHide, "Lien mort", model.GroundTerms); err != nil || res.ItemID != item.ID || res.AuthorID != author.ID {
 		t.Errorf("masquer l'article : %+v %v", res, err)
 	}
 	if list, _, _ := s.ListItemArticles(ctx, item.ID, reader.ID, model.Pagination{Page: 1, PerPage: 20}); len(list) != 0 {
 		t.Errorf("article masqué listé : %d", len(list))
 	}
-	if res, err := s.Moderate(ctx, "comment", c.ID, mod.ID, model.ModerationHide, "Hors sujet"); err != nil || res.ItemID != item.ID {
+	if res, err := s.Moderate(ctx, "comment", c.ID, mod.ID, model.ModerationHide, "Hors sujet", model.GroundTerms); err != nil || res.ItemID != item.ID {
 		t.Errorf("commentaire d'un article : %+v %v", res, err)
 	}
 	if err := s.SetArticleCommentsClosed(ctx, a.ID, author.ID, true); err != nil {
@@ -1399,7 +1399,7 @@ func TestComments_Traces(t *testing.T) {
 	hidden, _ := s.CreateComment(ctx, "review", rv.ID, a.ID, "sera masqué")
 	tail, _ := s.CreateComment(ctx, "review", rv.ID, b.ID, "dernier")
 	_ = s.DeleteComment(ctx, gone.ID, b.ID)
-	if _, err := s.Moderate(ctx, "comment", hidden.ID, a.ID, "hide", "test"); err != nil {
+	if _, err := s.Moderate(ctx, "comment", hidden.ID, a.ID, "hide", "test", model.GroundTerms); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.DeleteComment(ctx, tail.ID, b.ID); err != nil {

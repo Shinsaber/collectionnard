@@ -90,22 +90,28 @@ func TestModeration_Roles(t *testing.T) {
 	calls := 0
 	mock := &testutil.MockStore{
 		GetReviewFn: reviewBy(authorID, "public", "x"),
-		ModerateFn: func(_ context.Context, kind string, _, moderator uuid.UUID, action, reason string) (*model.ModerationResult, error) {
+		ModerateFn: func(_ context.Context, kind string, _, moderator uuid.UUID, action, reason, ground string) (*model.ModerationResult, error) {
 			calls++
-			if action != "hide" || reason != "Propos injurieux" {
-				t.Errorf("action : %s %q", action, reason)
+			if action != "hide" || reason != "Propos injurieux" || ground != model.GroundIllegal {
+				t.Errorf("action : %s %q %q", action, reason, ground)
 			}
 			return &model.ModerationResult{AuthorID: authorID, ItemID: reviewItemID}, nil
 		},
-		CreateNotificationsFn: func(_ context.Context, users []uuid.UUID, kind string, _ any) error {
+		CreateNotificationsFn: func(_ context.Context, users []uuid.UUID, kind string, payload any) error {
 			if kind != model.NotifyReviewHidden || len(users) != 1 || users[0] != authorID {
 				t.Errorf("notification : %s %v", kind, users)
+			}
+			// Exposé des motifs (Phase 8, lot 4b) : motif, fondement et contenu visé, pour la contestation.
+			p, _ := payload.(map[string]any)
+			if p["reason"] != "Propos injurieux" || p["ground"] != model.GroundIllegal || p["target_kind"] != "review" ||
+				p["target_id"] != reviewID || p["item_id"] != reviewItemID {
+				t.Errorf("charge de la notification : %v", p)
 			}
 			return nil
 		},
 	}
 	path := "/moderation/reviews/" + reviewID.String() + "/hide"
-	body := `{"reason":"  Propos injurieux "}`
+	body := `{"reason":"  Propos injurieux ","ground":"illegal"}`
 	for name, tok := range map[string]string{"membre": testutil.UserToken(), "contributeur": testutil.ContributorToken()} {
 		if resp, _ := callReview(t, mock, "POST", path, tok, body); resp.StatusCode != http.StatusForbidden {
 			t.Errorf("%s : %d", name, resp.StatusCode)
@@ -122,6 +128,11 @@ func TestModeration_Roles(t *testing.T) {
 	if resp, _ := callReview(t, mock, "POST", path, testutil.ModeratorToken(), `{"reason":" "}`); resp.StatusCode != http.StatusUnprocessableEntity {
 		t.Errorf("masquer sans motif : %d", resp.StatusCode)
 	}
+	for _, b := range []string{`{"reason":"x"}`, `{"reason":"x","ground":"rude"}`} {
+		if resp, raw := callReview(t, mock, "POST", path, testutil.ModeratorToken(), b); resp.StatusCode != http.StatusUnprocessableEntity {
+			t.Errorf("masquer sans fondement %s : %d %s", b, resp.StatusCode, raw)
+		}
+	}
 	if resp, _ := callReview(t, mock, "GET", "/moderation/queue", testutil.ContributorToken(), ""); resp.StatusCode != http.StatusForbidden {
 		t.Errorf("file pour un contributeur : %d", resp.StatusCode)
 	}
@@ -133,7 +144,7 @@ func TestModeration_Roles(t *testing.T) {
 func TestModeration_OwnAndState(t *testing.T) {
 	mock := &testutil.MockStore{
 		GetReviewFn: reviewBy(testutil.ModeratorID, "public", "x"),
-		ModerateFn: func(context.Context, string, uuid.UUID, uuid.UUID, string, string) (*model.ModerationResult, error) {
+		ModerateFn: func(context.Context, string, uuid.UUID, uuid.UUID, string, string, string) (*model.ModerationResult, error) {
 			return nil, store.ErrConflict
 		},
 	}

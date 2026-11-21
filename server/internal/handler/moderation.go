@@ -145,7 +145,14 @@ func (h *Handler) CountModerationQueue(w http.ResponseWriter, r *http.Request) {
 		handleStoreError(w, r, err)
 		return
 	}
-	respondJSON(w, http.StatusOK, map[string]int{"count": n, "pending_articles": pending, "open_notices": notices})
+	appeals, err := h.Store.CountOpenAppeals(r.Context())
+	if err != nil {
+		handleStoreError(w, r, err)
+		return
+	}
+	respondJSON(w, http.StatusOK, map[string]int{
+		"count": n, "pending_articles": pending, "open_notices": notices, "open_appeals": appeals,
+	})
 }
 
 func (h *Handler) ListModerationQueue(w http.ResponseWriter, r *http.Request) {
@@ -213,6 +220,13 @@ func (h *Handler) moderate(w http.ResponseWriter, r *http.Request, kind, action 
 		respondValidationError(w, "reason is required", map[string]any{"fields": map[string]string{"reason": "required"}})
 		return
 	}
+	// The ground of a hide is given to the author (Phase 8, lot 4b; DSA art. 17); the other actions have none.
+	if action != model.ModerationHide {
+		in.Ground = ""
+	} else if !slices.Contains(model.ModerationGrounds, in.Ground) {
+		respondValidationError(w, "ground must be terms or illegal", map[string]any{"fields": map[string]string{"ground": "required"}})
+		return
+	}
 	if utf8.RuneCountInString(in.Reason) > maxModerateReason {
 		respondValidationError(w, "reason too long", map[string]any{"fields": map[string]string{"reason": "too long"}})
 		return
@@ -227,7 +241,7 @@ func (h *Handler) moderate(w http.ResponseWriter, r *http.Request, kind, action 
 		respondError(w, http.StatusForbidden, "own_content", "nobody moderates their own content")
 		return
 	}
-	res, err := h.Store.Moderate(r.Context(), kind, id, me, action, in.Reason)
+	res, err := h.Store.Moderate(r.Context(), kind, id, me, action, in.Reason, in.Ground)
 	if err != nil {
 		if errors.Is(err, store.ErrConflict) {
 			respondError(w, http.StatusConflict, "moderation_state", "this action does not apply to the content any more")
@@ -242,14 +256,18 @@ func (h *Handler) moderate(w http.ResponseWriter, r *http.Request, kind, action 
 		model.ReportTargetArticle: {model.ModerationHide: model.NotifyArticleHidden, model.ModerationRestore: model.NotifyArticleRestored},
 	}
 	if n := notify[kind][action]; n != "" {
-		h.notifyModeration(r, res, n, in.Reason)
+		h.notifyModeration(r, res, n, map[string]any{
+			"reason": in.Reason, "ground": in.Ground, "target_kind": kind, "target_id": id,
+		})
 	}
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// notifyModeration tells the author; a failure is only logged.
-func (h *Handler) notifyModeration(r *http.Request, res *model.ModerationResult, kind, reason string) {
-	payload := map[string]any{"item_id": res.ItemID, "reason": reason}
+// notifyModeration tells the author, with the item of the content; a failure is only logged.
+func (h *Handler) notifyModeration(r *http.Request, res *model.ModerationResult, kind string, payload map[string]any) {
+	if res.ItemID != uuid.Nil {
+		payload["item_id"] = res.ItemID
+	}
 	if err := h.Store.CreateNotifications(r.Context(), []uuid.UUID{res.AuthorID}, kind, payload); err != nil {
 		slog.WarnContext(r.Context(), "notification not recorded", "kind", kind, "err", err)
 	}

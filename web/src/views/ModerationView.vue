@@ -63,6 +63,13 @@
         <PublicNotices @total="(n: number) => (noticesTotal = n)" />
       </ElTabPane>
 
+      <ElTabPane
+        name="appeals"
+        :label="`${t('appeals.moderation.tab')} · ${appealsTotal}`"
+      >
+        <AppealsPanel @total="(n: number) => (appealsTotal = n)" />
+      </ElTabPane>
+
       <ElTabPane name="log" :label="t('moderation.log')" lazy>
         <ModerationLog
           :entries="log"
@@ -102,22 +109,27 @@ import ModerationLog from "@/components/moderation/ModerationLog.vue";
 import ModerationTargetCard from "@/components/moderation/ModerationTargetCard.vue";
 import PendingArticles from "@/components/moderation/PendingArticles.vue";
 import PublicNotices from "@/components/moderation/PublicNotices.vue";
+import AppealsPanel from "@/components/moderation/AppealsPanel.vue";
 import type {
   ModerationAction,
   ModerationKind,
 } from "@/components/moderation/kinds";
-import type { ModerationItem, ModerationLogEntry } from "@/api/types";
+import type {
+  ModerationGround,
+  ModerationItem,
+  ModerationLogEntry,
+} from "@/api/types";
 
 const PER_PAGE = 20;
 
 const { t } = useI18n();
 const { notifyError, notifySuccess } = useNotify();
 const { confirm } = useConfirmDialog();
-const { askReason } = useReasonPrompt();
+const { askHide } = useReasonPrompt();
 const notifications = useNotificationsStore();
 
 // Onglet et pages dans l'URL : le modérateur qui ouvre une fiche y revient au même endroit (audit U-029).
-const tab = useQueryState<"queue" | "articles" | "notices" | "log">(
+const tab = useQueryState<"queue" | "articles" | "notices" | "appeals" | "log">(
   "tab",
   "queue",
 );
@@ -181,6 +193,8 @@ function openHistory(userId: string) {
 const pendingTotal = ref(0);
 /** Signalements de visiteurs en attente (Phase 8, lot 4). */
 const noticesTotal = ref(0);
+/** Contestations de masquage en attente (Phase 8, lot 4b). */
+const appealsTotal = ref(0);
 
 /** Masquer demande un motif, montré à l'auteur ; classer et rétablir se confirment. */
 async function act(
@@ -189,13 +203,19 @@ async function act(
   action: ModerationAction,
 ) {
   let reason = "";
+  let ground: ModerationGround | undefined;
   if (action === "hide") {
-    const given = await askReason({
+    // Fondement (Phase 8, lot 4b) : « illicite » proposé d'abord quand un signalement le dit.
+    const reported = queue.value.find((q) => q.target_id === targetId);
+    const given = await askHide({
       message: t("moderation.reasonPrompt"),
       action: t("moderation.hide"),
+      ground: reported?.reports.some((r) => r.reason === "illegal")
+        ? "illegal"
+        : "terms",
     });
     if (given === null) return;
-    reason = given;
+    ({ reason, ground } = given);
   } else {
     const ok = await confirm({
       message: t(`moderation.confirm.${action}`),
@@ -205,7 +225,7 @@ async function act(
   }
   const index = queue.value.findIndex((q) => q.target_id === targetId);
   try {
-    await moderationApi.act(kind, targetId, action, reason);
+    await moderationApi.act(kind, targetId, action, reason, ground);
     notifySuccess(t(`moderation.done.${action}`));
     await Promise.all([loadQueue(), tab.value === "log" ? loadLog() : null]);
     notifications.refresh().catch(() => undefined);

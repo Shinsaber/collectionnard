@@ -129,6 +129,7 @@ import { userApi } from "@/api/client";
 import { useAuthStore } from "@/stores/auth";
 import { useNotify } from "@/composables/useNotify";
 import { useConfirmDialog } from "@/composables/useConfirmDialog";
+import { useReasonPrompt } from "@/composables/useReasonPrompt";
 import PageHeader from "@/components/common/PageHeader.vue";
 import InvitationsCard from "@/components/account/InvitationsCard.vue";
 import OneTimeLinkDialog from "@/components/account/OneTimeLinkDialog.vue";
@@ -139,6 +140,7 @@ const { t } = useI18n();
 const auth = useAuthStore();
 const { notifyError, notifySuccess } = useNotify();
 const { confirm } = useConfirmDialog();
+const { askReason } = useReasonPrompt();
 
 const users = ref<User[]>([]);
 const total = ref(0);
@@ -169,12 +171,10 @@ async function load(p = page.value) {
 }
 
 /**
- * Question posée avant une modification, ou `null` : désactiver un compte, le promouvoir modérateur ou administrateur,
- * lui retirer le rôle administrateur (audit U-041 : un choix sur la mauvaise ligne donnait aussitôt tous les droits).
+ * Question posée avant un changement de rôle, ou `null` : le promouvoir modérateur ou administrateur, lui retirer le
+ * rôle administrateur (audit U-041 : un choix sur la mauvaise ligne donnait aussitôt tous les droits).
  */
 function question(u: User, change: UserUpdate): string | null {
-  if (change.disabled)
-    return t("account.users.disableConfirm", { name: u.username });
   const role = change.role;
   if (!role || role === u.role) return null;
   const params = { name: u.username, role: t(`account.roles.${role}`) };
@@ -185,8 +185,18 @@ function question(u: User, change: UserUpdate): string | null {
 }
 
 async function update(u: User, change: UserUpdate) {
-  const message = question(u, change);
-  if (message && !(await confirm({ message, danger: true }))) return;
+  if (change.disabled) {
+    // Une désactivation dit pourquoi (Phase 8, lot 4b) : la personne lit le motif quand elle tente de se connecter.
+    const reason = await askReason({
+      message: t("account.users.disableConfirm", { name: u.username }),
+      action: t("account.users.disable"),
+    });
+    if (reason === null) return;
+    change = { ...change, disabled_reason: reason };
+  } else {
+    const message = question(u, change);
+    if (message && !(await confirm({ message, danger: true }))) return;
+  }
   try {
     const updated = await userApi.update(u.id, change);
     users.value = users.value.map((x) => (x.id === u.id ? updated : x));

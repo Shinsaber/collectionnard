@@ -368,6 +368,21 @@ func (h *Handler) UpdateUser(w http.ResponseWriter, r *http.Request) {
 		respondError(w, http.StatusBadRequest, "bad_request", "role must be admin, contributor, moderator or user")
 		return
 	}
+	// A disabling says why (Phase 8, lot 4b; DSA art. 17): its holder reads the reason at login.
+	if in.DisabledReason != nil {
+		reason := strings.TrimSpace(*in.DisabledReason)
+		in.DisabledReason = &reason
+	}
+	if in.Disabled != nil && *in.Disabled {
+		switch {
+		case in.DisabledReason == nil || *in.DisabledReason == "":
+			respondValidationError(w, "a reason is required to disable an account", map[string]any{"fields": map[string]string{"disabled_reason": "required"}})
+			return
+		case utf8.RuneCountInString(*in.DisabledReason) > model.MaxDisabledReason:
+			respondValidationError(w, "reason too long", map[string]any{"fields": map[string]string{"disabled_reason": "too long"}})
+			return
+		}
+	}
 	if id == middleware.GetUserID(r.Context()) &&
 		((in.Role != nil && *in.Role != model.RoleAdmin) || (in.Disabled != nil && *in.Disabled)) {
 		respondError(w, http.StatusConflict, "self_lockout", "an admin cannot disable or demote themself")

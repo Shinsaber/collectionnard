@@ -130,11 +130,36 @@ setup(
     )) as { id: string };
     await camille.call("POST", `/reservations/${gift.id}/hand-over`);
 
+    // Un avis de shinsaber masqué par l'admin (Phase 8, lot 4b) : la page « Décision de modération », son exposé des
+    // motifs et le formulaire de contestation. Sur un autre item que la fiche contrôlée, qui ne change pas.
+    let hiddenReviewId = "";
+    for (const item of items.data.filter((i) => i.id !== BREAKING_BAD)) {
+      const res = await request.put(`/api/v1/items/${item.id}/reviews/mine`, {
+        headers: { Authorization: `Bearer ${shinsaber.tokens.token}` },
+        data: {
+          rating: 2,
+          body: "Un avis assez long pour remplir la copie montrée dans la décision de modération.",
+          lang: "fr",
+          visibility: "public",
+        },
+      });
+      if (!res.ok()) continue; // type d'item sans avis (personnes)
+      hiddenReviewId = ((await res.json()) as { id: string }).id;
+      break;
+    }
+    expect(hiddenReviewId, "un item ouvert aux avis").not.toBe("");
+    await admin.call("POST", `/moderation/reviews/${hiddenReviewId}/hide`, {
+      reason:
+        "Propos sans rapport avec l'œuvre, contraires aux règles de la communauté.",
+      ground: "terms",
+    });
+
     mkdirSync(AUTH_DIR, { recursive: true });
     const data: Donnees = {
       collectionId: collection.id,
       itemId: BREAKING_BAD,
       wishlistId: wishlist.id,
+      hiddenReviewId,
     };
     writeFileSync(DATA_FILE, JSON.stringify(data, null, 2));
     for (const [name, { tokens }] of [

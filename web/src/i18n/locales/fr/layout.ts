@@ -43,6 +43,7 @@ export default {
     "admin-legal": "Textes légaux",
     report: "Signaler un contenu illicite",
     "report-status": "Suivi d'un signalement",
+    "moderation-decision": "Décision de modération",
   },
   nav: {
     dashboard: "Accueil",

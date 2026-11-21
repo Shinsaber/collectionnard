@@ -21,6 +21,7 @@ users.avatar                  | référence supprimée, image laissée à la pur
 users.profile_visibility      | supprimée ; exportée
 users.accepts_recommendations | supprimé ; exporté
 users.disabled_at             | supprimée ; exportée
+users.disabled_reason         | motif d'une désactivation (lot 4b), montré au titulaire à la connexion ; supprimé ; exporté
 users.updated_at              | supprimée ; exportée
 users.terms_version           | gardée un an avec les identifiants du compte fermé, preuve de l'acceptation des conditions (décision 6) ; exportée
 users.terms_accepted_at       | gardée un an avec les identifiants du compte fermé, preuve de l'acceptation des conditions (décision 6) ; exportée
@@ -55,6 +56,7 @@ item_articles.author_id → users CASCADE     | articles effacés, ou anonymisé
 proposals.author_id → users CASCADE         | propositions supprimées (acceptée, elle est déjà dans le catalogue, sans auteur) ; exportées
 proposal_comments.author_id → users CASCADE | messages des propositions supprimés ; exportés
 reports.reporter_id → users CASCADE         | signalements gardés à la modération sous le compte « membre supprimé » (décision 7 : un signalement clos se garde un an) ; exportés
+moderation_appeals.author_id → users CASCADE | contestations d'un masquage (lot 4b) supprimées avec le compte ; exportées
 recommendations.sender_id → users CASCADE   | recommandations envoyées supprimées ; exportées
 recommendations.recipient_id → users CASCADE | recommandations reçues supprimées ; exportées
 gift_reservations.giver_id → users CASCADE  | cadeaux réservés par le membre supprimés (décision 5) ; exportés
@@ -87,3 +89,4 @@ moderation_log.moderator_id → users SET NULL | journal gardé deux ans sans le
 password_resets.created_by → users SET NULL | lien purgé 30 jours après usage ou expiration (décision 7) ; non exporté
 legal_documents.published_by → users SET NULL | version du texte gardée sans le nom de l'admin qui l'a publiée ; non exportée
 notices.decided_by → users SET NULL          | décision gardée sans le nom du modérateur, purgée un an après (décision 7) ; non exportée
+moderation_appeals.decided_by → users SET NULL | réponse gardée sans le nom du modérateur, purgée deux ans après (décision 7) ; non exportée

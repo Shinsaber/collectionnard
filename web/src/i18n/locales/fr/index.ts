@@ -17,6 +17,7 @@ import layout from "./layout";
 import legal from "./legal";
 import loans from "./loans";
 import moderation from "./moderation";
+import appeals from "./appeals";
 import notices from "./notices";
 import notifications from "./notifications";
 import offline from "./offline";
@@ -46,6 +47,7 @@ const fr = {
   legal,
   loans,
   moderation,
+  appeals,
   notices,
   notifications,
   offline,

@@ -269,5 +269,7 @@ décision 7, `store.PurgeExpired`), journaux en fichiers quotidiens (`LOG_DIR`, 
 `NGINX_ACCESS_LOG`, volume `logs`) purgés à `LOG_RETENTION_DAYS`. **Lot 4a livré le même jour** : signalement d'un contenu illicite par
 toute personne (`/report`, table `notices`, migration 035 ; lien de suivi à jeton `/report/status?token=…`), anti-robot
 par preuve de travail sans tiers (`internal/pow`, `lib/pow.ts`, défi signé à usage unique), onglet « Visiteurs » de la
-modération (`PublicNotices`, décision motivée lue par le notifiant), motif `illegal` en tête de la file ; reste le lot 4b
-(profil signalable, exposé des motifs, recours, motif d'une désactivation).
+modération (`PublicNotices`, décision motivée lue par le notifiant), motif `illegal` en tête de la file ; puis le **lot 4b** : fondement d'un
+masquage (`moderation_log.ground`, migration 036), page « Décision de modération » (`/decision/:kind/:id`, exposé des
+motifs), contestation (`moderation_appeals`, onglet « Contestations », jamais par le modérateur qui a masqué sauf un
+admin), motif d'une désactivation montré à la connexion (`users.disabled_reason`) ; reste le lot 4c (profil signalable).

@@ -7,7 +7,12 @@ import {
 } from "./tokens";
 import type {
   AccountDeletion,
+  Appeal,
+  AppealDecision,
   Article,
+  ModeratedKind,
+  ModerationDecision,
+  ModerationGround,
   EmailChange,
   LegalDocument,
   Notice,
@@ -264,6 +269,8 @@ export function extractApiError(e: unknown): {
   code?: string;
   message: string;
   fieldErrors?: Record<string, string>;
+  /** Motif d'une désactivation, donné à la connexion (`account_disabled`, Phase 8 lot 4b). */
+  reason?: string;
 } {
   const { t, te } = i18n.global;
   if (axios.isAxiosError(e) && e.response?.data) {
@@ -271,7 +278,8 @@ export function extractApiError(e: unknown): {
     const code = typeof data.error === "string" ? data.error : undefined;
     const key = `errors.api.${code}`;
     const details = data.details as
-      { fields?: Record<string, string>; missing?: string[] } | undefined;
+      | { fields?: Record<string, string>; missing?: string[]; reason?: string }
+      | undefined;
     // `missing` (connector_unavailable) : noms introuvables, insérés dans le message traduit.
     const params = { missing: details?.missing?.join(", ") ?? "?" };
     const message =
@@ -281,6 +289,7 @@ export function extractApiError(e: unknown): {
     return {
       code,
       message,
+      reason: typeof details?.reason === "string" ? details.reason : undefined,
       fieldErrors: details?.fields
         ? Object.fromEntries(
             Object.entries(details.fields).map(([k, v]) => [
@@ -453,12 +462,15 @@ export const reportApi = {
 };
 
 export const moderationApi = {
-  /** Contenus signalés et articles en attente de validation. */
+  /** Contenus signalés, articles en attente, signalements de visiteurs et contestations à décider. */
   count: () =>
     http
-      .get<{ count: number; pending_articles: number; open_notices: number }>(
-        "/moderation/count",
-      )
+      .get<{
+        count: number;
+        pending_articles: number;
+        open_notices: number;
+        open_appeals: number;
+      }>("/moderation/count")
       .then((r) => r.data),
   pendingArticles: (params?: PaginationParams) =>
     http
@@ -480,12 +492,36 @@ export const moderationApi = {
     http
       .get<ModerationHistory>(`/moderation/users/${userId}/history`)
       .then((r) => r.data),
+  /** Le fondement (`ground`) n'est envoyé que pour masquer (Phase 8, lot 4b). */
   act: (
-    kind: "review" | "comment" | "article",
+    kind: ModeratedKind,
     id: string,
     action: "hide" | "restore" | "dismiss",
     reason = "",
-  ) => http.post(`/moderation/${kind}s/${id}/${action}`, { reason }),
+    ground?: ModerationGround,
+  ) => http.post(`/moderation/${kind}s/${id}/${action}`, { reason, ground }),
+};
+
+// ── Exposé des motifs et contestation d'un masquage (Phase 8, lot 4b) ──
+export const appealApi = {
+  /** Décision sur un de mes contenus : motif, fondement, état, contestation. */
+  decision: (kind: ModeratedKind, id: string) =>
+    http
+      .get<ModerationDecision>(`/me/moderation/${kind}/${id}`)
+      .then((r) => r.data),
+  create: (kind: ModeratedKind, id: string, message: string) =>
+    http
+      .post<Appeal>(`/me/moderation/${kind}/${id}/appeal`, { message })
+      .then((r) => r.data),
+  /** Modération : contestations, ouvertes d'abord. */
+  list: (params?: PaginationParams & { status?: string }) =>
+    http
+      .get<PaginatedResponse<Appeal>>("/moderation/appeals", { params })
+      .then((r) => r.data),
+  decide: (id: string, data: AppealDecision) =>
+    http
+      .post<Appeal>(`/moderation/appeals/${id}/decide`, data)
+      .then((r) => r.data),
 };
 
 // ── Commentaires (I-2) ────────────────────────────────────────────────

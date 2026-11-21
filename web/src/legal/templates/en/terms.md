@@ -32,9 +32,14 @@ impersonation, spoilers not marked as such, and any attempt to harm the service 
 - Any member can report a review, a comment or an article; anyone can report illegal content (see the
   [legal notice](/legal/notice)).
 - Reports are examined by moderators, without automated decisions. Content that breaks these rules or is manifestly
-  illegal is hidden, and its author is told, with the reason for the decision.
-- You can contest a decision by writing to the contact address: it is then examined again.
-- In case of serious or repeated breaches, an account can be disabled; its holder is informed.
+  illegal is hidden, and its author is told: the notification leads to the statement of the decision (reason, ground —
+  a rule of these terms or illegal content —, means of redress).
+- You can contest a decision from that statement ("Contest"): another moderator, or an admin, examines it again and
+  answers you. You can also turn to a certified out-of-court dispute settlement body, or to the courts.
+- In case of serious or repeated breaches, an account can be disabled; its holder reads the reason when signing in.
+- Content that suggests an offence threatening the life or safety of persons is passed on to the authorities
+  (regulation (EU) 2022/2065, article 18). Child sexual abuse material and terrorist content can also be reported on
+  [PHAROS](https://www.internet-signalement.gouv.fr).
 - A member can also block another member, who then can no longer interact with them.
 
 ## Your account

@@ -38,7 +38,7 @@ func (s *PgStore) ListUsers(ctx context.Context, pg model.Pagination) ([]model.U
 	return out, total, rows.Err()
 }
 
-// UpdateUser changes the role and / or the disabled state of an account. Disabling
+// UpdateUser changes the role and / or the disabled state of an account, with the reason of a disabling. Disabling
 // revokes its refresh tokens. ErrLastAdmin when no active admin would remain.
 func (s *PgStore) UpdateUser(ctx context.Context, id uuid.UUID, in model.UserUpdate) (*model.User, error) {
 	tx, err := s.pool.Begin(ctx)
@@ -75,8 +75,9 @@ func (s *PgStore) UpdateUser(ctx context.Context, id uuid.UUID, in model.UserUpd
 	u, err = scanUser(tx.QueryRow(ctx, `
 		UPDATE users SET role = $2,
 			disabled_at = CASE WHEN $3 THEN COALESCE(disabled_at, now()) ELSE NULL END,
+			disabled_reason = CASE WHEN $3 THEN COALESCE($4, disabled_reason) ELSE NULL END,
 			updated_at = now()
-		WHERE id = $1 RETURNING `+userColumns, id, role, disabled))
+		WHERE id = $1 RETURNING `+userColumns, id, role, disabled, in.DisabledReason))
 	if err != nil {
 		return nil, err
 	}

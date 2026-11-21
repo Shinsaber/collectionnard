@@ -26,7 +26,13 @@ export const useNotificationsStore = defineStore("notifications", () => {
           auth.canModerate
             ? moderationApi
                 .count()
-                .then((c) => c.count + c.pending_articles + c.open_notices)
+                .then(
+                  (c) =>
+                    c.count +
+                    c.pending_articles +
+                    c.open_notices +
+                    c.open_appeals,
+                )
             : Promise.resolve(0),
         ]);
         items.value = page.data;

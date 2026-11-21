@@ -88,6 +88,7 @@ describe("AppLayout", () => {
       count: 3,
       pending_articles: 0,
       open_notices: 0,
+      open_appeals: 0,
     });
     api.snapshot.mockResolvedValue({
       user: { id: "u1" },

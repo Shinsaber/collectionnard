@@ -110,19 +110,23 @@ func TestPurgeExpired(t *testing.T) {
 	exec(`INSERT INTO notices (token_hash, url, category, explanation, created_at) VALUES ('notice_open', 'https://example.org', 'other', 'x', $1)`, ago(900))
 	for tag, age := range map[string]int{"old": 740, "kept": 700} {
 		exec(`INSERT INTO moderation_log (action, target_kind, target_id, reason, created_at) VALUES ('hide', 'review', gen_random_uuid(), $1, $2)`, tag, ago(age))
+		exec(`INSERT INTO moderation_appeals (target_kind, target_id, author_id, message, status, decision, decided_at, created_at)
+			VALUES ('review', gen_random_uuid(), $1, $2, 'upheld', 'x', $3, $3)`, u.ID, "appeal_"+tag, ago(age))
 	}
 	// Still in use, whatever their age: an open report, a link that has not expired, an unused reset link not expired.
 	exec(`INSERT INTO reports (target_kind, target_id, reporter_id, reason, details, status, created_at)
 		VALUES ('review', gen_random_uuid(), $1, 'spam', 'open_old', 'open', $2)`, u.ID, ago(900))
 	exec(`INSERT INTO friend_links (user_id, token_hash, expires_at, created_at) VALUES ($1, 'friend_live', $2, $3)`, u.ID, now.AddDate(0, 0, 5), ago(900))
 	exec(`INSERT INTO share_links (collection_id, token_hash, created_at) VALUES ($1, 'share_live', $2)`, col.ID, ago(900))
+	exec(`INSERT INTO moderation_appeals (target_kind, target_id, author_id, message, created_at)
+		VALUES ('review', gen_random_uuid(), $1, 'appeal_open', $2)`, u.ID, ago(900))
 
 	purged, err := st.PurgeExpired(ctx, now)
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, rule := range []string{"content_traces", "closed_accounts", "notifications_read", "notifications_unread",
-		"invitations_expired", "invitations_used", "password_resets", "friend_links", "share_links", "reports", "moderation_log", "notices"} {
+		"invitations_expired", "invitations_used", "password_resets", "friend_links", "share_links", "reports", "moderation_log", "notices", "moderation_appeals"} {
 		if purged[rule] != 1 {
 			t.Errorf("%s: %d rows deleted, want 1 (%v)", rule, purged[rule], purged)
 		}
@@ -136,17 +140,18 @@ func TestPurgeExpired(t *testing.T) {
 		return n
 	}
 	for sql, want := range map[string]int{
-		`SELECT count(*) FROM content_traces WHERE content_ref = 'kept'`:                       1,
-		`SELECT count(*) FROM closed_accounts WHERE username = 'kept'`:                         1,
-		`SELECT count(*) FROM notifications WHERE kind IN ('read_kept', 'unread_kept')`:        2,
-		`SELECT count(*) FROM invitations WHERE token_hash IN ('used_kept', 'expired_kept')`:   2,
-		`SELECT count(*) FROM password_resets WHERE token_hash = 'reset_kept'`:                 1,
-		`SELECT count(*) FROM friend_links WHERE token_hash IN ('friend_kept', 'friend_live')`: 2,
-		`SELECT count(*) FROM share_links WHERE token_hash IN ('share_kept', 'share_live')`:    2,
-		`SELECT count(*) FROM reports WHERE details IN ('closed_kept', 'open_old')`:            2,
-		`SELECT count(*) FROM moderation_log WHERE reason = 'kept'`:                            1,
-		`SELECT count(*) FROM notices WHERE token_hash IN ('notice_kept', 'notice_open')`:      2,
-		`SELECT count(*) FROM notifications WHERE kind IN ('read_old', 'unread_old')`:          0,
+		`SELECT count(*) FROM content_traces WHERE content_ref = 'kept'`:                          1,
+		`SELECT count(*) FROM closed_accounts WHERE username = 'kept'`:                            1,
+		`SELECT count(*) FROM notifications WHERE kind IN ('read_kept', 'unread_kept')`:           2,
+		`SELECT count(*) FROM invitations WHERE token_hash IN ('used_kept', 'expired_kept')`:      2,
+		`SELECT count(*) FROM password_resets WHERE token_hash = 'reset_kept'`:                    1,
+		`SELECT count(*) FROM friend_links WHERE token_hash IN ('friend_kept', 'friend_live')`:    2,
+		`SELECT count(*) FROM share_links WHERE token_hash IN ('share_kept', 'share_live')`:       2,
+		`SELECT count(*) FROM reports WHERE details IN ('closed_kept', 'open_old')`:               2,
+		`SELECT count(*) FROM moderation_log WHERE reason = 'kept'`:                               1,
+		`SELECT count(*) FROM notices WHERE token_hash IN ('notice_kept', 'notice_open')`:         2,
+		`SELECT count(*) FROM moderation_appeals WHERE message IN ('appeal_kept', 'appeal_open')`: 2,
+		`SELECT count(*) FROM notifications WHERE kind IN ('read_old', 'unread_old')`:             0,
 	} {
 		if got := left(sql); got != want {
 			t.Errorf("%s: %d, want %d", sql, got, want)

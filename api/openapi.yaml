@@ -424,6 +424,9 @@ components:
           type: string
           format: date-time
           description: Compte désactivé depuis cette date (connexion et rafraîchissement refusés).
+        disabled_reason:
+          type: string
+          description: Motif de la désactivation (Phase 8, lot 4b), donné au titulaire à la connexion.
         profile_visibility:
           $ref: "#/components/schemas/Visibility"
         accepts_recommendations:
@@ -457,6 +460,10 @@ components:
           description: |
             `true` désactive le compte (ses jetons de rafraîchissement sont révoqués ; un jeton d'accès déjà émis
             reste valable jusqu'à son expiration, `ACCESS_TOKEN_TTL`), `false` le réactive.
+        disabled_reason:
+          type: string
+          maxLength: 1000
+          description: Obligatoire pour désactiver (Phase 8, lot 4b) ; montré au titulaire à la connexion.
 
     ProfileUpdate:
       type: object
@@ -579,6 +586,68 @@ components:
       required: [status, decision]
       properties:
         status: { type: string, enum: [actioned, dismissed] }
+        decision: { type: string, minLength: 1, maxLength: 2000 }
+
+    ModerationGround:
+      type: string
+      enum: [terms, illegal]
+      description: |
+        Fondement d'un masquage (Phase 8, lot 4b ; règlement (UE) 2022/2065, art. 17.3) : une règle des conditions
+        d'utilisation (`terms`) ou un contenu illicite (`illegal`).
+
+    ModerationHide:
+      type: object
+      required: [reason, ground]
+      properties:
+        reason: { type: string, minLength: 1, maxLength: 500, description: "Motif, montré à l'auteur." }
+        ground: { $ref: "#/components/schemas/ModerationGround" }
+
+    ModerationDecision:
+      type: object
+      description: Exposé des motifs du dernier masquage d'un contenu, tel que son auteur le lit (art. 17).
+      required: [target_kind, target_id, hidden, reason, excerpt, decided_at]
+      properties:
+        target_kind: { type: string, enum: [review, comment, article] }
+        target_id: { type: string, format: uuid }
+        item_id: { type: string, format: uuid, description: "Fiche du contenu, absente s'il a été supprimé." }
+        hidden: { type: boolean, description: Encore masqué ; seul un contenu masqué se conteste. }
+        reason: { type: string }
+        ground:
+          allOf: [{ $ref: "#/components/schemas/ModerationGround" }]
+          description: Absent pour un masquage antérieur au lot 4b.
+        excerpt: { type: string, description: Copie du contenu au moment du masquage. }
+        decided_at: { type: string, format: date-time }
+        appeal: { $ref: "#/components/schemas/Appeal" }
+
+    AppealCreate:
+      type: object
+      required: [message]
+      properties:
+        message: { type: string, minLength: 10, maxLength: 2000 }
+
+    Appeal:
+      type: object
+      description: |
+        Contestation d'un masquage par l'auteur du contenu. `author` et `hide` (le masquage contesté et son
+        modérateur) ne sont lus que par la modération.
+      required: [id, target_kind, target_id, message, status, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        target_kind: { type: string, enum: [review, comment, article] }
+        target_id: { type: string, format: uuid }
+        message: { type: string }
+        status: { type: string, enum: [open, upheld, overturned] }
+        decision: { type: string, description: "Motifs de la décision, lus par l'auteur." }
+        decided_at: { type: string, format: date-time }
+        created_at: { type: string, format: date-time }
+        author: { $ref: "#/components/schemas/ReviewAuthor" }
+        hide: { $ref: "#/components/schemas/ModerationLogEntry" }
+
+    AppealDecision:
+      type: object
+      required: [outcome, decision]
+      properties:
+        outcome: { type: string, enum: [upheld, overturned] }
         decision: { type: string, minLength: 1, maxLength: 2000 }
 
     PasswordChange:
@@ -1534,6 +1603,9 @@ components:
         moderator:
           $ref: "#/components/schemas/ReviewAuthor"
         reason: { type: string }
+        ground:
+          allOf: [{ $ref: "#/components/schemas/ModerationGround" }]
+          description: Fondement d'un masquage (lot 4b) ; absent pour les autres actions.
         excerpt: { type: string, description: Copie du contenu au moment de l'action. }
         still_hidden: { type: boolean }
         created_at: { type: string, format: date-time }
@@ -2863,7 +2935,7 @@ components:
             `friend_links_limit` (409). Prêts (P7-3) : `not_lendable`, `borrower_not_friend`, `loan_exceeds_lot`
             (422). Cadeaux (P7-4) : `reservation_exceeds_lot` (422), `gift_state` (409). Textes légaux (Phase 8) :
             `terms_required` (400), `terms_outdated` (409). Signalements de visiteurs : `challenge_failed` (400),
-            `notice_state` (409).
+            `notice_state` (409). Contestations : `appeal_exists`, `appeal_state` (409), `own_decision` (403).
 
             Chaque réponse d'erreur d'une opération nomme les codes qu'elle émet : entre accents graves dans sa
             description, ou par son exemple. Un client doit prévoir un libellé générique pour un code inconnu.
@@ -2926,6 +2998,9 @@ components:
             - terms_outdated
             - challenge_failed
             - notice_state
+            - appeal_exists
+            - appeal_state
+            - own_decision
           example: validation_error
         message:
           type: string
@@ -4139,6 +4214,84 @@ paths:
         "413": { $ref: "#/components/responses/PayloadTooLarge" }
         "500": { $ref: "#/components/responses/InternalError" }
 
+  /me/moderation/{kind}/{id}:
+    get:
+      tags: [Moderation]
+      summary: Décision de modération sur un de mes contenus
+      description: |
+        Exposé des motifs du dernier masquage d'un contenu du membre (Phase 8, lot 4b ; règlement (UE) 2022/2065,
+        art. 17) : motif, fondement (règle des conditions d'utilisation ou contenu illicite), date, copie du contenu,
+        état actuel, et sa dernière contestation. Ni le modérateur ni le décideur de la contestation ne sont nommés.
+      operationId: getModerationDecision
+      parameters:
+        - { name: kind, in: path, required: true, schema: { type: string, enum: [review, comment, article] } }
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: La décision.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ModerationDecision" }
+        "400":
+          description: Sorte de contenu ou identifiant invalide (`bad_request`).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404":
+          description: Contenu inconnu, d'un autre membre, ou jamais masqué (`not_found`).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/InternalError" }
+
+  /me/moderation/{kind}/{id}/appeal:
+    post:
+      tags: [Moderation]
+      summary: Contester le masquage d'un de mes contenus
+      description: |
+        L'auteur conteste un masquage encore en vigueur (Phase 8, lot 4b ; art. 20) : un autre modérateur, ou un
+        admin, réexamine la décision. Une contestation ouverte au plus par contenu ; 20 écritures par heure.
+      operationId: createAppeal
+      parameters:
+        - { name: kind, in: path, required: true, schema: { type: string, enum: [review, comment, article] } }
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AppealCreate" }
+      responses:
+        "201":
+          description: Contestation enregistrée.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Appeal" }
+        "400":
+          description: JSON, sorte de contenu ou identifiant invalide (`bad_request`).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404":
+          description: Contenu inconnu, d'un autre membre, ou jamais masqué (`not_found`).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: Contenu qui n'est plus masqué (`appeal_state`), ou contestation déjà ouverte (`appeal_exists`).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "422":
+          description: Message de moins de 10 ou de plus de 2 000 caractères (`validation_error`).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+        "500": { $ref: "#/components/responses/InternalError" }
+
   /me/terms:
     post:
       tags: [Legal]
@@ -4215,7 +4368,9 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "401":
-          description: Identifiants invalides (`unauthorized`) ou compte désactivé (`account_disabled`).
+          description: |
+            Identifiants invalides (`unauthorized`) ou compte désactivé (`account_disabled`) ; dans ce cas, le mot de
+            passe étant juste, `details.reason` donne le motif de la désactivation (Phase 8, lot 4b).
           content:
             application/json:
               schema:
@@ -4229,6 +4384,7 @@ paths:
                   value:
                     error: account_disabled
                     message: this account is disabled
+                    details: { reason: Harcèlement répété de plusieurs membres. }
         "429":
           $ref: "#/components/responses/TooManyRequests"
 
@@ -4623,6 +4779,11 @@ paths:
                   value: { error: self_lockout, message: an admin cannot disable or demote themself }
                 last:
                   value: { error: last_admin, message: the last active admin cannot be disabled or demoted }
+        "422":
+          description: Désactivation sans motif, ou motif de plus de 1 000 caractères (`validation_error`).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
         "500": { $ref: "#/components/responses/InternalError" }
 
     delete:
@@ -5531,11 +5692,12 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [count, pending_articles, open_notices]
+                required: [count, pending_articles, open_notices, open_appeals]
                 properties:
                   count: { type: integer, description: Contenus signalés à traiter. }
                   pending_articles: { type: integer, description: Articles en attente de validation (I-3). }
                   open_notices: { type: integer, description: Signalements de visiteurs en attente de décision (Phase 8). }
+                  open_appeals: { type: integer, description: Contestations de masquage en attente de décision (Phase 8). }
 
   /moderation/queue:
     get:
@@ -5643,6 +5805,92 @@ paths:
               schema: { $ref: "#/components/schemas/Error" }
         "500": { $ref: "#/components/responses/InternalError" }
 
+  /moderation/appeals:
+    get:
+      tags: [Moderation]
+      summary: Contestations des masquages
+      description: |
+        **Admins et modérateurs** (Phase 8, lot 4b) : les contestations, ouvertes d'abord, plus anciennes en tête,
+        avec leur auteur et le masquage contesté (motif, fondement, copie du contenu, modérateur). `status` restreint
+        à un état.
+      operationId: listAppeals
+      parameters:
+        - { name: status, in: query, required: false, schema: { type: string, enum: [open, upheld, overturned] } }
+        - $ref: "#/components/parameters/page"
+        - $ref: "#/components/parameters/per_page"
+      responses:
+        "200":
+          description: Contestations paginées.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/PaginatedResponse"
+                  - properties:
+                      data:
+                        items: { $ref: "#/components/schemas/Appeal" }
+        "400":
+          description: État inconnu (`bad_request`).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "500": { $ref: "#/components/responses/InternalError" }
+
+  /moderation/appeals/{id}/decide:
+    post:
+      tags: [Moderation]
+      summary: Décider d'une contestation
+      description: |
+        **Admins et modérateurs**, jamais sur son propre contenu, ni sur son propre masquage sauf un admin :
+        `upheld` maintient le masquage, `overturned` rétablit le contenu (entrée `restore` au journal). Les motifs
+        sont notifiés à l'auteur.
+      operationId: decideAppeal
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AppealDecision" }
+      responses:
+        "200":
+          description: Décision enregistrée.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Appeal" }
+        "400":
+          description: JSON ou identifiant invalide (`bad_request`).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403":
+          description: |
+            Rôle (`forbidden`), contestation de son propre contenu (`own_content`), ou de son propre masquage par un
+            modérateur qui n'est pas admin (`own_decision`).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "404":
+          description: Contestation inconnue (`not_found`).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: Contestation déjà décidée (`appeal_state`), ou contenu qui n'est plus masqué (`moderation_state`).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "422":
+          description: Issue autre qu'`upheld` ou `overturned`, ou motifs manquants (`validation_error`).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/InternalError" }
+
   /moderation/log:
     get:
       tags: [Moderation]
@@ -5703,17 +5951,14 @@ paths:
     post:
       tags: [Moderation]
       summary: Masquer un avis
-      description: Motif obligatoire, montré à l'auteur (notifié). Ferme les signalements ouverts.
+      description: "Motif et fondement obligatoires, montrés à l'auteur (notifié, avec la page de la décision et sa contestation : Phase 8, lot 4b). Ferme les signalements ouverts."
       operationId: hideReview
       requestBody:
+        required: true
         content:
           application/json:
             schema:
-              type: object
-              properties:
-                reason:
-                  type: string
-                  maxLength: 500
+              $ref: "#/components/schemas/ModerationHide"
       responses:
         "400":
           $ref: "#/components/responses/BadRequest"
@@ -6003,17 +6248,14 @@ paths:
     post:
       tags: [Moderation]
       summary: Masquer un commentaire
-      description: "Motif obligatoire, montré à l'auteur (notifié). Ferme les signalements ouverts."
+      description: "Motif et fondement obligatoires, montrés à l'auteur (notifié, avec la page de la décision et sa contestation : Phase 8, lot 4b). Ferme les signalements ouverts."
       operationId: hideComment
       requestBody:
+        required: true
         content:
           application/json:
             schema:
-              type: object
-              properties:
-                reason:
-                  type: string
-                  maxLength: 500
+              $ref: "#/components/schemas/ModerationHide"
       responses:
         "400":
           $ref: "#/components/responses/BadRequest"
@@ -6490,17 +6732,14 @@ paths:
     post:
       tags: [Moderation]
       summary: Masquer un article publié
-      description: "Motif obligatoire, montré à l'auteur (notifié). Ferme les signalements ouverts."
+      description: "Motif et fondement obligatoires, montrés à l'auteur (notifié, avec la page de la décision et sa contestation : Phase 8, lot 4b). Ferme les signalements ouverts."
       operationId: hideArticle
       requestBody:
+        required: true
         content:
           application/json:
             schema:
-              type: object
-              properties:
-                reason:
-                  type: string
-                  maxLength: 500
+              $ref: "#/components/schemas/ModerationHide"
       responses:
         "400":
           $ref: "#/components/responses/BadRequest"

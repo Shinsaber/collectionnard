@@ -42,7 +42,7 @@ const rows = (w: ReturnType<typeof mountLog>) =>
 describe("ModerationLog", () => {
   it("liste les décisions : action, sorte, modérateur, auteur, motif et extrait", () => {
     const w = mountLog([
-      logEntry({}),
+      logEntry({ ground: "terms" }),
       logEntry({
         id: "l2",
         action: "dismiss",
@@ -60,6 +60,10 @@ describe("ModerationLog", () => {
     expect(hidden!.text()).toContain("par modo");
     expect(hidden!.find("button.text-link").text()).toBe("camille");
     expect(hidden!.text()).toContain("« Publicité »");
+    // Phase 8, lot 4b : le fondement du masquage suit son motif.
+    expect(hidden!.get('[data-test="log-ground"]').text()).toBe(
+      "Règles des conditions d'utilisation",
+    );
     expect(hidden!.text()).toContain("Achetez ici");
     expect(dismissed!.text()).toContain("Classé sans suite");
     expect(dismissed!.text()).toContain("article");

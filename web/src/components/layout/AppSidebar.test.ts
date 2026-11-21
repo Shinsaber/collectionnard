@@ -80,11 +80,12 @@ describe("AppSidebar", () => {
       unread: 2,
     });
     api.reviewCount.mockResolvedValue(3);
-    // Signalements d'avis, articles en attente et signalements de visiteurs (Phase 8, lot 4) s'additionnent.
+    // Signalements d'avis, articles en attente, signalements de visiteurs et contestations (Phase 8, lot 4) s'additionnent.
     api.moderationCount.mockResolvedValue({
-      count: 3,
+      count: 2,
       pending_articles: 1,
       open_notices: 1,
+      open_appeals: 1,
     });
   });
 
@@ -168,6 +169,7 @@ describe("AppSidebar — emplacement courant", () => {
       count: 0,
       pending_articles: 0,
       open_notices: 0,
+      open_appeals: 0,
     });
   });
 

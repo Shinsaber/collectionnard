@@ -141,11 +141,11 @@ func TestReportComment(t *testing.T) {
 	}
 	var kind string
 	mock.GetReviewFn = reviewBy(testutil.AdminID, "public", "x")
-	mock.ModerateFn = func(_ context.Context, k string, _, _ uuid.UUID, _, _ string) (*model.ModerationResult, error) {
+	mock.ModerateFn = func(_ context.Context, k string, _, _ uuid.UUID, _, _, _ string) (*model.ModerationResult, error) {
 		kind = k
 		return &model.ModerationResult{AuthorID: authorID, ItemID: reviewItemID}, nil
 	}
-	if resp, raw := callReview(t, mock, "POST", "/moderation/comments/"+commentID.String()+"/hide", testutil.ModeratorToken(), `{"reason":"Harcèlement"}`); resp.StatusCode != http.StatusNoContent || kind != "comment" {
+	if resp, raw := callReview(t, mock, "POST", "/moderation/comments/"+commentID.String()+"/hide", testutil.ModeratorToken(), `{"reason":"Harcèlement","ground":"terms"}`); resp.StatusCode != http.StatusNoContent || kind != "comment" {
 		t.Errorf("masquer un commentaire : %d %s %s", resp.StatusCode, raw, kind)
 	}
 }

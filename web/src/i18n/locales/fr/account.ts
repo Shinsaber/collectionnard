@@ -114,8 +114,10 @@ export default {
       "Supprimer le compte de {name} ? Ses avis, commentaires et articles sont effacés, ses identifiants gardés un an. Cette action ne s'annule pas.",
     deleted: "Compte de {name} supprimé.",
     resetLinkTitle: "Réinitialisation du mot de passe de {name}",
+    disable: "Désactiver",
+    // Phase 8, lot 4b : le motif est montré à la personne quand elle tente de se connecter.
     disableConfirm:
-      "Désactiver le compte de {name} ? Ses sessions sont fermées et il ne pourra plus se connecter.",
+      "Désactiver le compte de {name} ? Ses sessions sont fermées et la connexion lui est refusée. Motif, qui lui sera montré à la connexion :",
     saved: "Compte de {name} modifié",
     promoteConfirm:
       "Donner le rôle « {role} » à {name} ? Ses nouveaux droits s'appliquent aussitôt.",

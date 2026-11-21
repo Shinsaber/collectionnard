@@ -5,6 +5,7 @@ export default {
   password: "Mot de passe",
   login: "Se connecter",
   invalidCredentials: "Identifiants invalides",
+  disabledReason: "Motif : {reason}",
   language: "Langue",
   tagline: "Le catalogue de vos collections",
 };

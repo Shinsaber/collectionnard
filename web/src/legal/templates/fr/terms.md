@@ -34,9 +34,16 @@ nuire au service ou à ses membres.
 - Tout membre peut signaler un avis, un commentaire ou un article ; toute personne peut signaler un contenu illicite
   (voir les [mentions légales](/legal/notice)).
 - Les signalements sont examinés par des modérateurs, sans décision automatique. Un contenu contraire à ces règles ou
-  manifestement illicite est masqué, et son auteur en est averti avec le motif de la décision.
-- Vous pouvez contester une décision en écrivant à l'adresse de contact : elle est alors réexaminée.
-- En cas de manquements graves ou répétés, un compte peut être désactivé ; son titulaire en est informé.
+  manifestement illicite est masqué, et son auteur en est averti : la notification mène à l'exposé de la décision
+  (motif, fondement — règle de ces conditions ou contenu illicite —, voies de recours).
+- Vous pouvez contester une décision depuis cet exposé (« Contester ») : un autre modérateur, ou un administrateur, la
+  réexamine et vous répond. Vous pouvez aussi saisir un organe de règlement extrajudiciaire des litiges certifié, ou
+  la justice.
+- En cas de manquements graves ou répétés, un compte peut être désactivé ; son titulaire en lit le motif à la
+  connexion.
+- Un contenu qui laisse craindre une infraction menaçant la vie ou la sécurité de personnes est transmis aux
+  autorités (règlement (UE) 2022/2065, article 18). Les contenus pédopornographiques et terroristes se signalent aussi
+  sur [PHAROS](https://www.internet-signalement.gouv.fr).
 - Un membre peut aussi bloquer un autre membre : celui-ci ne peut plus interagir avec lui.
 
 ## Votre compte

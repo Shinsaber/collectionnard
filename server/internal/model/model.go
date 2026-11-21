@@ -48,6 +48,8 @@ type User struct {
 	Bio         *string    `json:"bio,omitempty"`
 	Avatar      *string    `json:"avatar,omitempty"` // URL d'un envoi (/api/v1/uploads/…)
 	DisabledAt  *time.Time `json:"disabled_at,omitempty"`
+	// DisabledReason: why the account was disabled (Phase 8, lot 4b), shown to its holder at login.
+	DisabledReason *string `json:"disabled_reason,omitempty"`
 	// CanInvite: GET /auth/me only — the user may create invitations.
 	ProfileVisibility string `json:"profile_visibility"`
 	// AcceptsRecommendations: other members may recommend items to them (I-4).

@@ -79,6 +79,14 @@ type Store interface {
 	CountOpenNotices(ctx context.Context) (int, error)
 	DecideNotice(ctx context.Context, id, by uuid.UUID, in model.NoticeDecision) (*model.Notice, error)
 
+	// Statement of reasons and appeals of a hide (Phase 8, lot 4b)
+	ModerationDecisionOf(ctx context.Context, kind string, targetID, authorID uuid.UUID) (*model.ModerationDecision, error)
+	CreateAppeal(ctx context.Context, kind string, targetID, authorID uuid.UUID, message string) (*model.Appeal, error)
+	GetAppeal(ctx context.Context, id uuid.UUID) (*model.Appeal, error)
+	ListAppeals(ctx context.Context, status string, pg model.Pagination) ([]model.Appeal, int, error)
+	CountOpenAppeals(ctx context.Context) (int, error)
+	DecideAppeal(ctx context.Context, id, moderatorID uuid.UUID, in model.AppealDecision) (*model.Appeal, error)
+
 	// Retention (Phase 8, lot 3)
 	RecordTrace(ctx context.Context, tr model.Trace) error
 	PurgeExpired(ctx context.Context, now time.Time) (map[string]int64, error)
@@ -141,7 +149,7 @@ type Store interface {
 	CountModerationQueue(ctx context.Context) (int, error)
 	ListModerationQueue(ctx context.Context, pg model.Pagination) ([]model.ModerationItem, int, error)
 	ModerationRecap(ctx context.Context, userID uuid.UUID) (*model.ModerationRecap, error)
-	Moderate(ctx context.Context, kind string, targetID, moderatorID uuid.UUID, action, reason string) (*model.ModerationResult, error)
+	Moderate(ctx context.Context, kind string, targetID, moderatorID uuid.UUID, action, reason, ground string) (*model.ModerationResult, error)
 
 	// Comments (I-2)
 	ListComments(ctx context.Context, kind string, targetID, viewer uuid.UUID, pg model.Pagination) ([]model.Comment, int, error)

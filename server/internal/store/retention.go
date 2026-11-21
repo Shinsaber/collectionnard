@@ -47,6 +47,7 @@ var retentionRules = []retentionRule{
 	{"reports", model.RetainClosedReport, `DELETE FROM reports WHERE status <> 'open' AND COALESCE(handled_at, created_at) < $1`},
 	{"moderation_log", model.RetainModerationLog, `DELETE FROM moderation_log WHERE created_at < $1`},
 	{"notices", model.RetainClosedReport, `DELETE FROM notices WHERE status <> 'open' AND decided_at < $1`},
+	{"moderation_appeals", model.RetainModerationLog, `DELETE FROM moderation_appeals WHERE status <> 'open' AND decided_at < $1`},
 }
 
 // PurgeExpired applies every rule at now and returns the rows deleted by rule

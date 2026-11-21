@@ -55,7 +55,12 @@ func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if user.DisabledAt != nil {
-		respondError(w, http.StatusUnauthorized, "account_disabled", "this account is disabled")
+		// The password is right: its holder learns why (Phase 8, lot 4b; DSA art. 17).
+		var details any
+		if user.DisabledReason != nil {
+			details = map[string]string{"reason": *user.DisabledReason}
+		}
+		respondJSON(w, http.StatusUnauthorized, model.APIError{Error: "account_disabled", Message: "this account is disabled", Details: details})
 		return
 	}
 

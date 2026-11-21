@@ -164,23 +164,23 @@ func TestModerationQueue_EveryKind(t *testing.T) {
 	}
 
 	// Hide, then restore; what does not apply is ErrConflict, what does not exist ErrNotFound.
-	if _, err := st.Moderate(ctx, model.ReportTargetReview, rv.ID, mod.ID, model.ModerationRestore, ""); !errors.Is(err, store.ErrConflict) {
+	if _, err := st.Moderate(ctx, model.ReportTargetReview, rv.ID, mod.ID, model.ModerationRestore, "", ""); !errors.Is(err, store.ErrConflict) {
 		t.Errorf("restore a visible review: %v", err)
 	}
-	if _, err := st.Moderate(ctx, model.ReportTargetReview, rv.ID, mod.ID, model.ModerationHide, "Divulgâcheur"); err != nil {
+	if _, err := st.Moderate(ctx, model.ReportTargetReview, rv.ID, mod.ID, model.ModerationHide, "Divulgâcheur", model.GroundTerms); err != nil {
 		t.Fatal(err)
 	}
-	if res, err := st.Moderate(ctx, model.ReportTargetReview, rv.ID, mod.ID, model.ModerationRestore, ""); err != nil || res.AuthorID != author.ID || res.ItemID != item.ID {
+	if res, err := st.Moderate(ctx, model.ReportTargetReview, rv.ID, mod.ID, model.ModerationRestore, "", ""); err != nil || res.AuthorID != author.ID || res.ItemID != item.ID {
 		t.Errorf("restore: %+v %v", res, err)
 	}
 	if got, _ := st.GetReview(ctx, rv.ID); got.HiddenAt != nil {
 		t.Errorf("restored review still hidden: %+v", got.HiddenAt)
 	}
-	if _, err := st.Moderate(ctx, model.ReportTargetReview, rv.ID, mod.ID, "delete", ""); !errors.Is(err, store.ErrConflict) {
+	if _, err := st.Moderate(ctx, model.ReportTargetReview, rv.ID, mod.ID, "delete", "", ""); !errors.Is(err, store.ErrConflict) {
 		t.Errorf("unknown action: %v", err)
 	}
 	for _, kind := range []string{model.ReportTargetReview, model.ReportTargetComment, model.ReportTargetArticle, "profile"} {
-		if _, err := st.Moderate(ctx, kind, uuid.New(), mod.ID, model.ModerationHide, ""); !errors.Is(err, store.ErrNotFound) {
+		if _, err := st.Moderate(ctx, kind, uuid.New(), mod.ID, model.ModerationHide, "", model.GroundTerms); !errors.Is(err, store.ErrNotFound) {
 			t.Errorf("unknown %s: %v", kind, err)
 		}
 	}

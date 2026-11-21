@@ -11,7 +11,11 @@ const { loginMock } = vi.hoisted(() => ({ loginMock: vi.fn() }));
 vi.mock("@/api/client", () => ({
   authApi: { login: loginMock, logout: vi.fn(), refresh: vi.fn(), me: vi.fn() },
   // Code d'erreur de l'API : porté ici par l'erreur simulée.
-  extractApiError: (e: { code?: string }) => ({ code: e.code, message: "" }),
+  extractApiError: (e: { code?: string; reason?: string }) => ({
+    code: e.code,
+    reason: e.reason,
+    message: "",
+  }),
 }));
 
 function mountLogin() {
@@ -110,5 +114,28 @@ describe("LoginView", () => {
     await wrapper.find("form").trigger("submit");
     await flushPromises();
     expect(wrapper.text()).toContain("Ce compte est désactivé");
+  });
+
+  // Phase 8, lot 4b : le mot de passe étant juste, le titulaire apprend pourquoi.
+  it("donne le motif d'une désactivation", async () => {
+    loginMock.mockRejectedValue(
+      Object.assign(new Error("401"), {
+        code: "account_disabled",
+        reason: "Harcèlement répété.",
+      }),
+    );
+    const { wrapper } = mountLogin();
+    await wrapper.find('input[autocomplete="username"]').setValue("parti");
+    await wrapper.find('input[type="password"]').setValue("x");
+    await wrapper.find("form").trigger("submit");
+    await flushPromises();
+    expect(wrapper.get('[data-test="login-error"]').text()).toContain(
+      "Motif : Harcèlement répété.",
+    );
+
+    loginMock.mockRejectedValue(new Error("401"));
+    await wrapper.find("form").trigger("submit");
+    await flushPromises();
+    expect(wrapper.text()).not.toContain("Harcèlement");
   });
 });
