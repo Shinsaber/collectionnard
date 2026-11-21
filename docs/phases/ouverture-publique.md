@@ -517,12 +517,20 @@ crit` ; plafond cumulé de stockage dès la V1, 1 Gio par compte.
   concurrents, verrou Web Locks, session refusée fermée et coupure gardée, déconnexion par le cookie ; Playwright se
   connecte à chaque contrôle (`connecter`), le cookie ne servant qu'une fois.
 
-### Lot 6 — Accueil et parcours
+### Lot 6 — Accueil et parcours (livré le 2026-11-21)
 
-- Page d'accueil des visiteurs : ce qu'est l'instance, qu'on la rejoint sur invitation (décision 3), liens légaux
-  (aujourd'hui, la connexion seule).
-- Parcours Playwright de bout en bout : inscription par invitation avec acceptation des conditions, ajout d'un item,
-  avis, signalement par un visiteur, export puis suppression du compte.
+- **Accueil des visiteurs** (`/welcome`, `views/public/WelcomeView.vue`, coquille publique) : ce qu'est l'instance et
+  ce qu'on y fait, qu'on la rejoint sur invitation d'un membre ou de l'administrateur (décision 3), qu'elle ne mesure ni
+  ne transmet rien (lien vers la politique de confidentialité) ; le pied de page porte les textes légaux et le
+  signalement. Un visiteur qui ouvre l'adresse de l'instance (`/`) y arrive ; un lien profond mène toujours à la
+  connexion, avec son retour. Le `noindex` de la décision 10 est déjà dans `index.html`. Scène Playwright « accueil ».
+- **Parcours de bout en bout** (`web/e2e/parcours.spec.ts`, projet `parcours`, au bureau, dans `npm run e2e` et donc la
+  CI) : un membre invité s'inscrit en acceptant les conditions publiées par la préparation, crée une collection, y range
+  un item en étapes, donne son avis, télécharge l'export de ses données puis supprime son compte, qui ne se connecte
+  plus ; un visiteur signale un contenu illicite depuis le pied d'une page publique, la preuve de travail résolue par le
+  navigateur, et suit son signalement par son lien. La préparation publie les conditions après ses propres
+  inscriptions et les fait accepter aux comptes existants, pour que les contrôles de mise en page n'arrivent pas sur
+  l'écran d'acceptation. `docs/tests.md` § 8 ne range plus les parcours parmi ce qui n'est pas retenu.
 
 ### Lot 7 — Exploitation et clôture
 

@@ -21,6 +21,8 @@ export interface Donnees {
   wishlistId: string;
   /** Avis de shinsaber masqué par l'admin : page de la décision et sa contestation (Phase 8, lot 4b). */
   hiddenReviewId: string;
+  /** Invitation du membre qui s'inscrit dans le parcours de bout en bout (Phase 8, lot 6). */
+  invitation: string;
 }
 
 export function donnees(): Donnees {

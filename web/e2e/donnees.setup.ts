@@ -155,12 +155,29 @@ setup(
       ground: "terms",
     });
 
+    // Parcours (Phase 8, lot 6) : des conditions d'utilisation à accepter à l'inscription, et une invitation pour le
+    // membre qui s'inscrira. Publiées après les inscriptions de la préparation ; les comptes existants les acceptent
+    // aussitôt, pour que les contrôles de mise en page n'arrivent pas sur l'écran d'acceptation.
+    const terms = (await admin.call("POST", "/legal/terms", {
+      body: {
+        fr: "## Règles\n\nConditions des contrôles de bout en bout (web/e2e).",
+        en: "## Rules\n\nTerms of the end-to-end checks (web/e2e).",
+      },
+      requires_acceptance: true,
+    })) as { version: number };
+    for (const account of [admin, shinsaber, camille])
+      await account.call("POST", "/me/terms", { version: terms.version });
+    const invitation = (await admin.call("POST", "/invitations", {})) as {
+      token: string;
+    };
+
     mkdirSync(AUTH_DIR, { recursive: true });
     const data: Donnees = {
       collectionId: collection.id,
       itemId: BREAKING_BAD,
       wishlistId: wishlist.id,
       hiddenReviewId,
+      invitation: invitation.token,
     };
     writeFileSync(DATA_FILE, JSON.stringify(data, null, 2));
     for (const [name, { tokens }] of [

@@ -711,7 +711,8 @@ CC BY-SA 4.0 ; refresh token en cookie `HttpOnly`.
       cumulé de stockage, `mem_limit`, binaire de l'image analysé par `govulncheck`.
 - [x] **Lot 5b — Refresh token** (2026-11-21) en cookie `__Secure-colec_refresh` `HttpOnly`, jeton d'accès en mémoire,
       renouvellements sérialisés entre onglets (Web Locks) ; rupture d'`/auth/*`.
-- [ ] **Lot 6 — Accueil et parcours** : page d'accueil des visiteurs, parcours Playwright de bout en bout.
+- [x] **Lot 6 — Accueil et parcours** (2026-11-21) : page d'accueil des visiteurs (`/welcome`), parcours Playwright
+      de bout en bout (inscription, collection, avis, export et suppression ; signalement par un visiteur).
 - [ ] **Lot 7 — Exploitation et clôture** : sauvegardes et restauration, procédure de violation de données, registre
       des traitements, recherche d'antériorité sur le nom, audit final.
 

@@ -28,7 +28,7 @@ plus que le pourcentage, qui n'est là que pour signaler une dérive.
 | Store, intégration | `internal/store/*_integration_test.go`, PostgreSQL réel | Le SQL : filtres, verrous, cascades, déclencheurs, contraintes, migrations | `go test -tags integration -shuffle=on ./internal/store/` |
 | Front, logique | `web/src/lib/*.test.ts`, `stores/`, `composables/`, `api/` | Fonctions pures, lecture des schémas, états | `npm test` |
 | Front, montage | `*.test.ts` à côté de la vue ou du composant | Rendu nominal, une interaction, un cas d'erreur, avec les vrais composants Element Plus ; noms, rôles et liaisons par axe-core (`expectAccessible`) | `npm test` |
-| Navigateur | `web/e2e/*.spec.ts` (Playwright), sur une pile jetable | La mise en page réelle : défilement en largeur, taille des cibles, rien sous une barre fixe, à 375, 768 et 1 280 px | `nix develop .#e2e -c npm run e2e` |
+| Navigateur | `web/e2e/*.spec.ts` (Playwright), sur une pile jetable | La mise en page réelle : défilement en largeur, taille des cibles, rien sous une barre fixe, à 375, 768 et 1 280 px ; deux parcours de bout en bout (Phase 8, lot 6) | `nix develop .#e2e -c npm run e2e` |
 | Garde | § 4 | Une convention du projet, sur tout le code | avec les suites ci-dessus |
 
 Choisir le niveau le plus bas **qui voit le défaut**. Un défaut de SQL ne se voit pas dans un test de handler : le
@@ -86,6 +86,13 @@ Adopté le 2026-11-15 (décision 3 de l'audit d'ergonomie) : l'audit a relevé d
 - **Quand ajouter un contrôle.** Un défaut de mise en page corrigé ajoute sa page à `PAGES` (`layout.spec.ts`) si
   aucune ne le montre, avec les données qui le font apparaître dans `donnees.setup.ts` ; une règle nouvelle va dans
   `mesures.ts`, avec un cas qui la voit échouer.
+- **Parcours de bout en bout** (Phase 8, lot 6 : `parcours.spec.ts`, projet `parcours`, au bureau, lancé par
+  `npm run e2e`) : un membre invité s'inscrit en acceptant les conditions, crée une collection, y range un item en
+  étapes, donne son avis, exporte ses données puis supprime son compte ; un visiteur signale un contenu illicite depuis le
+  pied d'une page publique (preuve de travail résolue dans le navigateur) et suit son signalement. Ils affirment ce que
+  voit la personne, pas la mise en page. Les contrôles connectés se connectent eux-mêmes (`connecter`, lot 5b : le
+  cookie de session ne sert qu'une fois) et vérifient qu'ils ne retombent pas sur `/login`. Une fonction nouvelle qui
+  change un de ces parcours y ajoute son pas.
 
 ## 2. Planchers de couverture
 
@@ -311,7 +318,5 @@ planchers et relève la taille des listes d'exceptions.
   et les gardes G1 et G5 répondent au même besoin : un code nouveau sans test fait échouer la CI.
 - **Tests de mutation** : coûteux à faire tourner à chaque commit. À essayer ponctuellement sur `privacy` et `review`,
   où une assertion manquante coûte le plus.
-- **Parcours de bout en bout dans un navigateur** (connexion, ajout à une collection) : le niveau navigateur, adopté le
-  2026-11-15 pour la mise en page (§ 1), ne joue aucun parcours. À reconsidérer avant l'ouverture publique.
 - **Viser 100 %** : `main`, les doubles de test et les appels de `client.ts` n'y gagneraient que des tests sans
   assertion.

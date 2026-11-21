@@ -19,6 +19,7 @@ import loans from "./loans";
 import moderation from "./moderation";
 import appeals from "./appeals";
 import notices from "./notices";
+import welcome from "./welcome";
 import notifications from "./notifications";
 import offline from "./offline";
 import proposals from "./proposals";
@@ -49,6 +50,7 @@ const fr = {
   moderation,
   appeals,
   notices,
+  welcome,
   notifications,
   offline,
   proposals,

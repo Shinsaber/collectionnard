@@ -60,6 +60,20 @@ const router = createRouter({
         },
       ],
     },
+    // Accueil des visiteurs (Phase 8, lot 6) : où mène « / » sans session.
+    {
+      path: "/welcome",
+      component: PublicLayout,
+      meta: { public: true },
+      children: [
+        {
+          path: "",
+          name: "welcome",
+          component: () => import("@/views/public/WelcomeView.vue"),
+          meta: { public: true },
+        },
+      ],
+    },
     // Textes légaux de l'instance (Phase 8) : publics, avec ou sans session.
     {
       path: "/legal",
@@ -323,9 +337,10 @@ router.beforeEach(async (to) => {
   if (to.meta.public) return true;
 
   if (!auth.isAuthenticated) {
-    // Lien ouvert sans session (lien d'ami…) : on y revient après la connexion.
+    // Lien ouvert sans session (lien d'ami…) : on y revient après la connexion. L'adresse de l'instance, elle, mène
+    // à l'accueil des visiteurs (Phase 8, lot 6).
     return to.fullPath === "/"
-      ? { name: "login" }
+      ? { name: "welcome" }
       : { name: "login", query: { redirect: to.fullPath } };
   }
 

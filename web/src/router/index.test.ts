@@ -155,3 +155,24 @@ describe("routeur — conditions d'utilisation à accepter", () => {
     expect(router.resolve("/legal/cookies").name).not.toBe("legal");
   });
 });
+
+// Phase 8, lot 6 : l'adresse de l'instance mène un visiteur à l'accueil ; un lien profond, à la connexion avec son
+// retour.
+describe("routeur — visiteur sans session", () => {
+  beforeEach(async () => {
+    setActivePinia(createPinia());
+    localStorage.clear();
+    await router.push("/legal/terms");
+  });
+
+  it("mène « / » à l'accueil des visiteurs", async () => {
+    await router.push("/");
+    expect(router.currentRoute.value.name).toBe("welcome");
+  });
+
+  it("mène une page de l'application à la connexion, avec le retour", async () => {
+    await router.push("/collections");
+    expect(router.currentRoute.value.name).toBe("login");
+    expect(router.currentRoute.value.query.redirect).toBe("/collections");
+  });
+});

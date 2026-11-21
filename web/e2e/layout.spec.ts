@@ -110,6 +110,8 @@ const PAGES: Page[] = [
     chemin: (d) => `/c/${d.collectionId}`,
     compte: null,
   },
+  // Accueil des visiteurs (Phase 8, lot 6).
+  { nom: "accueil", chemin: () => "/welcome", compte: null },
   // Formulaire ouvert à tout visiteur (Phase 8, lot 4).
   {
     nom: "signalement",

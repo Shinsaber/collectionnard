@@ -16,7 +16,7 @@
     "test:coverage": "vitest run --coverage",
     "lint:openapi": "redocly lint ../api/openapi.yaml",
     "budget": "node scripts/bundle-budget.mjs",
-    "e2e": "playwright test --project=mobile --project=tablette --project=bureau",
+    "e2e": "playwright test --project=mobile --project=tablette --project=bureau --project=parcours",
     "e2e:captures": "playwright test --project=captures",
     "test:watch": "vitest"
   },

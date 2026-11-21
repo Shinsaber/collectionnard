@@ -1,0 +1,127 @@
+import { expect, test } from "@playwright/test";
+import { donnees } from "./donnees";
+
+// Parcours de bout en bout (Phase 8, lot 6 ; docs/tests.md § 8) : ce que font un nouveau membre et un visiteur, de
+// l'invitation à la suppression du compte, sur la pile jetable (`stack.sh`). Une fois, au bureau : la mise en page
+// est l'affaire de layout.spec.ts.
+
+const MEMBRE = { username: "dominique", password: "dominique-parcours" };
+
+test("un membre invité s'inscrit, range un item, donne son avis, exporte puis supprime son compte", async ({
+  page,
+}) => {
+  // Inscription par invitation : les conditions d'utilisation publiées sont à accepter (décision 3, lot 1a).
+  await page.goto(
+    `/register?token=${encodeURIComponent(donnees().invitation)}`,
+  );
+  await page.locator("#reg-username").fill(MEMBRE.username);
+  await page.locator("#reg-email").fill("dominique@example.test");
+  const passwords = page.locator('input[autocomplete="new-password"]');
+  await passwords.nth(0).fill(MEMBRE.password);
+  await passwords.nth(1).fill(MEMBRE.password);
+  await page.locator('[data-test="accept-terms"]').click();
+  await page
+    .locator('[data-test="register-form"] button[type="submit"]')
+    .click();
+  await expect(page).toHaveURL(/\/$/);
+
+  // Une collection, puis un item ajouté en étapes (Trouver, Exemplaires, Détails).
+  await page.goto("/collections");
+  await page
+    .getByRole("button", { name: "Nouvelle collection" })
+    .first()
+    .click();
+  await page.locator(".el-select", { has: page.locator("#col-type") }).click();
+  await page.getByRole("option", { name: "Possession" }).click();
+  await page.locator("#col-name").fill("Ma vidéothèque");
+  await page.getByRole("button", { name: "Créer" }).click();
+  await page.getByRole("link", { name: "Ma vidéothèque" }).first().click();
+  await page
+    .getByRole("button", { name: "Ajouter un item" })
+    .filter({ visible: true })
+    .first()
+    .click();
+  const recherche = page.getByPlaceholder("Rechercher…");
+  await recherche.fill("Breaking");
+  await recherche.press("Enter");
+  await page.locator('[data-test="search-result"]').first().click();
+  const suivant = page.locator('[data-test="step-next"]');
+  while ((await suivant.textContent())?.includes("Suivant"))
+    await suivant.click();
+  await suivant.click();
+  await expect(page.locator(".el-dialog")).toBeHidden();
+  await expect(
+    page.getByRole("link", { name: /Breaking Bad/ }).first(),
+  ).toBeVisible();
+
+  // Son avis sur la fiche de l'item.
+  await page
+    .getByRole("link", { name: /Breaking Bad/ })
+    .first()
+    .click();
+  await page.waitForURL(/\/items\//);
+  await page.goto(`${page.url().split("?")[0]}?tab=reviews`);
+  await page.locator('[data-test="review-write"]').click();
+  await page
+    .getByRole("radio", { name: "Note globale" })
+    .check({ force: true });
+  await page
+    .locator('textarea[data-test="review-body-input"]')
+    .fill("Une série qui tient jusqu'au bout.");
+  await page.locator('[data-test="review-save"]').click();
+  await expect(page.locator('[data-test="review-mine"]')).toContainText(
+    "tient jusqu'au bout",
+  );
+
+  // Ses données : l'export, puis la suppression du compte, mot de passe saisi (décision 5).
+  await page.goto("/profile");
+  const telechargement = page.waitForEvent("download");
+  await page.locator('[data-test="export-account"]').click();
+  const fichier = await telechargement;
+  expect(fichier.suggestedFilename()).toMatch(/\.json$/);
+  await page.locator('[data-test="delete-account"]').click();
+  await page.locator('[data-test="erase-contributions"]').click();
+  await page
+    .getByLabel("Mot de passe", { exact: true })
+    .last()
+    .fill(MEMBRE.password);
+  await page.locator('[data-test="confirm-delete"]').click();
+  // Une dernière confirmation : la suppression ne s'annule pas.
+  await page
+    .getByRole("dialog", { name: "Confirmation" })
+    .getByRole("button", { name: "Supprimer définitivement" })
+    .click();
+  await expect(page).toHaveURL(/\/login/);
+
+  // Le compte n'existe plus : il ne se connecte plus.
+  const connexion = await page.request.post("/api/v1/auth/login", {
+    data: MEMBRE,
+  });
+  expect(connexion.status()).toBe(401);
+});
+
+test("un visiteur signale un contenu illicite et suit son signalement", async ({
+  page,
+}) => {
+  // Sans compte, depuis le pied d'une page publique (décision 9) ; la preuve de travail se résout dans le navigateur.
+  await page.goto(`/c/${donnees().collectionId}`);
+  await page.locator('[data-test="report-link"]').click();
+  await expect(page.locator('input[type="url"]')).toHaveValue(/\/c\//);
+  await page.locator('[data-test="notice-category"]').click();
+  await page.getByRole("option", { name: "Atteinte à la vie privée" }).click();
+  await page
+    .locator("textarea")
+    .fill("Cette collection publie l'adresse d'une personne.");
+  await page.locator('input[autocomplete="name"]').fill("Alex Visiteur");
+  await page.locator('input[type="email"]').fill("alex@example.test");
+  await page.locator('[data-test="good-faith"]').click();
+  await page.locator('[data-test="notice-submit"]').click();
+  const lien = page.locator('[data-test="notice-sent"] input');
+  await expect(lien).toHaveValue(/\/report\/status\?token=/);
+
+  // Le lien de suivi, montré une fois : le signalement attend son examen.
+  await page.goto(await lien.inputValue());
+  await expect(page.locator('[data-test="notice-status"]')).toContainText(
+    "En attente d'examen",
+  );
+});

@@ -280,4 +280,7 @@ table `uploads` du plafond cumulé `UPLOAD_STORAGE_QUOTA` (migration 038), `mem_
 (`govulncheck -mode=binary`), puis le **lot 5b** : refresh token dans le cookie
 `__Secure-colec_refresh` (`HttpOnly`, `SameSite=Strict`, en-tête `X-Colec-Client` exigé, déclaré au garde G15), jeton
 d'accès en mémoire (`api/session.ts`, `api/tokens.ts` retiré), renouvellements sérialisés entre onglets (Web Locks),
-Playwright connecté à chaque contrôle ; le lot 5 est complet.
+Playwright connecté à chaque contrôle ; le lot 5 est complet. **Lot 6 livré le même jour** : accueil des visiteurs
+(`/welcome`, où mène « / » sans session), parcours Playwright de bout en bout (`web/e2e/parcours.spec.ts`, projet
+`parcours` : inscription par invitation avec les conditions, collection, item, avis, export et suppression du compte ;
+signalement par un visiteur et son suivi) ; reste le lot 7 (exploitation et clôture).
