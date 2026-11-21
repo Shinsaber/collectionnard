@@ -66,6 +66,7 @@ var accountSections = []accountSection{
 	{"invitations", `SELECT * FROM invitations WHERE created_by = $1 ORDER BY created_at, id`, []string{"token_hash"}},
 	{"item_history", `SELECT * FROM item_history WHERE user_id = $1 ORDER BY created_at, id`, nil},
 	{"relation_history", `SELECT * FROM relation_history WHERE user_id = $1 ORDER BY created_at, id`, nil},
+	{"content_traces", `SELECT * FROM content_traces WHERE user_id = $1 ORDER BY created_at, id`, nil},
 }
 
 // AccountSections names the parts of the export, for the guard of the tests.

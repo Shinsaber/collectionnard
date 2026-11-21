@@ -117,6 +117,7 @@ func (h *Handler) UploadFile(w http.ResponseWriter, r *http.Request) {
 	if quota {
 		h.uploads.add(userID, written)
 	}
+	h.trace(r, userID, model.TraceImage, filename)
 	respondJSON(w, http.StatusCreated, model.UploadResponse{
 		URL:      "/api/v1/uploads/" + filename,
 		Filename: filename,

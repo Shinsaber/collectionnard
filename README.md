@@ -126,6 +126,8 @@ npm run dev
 | `CATALOG_LICENSE`       | vide                                 | Licence des contributions au catalogue, identifiant SPDX (`CC0-1.0`, `CC-BY-4.0`, `CC-BY-SA-4.0`), écrite dans l'export du catalogue ; celle des conditions d'utilisation et du texte « Sources et licences ». Vide : aucune |
 | `LOG_FORMAT`            | `json`                               | `text` pour des logs lisibles en développement                                                                                                                                                                  |
 | `LOG_LEVEL`             | `info`                               | `debug`, `info`, `warn` ou `error`                                                                                                                                                                              |
+| `LOG_DIR`               | vide (production : `/var/log/colec`) | Dossier des journaux du serveur, un fichier par jour (`server-AAAA-MM-JJ.log`) ; vide : sortie standard. En production, le volume `logs`, où nginx écrit aussi son journal d'accès (`NGINX_ACCESS_LOG` du service `web`) |
+| `LOG_RETENTION_DAYS`    | `183`                                | Jours de conservation des journaux de `LOG_DIR` (serveur et nginx) : la tâche de conservation efface les plus anciens (Phase 8, décision 7) |
 
 Sous-commandes `migrate` et `seed` : `MIGRATIONS_DIR` (dossier des migrations ; défaut : le premier `db/migrations`
 trouvé en remontant depuis le dossier courant), `SEED_ON_EMPTY` (`true` : `migrate` charge les seeds si la table `users`
@@ -235,6 +237,15 @@ les ajouts du paquet (champs, valeurs, libellés) sont appliqués.
 - Santé : `GET /api/v1/healthz` (utilisé par le healthcheck compose) ; logs JSON sur stdout
   (`LOG_FORMAT=text` pour du lisible, `LOG_LEVEL=debug|info|warn|error`). Le journal d'accès nginx
   n'écrit pas la query string (les jetons de partage et d'invitation y passent).
+- **Journaux et conservation** (Phase 8, décision 7 : six mois) : avec `docker-compose.prod.yml`, le serveur et nginx
+  écrivent un fichier par jour dans le volume `logs` (`server-AAAA-MM-JJ.log`, `nginx-access-AAAA-MM-JJ.log`) ; la
+  tâche de conservation du serveur efface chaque jour ceux de plus de `LOG_RETENTION_DAYS` jours (183 par défaut),
+  avec les données qui ont dépassé leur durée (traces d'identification et comptes fermés : un an ; notifications,
+  invitations, liens, signalements clos, journal de modération : voir `docs/phases/ouverture-publique.md` § 3).
+  Docker ne garde que les messages de démarrage et d'erreur, par taille (`logging` : 3 × 10 Mo). **Hors Docker**,
+  poser `LOG_DIR` sur un dossier où le serveur écrit (il y purge ses fichiers), et borner les autres journaux qui
+  portent des adresses IP : `access_log` du nginx placé devant (logrotate : `daily`, `rotate 183`, `maxage 183`), ou
+  journald (`MaxRetentionSec=6month` dans `/etc/systemd/journald.conf`).
 - Pour accéder à PostgreSQL depuis l'hôte : `docker compose exec postgres psql -U colec colec`
   (ou publier le port dans un `docker-compose.override.yml` local, jamais commité).
 - Si le build de `web` échoue sur « Cannot find native binding » (rolldown / Tailwind), une dépendance

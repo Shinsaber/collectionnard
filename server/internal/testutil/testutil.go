@@ -46,6 +46,8 @@ type MockStore struct {
 	ChangeEmailFn                func(ctx context.Context, id uuid.UUID, email string) (*model.User, error)
 	ExportAccountFn              func(ctx context.Context, id uuid.UUID) (map[string]json.RawMessage, error)
 	DeleteAccountFn              func(ctx context.Context, id uuid.UUID, erase, byAdmin bool) error
+	RecordTraceFn                func(ctx context.Context, tr model.Trace) error
+	PurgeExpiredFn               func(ctx context.Context, now time.Time) (map[string]int64, error)
 	GetLegalDocumentFn           func(ctx context.Context, kind string, version int) (*model.LegalDocument, error)
 	PublishLegalDocumentFn       func(ctx context.Context, kind string, in model.LegalDocumentCreate, by uuid.UUID) (*model.LegalDocument, error)
 	TermsStatusFn                func(ctx context.Context) (model.TermsStatus, error)

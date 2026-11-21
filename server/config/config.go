@@ -47,6 +47,11 @@ type Config struct {
 	// shared catalogue (CATALOG_LICENSE, Phase 8), written in the catalogue export; ""
 	// states none. The pages say it in the « Sources et licences » text, written by an admin.
 	CatalogLicense string
+	// LogDir, when set, receives the log of the server as one file a day (LOG_DIR, Phase 8);
+	// unset, the log goes to the standard output. The retention task deletes the .log
+	// files of LogDir older than LogRetention (LOG_RETENTION_DAYS, 183 by default).
+	LogDir       string
+	LogRetention time.Duration
 }
 
 // CatalogLicenses are the licences CATALOG_LICENSE accepts: open ones, compatible with
@@ -185,6 +190,15 @@ func Load() (*Config, error) {
 		externalUA = DefaultExternalUserAgent
 	}
 
+	logRetentionDays := 183
+	if v := os.Getenv("LOG_RETENTION_DAYS"); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil || n < 1 {
+			return nil, fmt.Errorf("invalid LOG_RETENTION_DAYS: %q (positive number of days expected)", v)
+		}
+		logRetentionDays = n
+	}
+
 	catalogLicense := os.Getenv("CATALOG_LICENSE")
 	if catalogLicense != "" && !slices.Contains(CatalogLicenses, catalogLicense) {
 		return nil, fmt.Errorf("invalid CATALOG_LICENSE: %q (one of %s, or empty)", catalogLicense, strings.Join(CatalogLicenses, ", "))
@@ -210,6 +224,8 @@ func Load() (*Config, error) {
 		UploadRateBytes:     uploadRateBytes,
 		UploadPurgeInterval: uploadPurgeInterval,
 		CatalogLicense:      catalogLicense,
+		LogDir:              os.Getenv("LOG_DIR"),
+		LogRetention:        time.Duration(logRetentionDays) * 24 * time.Hour,
 	}, nil
 }
 

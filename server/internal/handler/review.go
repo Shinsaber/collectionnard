@@ -180,6 +180,7 @@ func (h *Handler) PutMyReview(w http.ResponseWriter, r *http.Request) {
 		handleStoreError(w, r, err)
 		return
 	}
+	h.trace(r, middleware.GetUserID(r.Context()), model.TraceReview, rv.ID.String())
 	respondJSON(w, http.StatusOK, rv)
 }
 

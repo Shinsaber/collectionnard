@@ -61,7 +61,7 @@ func TestForeignKeysAreIndexed(t *testing.T) {
 }
 
 // G16 — every column that names a member (a foreign key to users, the columns
-// of users itself and of closed_accounts, which keeps them a year) is declared in testdata/personal_data.txt with what
+// of users itself, of closed_accounts and content_traces, which keep them a year) is declared in testdata/personal_data.txt with what
 // becomes of it when the account is deleted and whether the account export
 // carries it (Phase 8, docs/phases/ouverture-publique.md, lots 0 and 2). A table
 // added with a reference to a member fails here until its fate is written; the
@@ -77,7 +77,7 @@ func TestPersonalDataIsMapped(t *testing.T) {
 		WHERE c.contype = 'f' AND c.confrelid = 'users'::regclass
 		UNION ALL
 		SELECT table_name || '.' || column_name FROM information_schema.columns
-		WHERE table_schema = 'public' AND table_name IN ('users', 'closed_accounts')
+		WHERE table_schema = 'public' AND table_name IN ('users', 'closed_accounts', 'content_traces')
 		ORDER BY 1`)
 	if err != nil {
 		t.Fatal(err)

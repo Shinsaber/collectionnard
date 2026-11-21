@@ -36,6 +36,16 @@ closed_accounts.terms_accepted_at | gardée un an, preuve de l'acceptation des c
 closed_accounts.closed_at         | gardée un an ; jamais exportée (compte fermé)
 closed_accounts.closed_by_admin   | gardé un an ; jamais exporté (compte fermé)
 
+# Traces d'identification des auteurs de contenus (décision 6, LCEN) : un an, sans clé étrangère, la trace survivant
+# au compte. L'export les donne au membre (droit d'accès) ; l'exploitant les lit en base, sur réquisition.
+content_traces.id                 | effacée un an après la trace (RunRetention) ; exportée
+content_traces.user_id            | gardé un an, même après la fermeture du compte ; exporté
+content_traces.username           | nom du moment, gardé un an ; exporté
+content_traces.operation          | gardée un an ; exportée
+content_traces.content_ref        | gardée un an ; exportée
+content_traces.ip                 | adresse IP de l'opération, gardée un an ; exportée
+content_traces.created_at         | gardée un an ; exportée
+
 # Ce que le membre possède ou écrit.
 collections.user_id → users CASCADE         | collections, lots, prêts, liens de partage et types acceptés supprimés avec le compte ; exportées
 reviews.user_id → users CASCADE             | avis effacés, ou anonymisés : rattachés au compte « membre supprimé », toujours comptés (décision 5) ; exportés

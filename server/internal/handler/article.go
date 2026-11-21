@@ -116,6 +116,7 @@ func (h *Handler) CreateItemArticle(w http.ResponseWriter, r *http.Request) {
 		handleStoreError(w, r, err)
 		return
 	}
+	h.trace(r, middleware.GetUserID(r.Context()), model.TraceArticle, a.ID.String())
 	a.Mine = true
 	respondJSON(w, http.StatusCreated, a)
 }
@@ -142,6 +143,7 @@ func (h *Handler) UpdateArticle(w http.ResponseWriter, r *http.Request) {
 		handleStoreError(w, r, err)
 		return
 	}
+	h.trace(r, middleware.GetUserID(r.Context()), model.TraceArticle, a.ID.String())
 	a.Mine = true
 	respondJSON(w, http.StatusOK, a)
 }

@@ -60,6 +60,9 @@ services:
       PROPOSAL_QUOTA: ${PROPOSAL_QUOTA:-5}
       LOG_FORMAT: ${LOG_FORMAT:-json}
       LOG_LEVEL: ${LOG_LEVEL:-info}
+      # Journaux en fichiers datés (Phase 8, lot 3) : en développement, la sortie standard.
+      LOG_DIR: ""
+      LOG_RETENTION_DAYS: ${LOG_RETENTION_DAYS:-183}
     volumes:
       - uploads:/data/uploads
     healthcheck:

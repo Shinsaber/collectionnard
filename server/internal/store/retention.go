@@ -1,0 +1,65 @@
+package store
+
+import (
+	"context"
+	"net"
+	"time"
+
+	"github.com/shinsaber/colec/internal/model"
+)
+
+// Retention (Phase 8, lot 3, decisions 6 and 7): identification traces, and
+// the purge of what is kept no longer than its duration.
+
+// RecordTrace keeps the identification trace of a content (LCEN): the account
+// and its name at that moment, the operation, the content, the IP address. An
+// account that does not exist records nothing.
+func (s *PgStore) RecordTrace(ctx context.Context, tr model.Trace) error {
+	var ip *string
+	if parsed := net.ParseIP(tr.IP); parsed != nil {
+		v := parsed.String()
+		ip = &v
+	}
+	_, err := s.pool.Exec(ctx, `INSERT INTO content_traces (user_id, username, operation, content_ref, ip)
+		SELECT id, username, $2, $3, $4::inet FROM users WHERE id = $1`, tr.UserID, tr.Operation, tr.ContentRef, ip)
+	return err
+}
+
+// retentionRule deletes what is older than its duration ($1: the oldest date kept).
+type retentionRule struct {
+	name  string
+	keep  time.Duration
+	query string
+}
+
+// retentionRules are the durations of the decision 7 (docs/phases/ouverture-publique.md § 3), one rule per kind of
+// row; a row still in use (an open report, a link not yet expired) is never touched.
+var retentionRules = []retentionRule{
+	{"content_traces", model.RetainIdentification, `DELETE FROM content_traces WHERE created_at < $1`},
+	{"closed_accounts", model.RetainIdentification, `DELETE FROM closed_accounts WHERE closed_at < $1`},
+	{"notifications_read", model.RetainReadNotification, `DELETE FROM notifications WHERE read_at < $1`},
+	{"notifications_unread", model.RetainNotification, `DELETE FROM notifications WHERE read_at IS NULL AND created_at < $1`},
+	{"invitations_expired", model.RetainExpiredInvite, `DELETE FROM invitations WHERE used_at IS NULL AND expires_at < $1`},
+	{"invitations_used", model.RetainUsedInvite, `DELETE FROM invitations WHERE used_at < $1`},
+	{"password_resets", model.RetainSpentLink, `DELETE FROM password_resets WHERE COALESCE(used_at, expires_at) < $1`},
+	{"friend_links", model.RetainSpentLink, `DELETE FROM friend_links WHERE expires_at < $1`},
+	{"share_links", model.RetainSpentLink, `DELETE FROM share_links WHERE revoked_at < $1`},
+	{"reports", model.RetainClosedReport, `DELETE FROM reports WHERE status <> 'open' AND COALESCE(handled_at, created_at) < $1`},
+	{"moderation_log", model.RetainModerationLog, `DELETE FROM moderation_log WHERE created_at < $1`},
+}
+
+// PurgeExpired applies every rule at now and returns the rows deleted by rule
+// (only the rules that deleted something).
+func (s *PgStore) PurgeExpired(ctx context.Context, now time.Time) (map[string]int64, error) {
+	out := map[string]int64{}
+	for _, r := range retentionRules {
+		tag, err := s.pool.Exec(ctx, r.query, now.Add(-r.keep))
+		if err != nil {
+			return out, err
+		}
+		if n := tag.RowsAffected(); n > 0 {
+			out[r.name] = n
+		}
+	}
+	return out, nil
+}

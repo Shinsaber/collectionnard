@@ -246,6 +246,7 @@ func (h *Handler) CreateProposal(w http.ResponseWriter, r *http.Request) {
 		handleStoreError(w, r, err)
 		return
 	}
+	h.trace(r, middleware.GetUserID(r.Context()), model.TraceProposal, p.ID.String())
 	if in.Submit {
 		h.submit(w, r, p, http.StatusCreated)
 		return
@@ -277,6 +278,7 @@ func (h *Handler) UpdateProposal(w http.ResponseWriter, r *http.Request) {
 		proposalStoreError(w, r, err)
 		return
 	}
+	h.trace(r, middleware.GetUserID(r.Context()), model.TraceProposal, p.ID.String())
 	respondJSON(w, http.StatusOK, updated)
 }
 

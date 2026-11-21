@@ -31,7 +31,7 @@ func RequestLogger(next http.Handler) http.Handler {
 			"status", status,
 			"bytes", ww.BytesWritten(),
 			"duration_ms", float64(time.Since(start).Microseconds())/1000,
-			"ip", clientIP(r),
+			"ip", ClientIP(r),
 			"request_id", chimiddleware.GetReqID(r.Context()),
 		)
 	})

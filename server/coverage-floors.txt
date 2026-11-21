@@ -13,7 +13,7 @@ internal/handler               82   # relevé de 73 au lot D (75,3), puis au lot
 internal/store                 84   # cible 80 dépassée au lot E (mesure 84,2)
 internal/external/connectors   82
 internal/dbmigrate             70
-config                         66
+config                         69
 
 # Tout autre paquet de internal/, nouveau paquet compris.
 internal/...                   90

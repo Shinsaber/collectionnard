@@ -196,7 +196,7 @@ Production : images publiées par la CI sur ghcr.io (job `images`, tags `v*` et 
    (ignoré par git, modèle dans `.env.example`) ; le serveur refuse un `JWT_SECRET` < 32 caractères.
 8. **Tests et couverture** (`docs/tests.md`, à lire avant d'écrire ou de corriger du code) :
    - **La couverture ne baisse pas.** Planchers par périmètre (au 2026-11-13, relevés au lot E — Go, profil fusionné
-     unitaires + intégration : ensemble 84 %, `handler` 82 %, `store` 84 %, `connectors` 82 %, `dbmigrate` 70 %, `config` 66 %,
+     unitaires + intégration : ensemble 84 %, `handler` 82 %, `store` 84 %, `connectors` 82 %, `dbmigrate` 70 %, `config` 69 % (relevé au lot 3 de la Phase 8),
      tout autre paquet de `internal/` 90 % ; front, fournisseur istanbul : 85 % de lignes, `src/lib` 92 %, relevés au lot 5 de l'audit d'ergonomie ; détail au § 2). Un plancher se relève quand la mesure le dépasse de 2 points ; il ne se baisse jamais sans décision
      du mainteneur.
    - **Un bug corrigé laisse un test** de non-régression, écrit avant le correctif et vu en échec, avec un commentaire
@@ -263,4 +263,7 @@ construction, lien depuis chaque fiche, `CATALOG_LICENSE` dans l'export du catal
 `collectionnard.account`), `PUT /me/email`, suppression du compte (`DELETE /me` avec choix d'effacer ou d'anonymiser,
 `DELETE /users/{id}` admin qui efface) ; contributions anonymisées rattachées au compte « membre supprimé »
 (`users.ghost`, exclu de toute liste ou adresse de compte), identifiants gardés un an dans `closed_accounts`
-(migration 033) ; carte « Mes données » du profil ; écart noté : un contenu anonymisé se lit « Un membre ».
+(migration 033) ; carte « Mes données » du profil ; écart noté : un contenu anonymisé se lit « Un membre ». **Lot 3 livré le
+même jour** : traces d'identification (`content_traces`, migration 034, `h.trace`), tâche `RunRetention` (durées de la
+décision 7, `store.PurgeExpired`), journaux en fichiers quotidiens (`LOG_DIR`, `internal/logfile`, gabarit nginx
+`NGINX_ACCESS_LOG`, volume `logs`) purgés à `LOG_RETENTION_DAYS`.

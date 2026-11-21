@@ -1,0 +1,6 @@
+# Journal d'accès (Phase 8, lot 3 — décision 7), rendu au démarrage par l'entrypoint de l'image (envsubst) en
+# /etc/nginx/conf.d/access-log.inc et inclus par le bloc server de default.conf. NGINX_ACCESS_LOG : la sortie standard
+# par défaut (/var/log/nginx/access.log est un lien vers stdout dans l'image) ; en production, un fichier par jour du
+# volume des journaux (/var/log/colec/nginx-access-$logdate.log), que le serveur efface après LOG_RETENTION_DAYS jours.
+access_log ${NGINX_ACCESS_LOG} colec;
+open_log_file_cache max=4 inactive=1m;

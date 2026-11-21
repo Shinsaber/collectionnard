@@ -515,12 +515,16 @@ func TestNoSecretInPathNorLogs(t *testing.T) {
 		}
 	}
 
+	// The access log moved to a template of the image (Phase 8, lot 3): both files are read as one.
 	const nginxFile = "../../../web/nginx.conf"
-	raw, err := os.ReadFile(nginxFile)
-	if err != nil {
-		t.Fatal(err)
+	var conf string
+	for _, file := range []string{nginxFile, "../../../web/nginx-access-log.inc.template"} {
+		raw, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		conf += string(raw) + "\n"
 	}
-	conf := string(raw)
 	formats := map[string]string{}
 	for _, m := range regexp.MustCompile(`(?m)^\s*log_format\s+(\w+)\s+((?:'[^']*'\s*)+);`).FindAllStringSubmatch(conf, -1) {
 		formats[m[1]] = m[2]

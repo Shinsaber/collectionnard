@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"net"
 	"net/http"
@@ -19,6 +20,7 @@ import (
 
 	"github.com/shinsaber/colec/config"
 	"github.com/shinsaber/colec/internal/handler"
+	"github.com/shinsaber/colec/internal/logfile"
 	"github.com/shinsaber/colec/internal/middleware"
 	"github.com/shinsaber/colec/internal/store"
 )
@@ -45,7 +47,7 @@ const usage = `usage: colec-server [serve|migrate|seed|install-domain|create-use
 `
 
 func main() {
-	setupLogger()
+	setupLogger(os.Stdout)
 
 	cmd := "serve"
 	if len(os.Args) > 1 {
@@ -73,8 +75,8 @@ func main() {
 }
 
 // setupLogger configures slog from LOG_FORMAT (json|text, default json) and
-// LOG_LEVEL (debug|info|warn|error, default info).
-func setupLogger() {
+// LOG_LEVEL (debug|info|warn|error, default info), writing to out.
+func setupLogger(out io.Writer) {
 	level := slog.LevelInfo
 	switch strings.ToLower(os.Getenv("LOG_LEVEL")) {
 	case "debug":
@@ -87,9 +89,9 @@ func setupLogger() {
 	opts := &slog.HandlerOptions{Level: level}
 	var h slog.Handler
 	if strings.EqualFold(os.Getenv("LOG_FORMAT"), "text") {
-		h = slog.NewTextHandler(os.Stdout, opts)
+		h = slog.NewTextHandler(out, opts)
 	} else {
-		h = slog.NewJSONHandler(os.Stdout, opts)
+		h = slog.NewJSONHandler(out, opts)
 	}
 	slog.SetDefault(slog.New(h))
 }
@@ -99,6 +101,18 @@ func serve() {
 	if err != nil {
 		slog.Error("config", "err", err)
 		os.Exit(1)
+	}
+
+	// LOG_DIR (Phase 8, lot 3) : un fichier par jour, que la tâche de conservation efface au-delà de
+	// LOG_RETENTION_DAYS. Un dossier où l'on ne peut écrire laisse le journal sur la sortie standard.
+	if cfg.LogDir != "" {
+		daily := logfile.NewDaily(cfg.LogDir, "server")
+		if _, err := daily.Write(nil); err != nil {
+			slog.Error("log dir unusable, logging to the standard output", "dir", cfg.LogDir, "err", err)
+		} else {
+			setupLogger(daily)
+			defer func() { _ = daily.Close() }()
+		}
 	}
 
 	// SIGINT / SIGTERM end the context: runServer then stops accepting, waits for the requests in
@@ -136,6 +150,8 @@ func serve() {
 		func(ctx context.Context) { purgeRefreshTokens(ctx, pgStore) },
 		// Rappels de retard des prêts (P7-3), une fois par échéance
 		func(ctx context.Context) { h.RunReminders(ctx, handler.RemindersInterval) },
+		// Durées de conservation (Phase 8, décision 7) et journaux de LOG_DIR
+		func(ctx context.Context) { h.RunRetention(ctx, handler.RetentionInterval) },
 	}
 	// Periodic purge of the uploads nothing references (UPLOAD_PURGE_INTERVAL ; 0 : admin button only)
 	if cfg.UploadPurgeInterval > 0 {

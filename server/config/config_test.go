@@ -133,3 +133,23 @@ func TestLoad_CatalogLicense(t *testing.T) {
 		t.Errorf("MIT is not a licence of the catalogue: %v", err)
 	}
 }
+
+// Phase 8, lot 3: the log of the server goes to daily files of LOG_DIR, kept LOG_RETENTION_DAYS.
+func TestLoad_Logs(t *testing.T) {
+	setBaseEnv(t)
+	cfg, err := Load()
+	if err != nil || cfg.LogDir != "" || cfg.LogRetention != 183*24*time.Hour {
+		t.Fatalf("defaults: %v %+v", err, cfg)
+	}
+	t.Setenv("LOG_DIR", "/var/log/colec")
+	t.Setenv("LOG_RETENTION_DAYS", "30")
+	if cfg, err = Load(); err != nil || cfg.LogDir != "/var/log/colec" || cfg.LogRetention != 30*24*time.Hour {
+		t.Errorf("set: %v %+v", err, cfg)
+	}
+	for _, v := range []string{"0", "six mois"} {
+		t.Setenv("LOG_RETENTION_DAYS", v)
+		if _, err := Load(); err == nil || !strings.Contains(err.Error(), "LOG_RETENTION_DAYS") {
+			t.Errorf("LOG_RETENTION_DAYS=%q must be refused, got %v", v, err)
+		}
+	}
+}

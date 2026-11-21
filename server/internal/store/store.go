@@ -72,6 +72,10 @@ type Store interface {
 	ExportAccount(ctx context.Context, id uuid.UUID) (map[string]json.RawMessage, error)
 	DeleteAccount(ctx context.Context, id uuid.UUID, erase, byAdmin bool) error
 
+	// Retention (Phase 8, lot 3)
+	RecordTrace(ctx context.Context, tr model.Trace) error
+	PurgeExpired(ctx context.Context, now time.Time) (map[string]int64, error)
+
 	// Legal documents and acceptance of the terms (Phase 8, lot 1)
 	GetLegalDocument(ctx context.Context, kind string, version int) (*model.LegalDocument, error)
 	PublishLegalDocument(ctx context.Context, kind string, in model.LegalDocumentCreate, by uuid.UUID) (*model.LegalDocument, error)

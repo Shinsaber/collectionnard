@@ -693,8 +693,9 @@ CC BY-SA 4.0 ; refresh token en cookie `HttpOnly`.
 - [x] **Lot 2 — Droits sur ses données** (2026-11-21) : export du compte, rectification de l'e-mail, suppression du
       compte (contributions effacées ou anonymisées sous le compte « membre supprimé », identifiants gardés un an ;
       migration 033).
-- [ ] **Lot 3 — Conservation** : traces d'identification (LCEN), purges selon les durées décidées, rotation des
-      journaux.
+- [x] **Lot 3 — Conservation** (2026-11-21) : traces d'identification d'un an (migration 034), tâche
+      `RunRetention` qui applique les durées décidées, journaux du serveur et de nginx en fichiers quotidiens purgés à
+      `LOG_RETENTION_DAYS` (183 jours).
 - [ ] **Lot 4 — Signalement et modération** : signalement par tout visiteur, motif « illicite », profil signalable,
       exposé des motifs et recours.
 - [ ] **Lot 5 — Durcissement** : limites de débit, quotas, refresh token, anti-robot selon le mode d'inscription.

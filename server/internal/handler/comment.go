@@ -204,6 +204,7 @@ func (h *Handler) createComment(w http.ResponseWriter, r *http.Request, kind str
 		handleStoreError(w, r, err)
 		return
 	}
+	h.trace(r, me, model.TraceComment, c.ID.String())
 	one := []model.Comment{*c}
 	shapeComments(one, t, viewer, nil)
 	h.notifyThread(r, t)
@@ -268,6 +269,7 @@ func (h *Handler) UpdateComment(w http.ResponseWriter, r *http.Request) {
 		handleStoreError(w, r, err)
 		return
 	}
+	h.trace(r, me, model.TraceComment, c.ID.String())
 	c.Mine = true
 	respondJSON(w, http.StatusOK, c)
 }

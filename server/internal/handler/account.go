@@ -132,6 +132,7 @@ func (h *Handler) Register(w http.ResponseWriter, r *http.Request) {
 		respondInternal(w, r, err, "internal error")
 		return
 	}
+	h.trace(r, user.ID, model.TraceAccount, user.ID.String())
 	h.issueTokens(w, r, user)
 }
 
@@ -197,6 +198,7 @@ func (h *Handler) UpdateProfile(w http.ResponseWriter, r *http.Request) {
 		handleStoreError(w, r, err)
 		return
 	}
+	h.trace(r, user.ID, model.TraceProfile, user.ID.String())
 	respondJSON(w, http.StatusOK, user)
 }
 

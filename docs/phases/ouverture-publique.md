@@ -335,16 +335,29 @@ aurait fallu deux exceptions aux gardes, la règle redocly « une réponse 4XX �
   réservation sur ses listes ; un test unitaire vérifie que l'export a une section pour chaque table que la carte
   déclare exportée, et l'inverse (`store/account_sections_test.go`).
 
-### Lot 3 — Conservation
+### Lot 3 — Conservation (livré le 2026-11-21)
 
-- **Traces d'identification** (décision 6) : table écrite à chaque création de contenu (avis, commentaire, article,
-  proposition, image, profil) ; identifiants des comptes fermés ; lecture réservée aux admins, sur réquisition.
-- **Tâche `RunRetention`**, sur le modèle de `RunUploadPurge`, qui applique le tableau des durées de la décision 7.
-- **Journaux à 6 mois** (décision 7) : la rotation des pilotes de journaux de Docker se règle en taille, jamais en
-  durée (une instance peu visitée garderait des années de journaux). Le compose écrit donc les journaux de nginx et du
-  serveur dans des fichiers datés d'un volume, et un service de purge efface ceux de plus de 6 mois (durée réglable,
-  183 jours par défaut). Hors Docker, le README donne la consigne (logrotate ou journald, `MaxRetentionSec`).
-- **Tests** : un test d'intégration par règle de purge (la ligne trop ancienne part, la plus récente reste).
+- **Traces d'identification** (décision 6, migration 034) : `content_traces` reçoit, à chaque compte créé, profil
+  enregistré, avis, commentaire, article ou proposition publiés ou modifiés et image envoyée, le compte, son nom du
+  moment, l'opération, le contenu visé, l'adresse IP et la date (`h.trace`, après le succès du store ; une trace qui
+  ne s'écrit pas est journalisée sans faire échouer la requête). Sans clé étrangère : elle survit au compte un an,
+  comme `closed_accounts`. Aucune route ne l'expose : l'exploitant la lit en base, sur réquisition ; l'export du
+  compte la donne au membre (droit d'accès). Le port source, que le décret n° 2021-1362 cite parmi les données
+  techniques, n'est pas relevé (le serveur ne le voit pas derrière nginx) : à vérifier au lot 7, avec le décret.
+- **Tâche `RunRetention`** (une fois par jour, `main.go`) : `store.PurgeExpired` applique les durées de la décision 7
+  (`retentionRules`, une règle par sorte de ligne, durées dans `model.Retain*`), sans jamais toucher une ligne encore
+  utile (signalement ouvert, lien non expiré) ; puis efface les journaux de `LOG_DIR` plus vieux que
+  `LOG_RETENTION_DAYS`. Un échec de l'une ne retient pas l'autre.
+- **Journaux à 6 mois** : `LOG_DIR` fait écrire au serveur un fichier par jour (`internal/logfile`, UTC) ; nginx écrit
+  le sien par `NGINX_ACCESS_LOG` (gabarit `web/nginx-access-log.inc.template`, jour tiré de `$time_iso8601`). En
+  production, les deux dans le volume `logs`, dont les images ouvrent le dossier à l'écriture de l'un et de l'autre ;
+  `logging` borne par taille ce que Docker garde encore (démarrage, erreurs). Hors Docker, consigne du README.
+  Configuration de nginx essayée dans les deux modes (`nginx -t`, puis une requête qui écrit le fichier du jour).
+- **Tests** : une règle de purge par sorte de ligne (la ligne trop ancienne part, la récente et celle encore utile
+  restent, une seconde passe ne trouve rien) ; trace enregistrée avec le nom du moment, sans adresse quand elle n'en
+  est pas une, rien pour un compte inconnu ; la tâche tourne à l'heure du moment et efface les vieux journaux malgré une
+  base en panne ; écriture quotidienne et purge des fichiers ; G16 étendu à `content_traces`, la carte et l'export
+  suivant.
 
 ### Lot 4 — Signalement et décisions de modération
 

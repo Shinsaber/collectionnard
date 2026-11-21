@@ -14,7 +14,9 @@ FROM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5
 RUN apk add --no-cache ca-certificates tzdata \
     && adduser -D -H -u 10001 colec \
     && mkdir -p /data/uploads \
-    && chown colec:colec /data/uploads
+    && chown colec:colec /data/uploads \
+    && mkdir -p /var/log/colec \
+    && chmod 0777 /var/log/colec
 COPY --from=builder /colec-server /usr/local/bin/colec-server
 COPY db/migrations /app/db/migrations
 COPY db/seed.sql db/seed_bd_manga.sql db/seed_music.sql db/seed_video.sql db/seed_games.sql /app/db/
