@@ -86,3 +86,4 @@ reports.handled_by → users SET NULL         | traitement gardé sans nom ; non
 moderation_log.moderator_id → users SET NULL | journal gardé deux ans sans le nom du modérateur (décision 7) ; non exporté
 password_resets.created_by → users SET NULL | lien purgé 30 jours après usage ou expiration (décision 7) ; non exporté
 legal_documents.published_by → users SET NULL | version du texte gardée sans le nom de l'admin qui l'a publiée ; non exportée
+notices.decided_by → users SET NULL          | décision gardée sans le nom du modérateur, purgée un an après (décision 7) ; non exportée

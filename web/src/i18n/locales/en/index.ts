@@ -16,6 +16,7 @@ import layout from "./layout";
 import legal from "./legal";
 import loans from "./loans";
 import moderation from "./moderation";
+import notices from "./notices";
 import notifications from "./notifications";
 import offline from "./offline";
 import proposals from "./proposals";
@@ -44,6 +45,7 @@ const en: Messages = {
   legal,
   loans,
   moderation,
+  notices,
   notifications,
   offline,
   proposals,

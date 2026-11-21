@@ -55,7 +55,11 @@ describe("AppTopBar", () => {
       per_page: 10,
       unread: 1,
     });
-    api.moderationCount.mockResolvedValue({ count: 2, pending_articles: 0 });
+    api.moderationCount.mockResolvedValue({
+      count: 2,
+      pending_articles: 0,
+      open_notices: 0,
+    });
   });
 
   it("montre le logo vers l'accueil et l'initiale du membre sur le bouton du compte", async () => {

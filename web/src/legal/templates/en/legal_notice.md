@@ -23,10 +23,11 @@ articles 11 and 12), in French or English. It also receives requests about your 
 
 ## Reporting content
 
-A member reports a review, a comment or an article from the content itself ("Report"). Anyone can report content
-they consider illegal by writing to the contact address: give its address (URL), the reason why it seems illegal to
-you, and your name and email address. The most serious illegal content can also be reported to the French
-authorities on [PHAROS](https://www.internet-signalement.gouv.fr).
+A member reports a review, a comment or an article from the content itself ("Report"). Anyone, member or not, can
+report content they consider illegal with the [Report content](/report) form, linked from the footer of every page:
+the address (URL) of the content, why it seems illegal, a name and an email address (optional for child sexual abuse
+material). A follow-up link then shows the decision and its reasons. The most serious illegal content can also be
+reported to the French authorities on [PHAROS](https://www.internet-signalement.gouv.fr).
 
 ## Software
 

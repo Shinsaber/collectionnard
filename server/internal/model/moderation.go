@@ -29,7 +29,10 @@ const (
 )
 
 // ReportReasons are the reasons a report may give.
-var ReportReasons = []string{"abusive", "harassment", "spoiler", "spam", "off_topic", "other"}
+var ReportReasons = []string{"abusive", "harassment", "spoiler", "spam", "off_topic", "illegal", "other"}
+
+// ReportIllegal: the member deems the content illegal (Phase 8, lot 4); these reports come first.
+const ReportIllegal = "illegal"
 
 // ReactionKinds are the reactions to a review: an intention or an emotion,
 // never a report.

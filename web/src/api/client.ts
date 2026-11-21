@@ -10,6 +10,11 @@ import type {
   Article,
   EmailChange,
   LegalDocument,
+  Notice,
+  NoticeCreate,
+  NoticeDecision,
+  NoticeStatus,
+  PowChallenge,
   LegalDocumentCreate,
   LegalKind,
   ThirdPartyLicense,
@@ -451,7 +456,9 @@ export const moderationApi = {
   /** Contenus signalés et articles en attente de validation. */
   count: () =>
     http
-      .get<{ count: number; pending_articles: number }>("/moderation/count")
+      .get<{ count: number; pending_articles: number; open_notices: number }>(
+        "/moderation/count",
+      )
       .then((r) => r.data),
   pendingArticles: (params?: PaginationParams) =>
     http
@@ -1192,5 +1199,36 @@ export const legalApi = {
         ...publicRead,
         baseURL: "/",
       })
+      .then((r) => r.data),
+};
+
+// ── Signalements de contenus illicites par toute personne (Phase 8, lot 4) ─────
+export const noticeApi = {
+  /** Défi anti-robot à résoudre avant l'envoi (public). */
+  challenge: () =>
+    http
+      .get<PowChallenge>("/notices/challenge", publicRead)
+      .then((r) => r.data),
+  /** Envoie le signalement ; renvoie le jeton du lien de suivi, montré une fois. */
+  create: (data: NoticeCreate) =>
+    http
+      .post<{ token: string }>("/notices", data, publicRead)
+      .then((r) => r.data.token),
+  /** État et décision d'un signalement, par son jeton (en paramètre de requête). */
+  status: (token: string) =>
+    http
+      .get<NoticeStatus>("/notices/status", {
+        ...publicRead,
+        params: { token },
+      })
+      .then((r) => r.data),
+  /** Modération : signalements de visiteurs, en attente d'abord. */
+  list: (params?: PaginationParams & { status?: string }) =>
+    http
+      .get<PaginatedResponse<Notice>>("/moderation/notices", { params })
+      .then((r) => r.data),
+  decide: (id: string, data: NoticeDecision) =>
+    http
+      .post<Notice>(`/moderation/notices/${id}/decide`, data)
       .then((r) => r.data),
 };

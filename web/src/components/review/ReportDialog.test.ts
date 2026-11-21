@@ -69,6 +69,7 @@ describe("ReportDialog", () => {
       "Spoiler non signalé",
       "Spam ou publicité",
       "Hors sujet",
+      "Contenu illicite (haine, menaces, contrefaçon…)",
       "Autre",
     ]);
     expect(sendButton().disabled).toBe(true);

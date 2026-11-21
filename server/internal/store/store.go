@@ -72,6 +72,13 @@ type Store interface {
 	ExportAccount(ctx context.Context, id uuid.UUID) (map[string]json.RawMessage, error)
 	DeleteAccount(ctx context.Context, id uuid.UUID, erase, byAdmin bool) error
 
+	// Notices of illegal content from anyone (Phase 8, lot 4)
+	CreateNotice(ctx context.Context, in model.NoticeCreate, tokenHash string) error
+	NoticeStatusByToken(ctx context.Context, tokenHash string) (*model.NoticeStatus, error)
+	ListNotices(ctx context.Context, status string, pg model.Pagination) ([]model.Notice, int, error)
+	CountOpenNotices(ctx context.Context) (int, error)
+	DecideNotice(ctx context.Context, id, by uuid.UUID, in model.NoticeDecision) (*model.Notice, error)
+
 	// Retention (Phase 8, lot 3)
 	RecordTrace(ctx context.Context, tr model.Trace) error
 	PurgeExpired(ctx context.Context, now time.Time) (map[string]int64, error)

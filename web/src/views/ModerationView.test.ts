@@ -27,8 +27,10 @@ const api = vi.hoisted(() => ({
   reviewArticle: vi.fn(),
 }));
 const notifications = vi.hoisted(() => ({ list: vi.fn() }));
+const notices = vi.hoisted(() => ({ list: vi.fn(), decide: vi.fn() }));
 vi.mock("@/api/client", () => ({
   moderationApi: api,
+  noticeApi: notices,
   notificationApi: notifications,
   proposalApi: { reviewCount: vi.fn().mockResolvedValue(0) },
   extractApiError: (e: { message?: string }) => ({ message: e?.message ?? "" }),
@@ -196,7 +198,12 @@ describe("ModerationView", () => {
     api.queue.mockResolvedValue(page([]));
     api.log.mockResolvedValue(page([]));
     api.pendingArticles.mockResolvedValue(page([]));
-    api.count.mockResolvedValue({ count: 0, pending_articles: 0 });
+    notices.list.mockReset().mockResolvedValue(page([]));
+    api.count.mockResolvedValue({
+      count: 0,
+      pending_articles: 0,
+      open_notices: 0,
+    });
     api.act.mockResolvedValue(undefined);
     api.reviewArticle.mockResolvedValue(undefined);
   });
@@ -263,7 +270,11 @@ describe("ModerationView", () => {
     api.queue
       .mockResolvedValueOnce(page([reportedReview]))
       .mockResolvedValueOnce(page([]));
-    api.count.mockResolvedValue({ count: 4, pending_articles: 1 });
+    api.count.mockResolvedValue({
+      count: 4,
+      pending_articles: 1,
+      open_notices: 0,
+    });
     const w = await mountView();
     await w.find('[data-test="moderation-hide"]').trigger("click");
     await flushPromises();
@@ -688,6 +699,34 @@ describe("ModerationView", () => {
     expect(document.querySelector('[data-test="moderation-history"]')).toBe(
       null,
     );
+    w.unmount();
+  });
+
+  // ── Signalements de visiteurs (Phase 8, lot 4) ──────────────────────
+
+  it("affiche dans l'onglet le nombre de signalements de visiteurs en attente", async () => {
+    notices.list.mockResolvedValue(
+      page(
+        ["n1", "n2"].map((id) => ({
+          id,
+          url: "https://collection.example.org/u/camille",
+          category: "harassment" as const,
+          explanation: "Ce profil menace un autre membre.",
+          status: "open" as const,
+          created_at: "2026-11-20T10:00:00Z",
+        })),
+      ),
+    );
+    const w = await mountView("/moderation?tab=notices");
+    expect(notices.list).toHaveBeenCalledWith({
+      page: 1,
+      per_page: 20,
+      status: "open",
+    });
+    expect(w.find('[data-test="moderation-tabs"]').text()).toContain(
+      "Visiteurs · 2",
+    );
+    expect(w.findAll('[data-test="notice"]')).toHaveLength(2);
     w.unmount();
   });
 

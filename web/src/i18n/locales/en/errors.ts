@@ -109,6 +109,8 @@ const en: typeof fr = {
     terms_required: "Accept the terms of use to create your account.",
     terms_outdated:
       "The terms of use have just changed: read them again, then accept the new version.",
+    challenge_failed: "The anti-robot check failed or expired: try again.",
+    notice_state: "This notice is already decided.",
   },
 };
 

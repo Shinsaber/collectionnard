@@ -12,8 +12,9 @@
   service, en exécution des conditions d'utilisation.
 - **Contributions au catalogue** : historique des modifications des fiches. Pour la qualité et la traçabilité du
   catalogue partagé (intérêt légitime).
-- **Modération** : signalements, décisions et journal de modération, copie du contenu en cause comprise. Pour faire
-  respecter les règles et répondre aux signalements (intérêt légitime, obligations de l'hébergeur).
+- **Modération** : signalements, décisions et journal de modération, copie du contenu en cause comprise ; pour un
+  signalement envoyé par le formulaire public, le nom et l'adresse électronique de son auteur, s'il les donne. Pour
+  faire respecter les règles et répondre aux signalements (intérêt légitime, obligations de l'hébergeur).
 - **Sécurité** : journaux techniques (adresse IP, date, page demandée, résultat) et limites de débit. Pour protéger
   le service (intérêt légitime).
 - **Identification des auteurs de contenus** : pour chaque contenu publié, l'adresse IP, la date et la nature de

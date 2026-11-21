@@ -266,4 +266,8 @@ construction, lien depuis chaque fiche, `CATALOG_LICENSE` dans l'export du catal
 (migration 033) ; carte « Mes données » du profil ; écart noté : un contenu anonymisé se lit « Un membre ». **Lot 3 livré le
 même jour** : traces d'identification (`content_traces`, migration 034, `h.trace`), tâche `RunRetention` (durées de la
 décision 7, `store.PurgeExpired`), journaux en fichiers quotidiens (`LOG_DIR`, `internal/logfile`, gabarit nginx
-`NGINX_ACCESS_LOG`, volume `logs`) purgés à `LOG_RETENTION_DAYS`.
+`NGINX_ACCESS_LOG`, volume `logs`) purgés à `LOG_RETENTION_DAYS`. **Lot 4a livré le même jour** : signalement d'un contenu illicite par
+toute personne (`/report`, table `notices`, migration 035 ; lien de suivi à jeton `/report/status?token=…`), anti-robot
+par preuve de travail sans tiers (`internal/pow`, `lib/pow.ts`, défi signé à usage unique), onglet « Visiteurs » de la
+modération (`PublicNotices`, décision motivée lue par le notifiant), motif `illegal` en tête de la file ; reste le lot 4b
+(profil signalable, exposé des motifs, recours, motif d'une désactivation).

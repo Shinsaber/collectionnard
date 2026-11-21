@@ -77,6 +77,7 @@ const en: typeof fr = {
       spoiler: "Unmarked spoiler",
       spam: "Spam or advertising",
       off_topic: "Off topic",
+      illegal: "Illegal content (hate, threats, infringement…)",
       other: "Other",
     },
   },

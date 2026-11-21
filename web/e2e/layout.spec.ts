@@ -110,6 +110,12 @@ const PAGES: Page[] = [
     chemin: (d) => `/c/${d.collectionId}`,
     compte: null,
   },
+  // Formulaire ouvert à tout visiteur (Phase 8, lot 4).
+  {
+    nom: "signalement",
+    chemin: (d) => `/report?url=/c/${d.collectionId}`,
+    compte: null,
+  },
 ];
 
 for (const p of PAGES) {
@@ -120,7 +126,8 @@ for (const p of PAGES) {
       page,
     }, info) => {
       await page.goto(p.chemin(donnees()));
-      await expect(page.locator("h1").first()).toBeVisible();
+      // Deux navigateurs se partagent la pile : la première page d'un projet peut attendre ses données plus de 5 s.
+      await expect(page.locator("h1").first()).toBeVisible({ timeout: 15_000 });
       await page.waitForLoadState("networkidle");
       await page.evaluate(() => document.fonts.ready);
       // L'émulation tactile doit donner `pointer: coarse` : c'est elle qui fixe le seuil de 44 px.

@@ -9,6 +9,7 @@ const en: typeof fr = {
     sources: "Sources and licences",
   },
   footer: "Legal information",
+  report: "Report content",
   version: "Version {version}, published on {date}",
   otherLang:
     "This text is not translated yet: it is shown in its original language.",

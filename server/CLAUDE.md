@@ -17,6 +17,7 @@ d'environnement (`config/config.go`) : `DATABASE_URL` et `JWT_SECRET` (≥ 32 ca
 | `testutil`   | `MockStore` (champs `XxxFn`), `NewTestServer`, `AdminToken`/`UserToken`, `AuthHeader` ; `RouteHits` : ce que chaque route a répondu aux serveurs de test, statut et code d'erreur (`Answer` ; gardes G1 et G2) |
 | `guard`      | Support des tests de garde : listes d'exceptions `écart \| raison` qui ne font que diminuer (`Load`, `Diff`, `Check`), et listes de déclarations `chose \| raison` (`CheckDeclared` : cookies G15, carte des données personnelles G16) |
 | `tools/covercheck` | Commande de la CI : compare un profil de couverture aux planchers de `coverage-floors.txt` |
+| `pow`        | Anti-robot sans tiers (Phase 8, lot 4) : défi de preuve de travail signé par HMAC (`Issuer.New`), vérifié une seule fois avant son échéance (`Verify`) ; `Hash(sel, n)`, pendant de `web/src/lib/pow.ts` |
 | `label`      | `Render(schema, attrs, lang)` : libellé d'un item via `x-label` ; `PropertyKeys(schema)` : clés dans l'ordre d'affichage, **seule lecture de `x-order`** côté Go (garde `TestXOrderReadByLabelOnly`, utilisée par `privacy`, `csvexport`, `collstats`, `review`) — pendant de `web/src/lib/schema.ts`, cas partagés avec Vitest dans `web/tests/fixtures/label-cases.json` |
 | `itemquery`  | Recherche avancée de `GET /items` : filtres `attr.<clé>[.<op>]`, tri `attr.<clé>`, requête plein texte — validés contre le schéma du type (pendant de `web/src/lib/itemSearch.ts`) |
 | `collstats`  | Statistiques d'une collection (P4-1) déduites du schéma du CollectionType : nombres, répartitions (enum, booléen), mois des dates, ajouts par mois ; la complétude (relations `x-completeness`) est calculée en SQL dans `store/stats.go` |
@@ -147,6 +148,13 @@ d'environnement (`config/config.go`) : `DATABASE_URL` et `JWT_SECRET` (≥ 32 ca
   (`dismissed`, `handled_by` vide), il ne compte pas chez le signaleur (`ModerationRecap`, audit Q-013). Les réactions ne modèrent jamais. Écritures sociales limitées par heure et par compte (`handler/rate.go` :
   avis 60, signalements 20, réactions 300, commentaires 120, articles 10, réservations 60, prêts à un membre 120 ;
   recommandations, demandes d'ami et liens d'ami 20 par jour ; admins exemptés ; 429 `rate_limited`).
+- Signalements de visiteurs (`handler/notice.go`, `store/notice.go`, Phase 8 lot 4a, migration 035 ; DSA art. 16) :
+  table `notices`, à part de `reports` (notifiant hors compte, cible = adresse). Routes publiques derrière le limiteur
+  des routes d'authentification ; `POST /notices` exige un défi `pow` résolu (`GET /notices/challenge`, clé dérivée de
+  `JWT_SECRET`, 400 `challenge_failed`) ; nom et e-mail facultatifs pour `child_abuse` seulement. Lien de suivi : jeton
+  `newToken` montré une fois, hash seul gardé, lu par `GET /notices/status?token=…` (jamais dans un chemin). Décision
+  par la modération (`DecideNotice`, état gardé en SQL, 409 `notice_state`), motifs obligatoires ; `open_notices` dans
+  `GET /moderation/count`. Le motif `illegal` des membres passe en tête de la file (`ListModerationQueue`).
 - Articles (`handler/article.go`, `store/article.go`, I-3) : `pending` pour un membre (et après modification),
   `published` directement pour un admin ou un modérateur ; validation par `ReviewArticle` (jamais son propre article) ;
   lien `http(s)` vérifié, jamais récupéré ; motif d'un refus : 500 caractères au plus. Le fil d'un article n'existe

@@ -23,10 +23,11 @@ personnelles (voir la [politique de confidentialité](/legal/privacy)).
 
 ## Signaler un contenu
 
-Un membre signale un avis, un commentaire ou un article depuis le contenu lui-même (« Signaler »). Toute personne
-peut signaler un contenu qu'elle estime illicite en écrivant à l'adresse de contact : indiquez son adresse (URL), la
-raison pour laquelle il vous paraît illicite, ainsi que vos nom et adresse électronique. Les contenus illicites les
-plus graves peuvent aussi être signalés aux autorités sur [PHAROS](https://www.internet-signalement.gouv.fr).
+Un membre signale un avis, un commentaire ou un article depuis le contenu lui-même (« Signaler »). Toute personne,
+membre ou non, peut signaler un contenu qu'elle estime illicite par le formulaire [Signaler un contenu](/report),
+accessible depuis le pied de chaque page : adresse (URL) du contenu, raison pour laquelle il paraît illicite, nom et
+adresse électronique (facultatifs pour un contenu pédopornographique). Un lien de suivi permet ensuite de lire la
+décision et ses motifs. Les contenus illicites les plus graves peuvent aussi être signalés aux autorités sur [PHAROS](https://www.internet-signalement.gouv.fr).
 
 ## Logiciel
 

@@ -1370,3 +1370,63 @@ export interface ThirdPartyLicense {
   license: string;
   homepage?: string;
 }
+
+// ---------- Signalements de contenus illicites par toute personne (Phase 8, lot 4) ----------
+/** Défi anti-robot : trouver `number` < `max` tel que SHA-256(`salt` + `number`) = `hash`. */
+export interface PowChallenge {
+  salt: string;
+  hash: string;
+  max: number;
+  expires: number;
+  signature: string;
+}
+
+export type PowSolution = Omit<PowChallenge, "max"> & { number: number };
+
+export type NoticeCategory =
+  | "hate"
+  | "harassment"
+  | "defamation"
+  | "child_abuse"
+  | "terrorism"
+  | "intellectual_property"
+  | "privacy"
+  | "other";
+
+export interface NoticeCreate {
+  url: string;
+  category: NoticeCategory;
+  explanation: string;
+  name: string;
+  email: string;
+  good_faith: boolean;
+  challenge: PowSolution;
+}
+
+export type NoticeState = "open" | "actioned" | "dismissed";
+
+export interface NoticeStatus {
+  category: NoticeCategory;
+  status: NoticeState;
+  decision?: string;
+  created_at: string;
+  decided_at?: string;
+}
+
+export interface Notice {
+  id: string;
+  url: string;
+  category: NoticeCategory;
+  explanation: string;
+  name?: string;
+  email?: string;
+  status: NoticeState;
+  decision?: string;
+  decided_at?: string;
+  created_at: string;
+}
+
+export interface NoticeDecision {
+  status: "actioned" | "dismissed";
+  decision: string;
+}

@@ -12,12 +12,24 @@
       class="inline-flex min-h-6 items-center underline-offset-2 hover:underline pointer-coarse:min-h-11"
       >{{ t(`legal.kinds.${kind}`) }}</RouterLink
     >
+    <!-- Signaler un contenu (Phase 8, lot 4) : l'adresse de la page d'où l'on vient remplit déjà le formulaire. -->
+    <RouterLink
+      v-if="!route.path.startsWith('/report')"
+      :to="{ path: '/report', query: { url: pageUrl } }"
+      class="inline-flex min-h-6 items-center underline-offset-2 hover:underline pointer-coarse:min-h-11"
+      data-test="report-link"
+      >{{ t("legal.report") }}</RouterLink
+    >
   </nav>
 </template>
 
 <script setup lang="ts">
+import { computed } from "vue";
 import { useI18n } from "vue-i18n";
+import { useRoute } from "vue-router";
 import { LEGAL_KINDS, legalPath } from "@/lib/legal";
 
 const { t } = useI18n();
+const route = useRoute();
+const pageUrl = computed(() => window.location.origin + route.fullPath);
 </script>

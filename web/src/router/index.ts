@@ -74,6 +74,26 @@ const router = createRouter({
         },
       ],
     },
+    // Signalement d'un contenu illicite par toute personne (Phase 8, lot 4) : public, avec ou sans session.
+    {
+      path: "/report",
+      component: PublicLayout,
+      meta: { public: true },
+      children: [
+        {
+          path: "",
+          name: "report",
+          component: () => import("@/views/public/ReportView.vue"),
+          meta: { public: true },
+        },
+        {
+          path: "status",
+          name: "report-status",
+          component: () => import("@/views/public/ReportStatusView.vue"),
+          meta: { public: true },
+        },
+      ],
+    },
     // Nouvelle version des conditions à accepter : session requise, le garde y mène.
     {
       path: "/accept-terms",

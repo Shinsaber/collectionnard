@@ -41,6 +41,8 @@ export default {
     legal: "Informations légales",
     "accept-terms": "Conditions d'utilisation",
     "admin-legal": "Textes légaux",
+    report: "Signaler un contenu illicite",
+    "report-status": "Suivi d'un signalement",
   },
   nav: {
     dashboard: "Accueil",

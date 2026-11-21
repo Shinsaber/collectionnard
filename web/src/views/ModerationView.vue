@@ -56,6 +56,13 @@
         <PendingArticles @total="(n: number) => (pendingTotal = n)" />
       </ElTabPane>
 
+      <ElTabPane
+        name="notices"
+        :label="`${t('notices.moderation.tab')} · ${noticesTotal}`"
+      >
+        <PublicNotices @total="(n: number) => (noticesTotal = n)" />
+      </ElTabPane>
+
       <ElTabPane name="log" :label="t('moderation.log')" lazy>
         <ModerationLog
           :entries="log"
@@ -94,6 +101,7 @@ import ModerationHistoryDialog from "@/components/moderation/ModerationHistoryDi
 import ModerationLog from "@/components/moderation/ModerationLog.vue";
 import ModerationTargetCard from "@/components/moderation/ModerationTargetCard.vue";
 import PendingArticles from "@/components/moderation/PendingArticles.vue";
+import PublicNotices from "@/components/moderation/PublicNotices.vue";
 import type {
   ModerationAction,
   ModerationKind,
@@ -109,7 +117,10 @@ const { askReason } = useReasonPrompt();
 const notifications = useNotificationsStore();
 
 // Onglet et pages dans l'URL : le modérateur qui ouvre une fiche y revient au même endroit (audit U-029).
-const tab = useQueryState<"queue" | "articles" | "log">("tab", "queue");
+const tab = useQueryState<"queue" | "articles" | "notices" | "log">(
+  "tab",
+  "queue",
+);
 const queue = ref<ModerationItem[]>([]);
 const queueTotal = ref(0);
 const queuePage = useQueryState("page", 1);
@@ -168,6 +179,8 @@ function openHistory(userId: string) {
 
 /** Articles en attente : chargés et paginés par `PendingArticles`, qui remonte leur nombre pour l'onglet. */
 const pendingTotal = ref(0);
+/** Signalements de visiteurs en attente (Phase 8, lot 4). */
+const noticesTotal = ref(0);
 
 /** Masquer demande un motif, montré à l'auteur ; classer et rétablir se confirment. */
 async function act(

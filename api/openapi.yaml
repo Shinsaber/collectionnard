@@ -507,6 +507,80 @@ components:
         type: array
         items: { type: object, additionalProperties: true }
 
+    PowChallenge:
+      type: object
+      description: Défi anti-robot (preuve de travail, Phase 8).
+      required: [salt, hash, max, expires, signature]
+      properties:
+        salt: { type: string }
+        hash: { type: string, description: SHA-256 hexadécimal de `salt` suivi du nombre cherché. }
+        max: { type: integer }
+        expires: { type: integer, description: "Fin de validité, en secondes Unix." }
+        signature: { type: string }
+
+    NoticeCategory:
+      type: string
+      description: |
+        Nature du contenu illicite : incitation à la haine ou à la violence, harcèlement ou menaces, diffamation ou
+        injure, abus sexuels sur mineurs, terrorisme, contrefaçon, atteinte à la vie privée, autre.
+      enum: [hate, harassment, defamation, child_abuse, terrorism, intellectual_property, privacy, other]
+
+    NoticeCreate:
+      type: object
+      required: [url, category, explanation, good_faith, challenge]
+      properties:
+        url: { type: string, format: uri, maxLength: 2000, description: Adresse de la page du contenu. }
+        category: { $ref: "#/components/schemas/NoticeCategory" }
+        explanation: { type: string, minLength: 10, maxLength: 5000 }
+        name: { type: string, maxLength: 200, description: "Requis, sauf pour `child_abuse`." }
+        email: { type: string, format: email, description: "Requis, sauf pour `child_abuse`." }
+        good_faith: { type: boolean, enum: [true], description: Déclaration de bonne foi. }
+        challenge:
+          allOf:
+            - $ref: "#/components/schemas/PowChallenge"
+          description: Le défi de `GET /notices/challenge`, avec `number` trouvé (et sans `max`).
+          properties:
+            number: { type: integer }
+
+    NoticeReceipt:
+      type: object
+      required: [token]
+      properties:
+        token: { type: string, description: "Jeton du lien de suivi, montré cette seule fois." }
+
+    NoticeStatus:
+      type: object
+      required: [category, status, created_at]
+      properties:
+        category: { $ref: "#/components/schemas/NoticeCategory" }
+        status: { type: string, enum: [open, actioned, dismissed] }
+        decision: { type: string, description: Motifs de la décision. }
+        created_at: { type: string, format: date-time }
+        decided_at: { type: string, format: date-time }
+
+    Notice:
+      type: object
+      description: Signalement de visiteur, tel que le voit la modération.
+      required: [id, url, category, explanation, status, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        url: { type: string }
+        category: { $ref: "#/components/schemas/NoticeCategory" }
+        explanation: { type: string }
+        name: { type: string }
+        email: { type: string }
+        status: { type: string, enum: [open, actioned, dismissed] }
+        decision: { type: string }
+        decided_at: { type: string, format: date-time }
+        created_at: { type: string, format: date-time }
+
+    NoticeDecision:
+      type: object
+      required: [status, decision]
+      properties:
+        status: { type: string, enum: [actioned, dismissed] }
+        decision: { type: string, minLength: 1, maxLength: 2000 }
+
     PasswordChange:
       type: object
       required: [current_password, new_password]
@@ -1389,7 +1463,7 @@ components:
           format: uuid
         reason:
           type: string
-          enum: [abusive, harassment, spoiler, spam, off_topic, other]
+          enum: [abusive, harassment, spoiler, spam, off_topic, illegal, other]
         details:
           type: string
           maxLength: 1000
@@ -2788,7 +2862,8 @@ components:
             `lots_not_mergeable`, `invalid_sort` (422). Amis (P7-2) : `friendship_exists`, `member_blocked`,
             `friend_links_limit` (409). Prêts (P7-3) : `not_lendable`, `borrower_not_friend`, `loan_exceeds_lot`
             (422). Cadeaux (P7-4) : `reservation_exceeds_lot` (422), `gift_state` (409). Textes légaux (Phase 8) :
-            `terms_required` (400), `terms_outdated` (409).
+            `terms_required` (400), `terms_outdated` (409). Signalements de visiteurs : `challenge_failed` (400),
+            `notice_state` (409).
 
             Chaque réponse d'erreur d'une opération nomme les codes qu'elle émet : entre accents graves dans sa
             description, ou par son exemple. Un client doit prévoir un libellé générique pour un code inconnu.
@@ -2849,6 +2924,8 @@ components:
             - gift_state
             - terms_required
             - terms_outdated
+            - challenge_failed
+            - notice_state
           example: validation_error
         message:
           type: string
@@ -3862,6 +3939,93 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/InternalError" }
+
+  /notices/challenge:
+    get:
+      tags: [Moderation]
+      summary: Défi anti-robot d'un signalement
+      description: |
+        Public (Phase 8, lot 4). Preuve de travail sans tiers : trouver `number` entre 0 et `max - 1` tel que le SHA-256
+        hexadécimal de `salt` suivi de `number` en décimal vaille `hash`, puis renvoyer le défi avec le nombre dans
+        `POST /notices` avant `expires` (secondes Unix). Un défi ne sert qu'une fois. Limité par adresse IP.
+      operationId: noticeChallenge
+      security: []
+      responses:
+        "200":
+          description: Un défi.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PowChallenge" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+        "500": { $ref: "#/components/responses/InternalError" }
+
+  /notices:
+    post:
+      tags: [Moderation]
+      summary: Signaler un contenu illicite
+      description: |
+        Public, connecté ou non (Phase 8, lot 4 ; règlement (UE) 2022/2065, art. 16) : adresse de la page, catégorie,
+        explications, nom et e-mail du notifiant (facultatifs pour un contenu pédopornographique), déclaration de
+        bonne foi, défi anti-robot résolu. Répond le jeton du lien de suivi (`/report/status?token=…`), montré cette
+        seule fois. Limité par adresse IP.
+      operationId: createNotice
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NoticeCreate" }
+      responses:
+        "201":
+          description: Signalement reçu.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NoticeReceipt" }
+        "400":
+          description: JSON invalide (`bad_request`) ; défi anti-robot faux, expiré ou déjà servi (`challenge_failed`).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "422":
+          description: |
+            Adresse, catégorie, explications (10 à 5 000 caractères), nom ou e-mail manquants ou invalides, bonne foi non
+            déclarée (`validation_error`).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+        "500": { $ref: "#/components/responses/InternalError" }
+
+  /notices/status:
+    get:
+      tags: [Moderation]
+      summary: Suivre un signalement
+      description: |
+        Public : l'état d'un signalement et la décision de la modération, par le jeton de son lien de suivi (en
+        paramètre, jamais dans le chemin). Limité par adresse IP.
+      operationId: getNoticeStatus
+      security: []
+      parameters:
+        - { name: token, in: query, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: L'état du signalement.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NoticeStatus" }
+        "400":
+          description: Jeton manquant (`bad_request`).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "404":
+          description: Jeton inconnu, ou signalement effacé un an après sa décision (`not_found`).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
         "500": { $ref: "#/components/responses/InternalError" }
 
   /me:
@@ -5367,10 +5531,11 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [count, pending_articles]
+                required: [count, pending_articles, open_notices]
                 properties:
                   count: { type: integer, description: Contenus signalés à traiter. }
                   pending_articles: { type: integer, description: Articles en attente de validation (I-3). }
+                  open_notices: { type: integer, description: Signalements de visiteurs en attente de décision (Phase 8). }
 
   /moderation/queue:
     get:
@@ -5399,6 +5564,84 @@ paths:
                       data:
                         items:
                           $ref: "#/components/schemas/ModerationItem"
+
+  /moderation/notices:
+    get:
+      tags: [Moderation]
+      summary: Signalements de visiteurs
+      description: |
+        **Admins et modérateurs** (Phase 8, lot 4) : les signalements du formulaire public, ceux en attente d'abord
+        (plus anciens en tête), puis les décidés (plus récents en tête). `status` restreint à un état.
+      operationId: listNotices
+      parameters:
+        - { name: status, in: query, required: false, schema: { type: string, enum: [open, actioned, dismissed] } }
+        - $ref: "#/components/parameters/page"
+        - $ref: "#/components/parameters/per_page"
+      responses:
+        "200":
+          description: Signalements paginés.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/PaginatedResponse"
+                  - properties:
+                      data:
+                        items: { $ref: "#/components/schemas/Notice" }
+        "400":
+          description: État inconnu (`bad_request`).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "500": { $ref: "#/components/responses/InternalError" }
+
+  /moderation/notices/{id}/decide:
+    post:
+      tags: [Moderation]
+      summary: Décider d'un signalement de visiteur
+      description: |
+        **Admins et modérateurs** : `actioned` (le contenu est retiré ou masqué, avec les outils de la modération) ou
+        `dismissed`, et les motifs que le notifiant lira par son lien de suivi.
+      operationId: decideNotice
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NoticeDecision" }
+      responses:
+        "200":
+          description: Décision enregistrée.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Notice" }
+        "400":
+          description: JSON ou identifiant invalide (`bad_request`).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404":
+          description: Signalement inconnu (`not_found`).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: Signalement déjà décidé (`notice_state`).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "422":
+          description: État autre qu'`actioned` ou `dismissed`, ou motifs manquants (`validation_error`).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/InternalError" }
 
   /moderation/log:
     get:

@@ -57,7 +57,7 @@ func (s *PgStore) ListModerationQueue(ctx context.Context, pg model.Pagination) 
 	}
 	rows, err := s.pool.Query(ctx,
 		`SELECT target_kind, target_id FROM reports WHERE status = 'open'
-		 GROUP BY target_kind, target_id ORDER BY min(created_at) LIMIT $1 OFFSET $2`, pg.PerPage, pg.Offset())
+		 GROUP BY target_kind, target_id ORDER BY bool_or(reason = 'illegal') DESC, min(created_at) LIMIT $1 OFFSET $2`, pg.PerPage, pg.Offset())
 	if err != nil {
 		return nil, 0, err
 	}

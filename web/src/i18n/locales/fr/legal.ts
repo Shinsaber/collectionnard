@@ -7,6 +7,7 @@ export default {
     sources: "Sources et licences",
   },
   footer: "Informations légales",
+  report: "Signaler un contenu",
   version: "Version {version}, publiée le {date}",
   otherLang:
     "Ce texte n'est pas encore traduit : il est affiché dans sa langue d'origine.",

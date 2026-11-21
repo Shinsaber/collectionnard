@@ -696,8 +696,11 @@ CC BY-SA 4.0 ; refresh token en cookie `HttpOnly`.
 - [x] **Lot 3 — Conservation** (2026-11-21) : traces d'identification d'un an (migration 034), tâche
       `RunRetention` qui applique les durées décidées, journaux du serveur et de nginx en fichiers quotidiens purgés à
       `LOG_RETENTION_DAYS` (183 jours).
-- [ ] **Lot 4 — Signalement et modération** : signalement par tout visiteur, motif « illicite », profil signalable,
-      exposé des motifs et recours.
+- [x] **Lot 4a — Signalement par toute personne** (2026-11-21) : formulaire public `/report` et lien de suivi à jeton
+      (migration 035), anti-robot par preuve de travail sans tiers, onglet « Visiteurs » de la modération, motif
+      « illicite » en tête de la file.
+- [ ] **Lot 4b — Décisions de modération** : profil signalable, exposé des motifs et recours, motif d'une
+      désactivation à la connexion.
 - [ ] **Lot 5 — Durcissement** : limites de débit, quotas, refresh token, anti-robot selon le mode d'inscription.
 - [ ] **Lot 6 — Accueil et parcours** : page d'accueil des visiteurs, parcours Playwright de bout en bout.
 - [ ] **Lot 7 — Exploitation et clôture** : sauvegardes et restauration, procédure de violation de données, registre

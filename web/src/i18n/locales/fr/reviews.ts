@@ -76,6 +76,7 @@ export default {
       spoiler: "Spoiler non signalé",
       spam: "Spam ou publicité",
       off_topic: "Hors sujet",
+      illegal: "Contenu illicite (haine, menaces, contrefaçon…)",
       other: "Autre",
     },
   },

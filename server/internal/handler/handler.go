@@ -26,6 +26,7 @@ import (
 	"github.com/shinsaber/colec/internal/external/connectors"
 	"github.com/shinsaber/colec/internal/middleware"
 	"github.com/shinsaber/colec/internal/model"
+	"github.com/shinsaber/colec/internal/pow"
 	"github.com/shinsaber/colec/internal/store"
 	"github.com/shinsaber/colec/internal/validator"
 )
@@ -40,11 +41,12 @@ type Handler struct {
 	uploads uploadQuota // hourly quota of POST /uploads per account (upload_quota.go)
 	thumbs  thumbGate   // decodings of thumbnails in flight (thumbnail.go)
 	rates   hourlyLimit // hourly limits of the social writes per account (rate.go)
+	notices *pow.Issuer // proof of work of the public notices (notice.go)
 }
 
 func New(s store.Store, auth *middleware.Auth, cfg *config.Config) *Handler {
 	fetch := external.NewClient(cfg.ExternalUserAgent)
-	return &Handler{Store: s, Auth: auth, Config: cfg, Connectors: []external.Connector{
+	return &Handler{Store: s, Auth: auth, Config: cfg, notices: newNoticeIssuer(cfg.JWTSecret), Connectors: []external.Connector{
 		connectors.New(s, fetch),
 		connectors.NewNovels(s, fetch),
 		connectors.NewMusic(s, fetch),
@@ -84,6 +86,15 @@ func (h *Handler) Router() chi.Router {
 		r.Get("/api/v1/auth/invitation", h.CheckInvitation)
 		r.Post("/api/v1/auth/register", h.Register)
 		r.Post("/api/v1/auth/reset-password", h.ResetPassword)
+	})
+	// Signalements de contenus illicites par toute personne (Phase 8) : publics, limités par IP comme la connexion,
+	// une preuve de travail en plus pour l'envoi.
+	noticeLimiter := middleware.NewRateLimiter(h.Config.LoginRateLimit, time.Minute)
+	r.Group(func(r chi.Router) {
+		r.Use(noticeLimiter.Handler)
+		r.Get("/api/v1/notices/challenge", h.NoticeChallenge)
+		r.Post("/api/v1/notices", h.CreateNotice)
+		r.Get("/api/v1/notices/status", h.GetNoticeStatus)
 	})
 	sessionLimiter := middleware.NewRateLimiter(h.Config.LoginRateLimit, time.Minute)
 	r.Group(func(r chi.Router) {
@@ -262,6 +273,8 @@ func (h *Handler) Router() chi.Router {
 			r.Get("/api/v1/moderation/count", h.CountModerationQueue)
 			r.Get("/api/v1/moderation/queue", h.ListModerationQueue)
 			r.Get("/api/v1/moderation/log", h.ListModerationLog)
+			r.Get("/api/v1/moderation/notices", h.ListNotices)
+			r.Post("/api/v1/moderation/notices/{id}/decide", h.DecideNotice)
 			r.Get("/api/v1/moderation/users/{id}/history", h.GetModerationHistory)
 			r.Post("/api/v1/moderation/reviews/{id}/hide", h.HideReview)
 			r.Post("/api/v1/moderation/reviews/{id}/restore", h.RestoreReview)

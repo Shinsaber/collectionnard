@@ -23,12 +23,15 @@ describe("LegalFooter", () => {
       "/legal/terms",
       "/legal/privacy",
       "/legal/sources",
+      // vue-router garde « : » et « / » dans la requête.
+      `/report?url=${window.location.origin}/items`,
     ]);
     expect(links.map((a) => a.text())).toEqual([
       "Mentions légales",
       "Conditions d'utilisation",
       "Confidentialité",
       "Sources et licences",
+      "Signaler un contenu",
     ]);
     expect(wrapper.get("nav").attributes("aria-label")).toBe(
       "Informations légales",
@@ -37,5 +40,16 @@ describe("LegalFooter", () => {
     await flushPromises();
     expect(router.currentRoute.value.path).toBe("/legal/privacy");
     await expectAccessible(wrapper, "LegalFooter");
+  });
+
+  it("ne se propose pas de signaler la page de signalement", async () => {
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [{ path: "/:any(.*)*", component: { template: "<div />" } }],
+    });
+    await router.push("/report/status?token=t");
+    const wrapper = mount(LegalFooter, { global: { plugins: [router] } });
+    expect(wrapper.find('[data-test="report-link"]').exists()).toBe(false);
+    expect(wrapper.findAll("a")).toHaveLength(4);
   });
 });

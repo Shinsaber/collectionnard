@@ -80,7 +80,12 @@ describe("AppSidebar", () => {
       unread: 2,
     });
     api.reviewCount.mockResolvedValue(3);
-    api.moderationCount.mockResolvedValue({ count: 4, pending_articles: 1 });
+    // Signalements d'avis, articles en attente et signalements de visiteurs (Phase 8, lot 4) s'additionnent.
+    api.moderationCount.mockResolvedValue({
+      count: 3,
+      pending_articles: 1,
+      open_notices: 1,
+    });
   });
 
   it("un membre a la navigation principale, sans aucun lien d'administration", async () => {
@@ -159,7 +164,11 @@ describe("AppSidebar — emplacement courant", () => {
     setActivePinia(createPinia());
     api.list.mockResolvedValue({ data: [], total: 0, unread: 0 });
     api.reviewCount.mockResolvedValue(0);
-    api.moderationCount.mockResolvedValue({ count: 0, pending_articles: 0 });
+    api.moderationCount.mockResolvedValue({
+      count: 0,
+      pending_articles: 0,
+      open_notices: 0,
+    });
   });
 
   it("marque la section d'une sous-page, y compris dans l'administration", async () => {

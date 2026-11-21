@@ -140,7 +140,12 @@ func (h *Handler) CountModerationQueue(w http.ResponseWriter, r *http.Request) {
 		handleStoreError(w, r, err)
 		return
 	}
-	respondJSON(w, http.StatusOK, map[string]int{"count": n, "pending_articles": pending})
+	notices, err := h.Store.CountOpenNotices(r.Context())
+	if err != nil {
+		handleStoreError(w, r, err)
+		return
+	}
+	respondJSON(w, http.StatusOK, map[string]int{"count": n, "pending_articles": pending, "open_notices": notices})
 }
 
 func (h *Handler) ListModerationQueue(w http.ResponseWriter, r *http.Request) {

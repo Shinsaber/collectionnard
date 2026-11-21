@@ -12,8 +12,9 @@
   terms of use.
 - **Catalogue contributions**: history of the changes to records. For the quality and traceability of the shared
   catalogue (legitimate interest).
-- **Moderation**: reports, decisions and moderation log, including a copy of the content concerned. To enforce the
-  rules and answer reports (legitimate interest, obligations of the host).
+- **Moderation**: reports, decisions and moderation log, including a copy of the content concerned; for a report sent
+  with the public form, the name and email address of its author, if given. To enforce the rules and answer reports
+  (legitimate interest, obligations of the host).
 - **Security**: technical logs (IP address, date, requested page, result) and rate limits. To protect the service
   (legitimate interest).
 - **Identification of content authors**: for each published content, the IP address, date and type of operation; the

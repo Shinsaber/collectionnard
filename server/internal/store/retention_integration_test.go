@@ -103,6 +103,11 @@ func TestPurgeExpired(t *testing.T) {
 		exec(`INSERT INTO friend_links (user_id, token_hash, expires_at) VALUES ($1, $2, $3)`, u.ID, "friend_"+tag, ago(age))
 		exec(`INSERT INTO share_links (collection_id, token_hash, revoked_at) VALUES ($1, $2, $3)`, col.ID, "share_"+tag, ago(age))
 	}
+	for tag, age := range map[string]int{"old": 400, "kept": 300} {
+		exec(`INSERT INTO notices (token_hash, url, category, explanation, status, decision, decided_at, created_at)
+			VALUES ($1, 'https://example.org', 'other', 'x', 'dismissed', 'x', $2, $2)`, "notice_"+tag, ago(age))
+	}
+	exec(`INSERT INTO notices (token_hash, url, category, explanation, created_at) VALUES ('notice_open', 'https://example.org', 'other', 'x', $1)`, ago(900))
 	for tag, age := range map[string]int{"old": 740, "kept": 700} {
 		exec(`INSERT INTO moderation_log (action, target_kind, target_id, reason, created_at) VALUES ('hide', 'review', gen_random_uuid(), $1, $2)`, tag, ago(age))
 	}
@@ -117,7 +122,7 @@ func TestPurgeExpired(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, rule := range []string{"content_traces", "closed_accounts", "notifications_read", "notifications_unread",
-		"invitations_expired", "invitations_used", "password_resets", "friend_links", "share_links", "reports", "moderation_log"} {
+		"invitations_expired", "invitations_used", "password_resets", "friend_links", "share_links", "reports", "moderation_log", "notices"} {
 		if purged[rule] != 1 {
 			t.Errorf("%s: %d rows deleted, want 1 (%v)", rule, purged[rule], purged)
 		}
@@ -140,6 +145,7 @@ func TestPurgeExpired(t *testing.T) {
 		`SELECT count(*) FROM share_links WHERE token_hash IN ('share_kept', 'share_live')`:    2,
 		`SELECT count(*) FROM reports WHERE details IN ('closed_kept', 'open_old')`:            2,
 		`SELECT count(*) FROM moderation_log WHERE reason = 'kept'`:                            1,
+		`SELECT count(*) FROM notices WHERE token_hash IN ('notice_kept', 'notice_open')`:      2,
 		`SELECT count(*) FROM notifications WHERE kind IN ('read_old', 'unread_old')`:          0,
 	} {
 		if got := left(sql); got != want {

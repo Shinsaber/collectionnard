@@ -42,6 +42,8 @@ const en: typeof fr = {
     legal: "Legal information",
     "accept-terms": "Terms of use",
     "admin-legal": "Legal texts",
+    report: "Report illegal content",
+    "report-status": "Follow-up of a notice",
   },
   nav: {
     dashboard: "Home",

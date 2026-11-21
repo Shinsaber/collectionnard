@@ -361,11 +361,45 @@ aurait fallu deux exceptions aux gardes, la règle redocly « une réponse 4XX �
 
 ### Lot 4 — Signalement et décisions de modération
 
-- **Formulaire public « Signaler un contenu illicite »** (pages publiques et pied de page) : contenu visé, catégorie,
-  explication, nom et e-mail (facultatifs pour les abus sexuels sur mineurs), déclaration de bonne foi ; limite de
-  débit et anti-robot auto-hébergé (preuve de travail, aucun tiers : il resservira à l'inscription libre) ; accusé de
-  réception et lien de suivi à jeton (décision 9).
-- **Motif `illegal`** pour les membres aussi, en tête de la file de modération.
+Découpé en deux commits : 4a (signalement par toute personne, motif « illicite »), livré le 2026-11-21 ; 4b (profil
+signalable, exposé des motifs, recours, motif d'une désactivation), à suivre.
+
+**Lot 4a (livré le 2026-11-21)**
+
+- **Formulaire public « Signaler un contenu illicite »** (`/report`, `ReportView`, décision 9 ; DSA art. 16) : ouvert
+  avec ou sans session, lié depuis le pied de page des trois coquilles, qui lui passe l'adresse de la page d'où l'on
+  vient. Adresse du contenu (`http(s)` seulement), nature parmi huit catégories (`model.NoticeCategories`),
+  explication (10 à 5 000 caractères), nom et e-mail, facultatifs pour les abus sexuels sur mineurs (art. 16.2.c),
+  déclaration de bonne foi, lien vers PHAROS. Table `notices` (migration 035), distincte de `reports` : le notifiant
+  n'est pas un membre, la cible est une adresse et non un contenu typé. Accusé de réception : un lien de suivi à jeton
+  aléatoire, montré une fois, dont seul le hash est gardé (même principe que les invitations) ; `/report/status?token=…`
+  (`ReportStatusView`) lit l'état, la date et les motifs de la décision (art. 16.5). Jeton dans la requête, jamais dans
+  le chemin.
+- **Anti-robot auto-hébergé** (`internal/pow`, `web/src/lib/pow.ts`) : `GET /notices/challenge` sert un défi signé
+  par HMAC (clé dérivée de `JWT_SECRET`), un SHA-256 du sel suivi d'un nombre inférieur à 50 000, à résoudre en dix
+  minutes ; chaque défi ne sert qu'une fois (400 `challenge_failed`). Aucun tiers, aucun cookie. Le navigateur le résout
+  par WebCrypto, que les navigateurs ne donnent qu'en HTTPS : le formulaire le dit en clair sinon. Les trois routes
+  publiques sont en plus derrière le limiteur des routes d'authentification (`LOGIN_RATE_LIMIT` par minute et par
+  adresse IP). Il resservira à l'inscription libre (lot 5).
+- **Décision** : onglet « Visiteurs » de la modération (`PublicNotices`), en attente d'abord et du plus ancien au plus
+  récent ; « contenu retiré ou masqué » ou « sans suite », motifs obligatoires (2 000 caractères), lus par le
+  notifiant ; une décision ne se refait pas (409 `notice_state`). Le contenu lui-même se masque avec les outils des
+  autres onglets. Les signalements de visiteurs en attente comptent dans la pastille de la cloche (`open_notices`).
+- **Motif `illegal`** pour les membres aussi, en tête de la file de modération (`bool_or(reason = 'illegal')`).
+- **Conservation** : un signalement de visiteur décidé est effacé un an après sa décision (`RetainClosedReport`, la
+  règle des signalements des membres) ; le modérateur qui a décidé passe à `NULL` à la suppression de son compte
+  (G16). La politique de confidentialité nomme les données du notifiant ; les mentions légales renvoient au formulaire
+  au lieu de l'adresse de contact.
+- **Tests** : création (visiteur sans jeton, notifiant anonyme pour les abus sur mineurs, chaque refus de validation,
+  défi resservi ou faux), débit limité, suivi par jeton (inconnu : 404), décision (droits, état, motifs, conflit) ;
+  intégration : jeton haché, ordre de la file, purge ; `pow` (défi signé, expiré, modifié, resservi) ; front : la
+  preuve de travail dans l'environnement node (WebCrypto), formulaire, suivi, onglet de la modération, pied de page ;
+  scène Playwright « signalement » (son lien vers PHAROS manquait de hauteur au toucher). Avec elle, la scène
+  « collection » sur tablette démarre pendant « recadrage » et attend ses données plus de 5 s : le `h1` des scènes est
+  désormais attendu 15 s (passe seule, vérifié aussi sur le commit du lot 3, qui passait en entier).
+
+**Lot 4b (à suivre)**
+
 - **Signaler un profil** (pseudo, présentation, avatar), repris d'[`idées.md`](../idées.md).
 - **Exposé des motifs** : la notification d'un masquage donne le fondement (règle des conditions citée, ou contenu
   illicite) et le recours (« Contester » : revue par un autre modérateur ou un admin) ; le motif d'une désactivation
