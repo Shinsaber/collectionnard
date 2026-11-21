@@ -6,7 +6,9 @@ import {
   setTokens,
 } from "./tokens";
 import type {
+  AccountDeletion,
   Article,
+  EmailChange,
   LegalDocument,
   LegalDocumentCreate,
   LegalKind,
@@ -325,6 +327,14 @@ export const meApi = {
   /** Révoque toutes les sessions ; renvoie les nouveaux jetons de la session courante. */
   changePassword: (data: PasswordChange) =>
     http.put<LoginResponse>("/me/password", data).then((r) => r.data),
+  /** Phase 8, lot 2 (RGPD) : tout ce qui nomme le compte, en fichier JSON. */
+  exportAccount: () =>
+    download("/me/export", {}, "collectionnard-account.json"),
+  changeEmail: (data: EmailChange) =>
+    http.put<User>("/me/email", data).then((r) => r.data),
+  /** Supprime le compte ; ses sessions avec lui. */
+  deleteAccount: (data: AccountDeletion) =>
+    http.delete<void>("/me", { data }).then(() => undefined),
 };
 
 export const invitationApi = {
@@ -341,6 +351,9 @@ export const userApi = {
     http.put<User>(`/users/${id}`, data).then((r) => r.data),
   resetLink: (id: string) =>
     http.post<ResetLink>(`/users/${id}/reset-link`).then((r) => r.data),
+  /** Supprime un compte ; ses avis, commentaires et articles sont effacés (Phase 8). */
+  delete: (id: string) =>
+    http.delete<void>(`/users/${id}`).then(() => undefined),
 };
 
 // ── Item Types ────────────────────────────────────────────────────────

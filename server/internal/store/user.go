@@ -30,7 +30,7 @@ func scanUser(row pgx.Row, extra ...any) (*model.User, error) {
 func (s *PgStore) GetUserByUsername(ctx context.Context, username string) (*model.User, string, error) {
 	var passwordHash string
 	u, err := scanUser(s.pool.QueryRow(ctx,
-		`SELECT `+userColumns+`, password FROM users WHERE lower(username) = lower($1)`, username), &passwordHash)
+		`SELECT `+userColumns+`, password FROM users WHERE lower(username) = lower($1) AND NOT ghost`, username), &passwordHash)
 	if err != nil {
 		return nil, "", err
 	}

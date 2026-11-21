@@ -26,6 +26,35 @@ export default {
     incomplete:
       "Ce lien est incomplet : il lui manque son jeton. Recopiez-le en entier, ou demandez-en un nouveau à un administrateur.",
   },
+  myData: {
+    title: "Mes données",
+    intro:
+      "À tout moment, téléchargez tout ce que l'application garde de vous, changez votre adresse e-mail ou supprimez votre compte.",
+    exportTitle: "Exporter mes données",
+    exportHelp:
+      "Un fichier JSON : votre compte, vos collections, avis, commentaires, prêts, cadeaux, amis, notifications…",
+    export: "Télécharger mes données",
+    emailTitle: "Adresse e-mail",
+    emailCurrent: "Adresse actuelle : {email}",
+    emailNew: "Nouvelle adresse",
+    emailSubmit: "Changer d'adresse",
+    emailChanged: "Adresse e-mail changée.",
+    deleteTitle: "Supprimer mon compte",
+    deleteHelp:
+      "La suppression est immédiate et définitive. Vos collections, prêts, cadeaux réservés, amis et notifications partent avec le compte ; vos contributions au catalogue restent, sans votre nom. Vos identifiants sont gardés un an, comme la loi le demande à l'hébergeur, puis effacés.",
+    delete: "Supprimer mon compte…",
+    dialogTitle: "Supprimer mon compte",
+    dialogExport:
+      "Avant de partir, téléchargez vos données : rien ne pourra être récupéré.",
+    erase: "Effacer aussi mes avis, commentaires et articles",
+    eraseHelp:
+      "Sans cette case, ils restent, anonymes : vos notes comptent toujours dans les moyennes. Avec elle, ils sont effacés ; un commentaire laisse sa place vide dans sa discussion.",
+    password: "Mot de passe",
+    confirmDelete: "Supprimer définitivement",
+    confirmQuestion:
+      "Supprimer définitivement votre compte ? Cette action ne s'annule pas.",
+    deleted: "Votre compte est supprimé.",
+  },
   password: {
     title: "Mot de passe",
     current: "Mot de passe actuel",
@@ -79,6 +108,11 @@ export default {
     activeOf: "Compte de {name} actif",
     resetLink: "Lien de réinitialisation",
     resetLinkFor: "Lien de réinitialisation pour {name}",
+    delete: "Supprimer",
+    deleteFor: "Supprimer le compte de {name}",
+    deleteConfirm:
+      "Supprimer le compte de {name} ? Ses avis, commentaires et articles sont effacés, ses identifiants gardés un an. Cette action ne s'annule pas.",
+    deleted: "Compte de {name} supprimé.",
     resetLinkTitle: "Réinitialisation du mot de passe de {name}",
     disableConfirm:
       "Désactiver le compte de {name} ? Ses sessions sont fermées et il ne pourra plus se connecter.",

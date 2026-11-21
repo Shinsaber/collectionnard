@@ -15,13 +15,13 @@ var ErrLastAdmin = errors.New("last active admin")
 
 // ── Accounts (admin) ────────────────────────────────────────────────
 
-// ListUsers returns the accounts by username.
+// ListUsers returns the accounts by username, the « membre supprimé » one excepted.
 func (s *PgStore) ListUsers(ctx context.Context, pg model.Pagination) ([]model.User, int, error) {
 	var total int
-	if err := s.pool.QueryRow(ctx, `SELECT count(*) FROM users`).Scan(&total); err != nil {
+	if err := s.pool.QueryRow(ctx, `SELECT count(*) FROM users WHERE NOT ghost`).Scan(&total); err != nil {
 		return nil, 0, err
 	}
-	rows, err := s.pool.Query(ctx, `SELECT `+userColumns+` FROM users ORDER BY lower(username) LIMIT $1 OFFSET $2`,
+	rows, err := s.pool.Query(ctx, `SELECT `+userColumns+` FROM users WHERE NOT ghost ORDER BY lower(username) LIMIT $1 OFFSET $2`,
 		pg.PerPage, pg.Offset())
 	if err != nil {
 		return nil, 0, err
@@ -50,7 +50,7 @@ func (s *PgStore) UpdateUser(ctx context.Context, id uuid.UUID, in model.UserUpd
 	if _, err := tx.Exec(ctx, `SELECT id FROM users WHERE role = 'admin' FOR UPDATE`); err != nil {
 		return nil, err
 	}
-	u, err := scanUser(tx.QueryRow(ctx, `SELECT `+userColumns+` FROM users WHERE id = $1 FOR UPDATE`, id))
+	u, err := scanUser(tx.QueryRow(ctx, `SELECT `+userColumns+` FROM users WHERE id = $1 AND NOT ghost FOR UPDATE`, id))
 	if err != nil {
 		return nil, err
 	}
@@ -249,7 +249,7 @@ func (s *PgStore) CreatePasswordReset(ctx context.Context, userID uuid.UUID, tok
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 	var exists bool
-	if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM users WHERE id = $1)`, userID).Scan(&exists); err != nil {
+	if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM users WHERE id = $1 AND NOT ghost)`, userID).Scan(&exists); err != nil {
 		return err
 	}
 	if !exists {

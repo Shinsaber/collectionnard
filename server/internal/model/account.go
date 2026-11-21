@@ -100,3 +100,19 @@ type ResetPasswordRequest struct {
 	Token    string `json:"token"`
 	Password string `json:"password"`
 }
+
+// AccountFormat is the format of the export of an account (GET /me/export, Phase 8).
+const AccountFormat = "collectionnard.account"
+
+// EmailChange is the body of PUT /me/email.
+type EmailChange struct {
+	Email           string `json:"email"`
+	CurrentPassword string `json:"current_password"`
+}
+
+// AccountDeletion is the body of DELETE /me: the password, and whether the
+// reviews, comments and articles are erased (true) or anonymised (false).
+type AccountDeletion struct {
+	Password           string `json:"password"`
+	EraseContributions bool   `json:"erase_contributions"`
+}

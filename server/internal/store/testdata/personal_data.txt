@@ -24,16 +24,27 @@ users.disabled_at             | supprimée ; exportée
 users.updated_at              | supprimée ; exportée
 users.terms_version           | gardée un an avec les identifiants du compte fermé, preuve de l'acceptation des conditions (décision 6) ; exportée
 users.terms_accepted_at       | gardée un an avec les identifiants du compte fermé, preuve de l'acceptation des conditions (décision 6) ; exportée
+users.ghost                   | vrai pour le seul compte « membre supprimé », qui reçoit les contributions anonymisées ; jamais exporté
+
+# Identifiants d'un compte fermé (décision 6) : gardés un an, sans clé étrangère, le compte n'existant plus.
+closed_accounts.user_id           | gardé un an après la fermeture (purge au lot 3) ; jamais exporté (compte fermé)
+closed_accounts.username          | gardé un an après la fermeture ; jamais exporté (compte fermé)
+closed_accounts.email             | gardée un an après la fermeture, lecture admin seule ; jamais exportée (compte fermé)
+closed_accounts.created_at        | gardée un an après la fermeture ; jamais exportée (compte fermé)
+closed_accounts.terms_version     | gardée un an, preuve de l'acceptation des conditions ; jamais exportée (compte fermé)
+closed_accounts.terms_accepted_at | gardée un an, preuve de l'acceptation des conditions ; jamais exportée (compte fermé)
+closed_accounts.closed_at         | gardée un an ; jamais exportée (compte fermé)
+closed_accounts.closed_by_admin   | gardé un an ; jamais exporté (compte fermé)
 
 # Ce que le membre possède ou écrit.
-collections.user_id → users NO ACTION       | collections, lots, prêts et liens de partage supprimés avec le compte (lot 2 : passer en CASCADE, la suppression échoue aujourd'hui) ; exportées
-reviews.user_id → users CASCADE             | avis effacés ou anonymisés, au choix du membre (décision 5) ; exportés
-review_reactions.user_id → users CASCADE    | réactions effacées ou anonymisées et toujours comptées, au choix (décision 5) ; exportées
-comments.author_id → users CASCADE          | commentaires effacés (place vide dans le fil) ou anonymisés, au choix (décision 5) ; exportés
-item_articles.author_id → users CASCADE     | articles effacés ou anonymisés, au choix (décision 5) ; exportés
+collections.user_id → users CASCADE         | collections, lots, prêts, liens de partage et types acceptés supprimés avec le compte ; exportées
+reviews.user_id → users CASCADE             | avis effacés, ou anonymisés : rattachés au compte « membre supprimé », toujours comptés (décision 5) ; exportés
+review_reactions.user_id → users CASCADE    | réactions effacées, ou rattachées au compte « membre supprimé » et toujours comptées (décision 5) ; exportées
+comments.author_id → users CASCADE          | commentaires réduits à leur place vide, ou anonymisés ; dans les deux cas sous le compte « membre supprimé » (décision 5) ; exportés
+item_articles.author_id → users CASCADE     | articles effacés, ou anonymisés sous le compte « membre supprimé » (décision 5) ; exportés
 proposals.author_id → users CASCADE         | propositions supprimées (acceptée, elle est déjà dans le catalogue, sans auteur) ; exportées
 proposal_comments.author_id → users CASCADE | messages des propositions supprimés ; exportés
-reports.reporter_id → users CASCADE         | signalements faits supprimés (à revoir au lot 2 : un signalement clos se garde un an, décision 7) ; exportés
+reports.reporter_id → users CASCADE         | signalements gardés à la modération sous le compte « membre supprimé » (décision 7 : un signalement clos se garde un an) ; exportés
 recommendations.sender_id → users CASCADE   | recommandations envoyées supprimées ; exportées
 recommendations.recipient_id → users CASCADE | recommandations reçues supprimées ; exportées
 gift_reservations.giver_id → users CASCADE  | cadeaux réservés par le membre supprimés (décision 5) ; exportés

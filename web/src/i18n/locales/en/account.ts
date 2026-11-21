@@ -28,6 +28,34 @@ const en: typeof fr = {
     incomplete:
       "This link is incomplete: its token is missing. Copy it in full, or ask an administrator for a new one.",
   },
+  myData: {
+    title: "My data",
+    intro:
+      "At any time, download everything the application keeps about you, change your email address or delete your account.",
+    exportTitle: "Export my data",
+    exportHelp:
+      "A JSON file: your account, collections, reviews, comments, loans, gifts, friends, notifications…",
+    export: "Download my data",
+    emailTitle: "Email address",
+    emailCurrent: "Current address: {email}",
+    emailNew: "New address",
+    emailSubmit: "Change address",
+    emailChanged: "Email address changed.",
+    deleteTitle: "Delete my account",
+    deleteHelp:
+      "Deletion is immediate and final. Your collections, loans, reserved gifts, friends and notifications go with the account; your catalogue contributions remain, without your name. Your identifiers are kept for one year, as the law requires of the host, then erased.",
+    delete: "Delete my account…",
+    dialogTitle: "Delete my account",
+    dialogExport:
+      "Before leaving, download your data: nothing can be recovered.",
+    erase: "Also erase my reviews, comments and articles",
+    eraseHelp:
+      "Without this box, they remain, anonymous: your ratings still count in the averages. With it, they are erased; a comment leaves its place empty in its discussion.",
+    password: "Password",
+    confirmDelete: "Delete for good",
+    confirmQuestion: "Delete your account for good? This cannot be undone.",
+    deleted: "Your account is deleted.",
+  },
   password: {
     title: "Password",
     current: "Current password",
@@ -80,6 +108,11 @@ const en: typeof fr = {
     activeOf: "Account of {name} active",
     resetLink: "Reset link",
     resetLinkFor: "Reset link for {name}",
+    delete: "Delete",
+    deleteFor: "Delete the account of {name}",
+    deleteConfirm:
+      "Delete the account of {name}? Their reviews, comments and articles are erased, their identifiers kept for one year. This cannot be undone.",
+    deleted: "Account of {name} deleted.",
     resetLinkTitle: "Password reset for {name}",
     disableConfirm:
       "Disable the account of {name}? Their sessions are closed and they can no longer sign in.",

@@ -67,6 +67,11 @@ type Store interface {
 	CreatePasswordReset(ctx context.Context, userID uuid.UUID, tokenHash string, createdBy uuid.UUID, expiresAt time.Time) error
 	ResetPassword(ctx context.Context, tokenHash, passwordHash string) error
 
+	// Rights of a member on their data (Phase 8, lot 2)
+	ChangeEmail(ctx context.Context, id uuid.UUID, email string) (*model.User, error)
+	ExportAccount(ctx context.Context, id uuid.UUID) (map[string]json.RawMessage, error)
+	DeleteAccount(ctx context.Context, id uuid.UUID, erase, byAdmin bool) error
+
 	// Legal documents and acceptance of the terms (Phase 8, lot 1)
 	GetLegalDocument(ctx context.Context, kind string, version int) (*model.LegalDocument, error)
 	PublishLegalDocument(ctx context.Context, kind string, in model.LegalDocumentCreate, by uuid.UUID) (*model.LegalDocument, error)

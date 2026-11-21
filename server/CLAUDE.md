@@ -78,6 +78,13 @@ d'environnement (`config/config.go`) : `DATABASE_URL` et `JWT_SECRET` (≥ 32 ca
   réponses de connexion (`withPendingTerms`, défaut du `MockStore` : rien à accepter) ; l'inscription vérifie
   `terms_version` contre `TermsStatus` (`acceptedTerms` : 400 `terms_required`, 409 `terms_outdated`) et l'enregistre
   avec sa date.
+- Droits sur ses données (`handler/account_data.go`, `store/account_data.go`, Phase 8 lot 2, migration 033) : export
+  (`accountSections`, une requête par table, `to_jsonb(t) - secrets`, nommées comme leur table : le test
+  `TestAccountExportCoversPersonalData` les compare à la carte), `ChangeEmail`, `DeleteAccount` (identifiants dans
+  `closed_accounts`, contributions anonymisées ou effacées, puis `DELETE FROM users` et les règles du schéma). Le
+  compte « membre supprimé » (`users.ghost`, `ensureGhost`) ne se liste, ne se connecte, ne reçoit ni notification ni
+  lien de réinitialisation, ne se modifie ni ne se supprime : **toute nouvelle requête qui liste ou adresse un compte
+  ajoute `NOT ghost`**.
 - Données personnelles (Phase 8, garde G16, `TestPersonalDataIsMapped`, intégration) : toute clé étrangère vers `users`
   (avec sa règle `ON DELETE`) et toute colonne de `users` figurent dans `store/testdata/personal_data.txt`, avec leur
   sort à la suppression du compte et leur présence dans l'export. Une table qui nomme un membre, ou une règle changée,

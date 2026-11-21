@@ -212,7 +212,7 @@ func (s *PgStore) PutReview(ctx context.Context, itemID, userID uuid.UUID, in mo
 	_, err := s.pool.Exec(ctx,
 		`INSERT INTO reviews (user_id, item_id, review_type_id, criteria, rating, body, spoiler, lang, visibility, context_item_id)
 		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-		 ON CONFLICT (user_id, item_id) DO UPDATE SET
+		 ON CONFLICT (user_id, item_id) WHERE NOT anonymized DO UPDATE SET
 			review_type_id = EXCLUDED.review_type_id, criteria = EXCLUDED.criteria, rating = EXCLUDED.rating,
 			context_item_id = EXCLUDED.context_item_id,
 			body = EXCLUDED.body, spoiler = EXCLUDED.spoiler, lang = EXCLUDED.lang, visibility = EXCLUDED.visibility`,

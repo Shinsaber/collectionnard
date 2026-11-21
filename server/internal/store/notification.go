@@ -22,7 +22,7 @@ func (s *PgStore) CreateNotifications(ctx context.Context, userIDs []uuid.UUID, 
 		return err
 	}
 	_, err = s.pool.Exec(ctx, `INSERT INTO notifications (user_id, kind, payload)
-		SELECT DISTINCT u, $2, $3::jsonb FROM unnest($1::uuid[]) u`, userIDs, kind, raw)
+		SELECT DISTINCT u.id, $2, $3::jsonb FROM users u WHERE u.id = ANY($1::uuid[]) AND NOT u.ghost`, userIDs, kind, raw)
 	return err
 }
 

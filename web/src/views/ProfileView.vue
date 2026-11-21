@@ -165,12 +165,15 @@
 
     <BlocksCard />
 
+    <MyDataCard />
+
     <InvitationsCard v-if="auth.user?.can_invite" :admin="auth.isAdmin" />
   </div>
 </template>
 
 <script setup lang="ts">
-// Mon profil (P4-0) : nom affiché, présentation, avatar ; mot de passe ; invitations si permises.
+// Mon profil (P4-0) : nom affiché, présentation, avatar ; mot de passe ; mes données (export, e-mail, suppression du
+// compte, Phase 8) ; invitations si permises.
 import { computed, ref, useId, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { meApi, reviewApi, uploadApi } from "@/api/client";
@@ -178,6 +181,7 @@ import { useAuthStore } from "@/stores/auth";
 import { useNotify } from "@/composables/useNotify";
 import PageHeader from "@/components/common/PageHeader.vue";
 import BlocksCard from "@/components/account/BlocksCard.vue";
+import MyDataCard from "@/components/account/MyDataCard.vue";
 import InvitationsCard from "@/components/account/InvitationsCard.vue";
 import PasswordFields from "@/components/account/PasswordFields.vue";
 import UserAvatar from "@/components/account/UserAvatar.vue";

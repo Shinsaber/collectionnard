@@ -104,6 +104,18 @@ export interface RegisterRequest {
   terms_version?: number;
 }
 
+/** PUT /me/email (Phase 8, lot 2). */
+export interface EmailChange {
+  email: string;
+  current_password: string;
+}
+
+/** DELETE /me : effacer (vrai) ou anonymiser (faux) avis, commentaires et articles. */
+export interface AccountDeletion {
+  password: string;
+  erase_contributions: boolean;
+}
+
 export interface ResetLink {
   token: string;
   expires_at: string;

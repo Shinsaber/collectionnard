@@ -2,6 +2,7 @@ package testutil
 
 import (
 	"context"
+	"encoding/json"
 	"time"
 
 	"github.com/google/uuid"
@@ -98,6 +99,27 @@ func (m *MockStore) CreatePasswordReset(ctx context.Context, userID uuid.UUID, t
 func (m *MockStore) ResetPassword(ctx context.Context, tokenHash, passwordHash string) error {
 	if m.ResetPasswordFn != nil {
 		return m.ResetPasswordFn(ctx, tokenHash, passwordHash)
+	}
+	return store.ErrNotFound
+}
+
+func (m *MockStore) ChangeEmail(ctx context.Context, id uuid.UUID, email string) (*model.User, error) {
+	if m.ChangeEmailFn != nil {
+		return m.ChangeEmailFn(ctx, id, email)
+	}
+	return nil, store.ErrNotFound
+}
+
+func (m *MockStore) ExportAccount(ctx context.Context, id uuid.UUID) (map[string]json.RawMessage, error) {
+	if m.ExportAccountFn != nil {
+		return m.ExportAccountFn(ctx, id)
+	}
+	return nil, store.ErrNotFound
+}
+
+func (m *MockStore) DeleteAccount(ctx context.Context, id uuid.UUID, erase, byAdmin bool) error {
+	if m.DeleteAccountFn != nil {
+		return m.DeleteAccountFn(ctx, id, erase, byAdmin)
 	}
 	return store.ErrNotFound
 }

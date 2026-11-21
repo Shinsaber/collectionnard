@@ -297,27 +297,43 @@ aurait fallu deux exceptions aux gardes, la règle redocly « une réponse 4XX �
   ignoré à l'import. L'instance publique le pose à `CC-BY-SA-4.0`.
 - Reste au lot 7 : les notices des modules Go dans l'image du serveur.
 
-### Lot 2 — Droits sur ses données
+### Lot 2 — Droits sur ses données (livré le 2026-11-21)
 
-- **Export du compte** (`GET /me/export`, format `collectionnard.account`) : profil, collections et lots, prêts,
-  cadeaux offerts et reçus, avis, réactions, commentaires, articles, propositions, recommandations, amis et liens
-  d'ami, blocages, notifications, invitations, liens de partage, URL des images. Il respecte les règles de visibilité
-  existantes : les réservations faites sur ses propres listes de souhaits restent cachées au propriétaire (P7-4).
-- **Rectification de l'e-mail** (`PUT /me/email`, mot de passe demandé).
-- **Suppression du compte** (`DELETE /me`, mot de passe et choix des contributions dans le corps ; `DELETE
-  /users/{id}` pour un admin, qui efface les contributions) : migration qui fixe la règle de chaque clé étrangère selon
-  la carte du lot 0 (`collections.user_id` en cascade) et rend l'auteur facultatif sur les avis, commentaires,
-  articles et réactions ; dernier admin protégé (409 `last_admin`), identifiants gardés un an (décision 6), images
-  orphelines laissées à la purge.
-- **Contributions anonymisées** (décision 5) : affichées « Membre supprimé », sans lien de profil ; une note anonymisée
-  reste dans les moyennes, une réaction reste comptée ; le contenu reste soumis à la modération. Les traces de la
-  décision 6 relient encore le contenu au compte fermé pendant un an, en lecture admin seule.
-- **Front** : section « Mes données » de « Mon profil » : exporter, modifier l'e-mail, supprimer le compte (rappel de
-  l'export, case « Effacer mes avis, commentaires et articles » — décochée, ils sont anonymisés —, saisie du mot de
-  passe, confirmation `danger`).
-- **Tests** : après une suppression, plus aucune ligne ne nomme le compte hors des exceptions déclarées dans la carte,
-  dans les deux choix ; l'export couvre chaque table de la carte et ne contient aucune réservation faite sur les listes
-  du propriétaire.
+- **Export du compte** (`GET /me/export`, format `collectionnard.account`, pièce jointe) : le compte sous `users` (sans
+  mot de passe), puis une liste par table qui le nomme — collections, lots, prêts et emprunts, liens de partage,
+  avis, réactions, commentaires, articles, propositions et leurs messages, signalements, recommandations, cadeaux
+  offerts et reçus, notifications, blocages faits, amitiés, liens d'ami, invitations, historique du catalogue. Jamais un
+  jeton ni une empreinte, jamais ce qu'un autre garde pour lui : la note du prêteur dans un emprunt, celle de l'offrant
+  dans un cadeau reçu, une réservation sur ses propres listes avant sa remise (P7-4), un blocage qui le vise.
+- **Rectification de l'e-mail** (`PUT /me/email`, mot de passe demandé ; 409 `account_exists`).
+- **Suppression du compte** (`DELETE /me`, mot de passe et `erase_contributions` ; `DELETE /users/{id}` pour un admin,
+  qui efface les contributions, jamais son propre compte : 409 `self_lockout`) ; dernier admin actif protégé (409
+  `last_admin`). Migration 033 : `collections.user_id` en cascade ; identifiants gardés un an dans `closed_accounts`
+  (décision 6, purge au lot 3) ; index des douze clés étrangères vers `users` que la liste des exceptions réservait à
+  la suppression de compte (elle les perd toutes).
+- **Anonymiser sans rendre l'auteur facultatif** : les contributions anonymisées passent au compte « membre supprimé »
+  (`users.ghost`, un seul, créé à la première suppression : sans e-mail réel ni mot de passe utilisable, nom hors du
+  format d'inscription, profil privé, absent des listes d'admin, sans notification, ni modifiable ni supprimable).
+  Rendre l'auteur facultatif aurait touché une cinquantaine de requêtes et la logique de confidentialité et de
+  blocage ; ce compte unique est aussi anonyme, puisque rien ne relie entre elles les contributions d'une même
+  personne. L'unicité (membre, item) des avis ne vaut plus pour un avis anonymisé ; une réaction ou un signalement
+  ouvert identiques à ceux que le compte porte déjà s'y fondent.
+- **Ce que devient chaque contribution** : anonymisés, avis (toujours comptés dans les moyennes), commentaires,
+  articles et réactions restent ; effacés, avis, articles et réactions partent, un commentaire garde sa place vide
+  dans sa discussion. Les signalements restent à la modération (décision 7) ; le prêt reçu reste chez le prêteur,
+  sous le nom figé ; un cadeau réservé par le compte part.
+- **Écart avec la décision 5** : un contenu anonymisé se lit « Un membre », comme tout contenu dont l'auteur n'est pas
+  nommé, et non « Membre supprimé » : le compte qui le porte a un profil privé, que la logique existante ne nomme
+  jamais. À reprendre si le mainteneur tient au libellé.
+- **Front** : carte « Mes données » de « Mon profil » (télécharger ses données ; changer d'adresse ; supprimer son
+  compte : rappel de l'export, case « Effacer aussi mes avis, commentaires et articles » décochée, mot de passe,
+  confirmation `danger`, retour à la connexion) ; bouton « Supprimer » sur la page admin « Utilisateurs », sauf sur
+  son propre compte.
+- **Tests** : après une suppression, dans les deux choix, aucune clé étrangère vers `users` ne nomme plus le compte
+  (lues dans le schéma), l'identifiant est dans `closed_accounts`, le compte « membre supprimé » ne se liste, ne se
+  connecte ni ne se supprime ; l'export, sur une copie du seed, ne laisse sortir ni empreinte, ni note d'un autre, ni
+  réservation sur ses listes ; un test unitaire vérifie que l'export a une section pour chaque table que la carte
+  déclare exportée, et l'inverse (`store/account_sections_test.go`).
 
 ### Lot 3 — Conservation
 

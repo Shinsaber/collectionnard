@@ -142,6 +142,9 @@ func (h *Handler) Router() chi.Router {
 		r.Put("/api/v1/me/profile", h.UpdateProfile)
 		r.Put("/api/v1/me/password", h.ChangePassword)
 		r.Post("/api/v1/me/terms", h.AcceptTerms)
+		r.Get("/api/v1/me/export", h.ExportAccount)
+		r.Put("/api/v1/me/email", h.ChangeEmail)
+		r.Delete("/api/v1/me", h.DeleteMyAccount)
 		// Invitations : admins, ou membres si MEMBER_INVITES (contrôlé par le handler).
 		r.Get("/api/v1/invitations", h.ListInvitations)
 		r.Post("/api/v1/invitations", h.CreateInvitation)
@@ -323,6 +326,7 @@ func (h *Handler) Router() chi.Router {
 			r.Get("/api/v1/users", h.ListUsers)
 			r.Put("/api/v1/users/{id}", h.UpdateUser)
 			r.Post("/api/v1/users/{id}/reset-link", h.CreateResetLink)
+			r.Delete("/api/v1/users/{id}", h.DeleteUser)
 			r.Post("/api/v1/legal/{kind}", h.PublishLegalDocument)
 
 			r.Get("/api/v1/export", h.ExportCatalog)

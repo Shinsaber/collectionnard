@@ -476,6 +476,37 @@ components:
           type: boolean
           description: Les autres membres peuvent me recommander des items ; absent = `true`.
 
+    EmailChange:
+      type: object
+      required: [email, current_password]
+      properties:
+        email: { type: string, format: email }
+        current_password: { type: string }
+
+    AccountDeletion:
+      type: object
+      required: [password]
+      properties:
+        password: { type: string }
+        erase_contributions:
+          type: boolean
+          description: Effacer les avis, commentaires, articles et réactions ; absent ou faux, ils sont anonymisés.
+
+    AccountExport:
+      type: object
+      description: |
+        Export d'un compte (`collectionnard.account`, Phase 8) : `users` (le compte, sans mot de passe), puis une liste
+        par table qui le nomme, lignes en objets JSON (colonnes de la table, sans jeton ni empreinte).
+      required: [format, version, exported_at, users]
+      properties:
+        format: { type: string, enum: [collectionnard.account] }
+        version: { type: integer, enum: [1] }
+        exported_at: { type: string, format: date-time }
+        users: { type: object, additionalProperties: true }
+      additionalProperties:
+        type: array
+        items: { type: object, additionalProperties: true }
+
     PasswordChange:
       type: object
       required: [current_password, new_password]
@@ -3833,6 +3864,117 @@ paths:
               schema: { $ref: "#/components/schemas/Error" }
         "500": { $ref: "#/components/responses/InternalError" }
 
+  /me:
+    delete:
+      tags: [Users]
+      summary: Supprimer mon compte
+      description: |
+        Phase 8, lot 2 (RGPD, droit à l'effacement). Le mot de passe est demandé. `erase_contributions` choisit le sort
+        des avis, commentaires, articles et réactions : effacés (un commentaire garde sa place vide dans son fil), ou,
+        à faux, anonymisés — rattachés au compte « membre supprimé », toujours comptés dans les moyennes, sans rien qui
+        les relie entre eux. Les contributions au catalogue restent sans auteur ; les signalements restent à la
+        modération ; les identifiants du compte sont gardés un an (obligation de l'hébergeur) ; le reste part avec lui.
+        Les sessions sont closes.
+      operationId: deleteMyAccount
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AccountDeletion" }
+      responses:
+        "204":
+          description: Compte supprimé.
+        "400":
+          description: JSON invalide (`bad_request`).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403":
+          description: Mot de passe incorrect (`wrong_password`).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "404":
+          description: Le compte du jeton n'existe plus (`not_found`).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: Dernier admin actif de l'instance (`last_admin`) ; en nommer un autre d'abord.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "500": { $ref: "#/components/responses/InternalError" }
+
+  /me/export:
+    get:
+      tags: [Users]
+      summary: Exporter mes données
+      description: |
+        Phase 8, lot 2 (RGPD, droits d'accès et à la portabilité) : tout ce qui nomme le compte, au format
+        `collectionnard.account`, en pièce jointe
+        (`Content-Disposition: attachment; filename="collectionnard-account-<date>.json"`). Le compte sous `users` (sans
+        mot de passe), puis une liste par table. Jamais un jeton ni une empreinte ; jamais ce qu'un autre membre garde
+        pour lui : la note d'un prêteur ou d'un offrant, les réservations faites sur ses propres listes avant leur
+        remise, les blocages qui le visent.
+      operationId: exportAccount
+      responses:
+        "200":
+          description: Les données du compte.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AccountExport" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404":
+          description: Le compte du jeton n'existe plus (`not_found`).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/InternalError" }
+
+  /me/email:
+    put:
+      tags: [Users]
+      summary: Changer mon adresse e-mail
+      description: Phase 8, lot 2 (RGPD, droit de rectification). Le mot de passe actuel est demandé.
+      operationId: changeEmail
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EmailChange" }
+      responses:
+        "200":
+          description: Adresse changée.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/User" }
+        "400":
+          description: JSON invalide (`bad_request`) ; adresse invalide (`invalid_email`).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403":
+          description: Mot de passe incorrect (`wrong_password`).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "404":
+          description: Le compte du jeton n'existe plus (`not_found`).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: Adresse déjà utilisée par un autre compte (`account_exists`).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "500": { $ref: "#/components/responses/InternalError" }
+
   /me/terms:
     post:
       tags: [Legal]
@@ -4317,6 +4459,39 @@ paths:
                   value: { error: self_lockout, message: an admin cannot disable or demote themself }
                 last:
                   value: { error: last_admin, message: the last active admin cannot be disabled or demoted }
+        "500": { $ref: "#/components/responses/InternalError" }
+
+    delete:
+      tags: [Users]
+      summary: Supprimer un compte
+      description: |
+        **Admin uniquement** (Phase 8, lot 2) : supprime un compte et **efface** ses avis, commentaires (réduits à leur
+        place vide dans leur fil) et articles ; ses signalements restent à la modération, sous le compte « membre
+        supprimé ». Ses identifiants sont gardés un an (obligation de l'hébergeur), le reste part avec lui (collections,
+        lots, prêts, cadeaux réservés, amis, notifications…). Un admin supprime son propre compte par `DELETE /me`.
+      operationId: deleteUser
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "204":
+          description: Compte supprimé.
+        "400":
+          description: Identifiant invalide (`bad_request`).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404":
+          description: Compte inconnu (`not_found`).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: Son propre compte (`self_lockout`, passer par `DELETE /me`), ou le dernier admin actif (`last_admin`).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
         "500": { $ref: "#/components/responses/InternalError" }
 
   /users/{id}/reset-link:

@@ -690,7 +690,9 @@ CC BY-SA 4.0 ; refresh token en cookie `HttpOnly`.
 - [x] **Lot 1b — Sources et licences** (2026-11-20) : quatrième texte édité (licence du catalogue, sources ouvertes,
       lien éventuel vers le code ; migration 032), notices des logiciels et polices produites à la construction, lien
       depuis chaque fiche, licence `CATALOG_LICENSE` dans l'export du catalogue.
-- [ ] **Lot 2 — Droits sur ses données** : export du compte, rectification de l'e-mail, suppression du compte.
+- [x] **Lot 2 — Droits sur ses données** (2026-11-21) : export du compte, rectification de l'e-mail, suppression du
+      compte (contributions effacées ou anonymisées sous le compte « membre supprimé », identifiants gardés un an ;
+      migration 033).
 - [ ] **Lot 3 — Conservation** : traces d'identification (LCEN), purges selon les durées décidées, rotation des
       journaux.
 - [ ] **Lot 4 — Signalement et modération** : signalement par tout visiteur, motif « illicite », profil signalable,

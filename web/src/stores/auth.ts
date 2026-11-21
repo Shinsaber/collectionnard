@@ -8,6 +8,7 @@ import {
   setTokens,
 } from "@/api/tokens";
 import type {
+  AccountDeletion,
   LoginRequest,
   LoginResponse,
   PasswordChange,
@@ -92,6 +93,14 @@ export const useAuthStore = defineStore("auth", () => {
     user.value = null;
   }
 
+  /** Phase 8, lot 2 : le compte est supprimé ; ses sessions avec lui, sa copie sur l'appareil aussi. */
+  async function deleteAccount(data: AccountDeletion) {
+    await meApi.deleteAccount(data);
+    clearSession();
+    clearScanEntries();
+    await clearOfflineData();
+  }
+
   async function logout() {
     const refreshToken = getRefreshToken();
     clearSession();
@@ -118,6 +127,7 @@ export const useAuthStore = defineStore("auth", () => {
     register,
     changePassword,
     acceptTerms,
+    deleteAccount,
     fetchMe,
     logout,
   };

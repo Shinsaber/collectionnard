@@ -259,4 +259,8 @@ et gardes G13 à G16 (stockages, CSP sans tiers, cookies déclarés, carte des d
 modèles fr / en (`web/src/legal/templates/`), mode « document » de `lib/markdown.ts`. **Lot 1b** le même jour :
 « Sources et licences », quatrième texte édité (décision du mainteneur, plutôt qu'une route `/about` qui aurait
 demandé deux exceptions aux gardes ; migration 032), notices des logiciels produites par `web/scripts/licenses.mjs` à la
-construction, lien depuis chaque fiche, `CATALOG_LICENSE` dans l'export du catalogue.
+construction, lien depuis chaque fiche, `CATALOG_LICENSE` dans l'export du catalogue. **Lot 2 livré le 2026-11-21** : export du compte (`GET /me/export`,
+`collectionnard.account`), `PUT /me/email`, suppression du compte (`DELETE /me` avec choix d'effacer ou d'anonymiser,
+`DELETE /users/{id}` admin qui efface) ; contributions anonymisées rattachées au compte « membre supprimé »
+(`users.ghost`, exclu de toute liste ou adresse de compte), identifiants gardés un an dans `closed_accounts`
+(migration 033) ; carte « Mes données » du profil ; écart noté : un contenu anonymisé se lit « Un membre ».

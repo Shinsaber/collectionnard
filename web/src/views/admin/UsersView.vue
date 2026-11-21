@@ -65,7 +65,7 @@
             />
           </template>
         </ElTableColumn>
-        <ElTableColumn width="190" align="right">
+        <ElTableColumn width="300" align="right">
           <template #default="{ row }">
             <!-- Nommé par son compte, et occupé le temps de la requête : un double clic créait deux liens (audit U-048). -->
             <ElButton
@@ -80,6 +80,21 @@
             >
               <i class="pi pi-key mr-2" aria-hidden="true"></i>
               {{ t("account.users.resetLink") }}
+            </ElButton>
+            <!-- Phase 8 : son propre compte se supprime depuis « Mon profil ». -->
+            <ElButton
+              v-if="(row as User).id !== auth.user?.id"
+              size="small"
+              type="danger"
+              plain
+              :loading="deleting === (row as User).id"
+              :aria-label="
+                t('account.users.deleteFor', { name: (row as User).username })
+              "
+              data-test="delete-user"
+              @click="remove(row as User)"
+            >
+              {{ t("account.users.delete") }}
             </ElButton>
           </template>
         </ElTableColumn>
@@ -194,6 +209,30 @@ async function resetLink(u: User) {
     notifyError(e);
   } finally {
     linking.value = null;
+  }
+}
+
+/** Phase 8, lot 2 : ses avis, commentaires et articles sont effacés, ses identifiants gardés un an. */
+const deleting = ref<string | null>(null);
+async function remove(u: User) {
+  const name = u.username;
+  const ok = await confirm({
+    message: t("account.users.deleteConfirm", { name }),
+    confirmText: t("account.users.delete"),
+    danger: true,
+  });
+  if (!ok) return;
+  deleting.value = u.id;
+  try {
+    await userApi.delete(u.id);
+    notifySuccess(t("account.users.deleted", { name }));
+    await load(
+      users.value.length === 1 && page.value > 1 ? page.value - 1 : page.value,
+    );
+  } catch (e) {
+    notifyError(e);
+  } finally {
+    deleting.value = null;
   }
 }
 

@@ -60,8 +60,8 @@ func TestForeignKeysAreIndexed(t *testing.T) {
 	guard.Check(t, "testdata/unindexed_foreign_keys.txt", missing)
 }
 
-// G16 — every column that names a member (a foreign key to users, and the
-// columns of users itself) is declared in testdata/personal_data.txt with what
+// G16 — every column that names a member (a foreign key to users, the columns
+// of users itself and of closed_accounts, which keeps them a year) is declared in testdata/personal_data.txt with what
 // becomes of it when the account is deleted and whether the account export
 // carries it (Phase 8, docs/phases/ouverture-publique.md, lots 0 and 2). A table
 // added with a reference to a member fails here until its fate is written; the
@@ -76,8 +76,8 @@ func TestPersonalDataIsMapped(t *testing.T) {
 		JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = c.conkey[1]
 		WHERE c.contype = 'f' AND c.confrelid = 'users'::regclass
 		UNION ALL
-		SELECT 'users.' || column_name FROM information_schema.columns
-		WHERE table_schema = 'public' AND table_name = 'users'
+		SELECT table_name || '.' || column_name FROM information_schema.columns
+		WHERE table_schema = 'public' AND table_name IN ('users', 'closed_accounts')
 		ORDER BY 1`)
 	if err != nil {
 		t.Fatal(err)
