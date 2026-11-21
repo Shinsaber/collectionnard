@@ -50,3 +50,11 @@ func (m *MockStore) DecideAppeal(ctx context.Context, id, moderatorID uuid.UUID,
 	}
 	return nil, store.ErrNotFound
 }
+
+// HiddenProfile defaults to a profile not hidden: the current user's answers ask for it.
+func (m *MockStore) HiddenProfile(ctx context.Context, userID uuid.UUID) (*model.HiddenProfile, error) {
+	if m.HiddenProfileFn != nil {
+		return m.HiddenProfileFn(ctx, userID)
+	}
+	return nil, store.ErrNotFound
+}

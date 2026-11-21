@@ -47,8 +47,8 @@ func (h *Handler) CreateReport(w http.ResponseWriter, r *http.Request) {
 	in.Details = strings.TrimSpace(in.Details)
 	switch {
 	case in.TargetKind != model.ReportTargetReview && in.TargetKind != model.ReportTargetComment &&
-		in.TargetKind != model.ReportTargetArticle:
-		respondValidationError(w, "target_kind must be review, comment or article", map[string]any{"fields": map[string]string{"target_kind": "unsupported"}})
+		in.TargetKind != model.ReportTargetArticle && in.TargetKind != model.ReportTargetProfile:
+		respondValidationError(w, "target_kind must be review, comment, article or profile", map[string]any{"fields": map[string]string{"target_kind": "unsupported"}})
 		return
 	case !slices.Contains(model.ReportReasons, in.Reason):
 		respondValidationError(w, "unknown reason", map[string]any{"fields": map[string]string{"reason": "unknown"}})
@@ -56,6 +56,15 @@ func (h *Handler) CreateReport(w http.ResponseWriter, r *http.Request) {
 	case utf8.RuneCountInString(in.Details) > maxReportDetails:
 		respondValidationError(w, "details too long", map[string]any{"fields": map[string]string{"details": "too long"}})
 		return
+	}
+	if in.TargetKind == model.ReportTargetProfile {
+		// A profile is named by its username: an account id is never public (Phase 8, lot 4c).
+		u, _, err := h.Store.GetUserByUsername(r.Context(), in.Username)
+		if err != nil {
+			handleStoreError(w, r, err)
+			return
+		}
+		in.TargetID = u.ID
 	}
 	viewer, err := h.viewer(r)
 	if err != nil {
@@ -95,6 +104,15 @@ func (h *Handler) CreateReport(w http.ResponseWriter, r *http.Request) {
 // a review listed for them, or a comment of a thread open to them.
 func (h *Handler) reportable(r *http.Request, kind string, id uuid.UUID, viewer privacy.Viewer) (uuid.UUID, bool, error) {
 	switch kind {
+	case model.ReportTargetProfile:
+		// A profile shown to the reader with something more than its name (Phase 8, lot 4c); hidden, it shows nothing.
+		u, err := h.Store.GetUserByID(r.Context(), id)
+		if err != nil {
+			return uuid.Nil, false, err
+		}
+		shown := u.DisabledAt == nil && privacy.CanView(u.ProfileVisibility, u.ID, viewer) &&
+			(u.DisplayName != nil || u.Bio != nil || u.Avatar != nil)
+		return u.ID, shown, nil
 	case model.ReportTargetArticle:
 		a, err := h.Store.GetArticle(r.Context(), id)
 		if err != nil {
@@ -201,6 +219,19 @@ func (h *Handler) DismissCommentReports(w http.ResponseWriter, r *http.Request) 
 	h.moderate(w, r, model.ReportTargetComment, model.ModerationDismiss)
 }
 
+// Profiles (Phase 8, lot 4c): hiding sets aside the display name, bio and avatar; restoring puts them back.
+func (h *Handler) HideProfile(w http.ResponseWriter, r *http.Request) {
+	h.moderate(w, r, model.ReportTargetProfile, model.ModerationHide)
+}
+
+func (h *Handler) RestoreProfile(w http.ResponseWriter, r *http.Request) {
+	h.moderate(w, r, model.ReportTargetProfile, model.ModerationRestore)
+}
+
+func (h *Handler) DismissProfileReports(w http.ResponseWriter, r *http.Request) {
+	h.moderate(w, r, model.ReportTargetProfile, model.ModerationDismiss)
+}
+
 // moderate applies an action to a review or a comment; a hide needs a reason,
 // shown to the author.
 func (h *Handler) moderate(w http.ResponseWriter, r *http.Request, kind, action string) {
@@ -254,6 +285,7 @@ func (h *Handler) moderate(w http.ResponseWriter, r *http.Request, kind, action 
 		model.ReportTargetReview:  {model.ModerationHide: model.NotifyReviewHidden, model.ModerationRestore: model.NotifyReviewRestored},
 		model.ReportTargetComment: {model.ModerationHide: model.NotifyCommentHidden, model.ModerationRestore: model.NotifyCommentRestore},
 		model.ReportTargetArticle: {model.ModerationHide: model.NotifyArticleHidden, model.ModerationRestore: model.NotifyArticleRestored},
+		model.ReportTargetProfile: {model.ModerationHide: model.NotifyProfileHidden, model.ModerationRestore: model.NotifyProfileRestored},
 	}
 	if n := notify[kind][action]; n != "" {
 		h.notifyModeration(r, res, n, map[string]any{

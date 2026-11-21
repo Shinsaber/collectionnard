@@ -199,6 +199,9 @@ func (h *Handler) UpdateProfile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.trace(r, user.ID, model.TraceProfile, user.ID.String())
+	if !h.withHiddenProfile(w, r, user) {
+		return
+	}
 	respondJSON(w, http.StatusOK, user)
 }
 

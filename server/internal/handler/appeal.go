@@ -20,10 +20,10 @@ import (
 // moderatedKind reads the {kind} of a path: a content that can be hidden (400 otherwise).
 func moderatedKind(w http.ResponseWriter, r *http.Request) (string, bool) {
 	switch kind := chi.URLParam(r, "kind"); kind {
-	case model.ReportTargetReview, model.ReportTargetComment, model.ReportTargetArticle:
+	case model.ReportTargetReview, model.ReportTargetComment, model.ReportTargetArticle, model.ReportTargetProfile:
 		return kind, true
 	}
-	respondError(w, http.StatusBadRequest, "bad_request", "kind must be review, comment or article")
+	respondError(w, http.StatusBadRequest, "bad_request", "kind must be review, comment, article or profile")
 	return "", false
 }
 

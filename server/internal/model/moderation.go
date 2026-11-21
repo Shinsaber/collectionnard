@@ -48,8 +48,10 @@ const (
 type ReportCreate struct {
 	TargetKind string    `json:"target_kind"`
 	TargetID   uuid.UUID `json:"target_id"`
-	Reason     string    `json:"reason"`
-	Details    string    `json:"details"`
+	// Username names a reported profile (target_kind profile, Phase 8 lot 4c): an account id is never public.
+	Username string `json:"username,omitempty"`
+	Reason   string `json:"reason"`
+	Details  string `json:"details"`
 }
 
 // Report is a report as the moderators see it.
@@ -86,6 +88,8 @@ type ModerationItem struct {
 	Comment *Comment `json:"comment,omitempty"`
 	// Article: the reported article (target_kind article).
 	Article *Article `json:"article,omitempty"`
+	// Profile: the reported profile (target_kind profile, Phase 8 lot 4c).
+	Profile *PublicProfile `json:"profile,omitempty"`
 	// ReviewType: labels of its criteria.
 	ReviewType  *ReviewType     `json:"review_type,omitempty"`
 	Item        *Item           `json:"item,omitempty"`

@@ -443,6 +443,16 @@ components:
           description: |
             `GET /auth/me` et réponses de connexion seulement — version des conditions d'utilisation que le membre
             doit accepter (`POST /me/terms`) ; absente quand il n'a rien à accepter.
+        profile_hidden:
+          type: object
+          required: [reason, hidden_at]
+          description: |
+            `GET /auth/me`, `PUT /me/profile` et réponses de connexion seulement (Phase 8, lot 4c) — profil masqué par la
+            modération : `display_name`, `bio` et `avatar` sont alors sa copie mise à l'écart, lue par son seul
+            titulaire, qui la modifie ; la page de la décision est `GET /me/moderation/profile/{id}`.
+          properties:
+            reason: { type: string }
+            hidden_at: { type: string, format: date-time }
         created_at:
           type: string
           format: date-time
@@ -607,7 +617,7 @@ components:
       description: Exposé des motifs du dernier masquage d'un contenu, tel que son auteur le lit (art. 17).
       required: [target_kind, target_id, hidden, reason, excerpt, decided_at]
       properties:
-        target_kind: { type: string, enum: [review, comment, article] }
+        target_kind: { type: string, enum: [review, comment, article, profile] }
         target_id: { type: string, format: uuid }
         item_id: { type: string, format: uuid, description: "Fiche du contenu, absente s'il a été supprimé." }
         hidden: { type: boolean, description: Encore masqué ; seul un contenu masqué se conteste. }
@@ -633,7 +643,7 @@ components:
       required: [id, target_kind, target_id, message, status, created_at]
       properties:
         id: { type: string, format: uuid }
-        target_kind: { type: string, enum: [review, comment, article] }
+        target_kind: { type: string, enum: [review, comment, article, profile] }
         target_id: { type: string, format: uuid }
         message: { type: string }
         status: { type: string, enum: [open, upheld, overturned] }
@@ -1522,14 +1532,18 @@ components:
 
     ReportCreate:
       type: object
-      required: [target_kind, target_id, reason]
+      required: [target_kind, reason]
       properties:
         target_kind:
           type: string
-          enum: [review, comment, article]
+          enum: [review, comment, article, profile]
         target_id:
           type: string
           format: uuid
+          description: Contenu signalé ; obligatoire, sauf pour un profil, désigné par `username`.
+        username:
+          type: string
+          description: Profil signalé (`target_kind` `profile`, Phase 8 lot 4c) — l'identifiant d'un compte n'est jamais public.
         reason:
           type: string
           enum: [abusive, harassment, spoiler, spam, off_topic, illegal, other]
@@ -1578,6 +1592,9 @@ components:
           $ref: "#/components/schemas/Comment"
         article:
           $ref: "#/components/schemas/Article"
+        profile:
+          allOf: [{ $ref: "#/components/schemas/PublicProfile" }]
+          description: Profil signalé (`target_kind` `profile`, Phase 8 lot 4c), tel que ses lecteurs le voient.
         review_type:
           $ref: "#/components/schemas/ReviewType"
         item:
@@ -4224,7 +4241,7 @@ paths:
         état actuel, et sa dernière contestation. Ni le modérateur ni le décideur de la contestation ne sont nommés.
       operationId: getModerationDecision
       parameters:
-        - { name: kind, in: path, required: true, schema: { type: string, enum: [review, comment, article] } }
+        - { name: kind, in: path, required: true, schema: { type: string, enum: [review, comment, article, profile] } }
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
         "200":
@@ -4254,7 +4271,7 @@ paths:
         admin, réexamine la décision. Une contestation ouverte au plus par contenu ; 20 écritures par heure.
       operationId: createAppeal
       parameters:
-        - { name: kind, in: path, required: true, schema: { type: string, enum: [review, comment, article] } }
+        - { name: kind, in: path, required: true, schema: { type: string, enum: [review, comment, article, profile] } }
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       requestBody:
         required: true
@@ -6330,9 +6347,135 @@ paths:
       - $ref: "#/components/parameters/id"
     post:
       tags: [Moderation]
-      summary: Classer sans suite les signalements d\x27un commentaire
+      summary: Classer sans suite les signalements d'un commentaire
       description: "Ferme les signalements ouverts du commentaire."
       operationId: dismissCommentReports
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason:
+                  type: string
+                  maxLength: 500
+      responses:
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "403":
+          description: "`forbidden` (rôle) ou `own_content`."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: "`moderation_state` : l'action ne s'applique plus."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "204":
+          description: Fait.
+
+  /moderation/profiles/{id}/hide:
+    parameters:
+      - $ref: "#/components/parameters/id"
+    post:
+      tags: [Moderation]
+      summary: Masquer un profil
+      description: "Motif et fondement obligatoires, montrés à l'auteur (notifié, avec la page de la décision et sa contestation : Phase 8, lot 4b). Ferme les signalements ouverts. Met à l'écart le nom affiché, la présentation et l'avatar (lot 4c) : plus personne ne les lit, le titulaire les voit et les modifie toujours."
+      operationId: hideProfile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ModerationHide"
+      responses:
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "403":
+          description: "`forbidden` (rôle) ou `own_content`."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: "`moderation_state` : l'action ne s'applique plus."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "204":
+          description: Fait.
+
+  /moderation/profiles/{id}/restore:
+    parameters:
+      - $ref: "#/components/parameters/id"
+    post:
+      tags: [Moderation]
+      summary: Rétablir un profil masqué
+      description: "Remet en place la copie mise à l'écart (Phase 8, lot 4c) ; le titulaire est notifié."
+      operationId: restoreProfile
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason:
+                  type: string
+                  maxLength: 500
+      responses:
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "403":
+          description: "`forbidden` (rôle) ou `own_content`."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: "`moderation_state` : l'action ne s'applique plus."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "204":
+          description: Fait.
+
+  /moderation/profiles/{id}/dismiss:
+    parameters:
+      - $ref: "#/components/parameters/id"
+    post:
+      tags: [Moderation]
+      summary: Classer sans suite les signalements d'un profil
+      description: "Ferme les signalements ouverts du profil."
+      operationId: dismissProfileReports
       requestBody:
         content:
           application/json:
@@ -6814,7 +6957,7 @@ paths:
       - $ref: "#/components/parameters/id"
     post:
       tags: [Moderation]
-      summary: Classer sans suite les signalements d\x27un article
+      summary: Classer sans suite les signalements d'un article
       description: "Ferme les signalements ouverts de l'article."
       operationId: dismissArticleReports
       requestBody:

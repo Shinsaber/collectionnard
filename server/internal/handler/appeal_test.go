@@ -65,14 +65,14 @@ func TestModerationDecisionAndAppeal(t *testing.T) {
 	}{
 		{"décision sans jeton", "GET", path, "", nil, 401, "unauthorized"},
 		{"décision d'un autre", "GET", path, testutil.ModeratorToken(), nil, 404, "not_found"},
-		{"sorte inconnue", "GET", "/api/v1/me/moderation/profile/" + target.String(), testutil.UserToken(), nil, 400, "bad_request"},
+		{"sorte inconnue", "GET", "/api/v1/me/moderation/collection/" + target.String(), testutil.UserToken(), nil, 400, "bad_request"},
 		{"identifiant invalide", "GET", "/api/v1/me/moderation/review/x", testutil.UserToken(), nil, 400, "bad_request"},
 		{"contester sans jeton", "POST", path + "/appeal", "", message, 401, "unauthorized"},
 		{"contester le contenu d'un autre", "POST", path + "/appeal", testutil.ModeratorToken(), message, 404, "not_found"},
 		{"message trop court", "POST", path + "/appeal", testutil.UserToken(), model.AppealCreate{Message: "Non."}, 422, "validation_error"},
 		{"message trop long", "POST", path + "/appeal", testutil.UserToken(), model.AppealCreate{Message: strings.Repeat("a", 2001)}, 422, "validation_error"},
 		{"JSON invalide", "POST", path + "/appeal", testutil.UserToken(), "x", 400, "bad_request"},
-		{"contester : sorte inconnue", "POST", "/api/v1/me/moderation/profile/" + target.String() + "/appeal", testutil.UserToken(), message, 400, "bad_request"},
+		{"contester : sorte inconnue", "POST", "/api/v1/me/moderation/collection/" + target.String() + "/appeal", testutil.UserToken(), message, 400, "bad_request"},
 		{"contester : identifiant invalide", "POST", "/api/v1/me/moderation/review/x/appeal", testutil.UserToken(), message, 400, "bad_request"},
 	} {
 		if status, code, raw := callJSON(t, srv, c.method, c.path, c.token, c.body); status != c.status || code != c.code {

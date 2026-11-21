@@ -55,6 +55,9 @@ type User struct {
 	// AcceptsRecommendations: other members may recommend items to them (I-4).
 	AcceptsRecommendations bool `json:"accepts_recommendations"`
 	CanInvite              bool `json:"can_invite,omitempty"`
+	// ProfileHidden: GET /auth/me, PUT /me/profile and sign-in answers only (Phase 8, lot 4c) — the profile is hidden by
+	// the moderation; the display name, bio and avatar above are its copy set aside, read by its holder alone.
+	ProfileHidden *ProfileHidden `json:"profile_hidden,omitempty"`
 	// PendingTermsVersion: GET /auth/me and sign-in answers only — the version of
 	// the terms the member must accept (POST /me/terms), nil when none.
 	PendingTermsVersion *int      `json:"pending_terms_version,omitempty"`

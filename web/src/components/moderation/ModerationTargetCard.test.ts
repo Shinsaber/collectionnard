@@ -151,6 +151,32 @@ describe("ModerationTargetCard", () => {
     expect(w.find('[data-test="moderation-article"]').exists()).toBe(false);
   });
 
+  // Phase 8, lot 4c : un profil signalé se lit comme ses lecteurs le voient, et se modère comme un profil.
+  it("montre un profil signalé et le modère comme un profil", async () => {
+    const w = mountCard({
+      ...reportedReview,
+      target_kind: "profile",
+      target_id: "u-cam",
+      review: undefined,
+      review_type: undefined,
+      item: undefined,
+      profile: {
+        username: "camille",
+        display_name: "Le Furieux",
+        bio: "Je déteste ce site.",
+        profile_visibility: "members",
+        created_at: "2026-11-01T00:00:00Z",
+      },
+    });
+    const card = w.get('[data-test="moderation-profile"]');
+    expect(card.get('a[href="/u/camille"]').text()).toBe("Le Furieux");
+    expect(card.text()).toContain("@camille");
+    expect(card.text()).toContain("Je déteste ce site.");
+    expect(w.text()).not.toContain("Contenu supprimé");
+    await w.find('[data-test="moderation-hide"]').trigger("click");
+    expect(w.emitted("act")).toEqual([["profile", "u-cam", "hide"]]);
+  });
+
   it("remonte la décision avec la sorte et l'identifiant de la cible", async () => {
     const w = mountCard(reportedReview);
     await w.find('[data-test="moderation-hide"]').trigger("click");

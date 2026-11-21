@@ -41,6 +41,8 @@ export interface User {
   can_invite?: boolean;
   /** GET /auth/me et réponses de connexion : version des conditions d'utilisation à accepter (Phase 8). */
   pending_terms_version?: number;
+  /** Profil masqué par la modération (Phase 8, lot 4c) : nom affiché, présentation et avatar sont sa copie mise à l'écart. */
+  profile_hidden?: { reason: string; hidden_at: string };
   created_at: string;
   updated_at: string;
 }
@@ -393,8 +395,10 @@ export type BlockCreate =
   { username: string } | { content_kind: BlockContentKind; content_id: string };
 
 export interface ReportCreate {
-  target_kind: "review" | "comment" | "article";
-  target_id: string;
+  target_kind: "review" | "comment" | "article" | "profile";
+  /** Contenu signalé ; un profil se désigne par `username` (Phase 8, lot 4c). */
+  target_id?: string;
+  username?: string;
   reason: string;
   details: string;
 }
@@ -428,6 +432,8 @@ export interface ModerationItem {
   comment?: Comment;
   /** Article signalé, ou celui du fil d'un commentaire. */
   article?: Article;
+  /** Profil signalé (Phase 8, lot 4c). */
+  profile?: PublicProfile;
   /** Type d'avis : libellés des critères. */
   review_type?: ReviewType;
   item?: Item;
@@ -1016,6 +1022,8 @@ export type NotificationKind =
   | "article_restored"
   | "appeal_upheld"
   | "appeal_overturned"
+  | "profile_hidden"
+  | "profile_restored"
   | "article_comment"
   | "recommendation"
   | "friend_request"
@@ -1447,7 +1455,7 @@ export interface NoticeDecision {
 // ---------- Exposé des motifs et contestation d'un masquage (Phase 8, lot 4b) ----------
 /** Fondement d'un masquage : une règle des conditions d'utilisation, ou un contenu illicite. */
 export type ModerationGround = "terms" | "illegal";
-export type ModeratedKind = "review" | "comment" | "article";
+export type ModeratedKind = "review" | "comment" | "article" | "profile";
 
 export interface Appeal {
   id: string;

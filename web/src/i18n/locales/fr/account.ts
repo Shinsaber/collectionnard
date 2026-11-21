@@ -73,6 +73,10 @@ export default {
     avatarChoose: "Choisir un avatar",
     avatarRemove: "Retirer l'avatar",
     saved: "Profil enregistré",
+    // Phase 8, lot 4c : profil masqué, mis à l'écart par la modération.
+    hidden:
+      "Votre profil est masqué par la modération : {reason}. Vous le voyez et le modifiez toujours, mais les autres membres ne voient que votre nom d'utilisateur jusqu'à ce que la modération le rétablisse.",
+    hiddenDecision: "Voir la décision et la contester",
   },
   link: {
     once: "Ce lien n'est montré qu'une fois : copiez-le et transmettez-le vous-même.",

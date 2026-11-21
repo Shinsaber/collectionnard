@@ -65,6 +65,7 @@ const en: typeof fr = {
       review: "Report this review",
       comment: "Report this comment",
       article: "Report this article",
+      profile: "Report this profile",
     },
     help: "The moderators will read your report. For a mere disagreement, use the reactions instead.",
     reason: "Reason",

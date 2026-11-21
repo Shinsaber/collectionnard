@@ -138,12 +138,18 @@ func (h *Handler) GetCurrentUser(w http.ResponseWriter, r *http.Request) {
 	if !h.withPendingTerms(w, r, user) {
 		return
 	}
+	if !h.withHiddenProfile(w, r, user) {
+		return
+	}
 	respondJSON(w, http.StatusOK, user)
 }
 
 // issueTokens generates an access token and a fresh refresh token for user.
 func (h *Handler) issueTokens(w http.ResponseWriter, r *http.Request, user *model.User) {
 	if !h.withPendingTerms(w, r, user) {
+		return
+	}
+	if !h.withHiddenProfile(w, r, user) {
 		return
 	}
 	access, err := h.Auth.GenerateToken(user.ID, user.Role)
@@ -181,6 +187,21 @@ func (h *Handler) withPendingTerms(w http.ResponseWriter, r *http.Request, user 
 		return false
 	}
 	user.PendingTermsVersion = pending
+	return true
+}
+
+// withHiddenProfile shows its holder a profile hidden by the moderation (Phase 8, lot 4c): the copy set aside, and
+// why. Nobody else reads it.
+func (h *Handler) withHiddenProfile(w http.ResponseWriter, r *http.Request, user *model.User) bool {
+	hidden, err := h.Store.HiddenProfile(r.Context(), user.ID)
+	switch {
+	case errors.Is(err, store.ErrNotFound):
+		return true
+	case err != nil:
+		respondInternal(w, r, err, "internal error")
+		return false
+	}
+	hidden.Overlay(user)
 	return true
 }
 

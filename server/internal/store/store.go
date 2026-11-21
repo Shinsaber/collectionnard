@@ -86,6 +86,7 @@ type Store interface {
 	ListAppeals(ctx context.Context, status string, pg model.Pagination) ([]model.Appeal, int, error)
 	CountOpenAppeals(ctx context.Context) (int, error)
 	DecideAppeal(ctx context.Context, id, moderatorID uuid.UUID, in model.AppealDecision) (*model.Appeal, error)
+	HiddenProfile(ctx context.Context, userID uuid.UUID) (*model.HiddenProfile, error)
 
 	// Retention (Phase 8, lot 3)
 	RecordTrace(ctx context.Context, tr model.Trace) error

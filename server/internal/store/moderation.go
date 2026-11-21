@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"errors"
+	"strings"
 	"unicode/utf8"
 
 	"github.com/google/uuid"
@@ -90,9 +91,11 @@ func (s *PgStore) fillModerationItems(ctx context.Context, out []model.Moderatio
 	if len(out) == 0 {
 		return nil
 	}
-	var reviewIDs, commentIDs, articleIDs []uuid.UUID
+	var reviewIDs, commentIDs, articleIDs, profileIDs []uuid.UUID
 	for _, it := range out {
 		switch it.TargetKind {
+		case model.ReportTargetProfile:
+			profileIDs = append(profileIDs, it.TargetID)
 		case model.ReportTargetReview:
 			reviewIDs = append(reviewIDs, it.TargetID)
 		case model.ReportTargetComment:
@@ -143,12 +146,26 @@ func (s *PgStore) fillModerationItems(ctx context.Context, out []model.Moderatio
 	if err != nil {
 		return err
 	}
+	// Reported profiles (lot 4c): their public part as their readers see it.
+	profiles, err := byID(ctx, s, `SELECT id, username, display_name, bio, avatar, profile_visibility, created_at
+		FROM users WHERE id = ANY($1) AND NOT ghost`, profileIDs, func(row pgx.Row) (*reportedProfile, error) {
+		var p reportedProfile
+		err := row.Scan(&p.id, &p.Username, &p.DisplayName, &p.Bio, &p.Avatar, &p.ProfileVisibility, &p.CreatedAt)
+		return &p, err
+	}, func(p *reportedProfile) uuid.UUID { return p.id })
+	if err != nil {
+		return err
+	}
 
 	var authorIDs []uuid.UUID
 	for i := range out {
 		it := &out[i]
 		reviewID := uuid.Nil
 		switch it.TargetKind {
+		case model.ReportTargetProfile:
+			if p := copyOf(profiles, it.TargetID); p != nil {
+				it.Profile, it.AuthorID = &p.PublicProfile, it.TargetID
+			}
 		case model.ReportTargetReview:
 			reviewID = it.TargetID
 		case model.ReportTargetArticle:
@@ -392,12 +409,37 @@ func excerptOf(text string) string {
 	return text
 }
 
-// moderationTables: the table of each moderated kind (its name is part of the SQL).
+// moderationTables: the table of each moderated kind (its name is part of the SQL); a profile is set aside in
+// hidden_profiles (Phase 8, lot 4c).
 var moderationTables = map[string]string{
 	model.ReportTargetReview:  "reviews",
 	model.ReportTargetComment: "comments",
 	model.ReportTargetArticle: "item_articles",
+	model.ReportTargetProfile: "hidden_profiles",
 }
+
+// hiddenNow is the SQL test that the content of kind whose id is idExpr is hidden now.
+func hiddenNow(kind, idExpr string) string {
+	if kind == model.ReportTargetProfile {
+		return `EXISTS (SELECT 1 FROM hidden_profiles t WHERE t.user_id = ` + idExpr + `)`
+	}
+	return `EXISTS (SELECT 1 FROM ` + moderationTables[kind] + ` t WHERE t.id = ` + idExpr + ` AND t.hidden_at IS NOT NULL)`
+}
+
+// A profile is hidden by setting aside its public fields (lot 4c): moved to hidden_profiles, emptied in users;
+// restored, they come back. Its holder's edits meanwhile go to the copy set aside (UpdateProfile).
+const (
+	hideProfileSQL = `WITH moved AS (
+			INSERT INTO hidden_profiles (user_id, display_name, bio, avatar, hidden_by, hidden_reason)
+			SELECT id, display_name, bio, avatar, $2, $3 FROM users WHERE id = $1
+			ON CONFLICT (user_id) DO NOTHING RETURNING user_id)
+		UPDATE users SET display_name = NULL, bio = NULL, avatar = NULL, updated_at = now()
+		WHERE id IN (SELECT user_id FROM moved)`
+	restoreProfileSQL = `WITH back AS (
+			DELETE FROM hidden_profiles WHERE user_id = $1 RETURNING user_id, display_name, bio, avatar)
+		UPDATE users u SET display_name = b.display_name, bio = b.bio, avatar = b.avatar, updated_at = now()
+		FROM back b WHERE u.id = b.user_id`
+)
 
 // moderationTarget returns the author, the item and the copy of a moderated content.
 func (s *PgStore) moderationTarget(ctx context.Context, kind string, id uuid.UUID) (author, item uuid.UUID, excerpt string, err error) {
@@ -430,6 +472,26 @@ func (s *PgStore) moderationTarget(ctx context.Context, kind string, id uuid.UUI
 			return uuid.Nil, uuid.Nil, "", err
 		}
 		return a.AuthorID, a.ItemID, excerptOf(a.Title + "\n" + a.URL + "\n" + a.Message), nil
+	case model.ReportTargetProfile:
+		// Its author is the account; the copy, its public fields, set aside or not.
+		fields := make([]*string, 3)
+		err := s.pool.QueryRow(ctx, `SELECT COALESCE(u.display_name, h.display_name), COALESCE(u.bio, h.bio),
+				COALESCE(u.avatar, h.avatar)
+			FROM users u LEFT JOIN hidden_profiles h ON h.user_id = u.id WHERE u.id = $1 AND NOT u.ghost`, id).
+			Scan(&fields[0], &fields[1], &fields[2])
+		if errors.Is(err, pgx.ErrNoRows) {
+			return uuid.Nil, uuid.Nil, "", ErrNotFound
+		}
+		if err != nil {
+			return uuid.Nil, uuid.Nil, "", err
+		}
+		var parts []string
+		for _, f := range fields {
+			if f != nil && *f != "" {
+				parts = append(parts, *f)
+			}
+		}
+		return id, uuid.Nil, excerptOf(strings.Join(parts, "\n")), nil
 	}
 	return uuid.Nil, uuid.Nil, "", ErrNotFound
 }
@@ -481,14 +543,21 @@ func (s *PgStore) moderationStepOf(ctx context.Context, kind string, id uuid.UUI
 func (m *moderationStep) apply(ctx context.Context, tx pgx.Tx, moderatorID uuid.UUID, action, reason, ground string) error {
 	var sql, status string
 	var args []any
+	profile := m.kind == model.ReportTargetProfile
 	switch action {
 	case model.ModerationHide:
 		sql, status = `UPDATE `+m.table+` SET hidden_at = now(), hidden_by = $2, hidden_reason = $3
 			WHERE id = $1 AND hidden_at IS NULL`, model.ReportActioned
+		if profile {
+			sql = hideProfileSQL
+		}
 		args = []any{m.id, moderatorID, reason}
 	case model.ModerationRestore:
 		sql = `UPDATE ` + m.table + ` SET hidden_at = NULL, hidden_by = NULL, hidden_reason = NULL
 			WHERE id = $1 AND hidden_at IS NOT NULL`
+		if profile {
+			sql = restoreProfileSQL
+		}
 		args = []any{m.id}
 	case model.ModerationDismiss:
 		status = model.ReportDismissed
@@ -535,6 +604,7 @@ const logColumns = `l.id, l.action, l.target_kind, l.target_id, l.target_author_
 	EXISTS (SELECT 1 FROM reviews r WHERE l.target_kind = 'review' AND r.id = l.target_id AND r.hidden_at IS NOT NULL)
 		OR EXISTS (SELECT 1 FROM comments c WHERE l.target_kind = 'comment' AND c.id = l.target_id AND c.hidden_at IS NOT NULL)
 		OR EXISTS (SELECT 1 FROM item_articles a WHERE l.target_kind = 'article' AND a.id = l.target_id AND a.hidden_at IS NOT NULL)
+		OR EXISTS (SELECT 1 FROM hidden_profiles p WHERE l.target_kind = 'profile' AND p.user_id = l.target_id)
 	FROM moderation_log l LEFT JOIN users a ON a.id = l.target_author_id LEFT JOIN users m ON m.id = l.moderator_id `
 
 func scanLog(rows pgx.Rows) ([]model.ModerationLogEntry, error) {
@@ -647,4 +717,10 @@ func (s *PgStore) ReactionsOf(ctx context.Context, reviewIDs []uuid.UUID, viewer
 		}
 	}
 	return counts, mine, rows.Err()
+}
+
+// reportedProfile is a reported profile with its account, for the queue (lot 4c).
+type reportedProfile struct {
+	id uuid.UUID
+	model.PublicProfile
 }

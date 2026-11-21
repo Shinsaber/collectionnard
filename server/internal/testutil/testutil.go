@@ -57,6 +57,7 @@ type MockStore struct {
 	ListAppealsFn                func(ctx context.Context, status string, pg model.Pagination) ([]model.Appeal, int, error)
 	CountOpenAppealsFn           func(ctx context.Context) (int, error)
 	DecideAppealFn               func(ctx context.Context, id, moderatorID uuid.UUID, in model.AppealDecision) (*model.Appeal, error)
+	HiddenProfileFn              func(ctx context.Context, userID uuid.UUID) (*model.HiddenProfile, error)
 	RecordTraceFn                func(ctx context.Context, tr model.Trace) error
 	PurgeExpiredFn               func(ctx context.Context, now time.Time) (map[string]int64, error)
 	GetLegalDocumentFn           func(ctx context.Context, kind string, version int) (*model.LegalDocument, error)

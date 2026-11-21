@@ -165,6 +165,14 @@ d'environnement (`config/config.go`) : `DATABASE_URL` et `JWT_SECRET` (≥ 32 ca
   transaction que la décision (`moderationStep.apply`, partagé avec `Moderate`), `ErrNotHidden` → 409
   `moderation_state` ; jamais par l'auteur (403 `own_content`) ni par le modérateur qui a masqué, sauf un admin (403
   `own_decision`). Un rétablissement direct clôt la contestation ouverte. `open_appeals` dans `GET /moderation/count`.
+- Profils signalés (`store/profile_moderation.go`, `hideProfileSQL` / `restoreProfileSQL` de `store/moderation.go`,
+  Phase 8 lot 4c, migration 037 ; décision du mainteneur : mise à l'écart réversible) : un profil se signale par son
+  nom (`ReportCreate.Username`, l'identifiant d'un compte n'est jamais public), seulement s'il montre au lecteur plus
+  que son nom. Masquer **déplace** nom affiché, présentation et avatar dans `hidden_profiles` (vidés dans `users` : aucune
+  lecture du store n'a de filtre à porter) ; `UpdateProfile` écrit dans la copie tant qu'elle existe ;
+  `withHiddenProfile` la montre au seul titulaire (`/auth/me`, `PUT /me/profile`, réponses de connexion,
+  `profile_hidden`) ; rétablir la remet en place. **Toute nouvelle colonne publique d'un profil suit la mise à l'écart**
+  (les deux requêtes et `UpdateProfile`) ; l'avatar mis à l'écart reste dans `ReferencedUploads`.
 - Articles (`handler/article.go`, `store/article.go`, I-3) : `pending` pour un membre (et après modification),
   `published` directement pour un admin ou un modérateur ; validation par `ReviewArticle` (jamais son propre article) ;
   lien `http(s)` vérifié, jamais récupéré ; motif d'un refus : 500 caractères au plus. Le fil d'un article n'existe

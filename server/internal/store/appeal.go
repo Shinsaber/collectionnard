@@ -22,6 +22,7 @@ const appealColumns = `a.id, a.target_kind, a.target_id, a.author_id, a.message,
 	CASE a.target_kind
 		WHEN 'review' THEN EXISTS (SELECT 1 FROM reviews r WHERE r.id = a.target_id AND r.hidden_at IS NOT NULL)
 		WHEN 'comment' THEN EXISTS (SELECT 1 FROM comments c WHERE c.id = a.target_id AND c.hidden_at IS NOT NULL)
+		WHEN 'profile' THEN EXISTS (SELECT 1 FROM hidden_profiles p WHERE p.user_id = a.target_id)
 		ELSE EXISTS (SELECT 1 FROM item_articles i WHERE i.id = a.target_id AND i.hidden_at IS NOT NULL)
 	END
 	FROM moderation_appeals a JOIN users u ON u.id = a.author_id
@@ -108,13 +109,11 @@ func (s *PgStore) CountOpenAppeals(ctx context.Context) (int, error) {
 // ModerationDecisionOf returns the last hide of a content of authorID, whether it is still hidden, and the latest
 // appeal of its author; ErrNotFound when that content of theirs was never hidden.
 func (s *PgStore) ModerationDecisionOf(ctx context.Context, kind string, targetID, authorID uuid.UUID) (*model.ModerationDecision, error) {
-	table, ok := moderationTables[kind]
-	if !ok {
+	if _, ok := moderationTables[kind]; !ok {
 		return nil, ErrNotFound
 	}
 	d := model.ModerationDecision{TargetKind: kind, TargetID: targetID}
-	err := s.pool.QueryRow(ctx, `SELECT l.reason, l.ground, l.excerpt, l.created_at,
-			EXISTS (SELECT 1 FROM `+table+` t WHERE t.id = l.target_id AND t.hidden_at IS NOT NULL)
+	err := s.pool.QueryRow(ctx, `SELECT l.reason, l.ground, l.excerpt, l.created_at, `+hiddenNow(kind, "l.target_id")+`
 		FROM moderation_log l
 		WHERE l.target_kind = $1 AND l.target_id = $2 AND l.target_author_id = $3 AND l.action = 'hide'
 		ORDER BY l.created_at DESC LIMIT 1`, kind, targetID, authorID).

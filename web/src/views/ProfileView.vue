@@ -32,6 +32,25 @@
       <h2 class="text-lg font-extrabold tracking-tight">
         {{ t("account.profile.section") }}
       </h2>
+      <!-- Masqué par la modération (Phase 8, lot 4c) : ses champs sont la copie mise à l'écart, lue par lui seul. -->
+      <ElAlert
+        v-if="auth.user?.profile_hidden"
+        type="warning"
+        :closable="false"
+        show-icon
+        :title="
+          t('account.profile.hidden', {
+            reason: auth.user.profile_hidden.reason,
+          })
+        "
+        data-test="profile-hidden"
+      >
+        <RouterLink
+          :to="`/decision/profile/${auth.user.id}`"
+          class="inline-flex min-h-6 items-center text-link underline pointer-coarse:min-h-11"
+          >{{ t("account.profile.hiddenDecision") }}</RouterLink
+        >
+      </ElAlert>
       <form
         class="flex flex-col gap-4"
         data-test="profile-form"

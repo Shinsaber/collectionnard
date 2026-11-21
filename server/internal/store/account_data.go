@@ -53,7 +53,9 @@ var accountSections = []accountSection{
 	{"proposals", `SELECT * FROM proposals WHERE author_id = $1 ORDER BY created_at, id`, nil},
 	{"proposal_comments", `SELECT * FROM proposal_comments WHERE author_id = $1 ORDER BY created_at, id`, nil},
 	{"reports", `SELECT * FROM reports WHERE reporter_id = $1 ORDER BY created_at, id`, nil},
-	{"moderation_appeals", `SELECT * FROM moderation_appeals WHERE author_id = $1 ORDER BY created_at, id`, nil},
+	// Ni le modérateur qui a masqué ni celui qui a décidé (lot 4b) ; un profil masqué (lot 4c) : sa copie mise à l'écart.
+	{"moderation_appeals", `SELECT * FROM moderation_appeals WHERE author_id = $1 ORDER BY created_at, id`, []string{"decided_by"}},
+	{"hidden_profiles", `SELECT * FROM hidden_profiles WHERE user_id = $1`, []string{"hidden_by"}},
 	{"recommendations", `SELECT * FROM recommendations WHERE sender_id = $1 OR recipient_id = $1
 		ORDER BY created_at, id`, nil},
 	{"gift_reservations", `SELECT * FROM gift_reservations WHERE giver_id = $1 ORDER BY created_at, id`, nil},

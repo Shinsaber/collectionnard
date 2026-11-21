@@ -45,7 +45,7 @@ func TestCreateReport(t *testing.T) {
 	}
 
 	for name, b := range map[string]string{
-		"cible inconnue": `{"target_kind":"profile","target_id":"` + reviewID.String() + `","reason":"abusive"}`,
+		"cible inconnue": `{"target_kind":"collection","target_id":"` + reviewID.String() + `","reason":"abusive"}`,
 		"motif inconnu":  `{"target_kind":"review","target_id":"` + reviewID.String() + `","reason":"boring"}`,
 	} {
 		if resp, _ := callReview(t, mock, "POST", "/reports", testutil.UserToken(), b); resp.StatusCode != http.StatusUnprocessableEntity {

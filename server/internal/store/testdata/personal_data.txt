@@ -57,6 +57,7 @@ proposals.author_id → users CASCADE         | propositions supprimées (accept
 proposal_comments.author_id → users CASCADE | messages des propositions supprimés ; exportés
 reports.reporter_id → users CASCADE         | signalements gardés à la modération sous le compte « membre supprimé » (décision 7 : un signalement clos se garde un an) ; exportés
 moderation_appeals.author_id → users CASCADE | contestations d'un masquage (lot 4b) supprimées avec le compte ; exportées
+hidden_profiles.user_id → users CASCADE     | profil masqué par la modération (lot 4c), sa copie mise à l'écart supprimée avec le compte ; exporté
 recommendations.sender_id → users CASCADE   | recommandations envoyées supprimées ; exportées
 recommendations.recipient_id → users CASCADE | recommandations reçues supprimées ; exportées
 gift_reservations.giver_id → users CASCADE  | cadeaux réservés par le membre supprimés (décision 5) ; exportés
@@ -90,3 +91,4 @@ password_resets.created_by → users SET NULL | lien purgé 30 jours après usag
 legal_documents.published_by → users SET NULL | version du texte gardée sans le nom de l'admin qui l'a publiée ; non exportée
 notices.decided_by → users SET NULL          | décision gardée sans le nom du modérateur, purgée un an après (décision 7) ; non exportée
 moderation_appeals.decided_by → users SET NULL | réponse gardée sans le nom du modérateur, purgée deux ans après (décision 7) ; non exportée
+hidden_profiles.hidden_by → users SET NULL   | masquage gardé sans le nom du modérateur ; non exporté

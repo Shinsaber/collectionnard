@@ -30,6 +30,7 @@ vi.mock("@/api/client", () => ({
   },
   friendApi: { request: api.request },
   blockApi: { create: api.block },
+  reportApi: { create: vi.fn() },
   extractApiError: () => ({ message: "" }),
 }));
 
@@ -195,6 +196,32 @@ describe("PublicProfileView", () => {
     expect(w.find("h1").text()).toBe("Camille");
     expect(w.find('[data-test="profile-invite-friend"]').exists()).toBe(false);
     expect(w.find('[data-test="block-author"]').exists()).toBe(false);
+  });
+
+  // Phase 8, lot 4c : un membre signale un profil qui montre plus que son nom ; ni le sien, ni anonymement.
+  it("un membre connecté signale le profil d'un autre, s'il montre plus que son nom", async () => {
+    const { w } = await open("/u/camille", "dominique");
+    await w.get('[data-test="profile-report"]').trigger("click");
+    await flushPromises();
+    expect(document.body.querySelector(".el-dialog__title")?.textContent).toBe(
+      "Signaler ce profil",
+    );
+    w.unmount();
+
+    const own = await open("/u/camille", "camille");
+    expect(own.w.find('[data-test="profile-report"]').exists()).toBe(false);
+    own.w.unmount();
+    const anonymous = await open("/u/camille");
+    expect(anonymous.w.find('[data-test="profile-report"]').exists()).toBe(
+      false,
+    );
+    anonymous.w.unmount();
+
+    api.profile.mockResolvedValue(
+      profile({ display_name: undefined, bio: undefined, avatar: undefined }),
+    );
+    const empty = await open("/u/camille", "dominique");
+    expect(empty.w.find('[data-test="profile-report"]').exists()).toBe(false);
   });
 
   it("un membre connecté invite en ami depuis le profil d'un autre", async () => {

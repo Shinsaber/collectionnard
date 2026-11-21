@@ -64,6 +64,7 @@ export default {
       review: "Signaler cet avis",
       comment: "Signaler ce commentaire",
       article: "Signaler cet article",
+      profile: "Signaler ce profil",
     },
     help: "Les modérateurs liront votre signalement. Pour un simple désaccord, utilisez plutôt les réactions.",
     reason: "Motif",

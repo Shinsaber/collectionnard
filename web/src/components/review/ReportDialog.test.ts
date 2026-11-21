@@ -114,6 +114,29 @@ describe("ReportDialog", () => {
     w.unmount();
   });
 
+  // Phase 8, lot 4c : un profil se désigne par son nom, l'identifiant d'un compte n'étant jamais public.
+  it("signale un profil par son nom", async () => {
+    const w = mount(ReportDialog, {
+      props: { visible: false, targetKind: "profile", username: "camille" },
+      global: { plugins: [ElementPlus] },
+    });
+    await w.setProps({ visible: true });
+    await flushPromises();
+    expect(dialog().querySelector(".el-dialog__title")?.textContent).toBe(
+      "Signaler ce profil",
+    );
+    await chooseReason("Harcèlement");
+    sendButton().click();
+    await flushPromises();
+    expect(create).toHaveBeenCalledWith({
+      target_kind: "profile",
+      username: "camille",
+      reason: "harassment",
+      details: "",
+    });
+    w.unmount();
+  });
+
   it("garde le dialogue ouvert si l'envoi échoue", async () => {
     create.mockRejectedValue(new Error("409"));
     const w = await openDialog();

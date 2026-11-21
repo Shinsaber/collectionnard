@@ -145,6 +145,25 @@ describe("ProfileView", () => {
     w.unmount();
   });
 
+  // Phase 8, lot 4c : un profil masqué le dit, avec son motif et le chemin vers la décision et sa contestation.
+  it("dit qu'un profil est masqué par la modération, et mène à la décision", async () => {
+    const w = await mountAs(
+      user({
+        profile_hidden: {
+          reason: "Présentation injurieuse",
+          hidden_at: "2026-11-21T10:00:00Z",
+        },
+      }),
+    );
+    const notice = w.get('[data-test="profile-hidden"]');
+    expect(notice.text()).toContain("Présentation injurieuse");
+    expect(notice.get("a").attributes("href")).toBe("/decision/profile/u1");
+    w.unmount();
+    const visible = await mountAs(user());
+    expect(visible.find('[data-test="profile-hidden"]').exists()).toBe(false);
+    visible.unmount();
+  });
+
   it("montre les invitations à qui peut inviter", async () => {
     const w = await mountAs(user({ can_invite: true }));
     expect(w.find('[data-test="invitation-form"]').exists()).toBe(true);

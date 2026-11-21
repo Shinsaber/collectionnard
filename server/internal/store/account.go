@@ -89,10 +89,17 @@ func (s *PgStore) UpdateUser(ctx context.Context, id uuid.UUID, in model.UserUpd
 	return u, tx.Commit(ctx)
 }
 
-// UpdateProfile replaces the profile of a user (empty string = cleared).
+// UpdateProfile replaces the profile of a user (empty string = cleared). While the moderation hides it (Phase 8,
+// lot 4c), the display name, bio and avatar go to the copy set aside, and stay empty in users: nobody else reads them.
 func (s *PgStore) UpdateProfile(ctx context.Context, id uuid.UUID, in model.ProfileUpdate) (*model.User, error) {
 	return scanUser(s.pool.QueryRow(ctx, `
-		UPDATE users SET display_name = NULLIF($2, ''), bio = NULLIF($3, ''), avatar = NULLIF($4, ''),
+		WITH aside AS (
+			UPDATE hidden_profiles SET display_name = NULLIF($2, ''), bio = NULLIF($3, ''), avatar = NULLIF($4, '')
+			WHERE user_id = $1 RETURNING user_id)
+		UPDATE users SET
+			display_name = CASE WHEN EXISTS (SELECT 1 FROM aside) THEN NULL ELSE NULLIF($2, '') END,
+			bio = CASE WHEN EXISTS (SELECT 1 FROM aside) THEN NULL ELSE NULLIF($3, '') END,
+			avatar = CASE WHEN EXISTS (SELECT 1 FROM aside) THEN NULL ELSE NULLIF($4, '') END,
 			profile_visibility = COALESCE(NULLIF($5, ''), 'private'), accepts_recommendations = COALESCE($6, true),
 			updated_at = now()
 		WHERE id = $1 RETURNING `+userColumns, id, in.DisplayName, in.Bio, in.Avatar, in.ProfileVisibility, in.AcceptsRecommendations))

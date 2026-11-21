@@ -263,7 +263,7 @@ construction, lien depuis chaque fiche, `CATALOG_LICENSE` dans l'export du catal
 `collectionnard.account`), `PUT /me/email`, suppression du compte (`DELETE /me` avec choix d'effacer ou d'anonymiser,
 `DELETE /users/{id}` admin qui efface) ; contributions anonymisées rattachées au compte « membre supprimé »
 (`users.ghost`, exclu de toute liste ou adresse de compte), identifiants gardés un an dans `closed_accounts`
-(migration 033) ; carte « Mes données » du profil ; écart noté : un contenu anonymisé se lit « Un membre ». **Lot 3 livré le
+(migration 033) ; carte « Mes données » du profil ; un contenu anonymisé se lit « Un membre » (retenu par le mainteneur le 2026-11-21). **Lot 3 livré le
 même jour** : traces d'identification (`content_traces`, migration 034, `h.trace`), tâche `RunRetention` (durées de la
 décision 7, `store.PurgeExpired`), journaux en fichiers quotidiens (`LOG_DIR`, `internal/logfile`, gabarit nginx
 `NGINX_ACCESS_LOG`, volume `logs`) purgés à `LOG_RETENTION_DAYS`. **Lot 4a livré le même jour** : signalement d'un contenu illicite par
@@ -272,4 +272,5 @@ par preuve de travail sans tiers (`internal/pow`, `lib/pow.ts`, défi signé à 
 modération (`PublicNotices`, décision motivée lue par le notifiant), motif `illegal` en tête de la file ; puis le **lot 4b** : fondement d'un
 masquage (`moderation_log.ground`, migration 036), page « Décision de modération » (`/decision/:kind/:id`, exposé des
 motifs), contestation (`moderation_appeals`, onglet « Contestations », jamais par le modérateur qui a masqué sauf un
-admin), motif d'une désactivation montré à la connexion (`users.disabled_reason`) ; reste le lot 4c (profil signalable).
+admin), motif d'une désactivation montré à la connexion (`users.disabled_reason`), puis le **lot 4c** : profil signalable (par son nom d'utilisateur), masqué par une mise à l'écart réversible
+(`hidden_profiles`, migration 037) que son titulaire voit et corrige pendant le masquage ; le lot 4 est complet.

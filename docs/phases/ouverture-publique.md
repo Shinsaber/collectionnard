@@ -324,7 +324,7 @@ aurait fallu deux exceptions aux gardes, la règle redocly « une réponse 4XX �
   sous le nom figé ; un cadeau réservé par le compte part.
 - **Écart avec la décision 5** : un contenu anonymisé se lit « Un membre », comme tout contenu dont l'auteur n'est pas
   nommé, et non « Membre supprimé » : le compte qui le porte a un profil privé, que la logique existante ne nomme
-  jamais. À reprendre si le mainteneur tient au libellé.
+  jamais. Retenu par le mainteneur le 2026-11-21 : « Un membre » reste.
 - **Front** : carte « Mes données » de « Mon profil » (télécharger ses données ; changer d'adresse ; supprimer son
   compte : rappel de l'export, case « Effacer aussi mes avis, commentaires et articles » décochée, mot de passe,
   confirmation `danger`, retour à la connexion) ; bouton « Supprimer » sur la page admin « Utilisateurs », sauf sur
@@ -361,8 +361,8 @@ aurait fallu deux exceptions aux gardes, la règle redocly « une réponse 4XX �
 
 ### Lot 4 — Signalement et décisions de modération
 
-Découpé en trois commits : 4a (signalement par toute personne, motif « illicite ») et 4b (exposé des motifs,
-recours, motif d'une désactivation), livrés le 2026-11-21 ; 4c (profil signalable), à suivre.
+Découpé en trois commits : 4a (signalement par toute personne, motif « illicite »), 4b (exposé des motifs,
+recours, motif d'une désactivation) et 4c (profil signalable), livrés le 2026-11-21.
 
 **Lot 4a (livré le 2026-11-21)**
 
@@ -431,11 +431,31 @@ recours, motif d'une désactivation), livrés le 2026-11-21 ; 4c (profil signala
   contenu supprimé entre-temps, motif d'une désactivation ; front : boîte du fondement, page de la décision, onglet des
   contestations, liens de la cloche, motif à la connexion, désactivation motivée ; scène Playwright « décision ».
 
-**Lot 4c (à suivre)**
+**Lot 4c (livré le 2026-11-21 ; décision du mainteneur du même jour : mise à l'écart réversible)**
 
-- **Signaler un profil** (nom affiché, présentation, avatar), repris d'[`idées.md`](../idées.md). Le nom affiché et
-  l'avatar se lisent à 19 endroits du store : masquer un profil ne passe pas par un filtre à la lecture, mais par une
-  mise à l'écart de ces champs, rendus à l'auteur si le masquage est levé.
+- **Signaler un profil** (repris d'[`idées.md`](../idées.md)) : bouton « Signaler » du profil public, pour un membre
+  connecté, quand le profil montre plus que son nom ; le profil se désigne par son nom d'utilisateur (`username` de
+  `POST /reports`), l'identifiant d'un compte n'étant jamais public. Ni son propre profil (403 `own_content`), ni un
+  profil privé, désactivé, vide ou déjà masqué (404). Le profil signalé figure dans la file avec ce que ses lecteurs en
+  voient (`ModerationItem.profile`).
+- **Masquer, c'est mettre à l'écart** (migration 037, table `hidden_profiles`) : le nom affiché, la présentation et
+  l'avatar quittent `users` pour une copie à part ; vidés là, ils ne se lisent plus nulle part pour les autres, sans
+  filtre à ajouter aux 19 lectures du store. Le titulaire voit et modifie toujours sa copie (`/auth/me`,
+  `PUT /me/profile` et les réponses de connexion la lui montrent, avec `profile_hidden`), ses modifications allant à
+  la copie : il corrige, conteste, et le modérateur relit la version corrigée avant de la remettre en ligne. Rétablir
+  (`/moderation/profiles/{id}/restore`, ou une contestation acceptée) remet la copie en place. Le nom d'utilisateur ne
+  se masque pas : un nom inacceptable mène à la désactivation. L'avatar mis à l'écart est gardé par la purge des
+  images ; la copie part avec le compte et figure dans son export, sans le modérateur.
+- **Décision et recours** : notification `profile_hidden` vers la page de la décision (`/decision/profile/{id}`),
+  contestation comme pour un avis ; « Mon profil » dit que le profil est masqué, avec le motif et le chemin vers la
+  décision. Un signalement de profil se ferme avec le compte (déclencheur, comme migration 029).
+- **Au passage** : la section des contestations de l'export perd `decided_by`, comme la page de la décision ne nomme
+  pas le décideur ; deux `\x27` littéraux de la spec (résumés de `dismissCommentReports`, `dismissArticleReports`)
+  corrigés.
+- **Tests** : signalement par nom (inconnu, le sien, privé, désactivé, vide), trois routes de modération, copie montrée
+  au seul titulaire ; intégration : file, mise à l'écart, double masquage, purge des images, modification pendant le
+  masquage, export, décision, contestation acceptée qui rend la version corrigée, rétablissement, signalement fermé
+  avec le compte ; front : carte de la file, dialogue, bouton du profil public, avis de « Mon profil ».
 
 ### Lot 5 — Durcissement
 

@@ -43,6 +43,17 @@
           >{{ t("friends.invite.button") }}</ElButton
         >
         <BlockButton :username="profile.username" @blocked="blocks++" />
+        <!-- Signaler un profil (Phase 8, lot 4c) : seulement ce qui se lit au-delà de son nom. -->
+        <template v-if="profile.display_name || profile.bio || profile.avatar">
+          <ElButton data-test="profile-report" @click="reporting = true">{{
+            t("reviews.report.action")
+          }}</ElButton>
+          <ReportDialog
+            v-model:visible="reporting"
+            target-kind="profile"
+            :username="profile.username"
+          />
+        </template>
       </div>
     </section>
 
@@ -105,6 +116,7 @@ import LoadError from "@/components/common/LoadError.vue";
 import UserAvatar from "@/components/account/UserAvatar.vue";
 import ReviewUserList from "@/components/review/ReviewUserList.vue";
 import BlockButton from "@/components/review/BlockButton.vue";
+import ReportDialog from "@/components/review/ReportDialog.vue";
 import { useAuthStore } from "@/stores/auth";
 import type {
   PaginationParams,
@@ -120,6 +132,7 @@ const { lang } = useLang();
 const { notifyError, notifySuccess } = useNotify();
 
 const profile = ref<PublicProfile | null>(null);
+const reporting = ref(false);
 usePageTitle(
   () => profile.value && (profile.value.display_name || profile.value.username),
 );

@@ -74,6 +74,9 @@ const en: typeof fr = {
     avatarChoose: "Choose an avatar",
     avatarRemove: "Remove the avatar",
     saved: "Profile saved",
+    hidden:
+      "Your profile is hidden by the moderation: {reason}. You still see and edit it, but other members only see your username until the moderation restores it.",
+    hiddenDecision: "See the decision and contest it",
   },
   link: {
     once: "This link is shown only once: copy it and pass it on yourself.",
