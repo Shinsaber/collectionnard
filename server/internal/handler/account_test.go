@@ -18,7 +18,8 @@ import (
 )
 
 // callJSON sends a JSON request and returns the status, error code and body.
-func callJSON(t *testing.T, srv *httptest.Server, method, path, token string, body any) (int, string, []byte) {
+// callJSON sends body as JSON with the access token, and header (name, value pairs: the X-Token of a public link).
+func callJSON(t *testing.T, srv *httptest.Server, method, path, token string, body any, header ...string) (int, string, []byte) {
 	t.Helper()
 	var r io.Reader
 	if body != nil {
@@ -27,6 +28,9 @@ func callJSON(t *testing.T, srv *httptest.Server, method, path, token string, bo
 	}
 	req, _ := http.NewRequest(method, srv.URL+path, r)
 	req.Header.Set("Content-Type", "application/json")
+	for i := 0; i+1 < len(header); i += 2 {
+		req.Header.Set(header[i], header[i+1])
+	}
 	if token != "" {
 		req.Header = testutil.MergeHeaders(req.Header, testutil.AuthHeader(token))
 	}
@@ -107,7 +111,7 @@ func TestCheckInvitation(t *testing.T) {
 	}}
 	srv := serverWith(mock, false)
 	defer srv.Close()
-	_, _, raw := callJSON(t, srv, "GET", "/api/v1/auth/invitation?token=abc", "", nil)
+	_, _, raw := callJSON(t, srv, "GET", "/api/v1/auth/invitation", "", nil, "X-Token", "abc")
 	var ok model.InvitationCheck
 	_ = json.Unmarshal(raw, &ok)
 	if !ok.Valid || ok.ExpiresAt == nil {

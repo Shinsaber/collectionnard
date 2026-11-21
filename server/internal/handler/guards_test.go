@@ -498,10 +498,11 @@ func translatedCodes(t *testing.T, lang string) map[string]bool {
 }
 
 // A secret in a path ends up in the access logs: nginx writes $uri, the server
-// its path. A token goes in the query string, which neither logs, or in the
-// body; and the nginx format must write neither the query string nor the
-// Referer, which carries the URL of the page, token included (audits S-003 and
-// S-010).
+// its path. A token goes in the X-Token header or in the body, never in the
+// query string either, that the error log of nginx writes whole when the server
+// fails (Phase 8, lot 5); and the nginx format must write neither the query
+// string nor the Referer, which carries the URL of the page, token included
+// (audits S-003 and S-010).
 func TestNoSecretInPathNorLogs(t *testing.T) {
 	routes, err := routerRoutes()
 	if err != nil {
@@ -510,9 +511,20 @@ func TestNoSecretInPathNorLogs(t *testing.T) {
 	for _, route := range routes {
 		for _, param := range pathParam.FindAllString(route, -1) {
 			if strings.Contains(strings.ToLower(param), "token") {
-				t.Errorf("%s : jeton dans le chemin (%s), le passer en paramètre de requête ou dans le corps", route, param)
+				t.Errorf("%s : jeton dans le chemin (%s), le passer dans l'en-tête X-Token ou dans le corps", route, param)
 			}
 		}
+	}
+	spec, err := os.ReadFile(specFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	inQuery := regexp.MustCompile(`name:\s*([A-Za-z_-]*[Tt]oken[A-Za-z_-]*)[\s,]+in:\s*query`)
+	for _, m := range inQuery.FindAllStringSubmatch(string(spec), -1) {
+		t.Errorf("%s : jeton en paramètre de requête (%s), que le journal d'erreurs de nginx écrit ; le passer dans l'en-tête X-Token", specFile, m[1])
+	}
+	if !strings.Contains(string(spec), "name: X-Token") {
+		t.Errorf("%s : l'en-tête X-Token n'est plus déclaré, le garde ne lit plus les jetons", specFile)
 	}
 
 	// The access log moved to a template of the image (Phase 8, lot 3): both files are read as one.
@@ -554,6 +566,40 @@ func TestNoSecretInPathNorLogs(t *testing.T) {
 		}
 		if len(fields) < 2 || formats[fields[1]] == "" {
 			t.Errorf("%s : access_log %s sans format de ce fichier", nginxFile, m[1])
+		}
+	}
+}
+
+// The public reads are limited by IP address in nginx (audit 2026-11-11, Phase 8 lot 5): the pages of a profile or
+// a collection, the share links, the legal texts, the visitors' notices; the rest of the API, behind a token, is bounded
+// by account (handler/rate.go).
+func TestNginxLimitsPublicReads(t *testing.T) {
+	raw, err := os.ReadFile("../../../web/nginx.conf")
+	if err != nil {
+		t.Fatal(err)
+	}
+	conf := string(raw)
+	if !regexp.MustCompile(`(?m)^limit_req_zone\s+\$binary_remote_addr\s+zone=public_reads:`).MatchString(conf) {
+		t.Fatal("web/nginx.conf : pas de zone public_reads par adresse IP")
+	}
+	var limited []*regexp.Regexp
+	for _, m := range regexp.MustCompile(`(?s)location ~ (\S+) \{([^}]*)\}`).FindAllStringSubmatch(conf, -1) {
+		if strings.Contains(m[2], "limit_req zone=public_reads") {
+			limited = append(limited, regexp.MustCompile(m[1]))
+		}
+	}
+	matched := func(path string) bool {
+		return slices.ContainsFunc(limited, func(re *regexp.Regexp) bool { return re.MatchString(path) })
+	}
+	for _, path := range []string{"/api/v1/public/users/camille", "/api/v1/public/collections/x/items", "/api/v1/share",
+		"/api/v1/share/items", "/api/v1/legal/terms", "/api/v1/notices", "/api/v1/notices/status"} {
+		if !matched(path) {
+			t.Errorf("web/nginx.conf : %s n'est pas limité par adresse IP", path)
+		}
+	}
+	for _, path := range []string{"/api/v1/items", "/api/v1/publications", "/api/v1/shared-items", "/api/v1/auth/login"} {
+		if matched(path) {
+			t.Errorf("web/nginx.conf : %s pris pour une lecture publique", path)
 		}
 	}
 }

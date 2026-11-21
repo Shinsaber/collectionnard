@@ -133,7 +133,7 @@ func TestGetNoticeStatus(t *testing.T) {
 	}
 	srv := testutil.NewTestServer(mock)
 	defer srv.Close()
-	status, _, raw := callJSON(t, srv, "GET", "/api/v1/notices/status?token=tok", "", nil)
+	status, _, raw := callJSON(t, srv, "GET", "/api/v1/notices/status", "", nil, "X-Token", "tok")
 	var st model.NoticeStatus
 	_ = json.Unmarshal(raw, &st)
 	if status != http.StatusOK || st.Decision == nil || *st.Decision != decision {
@@ -143,7 +143,7 @@ func TestGetNoticeStatus(t *testing.T) {
 		t.Errorf("no token: %d %s", status, raw)
 	}
 	mock.NoticeStatusByTokenFn = nil
-	if status, code, raw := callJSON(t, srv, "GET", "/api/v1/notices/status?token=inconnu", "", nil); status != 404 || code != "not_found" {
+	if status, code, raw := callJSON(t, srv, "GET", "/api/v1/notices/status", "", nil, "X-Token", "inconnu"); status != 404 || code != "not_found" {
 		t.Errorf("unknown token: %d %s", status, raw)
 	}
 }

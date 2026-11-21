@@ -68,9 +68,9 @@ func (h *Handler) canInvite(r *http.Request) bool {
 
 // ── Public (rate limited like /auth/login) ──────────────────────────
 
-// CheckInvitation answers GET /auth/invitation?token=: is the invitation still usable?
+// CheckInvitation answers GET /auth/invitation (token in X-Token): is the invitation still usable?
 func (h *Handler) CheckInvitation(w http.ResponseWriter, r *http.Request) {
-	token := r.URL.Query().Get("token")
+	token := tokenOf(r)
 	if token == "" {
 		respondJSON(w, http.StatusOK, model.InvitationCheck{Valid: false})
 		return

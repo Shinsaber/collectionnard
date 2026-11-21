@@ -3,7 +3,7 @@
 Module : `github.com/shinsaber/colec` · Entrée : `main.go` · Config par variables
 d'environnement (`config/config.go`) : `DATABASE_URL` et `JWT_SECRET` (≥ 32 caractères) sont
 **obligatoires** (le serveur refuse de démarrer sinon) ; `PORT`, `ACCESS_TOKEN_TTL` (15m),
-`REFRESH_TOKEN_TTL` (720h), `LOGIN_RATE_LIMIT` (10/min/IP, deux compteurs : identifiants / session), `UPLOAD_DIR`, `MAX_UPLOAD_SIZE`, `UPLOAD_RATE_LIMIT` (60 fichiers/h/compte, admins exemptés), `UPLOAD_RATE_BYTES` (300 Mio/h/compte), `UPLOAD_PURGE_INTERVAL` (24h, `0` désactive la purge automatique), `MAX_IMPORT_SIZE` (20 Mio), `GRAPH_MAX_NODES` (500), `TRUSTED_PROXY` (false), `EXTERNAL_USER_AGENT` (User-Agent envoyé à Wikidata / BnF), `MEMBER_INVITES` (false : seuls les admins invitent), `CATALOG_LICENSE` (vide : licence du catalogue écrite dans son export, `CC0-1.0`, `CC-BY-4.0` ou `CC-BY-SA-4.0`), `LOG_DIR` (vide : sortie standard ; un fichier par jour sinon, production : `/var/log/colec`), `LOG_RETENTION_DAYS` (183), `PROPOSAL_QUOTA` (5), `LOG_FORMAT` (json), `LOG_LEVEL` (info) ont un défaut.
+`REFRESH_TOKEN_TTL` (720h), `LOGIN_RATE_LIMIT` (10/min/IP, deux compteurs : identifiants / session), `UPLOAD_DIR`, `MAX_UPLOAD_SIZE`, `UPLOAD_RATE_LIMIT` (60 fichiers/h/compte, admins exemptés), `UPLOAD_RATE_BYTES` (300 Mio/h/compte), `UPLOAD_STORAGE_QUOTA` (1 Gio par compte en tout, admins exemptés), `UPLOAD_PURGE_INTERVAL` (24h, `0` désactive la purge automatique), `MAX_IMPORT_SIZE` (20 Mio), `GRAPH_MAX_NODES` (500), `TRUSTED_PROXY` (false), `EXTERNAL_USER_AGENT` (User-Agent envoyé à Wikidata / BnF), `MEMBER_INVITES` (false : seuls les admins invitent), `CATALOG_LICENSE` (vide : licence du catalogue écrite dans son export, `CC0-1.0`, `CC-BY-4.0` ou `CC-BY-SA-4.0`), `LOG_DIR` (vide : sortie standard ; un fichier par jour sinon, production : `/var/log/colec`), `LOG_RETENTION_DAYS` (183), `PROPOSAL_QUOTA` (5), `LOG_FORMAT` (json), `LOG_LEVEL` (info) ont un défaut.
 
 ## Couches (`internal/`)
 
@@ -64,6 +64,17 @@ d'environnement (`config/config.go`) : `DATABASE_URL` et `JWT_SECRET` (≥ 32 ca
   `NewPaginatedResponse` remplace un slice `nil` (rien trouvé) par un slice vide ; une liste sans enveloppe le fait dans
   son handler (`ListTags`, `ListItemCollections`). Audit U-004 : le front lisait `null` et cassait.
 - Lire un corps JSON avec `decodeJSON(w, r, &in)` + `respondDecodeError(w, err)` (limite 1 Mio → 413).
+- Jeton d'un lien public (invitation, partage, lien d'ami, suivi d'un signalement) : lu par `tokenOf(r)` dans l'en-tête
+  `X-Token` (`TokenHeader`), **jamais** dans le chemin ni en paramètre de requête, que le journal d'erreurs de nginx
+  écrit en entier (Phase 8 lot 5 ; garde `TestNoSecretInPathNorLogs`, qui lit aussi la spec). Un jeton qu'on accepte ou
+  qu'on consomme va dans le corps.
+- Durcissement (Phase 8 lot 5, migration 038) : chaque membre garde au plus `model.MaxNotifications` notifications
+  (`CreateNotifications` retire les plus anciennes) ; `moderation_log` est en ajout seul par déclencheur (seules la mise à
+  `NULL` d'un compte supprimé et la purge de `RunRetention`, qui pose `colec.retention` dans sa transaction, passent) :
+  **une règle de purge qui touche le journal passe par `purge`** ; l'envoi d'une image vérifie ses deux quotas avant de
+  lire le formulaire et compte un fichier nouveau dans `uploads` (`RecordUpload`, `UploadUsage`), que la purge des images
+  oublie (`ForgetUploads`). Lectures publiques bornées par adresse IP dans nginx (zone `public_reads`, garde
+  `TestNginxLimitsPublicReads`) : **une nouvelle route publique** entre dans la `location` de cette zone.
 - Logs : `log/slog` (JSON par défaut, `LOG_FORMAT=text` en dev) ; `respondInternal(w, r, err, msg)` et
   `handleStoreError(w, r, err)` loguent la cause des 500 avec le `request_id` — ne jamais renvoyer `err` au client.
 - `GET /api/v1/healthz` (public) ping la base : 200 `{"status":"ok"}` ou 503.
@@ -273,7 +284,7 @@ Politique commune au projet : [`docs/tests.md`](../docs/tests.md) (règle 8 du `
 - **Planchers de couverture** : `coverage-floors.txt`, vérifié en CI par `internal/tools/covercheck` sur le profil
   fusionné des tests unitaires et d'intégration (PostgreSQL requis) :
   `go test -tags integration -shuffle=on -coverpkg=./... -coverprofile=cover.out ./... && go run ./internal/tools/covercheck cover.out`.
-  Ensemble 84 %, `handler` 82 %, `store` 84 % (relevés au lot E), `connectors` 82 %, `dbmigrate` 70 %, `config` 69 % (relevé au lot 3 de la Phase 8), tout autre paquet
+  Ensemble 84 %, `handler` 82 %, `store` 84 % (relevés au lot E), `connectors` 82 %, `dbmigrate` 70 %, `config` 71 % (relevé au lot 5 de la Phase 8), tout autre paquet
   de `internal/` 90 % (un nouveau paquet aussi ; `domains` et `model` sont à 90,0 % : tout code ajouté sans test y fait
   échouer la CI). Jamais baissés sans décision du mainteneur ; `covercheck` signale un plancher à relever (mesure
   supérieure de 2 points) ; cibles de la branche `correctifs-audit-2026-11` : `handler` et `store` à 80 %.

@@ -340,4 +340,8 @@ type Store interface {
 	// Uploads: file names (without path) referenced by any attribute (items,
 	// relations, collection items), for the purge of unused images.
 	ReferencedUploads(ctx context.Context) ([]string, error)
+	// Cumulated quota of the images an account stores (Phase 8, lot 5)
+	RecordUpload(ctx context.Context, userID uuid.UUID, name string, size int64) error
+	UploadUsage(ctx context.Context, userID uuid.UUID) (int64, error)
+	ForgetUploads(ctx context.Context, names []string) error
 }

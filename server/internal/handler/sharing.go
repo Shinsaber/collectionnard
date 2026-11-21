@@ -146,10 +146,10 @@ func (h *Handler) GetPublicCollectionStats(w http.ResponseWriter, r *http.Reques
 	}
 }
 
-// --- /share?token= ---
+// --- /share (jeton en en-tête X-Token) ---
 
 func (h *Handler) sharedCollection(w http.ResponseWriter, r *http.Request) (*readable, bool) {
-	token := r.URL.Query().Get("token")
+	token := tokenOf(r)
 	if token == "" {
 		respondError(w, http.StatusBadRequest, "bad_request", "token is required")
 		return nil, false

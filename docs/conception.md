@@ -704,7 +704,10 @@ CC BY-SA 4.0 ; refresh token en cookie `HttpOnly`.
       la connexion.
 - [x] **Lot 4c — Profil signalable** (2026-11-21) : signalé par son nom, masqué par une mise à l'écart réversible
       du nom affiché, de la présentation et de l'avatar (migration 037), que le titulaire voit et corrige.
-- [ ] **Lot 5 — Durcissement** : limites de débit, quotas, refresh token, anti-robot selon le mode d'inscription.
+- [x] **Lot 5a — Durcissement** (2026-11-21) : lectures publiques limitées par adresse IP, jetons des liens dans
+      l'en-tête `X-Token`, plafond des notifications, journal de modération en ajout seul (migration 038), plafond
+      cumulé de stockage, `mem_limit`, binaire de l'image analysé par `govulncheck`.
+- [ ] **Lot 5b — Refresh token** en cookie `HttpOnly`, jeton d'accès en mémoire (rupture d'`/auth/*`).
 - [ ] **Lot 6 — Accueil et parcours** : page d'accueil des visiteurs, parcours Playwright de bout en bout.
 - [ ] **Lot 7 — Exploitation et clôture** : sauvegardes et restauration, procédure de violation de données, registre
       des traitements, recherche d'antériorité sur le nom, audit final.

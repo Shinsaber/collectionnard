@@ -44,6 +44,8 @@ export default {
       "Image trop grande (25 mégapixels au plus) : réduisez-la avant de l'envoyer.",
     upload_quota:
       "Quota d'envoi d'images atteint pour cette heure : réessayez plus tard.",
+    storage_quota:
+      "Vous avez atteint la place réservée à vos images : retirez-en d'abord que vous n'utilisez plus.",
     validation_error: "Données invalides",
     rate_limited: "Trop de tentatives, réessayez dans un instant",
     timeout: "Le serveur a mis trop de temps à répondre",

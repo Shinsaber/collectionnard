@@ -37,6 +37,9 @@ type Config struct {
 	// UPLOAD_RATE_BYTES bytes): a member must not be able to fill the volume.
 	UploadRateLimit int
 	UploadRateBytes int64
+	// UploadStorageQuota bounds the bytes an account stores in all (UPLOAD_STORAGE_QUOTA, Phase 8 lot 5), admins
+	// excepted.
+	UploadStorageQuota int64
 	// UploadPurgeInterval is the period of the automatic purge of the uploads
 	// nothing references (UPLOAD_PURGE_INTERVAL); 0 leaves only the admin button.
 	UploadPurgeInterval time.Duration
@@ -176,6 +179,15 @@ func Load() (*Config, error) {
 		uploadRateBytes = s
 	}
 
+	uploadStorageQuota := int64(1 << 30) // 1 GiB per account (decision of 2026-11-21)
+	if v := os.Getenv("UPLOAD_STORAGE_QUOTA"); v != "" {
+		s, err := strconv.ParseInt(v, 10, 64)
+		if err != nil || s <= 0 {
+			return nil, fmt.Errorf("invalid UPLOAD_STORAGE_QUOTA: %q (positive integer expected)", v)
+		}
+		uploadStorageQuota = s
+	}
+
 	uploadPurgeInterval := 24 * time.Hour
 	if v := os.Getenv("UPLOAD_PURGE_INTERVAL"); v != "" {
 		d, err := time.ParseDuration(v)
@@ -222,6 +234,7 @@ func Load() (*Config, error) {
 
 		UploadRateLimit:     uploadRateLimit,
 		UploadRateBytes:     uploadRateBytes,
+		UploadStorageQuota:  uploadStorageQuota,
 		UploadPurgeInterval: uploadPurgeInterval,
 		CatalogLicense:      catalogLicense,
 		LogDir:              os.Getenv("LOG_DIR"),

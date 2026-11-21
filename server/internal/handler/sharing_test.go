@@ -194,7 +194,7 @@ func TestShareLinks(t *testing.T) {
 
 	// Private collection, anonymous reader: the link opens it, hidden field stripped.
 	for _, path := range []string{"/api/v1/share", "/api/v1/share/items", "/api/v1/share/stats"} {
-		status, _, raw := callJSON(t, srv, http.MethodGet, path+"?token="+out.Token, "", nil)
+		status, _, raw := callJSON(t, srv, http.MethodGet, path, "", nil, "X-Token", out.Token)
 		if status != http.StatusOK || strings.Contains(string(raw), secret) {
 			t.Errorf("%s: %d %s", path, status, raw)
 		}
@@ -206,7 +206,7 @@ func TestShareLinks(t *testing.T) {
 	if status, _, _ := callJSON(t, srv, http.MethodDelete, links+"/"+linkID.String(), testutil.UserToken(), nil); status != http.StatusNoContent || revoked != linkID {
 		t.Fatalf("revoke: %d", status)
 	}
-	if status, _, _ := callJSON(t, srv, http.MethodGet, "/api/v1/share?token="+out.Token, "", nil); status != http.StatusNotFound {
+	if status, _, _ := callJSON(t, srv, http.MethodGet, "/api/v1/share", "", nil, "X-Token", out.Token); status != http.StatusNotFound {
 		t.Errorf("revoked link: %d", status)
 	}
 }

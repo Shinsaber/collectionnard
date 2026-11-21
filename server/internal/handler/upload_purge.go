@@ -93,12 +93,18 @@ func (h *Handler) purgeUploads(ctx context.Context, dryRun bool) (model.UploadPu
 	sort.Slice(rep.Files, func(i, j int) bool { return rep.Files[i].ModifiedAt.Before(rep.Files[j].ModifiedAt) })
 
 	if !dryRun {
+		names := make([]string, 0, len(rep.Files))
 		for _, f := range rep.Files {
 			// Nom lu dans UPLOAD_DIR (pas de « / »), extension en liste blanche.
 			if err := os.Remove(filepath.Join(h.Config.UploadDir, f.Filename)); err != nil && !os.IsNotExist(err) {
 				return rep, fmt.Errorf("cannot delete %s: %w", f.Filename, err)
 			}
 			h.removeThumbnails(f.Filename)
+			names = append(names, f.Filename)
+		}
+		// A purged image no longer counts against the cumulated quota of its senders (Phase 8, lot 5).
+		if err := h.Store.ForgetUploads(ctx, names); err != nil {
+			return rep, err
 		}
 		rep.Applied = true
 	}

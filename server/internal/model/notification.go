@@ -15,6 +15,10 @@ const (
 	NotifyProposalComment          = "proposal_comment"
 )
 
+// MaxNotifications bounds what one member keeps (audit 2026-11-11, Phase 8 lot 5): beyond it, the oldest go first,
+// read or not. RunRetention purges them anyway after six months read, a year unread.
+const MaxNotifications = 500
+
 // Notification is an event for one account.
 type Notification struct {
 	ID        uuid.UUID       `json:"id"`

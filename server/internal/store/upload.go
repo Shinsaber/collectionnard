@@ -1,6 +1,10 @@
 package store
 
-import "context"
+import (
+	"context"
+
+	"github.com/google/uuid"
+)
 
 // ReferencedUploads returns the file names of /api/v1/uploads/ URLs found in
 // any string attribute, at any depth, of items, relations and collection items,
@@ -37,4 +41,27 @@ func (s *PgStore) ReferencedUploads(ctx context.Context) ([]string, error) {
 		names = append(names, n)
 	}
 	return names, rows.Err()
+}
+
+// RecordUpload counts a newly stored image against its sender's cumulated quota (Phase 8, lot 5).
+func (s *PgStore) RecordUpload(ctx context.Context, userID uuid.UUID, name string, size int64) error {
+	_, err := s.pool.Exec(ctx, `INSERT INTO uploads (user_id, name, size) VALUES ($1, $2, $3)
+		ON CONFLICT (user_id, name) DO NOTHING`, userID, name, size)
+	return err
+}
+
+// UploadUsage returns the bytes an account has stored (UPLOAD_STORAGE_QUOTA).
+func (s *PgStore) UploadUsage(ctx context.Context, userID uuid.UUID) (int64, error) {
+	var n int64
+	err := s.pool.QueryRow(ctx, `SELECT COALESCE(sum(size), 0) FROM uploads WHERE user_id = $1`, userID).Scan(&n)
+	return n, err
+}
+
+// ForgetUploads drops the accounting of purged images: their bytes no longer count.
+func (s *PgStore) ForgetUploads(ctx context.Context, names []string) error {
+	if len(names) == 0 {
+		return nil
+	}
+	_, err := s.pool.Exec(ctx, `DELETE FROM uploads WHERE name = ANY($1)`, names)
+	return err
 }

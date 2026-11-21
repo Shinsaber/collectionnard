@@ -25,9 +25,18 @@ func TestPublicRoutes_Refusals(t *testing.T) {
 		{"collections of a members profile (anonymous)", "GET", "/public/users/user/collections", "", "", members, 404, nil},
 		{"collections of an unknown member", "GET", "/public/users/nobody/collections", testutil.UserToken(), "", private, 404, nil},
 
-		{"shared items: unknown token", "GET", "/share/items?token=nope", "", "", private, 404, nil},
 		{"shared items: no token", "GET", "/share/items", "", "", private, 400, nil},
-		{"shared stats: unknown token", "GET", "/share/stats?token=nope", testutil.AdminToken(), "", private, 404, nil},
 		{"shared stats: no token", "GET", "/share/stats", "", "", private, 400, nil},
 	})
+	// The token of a share link goes in the X-Token header (Phase 8, lot 5).
+	srv := testutil.NewTestServer(private)
+	defer srv.Close()
+	for _, c := range []struct{ path, token string }{
+		{"/api/v1/share/items", ""},
+		{"/api/v1/share/stats", testutil.AdminToken()},
+	} {
+		if status, _, raw := callJSON(t, srv, "GET", c.path, c.token, nil, "X-Token", "nope"); status != 404 {
+			t.Errorf("%s, unknown token: %d %s", c.path, status, raw)
+		}
+	}
 }

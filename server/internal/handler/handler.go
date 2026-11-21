@@ -388,6 +388,15 @@ func respondJSON(w http.ResponseWriter, status int, v any) {
 	_ = json.NewEncoder(w).Encode(v)
 }
 
+// TokenHeader carries the token of a public link (invitation, sharing, friend link, notice follow-up): never in a path,
+// nor in a query string, that the error log of nginx writes whole when the server fails (Phase 8, lot 5).
+const TokenHeader = "X-Token"
+
+// tokenOf returns the token of a public link.
+func tokenOf(r *http.Request) string {
+	return r.Header.Get(TokenHeader)
+}
+
 func respondError(w http.ResponseWriter, status int, code, message string) {
 	respondJSON(w, status, model.APIError{Error: code, Message: message})
 }

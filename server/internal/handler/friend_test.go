@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
-	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -274,20 +273,20 @@ func TestFriendLinks(t *testing.T) {
 		t.Error("only the hash of the token is stored")
 	}
 	// Audit S-010 : le jeton ne passe jamais dans le chemin (journalisé par nginx et par le serveur) ; il est en
-	// paramètre pour ouvrir le lien, dans le corps pour l'accepter.
-	open := "/api/v1/friend-links?token=" + url.QueryEscape(created.Token)
+	// en-tête pour ouvrir le lien (X-Token, hors de tout journal : Phase 8, lot 5), dans le corps pour l'accepter.
+	const open = "/api/v1/friend-links"
 	const acceptPath = "/api/v1/friend-links/accept"
 	accept := func() io.Reader { return strings.NewReader(`{"token":"` + created.Token + `"}`) }
-	if resp, body := call(t, mock, "GET", open, testutil.AdminToken(), nil); resp.StatusCode != http.StatusOK || !strings.Contains(body, "camille") {
+	if resp, body := call(t, mock, "GET", open, testutil.AdminToken(), nil, "X-Token", created.Token); resp.StatusCode != http.StatusOK || !strings.Contains(body, "camille") {
 		t.Errorf("open: %d %s", resp.StatusCode, body)
 	}
-	if resp, _ := call(t, mock, "GET", "/api/v1/friend-links?token=nope", testutil.AdminToken(), nil); resp.StatusCode != http.StatusNotFound {
+	if resp, _ := call(t, mock, "GET", open, testutil.AdminToken(), nil, "X-Token", "nope"); resp.StatusCode != http.StatusNotFound {
 		t.Errorf("unknown token: %d", resp.StatusCode)
 	}
 	if resp, _ := call(t, mock, "GET", "/api/v1/friend-links", testutil.AdminToken(), nil); resp.StatusCode != http.StatusBadRequest {
 		t.Errorf("no token: %d", resp.StatusCode)
 	}
-	if resp, _ := call(t, mock, "GET", open, "", nil); resp.StatusCode != http.StatusUnauthorized {
+	if resp, _ := call(t, mock, "GET", open, "", nil, "X-Token", created.Token); resp.StatusCode != http.StatusUnauthorized {
 		t.Errorf("anonymous: %d", resp.StatusCode)
 	}
 	if resp, _ := call(t, mock, "POST", acceptPath, testutil.AdminToken(), strings.NewReader(`{}`)); resp.StatusCode != http.StatusBadRequest || used != "" {
@@ -304,7 +303,7 @@ func TestFriendLinks(t *testing.T) {
 	}
 	link.OwnerID = owner
 	mock.IsBlockedFn = func(_ context.Context, blocker, _ uuid.UUID) (bool, error) { return blocker == owner, nil }
-	if resp, _ := call(t, mock, "GET", open, testutil.AdminToken(), nil); resp.StatusCode != http.StatusNotFound {
+	if resp, _ := call(t, mock, "GET", open, testutil.AdminToken(), nil, "X-Token", created.Token); resp.StatusCode != http.StatusNotFound {
 		t.Errorf("link of a member who blocked me: %d", resp.StatusCode)
 	}
 	mock.IsBlockedFn = nil

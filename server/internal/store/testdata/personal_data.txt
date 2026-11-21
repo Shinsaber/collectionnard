@@ -58,6 +58,7 @@ proposal_comments.author_id → users CASCADE | messages des propositions suppri
 reports.reporter_id → users CASCADE         | signalements gardés à la modération sous le compte « membre supprimé » (décision 7 : un signalement clos se garde un an) ; exportés
 moderation_appeals.author_id → users CASCADE | contestations d'un masquage (lot 4b) supprimées avec le compte ; exportées
 hidden_profiles.user_id → users CASCADE     | profil masqué par la modération (lot 4c), sa copie mise à l'écart supprimée avec le compte ; exporté
+uploads.user_id → users CASCADE             | images envoyées (nom, taille) pour le plafond cumulé (lot 5), oubliées avec le compte, les fichiers restant tant qu'une fiche les nomme ; exportées
 recommendations.sender_id → users CASCADE   | recommandations envoyées supprimées ; exportées
 recommendations.recipient_id → users CASCADE | recommandations reçues supprimées ; exportées
 gift_reservations.giver_id → users CASCADE  | cadeaux réservés par le membre supprimés (décision 5) ; exportés

@@ -459,13 +459,41 @@ recours, motif d'une désactivation) et 4c (profil signalable), livrés le 2026-
 
 ### Lot 5 — Durcissement
 
-Ce que les audits ont remis à l'ouverture (§ 1, ligne 17) : `limit_req` nginx sur les lectures publiques ; limites de
-débit par compte (avis, commentaires, articles, réactions, recommandations, signalements) ; plafond des notifications ;
-quotas d'envoi d'images par compte ; journal de modération en ajout seul au niveau SQL ; jetons hors du journal
-d'erreurs de nginx ; `govulncheck -mode=binary` sur l'image.
+Découpé en deux commits : 5a (durcissement remis à l'ouverture), livré le 2026-11-21 ; 5b (refresh token en cookie),
+à suivre. Décisions du mainteneur du 2026-11-21 : jetons des liens publics dans un en-tête plutôt que `error_log …
+crit` ; plafond cumulé de stockage dès la V1, 1 Gio par compte.
 
-**Refresh token** (décision 12) : `/auth/login`, `/auth/register` et `/auth/refresh` posent le cookie
-`__Secure-` (`HttpOnly; Secure; SameSite=Strict; Path=/api/v1/auth`) et ne renvoient plus que le jeton d'accès,
+**Lot 5a (livré le 2026-11-21)**
+
+- **Lectures publiques limitées par adresse IP** (nginx, zone `public_reads`) : pages publiques d'un profil ou d'une
+  collection, liens de partage, textes légaux, signalement par un visiteur ; 10 requêtes par seconde, en rafale jusqu'à
+  40, 429 au-delà. Le reste de l'API, derrière un jeton, était déjà borné par compte (`handler/rate.go`, quotas d'envoi).
+  Essayé dans l'image : la rafale passe, la suite reçoit 429, `/api/v1/items` jamais.
+- **Jetons hors de toute adresse** : le jeton d'un lien public (invitation, partage et ses deux sous-routes, lien d'ami,
+  suivi d'un signalement) passe dans l'en-tête `X-Token` (`handler.TokenHeader`, `linkToken` de `client.ts`) et non
+  plus en `?token=`, que le journal d'erreurs de nginx écrit en entier quand le serveur échoue. Les adresses des pages
+  (`/share?token=…`) ne changent pas : le journal d'accès n'écrit pas leur requête (S-003). Rupture du contrat de ces
+  six routes.
+- **Plafond des notifications** : un membre en garde 500 au plus (`model.MaxNotifications`), les plus anciennes partent
+  à chaque nouvelle ; la purge des six mois et d'un an (lot 3) s'applique toujours.
+- **Journal de modération en ajout seul au niveau SQL** (migration 038) : un déclencheur refuse toute modification,
+  suppression et `TRUNCATE`, sauf la mise à `NULL` d'un compte supprimé (clé étrangère) et la purge de `RunRetention`,
+  qui l'annonce par le réglage de transaction `colec.retention` (chaque règle de purge tourne dans sa transaction).
+- **Envois** : les deux quotas (horaire, et le nouveau plafond cumulé `UPLOAD_STORAGE_QUOTA`, 1 Gio, 413
+  `storage_quota`) se vérifient avant la lecture du formulaire ; table `uploads` (compte, fichier, taille), où un fichier
+  déjà stocké ne compte pas une seconde fois et dont la purge des images efface les lignes avec les fichiers ; partie
+  avec le compte, exportée (G16). `mem_limit` de chaque service en production (`POSTGRES_MEM_LIMIT`,
+  `SERVER_MEM_LIMIT` à 1g, `WEB_MEM_LIMIT` à 256m).
+- **Image du serveur** : version de Go explicite (`golang:1.27.4-alpine@sha256:…`) et job CI `image-vuln`, qui extrait
+  le binaire de l'image et le passe à `govulncheck -mode=binary` avant toute publication.
+- **Tests** : gardes `TestNoSecretInPathNorLogs` (aucun jeton en paramètre de requête dans la spec) et
+  `TestNginxLimitsPublicReads` (les chemins publics limités, les autres non) ; plafond cumulé (avant le formulaire, fichier
+  retiré au-delà, fichier réutilisé gratuit, admins exemptés), purge qui oublie ; intégration : journal en ajout seul
+  (modification, suppression, `TRUNCATE` refusées ; compte supprimé et purge admis), plafond des notifications, comptes
+  des envois, export ; client : six appels en en-tête, jamais dans l'adresse.
+
+**Lot 5b — Refresh token (décision 12, à suivre)** : `/auth/login`, `/auth/register` et `/auth/refresh` posent le
+cookie `__Secure-` (`HttpOnly; Secure; SameSite=Strict; Path=/api/v1/auth`) et ne renvoient plus que le jeton d'accès,
 gardé en mémoire ; `/auth/refresh` et `/auth/logout` lisent le cookie et exigent l'en-tête propre à l'application ;
 au chargement d'une page, le front demande un jeton d'accès par `/auth/refresh`. Les rotations sont coordonnées entre
 onglets (Web Locks), pour qu'un onglet ne présente pas un jeton déjà consommé par un autre. La copie hors ligne, lue

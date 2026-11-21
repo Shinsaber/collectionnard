@@ -94,20 +94,24 @@ func TestLoad_UploadGuards(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if cfg.UploadRateLimit != 60 || cfg.UploadRateBytes != 300<<20 || cfg.UploadPurgeInterval != 24*time.Hour {
-		t.Errorf("defaults: %d files, %d bytes, purge %s", cfg.UploadRateLimit, cfg.UploadRateBytes, cfg.UploadPurgeInterval)
+	if cfg.UploadRateLimit != 60 || cfg.UploadRateBytes != 300<<20 || cfg.UploadPurgeInterval != 24*time.Hour ||
+		cfg.UploadStorageQuota != 1<<30 {
+		t.Errorf("defaults: %d files, %d bytes, purge %s, storage %d", cfg.UploadRateLimit, cfg.UploadRateBytes,
+			cfg.UploadPurgeInterval, cfg.UploadStorageQuota)
 	}
 	t.Setenv("UPLOAD_RATE_LIMIT", "5")
 	t.Setenv("UPLOAD_RATE_BYTES", "1048576")
 	t.Setenv("UPLOAD_PURGE_INTERVAL", "0")
+	t.Setenv("UPLOAD_STORAGE_QUOTA", "2048")
 	cfg, err = Load()
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if cfg.UploadRateLimit != 5 || cfg.UploadRateBytes != 1<<20 || cfg.UploadPurgeInterval != 0 {
+	if cfg.UploadRateLimit != 5 || cfg.UploadRateBytes != 1<<20 || cfg.UploadPurgeInterval != 0 || cfg.UploadStorageQuota != 2048 {
 		t.Errorf("custom: %d files, %d bytes, purge %s", cfg.UploadRateLimit, cfg.UploadRateBytes, cfg.UploadPurgeInterval)
 	}
-	for name, bad := range map[string]string{"UPLOAD_RATE_LIMIT": "0", "UPLOAD_RATE_BYTES": "lots", "UPLOAD_PURGE_INTERVAL": "-1h"} {
+	for name, bad := range map[string]string{"UPLOAD_RATE_LIMIT": "0", "UPLOAD_RATE_BYTES": "lots", "UPLOAD_PURGE_INTERVAL": "-1h",
+		"UPLOAD_STORAGE_QUOTA": "-1"} {
 		setBaseEnv(t)
 		t.Setenv(name, bad)
 		if _, err := Load(); err == nil {

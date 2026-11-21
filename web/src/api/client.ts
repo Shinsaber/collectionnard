@@ -142,6 +142,8 @@ declare module "axios" {
   }
 }
 const publicRead = { publicRead: true };
+/** Jeton d'un lien public, en en-tête (Phase 8, lot 5) : ni le chemin ni la requête d'un appel, que les journaux écrivent. */
+const linkToken = (token: string) => ({ headers: { "X-Token": token } });
 
 // Inject the access token
 http.interceptors.request.use((config) => {
@@ -324,7 +326,7 @@ export const authApi = {
   /** Invitation encore utilisable ? (public) */
   checkInvitation: (token: string) =>
     http
-      .get<InvitationCheck>("/auth/invitation", { params: { token } })
+      .get<InvitationCheck>("/auth/invitation", linkToken(token))
       .then((r) => r.data),
   /** Crée le compte d'une invitation et connecte (public). */
   register: (data: RegisterRequest) =>
@@ -854,20 +856,21 @@ export const publicApi = {
 export const sharedApi = {
   collection: (token: string) =>
     http
-      .get<PublicCollection>("/share", { ...publicRead, params: { token } })
+      .get<PublicCollection>("/share", { ...publicRead, ...linkToken(token) })
       .then((r) => r.data),
   items: (token: string, params?: PaginationParams) =>
     http
       .get<PaginatedResponse<CollectionItem>>("/share/items", {
         ...publicRead,
-        params: { ...params, token },
+        params,
+        ...linkToken(token),
       })
       .then((r) => r.data),
   stats: (token: string) =>
     http
       .get<CollectionStats>("/share/stats", {
         ...publicRead,
-        params: { token },
+        ...linkToken(token),
       })
       .then((r) => r.data),
 };
@@ -929,9 +932,7 @@ export const friendLinkApi = {
   create: () => http.post<FriendLink>("/me/friend-links").then((r) => r.data),
   remove: (id: string) => http.delete(`/me/friend-links/${id}`),
   open: (token: string) =>
-    http
-      .get<FriendLink>("/friend-links", { params: { token } })
-      .then((r) => r.data),
+    http.get<FriendLink>("/friend-links", linkToken(token)).then((r) => r.data),
   accept: (token: string) =>
     http
       .post<Friendship>("/friend-links/accept", { token })
@@ -1255,7 +1256,7 @@ export const noticeApi = {
     http
       .get<NoticeStatus>("/notices/status", {
         ...publicRead,
-        params: { token },
+        ...linkToken(token),
       })
       .then((r) => r.data),
   /** Modération : signalements de visiteurs, en attente d'abord. */

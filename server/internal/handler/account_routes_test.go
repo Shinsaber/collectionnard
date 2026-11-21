@@ -27,8 +27,6 @@ func TestAccountRoutes_Refusals(t *testing.T) {
 		},
 	}
 	runRouteCases(t, []routeCase{
-		// A failing store is not an invalid invitation: the page must not tell the visitor their link is dead.
-		{"check an invitation, store down", "GET", "/auth/invitation?token=abc", "", "", broken, 500, nil},
 		{"logout without a refresh token", "POST", "/auth/logout", "", `{}`, nil, 400, nil},
 		{"logout: invalid JSON", "POST", "/auth/logout", "", `{`, nil, 400, nil},
 
@@ -52,6 +50,13 @@ func TestAccountRoutes_Refusals(t *testing.T) {
 		{"reset link of an unknown member", "POST", "/users/" + uuid.New().String() + "/reset-link", testutil.AdminToken(), "", nil, 404, nil},
 		{"reset link anonymous", "POST", "/users/" + testutil.UserID.String() + "/reset-link", "", "", nil, 401, nil},
 	})
+	// A failing store is not an invalid invitation: the page must not tell the visitor their link is dead. The token
+	// goes in the X-Token header (Phase 8, lot 5).
+	srv := testutil.NewTestServer(broken)
+	defer srv.Close()
+	if status, _, raw := callJSON(t, srv, "GET", "/api/v1/auth/invitation", "", nil, "X-Token", "abc"); status != 500 {
+		t.Errorf("check an invitation, store down: %d %s", status, raw)
+	}
 }
 
 // The profile is the caller's: trimmed and bounded before it reaches the store

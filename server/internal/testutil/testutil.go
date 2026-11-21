@@ -145,6 +145,9 @@ type MockStore struct {
 	FindItemsByAttributeFn       func(ctx context.Context, itemTypeID uuid.UUID, path, values []string, fold bool) ([]model.Item, error)
 	ListRelationsBetweenFn       func(ctx context.Context, ids []uuid.UUID) ([]model.ItemRelation, error)
 	ReferencedUploadsFn          func(ctx context.Context) ([]string, error)
+	RecordUploadFn               func(ctx context.Context, userID uuid.UUID, name string, size int64) error
+	UploadUsageFn                func(ctx context.Context, userID uuid.UUID) (int64, error)
+	ForgetUploadsFn              func(ctx context.Context, names []string) error
 	ListRelatedItemCollectionsFn func(ctx context.Context, userID, itemID uuid.UUID) ([]model.RelatedItemCollections, error)
 	GetOfflineSnapshotFn         func(ctx context.Context, userID uuid.UUID) (*model.OfflineSnapshot, error)
 	ListDomainsFn                func(ctx context.Context) ([]model.DomainInfo, error)
@@ -924,6 +927,8 @@ func TestConfig() *config.Config {
 		MaxImportSize:   1 << 20,
 		UploadRateLimit: 1000,
 		UploadRateBytes: 1 << 30,
+		// Cumulated quota of an account (Phase 8, lot 5): high enough for the tests that do not test it.
+		UploadStorageQuota: 1 << 30,
 	}
 }
 

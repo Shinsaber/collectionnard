@@ -196,7 +196,7 @@ Production : images publiées par la CI sur ghcr.io (job `images`, tags `v*` et 
    (ignoré par git, modèle dans `.env.example`) ; le serveur refuse un `JWT_SECRET` < 32 caractères.
 8. **Tests et couverture** (`docs/tests.md`, à lire avant d'écrire ou de corriger du code) :
    - **La couverture ne baisse pas.** Planchers par périmètre (au 2026-11-13, relevés au lot E — Go, profil fusionné
-     unitaires + intégration : ensemble 84 %, `handler` 82 %, `store` 84 %, `connectors` 82 %, `dbmigrate` 70 %, `config` 69 % (relevé au lot 3 de la Phase 8),
+     unitaires + intégration : ensemble 84 %, `handler` 82 %, `store` 84 %, `connectors` 82 %, `dbmigrate` 70 %, `config` 71 % (relevé au lot 5 de la Phase 8),
      tout autre paquet de `internal/` 90 % ; front, fournisseur istanbul : 85 % de lignes, `src/lib` 92 %, relevés au lot 5 de l'audit d'ergonomie ; détail au § 2). Un plancher se relève quand la mesure le dépasse de 2 points ; il ne se baisse jamais sans décision
      du mainteneur.
    - **Un bug corrigé laisse un test** de non-régression, écrit avant le correctif et vu en échec, avec un commentaire
@@ -273,4 +273,8 @@ modération (`PublicNotices`, décision motivée lue par le notifiant), motif `i
 masquage (`moderation_log.ground`, migration 036), page « Décision de modération » (`/decision/:kind/:id`, exposé des
 motifs), contestation (`moderation_appeals`, onglet « Contestations », jamais par le modérateur qui a masqué sauf un
 admin), motif d'une désactivation montré à la connexion (`users.disabled_reason`), puis le **lot 4c** : profil signalable (par son nom d'utilisateur), masqué par une mise à l'écart réversible
-(`hidden_profiles`, migration 037) que son titulaire voit et corrige pendant le masquage ; le lot 4 est complet.
+(`hidden_profiles`, migration 037) que son titulaire voit et corrige pendant le masquage ; le lot 4 est complet. **Lot 5a livré le
+même jour** : lectures publiques limitées par adresse IP (zone nginx `public_reads`), jetons des liens publics dans
+l'en-tête `X-Token`, plafond de 500 notifications par membre, journal de modération en ajout seul par déclencheur et
+table `uploads` du plafond cumulé `UPLOAD_STORAGE_QUOTA` (migration 038), `mem_limit` en production, job CI `image-vuln`
+(`govulncheck -mode=binary`) ; reste le lot 5b (refresh token en cookie).

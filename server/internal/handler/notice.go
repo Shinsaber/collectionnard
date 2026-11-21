@@ -96,9 +96,9 @@ func (h *Handler) CreateNotice(w http.ResponseWriter, r *http.Request) {
 	respondJSON(w, http.StatusCreated, model.NoticeReceipt{Token: token})
 }
 
-// GetNoticeStatus answers GET /notices/status?token= (public): where the notice is.
+// GetNoticeStatus answers GET /notices/status (public, token in X-Token): where the notice is.
 func (h *Handler) GetNoticeStatus(w http.ResponseWriter, r *http.Request) {
-	token := r.URL.Query().Get("token")
+	token := tokenOf(r)
 	if token == "" {
 		respondError(w, http.StatusBadRequest, "bad_request", "token is required")
 		return

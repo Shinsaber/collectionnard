@@ -60,10 +60,11 @@ func TestReservations_NeverShownToTheOwner(t *testing.T) {
 		"owner":      {items, testutil.UserToken()},
 		"not friend": {items, testutil.ModeratorToken()},
 		"anonymous":  {items, ""},
-		"share link": {"/api/v1/share/items?token=tok", testutil.AdminToken()},
+		"share link": {"/api/v1/share/items", testutil.AdminToken()},
 	} {
 		*read = false
-		status, _, raw := callJSON(t, srv, http.MethodGet, c.path, c.token, nil)
+		// Le jeton du lien de partage, en en-tête (Phase 8, lot 5) : les autres routes l'ignorent.
+		status, _, raw := callJSON(t, srv, http.MethodGet, c.path, c.token, nil, "X-Token", "tok")
 		if status != http.StatusOK && name != "anonymous" {
 			t.Fatalf("%s: %d %s", name, status, raw)
 		}

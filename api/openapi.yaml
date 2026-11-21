@@ -2940,7 +2940,7 @@ components:
             connecteur absents du catalogue), `external_unavailable` (502, source externe injoignable),
             `item_type_not_allowed` (422, type d'item non permis par le type de collection),
             `image_too_large` (400, image de plus de 25 mégapixels), `upload_quota` (429, quota horaire
-            d'envoi d'images du compte). Comptes (P4-0) : `account_disabled` (401), `invalid_invitation` (401),
+            d'envoi d'images du compte), `storage_quota` (413, plafond cumulé du compte). Comptes (P4-0) : `account_disabled` (401), `invalid_invitation` (401),
             `invalid_reset_link` (401), `invalid_username`, `invalid_email`, `weak_password` (400),
             `account_exists`, `invitation_used`, `self_lockout`, `last_admin` (409), `wrong_password` (403).
             Propositions (P4-3) : `proposal_state`, `proposal_quota`, `proposal_conflict` (409), `proposal_invalid`,
@@ -2974,6 +2974,7 @@ components:
             - item_type_not_allowed
             - image_too_large
             - upload_quota
+            - storage_quota
             - account_disabled
             - invalid_invitation
             - invalid_reset_link
@@ -3618,19 +3619,14 @@ components:
       required: true
       description: Identifiant de la ressource que nomme le chemin (item, collection, avis, prêt, réservation…).
       schema: { type: string, format: uuid }
-    friendLinkToken:
-      name: token
-      in: query
+    linkToken:
+      name: X-Token
+      in: header
       required: true
       description: |
-        Jeton d'un lien d'ami. Jamais dans le chemin : les journaux gardent le chemin d'une requête, pas sa
-        chaîne de requête (audit S-010).
-      schema: { type: string }
-    shareToken:
-      name: token
-      in: query
-      required: true
-      description: Jeton d'un lien de partage.
+        Jeton d'un lien public (invitation, partage, lien d'ami, suivi d'un signalement). Ni dans le chemin, que les
+        journaux gardent (audit S-010), ni dans la chaîne de requête, que le journal d'erreurs de nginx écrit en
+        entier quand le serveur échoue (Phase 8, lot 5) : un en-tête, qu'aucun journal n'écrit.
       schema: { type: string }
     connector:
       name: connector
@@ -4100,7 +4096,7 @@ paths:
       operationId: getNoticeStatus
       security: []
       parameters:
-        - { name: token, in: query, required: true, schema: { type: string } }
+        - $ref: "#/components/parameters/linkToken"
       responses:
         "200":
           description: L'état du signalement.
@@ -4517,10 +4513,7 @@ paths:
       operationId: checkInvitation
       security: []
       parameters:
-        - name: token
-          in: query
-          required: true
-          schema: { type: string }
+        - $ref: "#/components/parameters/linkToken"
       responses:
         "200":
           description: Validité de l'invitation.
@@ -8942,6 +8935,8 @@ paths:
         pourrait pas être décodée pour ses vignettes).
         **Quota** : par compte et par heure, `UPLOAD_RATE_LIMIT` fichiers (défaut 60) et
         `UPLOAD_RATE_BYTES` octets (défaut 300 Mio) ; les admins n'y sont pas soumis (`upload_quota`, 429).
+        **Plafond cumulé** : `UPLOAD_STORAGE_QUOTA` octets par compte (défaut 1 Gio ; `storage_quota`, 413) ; un
+        fichier déjà stocké ne compte pas une seconde fois. Les deux quotas se vérifient avant la lecture du formulaire.
       operationId: uploadFile
       requestBody:
         required: true
@@ -9003,14 +8998,23 @@ paths:
                 error: upload_quota
                 message: upload quota reached (60 files or 300 MiB per hour), retry in 1800 s
         "413":
-          description: "Fichier plus grand que `MAX_UPLOAD_SIZE` (nginx applique la même limite : `client_max_body_size 10m`)."
+          description: |
+            Fichier plus grand que `MAX_UPLOAD_SIZE` (`payload_too_large` ; nginx applique la même limite :
+            `client_max_body_size 10m`), ou plafond cumulé du compte atteint (`storage_quota`, `UPLOAD_STORAGE_QUOTA`,
+            1 Gio par défaut, Phase 8 lot 5 ; vérifié avant la lecture du formulaire, admins exemptés).
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
-              example:
-                error: payload_too_large
-                message: file too large (max 10 MiB)
+              examples:
+                size:
+                  value:
+                    error: payload_too_large
+                    message: file too large (max 10 MiB)
+                storage:
+                  value:
+                    error: storage_quota
+                    message: storage quota reached (1024 MiB per account)
 
   /domains:
     get:
@@ -9905,7 +9909,7 @@ paths:
       operationId: getSharedCollection
       security: [{}, { bearerAuth: [] }]
       parameters:
-        - $ref: "#/components/parameters/shareToken"
+        - $ref: "#/components/parameters/linkToken"
       responses:
         "400":
           $ref: "#/components/responses/BadRequest"
@@ -9929,7 +9933,7 @@ paths:
       operationId: listSharedCollectionItems
       security: [{}, { bearerAuth: [] }]
       parameters:
-        - $ref: "#/components/parameters/shareToken"
+        - $ref: "#/components/parameters/linkToken"
         - $ref: "#/components/parameters/page"
         - $ref: "#/components/parameters/per_page"
       responses:
@@ -9951,7 +9955,7 @@ paths:
       operationId: getSharedCollectionStats
       security: [{}, { bearerAuth: [] }]
       parameters:
-        - $ref: "#/components/parameters/shareToken"
+        - $ref: "#/components/parameters/linkToken"
       responses:
         "400":
           $ref: "#/components/responses/BadRequest"
@@ -11012,7 +11016,7 @@ paths:
         L'ouvrir ne le consomme pas.
       operationId: getFriendLink
       parameters:
-        - $ref: "#/components/parameters/friendLinkToken"
+        - $ref: "#/components/parameters/linkToken"
       responses:
         "400":
           $ref: "#/components/responses/BadRequest"

@@ -55,13 +55,31 @@ var retentionRules = []retentionRule{
 func (s *PgStore) PurgeExpired(ctx context.Context, now time.Time) (map[string]int64, error) {
 	out := map[string]int64{}
 	for _, r := range retentionRules {
-		tag, err := s.pool.Exec(ctx, r.query, now.Add(-r.keep))
+		n, err := s.purge(ctx, r.query, now.Add(-r.keep))
 		if err != nil {
 			return out, err
 		}
-		if n := tag.RowsAffected(); n > 0 {
+		if n > 0 {
 			out[r.name] = n
 		}
 	}
 	return out, nil
+}
+
+// purge runs one retention rule in a transaction that says it is the retention: the moderation log refuses any other
+// deletion (migration 038).
+func (s *PgStore) purge(ctx context.Context, query string, before time.Time) (int64, error) {
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return 0, err
+	}
+	defer func() { _ = tx.Rollback(ctx) }() // sans effet après Commit
+	if _, err := tx.Exec(ctx, `SELECT set_config('colec.retention', 'on', true)`); err != nil {
+		return 0, err
+	}
+	tag, err := tx.Exec(ctx, query, before)
+	if err != nil {
+		return 0, err
+	}
+	return tag.RowsAffected(), tx.Commit(ctx)
 }

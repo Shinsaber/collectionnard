@@ -42,6 +42,8 @@ const en: typeof fr = {
     image_too_large:
       "Image too large (25 megapixels at most): shrink it before sending.",
     upload_quota: "Image upload quota reached for this hour: try again later.",
+    storage_quota:
+      "You have used up the room kept for your images: remove some you no longer use first.",
     validation_error: "Invalid data",
     rate_limited: "Too many attempts, please retry in a moment",
     timeout: "The server took too long to respond",
