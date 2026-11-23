@@ -579,14 +579,36 @@ Découpé en deux commits (7a : le code ; 7b : les documents), puis l'audit fina
 - **Hors de la décision 16** : les collections publiques (nom, description, notes d'un exemplaire) sont des contenus
   mis en ligne que rien ne trace ; à trancher.
 
-**Lot 7b — Exploitation et documents internes**
+**Lot 7b — Exploitation et documents internes (livré le 2026-11-23)**
 
-- `docs/exploitation.md` : sauvegarde de la base et d'`UPLOAD_DIR` (chiffrée, 30 jours, hors du serveur : une autre
-  région d'OVH ou un second prestataire de l'UE) et restauration essayée ; TLS et HSTS au reverse-proxy ; surveillance ; mises à jour ; procédure de violation de données (72 heures,
-  registre des violations).
-- Registre des activités de traitement (modèle simplifié de la CNIL), à tenir hors du dépôt s'il nomme l'éditeur.
-- Recherche d'antériorité sur le nom (§ 2.5).
-- `/audit tout` juste avant l'ouverture ; les constats hauts sont corrigés avant d'ouvrir.
+- [`docs/exploitation.md`](../exploitation.md) : liste à cocher avant d'ouvrir ; TLS et HSTS au reverse-proxy
+  (configuration Caddy, équivalent nginx, `WEB_PORT=127.0.0.1:3000`, `REAL_IP_FROM`) et description des protocoles
+  (décret, art. 5, 2°, b) ; sauvegardes ; surveillance (sonde externe, « homme mort » des sauvegardes, relève
+  quotidienne des signalements) ; mises à jour (pas de retour arrière des migrations : restaurer) ; réquisitions et
+  injonctions (requêtes SQL des traces et des comptes fermés, DSA art. 9, 10 et 18, retraits en une heure ou 24 heures
+  à vérifier) ; demandes des membres ; violation de données (72 heures, confinement, tableau des cas propres à
+  l'instance).
+- **Sauvegardes** (`deploy/`) : `sauvegarde.sh` envoie la base (`pg_dump`) et les images (vignettes exclues) dans un
+  dépôt restic chiffré hors du serveur — stockage objet d'une autre région d'OVH ou d'un second prestataire de l'UE,
+  choisi par l'exploitant (décision 2) —, chaque partie par `--stdin-from-command` (une commande qui échoue ne laisse
+  pas d'instantané), 30 jours glissants, relecture d'un dixième du dépôt le dimanche, appel facultatif d'une sonde
+  « homme mort » ; minuteur systemd ; `restauration.sh --essai` (base à part, nombres comparés à l'instance, à lancer
+  chaque mois) et `--remplacer` (confirmation tapée). Essayés le 2026-11-23 sur une pile Docker jetable : sauvegarde,
+  essai, puis restauration complète après des collections effacées et des images changées. Une suppression de compte
+  s'écrit désormais au journal (`account deleted`, avec le choix d'effacer) : après une restauration, elle se refait.
+- **Modèles** ([`docs/modeles/`](../modeles/), demandés par le mainteneur pour tous les documents internes) : registre
+  des traitements sur le plan du modèle simplifié de la CNIL, prérempli (neuf activités, sous-traitants, mesures,
+  durées) ; registre et fiche des violations ; notification à la CNIL et message aux membres (fr / en) ; réponses aux
+  demandes RGPD et leur registre ; registre des réquisitions, réponses, signalement d'un danger ; confirmation à OVH
+  des éléments d'identification ; recherche d'antériorité. Copies remplies dans `prive/`, ignoré par git, ou hors du
+  dépôt.
+- **Antériorité du nom** : une recherche web le 2026-11-23 ne trouve ni application, ni marque, ni logiciel nommés
+  « Collectionnard » ; les bases de marques (INPI, EUIPO, TMview, OMPI) restent à interroger par le mainteneur, avec
+  les classes et les variantes listées.
+- **Manque relevé** : un compte désactivé ne peut pas télécharger ses données et l'admin n'a pas d'export d'un compte
+  (`docs/modeles/demandes-rgpd.md`) ; à ajouter si une telle demande arrive.
+
+**Audit final** : `/audit tout` juste avant l'ouverture ; les constats hauts sont corrigés avant d'ouvrir.
 
 ## 5. Sources (consultées le 2026-11-19)
 

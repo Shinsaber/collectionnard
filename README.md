@@ -220,7 +220,8 @@ Publier une version : `git tag v1.0.0 && git push origin v1.0.0`. Mettre à jour
 les ajouts du paquet (champs, valeurs, libellés) sont appliqués.
 
 - Seul le service `web` (nginx, non-root, port 3000) est publié ; `server` et `postgres` restent
-  sur le réseau interne de compose. Placer devant un reverse-proxy qui termine TLS (Caddy,
+  sur le réseau interne de compose. Le lier à l'hôte seul (`WEB_PORT=127.0.0.1:3000`) quand le reverse-proxy y tourne ;
+  sa configuration, les sauvegardes et le reste de l'exploitation : [docs/exploitation.md](docs/exploitation.md). Placer devant un reverse-proxy qui termine TLS (Caddy,
   Traefik, nginx) : l'API suppose HTTPS pour les mots de passe et les tokens, et l'application
   installable (mode hors ligne) l'exige, comme l'accès à la caméra (photo de couverture, scanner de
   codes-barres ; `Permissions-Policy: camera=(self)` et CSP `'wasm-unsafe-eval'` dans `web/nginx-security-headers.conf`).
@@ -246,7 +247,7 @@ les ajouts du paquet (champs, valeurs, libellés) sont appliqués.
 - **Journaux et conservation** (Phase 8, décision 7 : six mois) : avec `docker-compose.prod.yml`, le serveur et nginx
   écrivent un fichier par jour dans le volume `logs` (`server-AAAA-MM-JJ.log`, `nginx-access-AAAA-MM-JJ.log`) ; la
   tâche de conservation du serveur efface chaque jour ceux de plus de `LOG_RETENTION_DAYS` jours (183 par défaut),
-  avec les données qui ont dépassé leur durée (traces d'identification et comptes fermés : un an ; notifications,
+  avec les données qui ont dépassé leur durée (traces d'identification : un an ; comptes fermés : cinq ans, leur mot de passe un an ; notifications,
   invitations, liens, signalements clos, journal de modération : voir `docs/phases/ouverture-publique.md` § 3).
   Docker ne garde que les messages de démarrage et d'erreur, par taille (`logging` : 3 × 10 Mo). **Hors Docker**,
   poser `LOG_DIR` sur un dossier où le serveur écrit (il y purge ses fichiers), et borner les autres journaux qui
@@ -280,6 +281,8 @@ emplacement).
 | [docs/phases/correctifs-audit-2026-11.md](docs/phases/correctifs-audit-2026-11.md)           | Correctifs de l'audit du 2026-11-11 (lots 0 et A à G livrés) : décisions prises, lots 0 et A à G, test de chaque constat |
 | [docs/phases/correctifs-ux-2026-11.md](docs/phases/correctifs-ux-2026-11.md)                 | Correctifs de l'audit d'ergonomie du 2026-11-14 (lots 0 à 7 livrés) : décisions prises, lots 0 à 7, test de chaque constat |
 | [docs/phases/ouverture-publique.md](docs/phases/ouverture-publique.md) | Phase 8 (décisions prises les 2026-11-20 et 2026-11-23) : ouverture au public — état des lieux, obligations légales (traceurs, mentions légales, RGPD, DSA), décisions du mainteneur, lots 0 à 7 |
+| [docs/exploitation.md](docs/exploitation.md) | Exploitation d'une instance publique : TLS et HSTS, sauvegardes chiffrées et restauration essayée (`deploy/`), surveillance, mises à jour, réquisitions, demandes des membres, violation de données |
+| [docs/modeles/](docs/modeles/) | Modèles des documents internes, à remplir hors du dépôt : registre des traitements, registre et notification des violations, réponses aux demandes, réquisitions, hébergeur, antériorité du nom |
 | [docs/tests.md](docs/tests.md)                                                               | Politique de tests : niveaux, planchers de couverture, tests de non-régression, tests de garde                          |
 | [docs/idées.md](docs/idées.md)                                                               | Pistes notées mais non retenues : prêts, cadeaux, comparaison de collections, suivi, collections à plusieurs…             |
 | [docs/audits/suivi.md](docs/audits/suivi.md)                                                 | Audits récurrents (`/audit`, lecture seule) : suivi des constats à identifiant stable et rapports datés `AAAA-MM-DD.md` |
@@ -301,9 +304,11 @@ collectionnard/
 │   ├── sources-externes.md # Bases ouvertes : licences, accès, constats des connecteurs
 │   ├── domaines/           # Modèles de données : livres, musique, video, jeux-video
 │   ├── audits/             # Audits récurrents : suivi.md (constats) et rapports datés
+│   ├── modeles/            # Modèles des documents internes de l'exploitant (registres, réponses), remplis hors du dépôt
 │   └── phases/             # Notes de conception : evolutions-socle, social, mobile
 ├── docker-compose.yml      # Développement : 4 services (postgres, migrate, server, web)
 ├── docker-compose.prod.yml # Production : images ghcr.io, sans seed
+├── deploy/                 # Exploitation : sauvegarde et restauration (restic), minuteur systemd (docs/exploitation.md)
 ├── .env.example            # Variables de déploiement (copier en .env)
 ├── flake.nix, flake.lock   # Environnement de développement Nix (+ .envrc pour direnv)
 ├── .github/workflows/      # CI : Go (fmt, vet, lint, tests, govulncheck, intégration PG), web (lint, OpenAPI, tests, build, audit), images Docker

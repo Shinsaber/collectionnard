@@ -3,6 +3,7 @@ package handler
 import (
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"net/http"
 	"strings"
 	"time"
@@ -121,6 +122,9 @@ func (h *Handler) deleteAccount(w http.ResponseWriter, r *http.Request, id uuid.
 	default:
 		// Au nom de qui supprime : le membre lui-même (lu dans closed_accounts) ou l'admin.
 		h.trace(r, middleware.GetUserID(r.Context()), model.TraceAccount, model.TraceDelete, id.String())
+		// Le journal (six mois, hors des sauvegardes) permet de refaire la suppression après une restauration
+		// (docs/exploitation.md § 4) : le chemin de DELETE /me ne nomme pas le compte.
+		slog.InfoContext(r.Context(), "account deleted", "account", id.String(), "erase", erase, "by_admin", byAdmin)
 		w.WriteHeader(http.StatusNoContent)
 	}
 }

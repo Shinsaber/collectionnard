@@ -104,7 +104,9 @@ d'environnement (`config/config.go`) : `DATABASE_URL` et `JWT_SECRET` (≥ 32 ca
 - Droits sur ses données (`handler/account_data.go`, `store/account_data.go`, Phase 8 lot 2, migration 033) : export
   (`accountSections`, une requête par table, `to_jsonb(t) - secrets`, nommées comme leur table : le test
   `TestAccountExportCoversPersonalData` les compare à la carte), `ChangeEmail`, `DeleteAccount` (identifiants dans
-  `closed_accounts`, contributions anonymisées ou effacées, puis `DELETE FROM users` et les règles du schéma). Le
+  `closed_accounts`, contributions anonymisées ou effacées, puis `DELETE FROM users` et les règles du schéma). Une
+  suppression s'écrit au journal (`account deleted` : compte, choix d'effacer, par un admin ou non), pour être refaite après
+  une restauration (`docs/exploitation.md` § 4). Le
   compte « membre supprimé » (`users.ghost`, `ensureGhost`) ne se liste, ne se connecte, ne reçoit ni notification ni
   lien de réinitialisation, ne se modifie ni ne se supprime : **toute nouvelle requête qui liste ou adresse un compte
   ajoute `NOT ghost`**.

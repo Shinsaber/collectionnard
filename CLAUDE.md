@@ -42,6 +42,8 @@ leur emplacement par Claude Code). Un nouveau document va dans `docs/`, avec une
 | [docs/phases/mobile.md](docs/phases/mobile.md)                         | Phase 5 (mobile) : cas d'usage et décisions — photo de couverture et recadrage, scanner de codes-barres, page « Scanner »                                                                                                 |
 | [docs/phases/interactions.md](docs/phases/interactions.md)             | Phase 6 (livrée en test) : avis à critères, modération et réactions, commentaires, articles, recommandations et blocage                                                                                                   |
 | [docs/phases/exemplaires.md](docs/phases/exemplaires.md)               | Phase 7 (close le 2026-11-08, P7-4b et P7-4c le 2026-11-10) : exemplaires multiples, amis, prêts, cadeaux réservés                                                                                                                |
+| [docs/exploitation.md](docs/exploitation.md) | Exploitation d'une instance publique (Phase 8, lot 7) : TLS et HSTS, sauvegardes chiffrées et restauration essayée (`deploy/`), surveillance, mises à jour, réquisitions, demandes des membres, violation de données |
+| [docs/modeles/](docs/modeles/) | Modèles des documents internes, remplis hors du dépôt (dossier `prive/` ignoré par git) : registre des traitements, registre et notification des violations, réponses aux demandes RGPD, réquisitions, hébergeur, antériorité du nom |
 | [docs/tests.md](docs/tests.md)                                         | **Politique de tests** : niveaux, planchers de couverture et cliquet, tests de non-régression, tests de garde et listes d'exceptions, ce qu'un changement doit apporter comme tests                                       |
 | [docs/phases/correctifs-audit-2026-11.md](docs/phases/correctifs-audit-2026-11.md) | Correctifs de l'audit du 2026-11-11 (lots 0 et A à G livrés) : décisions du mainteneur, lots 0 (filet : couverture en CI, gardes) et A à G, test de non-régression de chaque constat |
 | [docs/phases/correctifs-ux-2026-11.md](docs/phases/correctifs-ux-2026-11.md) | Correctifs de l'audit d'ergonomie et d'accessibilité du 2026-11-14 (lots 0 à 7 livrés) : décisions du mainteneur, lots 0 à 7, test de chaque constat `U-` |
@@ -287,5 +289,7 @@ signalement par un visiteur et son suivi). **Lot 7a livré le 2026-11-23** : dé
 Journal officiel, décisions du mainteneur du même jour (nom et e-mail d'un compte fermé cinq ans, empreinte du mot
 de passe un an, migration 039 ; port source non relevé, exigé des seuls fournisseurs d'accès ; suppressions et
 écritures du catalogue tracées avec leur nature, `content_traces.action`), notices des modules Go dans l'image du
-serveur (`internal/tools/notices`) ; reste le lot 7b (exploitation, documents internes, antériorité du nom) puis
-l'audit final.
+serveur (`internal/tools/notices`) ; puis le **lot 7b** le même jour : `docs/exploitation.md` (TLS, sauvegardes, surveillance,
+mises à jour, réquisitions, demandes, violation de données), sauvegarde et restauration par restic (`deploy/`, essayées
+sur une pile jetable), modèles des documents internes (`docs/modeles/`, copies remplies dans `prive/` ignoré par git),
+recherche d'antériorité préparée ; reste l'audit final (`/audit tout`).

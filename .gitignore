@@ -39,6 +39,10 @@ web/e2e/.dist/
 web/e2e/.results/
 web/e2e/captures/
 
+# ── Documents internes remplis ─────────────────────────────────────
+# Copies remplies des modèles de docs/modeles/ (registres, réponses) : elles nomment l'éditeur ou des personnes.
+prive/
+
 # ── Claude Code ───────────────────────────────────────────────────────
 .claude/settings.local.json
 CLAUDE.local.md

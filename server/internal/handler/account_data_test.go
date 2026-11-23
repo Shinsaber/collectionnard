@@ -1,8 +1,10 @@
 package handler_test
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"log/slog"
 	"net/http"
 	"strings"
 	"testing"
@@ -208,5 +210,33 @@ func TestDeleteUser(t *testing.T) {
 		if status, code, raw := callJSON(t, srv, "DELETE", c.path, c.token, nil); status != c.status || code != c.code {
 			t.Errorf("%s: %d %s", c.name, status, raw)
 		}
+	}
+}
+
+// Phase 8, lot 7 : une suppression de compte s'écrit au journal avec le compte et son choix, pour être refaite après
+// une restauration (docs/exploitation.md § 4) ; le chemin de DELETE /me ne nomme pas le compte.
+func TestAccountDeletionIsLogged(t *testing.T) {
+	var buf bytes.Buffer
+	previous := slog.Default()
+	slog.SetDefault(slog.New(slog.NewJSONHandler(&buf, nil)))
+	t.Cleanup(func() { slog.SetDefault(previous) })
+	mock := &testutil.MockStore{DeleteAccountFn: func(context.Context, uuid.UUID, bool, bool) error { return nil }}
+	withPassword(t, mock)
+	srv := testutil.NewTestServer(mock)
+	defer srv.Close()
+
+	if status, _, raw := callJSON(t, srv, "DELETE", "/api/v1/me", testutil.UserToken(),
+		model.AccountDeletion{Password: "secret", EraseContributions: true}); status != http.StatusNoContent {
+		t.Fatalf("delete: %d %s", status, raw)
+	}
+	var found bool
+	for line := range strings.SplitSeq(strings.TrimSpace(buf.String()), "\n") {
+		var rec map[string]any
+		if json.Unmarshal([]byte(line), &rec) == nil && rec["msg"] == "account deleted" {
+			found = rec["account"] == testutil.UserID.String() && rec["erase"] == true && rec["by_admin"] == false
+		}
+	}
+	if !found {
+		t.Errorf("no deletion record in the log:\n%s", buf.String())
 	}
 }

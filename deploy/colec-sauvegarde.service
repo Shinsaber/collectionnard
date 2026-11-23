@@ -1,0 +1,12 @@
+# Sauvegarde nocturne de Collectionnard (docs/exploitation.md § 4) : copier avec colec-sauvegarde.timer dans
+# /etc/systemd/system/, puis « systemctl enable --now colec-sauvegarde.timer ».
+[Unit]
+Description=Sauvegarde chiffrée de Collectionnard (restic)
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/opt/collectionnard/deploy/sauvegarde.sh
+Nice=10
+IOSchedulingClass=idle
