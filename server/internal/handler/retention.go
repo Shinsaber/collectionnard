@@ -55,13 +55,36 @@ func (h *Handler) applyRetention(ctx context.Context, now time.Time) {
 	}
 }
 
-// trace keeps the identification trace of what userID just made public
-// (decision 6, LCEN): a failure is logged, never answered.
-func (h *Handler) trace(r *http.Request, userID uuid.UUID, operation, contentRef string) {
+// trace keeps the identification trace of what userID just created, changed
+// or deleted (decision 6, LCEN; décret n° 2021-1362, art. 7): a failure is
+// logged, never answered.
+func (h *Handler) trace(r *http.Request, userID uuid.UUID, operation, action, contentRef string) {
 	err := h.Store.RecordTrace(r.Context(), model.Trace{
-		UserID: userID, Operation: operation, ContentRef: contentRef, IP: middleware.ClientIP(r),
+		UserID: userID, Operation: operation, Action: action, ContentRef: contentRef, IP: middleware.ClientIP(r),
 	})
 	if err != nil {
-		slog.WarnContext(r.Context(), "identification trace not recorded", "operation", operation, "err", err)
+		slog.WarnContext(r.Context(), "identification trace not recorded", "operation", operation, "action", action, "err", err)
+	}
+}
+
+// traceImport traces an import that wrote the catalogue: one trace per nature
+// of its writes (created, updated), none for a simulation or an import that
+// changed nothing. ref names its origin: "catalog", "external:<connector>",
+// "proposal:<id>".
+func (h *Handler) traceImport(r *http.Request, rep *model.ImportReport, ref string) {
+	if rep == nil || !rep.Applied {
+		return
+	}
+	var created, updated bool
+	for _, c := range rep.Counts {
+		created = created || c.Created > 0
+		updated = updated || c.Updated > 0
+	}
+	me := middleware.GetUserID(r.Context())
+	if created {
+		h.trace(r, me, model.TraceImport, model.TraceCreate, ref)
+	}
+	if updated {
+		h.trace(r, me, model.TraceImport, model.TraceUpdate, ref)
 	}
 }

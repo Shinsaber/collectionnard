@@ -45,7 +45,7 @@ leur emplacement par Claude Code). Un nouveau document va dans `docs/`, avec une
 | [docs/tests.md](docs/tests.md)                                         | **Politique de tests** : niveaux, planchers de couverture et cliquet, tests de non-régression, tests de garde et listes d'exceptions, ce qu'un changement doit apporter comme tests                                       |
 | [docs/phases/correctifs-audit-2026-11.md](docs/phases/correctifs-audit-2026-11.md) | Correctifs de l'audit du 2026-11-11 (lots 0 et A à G livrés) : décisions du mainteneur, lots 0 (filet : couverture en CI, gardes) et A à G, test de non-régression de chaque constat |
 | [docs/phases/correctifs-ux-2026-11.md](docs/phases/correctifs-ux-2026-11.md) | Correctifs de l'audit d'ergonomie et d'accessibilité du 2026-11-14 (lots 0 à 7 livrés) : décisions du mainteneur, lots 0 à 7, test de chaque constat `U-` |
-| [docs/phases/ouverture-publique.md](docs/phases/ouverture-publique.md) | Phase 8 (décisions prises le 2026-11-20) : ouverture au public — état des lieux, obligations (traceurs : aucun bandeau tant qu'aucun tiers ni mesure d'audience, mentions légales LCEN, RGPD, DSA, conservation LCEN), décisions du mainteneur, lots 0 à 7 |
+| [docs/phases/ouverture-publique.md](docs/phases/ouverture-publique.md) | Phase 8 (décisions prises les 2026-11-20 et 2026-11-23) : ouverture au public — état des lieux, obligations (traceurs : aucun bandeau tant qu'aucun tiers ni mesure d'audience, mentions légales LCEN, RGPD, DSA, conservation LCEN), décisions du mainteneur, lots 0 à 7 |
 | [docs/idées.md](docs/idées.md)                                         | Pistes notées mais non retenues : prêts, cadeaux, comparaison de collections, suivi, collections à plusieurs…                                                                                                               |
 
 ## Modèle en une table
@@ -283,4 +283,9 @@ d'accès en mémoire (`api/session.ts`, `api/tokens.ts` retiré), renouvellement
 Playwright connecté à chaque contrôle ; le lot 5 est complet. **Lot 6 livré le même jour** : accueil des visiteurs
 (`/welcome`, où mène « / » sans session), parcours Playwright de bout en bout (`web/e2e/parcours.spec.ts`, projet
 `parcours` : inscription par invitation avec les conditions, collection, item, avis, export et suppression du compte ;
-signalement par un visiteur et son suivi) ; reste le lot 7 (exploitation et clôture).
+signalement par un visiteur et son suivi). **Lot 7a livré le 2026-11-23** : décret n° 2021-1362 relu sur sa publication au
+Journal officiel, décisions du mainteneur du même jour (nom et e-mail d'un compte fermé cinq ans, empreinte du mot
+de passe un an, migration 039 ; port source non relevé, exigé des seuls fournisseurs d'accès ; suppressions et
+écritures du catalogue tracées avec leur nature, `content_traces.action`), notices des modules Go dans l'image du
+serveur (`internal/tools/notices`) ; reste le lot 7b (exploitation, documents internes, antériorité du nom) puis
+l'audit final.

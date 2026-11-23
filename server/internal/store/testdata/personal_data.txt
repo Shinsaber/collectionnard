@@ -27,22 +27,25 @@ users.terms_version           | gardée un an avec les identifiants du compte fe
 users.terms_accepted_at       | gardée un an avec les identifiants du compte fermé, preuve de l'acceptation des conditions (décision 6) ; exportée
 users.ghost                   | vrai pour le seul compte « membre supprimé », qui reçoit les contributions anonymisées ; jamais exporté
 
-# Identifiants d'un compte fermé (décision 6) : gardés un an, sans clé étrangère, le compte n'existant plus.
-closed_accounts.user_id           | gardé un an après la fermeture (purge au lot 3) ; jamais exporté (compte fermé)
-closed_accounts.username          | gardé un an après la fermeture ; jamais exporté (compte fermé)
-closed_accounts.email             | gardée un an après la fermeture, lecture admin seule ; jamais exportée (compte fermé)
-closed_accounts.created_at        | gardée un an après la fermeture ; jamais exportée (compte fermé)
-closed_accounts.terms_version     | gardée un an, preuve de l'acceptation des conditions ; jamais exportée (compte fermé)
-closed_accounts.terms_accepted_at | gardée un an, preuve de l'acceptation des conditions ; jamais exportée (compte fermé)
-closed_accounts.closed_at         | gardée un an ; jamais exportée (compte fermé)
-closed_accounts.closed_by_admin   | gardé un an ; jamais exporté (compte fermé)
+# Identifiants d'un compte fermé (décision 6 ; décret n° 2021-1362, décisions du 2026-11-23) : nom et e-mail cinq ans
+# (identité civile), empreinte du mot de passe un an ; sans clé étrangère, le compte n'existant plus.
+closed_accounts.user_id           | gardé cinq ans après la fermeture (RunRetention) ; jamais exporté (compte fermé)
+closed_accounts.username          | gardé cinq ans après la fermeture, ce qui relie l'e-mail au compte ; jamais exporté (compte fermé)
+closed_accounts.email             | gardée cinq ans après la fermeture (art. 2), lecture en base seule ; jamais exportée (compte fermé)
+closed_accounts.password_hash     | empreinte du dernier mot de passe, effacée un an après la fermeture (art. 3) ; jamais exportée
+closed_accounts.created_at        | gardée cinq ans après la fermeture ; jamais exportée (compte fermé)
+closed_accounts.terms_version     | gardée cinq ans, preuve de l'acceptation des conditions ; jamais exportée (compte fermé)
+closed_accounts.terms_accepted_at | gardée cinq ans, preuve de l'acceptation des conditions ; jamais exportée (compte fermé)
+closed_accounts.closed_at         | gardée cinq ans ; jamais exportée (compte fermé)
+closed_accounts.closed_by_admin   | gardé cinq ans ; jamais exporté (compte fermé)
 
 # Traces d'identification des auteurs de contenus (décision 6, LCEN) : un an, sans clé étrangère, la trace survivant
 # au compte. L'export les donne au membre (droit d'accès) ; l'exploitant les lit en base, sur réquisition.
 content_traces.id                 | effacée un an après la trace (RunRetention) ; exportée
 content_traces.user_id            | gardé un an, même après la fermeture du compte ; exporté
 content_traces.username           | nom du moment, gardé un an ; exporté
-content_traces.operation          | gardée un an ; exportée
+content_traces.operation          | sorte de contenu (avis, item…), gardée un an ; exportée
+content_traces.action             | nature de l'opération (création, modification, suppression), gardée un an ; exportée
 content_traces.content_ref        | gardée un an ; exportée
 content_traces.ip                 | adresse IP de l'opération, gardée un an ; exportée
 content_traces.created_at         | gardée un an ; exportée

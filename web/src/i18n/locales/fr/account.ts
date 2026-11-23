@@ -41,7 +41,7 @@ export default {
     emailChanged: "Adresse e-mail changée.",
     deleteTitle: "Supprimer mon compte",
     deleteHelp:
-      "La suppression est immédiate et définitive. Vos collections, prêts, cadeaux réservés, amis et notifications partent avec le compte ; vos contributions au catalogue restent, sans votre nom. Vos identifiants sont gardés un an, comme la loi le demande à l'hébergeur, puis effacés.",
+      "La suppression est immédiate et définitive. Vos collections, prêts, cadeaux réservés, amis et notifications partent avec le compte ; vos contributions au catalogue restent, sans votre nom. Comme la loi le demande à l'hébergeur, votre nom d'utilisateur et votre adresse sont gardés cinq ans, l'empreinte de votre mot de passe un an, puis effacés.",
     delete: "Supprimer mon compte…",
     dialogTitle: "Supprimer mon compte",
     dialogExport:
@@ -115,7 +115,7 @@ export default {
     delete: "Supprimer",
     deleteFor: "Supprimer le compte de {name}",
     deleteConfirm:
-      "Supprimer le compte de {name} ? Ses avis, commentaires et articles sont effacés, ses identifiants gardés un an. Cette action ne s'annule pas.",
+      "Supprimer le compte de {name} ? Ses avis, commentaires et articles sont effacés, son nom et son adresse gardés cinq ans (obligation de l'hébergeur). Cette action ne s'annule pas.",
     deleted: "Compte de {name} supprimé.",
     resetLinkTitle: "Réinitialisation du mot de passe de {name}",
     disable: "Désactiver",

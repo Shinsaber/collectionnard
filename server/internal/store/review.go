@@ -226,16 +226,15 @@ func (s *PgStore) PutReview(ctx context.Context, itemID, userID uuid.UUID, in mo
 	return s.GetMyReview(ctx, itemID, userID)
 }
 
-// DeleteReview removes the review of a user on an item.
-func (s *PgStore) DeleteReview(ctx context.Context, itemID, userID uuid.UUID) error {
-	ct, err := s.pool.Exec(ctx, `DELETE FROM reviews WHERE item_id = $1 AND user_id = $2`, itemID, userID)
-	if err != nil {
-		return err
+// DeleteReview removes the review of a user on an item and returns its id
+// (identification trace of the deletion).
+func (s *PgStore) DeleteReview(ctx context.Context, itemID, userID uuid.UUID) (uuid.UUID, error) {
+	var id uuid.UUID
+	err := s.pool.QueryRow(ctx, `DELETE FROM reviews WHERE item_id = $1 AND user_id = $2 RETURNING id`, itemID, userID).Scan(&id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return uuid.Nil, ErrNotFound
 	}
-	if ct.RowsAffected() == 0 {
-		return ErrNotFound
-	}
-	return nil
+	return id, err
 }
 
 // ListUserReviews lists the reviews of a user with their item, latest first:

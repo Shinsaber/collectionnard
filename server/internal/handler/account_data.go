@@ -119,6 +119,8 @@ func (h *Handler) deleteAccount(w http.ResponseWriter, r *http.Request, id uuid.
 	case err != nil:
 		handleStoreError(w, r, err)
 	default:
+		// Au nom de qui supprime : le membre lui-même (lu dans closed_accounts) ou l'admin.
+		h.trace(r, middleware.GetUserID(r.Context()), model.TraceAccount, model.TraceDelete, id.String())
 		w.WriteHeader(http.StatusNoContent)
 	}
 }

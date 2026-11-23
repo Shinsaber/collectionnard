@@ -141,7 +141,7 @@ type Store interface {
 	GetReviewStats(ctx context.Context, itemID, viewer uuid.UUID, levels []string) (*model.ReviewStats, error)
 	GetMyReview(ctx context.Context, itemID, userID uuid.UUID) (*model.Review, error)
 	PutReview(ctx context.Context, itemID, userID uuid.UUID, in model.ReviewWrite) (*model.Review, error)
-	DeleteReview(ctx context.Context, itemID, userID uuid.UUID) error
+	DeleteReview(ctx context.Context, itemID, userID uuid.UUID) (uuid.UUID, error)
 	ListUserReviews(ctx context.Context, userID uuid.UUID, levels []string, pg model.Pagination) ([]model.Review, int, error)
 
 	// Moderation and reactions (I-1)

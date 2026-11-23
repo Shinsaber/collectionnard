@@ -134,8 +134,9 @@ func ensureGhost(ctx context.Context, tx pgx.Tx) (uuid.UUID, error) {
 	return id, err
 }
 
-// DeleteAccount deletes an account (decision 5). Its identifiers stay a year in
-// closed_accounts (decision 6, LCEN). Its reviews, comments, articles and
+// DeleteAccount deletes an account (decision 5). Its identifiers stay in
+// closed_accounts (decision 6, LCEN): username and e-mail five years, the hash
+// of its password one (décret n° 2021-1362, lot 7). Its reviews, comments, articles and
 // reactions are anonymised — given to the « membre supprimé » account, still
 // counted — or erased, a comment then keeping its empty place in its thread as
 // when its author deletes it. Its reports stay with the moderation, under the
@@ -176,9 +177,9 @@ func (s *PgStore) DeleteAccount(ctx context.Context, id uuid.UUID, erase, byAdmi
 	if err != nil {
 		return err
 	}
-	if _, err := tx.Exec(ctx, `INSERT INTO closed_accounts (user_id, username, email, created_at, terms_version,
-			terms_accepted_at, closed_by_admin)
-		SELECT id, username, email, created_at, terms_version, terms_accepted_at, $2 FROM users WHERE id = $1
+	if _, err := tx.Exec(ctx, `INSERT INTO closed_accounts (user_id, username, email, password_hash, created_at,
+			terms_version, terms_accepted_at, closed_by_admin)
+		SELECT id, username, email, password, created_at, terms_version, terms_accepted_at, $2 FROM users WHERE id = $1
 		ON CONFLICT (user_id) DO NOTHING`, id, byAdmin); err != nil {
 		return err
 	}

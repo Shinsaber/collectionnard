@@ -17,9 +17,10 @@
   faire respecter les règles et répondre aux signalements (intérêt légitime, obligations de l'hébergeur).
 - **Sécurité** : journaux techniques (adresse IP, date, page demandée, résultat) et limites de débit. Pour protéger
   le service (intérêt légitime).
-- **Identification des auteurs de contenus** : pour chaque contenu publié, l'adresse IP, la date et la nature de
-  l'opération ; les identifiants d'un compte fermé. Obligation légale de l'hébergeur (LCEN, article 6 ; décrets
-  n° 2021-1362 et 2021-1363) : ces données ne sont communiquées que sur réquisition de l'autorité judiciaire.
+- **Identification des auteurs de contenus** : pour chaque contenu créé, modifié ou supprimé (modifications du
+  catalogue comprises), l'adresse IP, la date et la nature de l'opération ; d'un compte fermé, le nom d'utilisateur,
+  l'adresse électronique et l'empreinte du dernier mot de passe. Obligation légale de l'hébergeur (LCEN, article 6 ;
+  décrets n° 2021-1362 et 2021-1363) : ces données ne sont communiquées que sur réquisition de l'autorité judiciaire.
 
 Aucune donnée n'est vendue, utilisée pour de la publicité ou du profilage, ni soumise à une décision automatisée.
 
@@ -33,7 +34,10 @@ MusicBrainz, TVmaze) sont faites par le serveur : elles ne transmettent ni votre
 
 - Compte et contenus : tant que le compte existe. À sa suppression, vos avis, commentaires et articles sont effacés
   ou anonymisés, à votre choix ; vos contributions au catalogue restent, sans votre nom.
-- Identifiants d'un compte fermé et traces de création de contenu : un an.
+- Traces de création, de modification ou de suppression de contenu, empreinte du mot de passe d'un compte fermé : un
+  an.
+- Nom d'utilisateur et adresse électronique d'un compte fermé : cinq ans (identité civile, décret n° 2021-1362,
+  article 2).
 - Journaux techniques : six mois.
 - Notifications : six mois après leur lecture, un an sinon.
 - Invitations : trois mois après leur expiration, un an après leur usage.

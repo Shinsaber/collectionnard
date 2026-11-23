@@ -116,11 +116,21 @@ contact, textes) se règle dans l'instance, jamais en dur dans le code.
 - Le DSA vise les services « normalement fournis contre rémunération » : un service gratuit et non commercial pourrait
   en sortir. Ces obligations coûtent peu au regard de la modération existante (I-1) : on les applique.
 - **Conservation des données d'identification** (LCEN, art. 6 ; décrets n° 2021-1362 et 2021-1363 du 20 octobre
-  2021) : un hébergeur conserve de quoi identifier l'auteur d'un contenu, **un an** : les informations fournies à la
-  création du compte (pseudonyme, e-mail), un an après sa fermeture ; pour chaque création de contenu, l'identifiant
-  de connexion, l'adresse IP, la date et l'heure, la nature de l'opération et l'identifiant du contenu. La liste exacte
-  (le port source, par exemple) est à relire dans le décret. Cette conservation l'emporte sur l'effacement (RGPD
-  art. 17.3.b) : données isolées, lecture réservée, purge à l'échéance (décision 6).
+  2021) : un hébergeur conserve de quoi identifier l'auteur d'un contenu. Le décret n° 2021-1362, relu au lot 7 sur
+  sa publication au Journal officiel du 21 octobre 2021 (version consolidée à vérifier sur Légifrance), ne demande que
+  ce que l'hébergeur collecte (art. 8) :
+  - **identité civile**, dont les adresses e-mail (art. 2, 3°) : **cinq ans** après la fin du contrat ;
+  - identifiant, pseudonymes, données qui vérifient le mot de passe dans leur dernière version (art. 3) : **un an**
+    après la clôture du compte ;
+  - pour chaque opération de création d'un contenu, l'identifiant de la connexion à son origine et les protocoles
+    employés (art. 5, 2°) : **un an** ; le port source n'est exigé que des fournisseurs d'accès (art. 5, 1°, c) ;
+  - en cas d'injonction du Premier ministre (le décret n° 2021-1363 en est une, d'un an, renouvelée depuis par d'autres
+    décrets, à vérifier), l'identifiant du contenu, la nature de l'opération, sa date et l'identifiant de son auteur
+    (art. 6) : **un an** ;
+  - une « création » comprend la création initiale, les modifications et les suppressions (art. 7).
+
+  Cette conservation l'emporte sur l'effacement (RGPD art. 17.3.b) : données isolées, lecture réservée, purge à
+  l'échéance (décisions 6 et 13 à 16).
 
 ### 2.5 Propriété intellectuelle et licences
 
@@ -155,13 +165,22 @@ contact, textes) se règle dans l'instance, jamais en dur dans le code.
 | 3   | Inscription                            | **Sur invitation pour la V1** (actuel ; `MEMBER_INVITES` reste un réglage de l'instance). L'inscription libre, son anti-robot et ses quotas viennent plus tard (§ « Plus tard »)                                                                                                                                                                                          | 6       |
 | 4   | Âge minimum                            | **15 ans**, déclaré à l'inscription (case non cochée d'avance), sans vérification d'âge                                                                                                                                                                                                                                                                                   | 1       |
 | 5   | Suppression du compte                  | **Immédiate**, après saisie du mot de passe et rappel de l'export. **Le membre choisit**, par une case, d'effacer ou d'anonymiser (« Membre supprimé ») ses avis, commentaires et articles ; ses réactions suivent le même choix (anonymisées, elles restent comptées). Le catalogue garde le contenu sans auteur ; un prêt garde le nom de l'emprunteur figé ; un cadeau réservé par le compte disparaît. Piste reprise d'[`idées.md`](../idées.md) | 2       |
-| 6   | Données d'identification (LCEN)        | **Table dédiée** des créations de contenu (compte, IP, date, opération, contenu) et identifiants des comptes fermés, gardés un an, lecture réservée aux admins                                                                                                                                                                                                            | 2, 3    |
+| 6   | Données d'identification (LCEN)        | **Table dédiée** des créations de contenu (compte, IP, date, opération, contenu) et identifiants des comptes fermés, gardés un an (revu par les décisions 13 et 14), lecture réservée aux admins                                                                                                                                                                                                         | 2, 3    |
 | 7   | Durées de conservation                 | **Tableau ci-dessous**, validé avec trois ajustements : compte désactivé, journaux, journal de modération. Les lignes que le mainteneur n'a pas commentées sont reprises telles que proposées le 2026-11-19                                                                                                                                                              | 3       |
 | 8   | Textes légaux                          | **Édités par un admin dans l'application**, en Markdown, versionnés en base, modèles livrés ; publier une version des conditions déclenche leur nouvelle acceptation                                                                                                                                                                                                       | 1       |
 | 9   | Signalement par un visiteur            | **Formulaire public**, suivi par un lien à jeton (comme les invitations), sans SMTP                                                                                                                                                                                                                                                                                      | 4       |
 | 10  | Indexation par les moteurs             | **`noindex` gardé pour la V1** ; à rouvrir avec l'inscription libre                                                                                                                                                                                                                                                                                                       | —       |
 | 11  | Licence des contributions au catalogue | **CC BY-SA 4.0 dès l'ouverture** (compatible avec les données de TVmaze, de la BnF, de Wikidata et de MusicBrainz). Elle couvre les données du catalogue (items, attributs, relations) ; **pas les images** (une couverture n'appartient pas à l'envoyeur, qui ne peut pas la placer sous licence libre) ni les avis, commentaires, articles et profils, qui restent aux membres avec une licence d'usage à l'éditeur. Irrévocable pour ce qui est publié. L'attribution renvoie aux contributeurs de l'instance (historique de l'item) | 1, 2    |
 | 12  | Refresh token                          | **Le plus sûr** : jeton d'accès en mémoire seulement (plus rien en `localStorage`), refresh token dans un cookie `__Secure-` `HttpOnly; Secure; SameSite=Strict`, limité au chemin `/api/v1/auth`, accepté seulement avec un en-tête propre à l'application (protection CSRF en plus de `SameSite`) ; rotations coordonnées entre onglets (Web Locks). Cookie d'authentification : exempté de consentement, déclaré dans la politique | 5       |
+
+### Prises le 2026-11-23 (lot 7, décret n° 2021-1362 relu, § 2.4)
+
+| N°  | Sujet                                  | Décision                                                                                                                                                                                                                                                                                                                                                                  | Lots    |
+| --- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| 13  | E-mail d'un compte fermé               | **Cinq ans** (identité civile, art. 2, 3°), avec le nom d'utilisateur qui la relie au compte ; le reste de la ligne de `closed_accounts` suit                                                                                                                                                                                                                              | 7       |
+| 14  | Mot de passe d'un compte fermé         | **Empreinte gardée un an** (art. 3, 3°), effacée avant le reste de la ligne ; jamais lue par une route ni utilisable pour se connecter                                                                                                                                                                                                                                    | 7       |
+| 15  | Port source                            | **Non relevé** : exigé des seuls fournisseurs d'accès (art. 5, 1°, c) ; minimisation. Les protocoles (HTTPS seul) sont décrits dans `docs/exploitation.md`                                                                                                                                                                                                              | 7       |
+| 16  | Opérations tracées                     | **Suppressions et catalogue** en plus des créations et modifications (art. 7) : suppression d'un avis, d'un commentaire, d'un article, d'une proposition (retrait) ou d'un compte ; création, modification et suppression d'un item ou d'une relation par un contributeur ou un admin, imports compris ; chaque trace dit la nature de l'opération                      | 7       |
 
 ### Remis à plus tard (2026-11-20)
 
@@ -179,8 +198,8 @@ contact, textes) se règle dans l'instance, jamais en dur dans le code.
 | Compte actif et ce qu'il contient                                 | Tant que le compte existe                                                                   | Contrat                       |
 | Compte inactif                                                    | Pas de suppression automatique : aucun moyen de prévenir le membre (pas d'e-mail)           | À revoir avec un SMTP         |
 | Compte désactivé par la modération                                | Jusqu'à sa suppression par un admin, ou par une demande d'effacement du membre (RGPD), reçue au contact puisqu'il ne peut plus se connecter | Intérêt légitime |
-| Identifiants d'un compte fermé (nom, e-mail, dates)               | 1 an après la fermeture                                                                     | Obligation légale (LCEN)      |
-| Traces de création de contenu (IP, date, opération)               | 1 an                                                                                        | Obligation légale (LCEN)      |
+| Identifiants d'un compte fermé (nom, e-mail, dates)               | 5 ans après la fermeture ; empreinte du mot de passe : 1 an (décisions 13 et 14)            | Obligation légale (LCEN)      |
+| Traces de création, modification ou suppression (IP, date, nature) | 1 an (366 jours : un jour bissextile ne l'écourte pas)                                     | Obligation légale (LCEN)      |
 | Journaux d'accès (nginx, serveur)                                 | 6 mois, appliqués par le compose ; hors Docker, consigne du README (CNIL : de six mois à un an) | Intérêt légitime (sécurité) |
 | Notifications                                                     | Lues : 6 mois ; non lues : 1 an                                                             | Contrat                       |
 | Invitations                                                       | Expirées : 3 mois ; utilisées : 1 an (qui a invité qui, en cas d'abus)                      | Intérêt légitime              |
@@ -343,7 +362,8 @@ aurait fallu deux exceptions aux gardes, la règle redocly « une réponse 4XX �
   ne s'écrit pas est journalisée sans faire échouer la requête). Sans clé étrangère : elle survit au compte un an,
   comme `closed_accounts`. Aucune route ne l'expose : l'exploitant la lit en base, sur réquisition ; l'export du
   compte la donne au membre (droit d'accès). Le port source, que le décret n° 2021-1362 cite parmi les données
-  techniques, n'est pas relevé (le serveur ne le voit pas derrière nginx) : à vérifier au lot 7, avec le décret.
+  techniques, n'est pas relevé (le serveur ne le voit pas derrière nginx) : vérifié au lot 7, le décret ne l'exige que des
+  fournisseurs d'accès (décision 15).
 - **Tâche `RunRetention`** (une fois par jour, `main.go`) : `store.PurgeExpired` applique les durées de la décision 7
   (`retentionRules`, une règle par sorte de ligne, durées dans `model.Retain*`), sans jamais toucher une ligne encore
   utile (signalement ouvert, lien non expiré) ; puis efface les journaux de `LOG_DIR` plus vieux que
@@ -533,6 +553,33 @@ crit` ; plafond cumulé de stockage dès la V1, 1 Gio par compte.
   l'écran d'acceptation. `docs/tests.md` § 8 ne range plus les parcours parmi ce qui n'est pas retenu.
 
 ### Lot 7 — Exploitation et clôture
+
+Découpé en deux commits (7a : le code ; 7b : les documents), puis l'audit final.
+
+**Lot 7a — Données d'identification et notices (livré le 2026-11-23)**
+
+- **Décret n° 2021-1362 relu** (§ 2.4) : trois écarts avec le lot 3, tranchés par les décisions 13 à 16.
+- **Migration 039** : `closed_accounts.password_hash` (copie de l'empreinte à la suppression du compte), effacée par la
+  règle `closed_accounts_password` au bout d'un an ; la ligne part au bout de cinq (`model.RetainCivilIdentity`,
+  1 827 jours). `content_traces.action` : `create`, `update` ou `delete` (vide pour une trace antérieure). Un an compte
+  désormais 366 jours : avec 365, une trace faite avant un 29 février partait un jour trop tôt (test de non-régression
+  de la purge).
+- **Traces** : `h.trace(r, compte, contenu, nature, référence)`. S'ajoutent les suppressions (avis — `DeleteReview`
+  rend l'identifiant supprimé —, commentaire, article, retrait d'une proposition, compte : supprimé par lui-même, le
+  membre signe la trace, son nom lu dans `closed_accounts`), les écritures du catalogue (items, relations, retour à une
+  version) et les imports (fichier, source externe, proposition acceptée : `traceImport`, une trace par nature
+  d'écriture, aucune pour une simulation). La nature d'un avis enregistré se lit à ses dates (égales à la création).
+  Test : une table de vingt écritures, chacune avec la trace attendue (vu en échec en retirant une trace).
+- **Notices des modules Go** : `internal/tools/notices` réunit les fichiers de licence des 24 modules compilés dans le
+  binaire (`go list -deps`) et de la bibliothèque standard, et échoue si l'un n'en a pas ; la construction de l'image
+  l'écrit dans `/usr/share/licenses/colec-server/THIRD_PARTY_NOTICES.txt`, avec le `LICENSE` du projet. Garde
+  `TestEveryModuleOfTheServerHasALicence`.
+- **Modèles de la politique de confidentialité** (fr / en) : nouvelles durées, traces des modifications et des
+  suppressions.
+- **Hors de la décision 16** : les collections publiques (nom, description, notes d'un exemplaire) sont des contenus
+  mis en ligne que rien ne trace ; à trancher.
+
+**Lot 7b — Exploitation et documents internes**
 
 - `docs/exploitation.md` : sauvegarde de la base et d'`UPLOAD_DIR` (chiffrée, 30 jours, hors du serveur : une autre
   région d'OVH ou un second prestataire de l'UE) et restauration essayée ; TLS et HSTS au reverse-proxy ; surveillance ; mises à jour ; procédure de violation de données (72 heures,

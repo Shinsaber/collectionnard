@@ -125,7 +125,7 @@ func TestModerationAppeals(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := st.DeleteReview(ctx, item.ID, author.ID); err != nil {
+	if _, err := st.DeleteReview(ctx, item.ID, author.ID); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := st.DecideAppeal(ctx, ap4.ID, second.ID, model.AppealDecision{Outcome: model.AppealOverturned, Decision: "x"}); !errors.Is(err, store.ErrNotHidden) {

@@ -52,6 +52,9 @@ func (h *Handler) ImportCatalog(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	rep, err := h.Store.ImportCatalog(store.WithOrigin(r.Context(), store.OriginImport, ""), &cat, dryRun)
+	if err == nil {
+		h.traceImport(r, rep, "catalog")
+	}
 	respondImport(w, r, rep, err)
 }
 

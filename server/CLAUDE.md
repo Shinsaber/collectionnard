@@ -17,6 +17,7 @@ d'environnement (`config/config.go`) : `DATABASE_URL` et `JWT_SECRET` (≥ 32 ca
 | `testutil`   | `MockStore` (champs `XxxFn`), `NewTestServer`, `AdminToken`/`UserToken`, `AuthHeader` ; `RouteHits` : ce que chaque route a répondu aux serveurs de test, statut et code d'erreur (`Answer` ; gardes G1 et G2) |
 | `guard`      | Support des tests de garde : listes d'exceptions `écart \| raison` qui ne font que diminuer (`Load`, `Diff`, `Check`), et listes de déclarations `chose \| raison` (`CheckDeclared` : cookies G15, carte des données personnelles G16) |
 | `tools/covercheck` | Commande de la CI : compare un profil de couverture aux planchers de `coverage-floors.txt` |
+| `tools/notices` | Commande de la construction de l'image (Phase 8, lot 7) : notices des modules compilés dans le binaire (`go list -deps`) et de la bibliothèque standard, écrites dans `/usr/share/licenses/colec-server/` ; un module sans fichier de licence la fait échouer (garde `TestEveryModuleOfTheServerHasALicence`) |
 | `pow`        | Anti-robot sans tiers (Phase 8, lot 4) : défi de preuve de travail signé par HMAC (`Issuer.New`), vérifié une seule fois avant son échéance (`Verify`) ; `Hash(sel, n)`, pendant de `web/src/lib/pow.ts` |
 | `label`      | `Render(schema, attrs, lang)` : libellé d'un item via `x-label` ; `PropertyKeys(schema)` : clés dans l'ordre d'affichage, **seule lecture de `x-order`** côté Go (garde `TestXOrderReadByLabelOnly`, utilisée par `privacy`, `csvexport`, `collstats`, `review`) — pendant de `web/src/lib/schema.ts`, cas partagés avec Vitest dans `web/tests/fixtures/label-cases.json` |
 | `itemquery`  | Recherche avancée de `GET /items` : filtres `attr.<clé>[.<op>]`, tri `attr.<clé>`, requête plein texte — validés contre le schéma du type (pendant de `web/src/lib/itemSearch.ts`) |
@@ -90,11 +91,16 @@ d'environnement (`config/config.go`) : `DATABASE_URL` et `JWT_SECRET` (≥ 32 ca
   réponses de connexion (`withPendingTerms`, défaut du `MockStore` : rien à accepter) ; l'inscription vérifie
   `terms_version` contre `TermsStatus` (`acceptedTerms` : 400 `terms_required`, 409 `terms_outdated`) et l'enregistre
   avec sa date.
-- Conservation (`handler/retention.go`, `store/retention.go`, Phase 8 lot 3, migration 034) : `h.trace(r, userID, op, ref)`
-  après le succès de tout ce qu'un membre rend public (compte, profil, avis, commentaire, article, proposition, image)
-  — **un nouveau contenu public ajoute son appel** ; `RunRetention` (quotidien) : `retentionRules` (une règle par sorte
-  de ligne, durées `model.Retain*`) puis les journaux de `LOG_DIR` (`logfile.Purge`). Le journal va dans `LOG_DIR`
-  par `internal/logfile.Daily` quand il est posé (`main.go`).
+- Conservation (`handler/retention.go`, `store/retention.go`, Phase 8 lots 3 et 7, migrations 034 et 039 ; décret
+  n° 2021-1362) : `h.trace(r, userID, op, action, ref)` après le succès de toute création, modification ou suppression
+  d'un contenu (compte, profil, avis, commentaire, article, proposition, image ; item et relation par un contributeur
+  ou un admin) — **un nouveau contenu public, ou une nouvelle écriture d'un contenu tracé, ajoute son appel**, avec sa
+  nature (`model.TraceCreate`, `TraceUpdate`, `TraceDelete`) ; un import qui écrit le catalogue passe par `traceImport`
+  (origine : `catalog`, `external:<connecteur>`, `proposal:<id>`). `RecordTrace` lit le nom du compte dans `users`, ou
+  dans `closed_accounts` quand il vient de se supprimer. `RunRetention` (quotidien) : `retentionRules` (une règle par
+  sorte de ligne, durées `model.Retain*` : un an = 366 jours ; nom et e-mail d'un compte fermé cinq ans, empreinte de
+  son mot de passe un an) puis les journaux de `LOG_DIR` (`logfile.Purge`). Le journal va dans `LOG_DIR` par
+  `internal/logfile.Daily` quand il est posé (`main.go`).
 - Droits sur ses données (`handler/account_data.go`, `store/account_data.go`, Phase 8 lot 2, migration 033) : export
   (`accountSections`, une requête par table, `to_jsonb(t) - secrets`, nommées comme leur table : le test
   `TestAccountExportCoversPersonalData` les compare à la carte), `ChangeEmail`, `DeleteAccount` (identifiants dans

@@ -180,7 +180,12 @@ func (h *Handler) PutMyReview(w http.ResponseWriter, r *http.Request) {
 		handleStoreError(w, r, err)
 		return
 	}
-	h.trace(r, middleware.GetUserID(r.Context()), model.TraceReview, rv.ID.String())
+	// Créé dans cette transaction, l'avis a deux dates égales ; remplacé, le déclencheur avance updated_at.
+	action := model.TraceUpdate
+	if rv.UpdatedAt.Equal(rv.CreatedAt) {
+		action = model.TraceCreate
+	}
+	h.trace(r, middleware.GetUserID(r.Context()), model.TraceReview, action, rv.ID.String())
 	respondJSON(w, http.StatusOK, rv)
 }
 
@@ -228,10 +233,12 @@ func (h *Handler) DeleteMyReview(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if err := h.Store.DeleteReview(r.Context(), id, middleware.GetUserID(r.Context())); err != nil {
+	deleted, err := h.Store.DeleteReview(r.Context(), id, middleware.GetUserID(r.Context()))
+	if err != nil {
 		handleStoreError(w, r, err)
 		return
 	}
+	h.trace(r, middleware.GetUserID(r.Context()), model.TraceReview, model.TraceDelete, deleted.String())
 	w.WriteHeader(http.StatusNoContent)
 }
 

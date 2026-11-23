@@ -43,7 +43,7 @@ const en: typeof fr = {
     emailChanged: "Email address changed.",
     deleteTitle: "Delete my account",
     deleteHelp:
-      "Deletion is immediate and final. Your collections, loans, reserved gifts, friends and notifications go with the account; your catalogue contributions remain, without your name. Your identifiers are kept for one year, as the law requires of the host, then erased.",
+      "Deletion is immediate and final. Your collections, loans, reserved gifts, friends and notifications go with the account; your catalogue contributions remain, without your name. As the law requires of the host, your username and email address are kept for five years, the hash of your password for one year, then erased.",
     delete: "Delete my account…",
     dialogTitle: "Delete my account",
     dialogExport:
@@ -114,7 +114,7 @@ const en: typeof fr = {
     delete: "Delete",
     deleteFor: "Delete the account of {name}",
     deleteConfirm:
-      "Delete the account of {name}? Their reviews, comments and articles are erased, their identifiers kept for one year. This cannot be undone.",
+      "Delete the account of {name}? Their reviews, comments and articles are erased, their username and email address kept for five years (an obligation of the host). This cannot be undone.",
     deleted: "Account of {name} deleted.",
     resetLinkTitle: "Password reset for {name}",
     disable: "Disable",

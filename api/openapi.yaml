@@ -4125,7 +4125,8 @@ paths:
         des avis, commentaires, articles et réactions : effacés (un commentaire garde sa place vide dans son fil), ou,
         à faux, anonymisés — rattachés au compte « membre supprimé », toujours comptés dans les moyennes, sans rien qui
         les relie entre eux. Les contributions au catalogue restent sans auteur ; les signalements restent à la
-        modération ; les identifiants du compte sont gardés un an (obligation de l'hébergeur) ; le reste part avec lui.
+        modération ; le nom d'utilisateur et l'e-mail du compte sont gardés cinq ans, l'empreinte de son mot de passe un an
+        (obligation de l'hébergeur, décret n° 2021-1362) ; le reste part avec lui.
         Les sessions sont closes.
       operationId: deleteMyAccount
       requestBody:
@@ -4806,7 +4807,8 @@ paths:
       description: |
         **Admin uniquement** (Phase 8, lot 2) : supprime un compte et **efface** ses avis, commentaires (réduits à leur
         place vide dans leur fil) et articles ; ses signalements restent à la modération, sous le compte « membre
-        supprimé ». Ses identifiants sont gardés un an (obligation de l'hébergeur), le reste part avec lui (collections,
+        supprimé ». Son nom d'utilisateur et son e-mail sont gardés cinq ans, l'empreinte de son mot de passe un an (obligation
+        de l'hébergeur), le reste part avec lui (collections,
         lots, prêts, cadeaux réservés, amis, notifications…). Un admin supprime son propre compte par `DELETE /me`.
       operationId: deleteUser
       parameters:

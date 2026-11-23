@@ -3,6 +3,7 @@
 package store_test
 
 import (
+	"slices"
 	"testing"
 	"time"
 
@@ -27,31 +28,46 @@ func TestRecordTrace(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = conn.Close(ctx) })
 	u := member(t, st, "trace", model.RoleUser)
+	gone := member(t, st, "partie", model.RoleUser)
+	if err := st.DeleteAccount(ctx, gone.ID, true, false); err != nil {
+		t.Fatal(err)
+	}
 
 	for _, tr := range []model.Trace{
-		{UserID: u.ID, Operation: model.TraceReview, ContentRef: "r1", IP: "192.0.2.7"},
-		{UserID: u.ID, Operation: model.TraceImage, ContentRef: "abc.jpg", IP: "pas une adresse"},
-		{UserID: uuid.New(), Operation: model.TraceComment, ContentRef: "c1", IP: "192.0.2.8"},
+		{UserID: u.ID, Operation: model.TraceReview, Action: model.TraceCreate, ContentRef: "r1", IP: "192.0.2.7"},
+		{UserID: u.ID, Operation: model.TraceImage, Action: model.TraceCreate, ContentRef: "abc.jpg", IP: "pas une adresse"},
+		{UserID: uuid.New(), Operation: model.TraceComment, Action: model.TraceUpdate, ContentRef: "c1", IP: "192.0.2.8"},
+		// Lot 7 : la suppression de son propre compte se trace après coup, sous le nom gardé par closed_accounts.
+		{UserID: gone.ID, Operation: model.TraceAccount, Action: model.TraceDelete, ContentRef: gone.ID.String(), IP: "192.0.2.9"},
 	} {
 		if err := st.RecordTrace(ctx, tr); err != nil {
 			t.Fatal(err)
 		}
 	}
-	rows, err := conn.Query(ctx, `SELECT username, operation, content_ref, COALESCE(host(ip), '') FROM content_traces ORDER BY id`)
+	rows, err := conn.Query(ctx, `SELECT username, operation, action, content_ref, COALESCE(host(ip), '') FROM content_traces ORDER BY id`)
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) ([4]string, error) {
-		var v [4]string
-		return v, r.Scan(&v[0], &v[1], &v[2], &v[3])
+	got, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) ([5]string, error) {
+		var v [5]string
+		return v, r.Scan(&v[0], &v[1], &v[2], &v[3], &v[4])
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Le nom du moment, l'adresse quand elle en est une ; rien pour un compte qui n'existe pas.
-	want := [][4]string{{u.Username, "review", "r1", "192.0.2.7"}, {u.Username, "image", "abc.jpg", ""}}
-	if len(got) != len(want) || got[0] != want[0] || got[1] != want[1] {
+	// Le nom du moment, l'adresse quand elle en est une ; rien pour un compte qui n'a jamais existé.
+	want := [][5]string{
+		{u.Username, "review", "create", "r1", "192.0.2.7"},
+		{u.Username, "image", "create", "abc.jpg", ""},
+		{gone.Username, "account", "delete", gone.ID.String(), "192.0.2.9"},
+	}
+	if !slices.Equal(got, want) {
 		t.Errorf("traces: %v, want %v", got, want)
+	}
+	// Décret n° 2021-1362, art. 3, 3° : l'empreinte du dernier mot de passe suit le compte fermé.
+	var hash string
+	if err := conn.QueryRow(ctx, `SELECT password_hash FROM closed_accounts WHERE user_id = $1`, gone.ID).Scan(&hash); err != nil || hash == "" {
+		t.Errorf("password of the closed account: %q %v", hash, err)
 	}
 }
 
@@ -86,12 +102,23 @@ func TestPurgeExpired(t *testing.T) {
 	for i, age := range map[string]int{"old": 400, "kept": 300} {
 		tag := i
 		exec(`INSERT INTO content_traces (user_id, username, operation, content_ref, created_at) VALUES ($1, 'x', 'review', $2, $3)`, u.ID, tag, ago(age))
-		exec(`INSERT INTO closed_accounts (user_id, username, email, created_at, closed_at) VALUES (gen_random_uuid(), $1, $1, $2, $2)`, tag, ago(age))
 		exec(`INSERT INTO notifications (user_id, kind, payload, created_at) VALUES ($1, $2, '{}', $3)`, u.ID, "unread_"+tag, ago(age))
 		exec(`INSERT INTO invitations (token_hash, expires_at, used_at, created_by) VALUES ($1, $2, $2, $3)`, "used_"+tag, ago(age), u.ID)
 		exec(`INSERT INTO reports (target_kind, target_id, reporter_id, reason, details, status, handled_at, created_at)
 			VALUES ('review', gen_random_uuid(), $1, 'spam', $2, 'dismissed', $3, $3)`, u.ID, "closed_"+tag, ago(age))
 	}
+	// Décret n° 2021-1362 (lot 7) : l'empreinte du mot de passe d'un compte fermé part au bout d'un an, la ligne au
+	// bout de cinq.
+	for tag, age := range map[string]int{"old": 1900, "kept": 1800} {
+		exec(`INSERT INTO closed_accounts (user_id, username, email, created_at, closed_at) VALUES (gen_random_uuid(), $1, $1, $2, $2)`, tag, ago(age))
+	}
+	for tag, age := range map[string]int{"hash_old": 400, "hash_kept": 300} {
+		exec(`INSERT INTO closed_accounts (user_id, username, email, password_hash, created_at, closed_at)
+			VALUES (gen_random_uuid(), $1, $1, 'h', $2, $2)`, tag, ago(age))
+	}
+	// Un an se compte en 366 jours (lot 7) : une trace d'un an moins un jour bissextile n'est pas encore échue.
+	exec(`INSERT INTO content_traces (user_id, username, operation, content_ref, created_at) VALUES ($1, 'x', 'review', 'leap', $2)`,
+		u.ID, now.Add(-365*24*time.Hour-12*time.Hour))
 	for tag, age := range map[string]int{"old": 200, "kept": 150} {
 		exec(`INSERT INTO notifications (user_id, kind, payload, created_at, read_at) VALUES ($1, $2, '{}', $3, $3)`, u.ID, "read_"+tag, ago(age))
 	}
@@ -125,7 +152,7 @@ func TestPurgeExpired(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, rule := range []string{"content_traces", "closed_accounts", "notifications_read", "notifications_unread",
+	for _, rule := range []string{"content_traces", "closed_accounts_password", "closed_accounts", "notifications_read", "notifications_unread",
 		"invitations_expired", "invitations_used", "password_resets", "friend_links", "share_links", "reports", "moderation_log", "notices", "moderation_appeals"} {
 		if purged[rule] != 1 {
 			t.Errorf("%s: %d rows deleted, want 1 (%v)", rule, purged[rule], purged)
@@ -140,8 +167,10 @@ func TestPurgeExpired(t *testing.T) {
 		return n
 	}
 	for sql, want := range map[string]int{
-		`SELECT count(*) FROM content_traces WHERE content_ref = 'kept'`:                          1,
+		`SELECT count(*) FROM content_traces WHERE content_ref IN ('kept', 'leap')`:               2,
 		`SELECT count(*) FROM closed_accounts WHERE username = 'kept'`:                            1,
+		`SELECT count(*) FROM closed_accounts WHERE password_hash IS NOT NULL`:                    1,
+		`SELECT count(*) FROM closed_accounts WHERE username = 'hash_old'`:                        1,
 		`SELECT count(*) FROM notifications WHERE kind IN ('read_kept', 'unread_kept')`:           2,
 		`SELECT count(*) FROM invitations WHERE token_hash IN ('used_kept', 'expired_kept')`:      2,
 		`SELECT count(*) FROM password_resets WHERE token_hash = 'reset_kept'`:                    1,

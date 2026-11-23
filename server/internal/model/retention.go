@@ -6,10 +6,11 @@ import (
 	"github.com/google/uuid"
 )
 
-// Retention and identification traces (Phase 8, lot 3, decisions 6 and 7).
+// Retention and identification traces (Phase 8, lots 3 and 7, decisions 6 and
+// 7; décret n° 2021-1362).
 
-// Operations traced for the identification of content authors (LCEN): what a
-// member makes public, or the creation of their account.
+// Contents traced for the identification of their authors (LCEN): what a
+// member makes public, their account, and the writes of the catalogue.
 const (
 	TraceAccount  = "account"
 	TraceProfile  = "profile"
@@ -18,20 +19,35 @@ const (
 	TraceArticle  = "article"
 	TraceProposal = "proposal"
 	TraceImage    = "image"
+	TraceItem     = "item"
+	TraceRelation = "relation"
+	// TraceImport: a catalogue import (file, external source, accepted
+	// proposal), its history naming the entities it wrote.
+	TraceImport = "import"
+)
+
+// Nature of a traced operation (décret n° 2021-1362, art. 6 and 7).
+const (
+	TraceCreate = "create"
+	TraceUpdate = "update"
+	TraceDelete = "delete"
 )
 
 // Trace is an identification trace: kept a year, then purged.
 type Trace struct {
 	UserID     uuid.UUID
-	Operation  string
+	Operation  string // the content: TraceReview…
+	Action     string // TraceCreate, TraceUpdate or TraceDelete
 	ContentRef string // id of the content, or name of the image
 	IP         string // "" when unknown
 }
 
 // Durations of the decision 7 that the store applies (RunRetention). The
-// access logs keep LOG_RETENTION_DAYS.
+// access logs keep LOG_RETENTION_DAYS. A year counts 366 days, five 1,827: a
+// duration the law sets is never cut short by a leap day.
 const (
-	RetainIdentification   = 365 * 24 * time.Hour // content_traces, closed_accounts (LCEN)
+	RetainIdentification   = 366 * 24 * time.Hour  // content_traces, password of a closed account (décret, art. 3 and 5)
+	RetainCivilIdentity    = 1827 * 24 * time.Hour // username and e-mail of a closed account (décret, art. 2)
 	RetainReadNotification = 183 * 24 * time.Hour
 	RetainNotification     = 365 * 24 * time.Hour
 	RetainExpiredInvite    = 92 * 24 * time.Hour

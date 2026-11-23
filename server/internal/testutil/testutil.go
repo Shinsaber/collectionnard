@@ -243,7 +243,7 @@ type MockStore struct {
 	GetReviewStatsFn                 func(ctx context.Context, itemID, viewer uuid.UUID, levels []string) (*model.ReviewStats, error)
 	GetMyReviewFn                    func(ctx context.Context, itemID, userID uuid.UUID) (*model.Review, error)
 	PutReviewFn                      func(ctx context.Context, itemID, userID uuid.UUID, in model.ReviewWrite) (*model.Review, error)
-	DeleteReviewFn                   func(ctx context.Context, itemID, userID uuid.UUID) error
+	DeleteReviewFn                   func(ctx context.Context, itemID, userID uuid.UUID) (uuid.UUID, error)
 	ListUserReviewsFn                func(ctx context.Context, userID uuid.UUID, levels []string, pg model.Pagination) ([]model.Review, int, error)
 }
 
@@ -331,11 +331,11 @@ func (m *MockStore) PutReview(ctx context.Context, itemID, userID uuid.UUID, in 
 	return nil, store.ErrNotFound
 }
 
-func (m *MockStore) DeleteReview(ctx context.Context, itemID, userID uuid.UUID) error {
+func (m *MockStore) DeleteReview(ctx context.Context, itemID, userID uuid.UUID) (uuid.UUID, error) {
 	if m.DeleteReviewFn != nil {
 		return m.DeleteReviewFn(ctx, itemID, userID)
 	}
-	return store.ErrNotFound
+	return uuid.Nil, store.ErrNotFound
 }
 
 func (m *MockStore) ListUserReviews(ctx context.Context, userID uuid.UUID, levels []string, pg model.Pagination) ([]model.Review, int, error) {

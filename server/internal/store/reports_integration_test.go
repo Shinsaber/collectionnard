@@ -64,7 +64,7 @@ func TestReports_ClosedWithTheirTarget(t *testing.T) {
 	}
 	report("review", rv)
 	open("avis signalé", 1)
-	if err := s.DeleteReview(ctx, item.ID, author.ID); err != nil {
+	if _, err := s.DeleteReview(ctx, item.ID, author.ID); err != nil {
 		t.Fatal(err)
 	}
 	open("avis supprimé par son auteur", 0)

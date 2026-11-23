@@ -235,7 +235,7 @@ func TestReviews_Edges(t *testing.T) {
 	if err != nil || len(list) != 2 || list[0].UserID != high.ID || list[1].UserID != low.ID {
 		t.Errorf("best rated first: %+v %v", list, err)
 	}
-	if err := s.DeleteReview(ctx, item.ID, reader.ID); !errors.Is(err, store.ErrNotFound) {
+	if _, err := s.DeleteReview(ctx, item.ID, reader.ID); !errors.Is(err, store.ErrNotFound) {
 		t.Errorf("delete a review never written: %v", err)
 	}
 }

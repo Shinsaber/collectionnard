@@ -279,7 +279,7 @@ emplacement).
 | [docs/phases/exemplaires.md](docs/phases/exemplaires.md)                                     | Phase 7 (close le 2026-11-08, P7-4b et P7-4c le 2026-11-10) : exemplaires multiples, amis, prêts, cadeaux réservés              |
 | [docs/phases/correctifs-audit-2026-11.md](docs/phases/correctifs-audit-2026-11.md)           | Correctifs de l'audit du 2026-11-11 (lots 0 et A à G livrés) : décisions prises, lots 0 et A à G, test de chaque constat |
 | [docs/phases/correctifs-ux-2026-11.md](docs/phases/correctifs-ux-2026-11.md)                 | Correctifs de l'audit d'ergonomie du 2026-11-14 (lots 0 à 7 livrés) : décisions prises, lots 0 à 7, test de chaque constat |
-| [docs/phases/ouverture-publique.md](docs/phases/ouverture-publique.md) | Phase 8 (décisions prises le 2026-11-20) : ouverture au public — état des lieux, obligations légales (traceurs, mentions légales, RGPD, DSA), décisions du mainteneur, lots 0 à 7 |
+| [docs/phases/ouverture-publique.md](docs/phases/ouverture-publique.md) | Phase 8 (décisions prises les 2026-11-20 et 2026-11-23) : ouverture au public — état des lieux, obligations légales (traceurs, mentions légales, RGPD, DSA), décisions du mainteneur, lots 0 à 7 |
 | [docs/tests.md](docs/tests.md)                                                               | Politique de tests : niveaux, planchers de couverture, tests de non-régression, tests de garde                          |
 | [docs/idées.md](docs/idées.md)                                                               | Pistes notées mais non retenues : prêts, cadeaux, comparaison de collections, suivi, collections à plusieurs…             |
 | [docs/audits/suivi.md](docs/audits/suivi.md)                                                 | Audits récurrents (`/audit`, lecture seule) : suivi des constats à identifiant stable et rapports datés `AAAA-MM-DD.md` |
@@ -438,3 +438,8 @@ Sans extension, le widget découle du schéma : `enum` → liste déroulante, `i
 ## Licence
 
 [MIT](LICENSE)
+
+Les notices des logiciels embarqués accompagnent ce qui est distribué : celles des bibliothèques du front sont produites
+à la construction (`web/scripts/licenses.mjs`) et listées par la page « Sources et licences » de chaque instance ;
+celles des modules Go et de la bibliothèque standard compilés dans le serveur sont dans son image, sous
+`/usr/share/licenses/colec-server/` (`server/internal/tools/notices`).

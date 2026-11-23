@@ -116,7 +116,7 @@ func (h *Handler) CreateItemArticle(w http.ResponseWriter, r *http.Request) {
 		handleStoreError(w, r, err)
 		return
 	}
-	h.trace(r, middleware.GetUserID(r.Context()), model.TraceArticle, a.ID.String())
+	h.trace(r, middleware.GetUserID(r.Context()), model.TraceArticle, model.TraceCreate, a.ID.String())
 	a.Mine = true
 	respondJSON(w, http.StatusCreated, a)
 }
@@ -143,7 +143,7 @@ func (h *Handler) UpdateArticle(w http.ResponseWriter, r *http.Request) {
 		handleStoreError(w, r, err)
 		return
 	}
-	h.trace(r, middleware.GetUserID(r.Context()), model.TraceArticle, a.ID.String())
+	h.trace(r, middleware.GetUserID(r.Context()), model.TraceArticle, model.TraceUpdate, a.ID.String())
 	a.Mine = true
 	respondJSON(w, http.StatusOK, a)
 }
@@ -157,6 +157,7 @@ func (h *Handler) DeleteArticle(w http.ResponseWriter, r *http.Request) {
 		handleStoreError(w, r, err)
 		return
 	}
+	h.trace(r, middleware.GetUserID(r.Context()), model.TraceArticle, model.TraceDelete, id.String())
 	w.WriteHeader(http.StatusNoContent)
 }
 

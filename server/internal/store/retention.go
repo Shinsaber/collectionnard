@@ -12,20 +12,25 @@ import (
 // the purge of what is kept no longer than its duration.
 
 // RecordTrace keeps the identification trace of a content (LCEN): the account
-// and its name at that moment, the operation, the content, the IP address. An
-// account that does not exist records nothing.
+// and its name at that moment, the content and the nature of the operation,
+// the IP address. The account may just have been closed (its own deletion):
+// its name is then read in closed_accounts. An account that never existed
+// records nothing.
 func (s *PgStore) RecordTrace(ctx context.Context, tr model.Trace) error {
 	var ip *string
 	if parsed := net.ParseIP(tr.IP); parsed != nil {
 		v := parsed.String()
 		ip = &v
 	}
-	_, err := s.pool.Exec(ctx, `INSERT INTO content_traces (user_id, username, operation, content_ref, ip)
-		SELECT id, username, $2, $3, $4::inet FROM users WHERE id = $1`, tr.UserID, tr.Operation, tr.ContentRef, ip)
+	_, err := s.pool.Exec(ctx, `INSERT INTO content_traces (user_id, username, operation, action, content_ref, ip)
+		SELECT id, username, $2, $3, $4, $5::inet FROM (
+			SELECT id, username FROM users WHERE id = $1
+			UNION ALL SELECT user_id, username FROM closed_accounts WHERE user_id = $1
+			LIMIT 1) account`, tr.UserID, tr.Operation, tr.Action, tr.ContentRef, ip)
 	return err
 }
 
-// retentionRule deletes what is older than its duration ($1: the oldest date kept).
+// retentionRule deletes (or empties) what is older than its duration ($1: the oldest date kept).
 type retentionRule struct {
 	name  string
 	keep  time.Duration
@@ -36,7 +41,10 @@ type retentionRule struct {
 // row; a row still in use (an open report, a link not yet expired) is never touched.
 var retentionRules = []retentionRule{
 	{"content_traces", model.RetainIdentification, `DELETE FROM content_traces WHERE created_at < $1`},
-	{"closed_accounts", model.RetainIdentification, `DELETE FROM closed_accounts WHERE closed_at < $1`},
+	// Décret n° 2021-1362 (lot 7): the password a year, the username and e-mail five.
+	{"closed_accounts_password", model.RetainIdentification,
+		`UPDATE closed_accounts SET password_hash = NULL WHERE password_hash IS NOT NULL AND closed_at < $1`},
+	{"closed_accounts", model.RetainCivilIdentity, `DELETE FROM closed_accounts WHERE closed_at < $1`},
 	{"notifications_read", model.RetainReadNotification, `DELETE FROM notifications WHERE read_at < $1`},
 	{"notifications_unread", model.RetainNotification, `DELETE FROM notifications WHERE read_at IS NULL AND created_at < $1`},
 	{"invitations_expired", model.RetainExpiredInvite, `DELETE FROM invitations WHERE used_at IS NULL AND expires_at < $1`},

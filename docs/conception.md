@@ -713,8 +713,12 @@ CC BY-SA 4.0 ; refresh token en cookie `HttpOnly`.
       renouvellements sérialisés entre onglets (Web Locks) ; rupture d'`/auth/*`.
 - [x] **Lot 6 — Accueil et parcours** (2026-11-21) : page d'accueil des visiteurs (`/welcome`), parcours Playwright
       de bout en bout (inscription, collection, avis, export et suppression ; signalement par un visiteur).
-- [ ] **Lot 7 — Exploitation et clôture** : sauvegardes et restauration, procédure de violation de données, registre
-      des traitements, recherche d'antériorité sur le nom, audit final.
+- [x] **Lot 7a — Données d'identification et notices** (2026-11-23) : décret n° 2021-1362 relu (nom et e-mail d'un
+      compte fermé cinq ans, empreinte du mot de passe un an, migration 039), suppressions et écritures du catalogue
+      tracées avec leur nature, notices des modules Go dans l'image du serveur.
+- [ ] **Lot 7b — Exploitation et clôture** : sauvegardes et restauration, procédure de violation de données, modèles
+      des documents internes (registre des traitements, des violations, réponses aux demandes…), recherche
+      d'antériorité sur le nom, audit final.
 
 ---
 

@@ -204,7 +204,7 @@ func (h *Handler) createComment(w http.ResponseWriter, r *http.Request, kind str
 		handleStoreError(w, r, err)
 		return
 	}
-	h.trace(r, me, model.TraceComment, c.ID.String())
+	h.trace(r, me, model.TraceComment, model.TraceCreate, c.ID.String())
 	one := []model.Comment{*c}
 	shapeComments(one, t, viewer, nil)
 	h.notifyThread(r, t)
@@ -269,7 +269,7 @@ func (h *Handler) UpdateComment(w http.ResponseWriter, r *http.Request) {
 		handleStoreError(w, r, err)
 		return
 	}
-	h.trace(r, me, model.TraceComment, c.ID.String())
+	h.trace(r, me, model.TraceComment, model.TraceUpdate, c.ID.String())
 	c.Mine = true
 	respondJSON(w, http.StatusOK, c)
 }
@@ -284,6 +284,7 @@ func (h *Handler) DeleteComment(w http.ResponseWriter, r *http.Request) {
 		handleStoreError(w, r, err)
 		return
 	}
+	h.trace(r, middleware.GetUserID(r.Context()), model.TraceComment, model.TraceDelete, id.String())
 	w.WriteHeader(http.StatusNoContent)
 }
 

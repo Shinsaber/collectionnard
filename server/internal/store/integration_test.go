@@ -1011,10 +1011,11 @@ func TestReviews(t *testing.T) {
 	if closed, _ := s.GetItemReviewType(ctx, item.ID); closed != nil {
 		t.Errorf("avis fermés : %+v", closed)
 	}
-	if err := s.DeleteReview(ctx, item.ID, writers["public"]); err != nil {
-		t.Fatal(err)
+	// L'identifiant de l'avis supprimé sert à sa trace (Phase 8, lot 7).
+	if deleted, err := s.DeleteReview(ctx, item.ID, writers["public"]); err != nil || deleted != mine.ID {
+		t.Fatalf("suppression : %v %v, attendu %v", deleted, err, mine.ID)
 	}
-	if err := s.DeleteReview(ctx, item.ID, writers["public"]); !errors.Is(err, store.ErrNotFound) {
+	if _, err := s.DeleteReview(ctx, item.ID, writers["public"]); !errors.Is(err, store.ErrNotFound) {
 		t.Errorf("deuxième suppression : %v", err)
 	}
 	if err := s.DeleteReviewType(ctx, rt.ID); err != nil {
@@ -1161,7 +1162,7 @@ func TestModeration(t *testing.T) {
 	}
 
 	// Le journal garde la copie même si l'auteur supprime son avis.
-	if err := s.DeleteReview(ctx, item.ID, author.ID); err != nil {
+	if _, err := s.DeleteReview(ctx, item.ID, author.ID); err != nil {
 		t.Fatal(err)
 	}
 	hist, err := s.ModerationHistory(ctx, author.ID)
@@ -1271,7 +1272,7 @@ func TestComments(t *testing.T) {
 	}
 
 	// Le fil part avec l'avis.
-	if err := s.DeleteReview(ctx, item.ID, author.ID); err != nil {
+	if _, err := s.DeleteReview(ctx, item.ID, author.ID); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.GetComment(ctx, c1.ID); !errors.Is(err, store.ErrNotFound) {
