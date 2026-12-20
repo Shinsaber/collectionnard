@@ -13,14 +13,15 @@
     {
       devShells = forAllSystems (pkgs:
       let
-        # Go 1.27.4 (GO-2026-6859, plantage du serveur HTTP/1 par MaxBytesReader, net/http) avant son arrivée dans
-        # nixpkgs, qui en est à 1.27.3 le 2026-11-11 : source officielle, empreinte vérifiée sur go.dev. À retirer dès que
-        # nixpkgs fournit go_1_27 ≥ 1.27.4 (`nix flake update`, puis `nix develop -c go version`).
+        # Go 1.27.5 (GO-2026-7037 à 7039, 7049, 7051, 7052 : net/http, mime/multipart, encoding/json) avant son arrivée
+        # dans nixpkgs, qui en est à 1.27.4 le 2026-12-20 (surcharge posée le 2026-11-11 pour la 1.27.4, GO-2026-6859) :
+        # source officielle, empreinte vérifiée sur go.dev. À retirer dès que nixpkgs fournit go_1_27 ≥ 1.27.5
+        # (`nix flake update`, puis `nix develop -c go version`).
         go = pkgs.go_1_27.overrideAttrs (old: rec {
-          version = "1.27.4";
+          version = "1.27.5";
           src = pkgs.fetchurl {
             url = "https://go.dev/dl/go${version}.src.tar.gz";
-            hash = "sha256-c8+4VxrsDAEXdofbhxY9Rqog6XeWcncokaoXZU2aYJk=";
+            hash = "sha256-cri6xmlmaxpycG8HA7q/iTbzFhg6/UzcR5rbKlmzR3k=";
           };
         });
 

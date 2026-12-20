@@ -44,6 +44,8 @@ export default {
       "Image trop grande (25 mégapixels au plus) : réduisez-la avant de l'envoyer.",
     upload_quota:
       "Quota d'envoi d'images atteint pour cette heure : réessayez plus tard.",
+    storage_quota:
+      "Vous avez atteint la place réservée à vos images : retirez-en d'abord que vous n'utilisez plus.",
     validation_error: "Données invalides",
     rate_limited: "Trop de tentatives, réessayez dans un instant",
     timeout: "Le serveur a mis trop de temps à répondre",
@@ -113,5 +115,17 @@ export default {
     blocked: "Ce membre n'accepte pas vos interactions.",
     author_not_named:
       "Ce contenu ne nomme pas son auteur : il ne se bloque pas, signalez-le.",
+    terms_required:
+      "Acceptez les conditions d'utilisation pour créer votre compte.",
+    terms_outdated:
+      "Les conditions d'utilisation viennent de changer : relisez-les, puis acceptez la nouvelle version.",
+    challenge_failed:
+      "La vérification anti-robot a échoué ou expiré : réessayez.",
+    notice_state: "Ce signalement est déjà décidé.",
+    appeal_exists: "Une contestation de cette décision est déjà en cours.",
+    appeal_state:
+      "Cette contestation ne peut plus changer : le contenu n'est plus masqué, ou la décision est prise.",
+    own_decision:
+      "Un autre modérateur, ou un administrateur, décide de la contestation de votre propre masquage.",
   },
 };

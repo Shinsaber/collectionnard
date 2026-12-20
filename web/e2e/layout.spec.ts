@@ -3,7 +3,7 @@
 // fait que fondre (docs/tests.md § 4) : un écart inconnu fait échouer, une entrée devenue inutile aussi.
 import { readFileSync } from "node:fs";
 import { expect, test, type Page as Onglet } from "@playwright/test";
-import { donnees, session, type Donnees } from "./donnees";
+import { connecter, donnees, session, type Donnees } from "./donnees";
 import { mesurer } from "./mesures";
 
 const connus = JSON.parse(
@@ -110,6 +110,20 @@ const PAGES: Page[] = [
     chemin: (d) => `/c/${d.collectionId}`,
     compte: null,
   },
+  // Accueil des visiteurs (Phase 8, lot 6).
+  { nom: "accueil", chemin: () => "/welcome", compte: null },
+  // Formulaire ouvert à tout visiteur (Phase 8, lot 4).
+  {
+    nom: "signalement",
+    chemin: (d) => `/report?url=/c/${d.collectionId}`,
+    compte: null,
+  },
+  // Exposé des motifs d'un masquage et sa contestation (Phase 8, lot 4b).
+  {
+    nom: "décision",
+    chemin: (d) => `/decision/review/${d.hiddenReviewId}`,
+    compte: "shinsaber",
+  },
 ];
 
 for (const p of PAGES) {
@@ -119,8 +133,12 @@ for (const p of PAGES) {
     test(`${p.nom} : défilement, taille des cibles, rien sous une barre fixe ni coupé`, async ({
       page,
     }, info) => {
+      if (p.compte) await connecter(page, p.compte);
       await page.goto(p.chemin(donnees()));
-      await expect(page.locator("h1").first()).toBeVisible();
+      // Deux navigateurs se partagent la pile : la première page d'un projet peut attendre ses données plus de 5 s.
+      await expect(page.locator("h1").first()).toBeVisible({ timeout: 15_000 });
+      // Une session refusée mènerait à /login, qui a aussi son h1 : la scène mesurerait la mauvaise page.
+      if (p.compte) await expect(page).not.toHaveURL(/\/login/);
       await page.waitForLoadState("networkidle");
       await page.evaluate(() => document.fonts.ready);
       // L'émulation tactile doit donner `pointer: coarse` : c'est elle qui fixe le seuil de 44 px.

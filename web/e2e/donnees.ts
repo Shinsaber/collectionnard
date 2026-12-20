@@ -1,5 +1,6 @@
 // Données et sessions partagées par les contrôles : écrites une fois par `donnees.setup.ts` (projet « données »),
 // lues par les autres. Le dossier `.auth/` est ignoré par git.
+import type { Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
@@ -18,8 +19,27 @@ export interface Donnees {
   itemId: string;
   /** Liste d'envies de shinsaber : un cadeau remis par une amie, à confirmer (dialogue « Bien reçu », U-011). */
   wishlistId: string;
+  /** Avis de shinsaber masqué par l'admin : page de la décision et sa contestation (Phase 8, lot 4b). */
+  hiddenReviewId: string;
+  /** Invitation du membre qui s'inscrit dans le parcours de bout en bout (Phase 8, lot 6). */
+  invitation: string;
 }
 
 export function donnees(): Donnees {
   return JSON.parse(readFileSync(DATA_FILE, "utf8")) as Donnees;
+}
+
+/**
+ * Ouvre la session d'un compte du seed dans le contexte de la page (Phase 8, lot 5b) : le cookie du refresh token,
+ * renouvelé à chaque usage, ne peut servir qu'une fois ; chaque contrôle en prend donc un neuf. Les fichiers de
+ * `session()` ne gardent que le compte de la session et la langue.
+ */
+export async function connecter(
+  page: Page,
+  username: "admin" | "shinsaber",
+): Promise<void> {
+  const res = await page.request.post("/api/v1/auth/login", {
+    data: { username, password: username },
+  });
+  if (!res.ok()) throw new Error(`connexion de ${username} refusée`);
 }

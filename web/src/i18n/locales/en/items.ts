@@ -70,6 +70,7 @@ const en: typeof fr = {
     collectionsUnavailable: "Collections unavailable",
     notFound: "Item not found",
     information: "Information",
+    dataSources: "Licence and sources of this data",
     partOf: "Part of",
     partOfRank: "(no. {rank})",
     inCollections: "In {n} of my collections | In {n} of my collections",

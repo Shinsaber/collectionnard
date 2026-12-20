@@ -24,7 +24,15 @@ export const useNotificationsStore = defineStore("notifications", () => {
           notificationApi.list({ page: 1, per_page: 10 }),
           auth.canEditCatalog ? proposalApi.reviewCount() : Promise.resolve(0),
           auth.canModerate
-            ? moderationApi.count().then((c) => c.count + c.pending_articles)
+            ? moderationApi
+                .count()
+                .then(
+                  (c) =>
+                    c.count +
+                    c.pending_articles +
+                    c.open_notices +
+                    c.open_appeals,
+                )
             : Promise.resolve(0),
         ]);
         items.value = page.data;

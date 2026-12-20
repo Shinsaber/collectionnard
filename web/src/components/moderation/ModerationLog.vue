@@ -49,7 +49,15 @@
           >{{ t("moderation.restore") }}</ElButton
         >
       </div>
-      <p v-if="e.reason" class="text-muted">« {{ e.reason }} »</p>
+      <p v-if="e.reason" class="text-muted">
+        « {{ e.reason }} »
+        <template v-if="e.ground">
+          ·
+          <span data-test="log-ground">{{
+            t(`appeals.grounds.${e.ground}`)
+          }}</span></template
+        >
+      </p>
       <p v-if="e.excerpt" class="line-clamp-3 border-l-2 border-line pl-2">
         {{ e.excerpt }}
       </p>

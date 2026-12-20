@@ -55,29 +55,31 @@ func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if user.DisabledAt != nil {
-		respondError(w, http.StatusUnauthorized, "account_disabled", "this account is disabled")
+		// The password is right: its holder learns why (Phase 8, lot 4b; DSA art. 17).
+		var details any
+		if user.DisabledReason != nil {
+			details = map[string]string{"reason": *user.DisabledReason}
+		}
+		respondJSON(w, http.StatusUnauthorized, model.APIError{Error: "account_disabled", Message: "this account is disabled", Details: details})
 		return
 	}
 
 	h.issueTokens(w, r, user)
 }
 
-// Refresh exchanges a valid refresh token for a new access token and a new
-// refresh token (rotation: the presented token is invalidated).
+// Refresh exchanges the refresh token of the session cookie for a new access token and a new refresh token, set in
+// the cookie (rotation: the presented token is invalidated; Phase 8, lot 5b). A session that no longer opens loses its
+// cookie.
 func (h *Handler) Refresh(w http.ResponseWriter, r *http.Request) {
-	var req model.RefreshRequest
-	if err := decodeJSON(w, r, &req); err != nil {
-		respondDecodeError(w, err)
-		return
-	}
-	if req.RefreshToken == "" {
-		respondError(w, http.StatusBadRequest, "bad_request", "refresh_token is required")
+	refresh, ok := sessionToken(w, r)
+	if !ok {
 		return
 	}
 
-	userID, err := h.Store.ConsumeRefreshToken(r.Context(), hashToken(req.RefreshToken))
+	userID, err := h.Store.ConsumeRefreshToken(r.Context(), hashToken(refresh))
 	if err != nil {
 		if errors.Is(err, store.ErrNotFound) {
+			clearRefreshCookie(w)
 			respondError(w, http.StatusUnauthorized, "unauthorized", "invalid or expired refresh token")
 			return
 		}
@@ -97,6 +99,7 @@ func (h *Handler) Refresh(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if user.DisabledAt != nil {
+		clearRefreshCookie(w)
 		respondError(w, http.StatusUnauthorized, "account_disabled", "this account is disabled")
 		return
 	}
@@ -104,21 +107,18 @@ func (h *Handler) Refresh(w http.ResponseWriter, r *http.Request) {
 	h.issueTokens(w, r, user)
 }
 
-// Logout revokes a refresh token. The access token stays valid until it expires.
+// Logout revokes the refresh token of the session cookie and deletes the cookie. The access token stays valid until
+// it expires (the page forgets it).
 func (h *Handler) Logout(w http.ResponseWriter, r *http.Request) {
-	var req model.RefreshRequest
-	if err := decodeJSON(w, r, &req); err != nil {
-		respondDecodeError(w, err)
+	refresh, ok := sessionToken(w, r)
+	if !ok {
 		return
 	}
-	if req.RefreshToken == "" {
-		respondError(w, http.StatusBadRequest, "bad_request", "refresh_token is required")
-		return
-	}
-	if err := h.Store.DeleteRefreshToken(r.Context(), hashToken(req.RefreshToken)); err != nil {
+	if err := h.Store.DeleteRefreshToken(r.Context(), hashToken(refresh)); err != nil {
 		respondInternal(w, r, err, "internal error")
 		return
 	}
+	clearRefreshCookie(w)
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -130,11 +130,24 @@ func (h *Handler) GetCurrentUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	user.CanInvite = h.canInvite(r)
+	if !h.withPendingTerms(w, r, user) {
+		return
+	}
+	if !h.withHiddenProfile(w, r, user) {
+		return
+	}
 	respondJSON(w, http.StatusOK, user)
 }
 
-// issueTokens generates an access token and a fresh refresh token for user.
+// issueTokens generates an access token, answered, and a fresh refresh token, set in the session cookie only
+// (Phase 8, lot 5b).
 func (h *Handler) issueTokens(w http.ResponseWriter, r *http.Request, user *model.User) {
+	if !h.withPendingTerms(w, r, user) {
+		return
+	}
+	if !h.withHiddenProfile(w, r, user) {
+		return
+	}
 	access, err := h.Auth.GenerateToken(user.ID, user.Role)
 	if err != nil {
 		respondInternal(w, r, err, "token generation failed")
@@ -153,12 +166,39 @@ func (h *Handler) issueTokens(w http.ResponseWriter, r *http.Request, user *mode
 		return
 	}
 
+	setRefreshCookie(w, refresh, h.Config.RefreshTokenTTL)
 	respondJSON(w, http.StatusOK, model.LoginResponse{
-		Token:        access,
-		RefreshToken: refresh,
-		ExpiresIn:    int(h.Auth.AccessTTL().Seconds()),
-		User:         *user,
+		Token:     access,
+		ExpiresIn: int(h.Auth.AccessTTL().Seconds()),
+		User:      *user,
 	})
+}
+
+// withPendingTerms sets the version of the terms the user must accept (Phase 8);
+// it answers 500 itself and returns false on a failure.
+func (h *Handler) withPendingTerms(w http.ResponseWriter, r *http.Request, user *model.User) bool {
+	pending, err := h.Store.PendingTermsVersion(r.Context(), user.ID)
+	if err != nil {
+		respondInternal(w, r, err, "internal error")
+		return false
+	}
+	user.PendingTermsVersion = pending
+	return true
+}
+
+// withHiddenProfile shows its holder a profile hidden by the moderation (Phase 8, lot 4c): the copy set aside, and
+// why. Nobody else reads it.
+func (h *Handler) withHiddenProfile(w http.ResponseWriter, r *http.Request, user *model.User) bool {
+	hidden, err := h.Store.HiddenProfile(r.Context(), user.ID)
+	switch {
+	case errors.Is(err, store.ErrNotFound):
+		return true
+	case err != nil:
+		respondInternal(w, r, err, "internal error")
+		return false
+	}
+	hidden.Overlay(user)
+	return true
 }
 
 // hashToken returns the hex SHA-256 of a refresh token: only this value is stored.

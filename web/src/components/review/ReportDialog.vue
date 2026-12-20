@@ -66,10 +66,12 @@ const props = withDefaults(
   defineProps<{
     visible: boolean;
     /** Contenu signalé : un avis, ou un commentaire (`targetKind`). */
-    reviewId: string;
-    targetKind?: "review" | "comment" | "article";
+    reviewId?: string;
+    targetKind?: "review" | "comment" | "article" | "profile";
+    /** Profil signalé, désigné par son nom (Phase 8, lot 4c) : l'identifiant d'un compte n'est jamais public. */
+    username?: string;
   }>(),
-  { targetKind: "review" },
+  { targetKind: "review", reviewId: undefined, username: undefined },
 );
 const emit = defineEmits<{ "update:visible": [value: boolean] }>();
 
@@ -97,6 +99,7 @@ async function send() {
     await reportApi.create({
       target_kind: props.targetKind,
       target_id: props.reviewId,
+      username: props.username,
       reason: reason.value,
       details: details.value,
     });

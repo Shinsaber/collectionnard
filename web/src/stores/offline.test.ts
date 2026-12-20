@@ -12,22 +12,8 @@ const db = vi.hoisted(() => ({
 }));
 vi.mock("@/lib/offlineDb", () => ({ ...db, COVERS_CACHE: "colec-covers" }));
 
-import { setTokens } from "@/api/tokens";
+import { closeSession, openSession } from "@/api/session";
 import { useOfflineStore } from "./offline";
-
-/** Jeton d'accès au format du serveur (JWT) : seul son sujet compte ici. */
-function accessTokenOf(userId: string): string {
-  const part = (value: object) =>
-    btoa(JSON.stringify(value))
-      .replace(/\+/g, "-")
-      .replace(/\//g, "_")
-      .replace(/=+$/, "");
-  return [
-    part({ alg: "HS256", typ: "JWT" }),
-    part({ sub: userId, role: "user", exp: 1 }),
-    "signature",
-  ].join(".");
-}
 
 const snap = {
   generated_at: "2026-10-16T12:00:00Z",
@@ -80,7 +66,7 @@ describe("useOfflineStore", () => {
   // Audit S-012 : la copie d'un compte ne se lit que sous la session de ce compte.
   it("relit la copie du compte connecté, même avec un jeton expiré", async () => {
     db.idbGet.mockResolvedValue(snap);
-    setTokens(accessTokenOf("u1"), "refresh");
+    openSession("jeton-expiré", "u1");
     const store = useOfflineStore();
     await store.load();
     expect(db.idbGet).toHaveBeenCalledWith("snapshot");
@@ -90,16 +76,16 @@ describe("useOfflineStore", () => {
 
   it("ignore et efface la copie d'un autre compte", async () => {
     db.idbGet.mockResolvedValue(snap);
-    setTokens(accessTokenOf("u2"), "refresh");
+    openSession("jeton", "u2");
     const store = useOfflineStore();
     await store.load();
     expect(store.snapshot).toBeNull();
     expect(db.clearOfflineData).toHaveBeenCalledTimes(1);
   });
 
-  it("ignore la copie quand le compte de la session est inconnu, sans l'effacer", async () => {
+  it("ignore la copie quand aucune session n'est ouverte sur l'appareil, sans l'effacer", async () => {
     db.idbGet.mockResolvedValue(snap);
-    setTokens("jeton-illisible", "refresh");
+    closeSession();
     const store = useOfflineStore();
     await store.load();
     expect(store.snapshot).toBeNull();

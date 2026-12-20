@@ -68,9 +68,9 @@ func (h *Handler) canInvite(r *http.Request) bool {
 
 // ── Public (rate limited like /auth/login) ──────────────────────────
 
-// CheckInvitation answers GET /auth/invitation?token=: is the invitation still usable?
+// CheckInvitation answers GET /auth/invitation (token in X-Token): is the invitation still usable?
 func (h *Handler) CheckInvitation(w http.ResponseWriter, r *http.Request) {
-	token := r.URL.Query().Get("token")
+	token := tokenOf(r)
 	if token == "" {
 		respondJSON(w, http.StatusOK, model.InvitationCheck{Valid: false})
 		return
@@ -111,12 +111,16 @@ func (h *Handler) Register(w http.ResponseWriter, r *http.Request) {
 		respondError(w, http.StatusBadRequest, "weak_password", msg)
 		return
 	}
+	terms, ok := h.acceptedTerms(w, r, req.TermsVersion)
+	if !ok {
+		return
+	}
 	hash, err := bcrypt.GenerateFromPassword([]byte(req.Password), bcrypt.DefaultCost)
 	if err != nil {
 		respondInternal(w, r, err, "internal error")
 		return
 	}
-	user, err := h.Store.RegisterWithInvitation(r.Context(), hashToken(req.Token), req.Username, req.Email, string(hash))
+	user, err := h.Store.RegisterWithInvitation(r.Context(), hashToken(req.Token), req.Username, req.Email, string(hash), terms)
 	switch {
 	case errors.Is(err, store.ErrNotFound):
 		respondError(w, http.StatusUnauthorized, "invalid_invitation", "invitation unknown, used or expired")
@@ -128,6 +132,7 @@ func (h *Handler) Register(w http.ResponseWriter, r *http.Request) {
 		respondInternal(w, r, err, "internal error")
 		return
 	}
+	h.trace(r, user.ID, model.TraceAccount, model.TraceCreate, user.ID.String())
 	h.issueTokens(w, r, user)
 }
 
@@ -191,6 +196,10 @@ func (h *Handler) UpdateProfile(w http.ResponseWriter, r *http.Request) {
 	user, err := h.Store.UpdateProfile(r.Context(), middleware.GetUserID(r.Context()), in)
 	if err != nil {
 		handleStoreError(w, r, err)
+		return
+	}
+	h.trace(r, user.ID, model.TraceProfile, model.TraceUpdate, user.ID.String())
+	if !h.withHiddenProfile(w, r, user) {
 		return
 	}
 	respondJSON(w, http.StatusOK, user)
@@ -361,6 +370,21 @@ func (h *Handler) UpdateUser(w http.ResponseWriter, r *http.Request) {
 	if in.Role != nil && !validRole(*in.Role) {
 		respondError(w, http.StatusBadRequest, "bad_request", "role must be admin, contributor, moderator or user")
 		return
+	}
+	// A disabling says why (Phase 8, lot 4b; DSA art. 17): its holder reads the reason at login.
+	if in.DisabledReason != nil {
+		reason := strings.TrimSpace(*in.DisabledReason)
+		in.DisabledReason = &reason
+	}
+	if in.Disabled != nil && *in.Disabled {
+		switch {
+		case in.DisabledReason == nil || *in.DisabledReason == "":
+			respondValidationError(w, "a reason is required to disable an account", map[string]any{"fields": map[string]string{"disabled_reason": "required"}})
+			return
+		case utf8.RuneCountInString(*in.DisabledReason) > model.MaxDisabledReason:
+			respondValidationError(w, "reason too long", map[string]any{"fields": map[string]string{"disabled_reason": "too long"}})
+			return
+		}
 	}
 	if id == middleware.GetUserID(r.Context()) &&
 		((in.Role != nil && *in.Role != model.RoleAdmin) || (in.Disabled != nil && *in.Disabled)) {

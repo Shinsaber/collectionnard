@@ -69,6 +69,7 @@ describe("ReportDialog", () => {
       "Spoiler non signalé",
       "Spam ou publicité",
       "Hors sujet",
+      "Contenu illicite (haine, menaces, contrefaçon…)",
       "Autre",
     ]);
     expect(sendButton().disabled).toBe(true);
@@ -110,6 +111,29 @@ describe("ReportDialog", () => {
     expect(dialog().querySelector(".el-radio.is-checked")).toBeNull();
     expect(dialog().querySelector("textarea")!.value).toBe("");
     expect(sendButton().disabled).toBe(true);
+    w.unmount();
+  });
+
+  // Phase 8, lot 4c : un profil se désigne par son nom, l'identifiant d'un compte n'étant jamais public.
+  it("signale un profil par son nom", async () => {
+    const w = mount(ReportDialog, {
+      props: { visible: false, targetKind: "profile", username: "camille" },
+      global: { plugins: [ElementPlus] },
+    });
+    await w.setProps({ visible: true });
+    await flushPromises();
+    expect(dialog().querySelector(".el-dialog__title")?.textContent).toBe(
+      "Signaler ce profil",
+    );
+    await chooseReason("Harcèlement");
+    sendButton().click();
+    await flushPromises();
+    expect(create).toHaveBeenCalledWith({
+      target_kind: "profile",
+      username: "camille",
+      reason: "harassment",
+      details: "",
+    });
     w.unmount();
   });
 

@@ -2,12 +2,13 @@
 // Clés : « snapshot » (copie des collections, GET /me/offline) et « covers » (index des
 // couvertures gardées, lot E5d). Les fichiers des couvertures vivent dans Cache Storage.
 // Toutes les fonctions échouent sans bruit si IndexedDB est indisponible (navigation privée…) :
-// le mode hors ligne n'est alors simplement pas proposé.
+// le mode hors ligne n'est alors simplement pas proposé. Noms de la base et du cache : registre `lib/storage.ts`.
+import { STORAGE } from "@/lib/storage";
 
-const DB_NAME = "colec-offline";
+const DB_NAME = STORAGE.offlineDb.key;
 const STORE = "kv";
 /** Cache Storage des vignettes de couvertures (lot E5d). */
-export const COVERS_CACHE = "colec-covers";
+export const COVERS_CACHE = STORAGE.offlineCovers.key;
 
 let opening: Promise<IDBDatabase> | null = null;
 

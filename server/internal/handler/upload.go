@@ -32,9 +32,32 @@ var allowedMimeTypes = map[string]string{
 // keep a member from exhausting the server (audit S-001, S-004): an image whose
 // header announces more than maxImagePixels is refused (400 image_too_large),
 // and each account, admins excepted, has an hourly quota of files and bytes
-// (429 upload_quota, UPLOAD_RATE_LIMIT / UPLOAD_RATE_BYTES).
+// (429 upload_quota, UPLOAD_RATE_LIMIT / UPLOAD_RATE_BYTES) and a cumulated
+// one (413 storage_quota, UPLOAD_STORAGE_QUOTA; Phase 8, lot 5), both checked
+// before the form is read: a refused upload costs nothing.
 func (h *Handler) UploadFile(w http.ResponseWriter, r *http.Request) {
 	maxSize := h.Config.MaxUploadSize
+	userID, quota := middleware.GetUserID(r.Context()), middleware.GetRole(r.Context()) != model.RoleAdmin
+	var stored int64
+	if quota {
+		if ok, retry := h.uploads.allow(userID, h.Config.UploadRateLimit, h.Config.UploadRateBytes); !ok {
+			seconds := int(retry.Seconds()) + 1
+			w.Header().Set("Retry-After", strconv.Itoa(seconds))
+			respondError(w, http.StatusTooManyRequests, "upload_quota",
+				fmt.Sprintf("upload quota reached (%d files or %d MiB per hour), retry in %d s",
+					h.Config.UploadRateLimit, h.Config.UploadRateBytes/(1<<20), seconds))
+			return
+		}
+		var err error
+		if stored, err = h.Store.UploadUsage(r.Context(), userID); err != nil {
+			handleStoreError(w, r, err)
+			return
+		}
+		if stored >= h.Config.UploadStorageQuota {
+			h.refuseStorage(w)
+			return
+		}
+	}
 	r.Body = http.MaxBytesReader(w, r.Body, maxSize)
 
 	if err := r.ParseMultipartForm(maxSize); err != nil { //nolint:gosec // corps déjà borné par MaxBytesReader ci-dessus
@@ -91,18 +114,6 @@ func (h *Handler) UploadFile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	userID, quota := middleware.GetUserID(r.Context()), middleware.GetRole(r.Context()) != model.RoleAdmin
-	if quota {
-		if ok, retry := h.uploads.allow(userID, h.Config.UploadRateLimit, h.Config.UploadRateBytes); !ok {
-			seconds := int(retry.Seconds()) + 1
-			w.Header().Set("Retry-After", strconv.Itoa(seconds))
-			respondError(w, http.StatusTooManyRequests, "upload_quota",
-				fmt.Sprintf("upload quota reached (%d files or %d MiB per hour), retry in %d s",
-					h.Config.UploadRateLimit, h.Config.UploadRateBytes/(1<<20), seconds))
-			return
-		}
-	}
-
 	// Ensure upload directory exists
 	if err := os.MkdirAll(h.Config.UploadDir, 0o750); err != nil {
 		respondInternal(w, r, err, "cannot create upload directory")
@@ -114,9 +125,23 @@ func (h *Handler) UploadFile(w http.ResponseWriter, r *http.Request) {
 		respondInternal(w, r, err, "cannot save file")
 		return
 	}
+	// A file already stored (same content) costs no byte: only a new one counts against the cumulated quota.
+	if quota && !reused {
+		if stored+written > h.Config.UploadStorageQuota {
+			h.dropNewUpload(filename)
+			h.refuseStorage(w)
+			return
+		}
+		if err := h.Store.RecordUpload(r.Context(), userID, filename, written); err != nil {
+			h.dropNewUpload(filename)
+			handleStoreError(w, r, err)
+			return
+		}
+	}
 	if quota {
 		h.uploads.add(userID, written)
 	}
+	h.trace(r, userID, model.TraceImage, model.TraceCreate, filename)
 	respondJSON(w, http.StatusCreated, model.UploadResponse{
 		URL:      "/api/v1/uploads/" + filename,
 		Filename: filename,
@@ -165,4 +190,15 @@ func (h *Handler) storeUpload(src io.Reader, ext string) (filename string, writt
 		return "", 0, false, err
 	}
 	return filename, written, false, os.Rename(tmp.Name(), dest)
+}
+
+// refuseStorage answers an upload beyond the cumulated quota of the account (Phase 8, lot 5).
+func (h *Handler) refuseStorage(w http.ResponseWriter) {
+	respondError(w, http.StatusRequestEntityTooLarge, "storage_quota",
+		fmt.Sprintf("storage quota reached (%d MiB per account)", h.Config.UploadStorageQuota/(1<<20)))
+}
+
+// dropNewUpload removes a file just written and refused: nobody else stored it (it was not reused).
+func (h *Handler) dropNewUpload(filename string) {
+	_ = os.Remove(filepath.Join(h.Config.UploadDir, filename))
 }

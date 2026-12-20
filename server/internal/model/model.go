@@ -23,16 +23,12 @@ type LoginRequest struct {
 	Password string `json:"password"`
 }
 
+// LoginResponse answers a sign-in, a registration and a refresh. The refresh token (opaque, rotated at each use)
+// goes in the session cookie only (Phase 8, lot 5b): no script of the page reads it.
 type LoginResponse struct {
-	Token        string `json:"token"`         // access token JWT (courte durée)
-	RefreshToken string `json:"refresh_token"` // token opaque, rotation à chaque utilisation
-	ExpiresIn    int    `json:"expires_in"`    // durée de vie de `token` en secondes
-	User         User   `json:"user"`
-}
-
-// RefreshRequest is the body of POST /auth/refresh and POST /auth/logout.
-type RefreshRequest struct {
-	RefreshToken string `json:"refresh_token"`
+	Token     string `json:"token"`      // access token JWT (courte durée), gardé en mémoire par la page
+	ExpiresIn int    `json:"expires_in"` // durée de vie de `token` en secondes
+	User      User   `json:"user"`
 }
 
 // ---------------------------------------------------------------------------
@@ -48,13 +44,21 @@ type User struct {
 	Bio         *string    `json:"bio,omitempty"`
 	Avatar      *string    `json:"avatar,omitempty"` // URL d'un envoi (/api/v1/uploads/…)
 	DisabledAt  *time.Time `json:"disabled_at,omitempty"`
+	// DisabledReason: why the account was disabled (Phase 8, lot 4b), shown to its holder at login.
+	DisabledReason *string `json:"disabled_reason,omitempty"`
 	// CanInvite: GET /auth/me only — the user may create invitations.
 	ProfileVisibility string `json:"profile_visibility"`
 	// AcceptsRecommendations: other members may recommend items to them (I-4).
-	AcceptsRecommendations bool      `json:"accepts_recommendations"`
-	CanInvite              bool      `json:"can_invite,omitempty"`
-	CreatedAt              time.Time `json:"created_at"`
-	UpdatedAt              time.Time `json:"updated_at"`
+	AcceptsRecommendations bool `json:"accepts_recommendations"`
+	CanInvite              bool `json:"can_invite,omitempty"`
+	// ProfileHidden: GET /auth/me, PUT /me/profile and sign-in answers only (Phase 8, lot 4c) — the profile is hidden by
+	// the moderation; the display name, bio and avatar above are its copy set aside, read by its holder alone.
+	ProfileHidden *ProfileHidden `json:"profile_hidden,omitempty"`
+	// PendingTermsVersion: GET /auth/me and sign-in answers only — the version of
+	// the terms the member must accept (POST /me/terms), nil when none.
+	PendingTermsVersion *int      `json:"pending_terms_version,omitempty"`
+	CreatedAt           time.Time `json:"created_at"`
+	UpdatedAt           time.Time `json:"updated_at"`
 }
 
 // ---------------------------------------------------------------------------

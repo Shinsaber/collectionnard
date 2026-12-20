@@ -64,6 +64,13 @@ export default defineConfig({
       dependencies: ["données"],
       use: { ...chrome, viewport: { width: 1280, height: 800 } },
     },
+    // Parcours de bout en bout (Phase 8, lot 6) : une fois, au bureau ; la mise en page reste l'affaire de layout.spec.ts.
+    {
+      name: "parcours",
+      testMatch: /parcours\.spec\.ts/,
+      dependencies: ["données"],
+      use: { ...chrome, viewport: { width: 1280, height: 800 } },
+    },
     {
       name: "captures",
       testMatch: /captures\.spec\.ts/,

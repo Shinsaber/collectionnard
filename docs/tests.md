@@ -28,7 +28,7 @@ plus que le pourcentage, qui n'est là que pour signaler une dérive.
 | Store, intégration | `internal/store/*_integration_test.go`, PostgreSQL réel | Le SQL : filtres, verrous, cascades, déclencheurs, contraintes, migrations | `go test -tags integration -shuffle=on ./internal/store/` |
 | Front, logique | `web/src/lib/*.test.ts`, `stores/`, `composables/`, `api/` | Fonctions pures, lecture des schémas, états | `npm test` |
 | Front, montage | `*.test.ts` à côté de la vue ou du composant | Rendu nominal, une interaction, un cas d'erreur, avec les vrais composants Element Plus ; noms, rôles et liaisons par axe-core (`expectAccessible`) | `npm test` |
-| Navigateur | `web/e2e/*.spec.ts` (Playwright), sur une pile jetable | La mise en page réelle : défilement en largeur, taille des cibles, rien sous une barre fixe, à 375, 768 et 1 280 px | `nix develop .#e2e -c npm run e2e` |
+| Navigateur | `web/e2e/*.spec.ts` (Playwright), sur une pile jetable | La mise en page réelle : défilement en largeur, taille des cibles, rien sous une barre fixe, à 375, 768 et 1 280 px ; deux parcours de bout en bout (Phase 8, lot 6) | `nix develop .#e2e -c npm run e2e` |
 | Garde | § 4 | Une convention du projet, sur tout le code | avec les suites ci-dessus |
 
 Choisir le niveau le plus bas **qui voit le défaut**. Un défaut de SQL ne se voit pas dans un test de handler : le
@@ -86,6 +86,13 @@ Adopté le 2026-11-15 (décision 3 de l'audit d'ergonomie) : l'audit a relevé d
 - **Quand ajouter un contrôle.** Un défaut de mise en page corrigé ajoute sa page à `PAGES` (`layout.spec.ts`) si
   aucune ne le montre, avec les données qui le font apparaître dans `donnees.setup.ts` ; une règle nouvelle va dans
   `mesures.ts`, avec un cas qui la voit échouer.
+- **Parcours de bout en bout** (Phase 8, lot 6 : `parcours.spec.ts`, projet `parcours`, au bureau, lancé par
+  `npm run e2e`) : un membre invité s'inscrit en acceptant les conditions, crée une collection, y range un item en
+  étapes, donne son avis, exporte ses données puis supprime son compte ; un visiteur signale un contenu illicite depuis le
+  pied d'une page publique (preuve de travail résolue dans le navigateur) et suit son signalement. Ils affirment ce que
+  voit la personne, pas la mise en page. Les contrôles connectés se connectent eux-mêmes (`connecter`, lot 5b : le
+  cookie de session ne sert qu'une fois) et vérifient qu'ils ne retombent pas sur `/login`. Une fonction nouvelle qui
+  change un de ces parcours y ajoute son pas.
 
 ## 2. Planchers de couverture
 
@@ -211,6 +218,12 @@ entrée par écart, avec le constat ou la raison. Côté Go, des fichiers texte 
 
 L'audit relève la taille de chaque liste (`outils.sh`) : elle ne doit que baisser d'un audit à l'autre.
 
+**Listes de déclarations.** Certains gardes ne listent pas des écarts mais ce que le code a le droit de détenir, avec
+sa raison : les cookies posés (G15), les colonnes qui nomment un membre (G16), les stockages du navigateur (G13, dans le
+registre `web/src/lib/storage.ts`). Même format côté Go (`chose | raison`, `guard.CheckDeclared`), mêmes règles : ce que
+le code détient sans déclaration fait échouer le garde, une déclaration que plus rien ne justifie aussi, et en ajouter
+une est une décision du mainteneur. Ces listes ne fondent pas : elles suivent ce que l'application garde des personnes.
+
 | Garde | Règle protégée | Où | État |
 | --- | --- | --- | --- |
 | Routes ↔ spec | Toute route est dans `api/openapi.yaml`, et l'inverse | `handler/routes_spec_test.go` | en place |
@@ -226,13 +239,15 @@ L'audit relève la taille de chaque liste (`outils.sh`) : elle ne doit que baiss
 | G8 — fixtures | `tests/fixtures/seed-schemas.json` correspond aux paquets | idem ; `tests/fixtures-missing.json` | en place (7 exceptions à la pose ; vide depuis le lot F : 54 schémas, types d'avis compris) |
 | Blocage et anonymat | Toute sorte de contenu acceptée par `POST /me/blocks` (lue dans l'`enum` de la spec) a son cas « auteur non nommé » (422), ou est déclarée toujours nommée | `handler/block_test.go` | en place |
 | Champs d'une proposition | Tout champ de `CatalogExport` est classé (gardé, écarté ou refusé) dans une proposition ; un champ non classé est refusé | `handler/proposal_payload_test.go` | en place |
-| Pas de secret dans un chemin ni dans un journal | Aucune route ne porte de jeton dans son chemin ; le journal d'accès de nginx n'écrit ni `Referer` ni query string, et tout `access_log` emploie ce format ; `Referrer-Policy` n'envoie jamais un chemin | `handler/guards_test.go` (`TestNoSecretInPathNorLogs`, `TestReferrerPolicySendsNoPath`) | en place |
-| Clés étrangères indexées | Toute clé étrangère a un index dont elle est la première colonne, sauf exception listée avec sa raison | `store/schema_guards_integration_test.go` ; `store/testdata/unindexed_foreign_keys.txt` | en place (17 exceptions à la pose) |
+| Pas de secret dans un chemin ni dans un journal | Aucune route ne porte de jeton dans son chemin, ni la spec en paramètre de requête (en-tête `X-Token`, Phase 8 lot 5) ; le journal d'accès de nginx n'écrit ni `Referer` ni query string, et tout `access_log` emploie ce format ; `Referrer-Policy` n'envoie jamais un chemin | `handler/guards_test.go` (`TestNoSecretInPathNorLogs`, `TestReferrerPolicySendsNoPath`) | en place |
+| Lectures publiques limitées par adresse IP | Les chemins publics (`/public`, `/share`, `/legal`, `/notices`) passent par la zone `public_reads` de nginx, les autres non (Phase 8, lot 5) | `handler/guards_test.go` (`TestNginxLimitsPublicReads`) | en place (2026-11-21) |
+| Clés étrangères indexées | Toute clé étrangère a un index dont elle est la première colonne, sauf exception listée avec sa raison | `store/schema_guards_integration_test.go` ; `store/testdata/unindexed_foreign_keys.txt` | en place (17 exceptions à la pose ; 5 depuis la Phase 8, lot 2 : les douze vers `users`, réservées à la suppression de compte, sont indexées) |
 | `errors.Is` | Aucune comparaison d'erreur par `==`, aucune assertion de type sur une erreur | `errorlint` dans `.golangci.yml` | en place |
 | Variables d'environnement | Toute variable lue par le serveur (`config.go`, `main.go`) ou par ses sous-commandes (`cmd.go`) est posée par le service `server` ou `migrate` des deux fichiers compose, ou par l'`ENV` de l'image, et nommée dans le README ; toute variable de `.env.example` est lue par un fichier compose, et l'inverse | `config/deploy_test.go` | en place |
 | Version de Node | Même version majeure pour l'image de build (`web/Dockerfile`), `@types/node` et le Node qui lance les tests, celui du shell Nix | `web/src/conventions.test.ts` | en place |
 | Imports hors de `web/` | Aucun import relatif de `web/src` ne sort de `web/`, seul contexte de l'image du front (`npm run build` vérifie aussi les types des tests) | `web/src/conventions.test.ts` | en place (2026-11-14, après la branche) |
 | Lecture de `x-order` (Go) | Seul `label.PropertyKeys` lit `x-order` ; `privacy.StripSchema` n'en retire que les clés cachées | `label/label_test.go` (`TestXOrderReadByLabelOnly`) | en place (2026-11-14, point du lot F tranché) |
+| Notices des modules Go | Tout module compilé dans le serveur (`go list -deps`) a un fichier de licence à sa racine, que la construction de l'image réunit dans `/usr/share/licenses/colec-server/` ; la bibliothèque standard aussi, vérifiée par la construction (le Go de Nix n'a pas son `LICENSE`) | `internal/tools/notices` (`TestEveryModuleOfTheServerHasALicence`), `server/Dockerfile` | en place (2026-11-23, Phase 8 lot 7) |
 | Budget du bundle | Chargement initial (chunk d'entrée et ses imports statiques, gzip) et précache du service worker sous leurs plafonds ; la police SVG de primeicons hors du précache ; la fiche d'un item n'embarque pas markdown-it | `web/scripts/bundle-budget.mjs`, `npm run budget` après `npm run build` | en place (lot G : 255 KiB pour 280, 3 854 KiB pour 4 100) |
 | G9 — sélection par ligne de tableau | Un `ElTable` qui choisit une ligne (`@current-change`, `@row-click`) porte un `RouterLink` : Element Plus 2.14 ne donne le focus à aucune ligne (U-003) | `web/src/conventions.test.ts` ; `tests/row-selection.json` | en place (2026-11-15, 2 exceptions : U-003, U-007 ; U-007 seule depuis le lot 3) |
 | G10 — contrastes des jetons | Les couples de `tests/contrast-pairs.json` (textes, liens, boutons, étoiles, texte indicatif, contour des champs) atteignent 4,5:1 pour un texte, 3:1 pour un graphique ou un contour, dans les deux thèmes ; jetons lus dans `main.css` | idem ; exceptions dans `tests/contrast-pairs.json` | en place (2026-11-15, 7 exceptions : U-014, U-059 ; vide depuis le lot 2) |
@@ -242,6 +257,11 @@ L'audit relève la taille de chaque liste (`outils.sh`) : elle ne doit que baiss
 | Accessibilité des composants | Les violations d'axe-core d'un composant passé à `expectAccessible` sont celles de `tests/a11y-known.json` (§ 1) | `web/tests/a11y.ts`, appelé par les tests de montage | en place (2026-11-15, 1 exception propre à jsdom) |
 | Écarts de mise en page | Ceux que relève le niveau navigateur sont ceux de `web/e2e/connus.json`, par projet (§ 1) | `web/e2e/layout.spec.ts` | en place (2026-11-15 : 44 exceptions à 375 px, 45 à 768 px, aucune à 1 280 px ; U-002, U-008, U-009, U-012 ; après le lot 1 : 42, 47 et 2, U-002 retiré, U-013 et U-064 vus par la règle « coupé » ; vide depuis le lot 2, le 2026-11-16) |
 | Version de Playwright | `@playwright/test` est épinglé sur la version de Playwright de nixpkgs (`PLAYWRIGHT_DRIVER_VERSION`, exportée par le flake) : sinon il cherche une révision de Chromium que le shell n'a pas | `web/src/conventions.test.ts` | en place (2026-11-15) |
+| G13 — stockages du navigateur déclarés | Seuls `lib/storage.ts` (registre : clé, stockage, motif d'exemption de consentement, durée), `lib/offlineDb.ts` et `lib/offlineCovers.ts` touchent à `localStorage`, `sessionStorage`, IndexedDB ou Cache Storage, chacun à ses API ; aucun `document.cookie` ni `cookieStore` ; aucun nom de base ou de cache en chaîne ; chaque entrée du registre sert encore, une seule par clé. La politique de confidentialité liste le registre (Phase 8) | `web/src/conventions.test.ts` | en place (2026-11-20, Phase 8 lot 0, sans exception) |
+| G14 — aucune origine tierce | La `Content-Security-Policy` de `nginx-security-headers.conf`, seule du front, n'autorise que `'self'`, `'none'`, `'unsafe-inline'`, `'wasm-unsafe-eval'`, `data:` et `blob:`, et a un `default-src` ; `index.html` ne charge rien d'ailleurs. Un tiers appelé par le navigateur obligerait à revoir le consentement (`docs/phases/ouverture-publique.md` § 2.1) | `handler/guards_test.go` (`TestCSPNamesNoThirdParty`) | en place (2026-11-20, Phase 8 lot 0) |
+| G15 — cookies déclarés | Tout cookie posé par le serveur (littéral `http.Cookie` au nom littéral ; aucun en-tête `Set-Cookie` écrit à la main) est déclaré avec sa finalité | `handler/guards_test.go` (`TestCookiesAreDeclared`) ; `testdata/cookies.txt` (déclarations, lues par `guard.CheckDeclared`) | en place (2026-11-20, Phase 8 lot 0 : aucun cookie) |
+| G16 — carte des données personnelles | Toute clé étrangère vers `users` (avec sa règle `ON DELETE`) et toute colonne de `users` et de `closed_accounts` et de `content_traces` sont déclarées avec leur sort à la suppression du compte et leur présence dans l'export | `store/schema_guards_integration_test.go` (`TestPersonalDataIsMapped`, intégration) ; `store/testdata/personal_data.txt` (déclarations) | en place (2026-11-20, Phase 8 lot 0 : 47 colonnes) |
+| Export du compte ↔ carte | Toute table dont la carte des données personnelles déclare une colonne exportée a sa section dans `GET /me/export`, et toute section est une telle table (ou l'atteint par une collection, ou en est une moitié : emprunts, cadeaux reçus) | `store/account_sections_test.go` (`TestAccountExportCoversPersonalData`, unitaire) | en place (2026-11-21, Phase 8 lot 2) |
 
 ## 5. Ce qu'un changement apporte
 
@@ -299,7 +319,5 @@ planchers et relève la taille des listes d'exceptions.
   et les gardes G1 et G5 répondent au même besoin : un code nouveau sans test fait échouer la CI.
 - **Tests de mutation** : coûteux à faire tourner à chaque commit. À essayer ponctuellement sur `privacy` et `review`,
   où une assertion manquante coûte le plus.
-- **Parcours de bout en bout dans un navigateur** (connexion, ajout à une collection) : le niveau navigateur, adopté le
-  2026-11-15 pour la mise en page (§ 1), ne joue aucun parcours. À reconsidérer avant l'ouverture publique.
 - **Viser 100 %** : `main`, les doubles de test et les appels de `client.ts` n'y gagneraient que des tests sans
   assertion.

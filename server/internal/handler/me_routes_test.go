@@ -37,12 +37,12 @@ func TestMyReviewRoutes(t *testing.T) {
 			r := *mine
 			return &r, nil
 		},
-		DeleteReviewFn: func(_ context.Context, item, user uuid.UUID) error {
+		DeleteReviewFn: func(_ context.Context, item, user uuid.UUID) (uuid.UUID, error) {
 			if item != reviewItemID || user != testutil.UserID {
-				return store.ErrNotFound
+				return uuid.Nil, store.ErrNotFound
 			}
 			deletedItem, deletedFor = item, user
-			return nil
+			return mine.ID, nil
 		},
 		ReactionsOfFn: func(_ context.Context, ids []uuid.UUID, viewer uuid.UUID) (map[uuid.UUID]map[string]int, map[uuid.UUID][]string, error) {
 			return map[uuid.UUID]map[string]int{reviewID: {"interesting": 2}}, map[uuid.UUID][]string{}, nil

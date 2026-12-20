@@ -18,7 +18,8 @@ import (
 )
 
 // callJSON sends a JSON request and returns the status, error code and body.
-func callJSON(t *testing.T, srv *httptest.Server, method, path, token string, body any) (int, string, []byte) {
+// callJSON sends body as JSON with the access token, and header (name, value pairs: the X-Token of a public link).
+func callJSON(t *testing.T, srv *httptest.Server, method, path, token string, body any, header ...string) (int, string, []byte) {
 	t.Helper()
 	var r io.Reader
 	if body != nil {
@@ -27,6 +28,9 @@ func callJSON(t *testing.T, srv *httptest.Server, method, path, token string, bo
 	}
 	req, _ := http.NewRequest(method, srv.URL+path, r)
 	req.Header.Set("Content-Type", "application/json")
+	for i := 0; i+1 < len(header); i += 2 {
+		req.Header.Set(header[i], header[i+1])
+	}
 	if token != "" {
 		req.Header = testutil.MergeHeaders(req.Header, testutil.AuthHeader(token))
 	}
@@ -54,7 +58,7 @@ func noTokens(mock *testutil.MockStore) {
 func TestRegister(t *testing.T) {
 	var gotHash string
 	mock := &testutil.MockStore{
-		RegisterWithInvitationFn: func(_ context.Context, tokenHash, username, email, _ string) (*model.User, error) {
+		RegisterWithInvitationFn: func(_ context.Context, tokenHash, username, email, _ string, _ *int) (*model.User, error) {
 			gotHash = tokenHash
 			switch username {
 			case "taken":
@@ -107,7 +111,7 @@ func TestCheckInvitation(t *testing.T) {
 	}}
 	srv := serverWith(mock, false)
 	defer srv.Close()
-	_, _, raw := callJSON(t, srv, "GET", "/api/v1/auth/invitation?token=abc", "", nil)
+	_, _, raw := callJSON(t, srv, "GET", "/api/v1/auth/invitation", "", nil, "X-Token", "abc")
 	var ok model.InvitationCheck
 	_ = json.Unmarshal(raw, &ok)
 	if !ok.Valid || ok.ExpiresAt == nil {
@@ -134,8 +138,11 @@ func TestDisabledAccount(t *testing.T) {
 	if status, code, _ := callJSON(t, srv, "POST", "/api/v1/auth/login", "", model.LoginRequest{Username: "u", Password: "secret-pass"}); status != 401 || code != "account_disabled" {
 		t.Errorf("login: %d %s", status, code)
 	}
-	if status, code, _ := callJSON(t, srv, "POST", "/api/v1/auth/refresh", "", model.RefreshRequest{RefreshToken: "r"}); status != 401 || code != "account_disabled" {
-		t.Errorf("refresh: %d %s", status, code)
+	resp := postSession(t, srv, "/api/v1/auth/refresh", "r", false)
+	var refused model.APIError
+	_ = json.NewDecoder(resp.Body).Decode(&refused)
+	if resp.StatusCode != 401 || refused.Error != "account_disabled" {
+		t.Errorf("refresh: %d %s", resp.StatusCode, refused.Error)
 	}
 }
 
@@ -261,14 +268,21 @@ func TestUsersAdmin(t *testing.T) {
 	if status, _, raw := callJSON(t, srv, "GET", "/api/v1/users", testutil.AdminToken(), nil); status != 200 || !bytes.Contains(raw, []byte(`"total":2`)) {
 		t.Errorf("list: %d %s", status, raw)
 	}
-	yes, user := true, "user"
-	if status, code, _ := callJSON(t, srv, "PUT", "/api/v1/users/"+testutil.AdminID.String(), testutil.AdminToken(), model.UserUpdate{Disabled: &yes}); status != 409 || code != "self_lockout" {
+	yes, user, why := true, "user", "Harcèlement répété de plusieurs membres."
+	if status, code, _ := callJSON(t, srv, "PUT", "/api/v1/users/"+testutil.AdminID.String(), testutil.AdminToken(), model.UserUpdate{Disabled: &yes, DisabledReason: &why}); status != 409 || code != "self_lockout" {
 		t.Errorf("self disable: %d %s", status, code)
 	}
 	if status, code, _ := callJSON(t, srv, "PUT", "/api/v1/users/"+uuid.NewString(), testutil.AdminToken(), model.UserUpdate{Role: &user}); status != 409 || code != "last_admin" {
 		t.Errorf("last admin: %d %s", status, code)
 	}
-	if status, _, _ := callJSON(t, srv, "PUT", "/api/v1/users/"+testutil.UserID.String(), testutil.AdminToken(), model.UserUpdate{Disabled: &yes}); status != 200 {
+	// Une désactivation dit pourquoi (Phase 8, lot 4b) : son titulaire lit le motif à la connexion.
+	blank := "  "
+	for _, reason := range []*string{nil, &blank} {
+		if status, code, raw := callJSON(t, srv, "PUT", "/api/v1/users/"+testutil.UserID.String(), testutil.AdminToken(), model.UserUpdate{Disabled: &yes, DisabledReason: reason}); status != 422 || code != "validation_error" {
+			t.Errorf("disable without a reason: %d %s", status, raw)
+		}
+	}
+	if status, _, _ := callJSON(t, srv, "PUT", "/api/v1/users/"+testutil.UserID.String(), testutil.AdminToken(), model.UserUpdate{Disabled: &yes, DisabledReason: &why}); status != 200 {
 		t.Errorf("disable: %d", status)
 	}
 	status, _, raw := callJSON(t, srv, "POST", "/api/v1/users/"+testutil.UserID.String()+"/reset-link", testutil.AdminToken(), nil)
@@ -317,7 +331,7 @@ func TestProfileAndPassword(t *testing.T) {
 	status, _, raw := callJSON(t, srv, "PUT", "/api/v1/me/password", tok, model.PasswordChange{CurrentPassword: "old-password", NewPassword: "new-password"})
 	var res model.LoginResponse
 	_ = json.Unmarshal(raw, &res)
-	if status != 200 || !setCalled || res.RefreshToken == "" {
+	if status != 200 || !setCalled || res.Token == "" {
 		t.Errorf("password change: %d %s", status, raw)
 	}
 	if status, _, _ := callJSON(t, srv, "POST", "/api/v1/auth/reset-password", "", model.ResetPasswordRequest{Token: "t", Password: "brand-new-pass"}); status != 204 {

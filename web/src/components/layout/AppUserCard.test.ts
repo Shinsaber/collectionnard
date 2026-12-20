@@ -8,6 +8,7 @@ import { useLang } from "@/composables/useLang";
 import { useTheme } from "@/composables/useTheme";
 import { useAuthStore } from "@/stores/auth";
 import { useOfflineStore } from "@/stores/offline";
+import { getAccessToken, openSession } from "@/api/session";
 import type { OfflineSnapshot, Role } from "@/api/types";
 import AppUserCard from "./AppUserCard.vue";
 
@@ -141,8 +142,8 @@ describe("AppUserCard", () => {
   });
 
   it("se déconnecte : quitte la page, révoque la session et efface la copie hors ligne", async () => {
-    localStorage.setItem("token", "access-1");
-    localStorage.setItem("refresh_token", "refresh-1");
+    // Session ouverte sur l'appareil (Phase 8, lot 5b : le refresh token est dans un cookie que le script ne lit pas).
+    openSession("access-1", "u1");
     const { w, router } = await mountCard();
     const offline = useOfflineStore();
     offline.snapshot = { user: { id: "u1" } } as OfflineSnapshot;
@@ -161,25 +162,25 @@ describe("AppUserCard", () => {
     await flushPromises();
     expect(pathAtLogout).toBe("/login");
     expect(router.currentRoute.value.path).toBe("/login");
-    expect(api.logout).toHaveBeenCalledWith("refresh-1");
+    expect(api.logout).toHaveBeenCalledOnce();
     const auth = useAuthStore();
     expect(auth.user).toBeNull();
     expect(auth.isAuthenticated).toBe(false);
-    expect(localStorage.getItem("token")).toBeNull();
-    expect(localStorage.getItem("refresh_token")).toBeNull();
+    expect(getAccessToken()).toBeNull();
+    expect(localStorage.getItem("colec-session")).toBeNull();
     expect(sessionStorage.getItem("colec-scan-entries")).toBeNull();
     expect(offline.snapshot).toBeNull();
   });
 
   it("se déconnecte localement même si le serveur ne répond pas", async () => {
     api.logout.mockRejectedValue(new Error("réseau"));
-    localStorage.setItem("refresh_token", "refresh-1");
+    openSession("access-1", "u1");
     const { w, router } = await mountCard();
     await w.get('[data-test="logout"]').trigger("click");
     await flushPromises();
     expect(router.currentRoute.value.path).toBe("/login");
     expect(useAuthStore().isAuthenticated).toBe(false);
-    expect(localStorage.getItem("refresh_token")).toBeNull();
+    expect(localStorage.getItem("colec-session")).toBeNull();
     expect(document.body.querySelector(".el-message--error")).toBeNull();
   });
 });

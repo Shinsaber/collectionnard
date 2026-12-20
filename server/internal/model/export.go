@@ -17,9 +17,12 @@ const (
 // CatalogExport is the whole catalogue: meta-types, items (with tag names) and
 // relations, each list sorted by id. It is also the body of POST /import.
 type CatalogExport struct {
-	Format          string                 `json:"format"`
-	Version         int                    `json:"version"`
-	ExportedAt      *time.Time             `json:"exported_at,omitempty"`
+	Format     string     `json:"format"`
+	Version    int        `json:"version"`
+	ExportedAt *time.Time `json:"exported_at,omitempty"`
+	// License is the licence of the catalogue data (CATALOG_LICENSE, Phase 8), set by the
+	// handler; ignored on import.
+	License         string                 `json:"license,omitempty"`
 	ItemTypes       []ExportItemType       `json:"item_types"`
 	CollectionTypes []ExportCollectionType `json:"collection_types"`
 	RelationTypes   []ExportRelationType   `json:"relation_types"`

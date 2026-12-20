@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import DOMPurify from "dompurify";
+import { describe, expect, it, vi } from "vitest";
 import { renderMarkdown } from "./markdown";
 
 describe("renderMarkdown", () => {
@@ -131,5 +132,74 @@ describe("renderMarkdown", () => {
       "<img",
     );
     expect(renderMarkdown("# titre")).not.toContain("<h1");
+  });
+
+  // DOMPurify 3.5 : sans document à assainir, `RETURN_DOM_FRAGMENT` donne `null` ; rien n'est rendu.
+  it("ne rend rien quand DOMPurify ne rend pas de fragment", () => {
+    const spy = vi
+      .spyOn(DOMPurify, "sanitize")
+      .mockReturnValueOnce(null as never);
+    try {
+      expect(renderMarkdown("**gras**")).toBe("");
+      expect(renderMarkdown("**gras**", { document: true })).toContain(
+        "<strong>gras</strong>",
+      );
+    } finally {
+      spy.mockRestore();
+    }
+  });
+});
+
+// Phase 8 : textes légaux écrits par un admin.
+describe("renderMarkdown en mode document", () => {
+  const render = (source: string) => renderMarkdown(source, { document: true });
+
+  it("range les titres sous celui de la page", () => {
+    const html = render("# Éditeur\n\n## Hébergeur\n\n### Contact");
+    expect(html).toContain("<h2>Éditeur</h2>");
+    expect(html).toContain("<h3>Hébergeur</h3>");
+    expect(html).toContain("<h4>Contact</h4>");
+    expect(html).not.toContain("<h1");
+  });
+
+  it("fait du titre le moins profond un h2, que l'auteur écrive # ou ##", () => {
+    const html = render("## Éditeur\n\n### Contact");
+    expect(html).toContain("<h2>Éditeur</h2>");
+    expect(html).toContain("<h3>Contact</h3>");
+  });
+
+  it("garde le texte d'un titre trop profond, sans la balise", () => {
+    const html = render("# Objet\n\n#### Détail");
+    expect(html).not.toContain("<h5");
+    expect(html).toContain("Détail");
+  });
+
+  it("garde dans l'onglet un lien vers une page de l'application", () => {
+    const div = document.createElement("div");
+    div.innerHTML = render(
+      "[Confidentialité](/legal/privacy) et [CNIL](https://www.cnil.fr)",
+    );
+    const [inside, outside] = [...div.querySelectorAll("a")];
+    expect(inside!.getAttribute("href")).toBe("/legal/privacy");
+    expect(inside!.hasAttribute("target")).toBe(false);
+    expect(outside!.getAttribute("target")).toBe("_blank");
+    expect(outside!.getAttribute("rel")).toBe("noopener noreferrer");
+  });
+
+  it("refuse un lien vers un autre site déguisé en chemin, et le HTML brut", () => {
+    const div = document.createElement("div");
+    div.innerHTML = render(
+      "[piège](//evil.example) [js](javascript:alert(1))\n\n<script>alert(1)</script>",
+    );
+    for (const a of div.querySelectorAll("a"))
+      expect(a.hasAttribute("href")).toBe(false);
+    expect(div.querySelector("script")).toBeNull();
+  });
+
+  it("ne change rien au texte d'un membre", () => {
+    expect(renderMarkdown("# titre")).not.toContain("<h2");
+    const div = document.createElement("div");
+    div.innerHTML = renderMarkdown("[page](/legal/privacy)");
+    expect(div.querySelector("a")!.hasAttribute("href")).toBe(false);
   });
 });

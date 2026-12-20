@@ -6,7 +6,9 @@ package config
 import (
 	"fmt"
 	"os"
+	"slices"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -35,13 +37,29 @@ type Config struct {
 	// UPLOAD_RATE_BYTES bytes): a member must not be able to fill the volume.
 	UploadRateLimit int
 	UploadRateBytes int64
+	// UploadStorageQuota bounds the bytes an account stores in all (UPLOAD_STORAGE_QUOTA, Phase 8 lot 5), admins
+	// excepted.
+	UploadStorageQuota int64
 	// UploadPurgeInterval is the period of the automatic purge of the uploads
 	// nothing references (UPLOAD_PURGE_INTERVAL); 0 leaves only the admin button.
 	UploadPurgeInterval time.Duration
 	// ExternalUserAgent identifies the server to the external sources (Wikidata, BnF):
 	// their policies ask for a name and a contact (URL or e-mail).
 	ExternalUserAgent string
+	// CatalogLicense is the SPDX identifier of the licence of the contributions to the
+	// shared catalogue (CATALOG_LICENSE, Phase 8), written in the catalogue export; ""
+	// states none. The pages say it in the « Sources et licences » text, written by an admin.
+	CatalogLicense string
+	// LogDir, when set, receives the log of the server as one file a day (LOG_DIR, Phase 8);
+	// unset, the log goes to the standard output. The retention task deletes the .log
+	// files of LogDir older than LogRetention (LOG_RETENTION_DAYS, 183 by default).
+	LogDir       string
+	LogRetention time.Duration
 }
+
+// CatalogLicenses are the licences CATALOG_LICENSE accepts: open ones, compatible with
+// the data of the external sources (CC0 for Wikidata and MusicBrainz, CC BY-SA for TVmaze).
+var CatalogLicenses = []string{"CC0-1.0", "CC-BY-4.0", "CC-BY-SA-4.0"}
 
 // Load reads the configuration from the environment. DATABASE_URL and
 // JWT_SECRET have no default: a misconfigured deployment must fail to start
@@ -161,6 +179,15 @@ func Load() (*Config, error) {
 		uploadRateBytes = s
 	}
 
+	uploadStorageQuota := int64(1 << 30) // 1 GiB per account (decision of 2026-11-21)
+	if v := os.Getenv("UPLOAD_STORAGE_QUOTA"); v != "" {
+		s, err := strconv.ParseInt(v, 10, 64)
+		if err != nil || s <= 0 {
+			return nil, fmt.Errorf("invalid UPLOAD_STORAGE_QUOTA: %q (positive integer expected)", v)
+		}
+		uploadStorageQuota = s
+	}
+
 	uploadPurgeInterval := 24 * time.Hour
 	if v := os.Getenv("UPLOAD_PURGE_INTERVAL"); v != "" {
 		d, err := time.ParseDuration(v)
@@ -173,6 +200,20 @@ func Load() (*Config, error) {
 	externalUA := os.Getenv("EXTERNAL_USER_AGENT")
 	if externalUA == "" {
 		externalUA = DefaultExternalUserAgent
+	}
+
+	logRetentionDays := 183
+	if v := os.Getenv("LOG_RETENTION_DAYS"); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil || n < 1 {
+			return nil, fmt.Errorf("invalid LOG_RETENTION_DAYS: %q (positive number of days expected)", v)
+		}
+		logRetentionDays = n
+	}
+
+	catalogLicense := os.Getenv("CATALOG_LICENSE")
+	if catalogLicense != "" && !slices.Contains(CatalogLicenses, catalogLicense) {
+		return nil, fmt.Errorf("invalid CATALOG_LICENSE: %q (one of %s, or empty)", catalogLicense, strings.Join(CatalogLicenses, ", "))
 	}
 
 	return &Config{
@@ -193,7 +234,11 @@ func Load() (*Config, error) {
 
 		UploadRateLimit:     uploadRateLimit,
 		UploadRateBytes:     uploadRateBytes,
+		UploadStorageQuota:  uploadStorageQuota,
 		UploadPurgeInterval: uploadPurgeInterval,
+		CatalogLicense:      catalogLicense,
+		LogDir:              os.Getenv("LOG_DIR"),
+		LogRetention:        time.Duration(logRetentionDays) * 24 * time.Hour,
 	}, nil
 }
 

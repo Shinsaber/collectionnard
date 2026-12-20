@@ -1,6 +1,6 @@
 # Multi-architecture (CI : linux/amd64 et linux/arm64) : le build Vite produit des fichiers
 # statiques, identiques pour toutes les cibles : il tourne sur la plateforme de build (sans émulation).
-FROM --platform=$BUILDPLATFORM node:26-alpine@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5 AS builder
+FROM --platform=$BUILDPLATFORM node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS builder
 
 WORKDIR /app
 COPY package.json package-lock.json ./
@@ -22,4 +22,11 @@ COPY nginx-security-headers.conf /etc/nginx/conf.d/security-headers.inc
 # client derrière un reverse-proxy (REAL_IP_FROM = adresse ou réseau du proxy ; défaut : rien n'est relu).
 COPY nginx-real-ip.conf.template /etc/nginx/templates/real-ip.conf.template
 ENV REAL_IP_FROM=127.0.0.1
+# Journal d'accès (Phase 8, lot 3) : sortie standard par défaut ; en production, un fichier par jour du volume
+# /var/log/colec (NGINX_ACCESS_LOG du compose), dossier ouvert à l'écriture du serveur qui le purge.
+COPY nginx-access-log.inc.template /etc/nginx/templates/access-log.inc.template
+ENV NGINX_ACCESS_LOG=/var/log/nginx/access.log
+USER root
+RUN mkdir -p /var/log/colec && chmod 0777 /var/log/colec
+USER 101
 EXPOSE 8080

@@ -68,7 +68,7 @@ func (rl *RateLimiter) Allow(key string) (allowed bool, retryAfter time.Duration
 // Handler rejects requests over the limit with 429 and a Retry-After header.
 func (rl *RateLimiter) Handler(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		ok, retryAfter := rl.Allow(clientIP(r))
+		ok, retryAfter := rl.Allow(ClientIP(r))
 		if !ok {
 			seconds := int(retryAfter.Seconds()) + 1
 			w.Header().Set("Retry-After", strconv.Itoa(seconds))
@@ -80,9 +80,9 @@ func (rl *RateLimiter) Handler(next http.Handler) http.Handler {
 	})
 }
 
-// clientIP returns the host part of RemoteAddr (chi's RealIP middleware, when
+// ClientIP returns the host part of RemoteAddr (chi's RealIP middleware, when
 // enabled, has already rewritten it from X-Forwarded-For / X-Real-IP).
-func clientIP(r *http.Request) string {
+func ClientIP(r *http.Request) string {
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {
 		return r.RemoteAddr

@@ -282,9 +282,9 @@ func (h *Handler) openFriendLink(w http.ResponseWriter, r *http.Request, token s
 	return l, hash, true
 }
 
-// GetFriendLink answers GET /friend-links?token=…: who invites the reader.
+// GetFriendLink answers GET /friend-links (token in X-Token): who invites the reader.
 func (h *Handler) GetFriendLink(w http.ResponseWriter, r *http.Request) {
-	if l, _, ok := h.openFriendLink(w, r, r.URL.Query().Get("token")); ok {
+	if l, _, ok := h.openFriendLink(w, r, tokenOf(r)); ok {
 		respondJSON(w, http.StatusOK, l)
 	}
 }

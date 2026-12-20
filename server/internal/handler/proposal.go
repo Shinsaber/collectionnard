@@ -95,6 +95,7 @@ var payloadRules = map[string]int{
 	"items":            payloadKept,
 	"relations":        payloadKept,
 	"exported_at":      payloadDropped,
+	"license":          payloadDropped,
 	"item_types":       payloadRefused,
 	"collection_types": payloadRefused,
 	"relation_types":   payloadRefused,
@@ -245,6 +246,7 @@ func (h *Handler) CreateProposal(w http.ResponseWriter, r *http.Request) {
 		handleStoreError(w, r, err)
 		return
 	}
+	h.trace(r, middleware.GetUserID(r.Context()), model.TraceProposal, model.TraceCreate, p.ID.String())
 	if in.Submit {
 		h.submit(w, r, p, http.StatusCreated)
 		return
@@ -276,6 +278,7 @@ func (h *Handler) UpdateProposal(w http.ResponseWriter, r *http.Request) {
 		proposalStoreError(w, r, err)
 		return
 	}
+	h.trace(r, middleware.GetUserID(r.Context()), model.TraceProposal, model.TraceUpdate, p.ID.String())
 	respondJSON(w, http.StatusOK, updated)
 }
 
@@ -359,6 +362,8 @@ func (h *Handler) WithdrawProposal(w http.ResponseWriter, r *http.Request) {
 		proposalStoreError(w, r, err)
 		return
 	}
+	// Retirée, la proposition n'est plus soumise à personne : une suppression pour le décret.
+	h.trace(r, middleware.GetUserID(r.Context()), model.TraceProposal, model.TraceDelete, p.ID.String())
 	respondJSON(w, http.StatusOK, updated)
 }
 
@@ -523,6 +528,8 @@ func (h *Handler) AcceptProposal(w http.ResponseWriter, r *http.Request) {
 		})
 		return
 	}
+	// L'historique crédite l'auteur ; la trace nomme qui a écrit le catalogue en acceptant.
+	h.traceImport(r, rep, "proposal:"+p.ID.String())
 	h.notifyProposal(r, p, model.NotifyProposalAccepted, p.AuthorID)
 	updated, err := h.Store.GetProposal(r.Context(), p.ID)
 	if err != nil {

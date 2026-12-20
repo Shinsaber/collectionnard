@@ -14,9 +14,10 @@ const BREAKING_BAD = "e0000000-0000-0000-0000-000000000001";
 const OWNERSHIP = "d0000000-0000-0000-0000-000000000001";
 const WISHLIST = "d0000000-0000-0000-0000-000000000003";
 
+// Phase 8, lot 5b : la réponse de connexion ne porte que le jeton d'accès ; le refresh token est dans un cookie.
 interface Tokens {
   token: string;
-  refresh_token: string;
+  user: { id: string };
 }
 
 /** Client de l'API au nom d'un compte (seed : mot de passe = nom, comptes de démonstration). */
@@ -130,11 +131,53 @@ setup(
     )) as { id: string };
     await camille.call("POST", `/reservations/${gift.id}/hand-over`);
 
+    // Un avis de shinsaber masqué par l'admin (Phase 8, lot 4b) : la page « Décision de modération », son exposé des
+    // motifs et le formulaire de contestation. Sur un autre item que la fiche contrôlée, qui ne change pas.
+    let hiddenReviewId = "";
+    for (const item of items.data.filter((i) => i.id !== BREAKING_BAD)) {
+      const res = await request.put(`/api/v1/items/${item.id}/reviews/mine`, {
+        headers: { Authorization: `Bearer ${shinsaber.tokens.token}` },
+        data: {
+          rating: 2,
+          body: "Un avis assez long pour remplir la copie montrée dans la décision de modération.",
+          lang: "fr",
+          visibility: "public",
+        },
+      });
+      if (!res.ok()) continue; // type d'item sans avis (personnes)
+      hiddenReviewId = ((await res.json()) as { id: string }).id;
+      break;
+    }
+    expect(hiddenReviewId, "un item ouvert aux avis").not.toBe("");
+    await admin.call("POST", `/moderation/reviews/${hiddenReviewId}/hide`, {
+      reason:
+        "Propos sans rapport avec l'œuvre, contraires aux règles de la communauté.",
+      ground: "terms",
+    });
+
+    // Parcours (Phase 8, lot 6) : des conditions d'utilisation à accepter à l'inscription, et une invitation pour le
+    // membre qui s'inscrira. Publiées après les inscriptions de la préparation ; les comptes existants les acceptent
+    // aussitôt, pour que les contrôles de mise en page n'arrivent pas sur l'écran d'acceptation.
+    const terms = (await admin.call("POST", "/legal/terms", {
+      body: {
+        fr: "## Règles\n\nConditions des contrôles de bout en bout (web/e2e).",
+        en: "## Rules\n\nTerms of the end-to-end checks (web/e2e).",
+      },
+      requires_acceptance: true,
+    })) as { version: number };
+    for (const account of [admin, shinsaber, camille])
+      await account.call("POST", "/me/terms", { version: terms.version });
+    const invitation = (await admin.call("POST", "/invitations", {})) as {
+      token: string;
+    };
+
     mkdirSync(AUTH_DIR, { recursive: true });
     const data: Donnees = {
       collectionId: collection.id,
       itemId: BREAKING_BAD,
       wishlistId: wishlist.id,
+      hiddenReviewId,
+      invitation: invitation.token,
     };
     writeFileSync(DATA_FILE, JSON.stringify(data, null, 2));
     for (const [name, { tokens }] of [
@@ -148,9 +191,10 @@ setup(
           origins: [
             {
               origin: baseURL,
+              // Le compte de la session (sans secret) : chaque contrôle se connecte ensuite lui-même (`connecter`),
+              // le refresh token, renouvelé à chaque usage, ne pouvant servir qu'une fois.
               localStorage: [
-                { name: "token", value: tokens.token },
-                { name: "refresh_token", value: tokens.refresh_token },
+                { name: "colec-session", value: tokens.user.id },
                 { name: "colec-lang", value: "fr" },
               ],
             },

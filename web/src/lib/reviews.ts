@@ -17,6 +17,8 @@ export const REPORT_REASONS = [
   "spoiler",
   "spam",
   "off_topic",
+  // Contenu illicite (Phase 8) : en tête de la file de modération.
+  "illegal",
   "other",
 ] as const;
 export type ReportReason = (typeof REPORT_REASONS)[number];

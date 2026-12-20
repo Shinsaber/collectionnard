@@ -42,7 +42,29 @@ type MockStore struct {
 	ListInvitationsFn            func(ctx context.Context, createdBy *uuid.UUID) ([]model.Invitation, error)
 	DeleteInvitationFn           func(ctx context.Context, id uuid.UUID) error
 	CheckInvitationFn            func(ctx context.Context, tokenHash string) (time.Time, error)
-	RegisterWithInvitationFn     func(ctx context.Context, tokenHash, username, email, passwordHash string) (*model.User, error)
+	RegisterWithInvitationFn     func(ctx context.Context, tokenHash, username, email, passwordHash string, termsVersion *int) (*model.User, error)
+	ChangeEmailFn                func(ctx context.Context, id uuid.UUID, email string) (*model.User, error)
+	ExportAccountFn              func(ctx context.Context, id uuid.UUID) (map[string]json.RawMessage, error)
+	DeleteAccountFn              func(ctx context.Context, id uuid.UUID, erase, byAdmin bool) error
+	CreateNoticeFn               func(ctx context.Context, in model.NoticeCreate, tokenHash string) error
+	NoticeStatusByTokenFn        func(ctx context.Context, tokenHash string) (*model.NoticeStatus, error)
+	ListNoticesFn                func(ctx context.Context, status string, pg model.Pagination) ([]model.Notice, int, error)
+	CountOpenNoticesFn           func(ctx context.Context) (int, error)
+	DecideNoticeFn               func(ctx context.Context, id, by uuid.UUID, in model.NoticeDecision) (*model.Notice, error)
+	ModerationDecisionOfFn       func(ctx context.Context, kind string, targetID, authorID uuid.UUID) (*model.ModerationDecision, error)
+	CreateAppealFn               func(ctx context.Context, kind string, targetID, authorID uuid.UUID, message string) (*model.Appeal, error)
+	GetAppealFn                  func(ctx context.Context, id uuid.UUID) (*model.Appeal, error)
+	ListAppealsFn                func(ctx context.Context, status string, pg model.Pagination) ([]model.Appeal, int, error)
+	CountOpenAppealsFn           func(ctx context.Context) (int, error)
+	DecideAppealFn               func(ctx context.Context, id, moderatorID uuid.UUID, in model.AppealDecision) (*model.Appeal, error)
+	HiddenProfileFn              func(ctx context.Context, userID uuid.UUID) (*model.HiddenProfile, error)
+	RecordTraceFn                func(ctx context.Context, tr model.Trace) error
+	PurgeExpiredFn               func(ctx context.Context, now time.Time) (map[string]int64, error)
+	GetLegalDocumentFn           func(ctx context.Context, kind string, version int) (*model.LegalDocument, error)
+	PublishLegalDocumentFn       func(ctx context.Context, kind string, in model.LegalDocumentCreate, by uuid.UUID) (*model.LegalDocument, error)
+	TermsStatusFn                func(ctx context.Context) (model.TermsStatus, error)
+	PendingTermsVersionFn        func(ctx context.Context, userID uuid.UUID) (*int, error)
+	AcceptTermsFn                func(ctx context.Context, userID uuid.UUID, version int) error
 	CreatePasswordResetFn        func(ctx context.Context, userID uuid.UUID, tokenHash string, createdBy uuid.UUID, expiresAt time.Time) error
 	ResetPasswordFn              func(ctx context.Context, tokenHash, passwordHash string) error
 	CreateRefreshTokenFn         func(ctx context.Context, userID uuid.UUID, tokenHash string, expiresAt time.Time) error
@@ -123,6 +145,9 @@ type MockStore struct {
 	FindItemsByAttributeFn       func(ctx context.Context, itemTypeID uuid.UUID, path, values []string, fold bool) ([]model.Item, error)
 	ListRelationsBetweenFn       func(ctx context.Context, ids []uuid.UUID) ([]model.ItemRelation, error)
 	ReferencedUploadsFn          func(ctx context.Context) ([]string, error)
+	RecordUploadFn               func(ctx context.Context, userID uuid.UUID, name string, size int64) error
+	UploadUsageFn                func(ctx context.Context, userID uuid.UUID) (int64, error)
+	ForgetUploadsFn              func(ctx context.Context, names []string) error
 	ListRelatedItemCollectionsFn func(ctx context.Context, userID, itemID uuid.UUID) ([]model.RelatedItemCollections, error)
 	GetOfflineSnapshotFn         func(ctx context.Context, userID uuid.UUID) (*model.OfflineSnapshot, error)
 	ListDomainsFn                func(ctx context.Context) ([]model.DomainInfo, error)
@@ -201,7 +226,7 @@ type MockStore struct {
 	CountModerationQueueFn           func(ctx context.Context) (int, error)
 	ListModerationQueueFn            func(ctx context.Context, pg model.Pagination) ([]model.ModerationItem, int, error)
 	ModerationRecapFn                func(ctx context.Context, userID uuid.UUID) (*model.ModerationRecap, error)
-	ModerateFn                       func(ctx context.Context, kind string, targetID, moderatorID uuid.UUID, action, reason string) (*model.ModerationResult, error)
+	ModerateFn                       func(ctx context.Context, kind string, targetID, moderatorID uuid.UUID, action, reason, ground string) (*model.ModerationResult, error)
 	ListModerationLogFn              func(ctx context.Context, pg model.Pagination) ([]model.ModerationLogEntry, int, error)
 	ModerationHistoryFn              func(ctx context.Context, userID uuid.UUID) (*model.ModerationHistory, error)
 	SetReactionFn                    func(ctx context.Context, reviewID, userID uuid.UUID, kind string, on bool) error
@@ -218,7 +243,7 @@ type MockStore struct {
 	GetReviewStatsFn                 func(ctx context.Context, itemID, viewer uuid.UUID, levels []string) (*model.ReviewStats, error)
 	GetMyReviewFn                    func(ctx context.Context, itemID, userID uuid.UUID) (*model.Review, error)
 	PutReviewFn                      func(ctx context.Context, itemID, userID uuid.UUID, in model.ReviewWrite) (*model.Review, error)
-	DeleteReviewFn                   func(ctx context.Context, itemID, userID uuid.UUID) error
+	DeleteReviewFn                   func(ctx context.Context, itemID, userID uuid.UUID) (uuid.UUID, error)
 	ListUserReviewsFn                func(ctx context.Context, userID uuid.UUID, levels []string, pg model.Pagination) ([]model.Review, int, error)
 }
 
@@ -306,11 +331,11 @@ func (m *MockStore) PutReview(ctx context.Context, itemID, userID uuid.UUID, in 
 	return nil, store.ErrNotFound
 }
 
-func (m *MockStore) DeleteReview(ctx context.Context, itemID, userID uuid.UUID) error {
+func (m *MockStore) DeleteReview(ctx context.Context, itemID, userID uuid.UUID) (uuid.UUID, error) {
 	if m.DeleteReviewFn != nil {
 		return m.DeleteReviewFn(ctx, itemID, userID)
 	}
-	return store.ErrNotFound
+	return uuid.Nil, store.ErrNotFound
 }
 
 func (m *MockStore) ListUserReviews(ctx context.Context, userID uuid.UUID, levels []string, pg model.Pagination) ([]model.Review, int, error) {
@@ -355,9 +380,9 @@ func (m *MockStore) ModerationRecap(ctx context.Context, userID uuid.UUID) (*mod
 	return &model.ModerationRecap{}, nil
 }
 
-func (m *MockStore) Moderate(ctx context.Context, kind string, targetID, moderatorID uuid.UUID, action, reason string) (*model.ModerationResult, error) {
+func (m *MockStore) Moderate(ctx context.Context, kind string, targetID, moderatorID uuid.UUID, action, reason, ground string) (*model.ModerationResult, error) {
 	if m.ModerateFn != nil {
-		return m.ModerateFn(ctx, kind, targetID, moderatorID, action, reason)
+		return m.ModerateFn(ctx, kind, targetID, moderatorID, action, reason, ground)
 	}
 	return nil, store.ErrNotFound
 }
@@ -902,6 +927,8 @@ func TestConfig() *config.Config {
 		MaxImportSize:   1 << 20,
 		UploadRateLimit: 1000,
 		UploadRateBytes: 1 << 30,
+		// Cumulated quota of an account (Phase 8, lot 5): high enough for the tests that do not test it.
+		UploadStorageQuota: 1 << 30,
 	}
 }
 

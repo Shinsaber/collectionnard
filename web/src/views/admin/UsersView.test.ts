@@ -9,10 +9,16 @@ const api = vi.hoisted(() => ({
   list: vi.fn(),
   update: vi.fn(),
   resetLink: vi.fn(),
+  remove: vi.fn(),
   invitations: vi.fn(),
 }));
 vi.mock("@/api/client", () => ({
-  userApi: { list: api.list, update: api.update, resetLink: api.resetLink },
+  userApi: {
+    list: api.list,
+    update: api.update,
+    resetLink: api.resetLink,
+    delete: api.remove,
+  },
   invitationApi: { list: api.invitations },
   extractApiError: (e: unknown) => ({
     message: e instanceof Error ? e.message : "",
@@ -154,7 +160,8 @@ describe("UsersView", () => {
     w.unmount();
   });
 
-  it("désactive un compte après confirmation seulement", async () => {
+  // Phase 8, lot 4b : la désactivation demande un motif, que la personne lit quand elle tente de se connecter.
+  it("désactive un compte avec un motif, après confirmation seulement", async () => {
     api.update.mockResolvedValue({
       ...lou,
       disabled_at: "2026-11-13T10:00:00Z",
@@ -170,9 +177,43 @@ describe("UsersView", () => {
     expect(activeSwitch(w, "lou").props("modelValue")).toBe(true);
 
     activeSwitch(w, "lou").vm.$emit("update:modelValue", false);
+    await flushPromises();
+    const boxes = document.querySelectorAll(".el-message-box__input input");
+    const input = boxes[boxes.length - 1] as HTMLInputElement;
+    input.value = "  Harcèlement répété. ";
+    input.dispatchEvent(new Event("input"));
     await answer(true);
-    expect(api.update).toHaveBeenCalledWith("a2", { disabled: true });
+    expect(api.update).toHaveBeenCalledWith("a2", {
+      disabled: true,
+      disabled_reason: "Harcèlement répété.",
+    });
     expect(activeSwitch(w, "lou").props("modelValue")).toBe(false);
+    w.unmount();
+  });
+
+  // Phase 8, lot 2 : un admin supprime un compte, jamais le sien (il le fait depuis « Mon profil »).
+  it("supprime un compte après confirmation seulement, et pas le sien", async () => {
+    api.remove.mockResolvedValue(undefined);
+    const w = await mountView();
+    const buttons = w.findAll('[data-test="delete-user"]');
+    expect(buttons.map((b) => b.attributes("aria-label"))).toEqual([
+      "Supprimer le compte de lou",
+    ]);
+    await buttons[0]!.trigger("click");
+    await flushPromises();
+    expect(document.querySelector(".el-message-box")?.textContent).toContain(
+      "Supprimer le compte de lou ?",
+    );
+    await answer(false);
+    expect(api.remove).not.toHaveBeenCalled();
+
+    api.list.mockResolvedValue(page([admin]));
+    await buttons[0]!.trigger("click");
+    await answer(true);
+    await vi.waitFor(() => expect(api.remove).toHaveBeenCalledWith("a2"));
+    await flushPromises();
+    expect(message("success")).toContain("Compte de lou supprimé.");
+    expect(rows(w)).toHaveLength(1);
     w.unmount();
   });
 

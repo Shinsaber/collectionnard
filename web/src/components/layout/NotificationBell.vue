@@ -162,6 +162,7 @@ function text(n: AppNotification): string {
         : (n.payload.by ?? t("notifications.someone")),
     title: n.payload.title ?? "",
     reason: n.payload.reason ?? "",
+    decision: n.payload.decision ?? "",
   });
 }
 
@@ -178,6 +179,13 @@ function link(n: AppNotification): string {
   if (n.kind.startsWith("gift_")) return "/loans?tab=gifts";
   if (n.kind === "friend_request" || n.kind === "friend_accepted")
     return "/members";
+  // Masquage ou réponse à une contestation (Phase 8, lot 4b) : la page de la décision, ses motifs, son recours.
+  if (
+    (n.kind.endsWith("_hidden") || n.kind.startsWith("appeal_")) &&
+    n.payload.target_kind &&
+    n.payload.target_id
+  )
+    return `/decision/${n.payload.target_kind}/${n.payload.target_id}`;
   if (n.payload.proposal_id) return `/proposals/${n.payload.proposal_id}`;
   return n.payload.item_id ? `/items/${n.payload.item_id}` : "/proposals";
 }

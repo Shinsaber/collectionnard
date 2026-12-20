@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 
+	"github.com/shinsaber/colec/internal/middleware"
 	"github.com/shinsaber/colec/internal/model"
 	"github.com/shinsaber/colec/internal/validator"
 )
@@ -114,6 +115,7 @@ func (h *Handler) CreateRelation(w http.ResponseWriter, r *http.Request) {
 		handleStoreError(w, r, err)
 		return
 	}
+	h.trace(r, middleware.GetUserID(r.Context()), model.TraceRelation, model.TraceCreate, rel.ID.String())
 	respondJSON(w, http.StatusCreated, rel)
 }
 
@@ -151,6 +153,7 @@ func (h *Handler) UpdateRelation(w http.ResponseWriter, r *http.Request) {
 		handleStoreError(w, r, err)
 		return
 	}
+	h.trace(r, middleware.GetUserID(r.Context()), model.TraceRelation, model.TraceUpdate, id.String())
 	respondJSON(w, http.StatusOK, rel)
 }
 
@@ -163,5 +166,6 @@ func (h *Handler) DeleteRelation(w http.ResponseWriter, r *http.Request) {
 		handleStoreError(w, r, err)
 		return
 	}
+	h.trace(r, middleware.GetUserID(r.Context()), model.TraceRelation, model.TraceDelete, id.String())
 	w.WriteHeader(http.StatusNoContent)
 }

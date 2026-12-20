@@ -178,6 +178,7 @@ func (h *Handler) CreateItem(w http.ResponseWriter, r *http.Request) {
 		handleStoreError(w, r, err)
 		return
 	}
+	h.trace(r, middleware.GetUserID(r.Context()), model.TraceItem, model.TraceCreate, item.ID.String())
 	respondJSON(w, http.StatusCreated, item)
 }
 
@@ -212,6 +213,7 @@ func (h *Handler) UpdateItem(w http.ResponseWriter, r *http.Request) {
 		handleStoreError(w, r, err)
 		return
 	}
+	h.trace(r, middleware.GetUserID(r.Context()), model.TraceItem, model.TraceUpdate, id.String())
 	respondJSON(w, http.StatusOK, item)
 }
 
@@ -224,6 +226,7 @@ func (h *Handler) DeleteItem(w http.ResponseWriter, r *http.Request) {
 		handleStoreError(w, r, err)
 		return
 	}
+	h.trace(r, middleware.GetUserID(r.Context()), model.TraceItem, model.TraceDelete, id.String())
 	w.WriteHeader(http.StatusNoContent)
 }
 

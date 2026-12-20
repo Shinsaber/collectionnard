@@ -15,12 +15,15 @@ import (
 	"github.com/shinsaber/colec/internal/testutil"
 )
 
-func call(t *testing.T, mock *testutil.MockStore, method, path, token string, body io.Reader) (*http.Response, string) {
+func call(t *testing.T, mock *testutil.MockStore, method, path, token string, body io.Reader, header ...string) (*http.Response, string) {
 	t.Helper()
 	srv := testutil.NewTestServer(mock)
 	defer srv.Close()
 	req, _ := http.NewRequest(method, srv.URL+path, body)
 	req.Header = testutil.AuthHeader(token)
+	for i := 0; i+1 < len(header); i += 2 {
+		req.Header.Set(header[i], header[i+1])
+	}
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}

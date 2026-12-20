@@ -26,6 +26,35 @@ export default {
     incomplete:
       "Ce lien est incomplet : il lui manque son jeton. Recopiez-le en entier, ou demandez-en un nouveau à un administrateur.",
   },
+  myData: {
+    title: "Mes données",
+    intro:
+      "À tout moment, téléchargez tout ce que l'application garde de vous, changez votre adresse e-mail ou supprimez votre compte.",
+    exportTitle: "Exporter mes données",
+    exportHelp:
+      "Un fichier JSON : votre compte, vos collections, avis, commentaires, prêts, cadeaux, amis, notifications…",
+    export: "Télécharger mes données",
+    emailTitle: "Adresse e-mail",
+    emailCurrent: "Adresse actuelle : {email}",
+    emailNew: "Nouvelle adresse",
+    emailSubmit: "Changer d'adresse",
+    emailChanged: "Adresse e-mail changée.",
+    deleteTitle: "Supprimer mon compte",
+    deleteHelp:
+      "La suppression est immédiate et définitive. Vos collections, prêts, cadeaux réservés, amis et notifications partent avec le compte ; vos contributions au catalogue restent, sans votre nom. Comme la loi le demande à l'hébergeur, votre nom d'utilisateur et votre adresse sont gardés cinq ans, l'empreinte de votre mot de passe un an, puis effacés.",
+    delete: "Supprimer mon compte…",
+    dialogTitle: "Supprimer mon compte",
+    dialogExport:
+      "Avant de partir, téléchargez vos données : rien ne pourra être récupéré.",
+    erase: "Effacer aussi mes avis, commentaires et articles",
+    eraseHelp:
+      "Sans cette case, ils restent, anonymes : vos notes comptent toujours dans les moyennes. Avec elle, ils sont effacés ; un commentaire laisse sa place vide dans sa discussion.",
+    password: "Mot de passe",
+    confirmDelete: "Supprimer définitivement",
+    confirmQuestion:
+      "Supprimer définitivement votre compte ? Cette action ne s'annule pas.",
+    deleted: "Votre compte est supprimé.",
+  },
   password: {
     title: "Mot de passe",
     current: "Mot de passe actuel",
@@ -44,6 +73,10 @@ export default {
     avatarChoose: "Choisir un avatar",
     avatarRemove: "Retirer l'avatar",
     saved: "Profil enregistré",
+    // Phase 8, lot 4c : profil masqué, mis à l'écart par la modération.
+    hidden:
+      "Votre profil est masqué par la modération : {reason}. Vous le voyez et le modifiez toujours, mais les autres membres ne voient que votre nom d'utilisateur jusqu'à ce que la modération le rétablisse.",
+    hiddenDecision: "Voir la décision et la contester",
   },
   link: {
     once: "Ce lien n'est montré qu'une fois : copiez-le et transmettez-le vous-même.",
@@ -79,9 +112,16 @@ export default {
     activeOf: "Compte de {name} actif",
     resetLink: "Lien de réinitialisation",
     resetLinkFor: "Lien de réinitialisation pour {name}",
+    delete: "Supprimer",
+    deleteFor: "Supprimer le compte de {name}",
+    deleteConfirm:
+      "Supprimer le compte de {name} ? Ses avis, commentaires et articles sont effacés, son nom et son adresse gardés cinq ans (obligation de l'hébergeur). Cette action ne s'annule pas.",
+    deleted: "Compte de {name} supprimé.",
     resetLinkTitle: "Réinitialisation du mot de passe de {name}",
+    disable: "Désactiver",
+    // Phase 8, lot 4b : le motif est montré à la personne quand elle tente de se connecter.
     disableConfirm:
-      "Désactiver le compte de {name} ? Ses sessions sont fermées et il ne pourra plus se connecter.",
+      "Désactiver le compte de {name} ? Ses sessions sont fermées et la connexion lui est refusée. Motif, qui lui sera montré à la connexion :",
     saved: "Compte de {name} modifié",
     promoteConfirm:
       "Donner le rôle « {role} » à {name} ? Ses nouveaux droits s'appliquent aussitôt.",

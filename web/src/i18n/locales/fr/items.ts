@@ -73,6 +73,7 @@ export default {
     collectionsUnavailable: "Collections indisponibles",
     notFound: "Item introuvable",
     information: "Informations",
+    dataSources: "Licence et sources de ces données",
     partOf: "Fait partie de",
     partOfRank: "(n° {rank})",
     inCollections: "Dans {n} de mes collections | Dans {n} de mes collections",

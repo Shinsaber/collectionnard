@@ -31,11 +31,17 @@ web/tsconfig.node.tsbuildinfo
 web/vite.config.js
 web/vite.config.d.ts
 web/vite.config.d.ts.map
+# Notices des logiciels embarqués, produites à la construction (web/scripts/licenses.mjs, Phase 8)
+web/public/third-party-licenses.*
 # Contrôles dans un navigateur (web/e2e) : sessions, bundle servi, traces, captures
 web/e2e/.auth/
 web/e2e/.dist/
 web/e2e/.results/
 web/e2e/captures/
+
+# ── Documents internes remplis ─────────────────────────────────────
+# Copies remplies des modèles de docs/modeles/ (registres, réponses) : elles nomment l'éditeur ou des personnes.
+prive/
 
 # ── Claude Code ───────────────────────────────────────────────────────
 .claude/settings.local.json

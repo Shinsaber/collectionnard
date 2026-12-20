@@ -60,6 +60,66 @@ const router = createRouter({
         },
       ],
     },
+    // Accueil des visiteurs (Phase 8, lot 6) : où mène « / » sans session.
+    {
+      path: "/welcome",
+      component: PublicLayout,
+      meta: { public: true },
+      children: [
+        {
+          path: "",
+          name: "welcome",
+          component: () => import("@/views/public/WelcomeView.vue"),
+          meta: { public: true },
+        },
+      ],
+    },
+    // Textes légaux de l'instance (Phase 8) : publics, avec ou sans session.
+    {
+      path: "/legal",
+      component: PublicLayout,
+      meta: { public: true },
+      children: [
+        {
+          path: ":page(notice|terms|privacy|sources)",
+          name: "legal",
+          component: () => import("@/views/public/LegalView.vue"),
+          meta: { public: true },
+        },
+      ],
+    },
+    // Signalement d'un contenu illicite par toute personne (Phase 8, lot 4) : public, avec ou sans session.
+    {
+      path: "/report",
+      component: PublicLayout,
+      meta: { public: true },
+      children: [
+        {
+          path: "",
+          name: "report",
+          component: () => import("@/views/public/ReportView.vue"),
+          meta: { public: true },
+        },
+        {
+          path: "status",
+          name: "report-status",
+          component: () => import("@/views/public/ReportStatusView.vue"),
+          meta: { public: true },
+        },
+      ],
+    },
+    // Nouvelle version des conditions à accepter : session requise, le garde y mène.
+    {
+      path: "/accept-terms",
+      component: PublicLayout,
+      children: [
+        {
+          path: "",
+          name: "accept-terms",
+          component: () => import("@/views/AcceptTermsView.vue"),
+        },
+      ],
+    },
     {
       path: "/share",
       component: PublicLayout,
@@ -219,6 +279,13 @@ const router = createRouter({
           name: "recommendations",
           component: () => import("@/views/RecommendationsView.vue"),
         },
+        // Exposé des motifs d'un masquage et sa contestation, par son auteur (Phase 8, lot 4b).
+        {
+          path: "decision/:kind(review|comment|article|profile)/:id",
+          name: "moderation-decision",
+          component: () => import("@/views/ModerationDecisionView.vue"),
+          props: true,
+        },
         {
           path: "stats",
           name: "stats",
@@ -239,6 +306,12 @@ const router = createRouter({
           path: "admin/domains",
           name: "domains",
           component: () => import("@/views/admin/DomainsView.vue"),
+          meta: { admin: true },
+        },
+        {
+          path: "admin/legal",
+          name: "admin-legal",
+          component: () => import("@/views/admin/LegalAdminView.vue"),
           meta: { admin: true },
         },
         {
@@ -264,9 +337,10 @@ router.beforeEach(async (to) => {
   if (to.meta.public) return true;
 
   if (!auth.isAuthenticated) {
-    // Lien ouvert sans session (lien d'ami…) : on y revient après la connexion.
+    // Lien ouvert sans session (lien d'ami…) : on y revient après la connexion. L'adresse de l'instance, elle, mène
+    // à l'accueil des visiteurs (Phase 8, lot 6).
     return to.fullPath === "/"
-      ? { name: "login" }
+      ? { name: "welcome" }
       : { name: "login", query: { redirect: to.fullPath } };
   }
 
@@ -280,6 +354,13 @@ router.beforeEach(async (to) => {
   if (!useOfflineStore().reachable && to.name !== "offline") {
     return { name: "offline" };
   }
+
+  // Phase 8 : une version des conditions d'utilisation qui demande une acceptation passe avant toute autre page.
+  const pending = auth.user?.pending_terms_version;
+  if (pending && to.name !== "accept-terms") {
+    return { name: "accept-terms", query: { redirect: to.fullPath } };
+  }
+  if (!pending && to.name === "accept-terms") return { name: "dashboard" };
 
   if (to.meta.catalog && !auth.canEditCatalog) {
     return { name: "dashboard" };

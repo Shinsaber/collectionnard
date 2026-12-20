@@ -4,8 +4,10 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"testing"
 	"time"
 
@@ -131,10 +133,41 @@ func TestGetCurrentUser_NoToken(t *testing.T) {
 	}
 }
 
-// --- Refresh tokens ---
+// --- Refresh tokens: a cookie only the server reads (Phase 8, lot 5b; decision 12) ---
 
-func TestLogin_ReturnsRefreshToken(t *testing.T) {
-	hash, _ := bcrypt.GenerateFromPassword([]byte("secret"), bcrypt.DefaultCost)
+const sessionCookie = "__Secure-colec_refresh"
+
+// postSession sends POST path (/auth/refresh, /auth/logout) as the page does: the session cookie, if any, and the
+// client header, unless withoutHeader.
+func postSession(t *testing.T, srv *httptest.Server, path, refresh string, withoutHeader bool) *http.Response {
+	t.Helper()
+	req, _ := http.NewRequest("POST", srv.URL+path, nil)
+	if refresh != "" {
+		req.AddCookie(&http.Cookie{Name: sessionCookie, Value: refresh})
+	}
+	if !withoutHeader {
+		req.Header.Set("X-Colec-Client", "1")
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatalf("request failed: %v", err)
+	}
+	t.Cleanup(func() { _ = resp.Body.Close() })
+	return resp
+}
+
+// cookieOf returns the session cookie a response sets, or nil.
+func cookieOf(resp *http.Response) *http.Cookie {
+	for _, c := range resp.Cookies() {
+		if c.Name == sessionCookie {
+			return c
+		}
+	}
+	return nil
+}
+
+func TestLogin_SetsTheSessionCookie(t *testing.T) {
+	hash, _ := bcrypt.GenerateFromPassword([]byte("secret"), bcrypt.MinCost)
 	var storedHash string
 	mock := &testutil.MockStore{
 		GetUserByUsernameFn: func(_ context.Context, username string) (*model.User, string, error) {
@@ -160,23 +193,26 @@ func TestLogin_ReturnsRefreshToken(t *testing.T) {
 		t.Fatalf("request failed: %v", err)
 	}
 	defer resp.Body.Close()
+	raw, _ := io.ReadAll(resp.Body)
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("expected 200, got %d", resp.StatusCode)
 	}
-
 	var result model.LoginResponse
-	json.NewDecoder(resp.Body).Decode(&result)
-	if result.RefreshToken == "" {
-		t.Error("expected non-empty refresh_token")
+	_ = json.Unmarshal(raw, &result)
+	if result.ExpiresIn != int(testutil.TestAccessTTL.Seconds()) || result.Token == "" {
+		t.Errorf("access token: %+v", result)
 	}
-	if result.ExpiresIn != int(testutil.TestAccessTTL.Seconds()) {
-		t.Errorf("expected expires_in %d, got %d", int(testutil.TestAccessTTL.Seconds()), result.ExpiresIn)
+	// The refresh token never reaches a script of the page: only the cookie carries it.
+	if bytes.Contains(raw, []byte("refresh")) {
+		t.Errorf("the answer names a refresh token: %s", raw)
 	}
-	if storedHash == "" || storedHash == result.RefreshToken {
-		t.Error("the store must receive a hash, not the raw refresh token")
+	c := cookieOf(resp)
+	if c == nil || c.Value == "" || !c.HttpOnly || !c.Secure || c.SameSite != http.SameSiteStrictMode ||
+		c.Path != "/api/v1/auth" || c.MaxAge < 23*3600 {
+		t.Fatalf("session cookie: %+v", c)
 	}
-	if len(storedHash) != 64 {
-		t.Errorf("expected hex SHA-256 (64 chars), got %d chars", len(storedHash))
+	if storedHash == "" || storedHash == c.Value || len(storedHash) != 64 {
+		t.Errorf("the store must receive the hex SHA-256 of the token, got %q", storedHash)
 	}
 }
 
@@ -202,30 +238,21 @@ func TestRefresh_Success_Rotates(t *testing.T) {
 	srv := testutil.NewTestServer(mock)
 	defer srv.Close()
 
-	body, _ := json.Marshal(model.RefreshRequest{RefreshToken: "old-refresh-token"})
-	resp, err := http.Post(srv.URL+"/api/v1/auth/refresh", "application/json", bytes.NewReader(body))
-	if err != nil {
-		t.Fatalf("request failed: %v", err)
-	}
-	defer resp.Body.Close()
+	resp := postSession(t, srv, "/api/v1/auth/refresh", "old-refresh-token", false)
 	if resp.StatusCode != http.StatusOK {
 		b, _ := io.ReadAll(resp.Body)
 		t.Fatalf("expected 200, got %d: %s", resp.StatusCode, string(b))
 	}
-
 	var result model.LoginResponse
-	json.NewDecoder(resp.Body).Decode(&result)
-	if result.Token == "" || result.RefreshToken == "" {
-		t.Error("expected new access and refresh tokens")
+	_ = json.NewDecoder(resp.Body).Decode(&result)
+	if c := cookieOf(resp); result.Token == "" || c == nil || c.Value == "" || c.Value == "old-refresh-token" {
+		t.Errorf("expected a new access token and a new cookie: %+v %+v", result, c)
 	}
 	if result.User.ID != testutil.UserID {
 		t.Errorf("expected user %s, got %s", testutil.UserID, result.User.ID)
 	}
-	if len(consumed) != 1 || len(created) != 1 {
-		t.Fatalf("expected 1 consume and 1 create, got %d/%d", len(consumed), len(created))
-	}
-	if consumed[0] == created[0] {
-		t.Error("rotation: the new refresh token must differ from the consumed one")
+	if len(consumed) != 1 || len(created) != 1 || consumed[0] == created[0] {
+		t.Fatalf("rotation: consumed %v, created %v", consumed, created)
 	}
 
 	// The new access token must be usable.
@@ -241,58 +268,48 @@ func TestRefresh_Success_Rotates(t *testing.T) {
 	}
 }
 
-func TestRefresh_UnknownOrExpiredToken(t *testing.T) {
-	mock := &testutil.MockStore{} // ConsumeRefreshToken → ErrNotFound by default
-	srv := testutil.NewTestServer(mock)
-	defer srv.Close()
-
-	body, _ := json.Marshal(model.RefreshRequest{RefreshToken: "whatever"})
-	resp, err := http.Post(srv.URL+"/api/v1/auth/refresh", "application/json", bytes.NewReader(body))
-	if err != nil {
-		t.Fatalf("request failed: %v", err)
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusUnauthorized {
-		t.Fatalf("expected 401, got %d", resp.StatusCode)
-	}
-}
-
-func TestRefresh_DeletedUser(t *testing.T) {
-	mock := &testutil.MockStore{
-		ConsumeRefreshTokenFn: func(_ context.Context, _ string) (uuid.UUID, error) {
-			return testutil.UserID, nil
+// A session that no longer opens (unknown token, deleted or disabled account) answers 401 and loses its cookie.
+func TestRefresh_ClosedSessions(t *testing.T) {
+	at := time.Now()
+	for name, mock := range map[string]*testutil.MockStore{
+		"jeton inconnu": {}, // ConsumeRefreshToken → ErrNotFound by default
+		"compte supprimé": {
+			ConsumeRefreshTokenFn: func(context.Context, string) (uuid.UUID, error) { return testutil.UserID, nil },
 		},
-		// GetUserByID → ErrNotFound by default: the account no longer exists.
-	}
-	srv := testutil.NewTestServer(mock)
-	defer srv.Close()
-
-	body, _ := json.Marshal(model.RefreshRequest{RefreshToken: "valid-but-orphan"})
-	resp, err := http.Post(srv.URL+"/api/v1/auth/refresh", "application/json", bytes.NewReader(body))
-	if err != nil {
-		t.Fatalf("request failed: %v", err)
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusUnauthorized {
-		t.Fatalf("expected 401, got %d", resp.StatusCode)
+		"compte désactivé": {
+			ConsumeRefreshTokenFn: func(context.Context, string) (uuid.UUID, error) { return testutil.UserID, nil },
+			GetUserByIDFn: func(context.Context, uuid.UUID) (*model.User, error) {
+				u := testutil.RegularUser()
+				u.DisabledAt = &at
+				return u, nil
+			},
+		},
+	} {
+		srv := testutil.NewTestServer(mock)
+		resp := postSession(t, srv, "/api/v1/auth/refresh", "whatever", false)
+		if c := cookieOf(resp); resp.StatusCode != http.StatusUnauthorized ||
+			(name != "compte supprimé" && (c == nil || c.MaxAge >= 0)) {
+			t.Errorf("%s: %d, cookie %+v", name, resp.StatusCode, c)
+		}
+		srv.Close()
 	}
 }
 
-func TestRefresh_MissingToken(t *testing.T) {
+// Without the client header, a request another site could forge: refused (CSRF); without a cookie, no session.
+func TestSessionRoutes_HeaderAndCookie(t *testing.T) {
 	srv := testutil.NewTestServer(&testutil.MockStore{})
 	defer srv.Close()
-
-	resp, err := http.Post(srv.URL+"/api/v1/auth/refresh", "application/json", bytes.NewReader([]byte(`{}`)))
-	if err != nil {
-		t.Fatalf("request failed: %v", err)
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusBadRequest {
-		t.Fatalf("expected 400, got %d", resp.StatusCode)
+	for _, path := range []string{"/api/v1/auth/refresh", "/api/v1/auth/logout"} {
+		if resp := postSession(t, srv, path, "tok", true); resp.StatusCode != http.StatusForbidden {
+			t.Errorf("%s without the client header: %d", path, resp.StatusCode)
+		}
+		if resp := postSession(t, srv, path, "", false); resp.StatusCode != http.StatusUnauthorized {
+			t.Errorf("%s without a cookie: %d", path, resp.StatusCode)
+		}
 	}
 }
 
-func TestLogout_RevokesRefreshToken(t *testing.T) {
+func TestLogout_RevokesTheSession(t *testing.T) {
 	deleted := ""
 	mock := &testutil.MockStore{
 		DeleteRefreshTokenFn: func(_ context.Context, tokenHash string) error {
@@ -303,17 +320,19 @@ func TestLogout_RevokesRefreshToken(t *testing.T) {
 	srv := testutil.NewTestServer(mock)
 	defer srv.Close()
 
-	body, _ := json.Marshal(model.RefreshRequest{RefreshToken: "my-refresh-token"})
-	resp, err := http.Post(srv.URL+"/api/v1/auth/logout", "application/json", bytes.NewReader(body))
-	if err != nil {
-		t.Fatalf("request failed: %v", err)
-	}
-	defer resp.Body.Close()
+	resp := postSession(t, srv, "/api/v1/auth/logout", "my-refresh-token", false)
 	if resp.StatusCode != http.StatusNoContent {
 		t.Fatalf("expected 204, got %d", resp.StatusCode)
 	}
 	if deleted == "" || deleted == "my-refresh-token" {
 		t.Error("expected the store to receive the token hash")
+	}
+	if c := cookieOf(resp); c == nil || c.MaxAge >= 0 {
+		t.Errorf("the cookie must be deleted: %+v", c)
+	}
+	mock.DeleteRefreshTokenFn = func(context.Context, string) error { return errors.New("database down") }
+	if resp := postSession(t, srv, "/api/v1/auth/logout", "my-refresh-token", false); resp.StatusCode != http.StatusInternalServerError {
+		t.Errorf("store failure: %d", resp.StatusCode)
 	}
 }
 
@@ -369,21 +388,14 @@ func TestRateLimit_SeparateCounters(t *testing.T) {
 			t.Fatalf("login %d: %d, want %d", i+1, resp.StatusCode, want)
 		}
 	}
-	refresh, _ := json.Marshal(model.RefreshRequest{RefreshToken: "unknown"})
-	resp, err := http.Post(srv.URL+"/api/v1/auth/refresh", "application/json", bytes.NewReader(refresh))
-	if err != nil {
-		t.Fatal(err)
-	}
-	resp.Body.Close()
+	resp := postSession(t, srv, "/api/v1/auth/refresh", "unknown", false)
 	if resp.StatusCode == http.StatusTooManyRequests {
 		t.Error("refresh blocked by the login counter")
 	}
 	for i := 0; i < 2; i++ {
-		resp, _ := http.Post(srv.URL+"/api/v1/auth/refresh", "application/json", bytes.NewReader(refresh))
-		resp.Body.Close()
+		postSession(t, srv, "/api/v1/auth/refresh", "unknown", false)
 	}
-	resp, _ = http.Post(srv.URL+"/api/v1/auth/refresh", "application/json", bytes.NewReader(refresh))
-	resp.Body.Close()
+	resp = postSession(t, srv, "/api/v1/auth/refresh", "unknown", false)
 	if resp.StatusCode != http.StatusTooManyRequests {
 		t.Errorf("refresh keeps its own limit: %d, want 429", resp.StatusCode)
 	}

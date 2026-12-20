@@ -16,6 +16,7 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"io/fs"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -497,10 +498,11 @@ func translatedCodes(t *testing.T, lang string) map[string]bool {
 }
 
 // A secret in a path ends up in the access logs: nginx writes $uri, the server
-// its path. A token goes in the query string, which neither logs, or in the
-// body; and the nginx format must write neither the query string nor the
-// Referer, which carries the URL of the page, token included (audits S-003 and
-// S-010).
+// its path. A token goes in the X-Token header or in the body, never in the
+// query string either, that the error log of nginx writes whole when the server
+// fails (Phase 8, lot 5); and the nginx format must write neither the query
+// string nor the Referer, which carries the URL of the page, token included
+// (audits S-003 and S-010).
 func TestNoSecretInPathNorLogs(t *testing.T) {
 	routes, err := routerRoutes()
 	if err != nil {
@@ -509,17 +511,32 @@ func TestNoSecretInPathNorLogs(t *testing.T) {
 	for _, route := range routes {
 		for _, param := range pathParam.FindAllString(route, -1) {
 			if strings.Contains(strings.ToLower(param), "token") {
-				t.Errorf("%s : jeton dans le chemin (%s), le passer en paramètre de requête ou dans le corps", route, param)
+				t.Errorf("%s : jeton dans le chemin (%s), le passer dans l'en-tête X-Token ou dans le corps", route, param)
 			}
 		}
 	}
-
-	const nginxFile = "../../../web/nginx.conf"
-	raw, err := os.ReadFile(nginxFile)
+	spec, err := os.ReadFile(specFile)
 	if err != nil {
 		t.Fatal(err)
 	}
-	conf := string(raw)
+	inQuery := regexp.MustCompile(`name:\s*([A-Za-z_-]*[Tt]oken[A-Za-z_-]*)[\s,]+in:\s*query`)
+	for _, m := range inQuery.FindAllStringSubmatch(string(spec), -1) {
+		t.Errorf("%s : jeton en paramètre de requête (%s), que le journal d'erreurs de nginx écrit ; le passer dans l'en-tête X-Token", specFile, m[1])
+	}
+	if !strings.Contains(string(spec), "name: X-Token") {
+		t.Errorf("%s : l'en-tête X-Token n'est plus déclaré, le garde ne lit plus les jetons", specFile)
+	}
+
+	// The access log moved to a template of the image (Phase 8, lot 3): both files are read as one.
+	const nginxFile = "../../../web/nginx.conf"
+	var conf string
+	for _, file := range []string{nginxFile, "../../../web/nginx-access-log.inc.template"} {
+		raw, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		conf += string(raw) + "\n"
+	}
 	formats := map[string]string{}
 	for _, m := range regexp.MustCompile(`(?m)^\s*log_format\s+(\w+)\s+((?:'[^']*'\s*)+);`).FindAllStringSubmatch(conf, -1) {
 		formats[m[1]] = m[2]
@@ -553,6 +570,40 @@ func TestNoSecretInPathNorLogs(t *testing.T) {
 	}
 }
 
+// The public reads are limited by IP address in nginx (audit 2026-11-11, Phase 8 lot 5): the pages of a profile or
+// a collection, the share links, the legal texts, the visitors' notices; the rest of the API, behind a token, is bounded
+// by account (handler/rate.go).
+func TestNginxLimitsPublicReads(t *testing.T) {
+	raw, err := os.ReadFile("../../../web/nginx.conf")
+	if err != nil {
+		t.Fatal(err)
+	}
+	conf := string(raw)
+	if !regexp.MustCompile(`(?m)^limit_req_zone\s+\$binary_remote_addr\s+zone=public_reads:`).MatchString(conf) {
+		t.Fatal("web/nginx.conf : pas de zone public_reads par adresse IP")
+	}
+	var limited []*regexp.Regexp
+	for _, m := range regexp.MustCompile(`(?s)location ~ (\S+) \{([^}]*)\}`).FindAllStringSubmatch(conf, -1) {
+		if strings.Contains(m[2], "limit_req zone=public_reads") {
+			limited = append(limited, regexp.MustCompile(m[1]))
+		}
+	}
+	matched := func(path string) bool {
+		return slices.ContainsFunc(limited, func(re *regexp.Regexp) bool { return re.MatchString(path) })
+	}
+	for _, path := range []string{"/api/v1/public/users/camille", "/api/v1/public/collections/x/items", "/api/v1/share",
+		"/api/v1/share/items", "/api/v1/legal/terms", "/api/v1/notices", "/api/v1/notices/status"} {
+		if !matched(path) {
+			t.Errorf("web/nginx.conf : %s n'est pas limité par adresse IP", path)
+		}
+	}
+	for _, path := range []string{"/api/v1/items", "/api/v1/publications", "/api/v1/shared-items", "/api/v1/auth/login"} {
+		if matched(path) {
+			t.Errorf("web/nginx.conf : %s pris pour une lecture publique", path)
+		}
+	}
+}
+
 // The pages that carry a token in their URL (/share, /register, /reset-password,
 // /friend) must not send it as a Referer with every call they make: nginx
 // writes the Referer in its error log whatever the access log format. The
@@ -570,4 +621,127 @@ func TestReferrerPolicySendsNoPath(t *testing.T) {
 	if !slices.Contains([]string{"no-referrer", "origin", "strict-origin"}, m[1]) {
 		t.Errorf("%s : Referrer-Policy %s envoie le chemin et la chaîne de requête de la page à la même origine", file, m[1])
 	}
+}
+
+// G14 — Phase 8, lot 0 (docs/phases/ouverture-publique.md § 2.1): the browser
+// calls no third party, so no visitor's address leaves for another site and no
+// consent banner is needed. The policy of nginx names no origin but its own, and
+// index.html loads nothing from elsewhere (the dev server sends no policy).
+// Adding an origin is a decision of the maintainer, who reviews § 2.1 first.
+func TestCSPNamesNoThirdParty(t *testing.T) {
+	const headers = "../../../web/nginx-security-headers.conf"
+	allowed := []string{"'self'", "'none'", "'unsafe-inline'", "'wasm-unsafe-eval'", "data:", "blob:"}
+	policy := regexp.MustCompile(`(?m)^\s*add_header\s+Content-Security-Policy\s+"([^"]+)"`)
+	for _, file := range []string{headers, "../../../web/nginx.conf"} {
+		raw, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		policies := policy.FindAllStringSubmatch(string(raw), -1)
+		switch {
+		case file == headers && len(policies) != 1:
+			t.Fatalf("%s : %d Content-Security-Policy lues, une attendue : le garde ne voit plus la politique", file, len(policies))
+		case file != headers && len(policies) > 0:
+			t.Errorf("%s : Content-Security-Policy hors de %s, que le garde lit", file, headers)
+		}
+		for _, p := range policies {
+			directives := map[string]bool{}
+			for _, d := range strings.Split(p[1], ";") {
+				fields := strings.Fields(d)
+				if len(fields) == 0 {
+					continue
+				}
+				directives[fields[0]] = true
+				for _, src := range fields[1:] {
+					if !slices.Contains(allowed, src) {
+						t.Errorf("%s : %s autorise %s, une origine tierce (consentement à revoir : docs/phases/ouverture-publique.md § 2.1)", file, fields[0], src)
+					}
+				}
+			}
+			if !directives["default-src"] {
+				t.Errorf("%s : pas de default-src, une ressource non nommée viendrait de partout", file)
+			}
+		}
+	}
+	const index = "../../../web/index.html"
+	raw, err := os.ReadFile(index)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, m := range regexp.MustCompile(`(?i)\b(?:src|href)\s*=\s*["']((?:https?:)?//[^"']*)`).FindAllStringSubmatch(string(raw), -1) {
+		t.Errorf("%s charge %s, hors de l'application", index, m[1])
+	}
+}
+
+// G15 — Phase 8, lot 0: every cookie the server sets is declared, with its
+// purpose, in testdata/cookies.txt, which the privacy policy repeats. None
+// today: the tokens live in the browser storage (registry web/src/lib/storage.ts).
+// A cookie is an http.Cookie literal with a literal name; a Set-Cookie header
+// written by hand would escape the list.
+func TestCookiesAreDeclared(t *testing.T) {
+	var names []string
+	fset := token.NewFileSet()
+	err := filepath.WalkDir("../..", func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() {
+			if d.Name() == "testdata" {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
+			return nil
+		}
+		file, err := parser.ParseFile(fset, path, nil, parser.SkipObjectResolution)
+		if err != nil {
+			return err
+		}
+		ast.Inspect(file, func(n ast.Node) bool {
+			switch n := n.(type) {
+			case *ast.CompositeLit:
+				if name, ok := cookieName(n); ok && name == "" {
+					t.Errorf("%s : cookie sans nom littéral, que le garde ne peut pas lire", fset.Position(n.Pos()))
+				} else if ok {
+					names = append(names, name)
+				}
+			case *ast.BasicLit:
+				if v, err := strconv.Unquote(n.Value); n.Kind == token.STRING && err == nil && strings.EqualFold(v, "Set-Cookie") {
+					t.Errorf("%s : en-tête Set-Cookie écrit à la main : construire un http.Cookie", fset.Position(n.Pos()))
+				}
+			}
+			return true
+		})
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	guard.CheckDeclared(t, "testdata/cookies.txt", names)
+}
+
+// cookieName tells whether lit is an http.Cookie literal, and its literal name
+// ("" when the name is not a string literal).
+func cookieName(lit *ast.CompositeLit) (string, bool) {
+	sel, ok := lit.Type.(*ast.SelectorExpr)
+	if !ok || sel.Sel.Name != "Cookie" {
+		return "", false
+	}
+	if pkg, ok := sel.X.(*ast.Ident); !ok || pkg.Name != "http" {
+		return "", false
+	}
+	for _, elt := range lit.Elts {
+		kv, ok := elt.(*ast.KeyValueExpr)
+		if !ok {
+			continue
+		}
+		if key, ok := kv.Key.(*ast.Ident); ok && key.Name == "Name" {
+			if v, ok := kv.Value.(*ast.BasicLit); ok && v.Kind == token.STRING {
+				name, _ := strconv.Unquote(v.Value)
+				return name, true
+			}
+		}
+	}
+	return "", true
 }

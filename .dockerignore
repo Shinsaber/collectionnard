@@ -1,5 +1,6 @@
 # Contexte de build de server/Dockerfile = racine du dépôt : n'embarquer que le nécessaire.
 *
+!LICENSE
 !server/
 !db/migrations/
 !db/seed*.sql

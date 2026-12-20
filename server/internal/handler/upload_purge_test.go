@@ -31,8 +31,14 @@ func TestPurgeUploads(t *testing.T) {
 	write("fresh.webp", time.Now()) // unused but within the grace period
 	write(".upload-123", old)       // temporary file: ignored
 	write("notes.txt", old)         // not an image: ignored
+	var forgotten []string
 	mock := &testutil.MockStore{
 		ReferencedUploadsFn: func(context.Context) ([]string, error) { return []string{"used.jpg", "gone.jpg"}, nil },
+		// Phase 8, lot 5 : une image purgée ne compte plus dans le plafond de ses envoyeurs.
+		ForgetUploadsFn: func(_ context.Context, names []string) error {
+			forgotten = append(forgotten, names...)
+			return nil
+		},
 	}
 	srv := testutil.NewTestServerFromHandler(testutil.NewTestHandlerWithConfig(mock, cfg))
 	defer srv.Close()
@@ -48,6 +54,9 @@ func TestPurgeUploads(t *testing.T) {
 		var rep model.UploadPurgeReport
 		_ = json.NewDecoder(resp.Body).Decode(&rep)
 		return resp.StatusCode, rep
+	}
+	if len(forgotten) != 0 {
+		t.Errorf("nothing purged yet, forgotten: %v", forgotten)
 	}
 	if status, _ := purge(testutil.UserToken(), "?dry_run=true"); status != http.StatusForbidden {
 		t.Errorf("user: %d, want 403", status)
@@ -72,6 +81,9 @@ func TestPurgeUploads(t *testing.T) {
 	}
 	if len(left) != 4 {
 		t.Errorf("left after purge: %v (only orphan.png must go)", left)
+	}
+	if len(forgotten) != 1 || forgotten[0] != "orphan.png" {
+		t.Errorf("forgotten after purge: %v", forgotten)
 	}
 }
 

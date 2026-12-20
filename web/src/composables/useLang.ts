@@ -9,17 +9,12 @@ import {
   matchLang,
   type Lang,
 } from "@/i18n";
-
-const STORAGE_KEY = "colec-lang";
+import { readStored, writeStored } from "@/lib/storage";
 
 /** Langue mémorisée, sinon celle du navigateur si supportée, sinon la langue par défaut. */
 function getInitialLang(): Lang {
-  try {
-    const stored = localStorage.getItem(STORAGE_KEY);
-    if (isLang(stored)) return stored;
-  } catch {
-    /* stockage indisponible */
-  }
+  const stored = readStored("lang");
+  if (isLang(stored)) return stored;
   if (typeof navigator !== "undefined") {
     const prefs = navigator.languages?.length
       ? navigator.languages
@@ -42,11 +37,7 @@ apply(lang.value);
 
 watch(lang, (l) => {
   apply(l);
-  try {
-    localStorage.setItem(STORAGE_KEY, l);
-  } catch {
-    /* ignoré */
-  }
+  writeStored("lang", l);
 });
 
 const elementLocale = computed(() => elementLocales[lang.value]);

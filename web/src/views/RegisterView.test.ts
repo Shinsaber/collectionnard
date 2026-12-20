@@ -12,8 +12,10 @@ const api = vi.hoisted(() => ({
   register: vi.fn(),
   me: vi.fn(),
 }));
+const legal = vi.hoisted(() => ({ get: vi.fn() }));
 vi.mock("@/api/client", () => ({
   authApi: api,
+  legalApi: legal,
   meApi: {},
   extractApiError: (e: { message?: string }) => ({ message: e.message ?? "" }),
 }));
@@ -38,6 +40,11 @@ describe("RegisterView", () => {
   beforeEach(async () => {
     setActivePinia(createPinia());
     Object.values(api).forEach((m) => m.mockReset());
+    // Instance sans conditions publiées, sauf mention contraire.
+    legal.get.mockReset().mockRejectedValue({
+      isAxiosError: true,
+      response: { status: 404 },
+    });
     localStorage.clear();
     useLang().setLang("fr");
     await nextTick();
@@ -79,7 +86,6 @@ describe("RegisterView", () => {
     api.checkInvitation.mockResolvedValue({ valid: true });
     api.register.mockResolvedValue({
       token: "access",
-      refresh_token: "refresh",
       expires_in: 900,
       user: {
         id: "u1",
@@ -115,7 +121,68 @@ describe("RegisterView", () => {
       email: "c@example.org",
       password: "longenough",
     });
-    expect(localStorage.getItem("refresh_token")).toBe("refresh");
+    // Phase 8, lot 5b : la session ouverte, son refresh token dans le cookie que la réponse a posé.
+    expect(localStorage.getItem("colec-session")).toBe("u1");
     expect(router.currentRoute.value.path).toBe("/");
+  });
+});
+
+// Phase 8 : les conditions d'utilisation publiées s'acceptent pour créer son compte.
+describe("RegisterView, conditions d'utilisation", () => {
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    Object.values(api).forEach((m) => m.mockReset());
+    localStorage.clear();
+  });
+
+  it("demande d'accepter la version publiée et l'envoie avec le compte", async () => {
+    api.checkInvitation.mockResolvedValue({ valid: true });
+    legal.get.mockReset().mockResolvedValue({
+      kind: "terms",
+      version: 3,
+      body: { fr: "## Règles" },
+      requires_acceptance: true,
+      published_at: "2026-11-20T10:00:00Z",
+    });
+    api.register.mockResolvedValue({
+      token: "access",
+      expires_in: 900,
+      user: { id: "u1", username: "camille", email: "c@x.org", role: "user" },
+    });
+    api.me.mockResolvedValue({
+      id: "u1",
+      username: "camille",
+      email: "c@x.org",
+      role: "user",
+    });
+    const { wrapper } = await mountAt("/register?token=tok");
+    const box = wrapper.get('[data-test="accept-terms"]');
+    expect(box.text()).toContain("J'ai l'âge requis et j'accepte les");
+    expect(box.get("a").attributes("href")).toBe("/legal/terms");
+    expect(box.get("a").attributes("target")).toBe("_blank");
+
+    await wrapper.find("#reg-username").setValue("camille");
+    await wrapper.find("#reg-email").setValue("c@x.org");
+    for (const input of wrapper.findAll('input[type="password"]'))
+      await input.setValue("longenough");
+    const submit = () => wrapper.get('button[type="submit"]');
+    expect(submit().attributes("disabled")).toBeDefined();
+
+    await box.get('input[type="checkbox"]').setValue(true);
+    expect(submit().attributes("disabled")).toBeUndefined();
+    await wrapper.find("form").trigger("submit");
+    await flushPromises();
+    expect(api.register).toHaveBeenCalledWith(
+      expect.objectContaining({ terms_version: 3 }),
+    );
+  });
+
+  it("une lecture des conditions impossible s'affiche comme une erreur de chargement", async () => {
+    api.checkInvitation.mockResolvedValue({ valid: true });
+    legal.get.mockReset().mockRejectedValue(new Error("réseau coupé"));
+    const { wrapper } = await mountAt("/register?token=tok");
+    expect(wrapper.get('[data-test="load-error"]').text()).toContain(
+      "réseau coupé",
+    );
   });
 });

@@ -1,0 +1,8 @@
+# Cookies posés par le serveur (garde G15, Phase 8 lot 0 : docs/phases/ouverture-publique.md § 2.1). Une ligne par
+# cookie : « nom | finalité, durée et motif de l'exemption de consentement ». La politique de confidentialité les
+# reprend. Un cookie soumis au consentement (mesure d'audience, publicité) n'a pas sa place ici : il demanderait un
+# bandeau. Ajouter une ligne est une décision du mainteneur ; une ligne que le code ne pose plus fait échouer le garde.
+#
+# Aucun à la pose du garde (2026-11-20) ; le refresh token y est passé au lot 5b (décision 12 du 2026-11-20).
+
+__Secure-colec_refresh | jeton de rafraîchissement de la session (opaque, renouvelé à chaque usage, seule son empreinte est gardée en base), HttpOnly, Secure, SameSite=Strict, limité à /api/v1/auth ; durée REFRESH_TOKEN_TTL (30 jours par défaut), effacé à la déconnexion ; strictement nécessaire à l'authentification demandée par le membre, exempté de consentement (CNIL, délibération 2020-091, art. 82 de la loi Informatique et Libertés)

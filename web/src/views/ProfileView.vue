@@ -32,6 +32,25 @@
       <h2 class="text-lg font-extrabold tracking-tight">
         {{ t("account.profile.section") }}
       </h2>
+      <!-- Masqué par la modération (Phase 8, lot 4c) : ses champs sont la copie mise à l'écart, lue par lui seul. -->
+      <ElAlert
+        v-if="auth.user?.profile_hidden"
+        type="warning"
+        :closable="false"
+        show-icon
+        :title="
+          t('account.profile.hidden', {
+            reason: auth.user.profile_hidden.reason,
+          })
+        "
+        data-test="profile-hidden"
+      >
+        <RouterLink
+          :to="`/decision/profile/${auth.user.id}`"
+          class="inline-flex min-h-6 items-center text-link underline pointer-coarse:min-h-11"
+          >{{ t("account.profile.hiddenDecision") }}</RouterLink
+        >
+      </ElAlert>
       <form
         class="flex flex-col gap-4"
         data-test="profile-form"
@@ -165,12 +184,15 @@
 
     <BlocksCard />
 
+    <MyDataCard />
+
     <InvitationsCard v-if="auth.user?.can_invite" :admin="auth.isAdmin" />
   </div>
 </template>
 
 <script setup lang="ts">
-// Mon profil (P4-0) : nom affiché, présentation, avatar ; mot de passe ; invitations si permises.
+// Mon profil (P4-0) : nom affiché, présentation, avatar ; mot de passe ; mes données (export, e-mail, suppression du
+// compte, Phase 8) ; invitations si permises.
 import { computed, ref, useId, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { meApi, reviewApi, uploadApi } from "@/api/client";
@@ -178,6 +200,7 @@ import { useAuthStore } from "@/stores/auth";
 import { useNotify } from "@/composables/useNotify";
 import PageHeader from "@/components/common/PageHeader.vue";
 import BlocksCard from "@/components/account/BlocksCard.vue";
+import MyDataCard from "@/components/account/MyDataCard.vue";
 import InvitationsCard from "@/components/account/InvitationsCard.vue";
 import PasswordFields from "@/components/account/PasswordFields.vue";
 import UserAvatar from "@/components/account/UserAvatar.vue";

@@ -4,7 +4,7 @@ import ElementPlus, { ElMessage } from "element-plus";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createMemoryHistory, createRouter } from "vue-router";
 import fixtures from "../../tests/fixtures/seed-schemas.json";
-import { clearTokens, getAccessToken } from "@/api/tokens";
+import { closeSession, getAccessToken } from "@/api/session";
 import { useAuthStore } from "@/stores/auth";
 import type { Item, Review, User } from "@/api/types";
 
@@ -106,7 +106,7 @@ describe("ProfileView", () => {
   });
   afterEach(() => {
     ElMessage.closeAll();
-    clearTokens();
+    closeSession();
     document.body.innerHTML = "";
   });
 
@@ -143,6 +143,25 @@ describe("ProfileView", () => {
     const w = await mountAs(user({ profile_visibility: "private" }));
     expect(w.find('[data-test="profile-visibility"] a').exists()).toBe(false);
     w.unmount();
+  });
+
+  // Phase 8, lot 4c : un profil masqué le dit, avec son motif et le chemin vers la décision et sa contestation.
+  it("dit qu'un profil est masqué par la modération, et mène à la décision", async () => {
+    const w = await mountAs(
+      user({
+        profile_hidden: {
+          reason: "Présentation injurieuse",
+          hidden_at: "2026-11-21T10:00:00Z",
+        },
+      }),
+    );
+    const notice = w.get('[data-test="profile-hidden"]');
+    expect(notice.text()).toContain("Présentation injurieuse");
+    expect(notice.get("a").attributes("href")).toBe("/decision/profile/u1");
+    w.unmount();
+    const visible = await mountAs(user());
+    expect(visible.find('[data-test="profile-hidden"]').exists()).toBe(false);
+    visible.unmount();
   });
 
   it("montre les invitations à qui peut inviter", async () => {
@@ -258,7 +277,7 @@ describe("ProfileView", () => {
   it("change le mot de passe une fois le nouveau confirmé, garde la session et vide le formulaire", async () => {
     me.changePassword.mockResolvedValue({
       token: "nouveau-jeton",
-      refresh_token: "nouveau-refresh",
+
       expires_in: 900,
       user: user(),
     });

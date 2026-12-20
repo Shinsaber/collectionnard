@@ -22,7 +22,12 @@ const en: typeof fr = {
   dismissedReports: "Their dismissed reports",
   commentBy: "Comment by {name}",
   inThreadOf: "In the thread of this review:",
-  kinds: { review: "review", comment: "comment", article: "article" },
+  kinds: {
+    review: "review",
+    comment: "comment",
+    article: "article",
+    profile: "profile",
+  },
   pendingArticles: "Articles to approve",
   noPendingArticles: "No article waiting.",
   publish: "Publish",

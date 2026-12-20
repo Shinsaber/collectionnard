@@ -5,7 +5,7 @@ import axios, {
 } from "axios";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { collectionApi, httpForTests, navigation, publicApi } from "./client";
-import { getAccessToken, setTokens } from "./tokens";
+import { getAccessToken, openSession } from "./session";
 
 // Requêtes vues par l'adaptateur simulé : en-tête Authorization de chacune.
 let seen: (string | undefined)[] = [];
@@ -40,7 +40,7 @@ describe("lectures publiques", () => {
     vi.spyOn(axios, "post").mockRejectedValue(new Error("refresh refusé"));
     // Audit Q-024 : jsdom ne navigue pas, l'espion dit si la page serait quittée.
     vi.spyOn(navigation, "toLogin").mockImplementation(() => {});
-    setTokens("vieux-jeton", "vieux-refresh");
+    openSession("vieux-jeton", "u1");
   });
 
   afterEach(() => {

@@ -6,15 +6,11 @@ export interface LoginRequest {
   password: string;
 }
 
+/** Le refresh token n'y est plus (Phase 8, lot 5b) : il vit dans un cookie HttpOnly que le script ne lit pas. */
 export interface LoginResponse {
-  token: string; // access token JWT (courte durée)
-  refresh_token: string; // token opaque, rotation à chaque refresh
+  token: string; // access token JWT (courte durée), gardé en mémoire
   expires_in: number; // durée de vie de `token` en secondes
   user: User;
-}
-
-export interface RefreshRequest {
-  refresh_token: string;
 }
 
 // ---------- User ----------
@@ -32,11 +28,17 @@ export interface User {
   avatar?: string;
   /** Compte désactivé depuis cette date. */
   disabled_at?: string;
+  /** Motif de la désactivation (Phase 8, lot 4b). */
+  disabled_reason?: string;
   /** GET /auth/me seulement : peut créer des invitations. */
   profile_visibility?: Visibility;
   /** Les autres membres peuvent lui recommander des items (I-4). */
   accepts_recommendations?: boolean;
   can_invite?: boolean;
+  /** GET /auth/me et réponses de connexion : version des conditions d'utilisation à accepter (Phase 8). */
+  pending_terms_version?: number;
+  /** Profil masqué par la modération (Phase 8, lot 4c) : nom affiché, présentation et avatar sont sa copie mise à l'écart. */
+  profile_hidden?: { reason: string; hidden_at: string };
   created_at: string;
   updated_at: string;
 }
@@ -45,6 +47,8 @@ export interface User {
 export interface UserUpdate {
   role?: Role;
   disabled?: boolean;
+  /** Obligatoire pour désactiver (Phase 8, lot 4b) : montré au titulaire à la connexion. */
+  disabled_reason?: string;
 }
 
 export interface ProfileUpdate {
@@ -98,6 +102,20 @@ export interface RegisterRequest {
   username: string;
   email: string;
   password: string;
+  /** Version des conditions d'utilisation acceptée ; requise dès qu'une version est publiée. */
+  terms_version?: number;
+}
+
+/** PUT /me/email (Phase 8, lot 2). */
+export interface EmailChange {
+  email: string;
+  current_password: string;
+}
+
+/** DELETE /me : effacer (vrai) ou anonymiser (faux) avis, commentaires et articles. */
+export interface AccountDeletion {
+  password: string;
+  erase_contributions: boolean;
 }
 
 export interface ResetLink {
@@ -373,8 +391,10 @@ export type BlockCreate =
   { username: string } | { content_kind: BlockContentKind; content_id: string };
 
 export interface ReportCreate {
-  target_kind: "review" | "comment" | "article";
-  target_id: string;
+  target_kind: "review" | "comment" | "article" | "profile";
+  /** Contenu signalé ; un profil se désigne par `username` (Phase 8, lot 4c). */
+  target_id?: string;
+  username?: string;
   reason: string;
   details: string;
 }
@@ -408,6 +428,8 @@ export interface ModerationItem {
   comment?: Comment;
   /** Article signalé, ou celui du fil d'un commentaire. */
   article?: Article;
+  /** Profil signalé (Phase 8, lot 4c). */
+  profile?: PublicProfile;
   /** Type d'avis : libellés des critères. */
   review_type?: ReviewType;
   item?: Item;
@@ -424,6 +446,8 @@ export interface ModerationLogEntry {
   author_id?: string;
   moderator?: { username: string; display_name?: string };
   reason: string;
+  /** Fondement d'un masquage (Phase 8, lot 4b). */
+  ground?: ModerationGround;
   excerpt: string;
   still_hidden: boolean;
   created_at: string;
@@ -992,6 +1016,10 @@ export type NotificationKind =
   | "article_rejected"
   | "article_hidden"
   | "article_restored"
+  | "appeal_upheld"
+  | "appeal_overturned"
+  | "profile_hidden"
+  | "profile_restored"
   | "article_comment"
   | "recommendation"
   | "friend_request"
@@ -1032,6 +1060,11 @@ export interface AppNotification {
     expires_at?: string;
     /** Cadeau remis (P7-4b) : la liste où le confirmer. */
     collection_id?: string;
+    /** Masquage et contestation (Phase 8, lot 4b) : le contenu visé, le fondement, la réponse. */
+    target_kind?: ModeratedKind;
+    target_id?: string;
+    ground?: ModerationGround;
+    decision?: string;
   };
   created_at: string;
   read_at?: string;
@@ -1327,4 +1360,127 @@ export interface ConnectorInfo {
   editions_by_work: boolean;
   /** Code de recherche d'une édition : `editions?isbn=` ou `editions?barcode=`. */
   edition_code: "isbn" | "barcode";
+}
+
+// ---------- Textes légaux (Phase 8, lot 1 : docs/phases/ouverture-publique.md) ----------
+export type LegalKind = "legal_notice" | "terms" | "privacy" | "sources";
+
+/** Une version publiée : Markdown par langue de l'interface (au moins une). */
+export interface LegalDocument {
+  kind: LegalKind;
+  version: number;
+  body: Record<string, string>;
+  /** Conditions seulement : cette version demande une nouvelle acceptation. */
+  requires_acceptance: boolean;
+  published_at: string;
+}
+
+export interface LegalDocumentCreate {
+  body: Record<string, string>;
+  requires_acceptance?: boolean;
+}
+
+/** Un logiciel embarqué dans le front et sa licence (`/third-party-licenses.json`, produit à la construction). */
+export interface ThirdPartyLicense {
+  name: string;
+  version: string;
+  license: string;
+  homepage?: string;
+}
+
+// ---------- Signalements de contenus illicites par toute personne (Phase 8, lot 4) ----------
+/** Défi anti-robot : trouver `number` < `max` tel que SHA-256(`salt` + `number`) = `hash`. */
+export interface PowChallenge {
+  salt: string;
+  hash: string;
+  max: number;
+  expires: number;
+  signature: string;
+}
+
+export type PowSolution = Omit<PowChallenge, "max"> & { number: number };
+
+export type NoticeCategory =
+  | "hate"
+  | "harassment"
+  | "defamation"
+  | "child_abuse"
+  | "terrorism"
+  | "intellectual_property"
+  | "privacy"
+  | "other";
+
+export interface NoticeCreate {
+  url: string;
+  category: NoticeCategory;
+  explanation: string;
+  name: string;
+  email: string;
+  good_faith: boolean;
+  challenge: PowSolution;
+}
+
+export type NoticeState = "open" | "actioned" | "dismissed";
+
+export interface NoticeStatus {
+  category: NoticeCategory;
+  status: NoticeState;
+  decision?: string;
+  created_at: string;
+  decided_at?: string;
+}
+
+export interface Notice {
+  id: string;
+  url: string;
+  category: NoticeCategory;
+  explanation: string;
+  name?: string;
+  email?: string;
+  status: NoticeState;
+  decision?: string;
+  decided_at?: string;
+  created_at: string;
+}
+
+export interface NoticeDecision {
+  status: "actioned" | "dismissed";
+  decision: string;
+}
+
+// ---------- Exposé des motifs et contestation d'un masquage (Phase 8, lot 4b) ----------
+/** Fondement d'un masquage : une règle des conditions d'utilisation, ou un contenu illicite. */
+export type ModerationGround = "terms" | "illegal";
+export type ModeratedKind = "review" | "comment" | "article" | "profile";
+
+export interface Appeal {
+  id: string;
+  target_kind: ModeratedKind;
+  target_id: string;
+  message: string;
+  status: "open" | "upheld" | "overturned";
+  decision?: string;
+  decided_at?: string;
+  created_at: string;
+  /** Pour la modération seulement : auteur et masquage contesté (avec son modérateur). */
+  author?: { username: string; display_name?: string };
+  hide?: ModerationLogEntry;
+}
+
+export interface AppealDecision {
+  outcome: "upheld" | "overturned";
+  decision: string;
+}
+
+/** Exposé des motifs du dernier masquage d'un contenu, tel que son auteur le lit (DSA art. 17). */
+export interface ModerationDecision {
+  target_kind: ModeratedKind;
+  target_id: string;
+  item_id?: string;
+  hidden: boolean;
+  reason: string;
+  ground?: ModerationGround;
+  excerpt: string;
+  decided_at: string;
+  appeal?: Appeal;
 }

@@ -129,5 +129,6 @@ func (h *Handler) RevertItem(w http.ResponseWriter, r *http.Request) {
 		handleStoreError(w, r, err)
 		return
 	}
+	h.trace(r, middleware.GetUserID(r.Context()), model.TraceItem, model.TraceUpdate, id.String())
 	respondJSON(w, http.StatusOK, updated)
 }

@@ -137,4 +137,56 @@ describe("NotificationBell", () => {
     await flushPromises();
     expect(api.read).toHaveBeenCalledWith(["n1"]);
   });
+
+  // Phase 8, lot 4b : un masquage, ou la réponse à sa contestation, mène à la page de la décision et de son recours.
+  it("mène un masquage et la réponse à sa contestation vers la page de la décision", async () => {
+    const note = (
+      id: string,
+      kind: string,
+      payload: Record<string, unknown>,
+    ) => ({
+      id,
+      kind,
+      payload,
+      created_at: "2026-11-21T10:00:00Z",
+    });
+    api.list.mockResolvedValue({
+      data: [
+        note("n1", "comment_hidden", {
+          item_id: "i1",
+          reason: "Hors sujet",
+          ground: "terms",
+          target_kind: "comment",
+          target_id: "c1",
+        }),
+        note("n2", "appeal_upheld", {
+          target_kind: "review",
+          target_id: "r1",
+          decision: "Injure confirmée.",
+        }),
+        note("n3", "review_hidden", { item_id: "i2", reason: "Ancien" }),
+      ],
+      total: 3,
+      page: 1,
+      per_page: 10,
+      unread: 3,
+    });
+    const w = await mountBell("user");
+    await w.find('[data-test="notification-bell"]').trigger("click");
+    await flushPromises();
+    const links = [
+      ...document.querySelectorAll<HTMLAnchorElement>(
+        '[data-test="notification-panel"] li a',
+      ),
+    ];
+    expect(links.map((a) => a.getAttribute("href"))).toEqual([
+      "/decision/comment/c1",
+      "/decision/review/r1",
+      // Masquage antérieur au lot 4b : sans contenu visé, la fiche.
+      "/items/i2",
+    ]);
+    expect(links[1]!.textContent).toContain(
+      "Votre contestation a été rejetée : Injure confirmée.",
+    );
+  });
 });

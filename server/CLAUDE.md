@@ -3,7 +3,7 @@
 Module : `github.com/shinsaber/colec` · Entrée : `main.go` · Config par variables
 d'environnement (`config/config.go`) : `DATABASE_URL` et `JWT_SECRET` (≥ 32 caractères) sont
 **obligatoires** (le serveur refuse de démarrer sinon) ; `PORT`, `ACCESS_TOKEN_TTL` (15m),
-`REFRESH_TOKEN_TTL` (720h), `LOGIN_RATE_LIMIT` (10/min/IP, deux compteurs : identifiants / session), `UPLOAD_DIR`, `MAX_UPLOAD_SIZE`, `UPLOAD_RATE_LIMIT` (60 fichiers/h/compte, admins exemptés), `UPLOAD_RATE_BYTES` (300 Mio/h/compte), `UPLOAD_PURGE_INTERVAL` (24h, `0` désactive la purge automatique), `MAX_IMPORT_SIZE` (20 Mio), `GRAPH_MAX_NODES` (500), `TRUSTED_PROXY` (false), `EXTERNAL_USER_AGENT` (User-Agent envoyé à Wikidata / BnF), `MEMBER_INVITES` (false : seuls les admins invitent), `PROPOSAL_QUOTA` (5), `LOG_FORMAT` (json), `LOG_LEVEL` (info) ont un défaut.
+`REFRESH_TOKEN_TTL` (720h), `LOGIN_RATE_LIMIT` (10/min/IP, deux compteurs : identifiants / session), `UPLOAD_DIR`, `MAX_UPLOAD_SIZE`, `UPLOAD_RATE_LIMIT` (60 fichiers/h/compte, admins exemptés), `UPLOAD_RATE_BYTES` (300 Mio/h/compte), `UPLOAD_STORAGE_QUOTA` (1 Gio par compte en tout, admins exemptés), `UPLOAD_PURGE_INTERVAL` (24h, `0` désactive la purge automatique), `MAX_IMPORT_SIZE` (20 Mio), `GRAPH_MAX_NODES` (500), `TRUSTED_PROXY` (false), `EXTERNAL_USER_AGENT` (User-Agent envoyé à Wikidata / BnF), `MEMBER_INVITES` (false : seuls les admins invitent), `CATALOG_LICENSE` (vide : licence du catalogue écrite dans son export, `CC0-1.0`, `CC-BY-4.0` ou `CC-BY-SA-4.0`), `LOG_DIR` (vide : sortie standard ; un fichier par jour sinon, production : `/var/log/colec`), `LOG_RETENTION_DAYS` (183), `PROPOSAL_QUOTA` (5), `LOG_FORMAT` (json), `LOG_LEVEL` (info) ont un défaut.
 
 ## Couches (`internal/`)
 
@@ -15,8 +15,10 @@ d'environnement (`config/config.go`) : `DATABASE_URL` et `JWT_SECRET` (≥ 32 ca
 | `middleware` | Six niveaux d'accès du `Router()` : public ; `OptionalAuthenticate` (routes `/public/…`, `/share` : anonyme ou jeton valide) ; `Authenticate` (JWT HS256, `exp` obligatoire) ; `RequireRole(admin, contributor)` (écriture du catalogue, modération des propositions, import externe) ; `RequireRole(admin, moderator)` (modération des avis, I-1) ; `RequireAdmin` (méta-types, administration, suppression d'item). Plus `RateLimiter` (`/auth/*`, deux compteurs), `TrustedProxyRealIP`, `RequestLogger` |
 | `validator`  | `ValidateAttributes(schema, data)` + `FormatValidationError`                                         |
 | `testutil`   | `MockStore` (champs `XxxFn`), `NewTestServer`, `AdminToken`/`UserToken`, `AuthHeader` ; `RouteHits` : ce que chaque route a répondu aux serveurs de test, statut et code d'erreur (`Answer` ; gardes G1 et G2) |
-| `guard`      | Support des tests de garde : listes d'exceptions `écart \| raison` qui ne font que diminuer (`Load`, `Diff`, `Check`) |
+| `guard`      | Support des tests de garde : listes d'exceptions `écart \| raison` qui ne font que diminuer (`Load`, `Diff`, `Check`), et listes de déclarations `chose \| raison` (`CheckDeclared` : cookies G15, carte des données personnelles G16) |
 | `tools/covercheck` | Commande de la CI : compare un profil de couverture aux planchers de `coverage-floors.txt` |
+| `tools/notices` | Commande de la construction de l'image (Phase 8, lot 7) : notices des modules compilés dans le binaire (`go list -deps`) et de la bibliothèque standard, écrites dans `/usr/share/licenses/colec-server/` ; un module sans fichier de licence la fait échouer (garde `TestEveryModuleOfTheServerHasALicence`) |
+| `pow`        | Anti-robot sans tiers (Phase 8, lot 4) : défi de preuve de travail signé par HMAC (`Issuer.New`), vérifié une seule fois avant son échéance (`Verify`) ; `Hash(sel, n)`, pendant de `web/src/lib/pow.ts` |
 | `label`      | `Render(schema, attrs, lang)` : libellé d'un item via `x-label` ; `PropertyKeys(schema)` : clés dans l'ordre d'affichage, **seule lecture de `x-order`** côté Go (garde `TestXOrderReadByLabelOnly`, utilisée par `privacy`, `csvexport`, `collstats`, `review`) — pendant de `web/src/lib/schema.ts`, cas partagés avec Vitest dans `web/tests/fixtures/label-cases.json` |
 | `itemquery`  | Recherche avancée de `GET /items` : filtres `attr.<clé>[.<op>]`, tri `attr.<clé>`, requête plein texte — validés contre le schéma du type (pendant de `web/src/lib/itemSearch.ts`) |
 | `collstats`  | Statistiques d'une collection (P4-1) déduites du schéma du CollectionType : nombres, répartitions (enum, booléen), mois des dates, ajouts par mois ; la complétude (relations `x-completeness`) est calculée en SQL dans `store/stats.go` |
@@ -63,6 +65,17 @@ d'environnement (`config/config.go`) : `DATABASE_URL` et `JWT_SECRET` (≥ 32 ca
   `NewPaginatedResponse` remplace un slice `nil` (rien trouvé) par un slice vide ; une liste sans enveloppe le fait dans
   son handler (`ListTags`, `ListItemCollections`). Audit U-004 : le front lisait `null` et cassait.
 - Lire un corps JSON avec `decodeJSON(w, r, &in)` + `respondDecodeError(w, err)` (limite 1 Mio → 413).
+- Jeton d'un lien public (invitation, partage, lien d'ami, suivi d'un signalement) : lu par `tokenOf(r)` dans l'en-tête
+  `X-Token` (`TokenHeader`), **jamais** dans le chemin ni en paramètre de requête, que le journal d'erreurs de nginx
+  écrit en entier (Phase 8 lot 5 ; garde `TestNoSecretInPathNorLogs`, qui lit aussi la spec). Un jeton qu'on accepte ou
+  qu'on consomme va dans le corps.
+- Durcissement (Phase 8 lot 5, migration 038) : chaque membre garde au plus `model.MaxNotifications` notifications
+  (`CreateNotifications` retire les plus anciennes) ; `moderation_log` est en ajout seul par déclencheur (seules la mise à
+  `NULL` d'un compte supprimé et la purge de `RunRetention`, qui pose `colec.retention` dans sa transaction, passent) :
+  **une règle de purge qui touche le journal passe par `purge`** ; l'envoi d'une image vérifie ses deux quotas avant de
+  lire le formulaire et compte un fichier nouveau dans `uploads` (`RecordUpload`, `UploadUsage`), que la purge des images
+  oublie (`ForgetUploads`). Lectures publiques bornées par adresse IP dans nginx (zone `public_reads`, garde
+  `TestNginxLimitsPublicReads`) : **une nouvelle route publique** entre dans la `location` de cette zone.
 - Logs : `log/slog` (JSON par défaut, `LOG_FORMAT=text` en dev) ; `respondInternal(w, r, err, msg)` et
   `handleStoreError(w, r, err)` loguent la cause des 500 avec le `request_id` — ne jamais renvoyer `err` au client.
 - `GET /api/v1/healthz` (public) ping la base : 200 `{"status":"ok"}` ou 503.
@@ -71,6 +84,38 @@ d'environnement (`config/config.go`) : `DATABASE_URL` et `JWT_SECRET` (≥ 32 ca
   fond s'ajoute à la liste passée à `runServer` et surveille le contexte qu'elle reçoit.
 - Erreurs comparées par `errors.Is` / `errors.As`, jamais par `==` ni par assertion de type : le linter
   `errorlint` le vérifie (audit Q-023).
+- Textes légaux (`handler/legal.go`, `store/legal.go`, Phase 8, migrations 031 et 032 ; sortes `legal_notice`, `terms`,
+  `privacy`, `sources`) : une version par publication
+  (`PublishLegalDocument`, numéro calculé dans l'`INSERT`, deux publications simultanées → 409 `conflict`), lecture
+  publique sans jeton ; les conditions qui `requires_acceptance` posent `pending_terms_version` sur `/auth/me` et les
+  réponses de connexion (`withPendingTerms`, défaut du `MockStore` : rien à accepter) ; l'inscription vérifie
+  `terms_version` contre `TermsStatus` (`acceptedTerms` : 400 `terms_required`, 409 `terms_outdated`) et l'enregistre
+  avec sa date.
+- Conservation (`handler/retention.go`, `store/retention.go`, Phase 8 lots 3 et 7, migrations 034 et 039 ; décret
+  n° 2021-1362) : `h.trace(r, userID, op, action, ref)` après le succès de toute création, modification ou suppression
+  d'un contenu (compte, profil, avis, commentaire, article, proposition, image ; item et relation par un contributeur
+  ou un admin) — **un nouveau contenu public, ou une nouvelle écriture d'un contenu tracé, ajoute son appel**, avec sa
+  nature (`model.TraceCreate`, `TraceUpdate`, `TraceDelete`) ; un import qui écrit le catalogue passe par `traceImport`
+  (origine : `catalog`, `external:<connecteur>`, `proposal:<id>`). `RecordTrace` lit le nom du compte dans `users`, ou
+  dans `closed_accounts` quand il vient de se supprimer. `RunRetention` (quotidien) : `retentionRules` (une règle par
+  sorte de ligne, durées `model.Retain*` : un an = 366 jours ; nom et e-mail d'un compte fermé cinq ans, empreinte de
+  son mot de passe un an) puis les journaux de `LOG_DIR` (`logfile.Purge`). Le journal va dans `LOG_DIR` par
+  `internal/logfile.Daily` quand il est posé (`main.go`).
+- Droits sur ses données (`handler/account_data.go`, `store/account_data.go`, Phase 8 lot 2, migration 033) : export
+  (`accountSections`, une requête par table, `to_jsonb(t) - secrets`, nommées comme leur table : le test
+  `TestAccountExportCoversPersonalData` les compare à la carte), `ChangeEmail`, `DeleteAccount` (identifiants dans
+  `closed_accounts`, contributions anonymisées ou effacées, puis `DELETE FROM users` et les règles du schéma). Une
+  suppression s'écrit au journal (`account deleted` : compte, choix d'effacer, par un admin ou non), pour être refaite après
+  une restauration (`docs/exploitation.md` § 4). Le
+  compte « membre supprimé » (`users.ghost`, `ensureGhost`) ne se liste, ne se connecte, ne reçoit ni notification ni
+  lien de réinitialisation, ne se modifie ni ne se supprime : **toute nouvelle requête qui liste ou adresse un compte
+  ajoute `NOT ghost`**.
+- Données personnelles (Phase 8, garde G16, `TestPersonalDataIsMapped`, intégration) : toute clé étrangère vers `users`
+  (avec sa règle `ON DELETE`) et toute colonne de `users` figurent dans `store/testdata/personal_data.txt`, avec leur
+  sort à la suppression du compte et leur présence dans l'export. Une table qui nomme un membre, ou une règle changée,
+  fait échouer le garde tant que sa ligne n'est pas écrite. Un cookie posé par le serveur est un `http.Cookie` au nom
+  littéral, déclaré dans `handler/testdata/cookies.txt` (G15, vide : aucun cookie) ; la CSP de nginx ne nomme aucune
+  origine tierce (G14, `TestCSPNamesNoThirdParty`).
 - Schéma : toute clé étrangère a un index dont elle est la première colonne, sauf exception justifiée dans
   `store/testdata/unindexed_foreign_keys.txt` (`TestForeignKeysAreIndexed`, intégration ; audit Q-019). Une table
   ajoutée sans index sur ses clés fait échouer le garde.
@@ -81,11 +126,18 @@ d'environnement (`config/config.go`) : `DATABASE_URL` et `JWT_SECRET` (≥ 32 ca
   par compte, admins exemptés, 429 `upload_quota`), purge automatique `RunUploadPurge` (`UPLOAD_PURGE_INTERVAL`) en plus
   du bouton admin ; `purgeUploads` est la logique commune.
 - Auth : access token JWT court (`Auth.GenerateToken`) + refresh token opaque dont seul le hash
-  SHA-256 est stocké (`store/refresh_token.go`, rotation à chaque `/auth/refresh`).
+  SHA-256 est stocké (`store/refresh_token.go`, rotation à chaque `/auth/refresh`). Depuis le lot 5b de la Phase 8, le
+  refresh token ne voyage que dans le cookie `__Secure-colec_refresh` (`handler/session_cookie.go` : `HttpOnly`,
+  `Secure`, `SameSite=Strict`, `Path=/api/v1/auth`, déclaré au garde G15), posé par `issueTokens` (connexion,
+  inscription, nouveau mot de passe, refresh), relu par `sessionToken` avec l'en-tête `X-Colec-Client` exigé
+  (`/auth/refresh`, `/auth/logout`), effacé par la déconnexion et par un refresh refusé ; aucune réponse ne le
+  contient.
 - Comptes (`handler/account.go`, `store/account.go`, P4-0) : invitations et liens de réinitialisation suivent le même
   principe (jeton aléatoire `newToken` montré une fois, seul son hash stocké, lien construit par le front). Inscription
   en une transaction (invitation verrouillée `FOR UPDATE`). Désactiver un compte, changer ou réinitialiser son mot de
   passe révoque ses refresh tokens ; `Login` / `Refresh` refusent un compte désactivé (401 `account_disabled`).
+  Désactiver exige un motif (`disabled_reason`, 422 sinon ; Phase 8 lot 4b), que `Login` donne dans `details.reason`
+  une fois le mot de passe vérifié, jamais avant.
   `UpdateUser` verrouille les admins et refuse de retirer le dernier actif (`store.ErrLastAdmin` → 409 `last_admin`).
   Toute colonne qui référence un envoi (comme `users.avatar`) doit figurer dans `ReferencedUploads` (purge des images).
 - Historique du catalogue (P4-3a, migration 010) : des déclencheurs PostgreSQL écrivent `item_history` /
@@ -122,6 +174,29 @@ d'environnement (`config/config.go`) : `DATABASE_URL` et `JWT_SECRET` (≥ 32 ca
   (`dismissed`, `handled_by` vide), il ne compte pas chez le signaleur (`ModerationRecap`, audit Q-013). Les réactions ne modèrent jamais. Écritures sociales limitées par heure et par compte (`handler/rate.go` :
   avis 60, signalements 20, réactions 300, commentaires 120, articles 10, réservations 60, prêts à un membre 120 ;
   recommandations, demandes d'ami et liens d'ami 20 par jour ; admins exemptés ; 429 `rate_limited`).
+- Signalements de visiteurs (`handler/notice.go`, `store/notice.go`, Phase 8 lot 4a, migration 035 ; DSA art. 16) :
+  table `notices`, à part de `reports` (notifiant hors compte, cible = adresse). Routes publiques derrière le limiteur
+  des routes d'authentification ; `POST /notices` exige un défi `pow` résolu (`GET /notices/challenge`, clé dérivée de
+  `JWT_SECRET`, 400 `challenge_failed`) ; nom et e-mail facultatifs pour `child_abuse` seulement. Lien de suivi : jeton
+  `newToken` montré une fois, hash seul gardé, lu par `GET /notices/status?token=…` (jamais dans un chemin). Décision
+  par la modération (`DecideNotice`, état gardé en SQL, 409 `notice_state`), motifs obligatoires ; `open_notices` dans
+  `GET /moderation/count`. Le motif `illegal` des membres passe en tête de la file (`ListModerationQueue`).
+- Exposé des motifs et contestations (`handler/appeal.go`, `store/appeal.go`, Phase 8 lot 4b, migration 036 ; DSA
+  art. 17 et 20) : un masquage exige un fondement (`model.ModerationGrounds` : `terms`, `illegal`), écrit au journal
+  et dans la notification avec le contenu visé (`target_kind`, `target_id`). L'auteur lit le dernier masquage de son
+  contenu (`ModerationDecisionOf`, sans le nom du modérateur ni du décideur) et le conteste tant qu'il est masqué (une
+  contestation ouverte par contenu, 409 `appeal_exists` / `appeal_state`). `DecideAppeal` rétablit dans la même
+  transaction que la décision (`moderationStep.apply`, partagé avec `Moderate`), `ErrNotHidden` → 409
+  `moderation_state` ; jamais par l'auteur (403 `own_content`) ni par le modérateur qui a masqué, sauf un admin (403
+  `own_decision`). Un rétablissement direct clôt la contestation ouverte. `open_appeals` dans `GET /moderation/count`.
+- Profils signalés (`store/profile_moderation.go`, `hideProfileSQL` / `restoreProfileSQL` de `store/moderation.go`,
+  Phase 8 lot 4c, migration 037 ; décision du mainteneur : mise à l'écart réversible) : un profil se signale par son
+  nom (`ReportCreate.Username`, l'identifiant d'un compte n'est jamais public), seulement s'il montre au lecteur plus
+  que son nom. Masquer **déplace** nom affiché, présentation et avatar dans `hidden_profiles` (vidés dans `users` : aucune
+  lecture du store n'a de filtre à porter) ; `UpdateProfile` écrit dans la copie tant qu'elle existe ;
+  `withHiddenProfile` la montre au seul titulaire (`/auth/me`, `PUT /me/profile`, réponses de connexion,
+  `profile_hidden`) ; rétablir la remet en place. **Toute nouvelle colonne publique d'un profil suit la mise à l'écart**
+  (les deux requêtes et `UpdateProfile`) ; l'avatar mis à l'écart reste dans `ReferencedUploads`.
 - Articles (`handler/article.go`, `store/article.go`, I-3) : `pending` pour un membre (et après modification),
   `published` directement pour un admin ou un modérateur ; validation par `ReviewArticle` (jamais son propre article) ;
   lien `http(s)` vérifié, jamais récupéré ; motif d'un refus : 500 caractères au plus. Le fil d'un article n'existe
@@ -222,7 +297,7 @@ Politique commune au projet : [`docs/tests.md`](../docs/tests.md) (règle 8 du `
 - **Planchers de couverture** : `coverage-floors.txt`, vérifié en CI par `internal/tools/covercheck` sur le profil
   fusionné des tests unitaires et d'intégration (PostgreSQL requis) :
   `go test -tags integration -shuffle=on -coverpkg=./... -coverprofile=cover.out ./... && go run ./internal/tools/covercheck cover.out`.
-  Ensemble 84 %, `handler` 82 %, `store` 84 % (relevés au lot E), `connectors` 82 %, `dbmigrate` 70 %, `config` 66 %, tout autre paquet
+  Ensemble 84 %, `handler` 82 %, `store` 84 % (relevés au lot E), `connectors` 82 %, `dbmigrate` 70 %, `config` 71 % (relevé au lot 5 de la Phase 8), tout autre paquet
   de `internal/` 90 % (un nouveau paquet aussi ; `domains` et `model` sont à 90,0 % : tout code ajouté sans test y fait
   échouer la CI). Jamais baissés sans décision du mainteneur ; `covercheck` signale un plancher à relever (mesure
   supérieure de 2 points) ; cibles de la branche `correctifs-audit-2026-11` : `handler` et `store` à 80 %.

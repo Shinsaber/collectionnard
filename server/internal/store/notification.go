@@ -21,8 +21,15 @@ func (s *PgStore) CreateNotifications(ctx context.Context, userIDs []uuid.UUID, 
 	if err != nil {
 		return err
 	}
-	_, err = s.pool.Exec(ctx, `INSERT INTO notifications (user_id, kind, payload)
-		SELECT DISTINCT u, $2, $3::jsonb FROM unnest($1::uuid[]) u`, userIDs, kind, raw)
+	if _, err := s.pool.Exec(ctx, `INSERT INTO notifications (user_id, kind, payload)
+		SELECT DISTINCT u.id, $2, $3::jsonb FROM users u WHERE u.id = ANY($1::uuid[]) AND NOT u.ghost`, userIDs, kind, raw); err != nil {
+		return err
+	}
+	// Each recipient keeps at most model.MaxNotifications (Phase 8, lot 5): the oldest go first.
+	_, err = s.pool.Exec(ctx, `DELETE FROM notifications n USING (
+			SELECT id FROM (SELECT id, row_number() OVER (PARTITION BY user_id ORDER BY created_at DESC, id DESC) AS rank
+				FROM notifications WHERE user_id = ANY($1::uuid[])) ranked WHERE rank > $2) old
+		WHERE n.id = old.id`, userIDs, model.MaxNotifications)
 	return err
 }
 

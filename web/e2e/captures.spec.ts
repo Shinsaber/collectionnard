@@ -4,7 +4,7 @@
 import { mkdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { test, type Page } from "@playwright/test";
-import { donnees, session, type Donnees } from "./donnees";
+import { connecter, donnees, session, type Donnees } from "./donnees";
 
 const etiquette = (process.env.CAPTURES ?? "courant").replace(
   /[^\p{L}\p{N}_-]/gu,
@@ -129,6 +129,7 @@ for (const scene of SCENES)
           valeur,
         );
         const page = await context.newPage();
+        await connecter(page, scene.compte);
         await page.goto(scene.chemin(donnees()));
         await page.locator("h1").first().waitFor();
         await page.waitForLoadState("networkidle");

@@ -90,3 +90,27 @@ func TestCheck(t *testing.T) {
 	// Le vrai testing.T satisfait l'interface.
 	var _ Reporter = t
 }
+
+func TestCheckDeclared(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "cookies.txt")
+	if err := os.WriteFile(file, []byte("# Cookies posés.\nsession | authentification\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	ok := &fakeT{}
+	CheckDeclared(ok, file, []string{"session"})
+	if len(ok.errors)+len(ok.fatals) != 0 {
+		t.Errorf("unexpected reports: %v %v", ok.errors, ok.fatals)
+	}
+	drift := &fakeT{}
+	CheckDeclared(drift, file, []string{"suivi"})
+	if len(drift.errors) != 2 ||
+		!strings.HasPrefix(drift.errors[0], "session — déclaration devenue inutile : la retirer de "+file) ||
+		!strings.HasPrefix(drift.errors[1], "suivi — non déclaré dans "+file+" : le déclarer") {
+		t.Errorf("got %v", drift.errors)
+	}
+	missing := &fakeT{}
+	CheckDeclared(missing, filepath.Join(t.TempDir(), "absente.txt"), nil)
+	if len(missing.fatals) != 1 {
+		t.Errorf("a missing list must be fatal, got %v", missing.fatals)
+	}
+}

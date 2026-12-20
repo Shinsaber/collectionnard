@@ -42,6 +42,8 @@ const en: typeof fr = {
     image_too_large:
       "Image too large (25 megapixels at most): shrink it before sending.",
     upload_quota: "Image upload quota reached for this hour: try again later.",
+    storage_quota:
+      "You have used up the room kept for your images: remove some you no longer use first.",
     validation_error: "Invalid data",
     rate_limited: "Too many attempts, please retry in a moment",
     timeout: "The server took too long to respond",
@@ -106,6 +108,16 @@ const en: typeof fr = {
     blocked: "This member does not accept your interactions.",
     author_not_named:
       "This content does not name its author: it cannot be blocked, report it instead.",
+    terms_required: "Accept the terms of use to create your account.",
+    terms_outdated:
+      "The terms of use have just changed: read them again, then accept the new version.",
+    challenge_failed: "The anti-robot check failed or expired: try again.",
+    notice_state: "This notice is already decided.",
+    appeal_exists: "An appeal of this decision is already open.",
+    appeal_state:
+      "This appeal can no longer change: the content is no longer hidden, or the decision is made.",
+    own_decision:
+      "Another moderator, or an admin, decides on the appeal of your own hide.",
   },
 };
 

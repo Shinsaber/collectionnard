@@ -26,6 +26,11 @@ const en: typeof fr = {
     article_hidden:
       "One of your articles was hidden by the moderation: {reason}",
     article_restored: "One of your articles was restored by the moderation",
+    profile_hidden: "Your profile was hidden by the moderation: {reason}",
+    profile_restored: "Your profile was restored by the moderation",
+    appeal_upheld: "Your appeal was rejected: {decision}",
+    appeal_overturned:
+      "Your appeal was granted, the content is restored: {decision}",
     article_comment: "{by} commented on an article",
     recommendation: "{by} recommends an item to you",
     friend_request: "{by} would like to be friends",

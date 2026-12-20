@@ -63,9 +63,41 @@ type Store interface {
 	ListInvitations(ctx context.Context, createdBy *uuid.UUID) ([]model.Invitation, error)
 	DeleteInvitation(ctx context.Context, id uuid.UUID) error
 	CheckInvitation(ctx context.Context, tokenHash string) (time.Time, error)
-	RegisterWithInvitation(ctx context.Context, tokenHash, username, email, passwordHash string) (*model.User, error)
+	RegisterWithInvitation(ctx context.Context, tokenHash, username, email, passwordHash string, termsVersion *int) (*model.User, error)
 	CreatePasswordReset(ctx context.Context, userID uuid.UUID, tokenHash string, createdBy uuid.UUID, expiresAt time.Time) error
 	ResetPassword(ctx context.Context, tokenHash, passwordHash string) error
+
+	// Rights of a member on their data (Phase 8, lot 2)
+	ChangeEmail(ctx context.Context, id uuid.UUID, email string) (*model.User, error)
+	ExportAccount(ctx context.Context, id uuid.UUID) (map[string]json.RawMessage, error)
+	DeleteAccount(ctx context.Context, id uuid.UUID, erase, byAdmin bool) error
+
+	// Notices of illegal content from anyone (Phase 8, lot 4)
+	CreateNotice(ctx context.Context, in model.NoticeCreate, tokenHash string) error
+	NoticeStatusByToken(ctx context.Context, tokenHash string) (*model.NoticeStatus, error)
+	ListNotices(ctx context.Context, status string, pg model.Pagination) ([]model.Notice, int, error)
+	CountOpenNotices(ctx context.Context) (int, error)
+	DecideNotice(ctx context.Context, id, by uuid.UUID, in model.NoticeDecision) (*model.Notice, error)
+
+	// Statement of reasons and appeals of a hide (Phase 8, lot 4b)
+	ModerationDecisionOf(ctx context.Context, kind string, targetID, authorID uuid.UUID) (*model.ModerationDecision, error)
+	CreateAppeal(ctx context.Context, kind string, targetID, authorID uuid.UUID, message string) (*model.Appeal, error)
+	GetAppeal(ctx context.Context, id uuid.UUID) (*model.Appeal, error)
+	ListAppeals(ctx context.Context, status string, pg model.Pagination) ([]model.Appeal, int, error)
+	CountOpenAppeals(ctx context.Context) (int, error)
+	DecideAppeal(ctx context.Context, id, moderatorID uuid.UUID, in model.AppealDecision) (*model.Appeal, error)
+	HiddenProfile(ctx context.Context, userID uuid.UUID) (*model.HiddenProfile, error)
+
+	// Retention (Phase 8, lot 3)
+	RecordTrace(ctx context.Context, tr model.Trace) error
+	PurgeExpired(ctx context.Context, now time.Time) (map[string]int64, error)
+
+	// Legal documents and acceptance of the terms (Phase 8, lot 1)
+	GetLegalDocument(ctx context.Context, kind string, version int) (*model.LegalDocument, error)
+	PublishLegalDocument(ctx context.Context, kind string, in model.LegalDocumentCreate, by uuid.UUID) (*model.LegalDocument, error)
+	TermsStatus(ctx context.Context) (model.TermsStatus, error)
+	PendingTermsVersion(ctx context.Context, userID uuid.UUID) (*int, error)
+	AcceptTerms(ctx context.Context, userID uuid.UUID, version int) error
 
 	// RefreshToken (hash SHA-256 du token, jamais le token brut)
 	CreateRefreshToken(ctx context.Context, userID uuid.UUID, tokenHash string, expiresAt time.Time) error
@@ -109,7 +141,7 @@ type Store interface {
 	GetReviewStats(ctx context.Context, itemID, viewer uuid.UUID, levels []string) (*model.ReviewStats, error)
 	GetMyReview(ctx context.Context, itemID, userID uuid.UUID) (*model.Review, error)
 	PutReview(ctx context.Context, itemID, userID uuid.UUID, in model.ReviewWrite) (*model.Review, error)
-	DeleteReview(ctx context.Context, itemID, userID uuid.UUID) error
+	DeleteReview(ctx context.Context, itemID, userID uuid.UUID) (uuid.UUID, error)
 	ListUserReviews(ctx context.Context, userID uuid.UUID, levels []string, pg model.Pagination) ([]model.Review, int, error)
 
 	// Moderation and reactions (I-1)
@@ -118,7 +150,7 @@ type Store interface {
 	CountModerationQueue(ctx context.Context) (int, error)
 	ListModerationQueue(ctx context.Context, pg model.Pagination) ([]model.ModerationItem, int, error)
 	ModerationRecap(ctx context.Context, userID uuid.UUID) (*model.ModerationRecap, error)
-	Moderate(ctx context.Context, kind string, targetID, moderatorID uuid.UUID, action, reason string) (*model.ModerationResult, error)
+	Moderate(ctx context.Context, kind string, targetID, moderatorID uuid.UUID, action, reason, ground string) (*model.ModerationResult, error)
 
 	// Comments (I-2)
 	ListComments(ctx context.Context, kind string, targetID, viewer uuid.UUID, pg model.Pagination) ([]model.Comment, int, error)
@@ -308,4 +340,8 @@ type Store interface {
 	// Uploads: file names (without path) referenced by any attribute (items,
 	// relations, collection items), for the purge of unused images.
 	ReferencedUploads(ctx context.Context) ([]string, error)
+	// Cumulated quota of the images an account stores (Phase 8, lot 5)
+	RecordUpload(ctx context.Context, userID uuid.UUID, name string, size int64) error
+	UploadUsage(ctx context.Context, userID uuid.UUID) (int64, error)
+	ForgetUploads(ctx context.Context, names []string) error
 }

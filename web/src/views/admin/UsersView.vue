@@ -65,7 +65,7 @@
             />
           </template>
         </ElTableColumn>
-        <ElTableColumn width="190" align="right">
+        <ElTableColumn width="300" align="right">
           <template #default="{ row }">
             <!-- Nommé par son compte, et occupé le temps de la requête : un double clic créait deux liens (audit U-048). -->
             <ElButton
@@ -80,6 +80,21 @@
             >
               <i class="pi pi-key mr-2" aria-hidden="true"></i>
               {{ t("account.users.resetLink") }}
+            </ElButton>
+            <!-- Phase 8 : son propre compte se supprime depuis « Mon profil ». -->
+            <ElButton
+              v-if="(row as User).id !== auth.user?.id"
+              size="small"
+              type="danger"
+              plain
+              :loading="deleting === (row as User).id"
+              :aria-label="
+                t('account.users.deleteFor', { name: (row as User).username })
+              "
+              data-test="delete-user"
+              @click="remove(row as User)"
+            >
+              {{ t("account.users.delete") }}
             </ElButton>
           </template>
         </ElTableColumn>
@@ -114,6 +129,7 @@ import { userApi } from "@/api/client";
 import { useAuthStore } from "@/stores/auth";
 import { useNotify } from "@/composables/useNotify";
 import { useConfirmDialog } from "@/composables/useConfirmDialog";
+import { useReasonPrompt } from "@/composables/useReasonPrompt";
 import PageHeader from "@/components/common/PageHeader.vue";
 import InvitationsCard from "@/components/account/InvitationsCard.vue";
 import OneTimeLinkDialog from "@/components/account/OneTimeLinkDialog.vue";
@@ -124,6 +140,7 @@ const { t } = useI18n();
 const auth = useAuthStore();
 const { notifyError, notifySuccess } = useNotify();
 const { confirm } = useConfirmDialog();
+const { askReason } = useReasonPrompt();
 
 const users = ref<User[]>([]);
 const total = ref(0);
@@ -154,12 +171,10 @@ async function load(p = page.value) {
 }
 
 /**
- * Question posée avant une modification, ou `null` : désactiver un compte, le promouvoir modérateur ou administrateur,
- * lui retirer le rôle administrateur (audit U-041 : un choix sur la mauvaise ligne donnait aussitôt tous les droits).
+ * Question posée avant un changement de rôle, ou `null` : le promouvoir modérateur ou administrateur, lui retirer le
+ * rôle administrateur (audit U-041 : un choix sur la mauvaise ligne donnait aussitôt tous les droits).
  */
 function question(u: User, change: UserUpdate): string | null {
-  if (change.disabled)
-    return t("account.users.disableConfirm", { name: u.username });
   const role = change.role;
   if (!role || role === u.role) return null;
   const params = { name: u.username, role: t(`account.roles.${role}`) };
@@ -170,8 +185,18 @@ function question(u: User, change: UserUpdate): string | null {
 }
 
 async function update(u: User, change: UserUpdate) {
-  const message = question(u, change);
-  if (message && !(await confirm({ message, danger: true }))) return;
+  if (change.disabled) {
+    // Une désactivation dit pourquoi (Phase 8, lot 4b) : la personne lit le motif quand elle tente de se connecter.
+    const reason = await askReason({
+      message: t("account.users.disableConfirm", { name: u.username }),
+      action: t("account.users.disable"),
+    });
+    if (reason === null) return;
+    change = { ...change, disabled_reason: reason };
+  } else {
+    const message = question(u, change);
+    if (message && !(await confirm({ message, danger: true }))) return;
+  }
   try {
     const updated = await userApi.update(u.id, change);
     users.value = users.value.map((x) => (x.id === u.id ? updated : x));
@@ -194,6 +219,30 @@ async function resetLink(u: User) {
     notifyError(e);
   } finally {
     linking.value = null;
+  }
+}
+
+/** Phase 8, lot 2 : ses avis, commentaires et articles sont effacés, son nom et son e-mail gardés cinq ans (lot 7). */
+const deleting = ref<string | null>(null);
+async function remove(u: User) {
+  const name = u.username;
+  const ok = await confirm({
+    message: t("account.users.deleteConfirm", { name }),
+    confirmText: t("account.users.delete"),
+    danger: true,
+  });
+  if (!ok) return;
+  deleting.value = u.id;
+  try {
+    await userApi.delete(u.id);
+    notifySuccess(t("account.users.deleted", { name }));
+    await load(
+      users.value.length === 1 && page.value > 1 ? page.value - 1 : page.value,
+    );
+  } catch (e) {
+    notifyError(e);
+  } finally {
+    deleting.value = null;
   }
 }
 

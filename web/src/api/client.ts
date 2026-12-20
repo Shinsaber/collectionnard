@@ -1,12 +1,29 @@
 import axios, { type InternalAxiosRequestConfig } from "axios";
 import {
-  clearTokens,
+  closeSession,
   getAccessToken,
-  getRefreshToken,
-  setTokens,
-} from "./tokens";
+  markSessionExpired,
+  openSession,
+  sessionAccount,
+} from "./session";
 import type {
+  AccountDeletion,
+  Appeal,
+  AppealDecision,
   Article,
+  ModeratedKind,
+  ModerationDecision,
+  ModerationGround,
+  EmailChange,
+  LegalDocument,
+  Notice,
+  NoticeCreate,
+  NoticeDecision,
+  NoticeStatus,
+  PowChallenge,
+  LegalDocumentCreate,
+  LegalKind,
+  ThirdPartyLicense,
   ArticleWrite,
   Block,
   BlockCreate,
@@ -44,7 +61,6 @@ import type {
   RegisterRequest,
   ResetLink,
   UserUpdate,
-  RefreshRequest,
   User,
   ItemType,
   ItemTypeCreate,
@@ -107,7 +123,6 @@ import type {
 import { i18n } from "@/i18n";
 import { clearOfflineData } from "@/lib/offlineDb";
 import { clearScanEntries } from "@/lib/scanEntries";
-import { markSessionExpired } from "./session";
 
 const BASE_URL = "/api/v1";
 
@@ -126,19 +141,34 @@ declare module "axios" {
   }
 }
 const publicRead = { publicRead: true };
+/** Jeton d'un lien public, en en-tête (Phase 8, lot 5) : ni le chemin ni la requête d'un appel, que les journaux écrivent. */
+const linkToken = (token: string) => ({ headers: { "X-Token": token } });
 
-// Inject the access token
-http.interceptors.request.use((config) => {
+/**
+ * En-tête que `/auth/refresh` et `/auth/logout` exigent avec le cookie de session (Phase 8, lot 5b) : un formulaire
+ * d'un autre site ne peut pas le poser.
+ */
+const SESSION_HEADER = { "X-Colec-Client": "1" };
+
+/** Routes d'authentification qui n'ont pas besoin d'une session (connexion, inscription, invitation…). */
+const sessionless = (url: string) =>
+  url.startsWith("/auth/") && !url.startsWith("/auth/me");
+
+// Jeton d'accès de chaque appel. La page n'en a pas au chargement (il vit en mémoire, Phase 8 lot 5b) : si une
+// session est ouverte sur l'appareil, le cookie en redonne un avant l'appel. Une coupure de réseau laisse l'appel
+// partir sans jeton, et la session ouverte.
+http.interceptors.request.use(async (config) => {
+  if (config._anonymous) return config;
+  if (!getAccessToken() && sessionAccount() && !sessionless(config.url ?? ""))
+    await refreshOnce();
   const token = getAccessToken();
-  if (token && !config._anonymous) {
-    config.headers.Authorization = `Bearer ${token}`;
-  }
+  if (token) config.headers.Authorization = `Bearer ${token}`;
   return config;
 });
 
 // ── Refresh automatique ──────────────────────────────────────────────
-// Sur un 401, on tente une fois de renouveler l'access token avec le refresh
-// token, puis on rejoue la requête. Un seul refresh est en vol à la fois
+// Sur un 401, on tente une fois de renouveler l'access token par le cookie de
+// session, puis on rejoue la requête. Un seul refresh est en vol à la fois
 // (les requêtes concurrentes attendent la même promesse). En cas d'échec,
 // la session est purgée et l'utilisateur renvoyé sur /login. La copie hors ligne
 // suit la session : refusée par le serveur, elle quitte l'appareil (audit S-012).
@@ -166,20 +196,40 @@ export const navigation = {
   },
 };
 
+/**
+ * Nouveau jeton d'accès par le cookie de session, qu'il remplace (rotation). Un onglet à la fois (Web Locks) : un
+ * second onglet présenterait sinon un cookie que le premier vient de consommer, et perdrait sa session. Un refus du
+ * serveur ferme la session de l'appareil ; une coupure de réseau la laisse.
+ */
 async function refreshAccessToken(): Promise<Refreshed> {
-  const refreshToken = getRefreshToken();
-  if (!refreshToken) return { token: null, unreachable: false };
-  try {
-    // axios « nu » : on ne veut pas repasser par les intercepteurs de `http`.
-    const { data } = await axios.post<LoginResponse>(
-      `${BASE_URL}/auth/refresh`,
-      { refresh_token: refreshToken } satisfies RefreshRequest,
-    );
-    setTokens(data.token, data.refresh_token);
-    return { token: data.token, unreachable: false };
-  } catch (e) {
-    return { token: null, unreachable: axios.isAxiosError(e) && !e.response };
-  }
+  if (!sessionAccount()) return { token: null, unreachable: false };
+  const run = async (): Promise<Refreshed> => {
+    try {
+      // axios « nu » : on ne veut pas repasser par les intercepteurs de `http`. Le cookie part seul (même origine).
+      const { data } = await axios.post<LoginResponse>(
+        `${BASE_URL}/auth/refresh`,
+        undefined,
+        { headers: SESSION_HEADER },
+      );
+      openSession(data.token, data.user.id);
+      return { token: data.token, unreachable: false };
+    } catch (e) {
+      const unreachable = axios.isAxiosError(e) && !e.response;
+      if (!unreachable) closeSession();
+      return { token: null, unreachable };
+    }
+  };
+  return typeof navigator !== "undefined" && navigator.locks
+    ? navigator.locks.request("colec-session-refresh", run)
+    : run();
+}
+
+/** Le renouvellement en vol, partagé par les appels qui l'attendent. */
+function refreshOnce(): Promise<Refreshed> {
+  refreshing ??= refreshAccessToken().finally(() => {
+    refreshing = null;
+  });
+  return refreshing;
 }
 
 function sessionExpired(error: unknown, unreachable = false): Promise<never> {
@@ -194,7 +244,7 @@ function sessionExpired(error: unknown, unreachable = false): Promise<never> {
  * (audit S-012) ; `keepOfflineCopy` les laisse quand seul le réseau a manqué.
  */
 function redirectToLogin(keepOfflineCopy = false): void {
-  clearTokens();
+  closeSession();
   const leave = () => {
     if (window.location.pathname !== "/login") navigation.toLogin();
   };
@@ -222,12 +272,9 @@ http.interceptors.response.use(
     if (!config || config._retried) return sessionExpired(error);
     config._retried = true;
 
-    refreshing ??= refreshAccessToken().finally(() => {
-      refreshing = null;
-    });
-    const { token: newToken, unreachable } = await refreshing;
+    const { token: newToken, unreachable } = await refreshOnce();
     if (!newToken && config.publicRead) {
-      clearTokens();
+      closeSession();
       // Session refusée par le serveur : la copie hors ligne part avec elle, même sans quitter la page.
       if (!unreachable) void clearOfflineData();
       config._anonymous = true;
@@ -253,6 +300,8 @@ export function extractApiError(e: unknown): {
   code?: string;
   message: string;
   fieldErrors?: Record<string, string>;
+  /** Motif d'une désactivation, donné à la connexion (`account_disabled`, Phase 8 lot 4b). */
+  reason?: string;
 } {
   const { t, te } = i18n.global;
   if (axios.isAxiosError(e) && e.response?.data) {
@@ -260,7 +309,8 @@ export function extractApiError(e: unknown): {
     const code = typeof data.error === "string" ? data.error : undefined;
     const key = `errors.api.${code}`;
     const details = data.details as
-      { fields?: Record<string, string>; missing?: string[] } | undefined;
+      | { fields?: Record<string, string>; missing?: string[]; reason?: string }
+      | undefined;
     // `missing` (connector_unavailable) : noms introuvables, insérés dans le message traduit.
     const params = { missing: details?.missing?.join(", ") ?? "?" };
     const message =
@@ -270,6 +320,7 @@ export function extractApiError(e: unknown): {
     return {
       code,
       message,
+      reason: typeof details?.reason === "string" ? details.reason : undefined,
       fieldErrors: details?.fields
         ? Object.fromEntries(
             Object.entries(details.fields).map(([k, v]) => [
@@ -290,21 +341,14 @@ export function extractApiError(e: unknown): {
 export const authApi = {
   login: (data: LoginRequest) =>
     http.post<LoginResponse>("/auth/login", data).then((r) => r.data),
-  refresh: (refreshToken: string) =>
-    http
-      .post<LoginResponse>("/auth/refresh", {
-        refresh_token: refreshToken,
-      } satisfies RefreshRequest)
-      .then((r) => r.data),
-  logout: (refreshToken: string) =>
-    http.post<void>("/auth/logout", {
-      refresh_token: refreshToken,
-    } satisfies RefreshRequest),
+  /** Révoque la session du cookie et l'efface (le renouvellement, lui, est le fait de l'intercepteur). */
+  logout: () =>
+    http.post<void>("/auth/logout", undefined, { headers: SESSION_HEADER }),
   me: () => http.get<User>("/auth/me").then((r) => r.data),
   /** Invitation encore utilisable ? (public) */
   checkInvitation: (token: string) =>
     http
-      .get<InvitationCheck>("/auth/invitation", { params: { token } })
+      .get<InvitationCheck>("/auth/invitation", linkToken(token))
       .then((r) => r.data),
   /** Crée le compte d'une invitation et connecte (public). */
   register: (data: RegisterRequest) =>
@@ -321,6 +365,14 @@ export const meApi = {
   /** Révoque toutes les sessions ; renvoie les nouveaux jetons de la session courante. */
   changePassword: (data: PasswordChange) =>
     http.put<LoginResponse>("/me/password", data).then((r) => r.data),
+  /** Phase 8, lot 2 (RGPD) : tout ce qui nomme le compte, en fichier JSON. */
+  exportAccount: () =>
+    download("/me/export", {}, "collectionnard-account.json"),
+  changeEmail: (data: EmailChange) =>
+    http.put<User>("/me/email", data).then((r) => r.data),
+  /** Supprime le compte ; ses sessions avec lui. */
+  deleteAccount: (data: AccountDeletion) =>
+    http.delete<void>("/me", { data }).then(() => undefined),
 };
 
 export const invitationApi = {
@@ -337,6 +389,9 @@ export const userApi = {
     http.put<User>(`/users/${id}`, data).then((r) => r.data),
   resetLink: (id: string) =>
     http.post<ResetLink>(`/users/${id}/reset-link`).then((r) => r.data),
+  /** Supprime un compte ; ses avis, commentaires et articles sont effacés (Phase 8). */
+  delete: (id: string) =>
+    http.delete<void>(`/users/${id}`).then(() => undefined),
 };
 
 // ── Item Types ────────────────────────────────────────────────────────
@@ -431,10 +486,15 @@ export const reportApi = {
 };
 
 export const moderationApi = {
-  /** Contenus signalés et articles en attente de validation. */
+  /** Contenus signalés, articles en attente, signalements de visiteurs et contestations à décider. */
   count: () =>
     http
-      .get<{ count: number; pending_articles: number }>("/moderation/count")
+      .get<{
+        count: number;
+        pending_articles: number;
+        open_notices: number;
+        open_appeals: number;
+      }>("/moderation/count")
       .then((r) => r.data),
   pendingArticles: (params?: PaginationParams) =>
     http
@@ -456,12 +516,36 @@ export const moderationApi = {
     http
       .get<ModerationHistory>(`/moderation/users/${userId}/history`)
       .then((r) => r.data),
+  /** Le fondement (`ground`) n'est envoyé que pour masquer (Phase 8, lot 4b). */
   act: (
-    kind: "review" | "comment" | "article",
+    kind: ModeratedKind,
     id: string,
     action: "hide" | "restore" | "dismiss",
     reason = "",
-  ) => http.post(`/moderation/${kind}s/${id}/${action}`, { reason }),
+    ground?: ModerationGround,
+  ) => http.post(`/moderation/${kind}s/${id}/${action}`, { reason, ground }),
+};
+
+// ── Exposé des motifs et contestation d'un masquage (Phase 8, lot 4b) ──
+export const appealApi = {
+  /** Décision sur un de mes contenus : motif, fondement, état, contestation. */
+  decision: (kind: ModeratedKind, id: string) =>
+    http
+      .get<ModerationDecision>(`/me/moderation/${kind}/${id}`)
+      .then((r) => r.data),
+  create: (kind: ModeratedKind, id: string, message: string) =>
+    http
+      .post<Appeal>(`/me/moderation/${kind}/${id}/appeal`, { message })
+      .then((r) => r.data),
+  /** Modération : contestations, ouvertes d'abord. */
+  list: (params?: PaginationParams & { status?: string }) =>
+    http
+      .get<PaginatedResponse<Appeal>>("/moderation/appeals", { params })
+      .then((r) => r.data),
+  decide: (id: string, data: AppealDecision) =>
+    http
+      .post<Appeal>(`/moderation/appeals/${id}/decide`, data)
+      .then((r) => r.data),
 };
 
 // ── Commentaires (I-2) ────────────────────────────────────────────────
@@ -794,20 +878,21 @@ export const publicApi = {
 export const sharedApi = {
   collection: (token: string) =>
     http
-      .get<PublicCollection>("/share", { ...publicRead, params: { token } })
+      .get<PublicCollection>("/share", { ...publicRead, ...linkToken(token) })
       .then((r) => r.data),
   items: (token: string, params?: PaginationParams) =>
     http
       .get<PaginatedResponse<CollectionItem>>("/share/items", {
         ...publicRead,
-        params: { ...params, token },
+        params,
+        ...linkToken(token),
       })
       .then((r) => r.data),
   stats: (token: string) =>
     http
       .get<CollectionStats>("/share/stats", {
         ...publicRead,
-        params: { token },
+        ...linkToken(token),
       })
       .then((r) => r.data),
 };
@@ -869,9 +954,7 @@ export const friendLinkApi = {
   create: () => http.post<FriendLink>("/me/friend-links").then((r) => r.data),
   remove: (id: string) => http.delete(`/me/friend-links/${id}`),
   open: (token: string) =>
-    http
-      .get<FriendLink>("/friend-links", { params: { token } })
-      .then((r) => r.data),
+    http.get<FriendLink>("/friend-links", linkToken(token)).then((r) => r.data),
   accept: (token: string) =>
     http
       .post<Friendship>("/friend-links/accept", { token })
@@ -1149,5 +1232,62 @@ export const externalApi = {
   propose: (connector: string, req: ExternalImportRequest) =>
     http
       .post<Proposal>(`${external(connector)}/propose`, req)
+      .then((r) => r.data),
+};
+
+// ── Textes légaux (Phase 8, lot 1) ────────────────────────────────────
+export const legalApi = {
+  /** Dernière version publiée, ou `version` (public, sans session). */
+  get: (kind: LegalKind, version?: number) =>
+    http
+      .get<LegalDocument>(`/legal/${kind}`, {
+        ...publicRead,
+        params: version ? { version } : undefined,
+      })
+      .then((r) => r.data),
+  /** Admin : publie la version suivante. */
+  publish: (kind: LegalKind, data: LegalDocumentCreate) =>
+    http.post<LegalDocument>(`/legal/${kind}`, data).then((r) => r.data),
+  /** Le membre accepte cette version des conditions d'utilisation. */
+  acceptTerms: (version: number) =>
+    http.post<void>("/me/terms", { version }).then(() => undefined),
+  /** Logiciels embarqués et leurs licences : fichier statique produit à la construction (lot 1b). */
+  thirdParty: () =>
+    http
+      .get<ThirdPartyLicense[]>("/third-party-licenses.json", {
+        ...publicRead,
+        baseURL: "/",
+      })
+      .then((r) => r.data),
+};
+
+// ── Signalements de contenus illicites par toute personne (Phase 8, lot 4) ─────
+export const noticeApi = {
+  /** Défi anti-robot à résoudre avant l'envoi (public). */
+  challenge: () =>
+    http
+      .get<PowChallenge>("/notices/challenge", publicRead)
+      .then((r) => r.data),
+  /** Envoie le signalement ; renvoie le jeton du lien de suivi, montré une fois. */
+  create: (data: NoticeCreate) =>
+    http
+      .post<{ token: string }>("/notices", data, publicRead)
+      .then((r) => r.data.token),
+  /** État et décision d'un signalement, par son jeton (en paramètre de requête). */
+  status: (token: string) =>
+    http
+      .get<NoticeStatus>("/notices/status", {
+        ...publicRead,
+        ...linkToken(token),
+      })
+      .then((r) => r.data),
+  /** Modération : signalements de visiteurs, en attente d'abord. */
+  list: (params?: PaginationParams & { status?: string }) =>
+    http
+      .get<PaginatedResponse<Notice>>("/moderation/notices", { params })
+      .then((r) => r.data),
+  decide: (id: string, data: NoticeDecision) =>
+    http
+      .post<Notice>(`/moderation/notices/${id}/decide`, data)
       .then((r) => r.data),
 };

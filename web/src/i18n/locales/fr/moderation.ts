@@ -22,7 +22,12 @@ export default {
   dismissedReports: "Ses signalements classés sans suite",
   commentBy: "Commentaire de {name}",
   inThreadOf: "Dans le fil de cet avis :",
-  kinds: { review: "avis", comment: "commentaire", article: "article" },
+  kinds: {
+    review: "avis",
+    comment: "commentaire",
+    article: "article",
+    profile: "profil",
+  },
   pendingArticles: "Articles à valider",
   noPendingArticles: "Aucun article en attente.",
   publish: "Publier",

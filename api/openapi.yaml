@@ -302,6 +302,11 @@ tags:
     description: |
       État de santé de l'API (connexion à la base). Public, utilisé par le healthcheck
       docker-compose et la supervision.
+  - name: Legal
+    description: |
+      Textes légaux de l'instance (Phase 8) : mentions légales, conditions d'utilisation, politique de
+      confidentialité, sources et licences. Lus par tous, publiés par un admin, versionnés ; l'acceptation des conditions est gardée par
+      membre (version et date).
 
 # =============================================================================
 # Sécurité
@@ -344,10 +349,13 @@ components:
     LoginResponse:
       type: object
       description: |
-        Réponse d'authentification : un access token JWT de courte durée, un refresh token
-        opaque pour le renouveler, et le profil utilisateur. Renvoyée par `POST /auth/login`
-        et `POST /auth/refresh`.
-      required: [token, refresh_token, expires_in, user]
+        Réponse d'authentification : un access token JWT de courte durée, que la page garde en mémoire, et le profil
+        utilisateur. Renvoyée par `POST /auth/login`, `POST /auth/register`, `POST /auth/refresh` et
+        `PUT /me/password`. Le refresh token, lui, n'est jamais dans la réponse : il est posé dans le cookie
+        `__Secure-colec_refresh` (`HttpOnly; Secure; SameSite=Strict; Path=/api/v1/auth`, durée `REFRESH_TOKEN_TTL`,
+        30 jours par défaut), qu'aucun script de la page ne lit (Phase 8, lot 5b). Opaque (256 bits), à usage
+        unique : chaque `POST /auth/refresh` le remplace (rotation) ; `POST /auth/logout` le révoque et l'efface.
+      required: [token, expires_in, user]
       properties:
         token:
           type: string
@@ -355,29 +363,12 @@ components:
             Access token JWT (HS256, claims `sub`, `role`, `iss`, `iat`, `exp`) à envoyer dans le
             header `Authorization: Bearer <token>`. Durée de vie `ACCESS_TOKEN_TTL` (défaut 15 min).
           example: eyJhbGciOiJIUzI1NiIs...
-        refresh_token:
-          type: string
-          description: |
-            Token opaque (256 bits, base64url) permettant d'obtenir un nouveau couple de tokens via
-            `POST /auth/refresh`. **Usage unique** : chaque refresh invalide le token présenté et en
-            renvoie un nouveau (rotation). Durée de vie `REFRESH_TOKEN_TTL` (défaut 30 jours).
-            Révocable via `POST /auth/logout`.
-          example: 3q2-7wAAAQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHw
         expires_in:
           type: integer
           description: Durée de validité de `token` en secondes.
           example: 900
         user:
           $ref: "#/components/schemas/User"
-
-    RefreshRequest:
-      type: object
-      description: Corps de `POST /auth/refresh` et `POST /auth/logout`.
-      required: [refresh_token]
-      properties:
-        refresh_token:
-          type: string
-          description: Refresh token reçu lors du login ou du dernier refresh.
 
     # -------------------------------------------------------------------------
     # User
@@ -419,6 +410,9 @@ components:
           type: string
           format: date-time
           description: Compte désactivé depuis cette date (connexion et rafraîchissement refusés).
+        disabled_reason:
+          type: string
+          description: Motif de la désactivation (Phase 8, lot 4b), donné au titulaire à la connexion.
         profile_visibility:
           $ref: "#/components/schemas/Visibility"
         accepts_recommendations:
@@ -429,6 +423,22 @@ components:
           description: |
             `GET /auth/me` seulement — l'utilisateur peut créer des invitations (admin, ou membre si
             `MEMBER_INVITES` est activé).
+        pending_terms_version:
+          type: integer
+          minimum: 1
+          description: |
+            `GET /auth/me` et réponses de connexion seulement — version des conditions d'utilisation que le membre
+            doit accepter (`POST /me/terms`) ; absente quand il n'a rien à accepter.
+        profile_hidden:
+          type: object
+          required: [reason, hidden_at]
+          description: |
+            `GET /auth/me`, `PUT /me/profile` et réponses de connexion seulement (Phase 8, lot 4c) — profil masqué par la
+            modération : `display_name`, `bio` et `avatar` sont alors sa copie mise à l'écart, lue par son seul
+            titulaire, qui la modifie ; la page de la décision est `GET /me/moderation/profile/{id}`.
+          properties:
+            reason: { type: string }
+            hidden_at: { type: string, format: date-time }
         created_at:
           type: string
           format: date-time
@@ -446,6 +456,10 @@ components:
           description: |
             `true` désactive le compte (ses jetons de rafraîchissement sont révoqués ; un jeton d'accès déjà émis
             reste valable jusqu'à son expiration, `ACCESS_TOKEN_TTL`), `false` le réactive.
+        disabled_reason:
+          type: string
+          maxLength: 1000
+          description: Obligatoire pour désactiver (Phase 8, lot 4b) ; montré au titulaire à la connexion.
 
     ProfileUpdate:
       type: object
@@ -464,6 +478,173 @@ components:
         accepts_recommendations:
           type: boolean
           description: Les autres membres peuvent me recommander des items ; absent = `true`.
+
+    EmailChange:
+      type: object
+      required: [email, current_password]
+      properties:
+        email: { type: string, format: email }
+        current_password: { type: string }
+
+    AccountDeletion:
+      type: object
+      required: [password]
+      properties:
+        password: { type: string }
+        erase_contributions:
+          type: boolean
+          description: Effacer les avis, commentaires, articles et réactions ; absent ou faux, ils sont anonymisés.
+
+    AccountExport:
+      type: object
+      description: |
+        Export d'un compte (`collectionnard.account`, Phase 8) : `users` (le compte, sans mot de passe), puis une liste
+        par table qui le nomme, lignes en objets JSON (colonnes de la table, sans jeton ni empreinte).
+      required: [format, version, exported_at, users]
+      properties:
+        format: { type: string, enum: [collectionnard.account] }
+        version: { type: integer, enum: [1] }
+        exported_at: { type: string, format: date-time }
+        users: { type: object, additionalProperties: true }
+      additionalProperties:
+        type: array
+        items: { type: object, additionalProperties: true }
+
+    PowChallenge:
+      type: object
+      description: Défi anti-robot (preuve de travail, Phase 8).
+      required: [salt, hash, max, expires, signature]
+      properties:
+        salt: { type: string }
+        hash: { type: string, description: SHA-256 hexadécimal de `salt` suivi du nombre cherché. }
+        max: { type: integer }
+        expires: { type: integer, description: "Fin de validité, en secondes Unix." }
+        signature: { type: string }
+
+    NoticeCategory:
+      type: string
+      description: |
+        Nature du contenu illicite : incitation à la haine ou à la violence, harcèlement ou menaces, diffamation ou
+        injure, abus sexuels sur mineurs, terrorisme, contrefaçon, atteinte à la vie privée, autre.
+      enum: [hate, harassment, defamation, child_abuse, terrorism, intellectual_property, privacy, other]
+
+    NoticeCreate:
+      type: object
+      required: [url, category, explanation, good_faith, challenge]
+      properties:
+        url: { type: string, format: uri, maxLength: 2000, description: Adresse de la page du contenu. }
+        category: { $ref: "#/components/schemas/NoticeCategory" }
+        explanation: { type: string, minLength: 10, maxLength: 5000 }
+        name: { type: string, maxLength: 200, description: "Requis, sauf pour `child_abuse`." }
+        email: { type: string, format: email, description: "Requis, sauf pour `child_abuse`." }
+        good_faith: { type: boolean, enum: [true], description: Déclaration de bonne foi. }
+        challenge:
+          allOf:
+            - $ref: "#/components/schemas/PowChallenge"
+          description: Le défi de `GET /notices/challenge`, avec `number` trouvé (et sans `max`).
+          properties:
+            number: { type: integer }
+
+    NoticeReceipt:
+      type: object
+      required: [token]
+      properties:
+        token: { type: string, description: "Jeton du lien de suivi, montré cette seule fois." }
+
+    NoticeStatus:
+      type: object
+      required: [category, status, created_at]
+      properties:
+        category: { $ref: "#/components/schemas/NoticeCategory" }
+        status: { type: string, enum: [open, actioned, dismissed] }
+        decision: { type: string, description: Motifs de la décision. }
+        created_at: { type: string, format: date-time }
+        decided_at: { type: string, format: date-time }
+
+    Notice:
+      type: object
+      description: Signalement de visiteur, tel que le voit la modération.
+      required: [id, url, category, explanation, status, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        url: { type: string }
+        category: { $ref: "#/components/schemas/NoticeCategory" }
+        explanation: { type: string }
+        name: { type: string }
+        email: { type: string }
+        status: { type: string, enum: [open, actioned, dismissed] }
+        decision: { type: string }
+        decided_at: { type: string, format: date-time }
+        created_at: { type: string, format: date-time }
+
+    NoticeDecision:
+      type: object
+      required: [status, decision]
+      properties:
+        status: { type: string, enum: [actioned, dismissed] }
+        decision: { type: string, minLength: 1, maxLength: 2000 }
+
+    ModerationGround:
+      type: string
+      enum: [terms, illegal]
+      description: |
+        Fondement d'un masquage (Phase 8, lot 4b ; règlement (UE) 2022/2065, art. 17.3) : une règle des conditions
+        d'utilisation (`terms`) ou un contenu illicite (`illegal`).
+
+    ModerationHide:
+      type: object
+      required: [reason, ground]
+      properties:
+        reason: { type: string, minLength: 1, maxLength: 500, description: "Motif, montré à l'auteur." }
+        ground: { $ref: "#/components/schemas/ModerationGround" }
+
+    ModerationDecision:
+      type: object
+      description: Exposé des motifs du dernier masquage d'un contenu, tel que son auteur le lit (art. 17).
+      required: [target_kind, target_id, hidden, reason, excerpt, decided_at]
+      properties:
+        target_kind: { type: string, enum: [review, comment, article, profile] }
+        target_id: { type: string, format: uuid }
+        item_id: { type: string, format: uuid, description: "Fiche du contenu, absente s'il a été supprimé." }
+        hidden: { type: boolean, description: Encore masqué ; seul un contenu masqué se conteste. }
+        reason: { type: string }
+        ground:
+          allOf: [{ $ref: "#/components/schemas/ModerationGround" }]
+          description: Absent pour un masquage antérieur au lot 4b.
+        excerpt: { type: string, description: Copie du contenu au moment du masquage. }
+        decided_at: { type: string, format: date-time }
+        appeal: { $ref: "#/components/schemas/Appeal" }
+
+    AppealCreate:
+      type: object
+      required: [message]
+      properties:
+        message: { type: string, minLength: 10, maxLength: 2000 }
+
+    Appeal:
+      type: object
+      description: |
+        Contestation d'un masquage par l'auteur du contenu. `author` et `hide` (le masquage contesté et son
+        modérateur) ne sont lus que par la modération.
+      required: [id, target_kind, target_id, message, status, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        target_kind: { type: string, enum: [review, comment, article, profile] }
+        target_id: { type: string, format: uuid }
+        message: { type: string }
+        status: { type: string, enum: [open, upheld, overturned] }
+        decision: { type: string, description: "Motifs de la décision, lus par l'auteur." }
+        decided_at: { type: string, format: date-time }
+        created_at: { type: string, format: date-time }
+        author: { $ref: "#/components/schemas/ReviewAuthor" }
+        hide: { $ref: "#/components/schemas/ModerationLogEntry" }
+
+    AppealDecision:
+      type: object
+      required: [outcome, decision]
+      properties:
+        outcome: { type: string, enum: [upheld, overturned] }
+        decision: { type: string, minLength: 1, maxLength: 2000 }
 
     PasswordChange:
       type: object
@@ -524,7 +705,56 @@ components:
         username: { type: string, minLength: 2, maxLength: 100, pattern: "^[A-Za-z0-9_.-]+$" }
         email: { type: string, format: email }
         password: { type: string, minLength: 8 }
+        terms_version:
+          type: integer
+          minimum: 1
+          description: |
+            Version des conditions d'utilisation acceptée (`GET /legal/terms`), avec l'âge minimum qu'elles fixent.
+            Requise dès qu'une version est publiée.
 
+    LegalKind:
+      type: string
+      description: |
+        Sorte de texte légal (Phase 8) : mentions légales (`legal_notice`), conditions d'utilisation (`terms`),
+        politique de confidentialité (`privacy`), sources et licences (`sources` : licence du catalogue, sources de
+        données ouvertes, lien éventuel vers le code).
+      enum: [legal_notice, terms, privacy, sources]
+
+    LegalText:
+      type: object
+      description: Texte en Markdown, une entrée par langue de l'interface (au moins une).
+      minProperties: 1
+      propertyNames: { enum: [fr, en] }
+      additionalProperties: { type: string, minLength: 1, maxLength: 100000 }
+      example: { fr: "## Éditeur\n\nParticulier, à titre non professionnel.", en: "## Publisher\n\nAn individual." }
+
+    LegalDocument:
+      type: object
+      description: Une version publiée d'un texte légal.
+      required: [kind, version, body, requires_acceptance, published_at]
+      properties:
+        kind: { $ref: "#/components/schemas/LegalKind" }
+        version: { type: integer, minimum: 1 }
+        body: { $ref: "#/components/schemas/LegalText" }
+        requires_acceptance:
+          type: boolean
+          description: Conditions d'utilisation seulement — cette version demande une nouvelle acceptation.
+        published_at: { type: string, format: date-time }
+
+    LegalDocumentCreate:
+      type: object
+      required: [body]
+      properties:
+        body: { $ref: "#/components/schemas/LegalText" }
+        requires_acceptance:
+          type: boolean
+          description: Conditions d'utilisation seulement ; absent = faux.
+
+    TermsAcceptance:
+      type: object
+      required: [version]
+      properties:
+        version: { type: integer, minimum: 1, description: Version des conditions d'utilisation acceptée. }
     ResetLink:
       type: object
       description: Lien de réinitialisation du mot de passe, montré cette seule fois (`/reset-password?token=…`).
@@ -1288,17 +1518,21 @@ components:
 
     ReportCreate:
       type: object
-      required: [target_kind, target_id, reason]
+      required: [target_kind, reason]
       properties:
         target_kind:
           type: string
-          enum: [review, comment, article]
+          enum: [review, comment, article, profile]
         target_id:
           type: string
           format: uuid
+          description: Contenu signalé ; obligatoire, sauf pour un profil, désigné par `username`.
+        username:
+          type: string
+          description: Profil signalé (`target_kind` `profile`, Phase 8 lot 4c) — l'identifiant d'un compte n'est jamais public.
         reason:
           type: string
-          enum: [abusive, harassment, spoiler, spam, off_topic, other]
+          enum: [abusive, harassment, spoiler, spam, off_topic, illegal, other]
         details:
           type: string
           maxLength: 1000
@@ -1344,6 +1578,9 @@ components:
           $ref: "#/components/schemas/Comment"
         article:
           $ref: "#/components/schemas/Article"
+        profile:
+          allOf: [{ $ref: "#/components/schemas/PublicProfile" }]
+          description: Profil signalé (`target_kind` `profile`, Phase 8 lot 4c), tel que ses lecteurs le voient.
         review_type:
           $ref: "#/components/schemas/ReviewType"
         item:
@@ -1369,6 +1606,9 @@ components:
         moderator:
           $ref: "#/components/schemas/ReviewAuthor"
         reason: { type: string }
+        ground:
+          allOf: [{ $ref: "#/components/schemas/ModerationGround" }]
+          description: Fondement d'un masquage (lot 4b) ; absent pour les autres actions.
         excerpt: { type: string, description: Copie du contenu au moment de l'action. }
         still_hidden: { type: boolean }
         created_at: { type: string, format: date-time }
@@ -2686,7 +2926,7 @@ components:
             connecteur absents du catalogue), `external_unavailable` (502, source externe injoignable),
             `item_type_not_allowed` (422, type d'item non permis par le type de collection),
             `image_too_large` (400, image de plus de 25 mégapixels), `upload_quota` (429, quota horaire
-            d'envoi d'images du compte). Comptes (P4-0) : `account_disabled` (401), `invalid_invitation` (401),
+            d'envoi d'images du compte), `storage_quota` (413, plafond cumulé du compte). Comptes (P4-0) : `account_disabled` (401), `invalid_invitation` (401),
             `invalid_reset_link` (401), `invalid_username`, `invalid_email`, `weak_password` (400),
             `account_exists`, `invitation_used`, `self_lockout`, `last_admin` (409), `wrong_password` (403).
             Propositions (P4-3) : `proposal_state`, `proposal_quota`, `proposal_conflict` (409), `proposal_invalid`,
@@ -2696,7 +2936,9 @@ components:
             `already_recommended` (409), `author_not_named` (422). Lots (P7-1) : `invalid_quantity`,
             `lots_not_mergeable`, `invalid_sort` (422). Amis (P7-2) : `friendship_exists`, `member_blocked`,
             `friend_links_limit` (409). Prêts (P7-3) : `not_lendable`, `borrower_not_friend`, `loan_exceeds_lot`
-            (422). Cadeaux (P7-4) : `reservation_exceeds_lot` (422), `gift_state` (409).
+            (422). Cadeaux (P7-4) : `reservation_exceeds_lot` (422), `gift_state` (409). Textes légaux (Phase 8) :
+            `terms_required` (400), `terms_outdated` (409). Signalements de visiteurs : `challenge_failed` (400),
+            `notice_state` (409). Contestations : `appeal_exists`, `appeal_state` (409), `own_decision` (403).
 
             Chaque réponse d'erreur d'une opération nomme les codes qu'elle émet : entre accents graves dans sa
             description, ou par son exemple. Un client doit prévoir un libellé générique pour un code inconnu.
@@ -2718,6 +2960,7 @@ components:
             - item_type_not_allowed
             - image_too_large
             - upload_quota
+            - storage_quota
             - account_disabled
             - invalid_invitation
             - invalid_reset_link
@@ -2755,6 +2998,13 @@ components:
             - loan_exceeds_lot
             - reservation_exceeds_lot
             - gift_state
+            - terms_required
+            - terms_outdated
+            - challenge_failed
+            - notice_state
+            - appeal_exists
+            - appeal_state
+            - own_decision
           example: validation_error
         message:
           type: string
@@ -2937,6 +3187,13 @@ components:
           type: string
           format: date-time
           description: Informatif, ignoré à l'import.
+        license:
+          type: string
+          enum: [CC0-1.0, CC-BY-4.0, CC-BY-SA-4.0]
+          description: |
+            Licence des données du catalogue (`CATALOG_LICENSE`, Phase 8) ; absente quand l'instance n'en déclare
+            aucune. Les données reprises de sources ouvertes gardent la leur, nommée avec sa date dans l'attribut
+            `sources` de chaque item. Ignorée par l'import.
         review_types:
           type: array
           description: Types d'avis (absent des fichiers antérieurs à I-0).
@@ -3348,19 +3605,28 @@ components:
       required: true
       description: Identifiant de la ressource que nomme le chemin (item, collection, avis, prêt, réservation…).
       schema: { type: string, format: uuid }
-    friendLinkToken:
-      name: token
-      in: query
+    sessionCookie:
+      name: __Secure-colec_refresh
+      in: cookie
       required: true
       description: |
-        Jeton d'un lien d'ami. Jamais dans le chemin : les journaux gardent le chemin d'une requête, pas sa
-        chaîne de requête (audit S-010).
+        Refresh token de la session, posé par la connexion, l'inscription, le changement de mot de passe et chaque
+        refresh (`HttpOnly; Secure; SameSite=Strict; Path=/api/v1/auth`) ; le navigateur l'envoie seul.
       schema: { type: string }
-    shareToken:
-      name: token
-      in: query
+    clientHeader:
+      name: X-Colec-Client
+      in: header
       required: true
-      description: Jeton d'un lien de partage.
+      description: Toute valeur non vide ; un formulaire d'un autre site ne peut pas poser d'en-tête (CSRF).
+      schema: { type: string, example: "1" }
+    linkToken:
+      name: X-Token
+      in: header
+      required: true
+      description: |
+        Jeton d'un lien public (invitation, partage, lien d'ami, suivi d'un signalement). Ni dans le chemin, que les
+        journaux gardent (audit S-010), ni dans la chaîne de requête, que le journal d'erreurs de nginx écrit en
+        entier quand le serveur échoue (Phase 8, lot 5) : un en-tête, qu'aucun journal n'écrit.
       schema: { type: string }
     connector:
       name: connector
@@ -3675,6 +3941,405 @@ paths:
                 error: database
 
   # ===========================================================================
+  # Legal
+  # ===========================================================================
+  /legal/{kind}:
+    parameters:
+      - name: kind
+        in: path
+        required: true
+        description: Sorte de texte.
+        schema: { $ref: "#/components/schemas/LegalKind" }
+    get:
+      tags: [Legal]
+      summary: Lire un texte légal
+      description: |
+        Public, sans authentification : la dernière version publiée du texte, ou celle que nomme `version`
+        (les versions passées restent lisibles). Le corps est en Markdown, une entrée par langue ; le front se
+        replie sur une autre langue quand celle du lecteur manque.
+      operationId: getLegalDocument
+      security: []
+      parameters:
+        - name: version
+          in: query
+          required: false
+          description: Version à lire ; absente, la dernière.
+          schema: { type: integer, minimum: 1 }
+      responses:
+        "200":
+          description: Le texte.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LegalDocument" }
+        "400":
+          description: "`version` n'est pas un entier positif (`bad_request`)."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "404":
+          description: Sorte inconnue, aucune version publiée, ou version inconnue (`not_found`).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/InternalError" }
+    post:
+      tags: [Legal]
+      summary: Publier une version d'un texte légal
+      description: |
+        **Admin uniquement.** Publie la version suivante du texte (la première est la 1), sans brouillon : elle
+        devient aussitôt celle que lisent les visiteurs. Pour les conditions d'utilisation,
+        `requires_acceptance` demande à chaque membre de les accepter à nouveau (changement important) ; une
+        correction de forme le laisse à faux. Ignoré pour les autres sortes.
+      operationId: publishLegalDocument
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/LegalDocumentCreate" }
+      responses:
+        "201":
+          description: Version publiée.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LegalDocument" }
+        "400":
+          description: JSON invalide (`bad_request`).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404":
+          description: Sorte inconnue (`not_found`).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: Une autre version vient d'être publiée en même temps (`conflict`) ; relire puis republier.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "422":
+          description: |
+            Corps vide, langue inconnue ou texte trop long (`validation_error`) ; au moins une langue est
+            requise, chaque texte fait 100 000 caractères au plus.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/InternalError" }
+
+  /notices/challenge:
+    get:
+      tags: [Moderation]
+      summary: Défi anti-robot d'un signalement
+      description: |
+        Public (Phase 8, lot 4). Preuve de travail sans tiers : trouver `number` entre 0 et `max - 1` tel que le SHA-256
+        hexadécimal de `salt` suivi de `number` en décimal vaille `hash`, puis renvoyer le défi avec le nombre dans
+        `POST /notices` avant `expires` (secondes Unix). Un défi ne sert qu'une fois. Limité par adresse IP.
+      operationId: noticeChallenge
+      security: []
+      responses:
+        "200":
+          description: Un défi.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PowChallenge" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+        "500": { $ref: "#/components/responses/InternalError" }
+
+  /notices:
+    post:
+      tags: [Moderation]
+      summary: Signaler un contenu illicite
+      description: |
+        Public, connecté ou non (Phase 8, lot 4 ; règlement (UE) 2022/2065, art. 16) : adresse de la page, catégorie,
+        explications, nom et e-mail du notifiant (facultatifs pour un contenu pédopornographique), déclaration de
+        bonne foi, défi anti-robot résolu. Répond le jeton du lien de suivi (`/report/status?token=…`), montré cette
+        seule fois. Limité par adresse IP.
+      operationId: createNotice
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NoticeCreate" }
+      responses:
+        "201":
+          description: Signalement reçu.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NoticeReceipt" }
+        "400":
+          description: JSON invalide (`bad_request`) ; défi anti-robot faux, expiré ou déjà servi (`challenge_failed`).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "422":
+          description: |
+            Adresse, catégorie, explications (10 à 5 000 caractères), nom ou e-mail manquants ou invalides, bonne foi non
+            déclarée (`validation_error`).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+        "500": { $ref: "#/components/responses/InternalError" }
+
+  /notices/status:
+    get:
+      tags: [Moderation]
+      summary: Suivre un signalement
+      description: |
+        Public : l'état d'un signalement et la décision de la modération, par le jeton de son lien de suivi (en
+        paramètre, jamais dans le chemin). Limité par adresse IP.
+      operationId: getNoticeStatus
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/linkToken"
+      responses:
+        "200":
+          description: L'état du signalement.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NoticeStatus" }
+        "400":
+          description: Jeton manquant (`bad_request`).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "404":
+          description: Jeton inconnu, ou signalement effacé un an après sa décision (`not_found`).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+        "500": { $ref: "#/components/responses/InternalError" }
+
+  /me:
+    delete:
+      tags: [Users]
+      summary: Supprimer mon compte
+      description: |
+        Phase 8, lot 2 (RGPD, droit à l'effacement). Le mot de passe est demandé. `erase_contributions` choisit le sort
+        des avis, commentaires, articles et réactions : effacés (un commentaire garde sa place vide dans son fil), ou,
+        à faux, anonymisés — rattachés au compte « membre supprimé », toujours comptés dans les moyennes, sans rien qui
+        les relie entre eux. Les contributions au catalogue restent sans auteur ; les signalements restent à la
+        modération ; le nom d'utilisateur et l'e-mail du compte sont gardés cinq ans, l'empreinte de son mot de passe un an
+        (obligation de l'hébergeur, décret n° 2021-1362) ; le reste part avec lui.
+        Les sessions sont closes.
+      operationId: deleteMyAccount
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AccountDeletion" }
+      responses:
+        "204":
+          description: Compte supprimé.
+        "400":
+          description: JSON invalide (`bad_request`).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403":
+          description: Mot de passe incorrect (`wrong_password`).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "404":
+          description: Le compte du jeton n'existe plus (`not_found`).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: Dernier admin actif de l'instance (`last_admin`) ; en nommer un autre d'abord.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "500": { $ref: "#/components/responses/InternalError" }
+
+  /me/export:
+    get:
+      tags: [Users]
+      summary: Exporter mes données
+      description: |
+        Phase 8, lot 2 (RGPD, droits d'accès et à la portabilité) : tout ce qui nomme le compte, au format
+        `collectionnard.account`, en pièce jointe
+        (`Content-Disposition: attachment; filename="collectionnard-account-<date>.json"`). Le compte sous `users` (sans
+        mot de passe), puis une liste par table. Jamais un jeton ni une empreinte ; jamais ce qu'un autre membre garde
+        pour lui : la note d'un prêteur ou d'un offrant, les réservations faites sur ses propres listes avant leur
+        remise, les blocages qui le visent.
+      operationId: exportAccount
+      responses:
+        "200":
+          description: Les données du compte.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AccountExport" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404":
+          description: Le compte du jeton n'existe plus (`not_found`).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/InternalError" }
+
+  /me/email:
+    put:
+      tags: [Users]
+      summary: Changer mon adresse e-mail
+      description: Phase 8, lot 2 (RGPD, droit de rectification). Le mot de passe actuel est demandé.
+      operationId: changeEmail
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EmailChange" }
+      responses:
+        "200":
+          description: Adresse changée.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/User" }
+        "400":
+          description: JSON invalide (`bad_request`) ; adresse invalide (`invalid_email`).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403":
+          description: Mot de passe incorrect (`wrong_password`).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "404":
+          description: Le compte du jeton n'existe plus (`not_found`).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: Adresse déjà utilisée par un autre compte (`account_exists`).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "500": { $ref: "#/components/responses/InternalError" }
+
+  /me/moderation/{kind}/{id}:
+    get:
+      tags: [Moderation]
+      summary: Décision de modération sur un de mes contenus
+      description: |
+        Exposé des motifs du dernier masquage d'un contenu du membre (Phase 8, lot 4b ; règlement (UE) 2022/2065,
+        art. 17) : motif, fondement (règle des conditions d'utilisation ou contenu illicite), date, copie du contenu,
+        état actuel, et sa dernière contestation. Ni le modérateur ni le décideur de la contestation ne sont nommés.
+      operationId: getModerationDecision
+      parameters:
+        - { name: kind, in: path, required: true, schema: { type: string, enum: [review, comment, article, profile] } }
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: La décision.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ModerationDecision" }
+        "400":
+          description: Sorte de contenu ou identifiant invalide (`bad_request`).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404":
+          description: Contenu inconnu, d'un autre membre, ou jamais masqué (`not_found`).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/InternalError" }
+
+  /me/moderation/{kind}/{id}/appeal:
+    post:
+      tags: [Moderation]
+      summary: Contester le masquage d'un de mes contenus
+      description: |
+        L'auteur conteste un masquage encore en vigueur (Phase 8, lot 4b ; art. 20) : un autre modérateur, ou un
+        admin, réexamine la décision. Une contestation ouverte au plus par contenu ; 20 écritures par heure.
+      operationId: createAppeal
+      parameters:
+        - { name: kind, in: path, required: true, schema: { type: string, enum: [review, comment, article, profile] } }
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AppealCreate" }
+      responses:
+        "201":
+          description: Contestation enregistrée.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Appeal" }
+        "400":
+          description: JSON, sorte de contenu ou identifiant invalide (`bad_request`).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404":
+          description: Contenu inconnu, d'un autre membre, ou jamais masqué (`not_found`).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: Contenu qui n'est plus masqué (`appeal_state`), ou contestation déjà ouverte (`appeal_exists`).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "422":
+          description: Message de moins de 10 ou de plus de 2 000 caractères (`validation_error`).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+        "500": { $ref: "#/components/responses/InternalError" }
+
+  /me/terms:
+    post:
+      tags: [Legal]
+      summary: Accepter les conditions d'utilisation
+      description: |
+        Enregistre l'acceptation par le membre de la version `version` des conditions d'utilisation (date
+        comprise). La version doit exister et ne pas être antérieure à la dernière version qui demande une
+        acceptation (`pending_terms_version` de `GET /auth/me`).
+      operationId: acceptTerms
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TermsAcceptance" }
+      responses:
+        "204":
+          description: Acceptation enregistrée.
+        "400":
+          description: JSON invalide ou version manquante (`bad_request`).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "409":
+          description: |
+            Version inconnue, ou antérieure à celle qu'il faut accepter (`terms_outdated`) : une nouvelle version
+            a été publiée entre-temps.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+              example: { error: terms_outdated, message: a newer version of the terms must be accepted }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "500": { $ref: "#/components/responses/InternalError" }
+  # ===========================================================================
   # Auth
   # ===========================================================================
   /auth/login:
@@ -3682,7 +4347,8 @@ paths:
       tags: [Auth]
       summary: Authentification
       description: |
-        Authentifie un utilisateur et retourne un access token JWT et un refresh token.
+        Authentifie un utilisateur et retourne un access token JWT ; le refresh token est posé dans le cookie
+        `__Secure-colec_refresh`, qu'aucun script ne lit (Phase 8, lot 5b).
         L'access token doit être envoyé dans le header `Authorization: Bearer <token>`
         pour tous les appels authentifiés.
 
@@ -3717,7 +4383,9 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "401":
-          description: Identifiants invalides (`unauthorized`) ou compte désactivé (`account_disabled`).
+          description: |
+            Identifiants invalides (`unauthorized`) ou compte désactivé (`account_disabled`) ; dans ce cas, le mot de
+            passe étant juste, `details.reason` donne le motif de la désactivation (Phase 8, lot 4b).
           content:
             application/json:
               schema:
@@ -3731,6 +4399,7 @@ paths:
                   value:
                     error: account_disabled
                     message: this account is disabled
+                    details: { reason: Harcèlement répété de plusieurs membres. }
         "429":
           $ref: "#/components/responses/TooManyRequests"
 
@@ -3739,43 +4408,39 @@ paths:
       tags: [Auth]
       summary: Renouvellement des tokens
       description: |
-        Échange un refresh token valide contre un nouvel access token **et** un nouveau
-        refresh token. Le refresh token présenté est invalidé (rotation) : un token déjà
-        consommé, expiré ou révoqué renvoie 401 et le client doit se reconnecter.
+        Échange le refresh token du cookie de session contre un nouvel access token, renvoyé, **et** un nouveau
+        refresh token, posé dans le cookie (Phase 8, lot 5b). Le refresh token présenté est invalidé (rotation) : un
+        token déjà consommé, expiré ou révoqué renvoie 401, efface le cookie, et le client doit se reconnecter. Au
+        chargement d'une page, c'est par cet appel que le client obtient son jeton d'accès ; ses onglets le font l'un
+        après l'autre (Web Locks), pour ne pas présenter un jeton qu'un autre vient de consommer.
 
-        L'utilisateur est relu en base : un compte supprimé ou dont le rôle a changé est
-        pris en compte au plus tard au prochain refresh.
+        Exige l'en-tête `X-Colec-Client`, qu'un formulaire d'un autre site ne peut pas poser (en plus de
+        `SameSite=Strict`). L'utilisateur est relu en base : un compte supprimé ou dont le rôle a changé est pris en
+        compte au plus tard au prochain refresh.
 
         Soumis à la même limitation de débit que `/auth/login`.
       operationId: refreshToken
       security: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/RefreshRequest"
+      parameters:
+        - $ref: "#/components/parameters/sessionCookie"
+        - $ref: "#/components/parameters/clientHeader"
       responses:
-        "413":
-          $ref: "#/components/responses/PayloadTooLarge"
         "500":
           $ref: "#/components/responses/InternalError"
         "200":
-          description: Nouveaux tokens.
+          description: Nouveaux tokens (le refresh token dans le cookie `__Secure-colec_refresh`).
+          headers:
+            Set-Cookie:
+              description: Le nouveau refresh token (`__Secure-colec_refresh`, `HttpOnly; Secure; SameSite=Strict`).
+              schema: { type: string }
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/LoginResponse"
-        "400":
-          description: "`bad_request` : JSON invalide, ou `refresh_token` manquant."
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
         "401":
           description: |
-            Refresh token inconnu, expiré, déjà utilisé ou utilisateur supprimé (`unauthorized`) ;
-            compte désactivé entre-temps (`account_disabled`).
+            Pas de cookie de session, refresh token inconnu, expiré, déjà utilisé ou utilisateur supprimé
+            (`unauthorized`) ; compte désactivé entre-temps (`account_disabled`). Le cookie est effacé.
           content:
             application/json:
               schema:
@@ -3783,6 +4448,12 @@ paths:
               example:
                 error: unauthorized
                 message: invalid or expired refresh token
+        "403":
+          description: "En-tête `X-Colec-Client` absent (`forbidden`) : une requête qu'un autre site aurait pu forger."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "429":
           $ref: "#/components/responses/TooManyRequests"
 
@@ -3791,26 +4462,27 @@ paths:
       tags: [Auth]
       summary: Déconnexion
       description: |
-        Révoque le refresh token présenté. L'access token courant reste valide jusqu'à
-        son expiration (au plus `ACCESS_TOKEN_TTL`). Révoquer un token inconnu n'est pas
-        une erreur (204 également).
+        Révoque le refresh token du cookie de session et efface le cookie (Phase 8, lot 5b). L'access token courant
+        reste valide jusqu'à son expiration (au plus `ACCESS_TOKEN_TTL`) ; la page l'oublie. Révoquer un token inconnu
+        n'est pas une erreur (204 également). Exige l'en-tête `X-Colec-Client`, comme `POST /auth/refresh`.
       operationId: logout
       security: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/RefreshRequest"
+      parameters:
+        - $ref: "#/components/parameters/sessionCookie"
+        - $ref: "#/components/parameters/clientHeader"
       responses:
-        "413":
-          $ref: "#/components/responses/PayloadTooLarge"
         "500":
           $ref: "#/components/responses/InternalError"
         "204":
-          description: Refresh token révoqué.
-        "400":
-          description: "`bad_request` : JSON invalide, ou `refresh_token` manquant."
+          description: Refresh token révoqué, cookie effacé.
+        "401":
+          description: "Pas de cookie de session (`unauthorized`)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: "En-tête `X-Colec-Client` absent (`forbidden`)."
           content:
             application/json:
               schema:
@@ -3846,10 +4518,7 @@ paths:
       operationId: checkInvitation
       security: []
       parameters:
-        - name: token
-          in: query
-          required: true
-          schema: { type: string }
+        - $ref: "#/components/parameters/linkToken"
       responses:
         "200":
           description: Validité de l'invitation.
@@ -3865,7 +4534,8 @@ paths:
       summary: Créer un compte depuis une invitation
       description: |
         Public. Crée le compte avec le rôle de l'invitation, consomme l'invitation (usage unique) et connecte
-        l'utilisateur (même réponse que `POST /auth/login`). Limité comme `/auth/login`.
+        l'utilisateur (même réponse que `POST /auth/login`). Limité comme `/auth/login`. Dès qu'une version des
+        conditions d'utilisation est publiée, `terms_version` l'accepte : elle est enregistrée avec sa date.
       operationId: register
       security: []
       requestBody:
@@ -3883,7 +4553,8 @@ paths:
           description: |
             JSON invalide ou jeton manquant (`bad_request`) ; nom d'utilisateur hors format, 2 à 100 lettres,
             chiffres, « _ », « . » ou « - » (`invalid_username`) ; adresse e-mail invalide (`invalid_email`) ;
-            mot de passe de moins de 8 caractères ou de plus de 72 octets (`weak_password`).
+            mot de passe de moins de 8 caractères ou de plus de 72 octets (`weak_password`) ; conditions
+            d'utilisation publiées mais non acceptées (`terms_required`).
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
@@ -3894,7 +4565,9 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
         "409":
-          description: Nom d'utilisateur (sans casse) ou adresse e-mail déjà utilisé (`account_exists`).
+          description: |
+            Nom d'utilisateur (sans casse) ou adresse e-mail déjà utilisé (`account_exists`) ; version des conditions
+            inconnue, ou antérieure à celle qu'il faut accepter (`terms_outdated`).
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
@@ -4121,6 +4794,45 @@ paths:
                   value: { error: self_lockout, message: an admin cannot disable or demote themself }
                 last:
                   value: { error: last_admin, message: the last active admin cannot be disabled or demoted }
+        "422":
+          description: Désactivation sans motif, ou motif de plus de 1 000 caractères (`validation_error`).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/InternalError" }
+
+    delete:
+      tags: [Users]
+      summary: Supprimer un compte
+      description: |
+        **Admin uniquement** (Phase 8, lot 2) : supprime un compte et **efface** ses avis, commentaires (réduits à leur
+        place vide dans leur fil) et articles ; ses signalements restent à la modération, sous le compte « membre
+        supprimé ». Son nom d'utilisateur et son e-mail sont gardés cinq ans, l'empreinte de son mot de passe un an (obligation
+        de l'hébergeur), le reste part avec lui (collections,
+        lots, prêts, cadeaux réservés, amis, notifications…). Un admin supprime son propre compte par `DELETE /me`.
+      operationId: deleteUser
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "204":
+          description: Compte supprimé.
+        "400":
+          description: Identifiant invalide (`bad_request`).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404":
+          description: Compte inconnu (`not_found`).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: Son propre compte (`self_lockout`, passer par `DELETE /me`), ou le dernier admin actif (`last_admin`).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
         "500": { $ref: "#/components/responses/InternalError" }
 
   /users/{id}/reset-link:
@@ -4996,10 +5708,12 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [count, pending_articles]
+                required: [count, pending_articles, open_notices, open_appeals]
                 properties:
                   count: { type: integer, description: Contenus signalés à traiter. }
                   pending_articles: { type: integer, description: Articles en attente de validation (I-3). }
+                  open_notices: { type: integer, description: Signalements de visiteurs en attente de décision (Phase 8). }
+                  open_appeals: { type: integer, description: Contestations de masquage en attente de décision (Phase 8). }
 
   /moderation/queue:
     get:
@@ -5028,6 +5742,170 @@ paths:
                       data:
                         items:
                           $ref: "#/components/schemas/ModerationItem"
+
+  /moderation/notices:
+    get:
+      tags: [Moderation]
+      summary: Signalements de visiteurs
+      description: |
+        **Admins et modérateurs** (Phase 8, lot 4) : les signalements du formulaire public, ceux en attente d'abord
+        (plus anciens en tête), puis les décidés (plus récents en tête). `status` restreint à un état.
+      operationId: listNotices
+      parameters:
+        - { name: status, in: query, required: false, schema: { type: string, enum: [open, actioned, dismissed] } }
+        - $ref: "#/components/parameters/page"
+        - $ref: "#/components/parameters/per_page"
+      responses:
+        "200":
+          description: Signalements paginés.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/PaginatedResponse"
+                  - properties:
+                      data:
+                        items: { $ref: "#/components/schemas/Notice" }
+        "400":
+          description: État inconnu (`bad_request`).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "500": { $ref: "#/components/responses/InternalError" }
+
+  /moderation/notices/{id}/decide:
+    post:
+      tags: [Moderation]
+      summary: Décider d'un signalement de visiteur
+      description: |
+        **Admins et modérateurs** : `actioned` (le contenu est retiré ou masqué, avec les outils de la modération) ou
+        `dismissed`, et les motifs que le notifiant lira par son lien de suivi.
+      operationId: decideNotice
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NoticeDecision" }
+      responses:
+        "200":
+          description: Décision enregistrée.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Notice" }
+        "400":
+          description: JSON ou identifiant invalide (`bad_request`).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404":
+          description: Signalement inconnu (`not_found`).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: Signalement déjà décidé (`notice_state`).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "422":
+          description: État autre qu'`actioned` ou `dismissed`, ou motifs manquants (`validation_error`).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/InternalError" }
+
+  /moderation/appeals:
+    get:
+      tags: [Moderation]
+      summary: Contestations des masquages
+      description: |
+        **Admins et modérateurs** (Phase 8, lot 4b) : les contestations, ouvertes d'abord, plus anciennes en tête,
+        avec leur auteur et le masquage contesté (motif, fondement, copie du contenu, modérateur). `status` restreint
+        à un état.
+      operationId: listAppeals
+      parameters:
+        - { name: status, in: query, required: false, schema: { type: string, enum: [open, upheld, overturned] } }
+        - $ref: "#/components/parameters/page"
+        - $ref: "#/components/parameters/per_page"
+      responses:
+        "200":
+          description: Contestations paginées.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/PaginatedResponse"
+                  - properties:
+                      data:
+                        items: { $ref: "#/components/schemas/Appeal" }
+        "400":
+          description: État inconnu (`bad_request`).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "500": { $ref: "#/components/responses/InternalError" }
+
+  /moderation/appeals/{id}/decide:
+    post:
+      tags: [Moderation]
+      summary: Décider d'une contestation
+      description: |
+        **Admins et modérateurs**, jamais sur son propre contenu, ni sur son propre masquage sauf un admin :
+        `upheld` maintient le masquage, `overturned` rétablit le contenu (entrée `restore` au journal). Les motifs
+        sont notifiés à l'auteur.
+      operationId: decideAppeal
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AppealDecision" }
+      responses:
+        "200":
+          description: Décision enregistrée.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Appeal" }
+        "400":
+          description: JSON ou identifiant invalide (`bad_request`).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403":
+          description: |
+            Rôle (`forbidden`), contestation de son propre contenu (`own_content`), ou de son propre masquage par un
+            modérateur qui n'est pas admin (`own_decision`).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "404":
+          description: Contestation inconnue (`not_found`).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: Contestation déjà décidée (`appeal_state`), ou contenu qui n'est plus masqué (`moderation_state`).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "422":
+          description: Issue autre qu'`upheld` ou `overturned`, ou motifs manquants (`validation_error`).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/InternalError" }
 
   /moderation/log:
     get:
@@ -5089,17 +5967,14 @@ paths:
     post:
       tags: [Moderation]
       summary: Masquer un avis
-      description: Motif obligatoire, montré à l'auteur (notifié). Ferme les signalements ouverts.
+      description: "Motif et fondement obligatoires, montrés à l'auteur (notifié, avec la page de la décision et sa contestation : Phase 8, lot 4b). Ferme les signalements ouverts."
       operationId: hideReview
       requestBody:
+        required: true
         content:
           application/json:
             schema:
-              type: object
-              properties:
-                reason:
-                  type: string
-                  maxLength: 500
+              $ref: "#/components/schemas/ModerationHide"
       responses:
         "400":
           $ref: "#/components/responses/BadRequest"
@@ -5389,17 +6264,14 @@ paths:
     post:
       tags: [Moderation]
       summary: Masquer un commentaire
-      description: "Motif obligatoire, montré à l'auteur (notifié). Ferme les signalements ouverts."
+      description: "Motif et fondement obligatoires, montrés à l'auteur (notifié, avec la page de la décision et sa contestation : Phase 8, lot 4b). Ferme les signalements ouverts."
       operationId: hideComment
       requestBody:
+        required: true
         content:
           application/json:
             schema:
-              type: object
-              properties:
-                reason:
-                  type: string
-                  maxLength: 500
+              $ref: "#/components/schemas/ModerationHide"
       responses:
         "400":
           $ref: "#/components/responses/BadRequest"
@@ -5474,9 +6346,135 @@ paths:
       - $ref: "#/components/parameters/id"
     post:
       tags: [Moderation]
-      summary: Classer sans suite les signalements d\x27un commentaire
+      summary: Classer sans suite les signalements d'un commentaire
       description: "Ferme les signalements ouverts du commentaire."
       operationId: dismissCommentReports
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason:
+                  type: string
+                  maxLength: 500
+      responses:
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "403":
+          description: "`forbidden` (rôle) ou `own_content`."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: "`moderation_state` : l'action ne s'applique plus."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "204":
+          description: Fait.
+
+  /moderation/profiles/{id}/hide:
+    parameters:
+      - $ref: "#/components/parameters/id"
+    post:
+      tags: [Moderation]
+      summary: Masquer un profil
+      description: "Motif et fondement obligatoires, montrés à l'auteur (notifié, avec la page de la décision et sa contestation : Phase 8, lot 4b). Ferme les signalements ouverts. Met à l'écart le nom affiché, la présentation et l'avatar (lot 4c) : plus personne ne les lit, le titulaire les voit et les modifie toujours."
+      operationId: hideProfile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ModerationHide"
+      responses:
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "403":
+          description: "`forbidden` (rôle) ou `own_content`."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: "`moderation_state` : l'action ne s'applique plus."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "204":
+          description: Fait.
+
+  /moderation/profiles/{id}/restore:
+    parameters:
+      - $ref: "#/components/parameters/id"
+    post:
+      tags: [Moderation]
+      summary: Rétablir un profil masqué
+      description: "Remet en place la copie mise à l'écart (Phase 8, lot 4c) ; le titulaire est notifié."
+      operationId: restoreProfile
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason:
+                  type: string
+                  maxLength: 500
+      responses:
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "403":
+          description: "`forbidden` (rôle) ou `own_content`."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: "`moderation_state` : l'action ne s'applique plus."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "204":
+          description: Fait.
+
+  /moderation/profiles/{id}/dismiss:
+    parameters:
+      - $ref: "#/components/parameters/id"
+    post:
+      tags: [Moderation]
+      summary: Classer sans suite les signalements d'un profil
+      description: "Ferme les signalements ouverts du profil."
+      operationId: dismissProfileReports
       requestBody:
         content:
           application/json:
@@ -5876,17 +6874,14 @@ paths:
     post:
       tags: [Moderation]
       summary: Masquer un article publié
-      description: "Motif obligatoire, montré à l'auteur (notifié). Ferme les signalements ouverts."
+      description: "Motif et fondement obligatoires, montrés à l'auteur (notifié, avec la page de la décision et sa contestation : Phase 8, lot 4b). Ferme les signalements ouverts."
       operationId: hideArticle
       requestBody:
+        required: true
         content:
           application/json:
             schema:
-              type: object
-              properties:
-                reason:
-                  type: string
-                  maxLength: 500
+              $ref: "#/components/schemas/ModerationHide"
       responses:
         "400":
           $ref: "#/components/responses/BadRequest"
@@ -5961,7 +6956,7 @@ paths:
       - $ref: "#/components/parameters/id"
     post:
       tags: [Moderation]
-      summary: Classer sans suite les signalements d\x27un article
+      summary: Classer sans suite les signalements d'un article
       description: "Ferme les signalements ouverts de l'article."
       operationId: dismissArticleReports
       requestBody:
@@ -7946,6 +8941,8 @@ paths:
         pourrait pas être décodée pour ses vignettes).
         **Quota** : par compte et par heure, `UPLOAD_RATE_LIMIT` fichiers (défaut 60) et
         `UPLOAD_RATE_BYTES` octets (défaut 300 Mio) ; les admins n'y sont pas soumis (`upload_quota`, 429).
+        **Plafond cumulé** : `UPLOAD_STORAGE_QUOTA` octets par compte (défaut 1 Gio ; `storage_quota`, 413) ; un
+        fichier déjà stocké ne compte pas une seconde fois. Les deux quotas se vérifient avant la lecture du formulaire.
       operationId: uploadFile
       requestBody:
         required: true
@@ -8007,14 +9004,23 @@ paths:
                 error: upload_quota
                 message: upload quota reached (60 files or 300 MiB per hour), retry in 1800 s
         "413":
-          description: "Fichier plus grand que `MAX_UPLOAD_SIZE` (nginx applique la même limite : `client_max_body_size 10m`)."
+          description: |
+            Fichier plus grand que `MAX_UPLOAD_SIZE` (`payload_too_large` ; nginx applique la même limite :
+            `client_max_body_size 10m`), ou plafond cumulé du compte atteint (`storage_quota`, `UPLOAD_STORAGE_QUOTA`,
+            1 Gio par défaut, Phase 8 lot 5 ; vérifié avant la lecture du formulaire, admins exemptés).
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
-              example:
-                error: payload_too_large
-                message: file too large (max 10 MiB)
+              examples:
+                size:
+                  value:
+                    error: payload_too_large
+                    message: file too large (max 10 MiB)
+                storage:
+                  value:
+                    error: storage_quota
+                    message: storage quota reached (1024 MiB per account)
 
   /domains:
     get:
@@ -8909,7 +9915,7 @@ paths:
       operationId: getSharedCollection
       security: [{}, { bearerAuth: [] }]
       parameters:
-        - $ref: "#/components/parameters/shareToken"
+        - $ref: "#/components/parameters/linkToken"
       responses:
         "400":
           $ref: "#/components/responses/BadRequest"
@@ -8933,7 +9939,7 @@ paths:
       operationId: listSharedCollectionItems
       security: [{}, { bearerAuth: [] }]
       parameters:
-        - $ref: "#/components/parameters/shareToken"
+        - $ref: "#/components/parameters/linkToken"
         - $ref: "#/components/parameters/page"
         - $ref: "#/components/parameters/per_page"
       responses:
@@ -8955,7 +9961,7 @@ paths:
       operationId: getSharedCollectionStats
       security: [{}, { bearerAuth: [] }]
       parameters:
-        - $ref: "#/components/parameters/shareToken"
+        - $ref: "#/components/parameters/linkToken"
       responses:
         "400":
           $ref: "#/components/responses/BadRequest"
@@ -10016,7 +11022,7 @@ paths:
         L'ouvrir ne le consomme pas.
       operationId: getFriendLink
       parameters:
-        - $ref: "#/components/parameters/friendLinkToken"
+        - $ref: "#/components/parameters/linkToken"
       responses:
         "400":
           $ref: "#/components/responses/BadRequest"

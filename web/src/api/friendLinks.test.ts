@@ -3,7 +3,8 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { friendLinkApi, httpForTests } from "./client";
 
 // Audit S-010 : le jeton d'un lien d'ami ne va jamais dans le chemin d'une requête, que les journaux
-// (nginx, serveur) gardent ; il voyage dans la chaîne de requête ou dans le corps.
+// (nginx, serveur) gardent ; ni dans sa chaîne de requête, que le journal d'erreurs de nginx écrit (Phase 8, lot 5) :
+// il voyage dans l'en-tête X-Token ou dans le corps.
 describe("friendLinkApi — jeton hors du chemin", () => {
   const token = "s3cr3t/jeton+ami";
   const original = httpForTests.defaults.adapter;
@@ -27,13 +28,14 @@ describe("friendLinkApi — jeton hors du chemin", () => {
     httpForTests.defaults.adapter = original;
   });
 
-  it("ouvre un lien : GET /friend-links?token=…", async () => {
+  it("ouvre un lien : GET /friend-links, jeton dans l'en-tête X-Token", async () => {
     await friendLinkApi.open(token);
     expect(seen).toHaveLength(1);
     const req = seen[0]!;
     expect(req.method).toBe("get");
     expect(req.url).toBe("/friend-links");
-    expect(req.params).toEqual({ token });
+    expect(req.params).toBeUndefined();
+    expect(req.headers["X-Token"]).toBe(token);
   });
 
   it("accepte un lien : POST /friend-links/accept, jeton dans le corps", async () => {

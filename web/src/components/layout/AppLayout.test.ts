@@ -84,7 +84,12 @@ describe("AppLayout", () => {
       unread: 2,
     });
     api.reviewCount.mockResolvedValue(1);
-    api.moderationCount.mockResolvedValue({ count: 3, pending_articles: 0 });
+    api.moderationCount.mockResolvedValue({
+      count: 3,
+      pending_articles: 0,
+      open_notices: 0,
+      open_appeals: 0,
+    });
     api.snapshot.mockResolvedValue({
       user: { id: "u1" },
     } as unknown as OfflineSnapshot);

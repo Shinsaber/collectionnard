@@ -1,3 +1,4 @@
+import { flushPromises } from "@vue/test-utils";
 import { ElMessageBox } from "element-plus";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { useReasonPrompt } from "./useReasonPrompt";
@@ -54,5 +55,56 @@ describe("useReasonPrompt", () => {
     const { askReason } = useReasonPrompt();
     expect(await askReason({ message: "?", action: "Masquer" })).toBe(null);
     expect(await askReason({ message: "?", action: "Masquer" })).toBe(null);
+  });
+
+  // Phase 8, lot 4b : le fondement d'un masquage (DSA art. 17) se choisit au-dessus du motif.
+  it("masquer : propose un fondement, que le modérateur peut changer, et renvoie motif et fondement", async () => {
+    const pending = useReasonPrompt().askHide({
+      message: "Motif du masquage, montré à l'auteur :",
+      action: "Masquer",
+      ground: "illegal",
+    });
+    await flushPromises();
+    const radios = [
+      ...document.querySelectorAll<HTMLInputElement>(
+        '[data-test="hide-ground"] input[type="radio"]',
+      ),
+    ];
+    expect(radios.map((r) => r.checked)).toEqual([false, true]);
+    expect(
+      document
+        .querySelector('[data-test="hide-ground"]')
+        ?.getAttribute("aria-label"),
+    ).toBe("Fondement de la décision");
+    expect(document.body.textContent).toContain(
+      "Règles des conditions d'utilisation",
+    );
+    radios[0]!.click();
+    const input = document.querySelector(
+      ".el-message-box__input input",
+    ) as HTMLInputElement;
+    input.value = "  Propos injurieux ";
+    input.dispatchEvent(new Event("input"));
+    await flushPromises();
+    (
+      document.querySelector(
+        ".el-message-box__btns .el-button--primary",
+      ) as HTMLButtonElement
+    ).click();
+    await expect(pending).resolves.toEqual({
+      reason: "Propos injurieux",
+      ground: "terms",
+    });
+  });
+
+  it("masquer : rien quand la boîte est annulée", async () => {
+    vi.spyOn(ElMessageBox, "prompt").mockRejectedValue("cancel");
+    await expect(
+      useReasonPrompt().askHide({
+        message: "?",
+        action: "Masquer",
+        ground: "terms",
+      }),
+    ).resolves.toBe(null);
   });
 });

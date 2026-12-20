@@ -29,12 +29,28 @@ jobs:
       - name: govulncheck
         run: nix develop -c sh -c 'cd server && govulncheck ./...'
 
+  # Vulnérabilités du binaire que l'image embarque (audit 2026-11-11, Phase 8 lot 5) : `govulncheck ./...` lit les
+  # sources avec le Go du flake ; le binaire, lui, est compilé par le Go de l'image (server/Dockerfile).
+  image-vuln:
+    name: Binaire de l'image serveur (govulncheck)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31.11.5
+      - name: Binaire de l'image
+        run: |
+          docker build --target builder -t colec-builder -f server/Dockerfile .
+          docker create --name colec-builder colec-builder
+          docker cp colec-builder:/colec-server ./colec-server
+      - name: govulncheck -mode=binary
+        run: nix develop -c govulncheck -mode=binary ./colec-server
+
   go-integration:
     name: Backend Go — intégration PostgreSQL
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:16-alpine@sha256:0cefaabd882e42bcb2a2f3dc56d3ce4770560ba62fd7f197f1a2e008fd5731ab
+        image: postgres:16-alpine@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93
         env:
           POSTGRES_USER: colec
           POSTGRES_PASSWORD: colec
@@ -136,7 +152,7 @@ jobs:
   images:
     name: Images Docker (${{ matrix.image }})
     if: github.event_name == 'push'
-    needs: [go, go-integration, web, e2e]
+    needs: [go, go-integration, image-vuln, web, e2e]
     runs-on: ubuntu-latest
     permissions:
       contents: read

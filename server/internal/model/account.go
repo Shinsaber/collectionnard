@@ -19,6 +19,8 @@ const (
 type UserUpdate struct {
 	Role     *string `json:"role,omitempty"`
 	Disabled *bool   `json:"disabled,omitempty"`
+	// DisabledReason: required to disable (Phase 8, lot 4b), shown to the holder at login.
+	DisabledReason *string `json:"disabled_reason,omitempty"`
 }
 
 // ProfileUpdate replaces the profile of the current user (PUT /me/profile); "" clears a field.
@@ -85,6 +87,8 @@ type RegisterRequest struct {
 	Username string `json:"username"`
 	Email    string `json:"email"`
 	Password string `json:"password"`
+	// TermsVersion accepts the terms of use; required once a version is published.
+	TermsVersion *int `json:"terms_version,omitempty"`
 }
 
 // ResetLink answers POST /users/{id}/reset-link: the token is shown this once.
@@ -97,4 +101,20 @@ type ResetLink struct {
 type ResetPasswordRequest struct {
 	Token    string `json:"token"`
 	Password string `json:"password"`
+}
+
+// AccountFormat is the format of the export of an account (GET /me/export, Phase 8).
+const AccountFormat = "collectionnard.account"
+
+// EmailChange is the body of PUT /me/email.
+type EmailChange struct {
+	Email           string `json:"email"`
+	CurrentPassword string `json:"current_password"`
+}
+
+// AccountDeletion is the body of DELETE /me: the password, and whether the
+// reviews, comments and articles are erased (true) or anonymised (false).
+type AccountDeletion struct {
+	Password           string `json:"password"`
+	EraseContributions bool   `json:"erase_contributions"`
 }

@@ -26,6 +26,7 @@ import (
 	"github.com/shinsaber/colec/internal/external/connectors"
 	"github.com/shinsaber/colec/internal/middleware"
 	"github.com/shinsaber/colec/internal/model"
+	"github.com/shinsaber/colec/internal/pow"
 	"github.com/shinsaber/colec/internal/store"
 	"github.com/shinsaber/colec/internal/validator"
 )
@@ -40,11 +41,12 @@ type Handler struct {
 	uploads uploadQuota // hourly quota of POST /uploads per account (upload_quota.go)
 	thumbs  thumbGate   // decodings of thumbnails in flight (thumbnail.go)
 	rates   hourlyLimit // hourly limits of the social writes per account (rate.go)
+	notices *pow.Issuer // proof of work of the public notices (notice.go)
 }
 
 func New(s store.Store, auth *middleware.Auth, cfg *config.Config) *Handler {
 	fetch := external.NewClient(cfg.ExternalUserAgent)
-	return &Handler{Store: s, Auth: auth, Config: cfg, Connectors: []external.Connector{
+	return &Handler{Store: s, Auth: auth, Config: cfg, notices: newNoticeIssuer(cfg.JWTSecret), Connectors: []external.Connector{
 		connectors.New(s, fetch),
 		connectors.NewNovels(s, fetch),
 		connectors.NewMusic(s, fetch),
@@ -69,6 +71,8 @@ func (h *Handler) Router() chi.Router {
 
 	// Public: liveness/readiness (compose healthcheck, monitoring)
 	r.Get("/api/v1/healthz", h.Healthz)
+	// Textes légaux (Phase 8) : lus par tous, sans jeton.
+	r.Get("/api/v1/legal/{kind}", h.GetLegalDocument)
 
 	// Public, rate-limited per IP (LOGIN_RATE_LIMIT per minute), with two separate
 	// counters: the routes that take credentials or one-time tokens (credential
@@ -82,6 +86,15 @@ func (h *Handler) Router() chi.Router {
 		r.Get("/api/v1/auth/invitation", h.CheckInvitation)
 		r.Post("/api/v1/auth/register", h.Register)
 		r.Post("/api/v1/auth/reset-password", h.ResetPassword)
+	})
+	// Signalements de contenus illicites par toute personne (Phase 8) : publics, limités par IP comme la connexion,
+	// une preuve de travail en plus pour l'envoi.
+	noticeLimiter := middleware.NewRateLimiter(h.Config.LoginRateLimit, time.Minute)
+	r.Group(func(r chi.Router) {
+		r.Use(noticeLimiter.Handler)
+		r.Get("/api/v1/notices/challenge", h.NoticeChallenge)
+		r.Post("/api/v1/notices", h.CreateNotice)
+		r.Get("/api/v1/notices/status", h.GetNoticeStatus)
 	})
 	sessionLimiter := middleware.NewRateLimiter(h.Config.LoginRateLimit, time.Minute)
 	r.Group(func(r chi.Router) {
@@ -139,6 +152,13 @@ func (h *Handler) Router() chi.Router {
 		r.Get("/api/v1/auth/me", h.GetCurrentUser)
 		r.Put("/api/v1/me/profile", h.UpdateProfile)
 		r.Put("/api/v1/me/password", h.ChangePassword)
+		r.Post("/api/v1/me/terms", h.AcceptTerms)
+		r.Get("/api/v1/me/export", h.ExportAccount)
+		r.Put("/api/v1/me/email", h.ChangeEmail)
+		r.Delete("/api/v1/me", h.DeleteMyAccount)
+		// Exposé des motifs d'un masquage et contestation par son auteur (Phase 8, lot 4b).
+		r.Get("/api/v1/me/moderation/{kind}/{id}", h.GetModerationDecision)
+		r.Post("/api/v1/me/moderation/{kind}/{id}/appeal", h.CreateAppeal)
 		// Invitations : admins, ou membres si MEMBER_INVITES (contrôlé par le handler).
 		r.Get("/api/v1/invitations", h.ListInvitations)
 		r.Post("/api/v1/invitations", h.CreateInvitation)
@@ -256,6 +276,10 @@ func (h *Handler) Router() chi.Router {
 			r.Get("/api/v1/moderation/count", h.CountModerationQueue)
 			r.Get("/api/v1/moderation/queue", h.ListModerationQueue)
 			r.Get("/api/v1/moderation/log", h.ListModerationLog)
+			r.Get("/api/v1/moderation/notices", h.ListNotices)
+			r.Post("/api/v1/moderation/notices/{id}/decide", h.DecideNotice)
+			r.Get("/api/v1/moderation/appeals", h.ListAppeals)
+			r.Post("/api/v1/moderation/appeals/{id}/decide", h.DecideAppeal)
 			r.Get("/api/v1/moderation/users/{id}/history", h.GetModerationHistory)
 			r.Post("/api/v1/moderation/reviews/{id}/hide", h.HideReview)
 			r.Post("/api/v1/moderation/reviews/{id}/restore", h.RestoreReview)
@@ -263,6 +287,9 @@ func (h *Handler) Router() chi.Router {
 			r.Post("/api/v1/moderation/comments/{id}/hide", h.HideComment)
 			r.Post("/api/v1/moderation/comments/{id}/restore", h.RestoreComment)
 			r.Post("/api/v1/moderation/comments/{id}/dismiss", h.DismissCommentReports)
+			r.Post("/api/v1/moderation/profiles/{id}/hide", h.HideProfile)
+			r.Post("/api/v1/moderation/profiles/{id}/restore", h.RestoreProfile)
+			r.Post("/api/v1/moderation/profiles/{id}/dismiss", h.DismissProfileReports)
 			r.Get("/api/v1/moderation/articles", h.ListPendingArticles)
 			r.Post("/api/v1/moderation/articles/{id}/publish", h.PublishArticle)
 			r.Post("/api/v1/moderation/articles/{id}/reject", h.RejectArticle)
@@ -320,6 +347,8 @@ func (h *Handler) Router() chi.Router {
 			r.Get("/api/v1/users", h.ListUsers)
 			r.Put("/api/v1/users/{id}", h.UpdateUser)
 			r.Post("/api/v1/users/{id}/reset-link", h.CreateResetLink)
+			r.Delete("/api/v1/users/{id}", h.DeleteUser)
+			r.Post("/api/v1/legal/{kind}", h.PublishLegalDocument)
 
 			r.Get("/api/v1/export", h.ExportCatalog)
 			r.Post("/api/v1/import", h.ImportCatalog)
@@ -357,6 +386,15 @@ func respondJSON(w http.ResponseWriter, status int, v any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(v)
+}
+
+// TokenHeader carries the token of a public link (invitation, sharing, friend link, notice follow-up): never in a path,
+// nor in a query string, that the error log of nginx writes whole when the server fails (Phase 8, lot 5).
+const TokenHeader = "X-Token"
+
+// tokenOf returns the token of a public link.
+func tokenOf(r *http.Request) string {
+	return r.Header.Get(TokenHeader)
 }
 
 func respondError(w http.ResponseWriter, status int, code, message string) {

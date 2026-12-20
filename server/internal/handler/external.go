@@ -180,6 +180,7 @@ func (h *Handler) ImportExternal(w http.ResponseWriter, r *http.Request) {
 	if len(rep.Errors) > 0 {
 		status = http.StatusUnprocessableEntity
 	}
+	h.traceImport(r, rep, "external:"+conn.ID())
 	respondJSON(w, status, model.ExternalImportReport{ImportReport: *rep, ItemIDs: ids})
 }
 

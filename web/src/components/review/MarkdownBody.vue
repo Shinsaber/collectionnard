@@ -12,6 +12,9 @@
 import { computed } from "vue";
 import { renderMarkdown } from "@/lib/markdown";
 
-const props = defineProps<{ source: string }>();
-const html = computed(() => renderMarkdown(props.source));
+// `document` : texte légal d'un admin (Phase 8), titres et liens internes en plus (`lib/markdown.ts`).
+const props = defineProps<{ source: string; document?: boolean }>();
+const html = computed(() =>
+  renderMarkdown(props.source, { document: props.document }),
+);
 </script>

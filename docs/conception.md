@@ -276,7 +276,7 @@ User "shinsaber" :
 
 | Rôle                | Droits                                                                                                                                                                                                                             |
 | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Admin**           | Crée / modifie les ItemTypes, RelationTypes, CollectionTypes et installe les paquets de domaine. Écrit et supprime dans le catalogue. Gère les comptes, les invitations, l'import / export et les images. Modère les propositions. |
+| **Admin**           | Crée / modifie les ItemTypes, RelationTypes, CollectionTypes et installe les paquets de domaine. Écrit et supprime dans le catalogue. Gère les comptes, les invitations, l'import / export et les images. Modère les propositions. Publie les textes légaux (Phase 8). |
 | **Contributeur**    | (Phase 4, P4-3) Écrit directement dans le catalogue (items, relations, images, sources externes), sans supprimer d'item ; modère les propositions des autres. Ni méta-types ni administration.                                     |
 | **Modérateur**      | (Phase 6, I-1) Traite les signalements avec les admins : masque, rétablit ou classe sans suite un avis, un commentaire ou un article (I-1 à I-3), valide les articles proposés, consulte le journal et l'historique d'un membre ; n'écrit pas dans le catalogue (rôle unique par compte)                   |
 | **Membre** (`user`) | Crée ses collections (visibilité au choix), y ajoute des items existants, consulte le catalogue ; propose des créations ou corrections, modérées ; signale ; invite si `MEMBER_INVITES`.                                           |
@@ -284,8 +284,12 @@ User "shinsaber" :
 
 ### Décisions de sécurité consignées (audit du 2026-11-01)
 
-- **Jetons côté client** (S-005) : l'access token (15 min) et le refresh token (30 jours, à usage unique) sont gardés en
-  `localStorage` (`web/src/api/tokens.ts`), lisibles par tout script de l'origine. Compromis assumé : la CSP de nginx
+- **Jetons côté client** (S-005 ; revu au lot 5b de la Phase 8, décision 12) : le refresh token (30 jours, à usage
+  unique) vit dans le cookie `__Secure-colec_refresh` (`HttpOnly; Secure; SameSite=Strict; Path=/api/v1/auth`), qu'aucun
+  script ne lit ; `/auth/refresh` et `/auth/logout` exigent en plus l'en-tête `X-Colec-Client`. L'access token (15 min)
+  reste en mémoire (`web/src/api/session.ts`), perdu au rechargement : le cookie en redonne un, un onglet à la fois (Web
+  Locks). Sur l'appareil ne reste que le compte de la session, sans secret. Un script injecté pourrait encore se servir
+  du jeton d'accès de la page pendant qu'elle est ouverte, plus emporter la session. La CSP de nginx
   n'autorise que les scripts de l'application (`script-src 'self' 'wasm-unsafe-eval'`, aucun `unsafe-inline`) et
   les liens externes sont filtrés (`http(s)` seulement, `rel="noopener noreferrer"`). Depuis la phase 6, un gabarit
   emploie `v-html`, et un seul : `components/review/MarkdownBody.vue`, pour le texte des avis et des commentaires
@@ -294,14 +298,12 @@ User "shinsaber" :
   d'attributs (`href` en `http(s)` ou `mailto`). Le risque accepté repose donc sur ces deux bibliothèques et sur la
   CSP ; un test de garde interdit tout autre `v-html` et des entrées hostiles sont rejouées à chaque exécution des
   tests. La copie hors ligne suit la session : fermée par le serveur, elle quitte l'appareil (S-012).
-  À réévaluer avant l'ouverture publique : refresh token en cookie `HttpOnly; SameSite=Strict` posé par `/auth/login`
-  et relu par `/auth/refresh` (touche `client.ts`, `stores/auth.ts`, `handler/auth.go`, OpenAPI).
 - **Jetons dans les liens** (S-003, S-010) : les liens de partage, d'invitation, de réinitialisation et d'ami portent
   leur jeton dans la chaîne de requête de la page (`?token=…`), jamais dans un chemin, et les appels d'API le passent
-  en paramètre ou dans le corps. Le journal d'accès de nginx n'écrit ni la chaîne de requête ni le `Referer`, et
-  `Referrer-Policy: no-referrer` empêche les pages d'envoyer leur URL avec chaque appel. Limite connue : quand un
-  appel porteur d'un jeton en paramètre tombe en erreur côté serveur (redémarrage, délai dépassé), nginx écrit la
-  requête complète dans son journal d'erreurs, dont le format ne se règle pas.
+  dans l'en-tête `X-Token` ou dans le corps (Phase 8, lot 5) : le journal d'erreurs de nginx, dont le format ne se
+  règle pas, écrit la ligne de requête entière quand le serveur échoue. Le journal d'accès de nginx n'écrit ni la
+  chaîne de requête ni le `Referer`, et `Referrer-Policy: no-referrer` empêche les pages d'envoyer leur URL avec chaque
+  appel.
 - **Images servies sans authentification** (S-006) : `/api/v1/uploads/<sha256>.<ext>` est public, car une balise `<img>`
   n'envoie pas d'en-tête `Authorization`, et nginx le met en cache un an (`immutable`). La protection tient au nom
   (empreinte du contenu, non devinable). Conséquence acceptée : une URL connue (page publique un temps, lien de partage
@@ -673,6 +675,51 @@ d'ajout sans résultat notées dans `docs/idées.md`.
       noms accessibles (résumé des avis, « Plus », boutons répétés, groupes), sens des relations, retard d'un prêt en
       mots, résumé et tableau des courbes, titres de la fiche, `aria-current` des sous-pages, réinitialisation sans
       jeton, journal vide, « réduire les animations », couleur de la barre du navigateur.
+
+### Phase 8 : Ouverture au public
+
+Ouverte le 2026-11-19, branche `ouverture-publique` (état des lieux, obligations légales, décisions et lots :
+`docs/phases/ouverture-publique.md`), un commit par lot. Décisions du 2026-11-20 : éditeur anonyme, hébergé chez OVH ;
+inscription sur invitation pour la V1 ; 15 ans ; suppression immédiate du compte, le membre choisissant d'effacer ou
+d'anonymiser ses contributions ; traces LCEN d'un an ; journaux à 6 mois ; textes légaux édités en base ; catalogue en
+CC BY-SA 4.0 ; refresh token en cookie `HttpOnly`.
+
+- [x] **Lot 0 — Filet de la vie privée** (2026-11-20) : registre des stockages du navigateur, gardes G13 à G16
+      (stockages déclarés, CSP sans tiers, cookies déclarés, carte des données personnelles par colonne).
+- [x] **Lot 1a — Textes légaux** (2026-11-20) : mentions légales, conditions d'utilisation et confidentialité éditées
+      et versionnées par un admin (modèles fr / en livrés), pied de page partout, acceptation des conditions à
+      l'inscription et à chaque version qui la demande.
+- [x] **Lot 1b — Sources et licences** (2026-11-20) : quatrième texte édité (licence du catalogue, sources ouvertes,
+      lien éventuel vers le code ; migration 032), notices des logiciels et polices produites à la construction, lien
+      depuis chaque fiche, licence `CATALOG_LICENSE` dans l'export du catalogue.
+- [x] **Lot 2 — Droits sur ses données** (2026-11-21) : export du compte, rectification de l'e-mail, suppression du
+      compte (contributions effacées ou anonymisées sous le compte « membre supprimé », identifiants gardés un an ;
+      migration 033).
+- [x] **Lot 3 — Conservation** (2026-11-21) : traces d'identification d'un an (migration 034), tâche
+      `RunRetention` qui applique les durées décidées, journaux du serveur et de nginx en fichiers quotidiens purgés à
+      `LOG_RETENTION_DAYS` (183 jours).
+- [x] **Lot 4a — Signalement par toute personne** (2026-11-21) : formulaire public `/report` et lien de suivi à jeton
+      (migration 035), anti-robot par preuve de travail sans tiers, onglet « Visiteurs » de la modération, motif
+      « illicite » en tête de la file.
+- [x] **Lot 4b — Décisions de modération** (2026-11-21) : fondement d'un masquage, page de la décision et ses
+      motifs, contestation décidée par un autre modérateur ou un admin (migration 036), motif d'une désactivation à
+      la connexion.
+- [x] **Lot 4c — Profil signalable** (2026-11-21) : signalé par son nom, masqué par une mise à l'écart réversible
+      du nom affiché, de la présentation et de l'avatar (migration 037), que le titulaire voit et corrige.
+- [x] **Lot 5a — Durcissement** (2026-11-21) : lectures publiques limitées par adresse IP, jetons des liens dans
+      l'en-tête `X-Token`, plafond des notifications, journal de modération en ajout seul (migration 038), plafond
+      cumulé de stockage, `mem_limit`, binaire de l'image analysé par `govulncheck`.
+- [x] **Lot 5b — Refresh token** (2026-11-21) en cookie `__Secure-colec_refresh` `HttpOnly`, jeton d'accès en mémoire,
+      renouvellements sérialisés entre onglets (Web Locks) ; rupture d'`/auth/*`.
+- [x] **Lot 6 — Accueil et parcours** (2026-11-21) : page d'accueil des visiteurs (`/welcome`), parcours Playwright
+      de bout en bout (inscription, collection, avis, export et suppression ; signalement par un visiteur).
+- [x] **Lot 7a — Données d'identification et notices** (2026-11-23) : décret n° 2021-1362 relu (nom et e-mail d'un
+      compte fermé cinq ans, empreinte du mot de passe un an, migration 039), suppressions et écritures du catalogue
+      tracées avec leur nature, notices des modules Go dans l'image du serveur.
+- [x] **Lot 7b — Exploitation et documents internes** (2026-11-23) : `docs/exploitation.md`, sauvegardes chiffrées et
+      restauration essayée (`deploy/`, restic), modèles des documents internes (`docs/modeles/` : registre des
+      traitements, des violations, réponses aux demandes, réquisitions), recherche d'antériorité préparée.
+- [ ] **Audit final** : `/audit tout` avant l'ouverture, constats hauts corrigés.
 
 ---
 

@@ -29,7 +29,10 @@ const (
 )
 
 // ReportReasons are the reasons a report may give.
-var ReportReasons = []string{"abusive", "harassment", "spoiler", "spam", "off_topic", "other"}
+var ReportReasons = []string{"abusive", "harassment", "spoiler", "spam", "off_topic", "illegal", "other"}
+
+// ReportIllegal: the member deems the content illegal (Phase 8, lot 4); these reports come first.
+const ReportIllegal = "illegal"
 
 // ReactionKinds are the reactions to a review: an intention or an emotion,
 // never a report.
@@ -45,8 +48,10 @@ const (
 type ReportCreate struct {
 	TargetKind string    `json:"target_kind"`
 	TargetID   uuid.UUID `json:"target_id"`
-	Reason     string    `json:"reason"`
-	Details    string    `json:"details"`
+	// Username names a reported profile (target_kind profile, Phase 8 lot 4c): an account id is never public.
+	Username string `json:"username,omitempty"`
+	Reason   string `json:"reason"`
+	Details  string `json:"details"`
 }
 
 // Report is a report as the moderators see it.
@@ -83,6 +88,8 @@ type ModerationItem struct {
 	Comment *Comment `json:"comment,omitempty"`
 	// Article: the reported article (target_kind article).
 	Article *Article `json:"article,omitempty"`
+	// Profile: the reported profile (target_kind profile, Phase 8 lot 4c).
+	Profile *PublicProfile `json:"profile,omitempty"`
 	// ReviewType: labels of its criteria.
 	ReviewType  *ReviewType     `json:"review_type,omitempty"`
 	Item        *Item           `json:"item,omitempty"`
@@ -93,7 +100,19 @@ type ModerationItem struct {
 // ModerationActionBody is the body of a moderation action.
 type ModerationActionBody struct {
 	Reason string `json:"reason"`
+	// Ground: required to hide (Phase 8, lot 4b), one of ModerationGrounds.
+	Ground string `json:"ground,omitempty"`
 }
+
+// Grounds of a hide, given to the author with the reason (Phase 8, lot 4b; DSA art. 17.3.d and e): a rule of the
+// terms of use, or a content deemed illegal.
+const (
+	GroundTerms   = "terms"
+	GroundIllegal = "illegal"
+)
+
+// ModerationGrounds are the grounds a hide may give.
+var ModerationGrounds = []string{GroundTerms, GroundIllegal}
 
 // ModerationResult tells the handler whom to notify.
 type ModerationResult struct {
@@ -111,7 +130,9 @@ type ModerationLogEntry struct {
 	AuthorID     *uuid.UUID    `json:"author_id,omitempty"`
 	Moderator    *ReviewAuthor `json:"moderator,omitempty"`
 	Reason       string        `json:"reason"`
-	Excerpt      string        `json:"excerpt"`
+	// Ground: the ground of a hide (lot 4b), absent before it and for the other actions.
+	Ground  *string `json:"ground,omitempty"`
+	Excerpt string  `json:"excerpt"`
 	// StillHidden: the target is hidden now (a hide may be undone).
 	StillHidden bool      `json:"still_hidden"`
 	CreatedAt   time.Time `json:"created_at"`

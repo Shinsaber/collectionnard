@@ -15,13 +15,13 @@ var ErrLastAdmin = errors.New("last active admin")
 
 // ── Accounts (admin) ────────────────────────────────────────────────
 
-// ListUsers returns the accounts by username.
+// ListUsers returns the accounts by username, the « membre supprimé » one excepted.
 func (s *PgStore) ListUsers(ctx context.Context, pg model.Pagination) ([]model.User, int, error) {
 	var total int
-	if err := s.pool.QueryRow(ctx, `SELECT count(*) FROM users`).Scan(&total); err != nil {
+	if err := s.pool.QueryRow(ctx, `SELECT count(*) FROM users WHERE NOT ghost`).Scan(&total); err != nil {
 		return nil, 0, err
 	}
-	rows, err := s.pool.Query(ctx, `SELECT `+userColumns+` FROM users ORDER BY lower(username) LIMIT $1 OFFSET $2`,
+	rows, err := s.pool.Query(ctx, `SELECT `+userColumns+` FROM users WHERE NOT ghost ORDER BY lower(username) LIMIT $1 OFFSET $2`,
 		pg.PerPage, pg.Offset())
 	if err != nil {
 		return nil, 0, err
@@ -38,7 +38,7 @@ func (s *PgStore) ListUsers(ctx context.Context, pg model.Pagination) ([]model.U
 	return out, total, rows.Err()
 }
 
-// UpdateUser changes the role and / or the disabled state of an account. Disabling
+// UpdateUser changes the role and / or the disabled state of an account, with the reason of a disabling. Disabling
 // revokes its refresh tokens. ErrLastAdmin when no active admin would remain.
 func (s *PgStore) UpdateUser(ctx context.Context, id uuid.UUID, in model.UserUpdate) (*model.User, error) {
 	tx, err := s.pool.Begin(ctx)
@@ -50,7 +50,7 @@ func (s *PgStore) UpdateUser(ctx context.Context, id uuid.UUID, in model.UserUpd
 	if _, err := tx.Exec(ctx, `SELECT id FROM users WHERE role = 'admin' FOR UPDATE`); err != nil {
 		return nil, err
 	}
-	u, err := scanUser(tx.QueryRow(ctx, `SELECT `+userColumns+` FROM users WHERE id = $1 FOR UPDATE`, id))
+	u, err := scanUser(tx.QueryRow(ctx, `SELECT `+userColumns+` FROM users WHERE id = $1 AND NOT ghost FOR UPDATE`, id))
 	if err != nil {
 		return nil, err
 	}
@@ -75,8 +75,9 @@ func (s *PgStore) UpdateUser(ctx context.Context, id uuid.UUID, in model.UserUpd
 	u, err = scanUser(tx.QueryRow(ctx, `
 		UPDATE users SET role = $2,
 			disabled_at = CASE WHEN $3 THEN COALESCE(disabled_at, now()) ELSE NULL END,
+			disabled_reason = CASE WHEN $3 THEN COALESCE($4, disabled_reason) ELSE NULL END,
 			updated_at = now()
-		WHERE id = $1 RETURNING `+userColumns, id, role, disabled))
+		WHERE id = $1 RETURNING `+userColumns, id, role, disabled, in.DisabledReason))
 	if err != nil {
 		return nil, err
 	}
@@ -88,10 +89,17 @@ func (s *PgStore) UpdateUser(ctx context.Context, id uuid.UUID, in model.UserUpd
 	return u, tx.Commit(ctx)
 }
 
-// UpdateProfile replaces the profile of a user (empty string = cleared).
+// UpdateProfile replaces the profile of a user (empty string = cleared). While the moderation hides it (Phase 8,
+// lot 4c), the display name, bio and avatar go to the copy set aside, and stay empty in users: nobody else reads them.
 func (s *PgStore) UpdateProfile(ctx context.Context, id uuid.UUID, in model.ProfileUpdate) (*model.User, error) {
 	return scanUser(s.pool.QueryRow(ctx, `
-		UPDATE users SET display_name = NULLIF($2, ''), bio = NULLIF($3, ''), avatar = NULLIF($4, ''),
+		WITH aside AS (
+			UPDATE hidden_profiles SET display_name = NULLIF($2, ''), bio = NULLIF($3, ''), avatar = NULLIF($4, '')
+			WHERE user_id = $1 RETURNING user_id)
+		UPDATE users SET
+			display_name = CASE WHEN EXISTS (SELECT 1 FROM aside) THEN NULL ELSE NULLIF($2, '') END,
+			bio = CASE WHEN EXISTS (SELECT 1 FROM aside) THEN NULL ELSE NULLIF($3, '') END,
+			avatar = CASE WHEN EXISTS (SELECT 1 FROM aside) THEN NULL ELSE NULLIF($4, '') END,
 			profile_visibility = COALESCE(NULLIF($5, ''), 'private'), accepts_recommendations = COALESCE($6, true),
 			updated_at = now()
 		WHERE id = $1 RETURNING `+userColumns, id, in.DisplayName, in.Bio, in.Avatar, in.ProfileVisibility, in.AcceptsRecommendations))
@@ -206,7 +214,9 @@ func (s *PgStore) CheckInvitation(ctx context.Context, tokenHash string) (time.T
 // RegisterWithInvitation creates an account with the role of a usable
 // invitation and consumes it, in one transaction. ErrNotFound: invitation
 // unknown, used or expired; ErrConflict: username or email taken.
-func (s *PgStore) RegisterWithInvitation(ctx context.Context, tokenHash, username, email, passwordHash string) (*model.User, error) {
+// termsVersion, when set, is the version of the terms accepted at sign-up
+// (checked by the handler against TermsStatus), recorded with the date.
+func (s *PgStore) RegisterWithInvitation(ctx context.Context, tokenHash, username, email, passwordHash string, termsVersion *int) (*model.User, error) {
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
 		return nil, err
@@ -222,8 +232,9 @@ func (s *PgStore) RegisterWithInvitation(ctx context.Context, tokenHash, usernam
 	if err != nil {
 		return nil, err
 	}
-	u, err := scanUser(tx.QueryRow(ctx, `INSERT INTO users (username, email, password, role) VALUES ($1, $2, $3, $4)
-		RETURNING `+userColumns, username, email, passwordHash, role))
+	u, err := scanUser(tx.QueryRow(ctx, `INSERT INTO users (username, email, password, role, terms_version, terms_accepted_at)
+		VALUES ($1, $2, $3, $4, $5, CASE WHEN $5::int IS NULL THEN NULL ELSE now() END)
+		RETURNING `+userColumns, username, email, passwordHash, role, termsVersion))
 	if err != nil {
 		if isUniqueViolation(err) {
 			return nil, ErrConflict
@@ -246,7 +257,7 @@ func (s *PgStore) CreatePasswordReset(ctx context.Context, userID uuid.UUID, tok
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 	var exists bool
-	if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM users WHERE id = $1)`, userID).Scan(&exists); err != nil {
+	if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM users WHERE id = $1 AND NOT ghost)`, userID).Scan(&exists); err != nil {
 		return err
 	}
 	if !exists {

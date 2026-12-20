@@ -25,6 +25,29 @@
         }}
       </button>
     </div>
+    <!-- Profil signalé (Phase 8, lot 4c) : ce que ses lecteurs en voient ; le masquer met ces champs à l'écart. -->
+    <div
+      v-if="entry.profile"
+      class="flex items-start gap-3 rounded-2xl bg-surface p-4 shadow-card"
+      data-test="moderation-profile"
+    >
+      <UserAvatar :user="entry.profile" :size="48" />
+      <div class="flex min-w-0 flex-col gap-1">
+        <RouterLink
+          :to="`/u/${entry.profile.username}`"
+          class="font-bold text-link [overflow-wrap:anywhere]"
+          >{{
+            entry.profile.display_name || entry.profile.username
+          }}</RouterLink
+        >
+        <span class="font-mono text-xs text-muted"
+          >@{{ entry.profile.username }}</span
+        >
+        <p v-if="entry.profile.bio" class="whitespace-pre-line text-sm">
+          {{ entry.profile.bio }}
+        </p>
+      </div>
+    </div>
     <div
       v-if="entry.comment"
       class="flex flex-col gap-1 rounded-2xl bg-surface p-4 shadow-card"
@@ -147,6 +170,7 @@ import { useI18n } from "vue-i18n";
 import { useLang } from "@/composables/useLang";
 import { itemLabel } from "@/lib/schema";
 import ReviewCard from "@/components/review/ReviewCard.vue";
+import UserAvatar from "@/components/account/UserAvatar.vue";
 import { kindOf, type ModerationKind } from "./kinds";
 import type { ModerationItem } from "@/api/types";
 
@@ -164,6 +188,7 @@ const present = computed(() => {
   const e = props.entry;
   if (e.target_kind === "comment") return !!e.comment;
   if (e.target_kind === "article") return !!e.article;
+  if (e.target_kind === "profile") return !!e.profile;
   return !!e.review;
 });
 

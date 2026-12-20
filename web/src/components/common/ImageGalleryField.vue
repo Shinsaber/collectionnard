@@ -136,6 +136,7 @@ import {
 import { useImageVerdict } from "@/composables/useImageVerdict";
 import { categoryLabel, type ImageCategory } from "@/lib/schema";
 import { imageSize, UPLOAD_TYPES } from "@/lib/images";
+import { readStored, writeStored } from "@/lib/storage";
 import GalleryImageTile from "./GalleryImageTile.vue";
 // cropperjs et la caméra ne sont chargés qu'au premier usage (hors du paquet de DynamicForm).
 const ImageCropDialog = defineAsyncComponent(
@@ -211,22 +212,10 @@ async function removeImage(cat: ImageCategory, imgIdx: number) {
 }
 
 // ── Recadrage volontaire (ordinateur) ────────────────────────────────
-const CROP_KEY = "colec-crop-before-upload";
-function readCropChoice(): boolean {
-  try {
-    return localStorage.getItem(CROP_KEY) === "1";
-  } catch {
-    return false;
-  }
-}
 /** « Recadrer avant l'envoi » : chaque fichier choisi passe par le recadrage. */
-const cropBeforeUpload = ref(readCropChoice());
+const cropBeforeUpload = ref(readStored("cropBeforeUpload") === "1");
 watch(cropBeforeUpload, (on) => {
-  try {
-    localStorage.setItem(CROP_KEY, on ? "1" : "0");
-  } catch {
-    /* stockage indisponible : le choix vaut pour la page */
-  }
+  writeStored("cropBeforeUpload", on ? "1" : "0");
 });
 
 /** Recadre de nouveau une image de la galerie ; le résultat est ajouté comme une nouvelle image. */

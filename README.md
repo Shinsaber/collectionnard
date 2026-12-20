@@ -118,13 +118,17 @@ npm run dev
 | `MAX_UPLOAD_SIZE`       | `10485760`                           | Taille max d'un upload (octets) ; les corps JSON sont limités à 1 Mio ; une image de plus de 25 mégapixels est refusée (`image_too_large`)                                                                      |
 | `UPLOAD_RATE_LIMIT`     | `60`                                 | Fichiers qu'un compte (hors admin) peut envoyer par heure (`429 upload_quota` au-delà)                                                                                                                          |
 | `UPLOAD_RATE_BYTES`     | `314572800`                          | Octets qu'un compte (hors admin) peut envoyer par heure (300 Mio)                                                                                                                                               |
+| `UPLOAD_STORAGE_QUOTA`  | `1073741824`                         | Octets qu'un compte (hors admin) peut stocker en tout (1 Gio) ; au-delà, 413 `storage_quota` (Phase 8)                 |
 | `UPLOAD_PURGE_INTERVAL` | `24h`                                | Période de la purge automatique des images que rien ne référence (délai de grâce 24 h) ; `0` : seulement le bouton Administration → Images                                                                      |
 | `MAX_IMPORT_SIZE`       | `20971520`                           | Taille max d'un fichier d'import du catalogue ou d'une collection (octets)                                                                                                                                      |
 | `EXTERNAL_USER_AGENT`   | `Collectionnard/1.0 (+URL du dépôt)` | User-Agent envoyé à Wikidata, à la BnF, à MusicBrainz et à TVmaze (leurs règles demandent un nom et un contact)                                                                                                 |
 | `PROPOSAL_QUOTA`        | `5`                                  | Propositions en attente par membre (+1 par proposition acceptée, plafond 50) ; contributeurs et admins sans quota                                                                                               |
 | `MEMBER_INVITES`        | `false`                              | `true` : les membres peuvent aussi créer des invitations (sinon les admins seulement)                                                                                                                           |
+| `CATALOG_LICENSE`       | vide                                 | Licence des contributions au catalogue, identifiant SPDX (`CC0-1.0`, `CC-BY-4.0`, `CC-BY-SA-4.0`), écrite dans l'export du catalogue ; celle des conditions d'utilisation et du texte « Sources et licences ». Vide : aucune |
 | `LOG_FORMAT`            | `json`                               | `text` pour des logs lisibles en développement                                                                                                                                                                  |
 | `LOG_LEVEL`             | `info`                               | `debug`, `info`, `warn` ou `error`                                                                                                                                                                              |
+| `LOG_DIR`               | vide (production : `/var/log/colec`) | Dossier des journaux du serveur, un fichier par jour (`server-AAAA-MM-JJ.log`) ; vide : sortie standard. En production, le volume `logs`, où nginx écrit aussi son journal d'accès (`NGINX_ACCESS_LOG` du service `web`) |
+| `LOG_RETENTION_DAYS`    | `183`                                | Jours de conservation des journaux de `LOG_DIR` (serveur et nginx) : la tâche de conservation efface les plus anciens (Phase 8, décision 7) |
 
 Sous-commandes `migrate` et `seed` : `MIGRATIONS_DIR` (dossier des migrations ; défaut : le premier `db/migrations`
 trouvé en remontant depuis le dossier courant), `SEED_ON_EMPTY` (`true` : `migrate` charge les seeds si la table `users`
@@ -216,10 +220,16 @@ Publier une version : `git tag v1.0.0 && git push origin v1.0.0`. Mettre à jour
 les ajouts du paquet (champs, valeurs, libellés) sont appliqués.
 
 - Seul le service `web` (nginx, non-root, port 3000) est publié ; `server` et `postgres` restent
-  sur le réseau interne de compose. Placer devant un reverse-proxy qui termine TLS (Caddy,
+  sur le réseau interne de compose. Le lier à l'hôte seul (`WEB_PORT=127.0.0.1:3000`) quand le reverse-proxy y tourne ;
+  sa configuration, les sauvegardes et le reste de l'exploitation : [docs/exploitation.md](docs/exploitation.md). Placer devant un reverse-proxy qui termine TLS (Caddy,
   Traefik, nginx) : l'API suppose HTTPS pour les mots de passe et les tokens, et l'application
   installable (mode hors ligne) l'exige, comme l'accès à la caméra (photo de couverture, scanner de
   codes-barres ; `Permissions-Policy: camera=(self)` et CSP `'wasm-unsafe-eval'` dans `web/nginx-security-headers.conf`).
+- La session tient dans un cookie `Secure` (`__Secure-colec_refresh`, Phase 8) : servie en HTTP, l'instance ne garde
+  personne connecté. En développement, `localhost` et `127.0.0.1` comptent pour des origines sûres ; une adresse du
+  réseau local (`http://192.168.…`), non. Les lectures publiques sont limitées par adresse IP dans nginx (zone
+  `public_reads`, 10 requêtes par seconde, rafale de 40), et `mem_limit` borne chaque service (`POSTGRES_MEM_LIMIT`,
+  `SERVER_MEM_LIMIT`, `WEB_MEM_LIMIT`).
 - `REAL_IP_FROM` (`.env`) : adresse ou réseau CIDR du reverse-proxy (ex. `172.18.0.0/16`). Sans elle, nginx
   ne voit que l'adresse du proxy : le limiteur de débit par IP de `/auth/*` deviendrait global à l'instance
   et les journaux inutilisables. Avec elle, nginx relit l'adresse du client dans `X-Forwarded-For` (dernier
@@ -234,6 +244,15 @@ les ajouts du paquet (champs, valeurs, libellés) sont appliqués.
 - Santé : `GET /api/v1/healthz` (utilisé par le healthcheck compose) ; logs JSON sur stdout
   (`LOG_FORMAT=text` pour du lisible, `LOG_LEVEL=debug|info|warn|error`). Le journal d'accès nginx
   n'écrit pas la query string (les jetons de partage et d'invitation y passent).
+- **Journaux et conservation** (Phase 8, décision 7 : six mois) : avec `docker-compose.prod.yml`, le serveur et nginx
+  écrivent un fichier par jour dans le volume `logs` (`server-AAAA-MM-JJ.log`, `nginx-access-AAAA-MM-JJ.log`) ; la
+  tâche de conservation du serveur efface chaque jour ceux de plus de `LOG_RETENTION_DAYS` jours (183 par défaut),
+  avec les données qui ont dépassé leur durée (traces d'identification : un an ; comptes fermés : cinq ans, leur mot de passe un an ; notifications,
+  invitations, liens, signalements clos, journal de modération : voir `docs/phases/ouverture-publique.md` § 3).
+  Docker ne garde que les messages de démarrage et d'erreur, par taille (`logging` : 3 × 10 Mo). **Hors Docker**,
+  poser `LOG_DIR` sur un dossier où le serveur écrit (il y purge ses fichiers), et borner les autres journaux qui
+  portent des adresses IP : `access_log` du nginx placé devant (logrotate : `daily`, `rotate 183`, `maxage 183`), ou
+  journald (`MaxRetentionSec=6month` dans `/etc/systemd/journald.conf`).
 - Pour accéder à PostgreSQL depuis l'hôte : `docker compose exec postgres psql -U colec colec`
   (ou publier le port dans un `docker-compose.override.yml` local, jamais commité).
 - Si le build de `web` échoue sur « Cannot find native binding » (rolldown / Tailwind), une dépendance
@@ -261,8 +280,11 @@ emplacement).
 | [docs/phases/exemplaires.md](docs/phases/exemplaires.md)                                     | Phase 7 (close le 2026-11-08, P7-4b et P7-4c le 2026-11-10) : exemplaires multiples, amis, prêts, cadeaux réservés              |
 | [docs/phases/correctifs-audit-2026-11.md](docs/phases/correctifs-audit-2026-11.md)           | Correctifs de l'audit du 2026-11-11 (lots 0 et A à G livrés) : décisions prises, lots 0 et A à G, test de chaque constat |
 | [docs/phases/correctifs-ux-2026-11.md](docs/phases/correctifs-ux-2026-11.md)                 | Correctifs de l'audit d'ergonomie du 2026-11-14 (lots 0 à 7 livrés) : décisions prises, lots 0 à 7, test de chaque constat |
+| [docs/phases/ouverture-publique.md](docs/phases/ouverture-publique.md) | Phase 8 (décisions prises les 2026-11-20 et 2026-11-23) : ouverture au public — état des lieux, obligations légales (traceurs, mentions légales, RGPD, DSA), décisions du mainteneur, lots 0 à 7 |
+| [docs/exploitation.md](docs/exploitation.md) | Exploitation d'une instance publique : TLS et HSTS, sauvegardes chiffrées et restauration essayée (`deploy/`), surveillance, mises à jour, réquisitions, demandes des membres, violation de données |
+| [docs/modeles/](docs/modeles/) | Modèles des documents internes, à remplir hors du dépôt : registre des traitements, registre et notification des violations, réponses aux demandes, réquisitions, hébergeur, antériorité du nom |
 | [docs/tests.md](docs/tests.md)                                                               | Politique de tests : niveaux, planchers de couverture, tests de non-régression, tests de garde                          |
-| [docs/idées.md](docs/idées.md)                                                               | Pistes notées mais non retenues : prêts, cadeaux, comparaison de collections, suivi, suppression du compte…             |
+| [docs/idées.md](docs/idées.md)                                                               | Pistes notées mais non retenues : prêts, cadeaux, comparaison de collections, suivi, collections à plusieurs…             |
 | [docs/audits/suivi.md](docs/audits/suivi.md)                                                 | Audits récurrents (`/audit`, lecture seule) : suivi des constats à identifiant stable et rapports datés `AAAA-MM-DD.md` |
 | [api/openapi.yaml](api/openapi.yaml)                                                         | Spécification OpenAPI 3.1, **source de vérité de l'API**                                                                |
 | [db/migrations/001_init.sql](db/migrations/001_init.sql)                                     | Schéma de base de données commenté (puis `002` à `012`)                                                                 |
@@ -282,9 +304,11 @@ collectionnard/
 │   ├── sources-externes.md # Bases ouvertes : licences, accès, constats des connecteurs
 │   ├── domaines/           # Modèles de données : livres, musique, video, jeux-video
 │   ├── audits/             # Audits récurrents : suivi.md (constats) et rapports datés
+│   ├── modeles/            # Modèles des documents internes de l'exploitant (registres, réponses), remplis hors du dépôt
 │   └── phases/             # Notes de conception : evolutions-socle, social, mobile
 ├── docker-compose.yml      # Développement : 4 services (postgres, migrate, server, web)
 ├── docker-compose.prod.yml # Production : images ghcr.io, sans seed
+├── deploy/                 # Exploitation : sauvegarde et restauration (restic), minuteur systemd (docs/exploitation.md)
 ├── .env.example            # Variables de déploiement (copier en .env)
 ├── flake.nix, flake.lock   # Environnement de développement Nix (+ .envrc pour direnv)
 ├── .github/workflows/      # CI : Go (fmt, vet, lint, tests, govulncheck, intégration PG), web (lint, OpenAPI, tests, build, audit), images Docker
@@ -363,10 +387,12 @@ lisibles sans compte.
 | Domaine              | Endpoints                                                                                                                                                                                                                                                                                                           | Auth                                                     |
 | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
 | Santé                | `GET /healthz`                                                                                                                                                                                                                                                                                                      | Public                                                   |
+| Textes légaux        | `GET /legal/{kind}` (mentions légales, conditions, confidentialité, sources et licences ; `?version=`) ; `POST /legal/{kind}` (admin, nouvelle version) | Public ; publication : JWT admin |
+| Signaler un contenu  | `GET /notices/challenge` (défi anti-robot), `POST /notices`, `GET /notices/status` (suivi d'un signalement, jeton en en-tête `X-Token`) | Public, débit limité par adresse IP |
 | Auth                 | `POST /auth/login`, `/auth/refresh`, `/auth/logout`, `GET /auth/invitation`, `POST /auth/register`, `POST /auth/reset-password` ; `GET /auth/me`                                                                                                                                                                    | Public (rate-limited) / JWT                              |
-| Mon compte           | `PUT /me/profile`, `PUT /me/password`, `GET /me/stats`, `GET /me/offline` (copie hors ligne), `GET /me/notifications`, `POST /me/notifications/read`                                                                                                                                                                | JWT                                                      |
+| Mon compte           | `PUT /me/profile`, `PUT /me/password`, `GET /me/stats`, `GET /me/offline` (copie hors ligne), `GET /me/notifications`, `POST /me/notifications/read`, `GET /me/export`, `PUT /me/email`, `DELETE /me` (Phase 8 : export, adresse, suppression), `POST /me/terms`, `GET /me/moderation/{kind}/{id}` (décision sur un de mes contenus), `POST …/appeal` (la contester)                                                                                                                                                                | JWT                                                      |
 | Invitations, membres | `GET` / `POST /invitations`, `DELETE /invitations/{id}` ; `GET /members`                                                                                                                                                                                                                                            | JWT (invitations : admin, ou membre si `MEMBER_INVITES`) |
-| Utilisateurs         | `GET /users`, `PUT /users/{id}`, `POST /users/{id}/reset-link`                                                                                                                                                                                                                                                      | Admin                                                    |
+| Utilisateurs         | `GET /users`, `PUT /users/{id}`, `POST /users/{id}/reset-link`, `DELETE /users/{id}`                                                                                                                                                                                                                                                      | Admin                                                    |
 | Méta-types           | `GET /item-types`, `/relation-types`, `/collection-types` (+ `/{id}`) ; `POST` / `PUT` / `DELETE`                                                                                                                                                                                                                   | JWT (lecture) / Admin (écriture)                         |
 | Items                | `GET /items` (plein texte, filtres et tri par attribut, `related_to`), `GET /items/{id}` (+ `/relations`, `/relations/collections`, `/graph`, `/collections`, `/history`), `GET /items/export` (CSV), `POST /items/duplicates` ; `POST /items`, `PUT /items/{id}`, `POST /items/{id}/revert` ; `DELETE /items/{id}` | JWT / Admin ou contributeur / Admin                      |
 | Relations            | `GET /relations/{id}` ; `POST /relations`, `PUT` / `DELETE /relations/{id}`                                                                                                                                                                                                                                         | JWT / Admin ou contributeur                              |
@@ -376,8 +402,8 @@ lisibles sans compte.
 | Avis                 | `GET /review-types` (+ `/{id}`) ; `GET /items/{id}/reviews` (+ `/summary`, `/mine`), `PUT` / `DELETE /items/{id}/reviews/mine`, `GET /me/reviews`, `GET /public/users/{username}/reviews` ; `PUT` / `DELETE /reviews/{id}/reactions/{kind}`                                                                         | JWT (types : écriture admin)                             |
 | Commentaires, articles| `GET` / `POST /reviews/{id}/comments`, `/articles/{id}/comments` (+ `/close`, `/open`), `PUT` / `DELETE /comments/{id}` ; `GET` / `POST /items/{id}/articles`, `PUT` / `DELETE /articles/{id}`                                                                                                                      | JWT                                                      |
 | Recommandations, blocages| `POST /items/{id}/recommendations` ; `GET /me/recommendations` (+ `/read`), `DELETE /me/recommendations/{id}` ; `GET` / `POST /me/blocks`, `DELETE /me/blocks/{id}`                                                                                                                                                 | JWT                                                      |
-| Signalements, modération| `POST /reports` ; `GET /moderation/queue`, `/count`, `/log`, `/users/{id}/history`, `/articles` ; `POST /moderation/reviews/{id}/hide`, `/restore`, `/dismiss` (de même pour `comments` et `articles`), `POST /moderation/articles/{id}/publish`, `/reject`                                                                                  | JWT / Admin ou modérateur                                |
-| Pages publiques      | `GET /public/users/{username}` (+ `/collections`), `GET /public/collections/{id}` (+ `/items`, `/stats`), `GET /share?token=…` (+ `/items`, `/stats`)                                                                                                                                                               | Anonyme ou JWT (selon la visibilité)                     |
+| Signalements, modération| `POST /reports` ; `GET /moderation/queue`, `/count`, `/log`, `/users/{id}/history`, `/articles`, `/notices` (signalements de visiteurs), `/appeals` (contestations) ; `POST /moderation/notices/{id}/decide`, `POST /moderation/appeals/{id}/decide`, `POST /moderation/reviews/{id}/hide`, `/restore`, `/dismiss` (de même pour `comments`, `articles` et `profiles`, Phase 8), `POST /moderation/articles/{id}/publish`, `/reject`                                                                                  | JWT / Admin ou modérateur                                |
+| Pages publiques      | `GET /public/users/{username}` (+ `/collections`), `GET /public/collections/{id}` (+ `/items`, `/stats`), `GET /share` (+ `/items`, `/stats` ; jeton du lien en en-tête `X-Token`)                                                                                                                                                               | Anonyme ou JWT (selon la visibilité)                     |
 | Propositions         | `GET` / `POST /proposals`, `/proposals/{id}` (`submit`, `withdraw`, `conflicts`, `comments`), `/proposals/quota`, `/proposals/review-count` ; `accept`, `reject`, `request-changes`                                                                                                                                 | JWT / modération : admin ou contributeur                 |
 | Sources externes     | `GET /external/connectors`, `GET /external/{connector}/works`, `/editions`, `POST /preview`, `POST /propose` ; `POST /external/{connector}/import`                                                                                                                                                                  | JWT / Admin ou contributeur                              |
 | Import / export      | `GET /export`, `POST /import` (catalogue JSON, simulation `dry_run`)                                                                                                                                                                                                                                                | Admin                                                    |
@@ -417,3 +443,8 @@ Sans extension, le widget découle du schéma : `enum` → liste déroulante, `i
 ## Licence
 
 [MIT](LICENSE)
+
+Les notices des logiciels embarqués accompagnent ce qui est distribué : celles des bibliothèques du front sont produites
+à la construction (`web/scripts/licenses.mjs`) et listées par la page « Sources et licences » de chaque instance ;
+celles des modules Go et de la bibliothèque standard compilés dans le serveur sont dans son image, sous
+`/usr/share/licenses/colec-server/` (`server/internal/tools/notices`).
