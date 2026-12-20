@@ -181,17 +181,20 @@ Pinia · Vue Router (lazy imports) · alias `@` → `src/`.
   la 3.3.14 refuse du code valide (`ArticleSection.vue`, `auth.isAuthenticated` dans un gabarit : TS2339) ; à
   réessayer à chaque audit, sans toucher au code pour la contourner.
 - `npm audit --audit-level=high` (CI) : les avis sous ce seuil sans correctif publié sont acceptés quand ils ne
-  touchent que l'outillage — minimatch < 11.0.1 (modéré, GHSA-g3hv-75wg-m249, déni de service par motif) via
-  editorconfig et glob (plus par eslint depuis le 2026-11-15, ni par typescript-eslint depuis le 2026-11-17) ; glob ≤
-  14.0.1 (modéré, GHSA-3g3m-2fjr-6pw4) via @vue/test-utils → js-beautify et vite-plugin-pwa → workbox-build. Rien de
-  tout cela n'est embarqué dans l'application. Avis retirés par GitHub : deepmerge ≤ 4.3.1 (faible, GHSA-gcqx-w48m-w2h4)
+  touchent que l'outillage — minimatch < 11.0.1 (modéré, GHSA-g3hv-75wg-m249, déni de service par motif ;
+  GHSA-c859-jr93-m5j4, `minimatch.escape()`, depuis le 2026-12-20) via editorconfig et glob (plus par eslint depuis le
+  2026-11-15, ni par typescript-eslint depuis le 2026-11-17) ; glob ≤ 14.0.5 (modéré, GHSA-3g3m-2fjr-6pw4 ;
+  GHSA-qxr8-q827-836c et GHSA-c6wh-w8c3-cv3g, motifs `ignore`, depuis le 2026-12-20) via @vue/test-utils → js-beautify
+  et vite-plugin-pwa → workbox-build. Rien de tout cela n'est embarqué dans l'application. Avis retirés par GitHub : deepmerge ≤ 4.3.1 (faible, GHSA-gcqx-w48m-w2h4)
   le 2026-11-16 ; picomatch ≤ 4.0.7 (élevé, GHSA-fc5q-39xc-vjpf, ReDoS, via vite, vitest, vue-router et vue-tsc, hors
   du bundle) le 2026-11-18, le jour où le mainteneur en acceptait le risque : s'il est republié, il reste accepté, et
   picomatch se met à jour dès qu'une version corrigée paraît. À réévaluer à chaque audit, **sans**
   `npm audit fix --force` (vérifié à blanc le 2026-11-13 : il rétrograderait eslint, @eslint/js, typescript-eslint, eslint-plugin-vue, vite-plugin-pwa et @vue/test-utils, changements qu'npm annonce majeurs) ;
   `npm audit fix` seul reste permis (le 2026-10-31 : follow-redirects 1.16.2 sous axios, avis élevé ; le 2026-11-15 :
   eslint 10.15, @eslint/config-array 0.23.6 et @vue/test-utils 2.6.0, qui sortent eslint de la chaîne de minimatch ; le
-  2026-11-17 : typescript-eslint 8.73.0 et minimatch 11.0.9).
+  2026-11-17 : typescript-eslint 8.73.0 et minimatch 11.0.9 ; le 2026-12-20 : dompurify 3.5.2 et vue-i18n 11.4.29, avis
+  élevés sur `SAFE_FOR_TEMPLATES` et le rendu serveur, que l'application n'emploie pas, cross-spawn 7.1.2, critique sous
+  Windows seul, terser 5.51.4 et minimatch 11.0.19 sous eslint).
 - Après modification : `npm run lint && npm run format:check && npm run type-check && npm run test:coverage`
   (`npm run lint:fix` et `npm run format` corrigent automatiquement ; `npm test` pendant le développement). Tests unitaires : `vitest`,
   fichiers `src/**/*.test.ts` (environnement jsdom partagé par worker — `pool: "vmThreads"` —, stubs `matchMedia`, `ResizeObserver` et canvas 2D (`getContext` → `null`, sans bruit) dans

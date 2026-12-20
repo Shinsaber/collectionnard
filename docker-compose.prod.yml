@@ -12,7 +12,7 @@
 # HTTPS (Caddy, Traefik, nginx…), indispensable à l'application installable et au mode hors ligne.
 services:
   postgres:
-    image: postgres:16-alpine@sha256:0cefaabd882e42bcb2a2f3dc56d3ce4770560ba62fd7f197f1a2e008fd5731ab
+    image: postgres:16-alpine@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93
     restart: unless-stopped
     # Mémoire bornée par service (audit 2026-11-11, Phase 8 lot 5) : un service emballé ne prive pas les autres.
     mem_limit: ${POSTGRES_MEM_LIMIT:-1g}

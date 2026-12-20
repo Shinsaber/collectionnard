@@ -82,6 +82,8 @@ export function renderMarkdown(
       : /^(?:https?|mailto):/i,
     RETURN_DOM_FRAGMENT: true,
   });
+  // Sans document à assainir, DOMPurify ne rend pas de fragment (`null` depuis ses types 3.5) : rien n'est rendu.
+  if (!root) return "";
   root.querySelectorAll("a").forEach((a) => {
     if (options.document && isAppPath(a.getAttribute("href") ?? "")) return;
     a.setAttribute(

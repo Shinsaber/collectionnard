@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import DOMPurify from "dompurify";
+import { describe, expect, it, vi } from "vitest";
 import { renderMarkdown } from "./markdown";
 
 describe("renderMarkdown", () => {
@@ -131,6 +132,21 @@ describe("renderMarkdown", () => {
       "<img",
     );
     expect(renderMarkdown("# titre")).not.toContain("<h1");
+  });
+
+  // DOMPurify 3.5 : sans document à assainir, `RETURN_DOM_FRAGMENT` donne `null` ; rien n'est rendu.
+  it("ne rend rien quand DOMPurify ne rend pas de fragment", () => {
+    const spy = vi
+      .spyOn(DOMPurify, "sanitize")
+      .mockReturnValueOnce(null as never);
+    try {
+      expect(renderMarkdown("**gras**")).toBe("");
+      expect(renderMarkdown("**gras**", { document: true })).toContain(
+        "<strong>gras</strong>",
+      );
+    } finally {
+      spy.mockRestore();
+    }
   });
 });
 
