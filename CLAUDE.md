@@ -39,7 +39,7 @@ leur emplacement par Claude Code). Un nouveau document va dans `docs/`, avec une
 | [docs/phases/evolutions-socle.md](docs/phases/evolutions-socle.md)     | Lots E1–E5 (socle, livrés) : identifiants sans casse, ordre des types, types d'item permis par collection, images (doublons, purge, contrôles), hors ligne                                                                |
 | [docs/phases/social.md](docs/phases/social.md)                         | Phase 4 (social) : décisions, modèle et API visés — comptes et invitations, statistiques, visibilité, contributions                                                                                                       |
 | [docs/audits/suivi.md](docs/audits/suivi.md)                           | Audits récurrents (`/audit`, skill `.claude/skills/audit/`, agent lecture seule `.claude/agents/auditeur.md`) : constats S-/Q-/C-/U-nnn, états, rapports datés — ne jamais y corriger le code, proposer un lot               |
-| [docs/phases/mobile.md](docs/phases/mobile.md)                         | Phase 5 (mobile) : cas d'usage et décisions — photo de couverture et recadrage, scanner de codes-barres, page « Scanner »                                                                                                 |
+| [docs/phases/mobile.md](docs/phases/mobile.md)                         | Phase 5 (mobile) : cas d'usage et décisions — photo de couverture et recadrage, scanner de codes-barres, page « Scanner » ; lecture de texte (M6 : essai et décisions du 2026-12-21)                                      |
 | [docs/phases/interactions.md](docs/phases/interactions.md)             | Phase 6 (livrée en test) : avis à critères, modération et réactions, commentaires, articles, recommandations et blocage                                                                                                   |
 | [docs/phases/exemplaires.md](docs/phases/exemplaires.md)               | Phase 7 (close le 2026-11-08, P7-4b et P7-4c le 2026-11-10) : exemplaires multiples, amis, prêts, cadeaux réservés                                                                                                                |
 | [docs/exploitation.md](docs/exploitation.md) | Exploitation d'une instance publique (Phase 8, lot 7) : TLS et HSTS, sauvegardes chiffrées et restauration essayée (`deploy/`), surveillance, mises à jour, réquisitions, demandes des membres, violation de données |
@@ -237,7 +237,8 @@ domaines P3-0 à P3-7 (jeux vidéo, V1 française) livrés et fusionnés dans `m
 profils), P4-1 (statistiques personnelles), P4-2 (visibilité et partage) et P4-3 (historique, contributeur, propositions, modération,
 notifications) livrés : Phase 4 terminée hors échanges (reportés). Phase 5 (mobile, `docs/phases/mobile.md`), branche `phase5-mobile` :
 M1 (photo de couverture et recadrage), M2 (scanner de codes-barres), M3 (page « Scanner »), M4 (redressement de la
-perspective) et M5 (photos de l'état d'un exemplaire, paquet `collections` v3) livrés ; pistes tracées pour plus tard
+perspective) et M5 (photos de l'état d'un exemplaire, paquet `collections` v3) livrés ; M6 (lecture de texte, OCR) conçu
+le 2026-12-21 après un essai sur photos réelles, décisions prises le même jour (branche `lecture-de-texte`) ; pistes tracées pour plus tard
 dans `docs/phases/mobile.md`. Retours de la v0.4.0 (branche `retours-mobile`, fusionnée, v0.4.1) : caméra dans
 l'application, loupe et rotation au redressement, visionneuse maison, menus des relations et des collections, thème des
 pages publiques. Documentation restructurée le 2026-11-01 : tout dans `docs/`, README seul à la racine, `LICENSE` (MIT).

@@ -546,8 +546,14 @@ barcode-detector / zxing-wasm (MIT, `.wasm` servi localement) pour les codes-bar
       onglet « Images », vignettes) ; vignette et menu « ⋮ » dans les relations, menu « Plus » d'une collection (export,
       modifier, supprimer) et compteur d'items agrandi sur les cartes de « Mes collections », thème appliqué dès le démarrage et
       bascule sur les pages publiques. Fusionnés dans `main` (v0.4.1).
-- [ ] Plus tard (voir `docs/phases/mobile.md`) : recadrage d'une image déjà en galerie, OCR, QR code des liens de partage, scan
-      d'étagère.
+- [ ] **M6 — Lecture de texte (OCR)** : texte imprimé lu dans une photo cadrée (Tesseract.js dans le navigateur,
+      fichiers servis par l'application, deux lectures dont une à l'éclairage corrigé), relu puis inséré dans tout champ
+      `i18n-text` ; champ `back_cover` du Tome et des éditions vidéo et de jeu, marqué `x-third-party` (hors de la
+      licence du catalogue ; paquets `books` v10, `video` v8, `games` v7).
+      Essai sur photos réelles et décisions du mainteneur le 2026-12-21, branche `lecture-de-texte`
+      (`docs/phases/mobile.md` M6).
+- [ ] Plus tard (voir `docs/phases/mobile.md`) : recadrage d'une image déjà en galerie, titre lu pour préremplir la
+      recherche, QR code des liens de partage, scan d'étagère.
 
 ### Phase 6 : Interactions entre utilisateurs
 
