@@ -123,16 +123,17 @@ Publication spécifique d'une Œuvre (édition originale, perfect edition, poche
 
 Volume physique individuel. Item le plus souvent mis en collection.
 
-| Attribut           | Type          | Requis | Description                      |
-| ------------------ | ------------- | ------ | -------------------------------- |
-| `number`           | integer       | ✅     | Numéro dans l'édition            |
-| `title`            | i18n-text     | ✅     | Titre du tome                    |
-| `subtitle`         | string        |        | Sous-titre éventuel              |
-| `isbn`             | string        |        | ISBN-13 (chiffres seuls)         |
-| `publication_date` | date          |        | Date de publication              |
-| `page_count`       | integer       |        | Nombre de pages                  |
-| `retail_price`     | number        |        | Prix catalogue (€)               |
-| `images`           | image-gallery |        | couverture recto, verso, tranche |
+| Attribut           | Type          | Requis | Description                                                                                                       |
+| ------------------ | ------------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
+| `number`           | integer       | ✅     | Numéro dans l'édition                                                                                             |
+| `title`            | i18n-text     | ✅     | Titre du tome                                                                                                     |
+| `subtitle`         | string        |        | Sous-titre éventuel                                                                                               |
+| `isbn`             | string        |        | ISBN-13 (chiffres seuls)                                                                                          |
+| `publication_date` | date          |        | Date de publication                                                                                               |
+| `page_count`       | integer       |        | Nombre de pages                                                                                                   |
+| `retail_price`     | number        |        | Prix catalogue (€)                                                                                                |
+| `back_cover`       | i18n-text     |        | Quatrième de couverture : texte de l'éditeur, `x-third-party` (hors de la licence du catalogue), lu en photo (M6) |
+| `images`           | image-gallery |        | couverture recto, verso, tranche                                                                                  |
 
 ### Personne
 

@@ -292,15 +292,14 @@ fichiers (Cache Storage) pour lire hors ligne.
 **Modules.**
 
 - `lib/ocr.ts` : import dynamique de tesseract.js ; fichiers servis par l'application (`workerPath`, `corePath`,
-  modèles chargés par l'application et passés en `{ code, data }`, ou `langPath`), `workerBlobURL: false` (pas de
+  modèles par `langPath`), `workerBlobURL: false` (pas de
   `blob:` dans la CSP), `cacheMethod: "none"` (pas d'IndexedDB, garde G13) ; modèle de chaque langue de l'interface
   dans le registre `i18n/langs.ts` (`fr` → `fra`, `en` → `eng` ; « Ajouter une langue », § 3 de
   `docs/conception.md`, gagne une étape) ; choix entre deux lectures ; nettoyage (mot coupé en fin de ligne recollé,
   lignes d'un paragraphe recollées **sauf une réplique qui commence par un tiret**, espaces, apostrophes).
-- `lib/textImage.ts`, pur et testé sur des images de synthèse comme `lib/perspective.ts` : niveaux de gris, inversion
-  décidée sur la médiane, division par une copie floue (réduite puis agrandie : flou bon marché sur un canvas),
-  contraste étiré. À régler pendant le lot : le gris par luminance efface un texte coloré sur fond pâle (essayer le
-  canal le plus contrasté).
+- `lib/textImage.ts`, pur et testé sur des images de synthèse comme `lib/perspective.ts` : canal choisi sur la
+  médiane de la luminosité (fond sombre : luminosité inversée ; fond clair : canal le plus sombre des trois), division
+  par le fond (moyennes par blocs interpolées), contraste étiré ; réglé pendant le lot (« Livré » ci-dessous).
 - `common/TextScanButton.vue` et `common/TextScanDialog.vue` (découpé au-delà de 400 lignes, garde G6).
 - Marqueur `x-third-party` : lu par `lib/schema.ts` seul (G7) ; `I18nTextField` et la fiche
   (`lib/attributeView.ts`) l'indiquent sous le champ (« Texte de l'éditeur, hors de la licence du catalogue ») ; case
@@ -315,12 +314,13 @@ fichiers (Cache Storage) pour lire hors ligne.
   service, l'admin republie le texte (nouvelle version).
 
 **Fichiers servis.** `tesseract.js`, `tesseract.js-core` et `@tesseract.js-data/fra` / `eng` en dépendances ; les trois
-cœurs LSTM, le worker et les modèles `best_int` copiés à la construction dans `dist/assets/ocr/<version du cœur>/`
-(servis aussi en développement). nginx sert déjà `/assets/` avec un cache d'un an, et la version dans le chemin change
-l'adresse à chaque montée : c'est le cache retenu (décision « Hors ligne »). Ces fichiers sont exclus du précache (`globIgnores` de
-`vite.config.ts`, le motif `**/*.{js,…}` les prendrait sinon), sans `runtimeCaching` ni entrée au registre des
-stockages. nginx compresse déjà les scripts ; les `.traineddata.gz` partent tels quels. Le budget du chargement initial
-ne bouge pas (import dynamique, vérifié par `npm run budget`).
+cœurs LSTM, le worker et les modèles `best_int` copiés à la construction dans `dist/assets/ocr/<empreinte>/`
+(servis aussi en développement). nginx sert déjà `/assets/` avec un cache d'un an, et l'empreinte du contenu dans le
+chemin change l'adresse à chaque montée : c'est le cache retenu (décision « Hors ligne »). Ces fichiers sont exclus du
+précache, comme le module de tesseract.js qui les charge (`globIgnores` de `vite.config.ts`, le motif `**/*.{js,…}`
+les prendrait sinon), sans `runtimeCaching` ni entrée au registre des stockages. nginx compresse déjà les scripts ; les
+`.traineddata.gz` partent tels quels. Le budget du chargement initial ne bouge pas (import dynamique, vérifié par
+`npm run budget`).
 
 **Sécurité et vie privée.** CSP inchangée : `script-src 'self' 'wasm-unsafe-eval'` couvre le worker et le cœur, et rien
 ne vient d'un CDN (par défaut, tesseract.js chargerait tout depuis jsDelivr, ce que la CSP bloque). Caméra déjà permise
@@ -338,3 +338,46 @@ vérifient que là).
 
 **Mesure sur téléphone** avant de conclure : temps d'une lecture sur l'Android du mainteneur. Au-delà d'une dizaine de
 secondes par lecture, une seule lecture d'office (zone brute), la seconde à la demande.
+
+### Livré (2026-12-21)
+
+Lot livré sur la branche `lecture-de-texte` comme conçu ci-dessus, aux écarts près :
+
+- **Éclairage.** Le gris par luminance effaçait le titre orange du manga ; le canal à l'écart type le plus grand prend
+  le rouge, où le même titre disparaît ; le canal le plus sombre partout abîme les dorures sur fond sombre. Règle
+  retenue : médiane de la luminosité sous 128 (fond sombre), luminosité inversée ; sinon `min(R, G, B)`, qui garde
+  noir un texte coloré sur fond pâle. Le fond se calcule par moyennes de blocs (côté : un seizième du grand côté, 8 px
+  au moins) interpolées, sans canvas : la fonction reste pure. Banc final, mêmes photos, zone cadrée :
+
+  | Photo | Zone brute | Zone corrigée |
+  | ----- | ---------- | ------------- |
+  | Manga, titre orange | 1,4 % | **0,5 %** |
+  | BD, fond rouge | 0,5 % | **0,4 %** |
+  | Roman | 0,5 % | 0,5 % |
+  | Couverture bleue, dorures | 1,6 % | **1,3 %** |
+  | Couverture verte, de face | **3,2 %** | 3,5 % |
+  | La même, de biais | **1,6 %** | 2,3 % |
+  | Texte clair, pleine lumière | 4,2 % | **1,0 %** |
+  | Le même, à l'ombre | 37,8 % | **1,2 %** |
+
+  La plus confiante des deux lectures est la meilleure, ou à égalité, sur les huit photos. La zone corrigée se lit la
+  première (0,8 s contre 1,3 s pour la brute sur un PC) ; l'autre lecture reste à portée (« Voir l'autre lecture »).
+- **Fichiers servis** sous `assets/ocr/<empreinte>/` : douze chiffres hexadécimaux du SHA-256 des fichiers, plutôt
+  que la version du cœur, pour qu'un nouveau modèle ou worker change aussi l'adresse (`scripts/ocr-assets.mjs`, constante
+  `__OCR_BASE__`). Image construite : modèles en `application/octet-stream` sans `Content-Encoding` (tesseract.js les
+  décompresse lui-même), scripts compressés par nginx, cache d'un an.
+- **Défaut du recadrage trouvé en chemin** : `()` de cropperjs 2, appelé sans taille, rend le cadre à sa
+  taille à l'écran. Une couverture recadrée sur un téléphone partait large d'environ 350 px, et un texte se serait lu
+  à cette résolution. Le recadrage rend désormais la zone à la résolution de la photo, réduite à 2000 px
+  (`cropSize`, `lib/images.ts`, test de non-régression vu en échec) : cela vaut aussi pour les images des galeries.
+- **Dialogue** : `TextScanDialog` (étapes, lecture) et `TextScanResult` (texte modifiable, autre lecture, rappel du
+  champ réservé), `TextScanButton` chargé avec le formulaire, le dialogue et tesseract.js au premier clic. Une lecture
+  en cours est abandonnée dès le début de la fermeture, le worker arrêté à la fin ; un échec propose « Réessayer » sur
+  la même zone. `ImageCropDialog` prend un nom sans catégorie (`label`), `CameraCaptureDialog` un conseil (`hint`).
+- **Licences** : `scripts/licenses.mjs` déclare les paquets `.js-data/*` en « MIT AND Apache-2.0 » et ajoute
+  l'attribution de tessdata, qu'ils n'embarquent pas.
+- **CSP sous Playwright** : `vite preview` sert désormais le bundle avec la CSP de production, lue dans
+  `nginx-security-headers.conf` (`scripts/preview-csp.mjs`) ; tous les contrôles dans un navigateur tournent sous elle.
+  La scène « lecture de texte » lit pour de bon, aux trois largeurs, un texte dessiné dans la police de l'application.
+
+Reste la **mesure sur téléphone** (paragraphe précédent), à faire par le mainteneur.

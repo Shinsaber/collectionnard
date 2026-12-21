@@ -175,6 +175,7 @@ une abstraction de ce schéma ; elle n'existe pas dans l'implémentation.
 | `x-image-categories` | propriété | Catégories d'images et ratios : `{ "poster": { "ratio": "2/3" } }` (avec `image-gallery`). Libellé affiché facultatif par langue, `label: { "fr": "Affiche", "en": "Poster" }` (repli sur la clé ; renseigné dans les paquets, garde G4). Contrôles facultatifs à l'envoi, dans le navigateur : `tolerance` (écart de ratio permis, %), `min_width` / `min_height` (px), `strict` (proposer le recadrage ; sinon avertissement). Le ratio contraint aussi le cadre du recadrage (photo prise sur écran tactile, ou fichier hors format), `docs/phases/mobile.md` M1          |
 | `x-private`          | propriété | CollectionType : champ caché par défaut à tout autre lecteur que le propriétaire (prix payé, budget max), même dans une collection publique ; le propriétaire peut remplacer ce défaut par collection (`hidden_fields`). Retiré **par le serveur** des pages publiques, liens de partage et statistiques, administrateurs compris                                                                                             |
 | `x-identifier`       | propriété | ItemType : identifiant (ISBN, EAN, QID Wikidata, ARK BnF, MBID…), au premier niveau ou dans un objet (`external_ids.wikidata`). Un autre item du même type portant la même valeur est signalé comme doublon possible avant l'enregistrement ou la proposition (`POST /items/duplicates`). Dans les formulaires, un champ `x-identifier` de premier niveau a un bouton « scanner un code-barres » (`docs/phases/mobile.md` M2) |
+| `x-third-party`      | propriété | ItemType, champ de texte (`string` ou `i18n-text`) de premier niveau : la valeur appartient à un tiers (quatrième de couverture, texte au dos d'un DVD ou d'une boîte de jeu) et reste hors de la licence du catalogue, comme les images ; le marqueur voyage avec le schéma dans l'export. Mention sous le champ et sur la fiche ; la lecture de texte (M6) rappelle ce champ quand elle en vise un autre. Garde G4          |
 | `x-completeness`     | racine    | RelationType seulement : `true` marque une relation de composition (la cible fait partie de la source : `contains_volume`, `contains_track`, `contains_episode`, `includes_episode`, `contains_work`). Les statistiques d'une collection comptent, pour chaque source, les cibles présentes sur le total (« 30 tomes sur 42 »)                                                                                                |
 | `x-sort`             | racine    | RelationType seulement : liste, dans l'ordre, d'une à trois propriétés numériques du schéma (`["disc", "track"]`). Les relations se trient par ces valeurs, croissantes, absentes en dernier, puis par date de création (SQL : `store/relation.go`, sans interpolation) ; le badge de rang les joint par un point (« #2.3 »). Écriture refusée (422) si une clé est absente, non numérique ou répétée (`model.CheckSortKeys`, TS `sortKeys`). Audit C-008, migration 030 |
 | `x-lendable`         | racine    | CollectionType seulement : `true` ouvre les prêts des lots de ses collections (P7-3, `Ownership` du paquet `collections` v6). Le serveur refuse un prêt ailleurs (422 `not_lendable`)                                                                                                                                                                                                                                         |
@@ -197,8 +198,10 @@ stables (`error`) traduits par le front ; son `message` est un texte technique e
 Ajouter une langue (ex. `de`) : l'ajouter à `LANGS` et `LANG_NAMES` (`web/src/i18n/langs.ts`) et à `Langs`
 (`server/internal/label/label.go`) ; créer `web/src/i18n/locales/de/` (même forme que `fr`, imposée par le
 compilateur et vérifiée par `i18n.test.ts`) ; brancher catalogue et locale Element Plus dans
-`web/src/i18n/index.ts`. Les schémas existants n'ont pas à migrer : les objets `i18n-text` acceptent déjà
-d'autres codes de langue, et les traductions de types / champs / enums se complètent dans le SchemaBuilder.
+`web/src/i18n/index.ts` ; donner son modèle à la lecture de texte (M6) : paquet `@tesseract.js-data/<code>` (code
+Tesseract, `deu`) en dépendance et entrée dans `OCR_MODELS` (`langs.ts`), que `lib/ocr.test.ts` exige. Les schémas
+existants n'ont pas à migrer : les objets `i18n-text` acceptent déjà d'autres codes de langue, et les traductions de
+types / champs / enums se complètent dans le SchemaBuilder.
 
 ---
 
@@ -546,12 +549,12 @@ barcode-detector / zxing-wasm (MIT, `.wasm` servi localement) pour les codes-bar
       onglet « Images », vignettes) ; vignette et menu « ⋮ » dans les relations, menu « Plus » d'une collection (export,
       modifier, supprimer) et compteur d'items agrandi sur les cartes de « Mes collections », thème appliqué dès le démarrage et
       bascule sur les pages publiques. Fusionnés dans `main` (v0.4.1).
-- [ ] **M6 — Lecture de texte (OCR)** : texte imprimé lu dans une photo cadrée (Tesseract.js dans le navigateur,
+- [x] **M6 — Lecture de texte (OCR)** : texte imprimé lu dans une photo cadrée (Tesseract.js dans le navigateur,
       fichiers servis par l'application, deux lectures dont une à l'éclairage corrigé), relu puis inséré dans tout champ
       `i18n-text` ; champ `back_cover` du Tome et des éditions vidéo et de jeu, marqué `x-third-party` (hors de la
       licence du catalogue ; paquets `books` v10, `video` v8, `games` v7).
-      Essai sur photos réelles et décisions du mainteneur le 2026-12-21, branche `lecture-de-texte`
-      (`docs/phases/mobile.md` M6).
+      Essai sur photos réelles, décisions du mainteneur et livraison le 2026-12-21, branche `lecture-de-texte`
+      (`docs/phases/mobile.md` M6) ; recadrage rendu à la résolution de la photo ; reste la mesure sur téléphone.
 - [ ] Plus tard (voir `docs/phases/mobile.md`) : recadrage d'une image déjà en galerie, titre lu pour préremplir la
       recherche, QR code des liens de partage, scan d'étagère.
 

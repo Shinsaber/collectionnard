@@ -21,6 +21,14 @@
           :class="{ 'font-mono text-sm': r.mono }"
         >
           <AttributeValue :view="r.view" />
+          <!-- Lot M6 : texte d'un éditeur (x-third-party), exclu de la licence comme les images. -->
+          <p
+            v-if="r.thirdParty"
+            class="mt-1 text-xs text-muted"
+            data-test="third-party"
+          >
+            {{ t("items.detail.thirdParty") }}
+          </p>
         </dd>
       </template>
     </dl>

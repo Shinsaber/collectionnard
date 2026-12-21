@@ -27,7 +27,7 @@ Série (tv) ──released_as ──▶ Édition vidéo ──includes_episode {
 | Type           | UUID     | Attributs |
 | -------------- | -------- | --------- |
 | `Film`         | `b…0030` | `title`* (texte par langue), `original_title`, `kind` (feature, animated, documentary, short, tv_film), `release_year`, `duration` (min), `countries` (ISO 3166-1), `original_language`, `genres` (29 genres, libellés Wikidata vérifiés), `description` (texte par langue), `images` (affiche 2/3) |
-| `VideoRelease` | `b…0005` | `title`*, `format` (dvd, blu_ray, uhd_blu_ray, vhs, hd_dvd, laserdisc, other), `disc_count`, `region`, `edition`, `collection`, `collection_number`, `publisher` (texte libre), `release_year`, `ean`, `runtime` (min), `audio_languages`, `subtitle_languages`, `aspect_ratio`, `notes` (contenu, bonus), `images` (recto, verso, disque) |
+| `VideoRelease` | `b…0005` | `title`*, `format` (dvd, blu_ray, uhd_blu_ray, vhs, hd_dvd, laserdisc, other), `disc_count`, `region`, `edition`, `collection`, `collection_number`, `publisher` (texte libre), `release_year`, `ean`, `runtime` (min), `audio_languages`, `subtitle_languages`, `aspect_ratio`, `notes` (contenu, bonus), `back_cover` (texte au dos, `x-third-party` : hors de la licence du catalogue, lu en photo, M6), `images` (recto, verso, disque) |
 
 `external_ids` : `wikidata`, `bnf_ark` (notice d'œuvre BnF), `imdb` pour le film ; `bnf_ark` pour l'édition. `sources` :
 `[{ source: wikidata|bnf|manual, retrieved_at }]`.

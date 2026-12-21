@@ -42,6 +42,7 @@
         lendable: kind === 'collection',
         private: kind === 'collection',
         identifier: kind === 'item',
+        thirdParty: kind === 'item',
         criteria: kind === 'review',
       }"
       @invalid="schemaInvalid = $event"

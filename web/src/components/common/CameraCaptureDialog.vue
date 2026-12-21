@@ -40,7 +40,9 @@
         {{ message }}
       </p>
     </div>
-    <p class="mt-3 text-sm text-muted">{{ t("schema.gallery.cameraHint") }}</p>
+    <p class="mt-3 text-sm text-muted">
+      {{ hint ?? t("schema.gallery.cameraHint") }}
+    </p>
     <div class="mt-3 flex flex-wrap items-center gap-2">
       <ElButton
         v-if="camera.torchAvailable.value"
@@ -100,6 +102,8 @@ import AppSpinner from "./AppSpinner.vue";
 defineProps<{
   /** Nom de la catégorie d'images visée (titre du dialogue). */
   category: string;
+  /** Conseil sous l'aperçu (défaut : cadrer une couverture) ; un texte à lire a le sien (lot M6). */
+  hint?: string;
 }>();
 const emit = defineEmits<{ done: [file: File] }>();
 const visible = defineModel<boolean>("visible", { required: true });

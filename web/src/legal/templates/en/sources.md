@@ -3,8 +3,9 @@
 The shared catalogue (records, attributes, relations) is written by the members and published under the
 [Creative Commons Attribution-ShareAlike 4.0](https://creativecommons.org/licenses/by-sa/4.0/) licence (CC BY-SA 4.0):
 you may reuse it by crediting its contributors, whom the history of each record names, and by sharing your changes
-under the same licence. Images (covers, sleeves, photos) are excluded: they remain with their rights holders. Reviews,
-comments, articles and profiles belong to their authors.
+under the same licence. Images (covers, sleeves, photos) are excluded: they remain with their rights holders.
+Publishers' texts, such as back covers or the text on the back of a DVD, are excluded likewise; the record marks them
+("Publisher's text, outside the catalogue licence"). Reviews, comments, articles and profiles belong to their authors.
 
 ## Open data sources
 

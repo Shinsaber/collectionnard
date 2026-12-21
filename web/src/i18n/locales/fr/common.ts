@@ -47,6 +47,38 @@ export default {
     failed: "Lecture du code-barres impossible",
     nothingFound: "Aucun code-barres lisible dans cette image.",
   },
+  // Lecture d'un texte imprimé (lot M6) : quatrième de couverture, dos d'une boîte…
+  textScan: {
+    button: "Lire un texte",
+    buttonFor: "Lire un texte : {field} ({lang})",
+    title: "Lire un texte – {field}",
+    intro:
+      "Photographiez le texte imprimé, puis cadrez-le. Il est lu sur cet appareil : la photo n'est ni envoyée ni gardée.",
+    takePhoto: "Prendre une photo",
+    chooseImage: "Choisir une image",
+    cameraHint:
+      "Approchez-vous assez pour que le texte soit net, sans reflet, puis déclenchez.",
+    cropReason:
+      "Cadrez le texte à lire, sans le reste : prix, code-barres ou illustrations gêneraient la lecture.",
+    loading: "Chargement de la lecture de texte…",
+    reading: "Lecture {n} sur 2…",
+    done: "Texte lu : relisez-le avant de l'insérer.",
+    empty:
+      "Aucun texte lu dans cette zone. Essayez une photo plus nette ou un cadrage plus serré.",
+    result: "Texte lu ({lang})",
+    otherReading: "Voir l'autre lecture",
+    firstReading: "Revenir à la première lecture",
+    otherPhoto: "Autre photo",
+    replace: "Remplacer",
+    append: "Ajouter à la suite",
+    insert: "Insérer",
+    publisher:
+      "Texte d'un éditeur ? Il a sa place dans « {field} », hors de la licence du catalogue.",
+    toPublisher: "Mettre dans « {field} »",
+    failed: "Lecture du texte impossible",
+    retry: "Réessayer",
+    closeGuard: "Fermer sans insérer le texte lu ?",
+  },
   // Visionneuse plein écran (retours v0.4.0)
   viewer: {
     title: "Image en grand",

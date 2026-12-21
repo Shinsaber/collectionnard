@@ -34,6 +34,7 @@ export default {
     clear: "Effacer",
     clearField: "Effacer {field}",
     example: "Exemple :",
+    thirdParty: "Texte de l'éditeur, hors de la licence du catalogue",
   },
   gallery: {
     setDefault: "Définir comme image par défaut",
@@ -165,6 +166,9 @@ export default {
     identifier:
       "Identifiant (ISBN, EAN, QID…) : un autre item portant la même valeur est signalé comme doublon possible",
     identifierShort: "Identifiant",
+    thirdParty:
+      "Texte d'un tiers (quatrième de couverture, texte d'un éditeur) : hors de la licence du catalogue, comme les images",
+    thirdPartyShort: "Texte d'un tiers",
     remove: "Supprimer le champ",
     removeConfirm:
       "Supprimer le champ « {key} » ? Ses libellés, valeurs et réglages seront perdus.",

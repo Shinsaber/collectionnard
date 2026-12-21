@@ -49,6 +49,21 @@ export function fitWithin(width: number, height: number, max: number): Size {
   };
 }
 
+/**
+ * Taille de sortie d'un recadrage à la résolution de la photo : le cadre mesuré à l'écran divisé par l'échelle de
+ * l'image affichée (transformation `[a, b, c, d, e, f]` de cropperjs, rotation comprise), ramenée à `max` px de côté.
+ * Sans taille, `$toCanvas()` de cropperjs rend le cadre à sa taille à l'écran : une couverture recadrée sur un
+ * téléphone faisait 350 px de large (lot M6).
+ */
+export function cropSize(
+  frame: Size,
+  transform: readonly number[],
+  max = MAX_EDGE,
+): Size {
+  const scale = Math.hypot(transform[0] ?? 1, transform[1] ?? 0) || 1;
+  return fitWithin(frame.width / scale, frame.height / scale, max);
+}
+
 export type OutputType = "image/png" | "image/jpeg";
 
 /** Type de sortie d'une image retravaillée : le PNG garde sa transparence, tout le reste devient JPEG. */

@@ -71,6 +71,37 @@ describe("formFields", () => {
     expect(byName.synopsis?.example).toBeUndefined();
     expect(byName.title?.example).toBeUndefined();
   });
+
+  it("marque le texte d'un tiers (x-third-party, lot M6)", () => {
+    const byName = Object.fromEntries(
+      formFields(
+        fixtures.find((f) => f.name === "Volume")!.schema as Schema,
+        "fr",
+      ).map((f) => [f.name, f]),
+    );
+    expect(byName.back_cover?.thirdParty).toBe(true);
+    expect(byName.title?.thirdParty).toBe(false);
+  });
+
+  it("rappelle le champ du texte d'un éditeur aux autres textes multilingues (lot M6)", () => {
+    const fieldsOf = (name: string) =>
+      Object.fromEntries(
+        formFields(
+          fixtures.find((f) => f.name === name)!.schema as Schema,
+          "fr",
+        ).map((f) => [f.name, f]),
+      );
+    const volume = fieldsOf("Volume");
+    expect(volume.title?.publisherField).toEqual({
+      name: "back_cover",
+      label: "Quatrième de couverture",
+    });
+    // Ni le champ lui-même, ni un texte simple.
+    expect(volume.back_cover?.publisherField).toBeUndefined();
+    expect(volume.isbn?.publisherField).toBeUndefined();
+    // Un type sans texte d'un tiers ne rappelle rien.
+    expect(fieldsOf("Series").synopsis?.publisherField).toBeUndefined();
+  });
 });
 
 describe("isWideField", () => {

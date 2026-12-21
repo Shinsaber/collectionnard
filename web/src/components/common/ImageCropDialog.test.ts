@@ -186,4 +186,81 @@ describe("ImageCropDialog — cadre sans glisser", () => {
     await expectAccessible(document.body, "ImageCropDialog");
     w.unmount();
   });
+
+  // Lot M6 : `$toCanvas()` sans option rend le cadre à sa taille à l'écran (350 px sur un téléphone) ; une couverture
+  // s'envoyait ainsi, et un texte se serait lu, à la résolution de l'écran au lieu de celle de la photo.
+  it("recadre à la résolution de la photo, réduite à 2000 px", async () => {
+    const rect = () => ({ left: 0, top: 0, width: 300, height: 450 });
+    const toCanvas = vi.fn(() =>
+      Promise.resolve(document.createElement("canvas")),
+    );
+    fake.selection = {
+      $change: vi.fn(),
+      $toCanvas: toCanvas,
+      width: 300,
+      height: 450,
+      aspectRatio: NaN,
+    };
+    // Photo de 3000 × 4500 px affichée au dixième.
+    fake.image = {
+      $ready: () => Promise.resolve(),
+      $center: vi.fn(),
+      $getTransform: () => [0.1, 0, 0, 0.1, 0, 0],
+      getBoundingClientRect: rect,
+    };
+    fake.canvas = { getBoundingClientRect: rect };
+    Object.defineProperty(URL, "createObjectURL", {
+      value: () => "blob:photo",
+      configurable: true,
+    });
+    Object.defineProperty(URL, "revokeObjectURL", {
+      value: () => {},
+      configurable: true,
+    });
+    const w = mount(ImageCropDialog, {
+      props: {
+        visible: false,
+        file,
+        category: { name: "poster", ratio: "2/3" },
+      },
+      attachTo: document.body,
+      global: {
+        plugins: [ElementPlus],
+        stubs: { PerspectiveEditor: Perspective, transition: false },
+      },
+    });
+    await w.setProps({ visible: true });
+    const applyButton = () =>
+      [...document.querySelectorAll<HTMLButtonElement>("button")].find(
+        (b) => b.textContent?.trim() === "Recadrer",
+      )!;
+    await vi.waitFor(() => expect(applyButton().disabled).toBe(false));
+    applyButton().click();
+    await vi.waitFor(() => expect(toCanvas).toHaveBeenCalled());
+    expect(toCanvas).toHaveBeenCalledWith({ width: 1333, height: 2000 });
+    w.unmount();
+  });
+
+  it("sans catégorie, se titre du nom qu'on lui donne et dit pourquoi il recadre (lot M6)", async () => {
+    const w = mount(ImageCropDialog, {
+      props: {
+        visible: true,
+        file,
+        category: null,
+        label: "Synopsis",
+        reason: "Cadrez le texte à lire.",
+      },
+      attachTo: document.body,
+      global: {
+        plugins: [ElementPlus],
+        stubs: { PerspectiveEditor: Perspective, teleport: true },
+      },
+    });
+    await flushPromises();
+    expect(w.find(".el-dialog__title").text()).toBe("Recadrer – Synopsis");
+    expect(w.find('[data-test="crop-reason"]').text()).toBe(
+      "Cadrez le texte à lire.",
+    );
+    w.unmount();
+  });
 });

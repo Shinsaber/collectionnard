@@ -4,11 +4,17 @@ import vue from "@vitejs/plugin-vue";
 import tailwindcss from "@tailwindcss/vite";
 import { VitePWA } from "vite-plugin-pwa";
 import { fileURLToPath, URL } from "node:url";
+import { ocrAssets } from "./scripts/ocr-assets.mjs";
+import { previewCsp } from "./scripts/preview-csp.mjs";
 
 export default defineConfig({
   plugins: [
     vue(),
     tailwindcss(),
+    // Lecture de texte (lot M6) : worker, cœurs wasm et modèles servis sous `assets/ocr/<empreinte>/`.
+    ocrAssets(),
+    // Contrôles dans un navigateur (`vite preview`, e2e/) : CSP de production, lue dans nginx-security-headers.conf.
+    previewCsp(),
     // Application installable (lot E5a) : le service worker garde l'application (JS, CSS, polices
     // latines, icônes) pour qu'elle s'ouvre sans réseau. Aucune réponse de l'API n'est mise en cache
     // ici : les données hors ligne vivent dans IndexedDB (lib/offline). Mise à jour proposée à
@@ -48,7 +54,14 @@ export default defineConfig({
           "**/*.wasm",
         ],
         // Police SVG de primeicons : repli pour d'anciens navigateurs, 342 kB inutiles au précache (audit Q-021).
-        globIgnores: ["**/primeicons-*.svg"],
+        // Lecture de texte (lot M6) : 15 Mo de fichiers, dont un cœur et un modèle (≈ 2 Mo compressés en français)
+        // chargés au premier usage ; jamais hors ligne (le catalogue ne se modifie pas sans réseau), le cache HTTP les garde.
+        // Le module de tesseract.js qui les charge (60 ko) suit la même règle : précaché, il ne lirait rien hors ligne.
+        globIgnores: [
+          "**/primeicons-*.svg",
+          "**/assets/ocr/**",
+          "**/assets/tesseract.esm.min-*.js",
+        ],
         navigateFallback: "/index.html",
         navigateFallbackDenylist: [/^\/api\//],
         cleanupOutdatedCaches: true,

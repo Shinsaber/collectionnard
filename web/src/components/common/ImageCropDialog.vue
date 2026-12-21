@@ -119,6 +119,7 @@ import { useNotify } from "@/composables/useNotify";
 import { useLang } from "@/composables/useLang";
 import { categoryLabel, parseRatio, type ImageCategory } from "@/lib/schema";
 import {
+  cropSize,
   encodeImage,
   outputName,
   outputType,
@@ -136,15 +137,19 @@ const props = defineProps<{
   reason?: string;
   /** Commencer par le redressement de la perspective (photo prise à l'instant). */
   straighten?: boolean;
+  /** Nom affiché sans catégorie (titre, texte de l'image) : le champ d'un texte à lire (lot M6). */
+  label?: string;
 }>();
 const emit = defineEmits<{ done: [file: File] }>();
 const visible = defineModel<boolean>("visible", { required: true });
 
 const { t } = useI18n();
 const { lang } = useLang();
-/** Nom affiché de la catégorie (audit C-021). */
+/** Nom affiché de la catégorie (audit C-021), ou celui donné sans catégorie. */
 const categoryName = computed(() =>
-  props.category ? categoryLabel(props.category, lang.value) : "",
+  props.category
+    ? categoryLabel(props.category, lang.value)
+    : (props.label ?? ""),
 );
 const { notifyError } = useNotify();
 
@@ -306,7 +311,11 @@ async function apply() {
   if (!selection || !file) return;
   busy.value = true;
   try {
-    const canvas = await selection.$toCanvas();
+    // À la résolution de la photo, pas à celle de l'écran (lot M6).
+    const transform = cropper?.getCropperImage()?.$getTransform();
+    const canvas = await selection.$toCanvas(
+      cropSize(selection, transform ?? [1, 0, 0, 1, 0, 0]),
+    );
     const type = outputType(file.type);
     const blob = await encodeImage(canvas, type);
     emit("done", new File([blob], outputName(file.name, type), { type }));

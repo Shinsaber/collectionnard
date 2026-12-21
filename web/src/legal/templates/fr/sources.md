@@ -4,7 +4,9 @@ Le catalogue partagé (fiches, attributs, relations) est écrit par les membres 
 [Creative Commons Attribution – Partage dans les mêmes conditions 4.0](https://creativecommons.org/licenses/by-sa/4.0/deed.fr)
 (CC BY-SA 4.0) : vous pouvez le réutiliser en citant ses contributeurs, que l'historique de chaque fiche nomme, et en
 partageant vos modifications sous la même licence. Les images (couvertures, pochettes, photos) en sont exclues : elles
-restent à leurs ayants droit. Les avis, commentaires, articles et profils appartiennent à leurs auteurs.
+restent à leurs ayants droit. Les textes d'éditeurs, comme les quatrièmes de couverture ou le texte au dos d'un DVD,
+en sont exclus de même ; la fiche les signale (« Texte de l'éditeur, hors de la licence du catalogue »). Les avis,
+commentaires, articles et profils appartiennent à leurs auteurs.
 
 ## Sources de données ouvertes
 

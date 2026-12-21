@@ -31,13 +31,14 @@ function featuresOf(id: string): Record<string, boolean> {
     lendable: id.startsWith("d"),
     private: id.startsWith("d"),
     identifier: id.startsWith("b"),
+    thirdParty: id.startsWith("b"),
     criteria: id.startsWith("f1"),
   };
 }
 
 // Audit C-019 : l'éditeur ne perd rien. Chaque schéma des paquets, types d'avis compris, ressort
 // identique, tous mots-clés compris (contraintes, enum et leurs libellés, widgets, x-private,
-// x-identifier, extensions racine).
+// x-identifier, x-third-party, extensions racine).
 describe("SchemaBuilder — aller-retour sur les schémas des paquets", () => {
   it("lit les 54 schémas des paquets", () => {
     expect(fixtures).toHaveLength(54);
@@ -459,6 +460,58 @@ describe("SchemaBuilder — x-identifier", () => {
       ((props.external_ids as Schema).properties as Props).wikidata![
         "x-identifier"
       ],
+    ).toBe(true);
+  });
+});
+
+// Texte d'un tiers (x-third-party, lot M6) : case proposée aux types d'item, sur un champ de texte seulement.
+describe("SchemaBuilder — x-third-party", () => {
+  function mountThirdParty(type: Schema) {
+    return mount(SchemaBuilder, {
+      props: {
+        modelValue: {
+          type: "object",
+          properties: { back_cover: { ...type, "x-third-party": true } },
+        },
+        features: { thirdParty: true },
+      },
+      global: { plugins: [ElementPlus] },
+    });
+  }
+  const lastOf = (w: ReturnType<typeof mountThirdParty>) => {
+    const e = w.emitted("update:modelValue")!;
+    const s = e[e.length - 1]![0] as Schema;
+    return (s.properties as Props).back_cover!;
+  };
+
+  it("marque et démarque un texte multilingue", async () => {
+    const w = mountThirdParty({ type: "object", "x-widget": "i18n-text" });
+    await w.vm.$nextTick();
+    expect(lastOf(w)["x-third-party"]).toBe(true);
+    await w.find("button").trigger("click"); // déplie le champ
+    const box = w.find('[data-test="x-third-party"]');
+    expect(box.text()).toBe("Texte d'un tiers");
+    await box.find("input").setValue(false);
+    expect(lastOf(w)["x-third-party"]).toBeUndefined();
+    await box.find("input").setValue(true);
+    expect(lastOf(w)["x-third-party"]).toBe(true);
+  });
+
+  it("ne propose la case que sur un texte, et la retire d'un champ devenu nombre", async () => {
+    const w = mountThirdParty({ type: "integer" });
+    await w.vm.$nextTick();
+    await w.find("button").trigger("click");
+    expect(w.find('[data-test="x-third-party"]').exists()).toBe(false);
+    expect(lastOf(w)["x-third-party"]).toBeUndefined();
+  });
+
+  it("conserve x-third-party même sans la case (autres sortes de type)", async () => {
+    const out = await roundTrip({
+      type: "object",
+      properties: { back_cover: { type: "string", "x-third-party": true } },
+    });
+    expect(
+      ((out.properties as Props).back_cover as Schema)["x-third-party"],
     ).toBe(true);
   });
 });

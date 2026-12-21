@@ -74,6 +74,7 @@ export default {
     notFound: "Item introuvable",
     information: "Informations",
     dataSources: "Licence et sources de ces données",
+    thirdParty: "Texte de l'éditeur, hors de la licence du catalogue",
     partOf: "Fait partie de",
     partOfRank: "(n° {rank})",
     inCollections: "Dans {n} de mes collections | Dans {n} de mes collections",

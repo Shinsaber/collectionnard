@@ -38,6 +38,20 @@ function homepageOf(pkg) {
 /** Dossier `web/`, où vit ce script. */
 const WEB_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
+/**
+ * Modèles de la lecture de texte (lot M6) : les paquets `@tesseract.js-data/<code>` sont sous MIT mais n'ont pas de
+ * fichier de licence, et les modèles qu'ils portent viennent de tessdata, sous Apache 2.0 (texte complet : notice de
+ * tesseract.js-core).
+ */
+const TESSDATA = {
+  license: "MIT AND Apache-2.0",
+  text:
+    "Modèles de reconnaissance de Tesseract (tessdata_best, versions entières « best_int »), " +
+    "© Google et les contributeurs de tesseract-ocr, sous licence Apache 2.0 : " +
+    "https://github.com/tesseract-ocr/tessdata_best. Empaquetés pour tesseract.js sous licence MIT : " +
+    "https://github.com/naptha/tessdata.",
+};
+
 /** Paquets de production atteints depuis `root/package.json`, triés par nom puis version. */
 export function collectLicenses(root = WEB_ROOT) {
   const found = new Map();
@@ -47,15 +61,19 @@ export function collectLicenses(root = WEB_ROOT) {
     const pkg = JSON.parse(readFileSync(join(dir, "package.json"), "utf8"));
     const key = `${pkg.name}@${pkg.version}`;
     if (found.has(key)) return;
+    const tessdata = pkg.name.startsWith("@tesseract.js-data/");
     found.set(key, {
       name: pkg.name,
       version: pkg.version,
-      license: licenseOf(pkg),
+      license: tessdata ? TESSDATA.license : licenseOf(pkg),
       homepage: homepageOf(pkg),
-      texts: readdirSync(dir)
-        .filter((f) => LICENSE_FILE.test(f))
-        .sort()
-        .map((f) => readFileSync(join(dir, f), "utf8").trim()),
+      texts: [
+        ...readdirSync(dir)
+          .filter((f) => LICENSE_FILE.test(f))
+          .sort()
+          .map((f) => readFileSync(join(dir, f), "utf8").trim()),
+        ...(tessdata ? [TESSDATA.text] : []),
+      ],
     });
     for (const dep of Object.keys({
       ...pkg.dependencies,

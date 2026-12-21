@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { fitWithin, imageSize, outputName, outputType } from "./images";
+import {
+  cropSize,
+  fitWithin,
+  imageSize,
+  outputName,
+  outputType,
+} from "./images";
 
 describe("fitWithin", () => {
   it("réduit le plus grand côté à max en gardant le ratio", () => {
@@ -38,5 +44,40 @@ describe("outputType / outputName", () => {
 describe("imageSize", () => {
   it("rend null quand le navigateur ne décode pas (jsdom sans createImageBitmap)", async () => {
     expect(await imageSize(new Blob(["x"], { type: "image/png" }))).toBeNull();
+  });
+});
+
+// Lot M6 : un recadrage sortait à la taille du cadre à l'écran.
+describe("cropSize", () => {
+  it("rend le cadre à la résolution de la photo, réduite à 2000 px", () => {
+    // Photo de 3000 × 4500 affichée au dixième : cadre de 300 × 450 à l'écran.
+    expect(
+      cropSize({ width: 300, height: 450 }, [0.1, 0, 0, 0.1, 0, 0]),
+    ).toEqual({ width: 1333, height: 2000 });
+    expect(
+      cropSize({ width: 100, height: 50 }, [0.1, 0, 0, 0.1, 0, 0]),
+    ).toEqual({
+      width: 1000,
+      height: 500,
+    });
+  });
+
+  it("tient compte d'une rotation et d'un agrandissement au-delà de 100 %", () => {
+    // Quart de tour : a = 0, b = échelle.
+    expect(
+      cropSize({ width: 100, height: 50 }, [0, 0.5, -0.5, 0, 0, 0]),
+    ).toEqual({
+      width: 200,
+      height: 100,
+    });
+    // Image agrandie deux fois : le cadre couvre moitié moins de pixels de la photo.
+    expect(cropSize({ width: 400, height: 300 }, [2, 0, 0, 2, 0, 0])).toEqual({
+      width: 200,
+      height: 150,
+    });
+    expect(cropSize({ width: 40, height: 30 }, [])).toEqual({
+      width: 40,
+      height: 30,
+    });
   });
 });

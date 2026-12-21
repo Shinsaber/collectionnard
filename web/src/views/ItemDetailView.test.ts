@@ -42,14 +42,17 @@ function page<T>(data: T[]) {
 
 const publisherType = fixtures.find((f) => f.name === "Publisher")!;
 
-function item(attributes: Record<string, unknown>): Item {
+function item(
+  attributes: Record<string, unknown>,
+  type: (typeof fixtures)[number] = publisherType,
+): Item {
   return {
     id: "e0000000-0000-0000-0000-000000000501",
-    item_type_id: publisherType.id,
+    item_type_id: type.id,
     item_type: {
-      id: publisherType.id,
-      name: "Publisher",
-      attributes_schema: publisherType.schema as Record<string, unknown>,
+      id: type.id,
+      name: type.name,
+      attributes_schema: type.schema as Record<string, unknown>,
       display_order: 140,
       review_type_id: null,
       created_at: "2026-10-17T00:00:00Z",
@@ -87,8 +90,9 @@ const memoryRouter = () =>
 async function mountDetail(
   attributes: Record<string, unknown>,
   path = "/items/e0000000-0000-0000-0000-000000000501",
+  type: (typeof fixtures)[number] = publisherType,
 ) {
-  api.get.mockResolvedValue(item(attributes));
+  api.get.mockResolvedValue(item(attributes, type));
   router = memoryRouter();
   await router.push(path);
   const w = mount(ItemDetailView, {
@@ -144,6 +148,21 @@ describe("ItemDetailView", () => {
       "Pays (code)": "JP",
       Description: "entreprise japonaise de jeu vidéo",
     });
+  });
+
+  it("dit le texte d'un éditeur hors de la licence du catalogue, sous lui seul (lot M6)", async () => {
+    const volume = fixtures.find((f) => f.name === "Volume")!;
+    const w = await mountDetail(
+      { number: 3, title: { fr: "Tome 3" }, back_cover: { fr: "Résumé" } },
+      undefined,
+      volume,
+    );
+    const marks = w.findAll('[data-test="third-party"]');
+    expect(marks).toHaveLength(1);
+    expect(marks[0]!.element.closest("dd")!.textContent).toContain("Résumé");
+    expect(marks[0]!.text()).toBe(
+      "Texte de l'éditeur, hors de la licence du catalogue",
+    );
   });
 
   it("rend les liens cliquables (libellé, sinon nom du site) et écarte les adresses non http(s)", async () => {

@@ -36,4 +36,22 @@ describe("CameraCaptureDialog", () => {
     expect(w.emitted("update:visible")).toEqual([[false]]);
     w.unmount();
   });
+
+  it("donne le conseil de la galerie, ou celui que lui passe la lecture d'un texte (lot M6)", async () => {
+    const w = mount(CameraCaptureDialog, {
+      props: { visible: true, category: "poster" },
+      global: { plugins: [ElementPlus] },
+      attachTo: document.body,
+    });
+    await w.vm.$nextTick();
+    expect(document.body.textContent).toContain(
+      "Cadrez la couverture, puis déclenchez",
+    );
+    await w.setProps({ hint: "Approchez-vous du texte." });
+    expect(document.body.textContent).toContain("Approchez-vous du texte.");
+    expect(document.body.textContent).not.toContain(
+      "Cadrez la couverture, puis déclenchez",
+    );
+    w.unmount();
+  });
 });

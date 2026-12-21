@@ -35,6 +35,7 @@ const en: typeof fr = {
     clear: "Clear",
     clearField: "Clear {field}",
     example: "Example:",
+    thirdParty: "Publisher's text, outside the catalogue licence",
   },
   gallery: {
     setDefault: "Set as default image",
@@ -163,6 +164,9 @@ const en: typeof fr = {
     identifier:
       "Identifier (ISBN, EAN, QID…): another item with the same value is reported as a possible duplicate",
     identifierShort: "Identifier",
+    thirdParty:
+      "Third-party text (back cover, publisher's text): outside the catalogue licence, like images",
+    thirdPartyShort: "Third-party text",
     remove: "Remove field",
     removeConfirm:
       "Delete the field “{key}”? Its labels, values and settings will be lost.",

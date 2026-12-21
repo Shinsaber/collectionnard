@@ -2,7 +2,7 @@
 // pures, sorties du composant (audit Q-008). Les mots-clés que l'éditeur ne pilote pas sont
 // conservés (`extra`, `itemsExtra`) et restitués à l'identique.
 import { LANGS } from "@/i18n/langs";
-import { isIdentifier, linksProperty } from "@/lib/schema";
+import { isIdentifier, isThirdParty, linksProperty } from "@/lib/schema";
 import {
   LANG_CODE_PATTERN,
   MANAGED_PROPERTY_KEYS,
@@ -85,6 +85,7 @@ export function parseSchema(schema: Record<string, unknown>): SchemaField[] {
             : null,
         private: prop["x-private"] === true,
         identifier: isIdentifier(prop),
+        thirdParty: isThirdParty(prop),
         extra: preservedKeys(prop, type),
         itemsExtra:
           type === "array"
@@ -121,6 +122,9 @@ export function buildProperty(f: SchemaField): Record<string, unknown> {
   if (f.description) prop.description = f.description;
   if (f.private) prop["x-private"] = true;
   if (f.identifier) prop["x-identifier"] = true;
+  // Texte d'un tiers : un champ de texte seulement, comme le vérifie le garde G4 des paquets.
+  if (f.thirdParty && (f.type === "string" || f.type === "i18n-text"))
+    prop["x-third-party"] = true;
 
   if (f.type === "string") {
     if (f.minLength != null && f.minLength > 0) prop.minLength = f.minLength;

@@ -1,12 +1,14 @@
 // Champs d'un formulaire généré (DynamicForm) lus dans un JSON Schema : type, libellé, contraintes
 // et widget de chaque propriété, dans l'ordre de `x-order` (lectures par lib/schema). S'y ajoutent
 // deux aides de saisie : le pavé numérique pour un motif en chiffres seuls (audit U-054) et
-// l'exemple d'un champ saisi en JSON (audit U-053).
+// l'exemple d'un champ saisi en JSON (audit U-053), et la mention d'un texte d'un tiers (lot M6).
 import {
   fieldLabel,
   imageCategories,
   isIdentifier,
+  isThirdParty,
   orderedKeys,
+  thirdPartyKeys,
   widgetOf,
   type ImageCategory,
   type Lang,
@@ -28,6 +30,13 @@ export interface SchemaField {
   imageCategories?: ImageCategory[];
   /** `x-identifier` (ISBN, EAN…) : bouton scanner à côté du champ (lot M2). */
   identifier?: boolean;
+  /** `x-third-party` : texte d'un tiers, hors de la licence du catalogue, dit sous le champ (lot M6). */
+  thirdParty?: boolean;
+  /**
+   * Texte multilingue d'un type qui réserve un autre champ multilingue au texte d'un éditeur : ce champ, que la
+   * lecture de texte rappelle (lot M6).
+   */
+  publisherField?: { name: string; label: string };
   /** Motif en chiffres seuls : `inputmode="numeric"`. */
   numeric?: boolean;
   /** Champ saisi en JSON (objet, liste d'objets) : exemple tiré de ses `properties`. */
@@ -44,6 +53,9 @@ export function formFields(
   const properties = schema?.properties as Record<string, Schema> | undefined;
   if (!properties) return [];
   const required = (schema?.required as string[] | undefined) ?? [];
+  const publisher = thirdPartyKeys(schema).find(
+    (key) => widgetOf(schema, key) === "i18n-text",
+  );
   return orderedKeys(schema)
     .filter((name) => name in properties)
     .map((name) => {
@@ -71,6 +83,14 @@ export function formFields(
         widget,
         imageCategories: imageCategories(schema, name),
         identifier: isIdentifier(prop),
+        thirdParty: isThirdParty(prop),
+        publisherField:
+          publisher && publisher !== name && widget === "i18n-text"
+            ? {
+                name: publisher,
+                label: fieldLabel(schema, publisher, lang, "pretty"),
+              }
+            : undefined,
         numeric: isNumericPattern(prop.pattern),
         example: json ? jsonExample(prop) : undefined,
       };

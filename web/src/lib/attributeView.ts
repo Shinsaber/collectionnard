@@ -1,11 +1,13 @@
 // Affichage des attributs d'un item (bloc « Informations ») : tout se déduit du schéma.
 // Liens (`x-widget: links`, `format: uri`) en libellés cliquables, objets en sous-liste
-// clé : valeur, tableaux d'objets en liste, identifiants (`x-identifier`) en chasse fixe.
+// clé : valeur, tableaux d'objets en liste, identifiants (`x-identifier`) en chasse fixe,
+// textes d'un tiers (`x-third-party`) signalés hors de la licence du catalogue.
 import type { Lang } from "@/i18n/langs";
 import {
   fieldLabel,
   fieldValue,
   isIdentifier,
+  isThirdParty,
   isImageGallery,
   isLinks,
   linksOf,
@@ -28,6 +30,8 @@ export interface AttrRow {
   view: AttrView;
   /** Identifiant (ISBN, QID…) : chasse fixe. */
   mono: boolean;
+  /** Texte d'un tiers (`x-third-party`, lot M6) : hors de la licence du catalogue, mention sous la valeur. */
+  thirdParty: boolean;
 }
 
 /** Au-delà, un objet imbriqué s'affiche en texte (JSON compact, qui passe à la ligne). */
@@ -102,6 +106,7 @@ export function attributeRows(
       label: fieldLabel(schema, key, lang, "pretty"),
       view: viewOf(schema, key, attrs[key], lang, depth),
       mono: isIdentifier(propOf(schema, key)),
+      thirdParty: isThirdParty(propOf(schema, key)),
     }))
     .filter((r) => !isEmpty(r.view));
 }
