@@ -32,6 +32,7 @@ export interface SchemaBuilderFeatures {
   lendable: boolean; // x-lendable et x-reservable (types de collection : prêts P7-3, cadeaux P7-4)
   private: boolean; // x-private par champ (types de collection : caché aux autres lecteurs)
   identifier: boolean; // x-identifier par champ (types d'item : ISBN, EAN… pour les doublons)
+  thirdParty: boolean; // x-third-party par champ (types d'item : texte d'un éditeur, hors licence, lot M6)
   criteria: boolean; // types d'avis : chaque champ est un critère, entier de 0 à 10 sans autre réglage
 }
 
@@ -60,6 +61,7 @@ export const defaultFeatures: SchemaBuilderFeatures = {
   lendable: false,
   private: false,
   identifier: false,
+  thirdParty: false,
   criteria: false,
 };
 
@@ -74,6 +76,8 @@ export interface SchemaField {
   private?: boolean;
   /** `x-identifier` : identifiant (ISBN, EAN, QID…) cherché pour signaler les doublons (P4-3b). */
   identifier?: boolean;
+  /** `x-third-party` : texte d'un tiers (quatrième de couverture), hors de la licence du catalogue (lot M6). */
+  thirdParty?: boolean;
   description?: string | null;
   defaultValue?: unknown;
   // string
@@ -206,6 +210,7 @@ export const MANAGED_PROPERTY_KEYS = new Set([
   "x-enum-labels",
   "x-private",
   "x-identifier",
+  "x-third-party",
 ]);
 
 /** Mots-clés racine pilotés par le builder ; le reste est conservé à l'identique. */

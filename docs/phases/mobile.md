@@ -40,12 +40,14 @@ Raffinage du 2026-10-25, branche `phase5-mobile`, un commit par lot. Les lots et
 | Redresser une couverture photographiée de biais | **M4** | Étape « Redresser » avant le recadrage : bords détectés automatiquement (fond contrasté), quatre coins ajustables, homographie en JavaScript pur (pas d'OpenCV). D'office pour une photo, sur demande pour un fichier. |
 | Photographier l'état d'un exemplaire | **M5** | Propriété `photos` (galerie, catégorie `condition`, ratio 3/4) du type de collection « Possession » (paquet `collections` v3) ; vignettes dans la liste d'une collection, la fiche d'un item et les pages publiques. |
 | « Est-ce que je l'ai déjà ? » | **M3** | Page `/scan` : caméra permanente, chaque code lu interroge le catalogue ; résultat avec « Dans N de mes collections », ouverture de la fiche, ajout à une collection ; sinon raccourcis vers les sources externes (code prérempli) ou la création. Mode continu : les codes lus s'empilent dans une liste pour inventorier une pile de livres. |
+| Remplir la 4ᵉ de couverture d'un tome en la photographiant | **M6** | Bouton « Lire un texte » sur tout champ de texte multilingue → photo → cadrage de la zone de texte → lecture dans le navigateur (Tesseract.js) → texte relu puis inséré dans le champ ; champ « Quatrième de couverture » du Tome, hors de la licence du catalogue. Essai sur photos réelles et décisions : § M6. |
 
 ### Plus tard (tracés, non planifiés)
 
 - **Recadrer une image déjà dans la galerie** (re-téléchargement puis nouvel envoi) : simple à ajouter sur M1.
-- **OCR** du titre ou du dos (Tesseract.js, Apache 2.0, ≈ 2 Mo + données de langue) pour préremplir la recherche quand il
-  n'y a pas de code-barres (BD anciennes, vinyles).
+- **OCR** : la lecture d'un texte de 4ᵉ de couverture est devenue le lot **M6** (essai et décisions du 2026-12-21,
+  branche `lecture-de-texte`). Reste ici la lecture d'un titre sur la couverture ou la tranche pour préremplir la recherche quand il n'y a
+  pas de code-barres (BD anciennes, vinyles), que l'essai ne rend pas prometteuse : les polices de titre sont mal lues.
 - **QR code des liens de partage** (P4-2) affiché sur la page de partage, pour passer une collection d'un écran à
   l'autre (lib `qrcode`, MIT, ≈ 20 ko).
 - **Scan d'étagère** : plusieurs codes dans une même image (`BarcodeDetector.detect` en rend déjà plusieurs) ;
@@ -177,3 +179,205 @@ Branche `retours-mobile`, fusionnée dans `main` (v0.4.1). Quatre retours du mai
   chargement du composable par la carte utilisateur, absente de la coquille publique. `main.ts` importe `useTheme` dès
   le démarrage ; et une bascule clair / sombre (`layout/ThemeToggle.vue`) rejoint le sélecteur de langue de l'en-tête
   public, pour les visiteurs sans compte.
+
+## M6 — Lecture de texte (OCR)
+
+Conçu le 2026-12-21 à la demande du mainteneur, après un essai sur ses photos ; décisions prises le même jour
+(ci-dessous), branche `lecture-de-texte`. Ni route ni migration : la lecture se fait dans le navigateur, le paquet
+`books` porte le nouveau champ.
+
+### Cas d'usage
+
+- Remplir un champ de texte multilingue en photographiant le texte imprimé, d'abord le texte d'une 4ᵉ de couverture
+  dans le champ « Quatrième de couverture » d'un tome. Photo, cadrage de la zone, lecture dans le navigateur, texte
+  relu et corrigé, puis inséré dans le champ ; rien n'est enregistré avant le bouton « Enregistrer » du formulaire.
+- Hors du lot : le texte d'une carte à collectionner, faute de domaine des cartes (voir « Confirmé » ci-dessous), un
+  titre lu sur la tranche pour préremplir la recherche (« Plus tard »), la lecture en continu dans l'aperçu de la
+  caméra, les langues autres que celles de l'interface.
+
+### Essai du 2026-12-21
+
+Banc hors du dépôt (Node, tesseract.js 7.0.0, modèle français `best_int`), neuf photos prises au téléphone par le
+mainteneur, texte exact rédigé pour chacune ; mesure : part des caractères faux sur le passage attendu (le texte en
+trop est compté à part). Les photos ne sont pas versionnées (couvertures d'éditeurs).
+
+| Photo | Photo entière | Zone cadrée | Zone cadrée, éclairage corrigé |
+| ----- | ------------- | ----------- | ------------------------------ |
+| Manga : texte noir sur papier clair, titre orange | 1,9 % | **1,4 %** | 8,1 % (titre perdu) |
+| Le même, photo tournée d'un quart de tour | 83 % | **3,7 %** après rotation | — |
+| BD : texte blanc sur fond rouge, titre manuscrit | 1,1 % | **0,5 %** | 0,7 % |
+| Roman : texte noir sur blanc, photo encombrée (main, objets) | 1,6 %, et 64 % de texte en trop | **0,5 %** | — |
+| Couverture rigide bleue : texte blanc, phrases en dorure | rien lu (confiance 95) | 1,6 % | **1,3 %** |
+| Couverture rigide verte à dorures, de face | 16 % | **3,2 %** | 3,7 % |
+| La même, photographiée de biais | 28 % | **1,6 %** | 1,9 % |
+| Texte clair sur fond sombre, pleine lumière, photo bougée | 9,5 % | 4,2 % | **0,3 %** |
+| Le même texte à l'ombre | 67 % | 38 % | **1,8 %** |
+
+Photo entière : lecture automatique de la page (PSM 3), à pleine résolution. Zones cadrées : lecture d'un bloc de texte
+(PSM 6), à la moitié de la pleine résolution, soit la taille d'une zone dans une photo réduite à 2000 px (M1) ; la
+photo tournée, à pleine résolution. 1,5 % d'erreurs sur un résumé de 450 caractères, c'est environ 7 caractères à
+corriger.
+
+Constats, qui fixent la conception :
+
+- **Cadrer est indispensable.** Une photo entière rend tout ce qui entoure le résumé (prix, crédits, ISBN) ou rien du
+  tout, sans que la confiance baisse.
+- **Lecture d'un bloc (PSM 6).** La lecture automatique de la page (PSM 3) saute des lignes entières en gardant une
+  confiance élevée (image de synthèse penchée : 72 % du texte perdu, confiance 94). La confiance ne dit donc jamais
+  qu'un texte est complet ; elle sert seulement à comparer deux lectures d'une même zone.
+- **Correction d'éclairage.** Niveaux de gris, inversion quand le fond est sombre, division par une copie très floue de
+  l'image (le fond devient uniforme), contraste étiré : le texte à l'ombre passe de 38 % à 1,8 %. L'inversion se
+  décide sur la **médiane** de la luminosité, dominée par le fond : la moyenne, tirée vers le haut par les reflets,
+  laissait la couverture verte de biais non inversée (57 % d'erreurs). La correction dégrade d'autres photos (titre
+  orange effacé par le passage en gris) : on fait **deux lectures**, zone brute et zone corrigée, et l'on garde la plus
+  confiante ; bon choix sur six photos sur sept (pas sur le manga, où le titre se perd).
+- **Seuillage de Tesseract à proscrire** (`thresholding_method`) : Sauvola sauve le texte à l'ombre mais casse le reste
+  (fond rouge : 0,9 % → 75 %) ; l'Otsu par tuiles casse tout.
+- **Redresser n'apporte presque rien une fois la zone cadrée** (couverture de biais : 1,6 % → 1,3 %) : proposé à la
+  demande, pas d'office. Une photo tournée, en revanche, se tourne avant la lecture (83 % → 3,7 %).
+- **Taille.** Une zone à la moitié de la pleine résolution se lit aussi bien et deux à trois fois plus vite : 0,5 à
+  1,6 s par lecture sur un PC. Le téléphone n'est pas mesuré.
+- **Limites.** Dorures brillantes (« En l'cy5cice de Benjamiah ») : tenir le livre un peu de biais aide ; polices
+  décoratives (« (Dé)rangée » lu « Ve) rangée ») ; majuscule accentuée perdue (« Édéfia » → « Edéfia ») ; « … » lu
+  « . ». Le texte se relit toujours avant d'être gardé.
+- **Poids** (gzip, premier usage en français) : cœur `tesseract-core-*-lstm.wasm.js` 1,4 Mo (le wasm encodé dans un
+  script que charge le worker ; une seule variante selon le navigateur : SIMD détendu, SIMD ou sans), bibliothèque et
+  worker 42 Ko, modèle français 691 Ko, soit ≈ 2,2 Mo. L'anglais pèse 2,9 Mo. Le modèle `4.0.0` lit pareil et pèse
+  9 fois plus.
+
+### Décisions du mainteneur (2026-12-21)
+
+| Sujet | Décision |
+| ----- | -------- |
+| Champs qui portent le bouton | **Tous les champs `i18n-text`**, titres compris, pour laisser le choix aux membres. Pas d'extension `x-ocr`. |
+| Résumé d'un tome | **Ajouté au Tome** (`Volume`) : `Novel`, `Manga`, `Comic`, `Film` et `Game` ont un `description`, mais le Tome n'avait qu'un titre et un sous-titre, alors que la 4ᵉ de couverture d'un manga ou d'une BD décrit le plus souvent un tome. Paquet `books` v10. |
+| Licence du texte lu | **Un champ dédié au texte de l'éditeur** : `back_cover` (« Quatrième de couverture »), `i18n-text`, marqué comme appartenant à un tiers et donc hors de la licence du catalogue, comme les images (décision 11 de la [Phase 8](ouverture-publique.md) : une couverture n'appartient pas à l'envoyeur, un texte d'éditeur non plus). `description` reste le texte des membres, sous CC BY-SA. |
+| Hors ligne | **Rien n'est chargé pour le hors-ligne** : le catalogue ne se modifie pas hors ligne. Les fichiers de lecture se chargent au premier usage et le cache HTTP du navigateur les garde, sans service worker ni stockage à déclarer. |
+
+Options écartées : une extension `x-ocr` posée par les paquets sur les seuls résumés ; le résumé laissé à l'œuvre ; le
+bouton sur `description` avec un simple rappel de licence, ou réservé aux champs privés d'un exemplaire ; un cache des
+fichiers (Cache Storage) pour lire hors ligne.
+
+**Confirmé le même jour** (propositions nées de ces décisions) :
+
+- **Marqueur** : extension `x-third-party` (booléen, sur une propriété d'un ItemType) : « cette valeur appartient à un
+  tiers ».
+- **Rappel avant d'insérer ailleurs.** Le bouton étant aussi sur `description`, un texte d'éditeur peut y atterrir.
+  Quand le type a un champ marqué `x-third-party` et que la lecture vise un autre champ, le dialogue le rappelle
+  (« Texte d'un éditeur ? Il a sa place dans « Quatrième de couverture », hors de la licence du catalogue ») et propose
+  de l'y insérer, sans rien bloquer.
+- **Autres éditions** : le même champ sur l'édition vidéo (`VideoRelease`, dos d'un DVD) et l'édition de jeu
+  (`GameRelease`, dos d'une boîte), paquets `video` v8 et `games` v7.
+- **Cartes à collectionner** : aucun domaine des cartes n'existe encore. Quand il sera modélisé, le texte imprimé d'une
+  carte sera un `i18n-text` marqué `x-third-party` : il aura le bouton et la mention sans rien ajouter. La lecture
+  d'une carte (petit texte, reflets, symboles dans le texte) reste à essayer sur des photos de cartes.
+
+### Conception
+
+**Parcours.**
+
+1. Bouton « Lire un texte » (icône, nom accessible qui nomme le champ) dans `I18nTextField`, donc sur tout champ
+   `i18n-text`, à côté des onglets de langue : la langue de l'onglet choisit le modèle.
+2. `common/TextScanDialog.vue` : photo par la caméra dans la page (`useCamera`, comme `CameraCaptureDialog`) ou un
+   fichier, puis `ImageCropDialog` en cadre libre (sans catégorie, déjà permis) avec son propre texte (« Cadrez le
+   texte à lire »), la rotation par quarts de tour et « Redresser » à la demande ; photo réduite à 2000 px
+   (`lib/images.ts`).
+3. Lecture : worker créé à l'ouverture, deux lectures en PSM 6 (zone brute, zone corrigée), la plus confiante gardée ;
+   progression annoncée (`useAnnounce`), « Annuler » (`worker.terminate()`), worker arrêté à la fermeture (mémoire du
+   téléphone).
+4. Résultat : texte nettoyé dans une zone modifiable, « Voir l'autre lecture », puis « Remplacer » ou « Ajouter à la
+   suite » ; fermeture confirmée par `useCloseGuard` quand le texte serait perdu.
+5. La photo ne quitte pas l'appareil : ni envoyée, ni gardée. Seul le texte inséré rejoint le formulaire.
+
+**Modules.**
+
+- `lib/ocr.ts` : import dynamique de tesseract.js ; fichiers servis par l'application (`workerPath`, `corePath`,
+  modèles par `langPath`), `workerBlobURL: false` (pas de
+  `blob:` dans la CSP), `cacheMethod: "none"` (pas d'IndexedDB, garde G13) ; modèle de chaque langue de l'interface
+  dans le registre `i18n/langs.ts` (`fr` → `fra`, `en` → `eng` ; « Ajouter une langue », § 3 de
+  `docs/conception.md`, gagne une étape) ; choix entre deux lectures ; nettoyage (mot coupé en fin de ligne recollé,
+  lignes d'un paragraphe recollées **sauf une réplique qui commence par un tiret**, espaces, apostrophes).
+- `lib/textImage.ts`, pur et testé sur des images de synthèse comme `lib/perspective.ts` : canal choisi sur la
+  médiane de la luminosité (fond sombre : luminosité inversée ; fond clair : canal le plus sombre des trois), division
+  par le fond (moyennes par blocs interpolées), contraste étiré ; réglé pendant le lot (« Livré » ci-dessous).
+- `common/TextScanButton.vue` et `common/TextScanDialog.vue` (découpé au-delà de 400 lignes, garde G6).
+- Marqueur `x-third-party` : lu par `lib/schema.ts` seul (G7) ; `I18nTextField` et la fiche
+  (`lib/attributeView.ts`) l'indiquent sous le champ (« Texte de l'éditeur, hors de la licence du catalogue ») ; case
+  dans `SchemaBuilder` ; garde G4 côté Go (propriété d'un ItemType) ; README, `docs/conception.md` § 3 et liste des
+  extensions de `CLAUDE.md`. Il voyage avec les schémas dans l'export du catalogue, qui garde sa licence unique
+  (`CATALOG_LICENSE`) : un réutilisateur voit quels champs en sont exclus.
+- Paquets `books` v10 (Tome), `video` v8 (`VideoRelease`) et `games` v7 (`GameRelease`) : `back_cover`
+  (`i18n-text`, `x-third-party`, libellés fr / en) ; tableaux des types dans `docs/domaines/livres.md`, `video.md` et
+  `jeux-video.md` ; fixture `seed-schemas.json` régénérée (G8).
+- « Sources et licences » : une phrase dans les modèles fr / en (`web/src/legal/templates/*/sources.md`) : les textes
+  d'éditeurs, comme les quatrièmes de couverture, sont exclus de la licence comme les images. Sur une instance déjà en
+  service, l'admin republie le texte (nouvelle version).
+
+**Fichiers servis.** `tesseract.js`, `tesseract.js-core` et `@tesseract.js-data/fra` / `eng` en dépendances ; les trois
+cœurs LSTM, le worker et les modèles `best_int` copiés à la construction dans `dist/assets/ocr/<empreinte>/`
+(servis aussi en développement). nginx sert déjà `/assets/` avec un cache d'un an, et l'empreinte du contenu dans le
+chemin change l'adresse à chaque montée : c'est le cache retenu (décision « Hors ligne »). Ces fichiers sont exclus du
+précache, comme le module de tesseract.js qui les charge (`globIgnores` de `vite.config.ts`, le motif `**/*.{js,…}`
+les prendrait sinon), sans `runtimeCaching` ni entrée au registre des stockages. nginx compresse déjà les scripts ; les
+`.traineddata.gz` partent tels quels. Le budget du chargement initial ne bouge pas (import dynamique, vérifié par
+`npm run budget`).
+
+**Sécurité et vie privée.** CSP inchangée : `script-src 'self' 'wasm-unsafe-eval'` couvre le worker et le cœur, et rien
+ne vient d'un CDN (par défaut, tesseract.js chargerait tout depuis jsDelivr, ce que la CSP bloque). Caméra déjà permise
+(`camera=(self)`). Licences : tesseract.js et son cœur sous Apache 2.0, repris par `scripts/licenses.mjs` ; vérifier que
+la notice des modèles (tessdata, Apache 2.0, emballés sous MIT par `@tesseract.js-data`) figure dans les notices.
+
+**Tests** (`docs/tests.md` § 5) : `lib/ocr.test.ts` (nettoyage, choix d'une lecture, modèle d'une langue),
+`lib/textImage.test.ts` (images de synthèse : fond sombre à l'ombre, texte coloré), tests de montage des deux composants
+(moteur simulé en remplaçant `lib/ocr`, jsdom n'ayant ni worker ni wasm ; lecture, annulation, fichiers introuvables,
+axe-core, rappel vers le champ marqué), `I18nTextField` (bouton, langue de l'onglet), `x-third-party` (lecture dans
+`lib/schema.ts`, mention sous le champ et sur la fiche, case de `SchemaBuilder` qui garde l'extension, garde G4 côté
+Go), paquet `books` v10 (gardes G4 et G8). Playwright : scène du dialogue aux trois largeurs, et
+une vraie lecture d'une image de synthèse dans Chromium sur le bundle servi (fichiers locaux, CSP et worker ne se
+vérifient que là).
+
+**Mesure sur téléphone** avant de conclure : temps d'une lecture sur l'Android du mainteneur. Au-delà d'une dizaine de
+secondes par lecture, une seule lecture d'office (zone brute), la seconde à la demande.
+
+### Livré (2026-12-21)
+
+Lot livré sur la branche `lecture-de-texte` comme conçu ci-dessus, aux écarts près :
+
+- **Éclairage.** Le gris par luminance effaçait le titre orange du manga ; le canal à l'écart type le plus grand prend
+  le rouge, où le même titre disparaît ; le canal le plus sombre partout abîme les dorures sur fond sombre. Règle
+  retenue : médiane de la luminosité sous 128 (fond sombre), luminosité inversée ; sinon `min(R, G, B)`, qui garde
+  noir un texte coloré sur fond pâle. Le fond se calcule par moyennes de blocs (côté : un seizième du grand côté, 8 px
+  au moins) interpolées, sans canvas : la fonction reste pure. Banc final, mêmes photos, zone cadrée :
+
+  | Photo | Zone brute | Zone corrigée |
+  | ----- | ---------- | ------------- |
+  | Manga, titre orange | 1,4 % | **0,5 %** |
+  | BD, fond rouge | 0,5 % | **0,4 %** |
+  | Roman | 0,5 % | 0,5 % |
+  | Couverture bleue, dorures | 1,6 % | **1,3 %** |
+  | Couverture verte, de face | **3,2 %** | 3,5 % |
+  | La même, de biais | **1,6 %** | 2,3 % |
+  | Texte clair, pleine lumière | 4,2 % | **1,0 %** |
+  | Le même, à l'ombre | 37,8 % | **1,2 %** |
+
+  La plus confiante des deux lectures est la meilleure, ou à égalité, sur les huit photos. La zone corrigée se lit la
+  première (0,8 s contre 1,3 s pour la brute sur un PC) ; l'autre lecture reste à portée (« Voir l'autre lecture »).
+- **Fichiers servis** sous `assets/ocr/<empreinte>/` : douze chiffres hexadécimaux du SHA-256 des fichiers, plutôt
+  que la version du cœur, pour qu'un nouveau modèle ou worker change aussi l'adresse (`scripts/ocr-assets.mjs`, constante
+  `__OCR_BASE__`). Image construite : modèles en `application/octet-stream` sans `Content-Encoding` (tesseract.js les
+  décompresse lui-même), scripts compressés par nginx, cache d'un an.
+- **Défaut du recadrage trouvé en chemin** : `()` de cropperjs 2, appelé sans taille, rend le cadre à sa
+  taille à l'écran. Une couverture recadrée sur un téléphone partait large d'environ 350 px, et un texte se serait lu
+  à cette résolution. Le recadrage rend désormais la zone à la résolution de la photo, réduite à 2000 px
+  (`cropSize`, `lib/images.ts`, test de non-régression vu en échec) : cela vaut aussi pour les images des galeries.
+- **Dialogue** : `TextScanDialog` (étapes, lecture) et `TextScanResult` (texte modifiable, autre lecture, rappel du
+  champ réservé), `TextScanButton` chargé avec le formulaire, le dialogue et tesseract.js au premier clic. Une lecture
+  en cours est abandonnée dès le début de la fermeture, le worker arrêté à la fin ; un échec propose « Réessayer » sur
+  la même zone. `ImageCropDialog` prend un nom sans catégorie (`label`), `CameraCaptureDialog` un conseil (`hint`).
+- **Licences** : `scripts/licenses.mjs` déclare les paquets `.js-data/*` en « MIT AND Apache-2.0 » et ajoute
+  l'attribution de tessdata, qu'ils n'embarquent pas.
+- **CSP sous Playwright** : `vite preview` sert désormais le bundle avec la CSP de production, lue dans
+  `nginx-security-headers.conf` (`scripts/preview-csp.mjs`) ; tous les contrôles dans un navigateur tournent sous elle.
+  La scène « lecture de texte » lit pour de bon, aux trois largeurs, un texte dessiné dans la police de l'application.
+
+Reste la **mesure sur téléphone** (paragraphe précédent), à faire par le mainteneur.

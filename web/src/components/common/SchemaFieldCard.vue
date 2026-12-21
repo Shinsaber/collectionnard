@@ -124,6 +124,17 @@
           >{{ t("schema.field.identifierShort") }}</ElCheckbox
         >
         <ElCheckbox
+          v-if="
+            features.thirdParty &&
+            (field.type === 'string' || field.type === 'i18n-text')
+          "
+          :model-value="field.thirdParty ?? false"
+          :title="t('schema.field.thirdParty')"
+          data-test="x-third-party"
+          @update:model-value="set('thirdParty', Boolean($event))"
+          >{{ t("schema.field.thirdPartyShort") }}</ElCheckbox
+        >
+        <ElCheckbox
           v-if="features.private"
           :model-value="field.private ?? false"
           :title="t('schema.field.private')"

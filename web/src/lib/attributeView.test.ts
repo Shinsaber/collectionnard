@@ -77,4 +77,25 @@ describe("attributeRows", () => {
       links: [{ url: "https://editeur.example/tome-3" }],
     });
   });
+
+  it("signale le texte d'un tiers (x-third-party, lot M6), et lui seul", () => {
+    const rows = attributeRows(
+      {
+        properties: {
+          description: { type: "object", "x-widget": "i18n-text" },
+          back_cover: {
+            type: "object",
+            "x-widget": "i18n-text",
+            "x-third-party": true,
+          },
+        },
+      },
+      { description: { fr: "Avis" }, back_cover: { fr: "Résumé" } },
+      "fr",
+    );
+    expect(rows.map((r) => [r.key, r.thirdParty])).toEqual([
+      ["back_cover", true],
+      ["description", false],
+    ]);
+  });
 });

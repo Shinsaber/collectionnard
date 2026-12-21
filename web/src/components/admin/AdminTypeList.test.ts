@@ -72,8 +72,8 @@ describe("AdminTypeList", () => {
     expect(text).toContain("Tome");
     expect(text).toContain("Volume");
     expect(text).toContain("Description de Volume");
-    expect(volume().countLabel).toBe("11 champs");
-    expect(text).toContain(`11 champs : ${volume().summary}`);
+    expect(volume().countLabel).toBe("12 champs");
+    expect(text).toContain(`12 champs : ${volume().summary}`);
     expect(volume().summary).toMatch(/^Numéro, Titre, Sous-titre, ISBN, /);
     // Cartes mobiles : liens vers l'éditeur, numéro d'ordre en tête.
     const cards = w.findAll("ul a");

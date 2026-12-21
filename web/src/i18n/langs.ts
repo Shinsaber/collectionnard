@@ -22,6 +22,15 @@ export const LANG_FLAGS: Record<Lang, string> = {
   en: "🇬🇧",
 };
 
+/**
+ * Modèle de lecture de texte de chaque langue (lot M6) : code Tesseract, dont le paquet `@tesseract.js-data/<code>`
+ * est une dépendance (scripts/ocr-assets.mjs en copie le modèle).
+ */
+export const OCR_MODELS: Record<Lang, string> = {
+  fr: "fra",
+  en: "eng",
+};
+
 export function isLang(value: unknown): value is Lang {
   return (LANGS as readonly unknown[]).includes(value);
 }

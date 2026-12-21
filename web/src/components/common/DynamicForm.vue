@@ -128,8 +128,11 @@
           :id="`${uid}-${field.name}`"
           :label="field.label"
           :model-value="model[field.name]"
+          :describedby="aria(field)['aria-describedby']"
+          :publisher-field="field.publisherField?.label"
           @update:model-value="update(field.name, $event)"
           @blur="touch(field.name)"
+          @to-publisher="(l, text) => toPublisher(field, l, text)"
         />
 
         <!-- Image gallery widget -->
@@ -166,12 +169,16 @@
           @blur="blurJson(field.name)"
         />
         <small
-          v-if="field.example"
+          v-if="field.example || field.thirdParty"
           :id="`${uid}-${field.name}-hint`"
           class="text-xs text-muted"
         >
-          {{ t("schema.form.example") }}
-          <code class="font-mono break-all">{{ field.example }}</code>
+          <template v-if="field.example">
+            {{ t("schema.form.example") }}
+            <code class="font-mono break-all">{{ field.example }}</code>
+          </template>
+          <!-- Texte d'un tiers (x-third-party, lot M6) -->
+          <template v-else>{{ t("schema.form.thirdParty") }}</template>
         </small>
 
         <!-- Message d'erreur, relié au contrôle par aria-describedby -->
@@ -198,6 +205,7 @@ import { useI18n } from "vue-i18n";
 import { useLang } from "@/composables/useLang";
 import { useNotify } from "@/composables/useNotify";
 import { enumLabel } from "@/lib/schema";
+import { appendText } from "@/lib/ocr";
 import { formFields, isWideField, type SchemaField } from "@/lib/formFields";
 import { vControlAria, type ControlAria } from "@/lib/controlAria";
 import ImageGalleryField from "./ImageGalleryField.vue";
@@ -231,7 +239,7 @@ function aria(field: SchemaField): ControlAria {
   const error = !!errors[field.name];
   const described = [
     error && `${uid}-${field.name}-error`,
-    field.example && `${uid}-${field.name}-hint`,
+    (field.example || field.thirdParty) && `${uid}-${field.name}-hint`,
   ].filter(Boolean);
   return {
     "aria-required": field.required ? "true" : undefined,
@@ -286,6 +294,13 @@ function galleryValue(name: string): Record<string, unknown> | undefined {
 function update(name: string, value: unknown) {
   emit("update:modelValue", { ...model.value, [name]: value });
   changed(name, value);
+}
+
+// Texte lu mis dans le champ réservé au texte d'un éditeur (lot M6), à la suite de ce qu'il contient.
+function toPublisher(field: SchemaField, l: string, text: string) {
+  const target = field.publisherField!.name;
+  const value = (model.value[target] ?? {}) as Record<string, string>;
+  update(target, { ...value, [l]: appendText(value[l], text) });
 }
 
 // Champ JSON : la saisie est gardée telle quelle ; une valeur valide est transmise, une

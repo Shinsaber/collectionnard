@@ -71,6 +71,7 @@ const en: typeof fr = {
     notFound: "Item not found",
     information: "Information",
     dataSources: "Licence and sources of this data",
+    thirdParty: "Publisher's text, outside the catalogue licence",
     partOf: "Part of",
     partOfRank: "(no. {rank})",
     inCollections: "In {n} of my collections | In {n} of my collections",

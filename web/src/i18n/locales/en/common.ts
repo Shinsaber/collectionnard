@@ -47,6 +47,37 @@ const en: typeof fr = {
     failed: "Barcode reading failed",
     nothingFound: "No readable barcode in this image.",
   },
+  // Reading printed text (lot M6): back cover, back of a box…
+  textScan: {
+    button: "Read a text",
+    buttonFor: "Read a text: {field} ({lang})",
+    title: "Read a text – {field}",
+    intro:
+      "Take a photo of the printed text, then crop it. It is read on this device: the photo is neither sent nor kept.",
+    takePhoto: "Take a photo",
+    chooseImage: "Choose an image",
+    cameraHint:
+      "Come close enough for the text to be sharp, without glare, then shoot.",
+    cropReason:
+      "Crop the text to read, and nothing else: a price, barcode or pictures would get in the way.",
+    loading: "Loading text reading…",
+    reading: "Reading {n} of 2…",
+    done: "Text read: check it before inserting it.",
+    empty: "No text read in this area. Try a sharper photo or a tighter crop.",
+    result: "Text read ({lang})",
+    otherReading: "See the other reading",
+    firstReading: "Back to the first reading",
+    otherPhoto: "Another photo",
+    replace: "Replace",
+    append: "Add after",
+    insert: "Insert",
+    publisher:
+      "A publisher's text? It belongs in “{field}”, outside the catalogue licence.",
+    toPublisher: "Put it in “{field}”",
+    failed: "Text reading failed",
+    retry: "Try again",
+    closeGuard: "Close without inserting the text read?",
+  },
   // Full-screen viewer (v0.4.0 feedback)
   viewer: {
     title: "Image in full",

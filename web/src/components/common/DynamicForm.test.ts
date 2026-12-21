@@ -10,6 +10,7 @@ import fixtures from "../../../tests/fixtures/seed-schemas.json";
 import { expectAccessible } from "../../../tests/a11y";
 import mainCss from "@/assets/main.css?raw";
 import DynamicForm from "./DynamicForm.vue";
+import I18nTextField from "./I18nTextField.vue";
 import ImageGalleryField from "./ImageGalleryField.vue";
 
 type Schema = Record<string, unknown>;
@@ -387,6 +388,46 @@ describe("DynamicForm", () => {
     expect(
       serie.get('input[id$="-original_title"]').attributes("inputmode"),
     ).toBeUndefined();
+  });
+
+  it("dit sous la quatrième de couverture qu'elle est hors de la licence, reliée à ses zones (lot M6)", async () => {
+    const volume = fixtures.find((f) => f.name === "Volume")!.schema as Schema;
+    const w = mount(DynamicForm, {
+      props: { schema: volume, modelValue: {} },
+      global: { plugins: [ElementPlus] },
+      attachTo: document.body,
+    });
+    await flushPromises();
+    const zones = w.findAll('textarea[id*="-back_cover-"]');
+    expect(zones.length).toBeGreaterThan(1);
+    for (const zone of zones) {
+      const id = zone.attributes("aria-describedby")!;
+      expect(w.get(`[id="${id}"]`).text()).toBe(
+        "Texte de l'éditeur, hors de la licence du catalogue",
+      );
+    }
+    // Le titre, texte des membres, n'a pas la mention.
+    expect(
+      w.get('textarea[id$="-title-fr"]').attributes("aria-describedby"),
+    ).toBeUndefined();
+    await expectAccessible(w, "DynamicForm (Tome)");
+    w.unmount();
+  });
+
+  it("met le texte lu dans un autre champ au texte d'un éditeur, à la suite de ce qu'il contient (lot M6)", async () => {
+    const volume = fixtures.find((f) => f.name === "Volume")!.schema as Schema;
+    const w = mountForm(volume, { back_cover: { fr: "Début." } });
+    await flushPromises();
+    const title = w
+      .findAllComponents(I18nTextField)
+      .find((f) => f.props("id").endsWith("-title"))!;
+    expect(title.props("publisherField")).toBe("Quatrième de couverture");
+    title.vm.$emit("to-publisher", "fr", "Texte lu.");
+    title.vm.$emit("to-publisher", "en", "Read text.");
+    expect(w.emitted("update:modelValue")).toEqual([
+      [{ back_cover: { fr: "Début.\n\nTexte lu." } }],
+      [{ back_cover: { fr: "Début.", en: "Read text." } }],
+    ]);
   });
   it("affiche un message quand le schéma n'a aucun attribut", () => {
     const w = mountForm({ type: "object" });

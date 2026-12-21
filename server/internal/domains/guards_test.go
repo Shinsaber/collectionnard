@@ -6,7 +6,8 @@ package domains
 // by UUID, in its Go code or in a migration; only the connectors may. G4: every
 // type of a package follows the data conventions (labels in fr and en, image categories included, complete
 // x-order, snake_case ASCII keys, UUID prefix of its kind, unique names, an
-// x-sort that names numeric properties of a relation type).
+// x-sort that names numeric properties of a relation type, x-third-party only
+// on a text field of an item type).
 //
 // Known deviations are listed in testdata/*.txt; those lists may only shrink.
 
@@ -219,6 +220,10 @@ type propertyView struct {
 	} `json:"x-image-categories"`
 	Items      *propertyView            `json:"items"`
 	Properties map[string]*propertyView `json:"properties"`
+	// Texte d'un tiers, hors de la licence du catalogue (lot M6).
+	ThirdParty json.RawMessage `json:"x-third-party"`
+	Type       any             `json:"type"`
+	Widget     string          `json:"x-widget"`
 }
 
 func TestPackageConventions(t *testing.T) {
@@ -289,9 +294,62 @@ func TestPackageConventions(t *testing.T) {
 				t.Fatalf("%s.%s: %v", where, key, err)
 			}
 			checkProperty(key, &prop, gap)
+			if prop.ThirdParty != nil {
+				checkThirdParty(key, pt.kind, &prop, gap)
+			}
 		}
 	}
 	guard.Check(t, "testdata/package_conventions.txt", found)
+}
+
+// checkThirdParty checks an x-third-party marker on a property of the type
+// itself: it marks a text of a publisher (lot M6), so it is `true`, on an item
+// type, and on a text field (a string or an i18n-text).
+func checkThirdParty(key, kind string, p *propertyView, gap func(string, ...any)) {
+	if string(p.ThirdParty) != "true" {
+		gap("%s : x-third-party vaut %s au lieu de true", key, p.ThirdParty)
+	}
+	if kind != "item_type" {
+		gap("%s : x-third-party hors d'un type d'item", key)
+	}
+	if p.Type != "string" && p.Widget != "i18n-text" {
+		gap("%s : x-third-party sur un champ qui n'est pas un texte", key)
+	}
+}
+
+// The x-third-party check finds each misuse, so that G4 can be trusted on it.
+func TestCheckThirdPartyFindsMisuses(t *testing.T) {
+	cases := []struct {
+		name, kind, prop string
+		gaps             int
+	}{
+		{"texte multilingue", "item_type", `{"type":"object","x-widget":"i18n-text","x-third-party":true}`, 0},
+		{"chaîne", "item_type", `{"type":"string","x-third-party":true}`, 0},
+		{"valeur autre que true", "item_type", `{"type":"string","x-third-party":"yes"}`, 1},
+		{"type de collection", "collection_type", `{"type":"string","x-third-party":true}`, 1},
+		{"nombre", "item_type", `{"type":"integer","x-third-party":true}`, 1},
+	}
+	for _, c := range cases {
+		var p propertyView
+		if err := json.Unmarshal([]byte(c.prop), &p); err != nil {
+			t.Fatal(err)
+		}
+		var found []string
+		checkThirdParty("back_cover", c.kind, &p, func(f string, a ...any) { found = append(found, fmt.Sprintf(f, a...)) })
+		if len(found) != c.gaps {
+			t.Errorf("%s : %d écarts au lieu de %d (%v)", c.name, len(found), c.gaps, found)
+		}
+	}
+
+	var nested propertyView
+	if err := json.Unmarshal([]byte(`{"type":"object","properties":{"text":{"type":"string","x-third-party":true}}}`), &nested); err != nil {
+		t.Fatal(err)
+	}
+	var found []string
+	checkProperty("cover", &nested, func(f string, a ...any) { found = append(found, fmt.Sprintf(f, a...)) })
+	if len(found) != 1 || !strings.Contains(found[0], "imbriquée") {
+		t.Errorf("propriété imbriquée : %v", found)
+	}
 }
 
 // checkProperty checks the keys and the enum values of a property and of what
@@ -329,6 +387,9 @@ func checkProperty(path string, p *propertyView, gap func(string, ...any)) {
 				gap("%s : catégorie d'images %q sans libellé %s", path, name, lang)
 			}
 		}
+	}
+	if !topLevel && p.ThirdParty != nil {
+		gap("%s : x-third-party sur une propriété imbriquée", path)
 	}
 	for _, key := range sortedKeys(p.Properties) {
 		checkProperty(path+"."+key, p.Properties[key], gap)

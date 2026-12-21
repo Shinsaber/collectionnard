@@ -228,6 +228,20 @@ export function identifierKeys(schema: Schema | null | undefined): string[] {
     .map(([k]) => k);
 }
 
+/**
+ * Propriété `x-third-party` d'un ItemType (lot M6) : sa valeur appartient à un tiers (quatrième de
+ * couverture, texte d'un éditeur) et reste hors de la licence du catalogue, comme les images.
+ * Seul lecteur de l'extension côté front ; `prop` peut être absent.
+ */
+export function isThirdParty(prop: Schema | null | undefined): boolean {
+  return prop?.["x-third-party"] === true;
+}
+
+/** Clés `x-third-party` de premier niveau d'un schéma, dans l'ordre d'affichage. */
+export function thirdPartyKeys(schema: Schema | null | undefined): string[] {
+  return orderedKeys(schema).filter((k) => isThirdParty(properties(schema)[k]));
+}
+
 /** Libellé d'un champ via `x-labels`, repli sur la clé mise en forme. */
 export function fieldLabel(
   schema: Schema | null | undefined,

@@ -106,6 +106,57 @@ const PAGES: Page[] = [
     racine: ".image-crop-dialog",
   },
   {
+    // Lecture d'un texte (lot M6) : une vraie lecture, dans le navigateur, du bundle servi avec la CSP de production
+    // (cœur wasm dans un worker, modèle français), puis le résultat mesuré à chaque largeur.
+    nom: "lecture de texte",
+    chemin: (d) => `/items/${d.itemId}`,
+    compte: "admin",
+    ouvrir: async (onglet) => {
+      await onglet.locator('[data-test="item-more"]').click();
+      await onglet.locator('[data-test="more-edit"]').click();
+      await onglet
+        .locator('.el-dialog [data-test="text-scan-button"]')
+        .filter({ visible: true })
+        .first()
+        .click();
+      const lecture = onglet.locator(".text-scan-dialog");
+      await expect(
+        lecture.locator('[data-test="text-scan-file"]'),
+      ).toBeVisible();
+      // Texte imprimé dessiné dans la page, dans la police de l'application (le Chromium de nixpkgs n'en a pas d'autre).
+      const png = await onglet.evaluate(async () => {
+        const police = "34px 'Schibsted Grotesk Variable'";
+        await document.fonts.load(police);
+        const toile = document.createElement("canvas");
+        toile.width = 900;
+        toile.height = 260;
+        const g = toile.getContext("2d")!;
+        g.fillStyle = "#fbf8f1";
+        g.fillRect(0, 0, toile.width, toile.height);
+        g.fillStyle = "#222222";
+        g.font = police;
+        g.fillText("Un professeur de chimie apprend", 60, 110);
+        g.fillText("qu'il est atteint d'un cancer.", 60, 165);
+        return toile.toDataURL("image/png").replace(/^data:[^,]*,/, "");
+      });
+      await lecture.locator('[data-test="text-scan-input"]').setInputFiles({
+        name: "quatrieme.png",
+        mimeType: "image/png",
+        buffer: Buffer.from(png, "base64"),
+      });
+      const recadrer = onglet.locator(
+        ".image-crop-dialog .el-dialog__footer .el-button--primary",
+      );
+      await expect(recadrer).toBeEnabled();
+      await recadrer.click();
+      await expect(lecture.locator('[data-test="text-scan-text"]')).toHaveValue(
+        /professeur de chimie apprend qu.il est atteint d.un cancer/,
+        { timeout: 40_000 },
+      );
+    },
+    racine: ".text-scan-dialog",
+  },
+  {
     nom: "page publique",
     chemin: (d) => `/c/${d.collectionId}`,
     compte: null,

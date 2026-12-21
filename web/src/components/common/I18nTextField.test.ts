@@ -1,14 +1,22 @@
-import { mount } from "@vue/test-utils";
+import { enableAutoUnmount, mount } from "@vue/test-utils";
 import ElementPlus from "element-plus";
 import { afterEach, describe, expect, it } from "vitest";
 import { nextTick } from "vue";
 import { useLang } from "@/composables/useLang";
+import { expectAccessible } from "../../../tests/a11y";
 import I18nTextField from "./I18nTextField.vue";
+import TextScanButton from "./TextScanButton.vue";
+
+enableAutoUnmount(afterEach);
 
 // ElInput pose l'`id` du champ natif au montage : un tour de rendu de plus.
-async function mountField(modelValue: unknown) {
+async function mountField(
+  modelValue: unknown,
+  props: Record<string, unknown> = {},
+) {
   const w = mount(I18nTextField, {
-    props: { modelValue, id: "synopsis", label: "Synopsis" },
+    props: { modelValue, id: "synopsis", label: "Synopsis", ...props },
+    attachTo: document.body,
     global: { plugins: [ElementPlus] },
   });
   await nextTick();
@@ -78,5 +86,47 @@ describe("I18nTextField", () => {
     const w = await mountField({});
     await w.find("#synopsis-fr").trigger("blur");
     expect(w.emitted("blur")).toHaveLength(1);
+  });
+
+  // Lot M6 : lecture d'un texte imprimé dans la langue de l'onglet.
+  describe("lecture de texte", () => {
+    const scan = (w: Field) => w.findComponent(TextScanButton);
+
+    it("lit dans la langue de l'onglet, avec le texte déjà saisi", async () => {
+      const w = await mountField(
+        { fr: "Un chimiste" },
+        { publisherField: "Quatrième de couverture" },
+      );
+      expect(scan(w).props()).toMatchObject({
+        label: "Synopsis",
+        lang: "fr",
+        current: "Un chimiste",
+        publisherField: "Quatrième de couverture",
+      });
+      expect(
+        w.find('[data-test="text-scan-button"]').attributes("aria-label"),
+      ).toBe("Lire un texte : Synopsis (FR)");
+      await tab(w, "en").trigger("click");
+      expect(scan(w).props()).toMatchObject({ lang: "en", current: "" });
+      await expectAccessible(w, "I18nTextField");
+    });
+
+    it("remplace ou complète le texte de l'onglet, sans toucher aux autres langues", async () => {
+      const w = await mountField({ fr: "Un chimiste", en: "A chemist" });
+      scan(w).vm.$emit("insert", "Lu.", "replace");
+      scan(w).vm.$emit("insert", "Lu.", "append");
+      expect(w.emitted("update:modelValue")).toEqual([
+        [{ fr: "Lu.", en: "A chemist" }],
+        [{ fr: "Un chimiste\n\nLu.", en: "A chemist" }],
+      ]);
+    });
+
+    it("envoie au champ du texte d'un éditeur avec la langue de l'onglet", async () => {
+      const w = await mountField({});
+      await tab(w, "en").trigger("click");
+      scan(w).vm.$emit("to-publisher", "Publisher's text");
+      expect(w.emitted("to-publisher")).toEqual([["en", "Publisher's text"]]);
+      expect(w.emitted("update:modelValue")).toBeUndefined();
+    });
   });
 });

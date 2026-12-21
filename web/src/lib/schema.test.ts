@@ -13,6 +13,7 @@ import {
   i18nText,
   imageCategories,
   isImageGallery,
+  isThirdParty,
   isLinks,
   itemLabel,
   linkText,
@@ -24,6 +25,7 @@ import {
   safeURL,
   sortKeys,
   sortRank,
+  thirdPartyKeys,
   compareRank,
   typeDescription,
   typeTitle,
@@ -449,3 +451,37 @@ describe("defaultImage et x-order", () => {
     expect(defaultImage(schema, attrs)).toBe("/api/v1/uploads/cover.jpg");
   });
 });
+
+describe("textes d'un tiers (x-third-party, lot M6)", () => {
+  const schemaOf = (name: string) =>
+    fixtures.find((f) => f.name === name)!.schema as Schema;
+
+  it("marque la quatrième de couverture du tome et le dos des éditions", () => {
+    expect(thirdPartyKeys(schemaOf("Volume"))).toEqual(["back_cover"]);
+    expect(thirdPartyKeys(schemaOf("VideoRelease"))).toEqual(["back_cover"]);
+    expect(thirdPartyKeys(schemaOf("GameRelease"))).toEqual(["back_cover"]);
+  });
+
+  it("laisse les textes des membres sous la licence du catalogue", () => {
+    expect(thirdPartyKeys(schemaOf("Novel"))).toEqual([]);
+    expect(isThirdParty(properties(schemaOf("Novel")).description)).toBe(false);
+  });
+
+  it("n'accepte que la valeur true et suit x-order", () => {
+    const schema = {
+      "x-order": ["b", "a"],
+      properties: {
+        a: { type: "string", "x-third-party": true },
+        b: { type: "string", "x-third-party": true },
+        c: { type: "string", "x-third-party": "true" },
+      },
+    } as Schema;
+    expect(thirdPartyKeys(schema)).toEqual(["b", "a"]);
+    expect(isThirdParty(undefined)).toBe(false);
+    expect(thirdPartyKeys(null)).toEqual([]);
+  });
+});
+
+function properties(schema: Schema): Record<string, Schema> {
+  return (schema.properties ?? {}) as Record<string, Schema>;
+}
