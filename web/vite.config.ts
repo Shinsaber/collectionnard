@@ -6,6 +6,7 @@ import { VitePWA } from "vite-plugin-pwa";
 import { fileURLToPath, URL } from "node:url";
 import { ocrAssets } from "./scripts/ocr-assets.mjs";
 import { previewCsp } from "./scripts/preview-csp.mjs";
+import { coverageFloors } from "./scripts/coverage-floors.mjs";
 
 export default defineConfig({
   plugins: [
@@ -108,23 +109,9 @@ export default defineConfig({
       include: ["src/**/*.{ts,vue}"],
       exclude: ["src/**/*.test.ts"],
       reporter: ["text-summary", "json-summary", "html"],
-      // Relevés quand la mesure dépasse un seuil de 2 points (correctifs de l'audit du 2026-11-11) :
-      // lot B, instructions 53 → 55, lignes 54 → 56, fonctions de src/lib 85 → 87 ;
-      // lot C, branches 54 → 56, fonctions 43 → 45 ; lot E (tests de 83 vues et composants), cibles
-      // dépassées : ensemble 82 / 79 / 72 / 83, src/lib 90 / 85 / 92 / 92. Lot 5 de l'audit d'ergonomie
-      // (2026-11-17) : ensemble 84 / 81 / 75 / 85, branches de src/lib 87.
-      thresholds: {
-        statements: 84,
-        branches: 83,
-        functions: 75,
-        lines: 87,
-        "src/lib/**": {
-          statements: 92,
-          branches: 87,
-          functions: 92,
-          lines: 94,
-        },
-      },
+      // Planchers et leurs relèvements : scripts/coverage-floors.mjs, que lit aussi le cliquet
+      // (scripts/coverage-ratchet.mjs, lancé par `npm run test:coverage` après Vitest ; audit Q-027).
+      thresholds: coverageFloors,
     },
   },
 });

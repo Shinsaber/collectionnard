@@ -74,7 +74,7 @@ type Store interface {
 	// Rights of a member on their data (Phase 8, lot 2)
 	// ChangeEmail returns the account and the address it replaced (audit C-026: the trace keeps it).
 	ChangeEmail(ctx context.Context, id uuid.UUID, email string) (*model.User, string, error)
-	ExportAccount(ctx context.Context, id uuid.UUID) (map[string]json.RawMessage, error)
+	ExportAccount(ctx context.Context, id uuid.UUID, out AccountWriter) error
 	DeleteAccount(ctx context.Context, id uuid.UUID, erase, byAdmin bool) error
 	// Username of a deleted account, reserved a year (audit S-023): freed by an admin.
 	ReleaseUsername(ctx context.Context, username string) error
@@ -348,7 +348,7 @@ type Store interface {
 	// relations, collection items), for the purge of unused images.
 	ReferencedUploads(ctx context.Context) ([]string, error)
 	// Cumulated quota of the images an account stores (Phase 8, lot 5)
-	RecordUpload(ctx context.Context, userID uuid.UUID, name string, size int64) error
+	RecordUpload(ctx context.Context, userID uuid.UUID, name string, size, limit int64) (bool, error)
 	UploadUsage(ctx context.Context, userID uuid.UUID) (int64, error)
 	ForgetUploads(ctx context.Context, names []string) error
 }

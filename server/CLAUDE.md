@@ -17,7 +17,7 @@ par `colec-server migrate`, qui ouvre au serveur le rôle `colec_app` (« Rôle 
 | `validator`  | `ValidateAttributes(schema, data)` + `FormatValidationError`                                         |
 | `testutil`   | `MockStore` (champs `XxxFn` ; sans `SessionStateFn`, le compte d'un jeton est actif, sans conditions à accepter, avec le rôle de sa fixture : `AdminID`, `ModeratorID`, `ContributorID`, tout autre compte membre), `NewTestServer`, `AdminToken`/`UserToken`, `AuthHeader` ; `RouteHits` : ce que chaque route a répondu aux serveurs de test, statut et code d'erreur (`Answer` ; gardes G1 et G2) |
 | `guard`      | Support des tests de garde : listes d'exceptions `écart \| raison` qui ne font que diminuer (`Load`, `Diff`, `Check`), et listes de déclarations `chose \| raison` (`CheckDeclared` : cookies G15, carte des données personnelles G16) |
-| `tools/covercheck` | Commande de la CI : compare un profil de couverture aux planchers de `coverage-floors.txt` |
+| `tools/covercheck` | Commande de la CI : compare un profil de couverture aux planchers de `coverage-floors.txt`, échoue sous un plancher et 2 points au-dessus (plancher à relever, audit Q-027) |
 | `tools/notices` | Commande de la construction de l'image (Phase 8, lot 7) : notices des modules compilés dans le binaire (`go list -deps`) et de la bibliothèque standard, écrites dans `/usr/share/licenses/colec-server/` ; un module sans fichier de licence la fait échouer (garde `TestEveryModuleOfTheServerHasALicence`) |
 | `pow`        | Anti-robot sans tiers (Phase 8, lot 4) : défi de preuve de travail signé par HMAC (`Issuer.New`), vérifié une seule fois avant son échéance (`Verify`), refusé s'il précède le démarrage du processus (la liste des défis servis vit en mémoire, audit S-024) ; `Hash(sel, n)`, pendant de `web/src/lib/pow.ts` |
 | `label`      | `Render(schema, attrs, lang)` : libellé d'un item via `x-label` ; `PropertyKeys(schema)` : clés dans l'ordre d'affichage, **seule lecture de `x-order`** côté Go (garde `TestXOrderReadByLabelOnly`, utilisée par `privacy`, `csvexport`, `collstats`, `review`) — pendant de `web/src/lib/schema.ts`, cas partagés avec Vitest dans `web/tests/fixtures/label-cases.json` |
@@ -75,8 +75,10 @@ par `colec-server migrate`, qui ouvre au serveur le rôle `colec_app` (« Rôle 
   droits de `colec_app` (seules la mise à `NULL` d'un compte supprimé, faite par la clé étrangère avec les droits du
   propriétaire, et la purge de `RunRetention`, par la fonction `purge_moderation_log`, passent) : **une règle de purge
   qui touche le journal passe par cette fonction**, qui ne remonte pas en deçà de deux ans ; l'envoi d'une image vérifie ses deux quotas avant de
-  lire le formulaire et compte un fichier nouveau dans `uploads` (`RecordUpload`, `UploadUsage`), que la purge des images
-  oublie (`ForgetUploads`). Lectures publiques bornées par adresse IP dans nginx (zone `public_reads`, garde
+  lire le formulaire et compte un fichier nouveau dans `uploads` (`RecordUpload`, qui revérifie le plafond sous le verrou
+  de la ligne du compte ; `UploadUsage`), que la purge des images oublie (`ForgetUploads`) ; les fichiers se placent par
+  `uploadFiles` (`handler/upload_files.go`, verrou en mémoire sans appel à la base) : un envoi refusé n'efface son fichier
+  que si aucun autre envoi ne l'a réutilisé depuis (audit Q-030). Lectures publiques bornées par adresse IP dans nginx (zone `public_reads`, garde
   `TestNginxLimitsPublicReads`) : **une nouvelle route publique** entre dans la `location` de cette zone.
 - Rôle de la base (audit S-021, migration 041) : le serveur se connecte avec `colec_app`, ni superutilisateur ni
   propriétaire des tables, que `migrate` (le propriétaire, qui a `CREATEROLE`) ouvre avec `POSTGRES_APP_PASSWORD` ; les
@@ -116,12 +118,15 @@ par `colec-server migrate`, qui ouvre au serveur le rôle `colec_app` (« Rôle 
   gardée dans la trace (`h.recordTrace`, `Trace.PreviousEmail`, décision du mainteneur du 2026-12-22) ; un import qui écrit le catalogue passe par `traceImport`
   (origine : `catalog`, `external:<connecteur>`, `proposal:<id>`). `RecordTrace` lit le nom du compte dans `users`, ou
   dans `closed_accounts` quand il vient de se supprimer. `RunRetention` (quotidien) : `retentionRules` (une règle par
-  sorte de ligne, durées `model.Retain*` : un an légal = 366 jours ; nom et e-mail d'un compte fermé cinq ans, empreinte de
+  sorte de ligne ; une règle en échec ne retient pas les suivantes, `purgeRules`, audit Q-029 ; durées `model.Retain*` : un an légal = 366 jours ; nom et e-mail d'un compte fermé cinq ans, empreinte de
   son mot de passe un an, nom réservé 365 jours) puis les journaux de `LOG_DIR` (`logfile.Purge`). Le journal va dans `LOG_DIR` par
   `internal/logfile.Daily` quand il est posé (`main.go`). La trace s'écrit sous un contexte détaché de la requête
   (`context.WithoutCancel`, borné à `traceTimeout`) : un client qui coupe la connexion ne l'efface pas (audit Q-026).
 - Droits sur ses données (`handler/account_data.go`, `store/account_data.go`, Phase 8 lot 2, migration 033) : export
-  (`accountSections`, une requête par table, `to_jsonb(t) - secrets`, nommées comme leur table : le test
+  écrit à mesure qu'il se lit (`store.AccountWriter`, `handler/account_export.go` ; délai d'écriture de 3 min, connexion
+  coupée sur une erreur en cours d'envoi ; audit Q-028) (`accountSections`, une requête par table,
+  `to_jsonb(t) - COALESCE(secrets, '{}')` — **jamais `- NULL`**, qui vide la ligne —, historique sans ses instantanés
+  `before` / `after`, nommées comme leur table : le test
   `TestAccountExportCoversPersonalData` les compare à la carte ; les colonnes qui nomment un modérateur ou un décideur
   sont des secrets, et la carte le dit « ni à l'auteur du contenu », audit S-017), `ChangeEmail`, `DeleteAccount`
   (identifiants dans `closed_accounts`, nom réservé dans `reserved_usernames`, contributions anonymisées ou effacées,
@@ -332,8 +337,8 @@ Politique commune au projet : [`docs/tests.md`](../docs/tests.md) (règle 8 du `
   `go test -tags integration -shuffle=on -coverpkg=./... -coverprofile=cover.out ./... && go run ./internal/tools/covercheck cover.out`.
   Ensemble 84 %, `handler` 84 % (relevé au lot D de l'audit du 2026-12-21), `store` 84 % (relevé au lot E), `connectors` 82 %, `dbmigrate` 75 % (relevé au lot B de l'audit du 2026-12-21), `config` 71 % (relevé au lot 5 de la Phase 8), tout autre paquet
   de `internal/` 90 % (un nouveau paquet aussi ; `domains` et `model` sont à 90,0 % : tout code ajouté sans test y fait
-  échouer la CI). Jamais baissés sans décision du mainteneur ; `covercheck` signale un plancher à relever (mesure
-  supérieure de 2 points) ; cibles de la branche `correctifs-audit-2026-11` : `handler` et `store` à 80 %.
+  échouer la CI). Jamais baissés sans décision du mainteneur ; `covercheck` échoue sur un plancher à relever (mesure
+  supérieure de 2 points, audit Q-027 : il se relève dans le même commit) ; cibles de la branche `correctifs-audit-2026-11` : `handler` et `store` à 80 %.
 - **Non-régression** : un bug corrigé (constat d'audit, retour, défaut trouvé en codant) a son test, écrit avant le
   correctif et vu en échec, au niveau le plus bas qui voit le défaut — un défaut de SQL ne se voit pas sur `MockStore`.
   Commentaire d'origine : `// Audit S-008`.

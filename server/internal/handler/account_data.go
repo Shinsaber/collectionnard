@@ -1,7 +1,6 @@
 package handler
 
 import (
-	"encoding/json"
 	"errors"
 	"log/slog"
 	"net/http"
@@ -9,6 +8,7 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	chimiddleware "github.com/go-chi/chi/v5/middleware"
 	"github.com/google/uuid"
 	"github.com/shinsaber/colec/internal/middleware"
 	"github.com/shinsaber/colec/internal/model"
@@ -19,28 +19,24 @@ import (
 // Rights of a member on their data (Phase 8, lot 2): export, email, deletion.
 
 // ExportAccount answers GET /me/export: everything that names the account, as
-// a JSON attachment (format collectionnard.account).
+// a JSON attachment (format collectionnard.account), written as the store reads
+// it (accountStream, audit Q-028).
 func (h *Handler) ExportAccount(w http.ResponseWriter, r *http.Request) {
-	sections, err := h.Store.ExportAccount(r.Context(), middleware.GetUserID(r.Context()))
-	if err != nil {
+	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(accountExportDeadline))
+	out := &accountStream{w: w}
+	err := h.Store.ExportAccount(r.Context(), middleware.GetUserID(r.Context()), out)
+	if err == nil {
+		err = out.close()
+	}
+	switch {
+	case err == nil:
+	case !out.started():
 		handleStoreError(w, r, err)
-		return
+	default:
+		// L'en-tête est parti : un fichier tronqué passerait pour complet, la connexion est coupée.
+		slog.Error("account export cut short", "err", err, "request_id", chimiddleware.GetReqID(r.Context()))
+		panic(http.ErrAbortHandler)
 	}
-	head := map[string]any{"format": model.AccountFormat, "version": model.ExportVersion, "exported_at": time.Now().UTC()}
-	out := make(map[string]any, len(sections)+len(head))
-	for k, v := range sections {
-		out[k] = v
-	}
-	for k, v := range head {
-		out[k] = v
-	}
-	body, err := json.MarshalIndent(out, "", "  ")
-	if err != nil {
-		respondInternal(w, r, err, "internal error")
-		return
-	}
-	attachment(w, "application/json", "collectionnard-account-"+today()+".json")
-	_, _ = w.Write(append(body, '\n'))
 }
 
 // checkOwnPassword answers 403 wrong_password and returns false unless

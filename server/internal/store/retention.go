@@ -2,6 +2,8 @@ package store
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"net"
 	"strings"
 	"time"
@@ -66,17 +68,34 @@ var retentionRules = []retentionRule{
 // PurgeExpired applies every rule at now and returns the rows deleted by rule
 // (only the rules that deleted something).
 func (s *PgStore) PurgeExpired(ctx context.Context, now time.Time) (map[string]int64, error) {
+	return purgeRules(ctx, retentionRules, now, s.purge)
+}
+
+// purgeRules applies rules at now through run. A rule that fails does not hold
+// back the following ones, or a lasting failure (a constraint, a lock) would
+// keep every later kind of row past its duration day after day: the error
+// names each failing rule and the rows purged by the others are returned
+// (audit Q-029, as remindEach does for the reminders). The end of ctx (the
+// server stopping) ends the run: the following rules would fail for the same
+// reason.
+func purgeRules(ctx context.Context, rules []retentionRule, now time.Time,
+	run func(context.Context, retentionRule, time.Time) (int64, error)) (map[string]int64, error) {
 	out := map[string]int64{}
-	for _, r := range retentionRules {
-		n, err := s.purge(ctx, r, now.Add(-r.keep))
+	var errs []error
+	for _, r := range rules {
+		n, err := run(ctx, r, now.Add(-r.keep))
 		if err != nil {
-			return out, err
+			if ctx.Err() != nil {
+				return out, errors.Join(append(errs, err)...)
+			}
+			errs = append(errs, fmt.Errorf("retention rule %s: %w", r.name, err))
+			continue
 		}
 		if n > 0 {
 			out[r.name] = n
 		}
 	}
-	return out, nil
+	return out, errors.Join(errs...)
 }
 
 // purge runs one retention rule.

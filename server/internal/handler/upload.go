@@ -9,10 +9,8 @@ import (
 	"io"
 	"net/http"
 	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/shinsaber/colec/internal/middleware"
 	"github.com/shinsaber/colec/internal/model"
@@ -120,24 +118,28 @@ func (h *Handler) UploadFile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	filename, written, reused, err := h.storeUpload(file, ext)
+	filename, written, reused, claim, err := h.storeUpload(file, ext)
 	if err != nil {
 		respondInternal(w, r, err, "cannot save file")
 		return
 	}
-	// A file already stored (same content) costs no byte: only a new one counts against the cumulated quota.
+	// A file already stored (same content) costs no byte: only a new one counts against the cumulated quota, checked
+	// again by the store as it records it, the bytes read above being those of before the other uploads in flight
+	// (audit Q-030).
 	if quota && !reused {
-		if stored+written > h.Config.UploadStorageQuota {
-			h.dropNewUpload(filename)
-			h.refuseStorage(w)
-			return
-		}
-		if err := h.Store.RecordUpload(r.Context(), userID, filename, written); err != nil {
-			h.dropNewUpload(filename)
+		fits, err := h.Store.RecordUpload(r.Context(), userID, filename, written, h.Config.UploadStorageQuota)
+		if err != nil {
+			h.files.drop(h.Config.UploadDir, filename, claim)
 			handleStoreError(w, r, err)
 			return
 		}
+		if !fits {
+			h.files.drop(h.Config.UploadDir, filename, claim)
+			h.refuseStorage(w)
+			return
+		}
 	}
+	h.files.keep(filename, claim)
 	if quota {
 		h.uploads.add(userID, written)
 	}
@@ -161,11 +163,12 @@ func allowedExtensions() []string {
 // storeUpload writes the file under its content hash: <sha256 hex><ext>. An
 // identical file already stored is reused (reused = true) and not rewritten.
 // The content goes to a temporary file first (no whitelisted extension: never
-// served nor purged), renamed once its hash is known.
-func (h *Handler) storeUpload(src io.Reader, ext string) (filename string, written int64, reused bool, err error) {
+// served nor purged), placed once its hash is known by uploadFiles.place, whose
+// claim names a file this upload stored, for drop or keep (audit Q-030).
+func (h *Handler) storeUpload(src io.Reader, ext string) (filename string, written int64, reused bool, claim uint64, err error) {
 	tmp, err := os.CreateTemp(h.Config.UploadDir, ".upload-*")
 	if err != nil {
-		return "", 0, false, err
+		return "", 0, false, 0, err
 	}
 	defer func() {
 		_ = tmp.Close()
@@ -173,32 +176,20 @@ func (h *Handler) storeUpload(src io.Reader, ext string) (filename string, writt
 	}()
 	hash := sha256.New()
 	if written, err = io.Copy(io.MultiWriter(tmp, hash), src); err != nil {
-		return "", 0, false, err
+		return "", 0, false, 0, err
 	}
 	if err = tmp.Close(); err != nil {
-		return "", 0, false, err
+		return "", 0, false, 0, err
 	}
 	filename = hex.EncodeToString(hash.Sum(nil)) + ext
-	dest := filepath.Join(h.Config.UploadDir, filename)
-	if _, statErr := os.Stat(dest); statErr == nil {
-		// Date rafraîchie : le délai de grâce de la purge repart (l'image va être référencée).
-		now := time.Now()
-		return filename, written, true, os.Chtimes(dest, now, now)
+	if claim, reused, err = h.files.place(h.Config.UploadDir, tmp.Name(), filename); err != nil {
+		return "", 0, false, 0, err
 	}
-	// Lecture publique (comme les fichiers créés par os.Create auparavant) : images servies à tous.
-	if err = os.Chmod(tmp.Name(), 0o644); err != nil { //nolint:gosec // images publiques
-		return "", 0, false, err
-	}
-	return filename, written, false, os.Rename(tmp.Name(), dest)
+	return filename, written, reused, claim, nil
 }
 
 // refuseStorage answers an upload beyond the cumulated quota of the account (Phase 8, lot 5).
 func (h *Handler) refuseStorage(w http.ResponseWriter) {
 	respondError(w, http.StatusRequestEntityTooLarge, "storage_quota",
 		fmt.Sprintf("storage quota reached (%d MiB per account)", h.Config.UploadStorageQuota/(1<<20)))
-}
-
-// dropNewUpload removes a file just written and refused: nobody else stored it (it was not reused).
-func (h *Handler) dropNewUpload(filename string) {
-	_ = os.Remove(filepath.Join(h.Config.UploadDir, filename))
 }

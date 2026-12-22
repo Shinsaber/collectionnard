@@ -166,7 +166,7 @@ CAPTURES=avant nix develop .#e2e -c npm run e2e:captures   # images avant / apr�
 ```
 
 Tout changement arrive avec ses tests, et la couverture ne baisse pas : la CI échoue sous un plancher
-(`server/coverage-floors.txt`, `test.coverage.thresholds` de `web/vite.config.ts`). Un bug corrigé laisse un test de
+(`server/coverage-floors.txt`, `web/scripts/coverage-floors.mjs`), et 2 points au-dessus, tant qu'il n'est pas relevé. Un bug corrigé laisse un test de
 non-régression. Les conventions vérifiables ont leurs tests de garde (routes testées, codes d'erreur traduits et déclarés,
 rien de métier en dur, vues testées…), avec des listes d'exceptions qui ne font que diminuer. Les règles et la façon de
 mesurer sont dans [docs/tests.md](docs/tests.md) ; le modèle de pull request en reprend la liste.

@@ -2,7 +2,6 @@ package testutil
 
 import (
 	"context"
-	"encoding/json"
 	"time"
 
 	"github.com/google/uuid"
@@ -132,11 +131,11 @@ func (m *MockStore) ChangeEmail(ctx context.Context, id uuid.UUID, email string)
 	return nil, "", store.ErrNotFound
 }
 
-func (m *MockStore) ExportAccount(ctx context.Context, id uuid.UUID) (map[string]json.RawMessage, error) {
+func (m *MockStore) ExportAccount(ctx context.Context, id uuid.UUID, out store.AccountWriter) error {
 	if m.ExportAccountFn != nil {
-		return m.ExportAccountFn(ctx, id)
+		return m.ExportAccountFn(ctx, id, out)
 	}
-	return nil, store.ErrNotFound
+	return store.ErrNotFound
 }
 
 func (m *MockStore) DeleteAccount(ctx context.Context, id uuid.UUID, erase, byAdmin bool) error {

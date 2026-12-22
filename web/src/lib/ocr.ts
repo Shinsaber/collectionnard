@@ -64,9 +64,19 @@ export async function createTextReader(
         ),
     },
   );
-  await worker.setParameters({
-    tessedit_pageseg_mode: Tesseract.PSM.SINGLE_BLOCK,
-  });
+  try {
+    await worker.setParameters({
+      tessedit_pageseg_mode: Tesseract.PSM.SINGLE_BLOCK,
+    });
+  } catch (e) {
+    // Le worker créé ne serait plus joignable : il rend sa mémoire avant que l'échec remonte (audit Q-033).
+    try {
+      await worker.terminate();
+    } catch {
+      /* worker déjà perdu : l'échec du réglage, plus parlant, est celui qui remonte */
+    }
+    throw e;
+  }
   return {
     async read(image) {
       const { data } = await worker.recognize(image);

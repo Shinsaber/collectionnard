@@ -147,7 +147,9 @@ l'audit d'ergonomie (2026-11-17) : ensemble **84 / 81 / 75 / 85 %** (84,2 / 81,6
 **90 / 87 / 92 / 92 %** (91,5 / 87,2 / 92,6 / 93,3 %) ; le lot 4 aurait déjà dû relever les fonctions et les lignes
 (74,2 et 85,1 %). Lot D de l'audit du 2026-12-21 (2026-12-22) : ensemble **84 / 83 / 75 / 87 %** (85,9 /
 83,1 / 76,9 / 87,4 %), `src/lib/**` **92 / 87 / 92 / 94 %** (92,6 / 88,0 / 93,5 / 94,1 %) ; branches et lignes de l'ensemble,
-instructions et lignes de `src/lib/**` dépassaient sans doute déjà leur plancher de 2 points aux lots précédents.
+instructions et lignes de `src/lib/**` dépassaient sans doute déjà leur plancher de 2 points aux lots précédents. Lot E de
+la même branche, avec les tests du store d'authentification et des relations de la fiche : ensemble **86 / 83 / 77 / 87 %**
+(86,2 / 83,4 / 77,1 / 87,7 %) ; le cliquet `scripts/coverage-ratchet.mjs` tient désormais ces planchers (audit Q-027).
 
 Pour situer le reste (lignes, au lot C) : `stores` 71 %, `components` 56 %, `composables` 53 %, `views/admin` 45 %,
 `views` 37 %, `api` 28 % (`client.ts` est une suite d'appels que les tests remplacent par des doubles). 42 fichiers
@@ -162,9 +164,11 @@ test ne ferait pas baisser le taux. Istanbul les compte à 0 % (suite en 37 s co
 - **Un plancher ne baisse pas.** Seule exception : une décision du mainteneur, écrite à côté de la valeur avec la date
   et la raison (par exemple le retrait d'un code très testé).
 - **Il se relève.** À la fin d'un lot, si la mesure dépasse un plancher de 2 points ou plus, le plancher passe à
-  l'entier sous la mesure, dans le même commit. L'outil de contrôle le signale.
+  l'entier sous la mesure, dans le même commit. Les deux outils de contrôle échouent tant qu'il n'est pas relevé
+  (audit Q-027 : signalé sans échec, le plancher de `handler` est resté en retard plusieurs lots) : `covercheck` côté Go,
+  `web/scripts/coverage-ratchet.mjs` côté front, que `npm run test:coverage` lance après Vitest.
 - **Où vivent les valeurs.** `server/coverage-floors.txt` (lu par `internal/tools/covercheck`) et
-  `test.coverage.thresholds` de `web/vite.config.ts`. Les tableaux ci-dessus gardent le point de départ ; en cas
+  `web/scripts/coverage-floors.mjs` (seuils de `test.coverage.thresholds` dans `vite.config.ts`, lus aussi par le cliquet). Les tableaux ci-dessus gardent le point de départ ; en cas
   d'écart, les fichiers font foi.
 - **Marge.** Un plancher posé juste sous la mesure ne voit pas tout : côté front, il faut environ 140 lignes
   exécutables sans test pour passer sous le plancher des lignes. Les gardes G1 et G5 voient le reste : une route ou un
@@ -185,8 +189,10 @@ nix develop -c npm run test:coverage
 ```
 
 `covercheck` fusionne les blocs du profil (un bloc y figure une fois par binaire de test), agrège par paquet et échoue
-en nommant le périmètre, sa mesure et son plancher ; il signale aussi un plancher à relever, un paquet sans plancher et
-une ligne du fichier qui ne correspond plus à rien. `go tool cover -func` compte tout le module, `main` et support de
+en nommant le périmètre, sa mesure et son plancher ; il échoue aussi sur un plancher à relever, un paquet sans plancher
+et une ligne du fichier qui ne correspond plus à rien. Côté front, `coverage-ratchet.mjs` lit `coverage-summary.json` :
+l'ensemble sur tous les fichiers, comme Vitest, et chaque motif (`src/lib/**`) sur ses fichiers ; un motif qui ne désigne
+aucun fichier le fait échouer. `go tool cover -func` compte tout le module, `main` et support de
 test compris : 76,6 % le 2026-11-11 pour 78,7 % dans le tableau.
 
 ## 3. Tests de non-régression
@@ -312,7 +318,7 @@ une est une décision du mainteneur. Ces listes ne fondent pas : elles suivent c
 | Tests unitaires Go, gardes G1 à G4 | `go` | `go test -race -shuffle=on ./...` |
 | Intégration et profil de couverture | `go-integration` | `go test -tags integration -shuffle=on -coverpkg=./... -coverprofile=cover.out ./...` (tous les paquets) |
 | Planchers Go | `go-integration` | `go run ./internal/tools/covercheck cover.out` |
-| Tests du front, gardes G5 à G12, axe-core, versions de Node et de Playwright, planchers | `web` | `npm run test:coverage` (seuils dans `vite.config.ts`) |
+| Tests du front, gardes G5 à G12, axe-core, versions de Node et de Playwright, planchers | `web` | `npm run test:coverage` (seuils dans `scripts/coverage-floors.mjs`, puis le cliquet) |
 | Budget du bundle | `web` | `npm run budget` après `npm run build` |
 | Mise en page dans un navigateur, écarts connus | `e2e` | `nix develop .#e2e -c npm run e2e` (pile jetable, Chromium de nixpkgs) |
 | Les deux images se construisent | `images-build`, sur les pull requests | `docker/build-push-action`, sans publication, `linux/amd64` |

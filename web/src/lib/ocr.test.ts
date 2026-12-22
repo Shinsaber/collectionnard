@@ -87,6 +87,22 @@ describe("createTextReader", () => {
     tesseract.createWorker.mockRejectedValue(new Error("Network error"));
     await expect(createTextReader("fr")).rejects.toThrow("Network error");
   });
+
+  // Audit Q-033 : un échec du réglage perdait le worker déjà créé, sans le terminer (cœur wasm et modèle en mémoire).
+  it("termine le worker créé quand son réglage échoue, et transmet l'échec", async () => {
+    tesseract.worker.setParameters.mockRejectedValueOnce(
+      new Error("worker crashed"),
+    );
+    await expect(createTextReader("fr")).rejects.toThrow("worker crashed");
+    expect(tesseract.worker.terminate).toHaveBeenCalledTimes(1);
+    // Un arrêt qui échoue lui aussi ne masque pas l'échec du réglage.
+    tesseract.worker.setParameters.mockRejectedValueOnce(
+      new Error("worker crashed"),
+    );
+    tesseract.worker.terminate.mockRejectedValueOnce(new Error("gone"));
+    await expect(createTextReader("fr")).rejects.toThrow("worker crashed");
+    expect(tesseract.worker.terminate).toHaveBeenCalledTimes(2);
+  });
 });
 
 describe("modèles des langues", () => {

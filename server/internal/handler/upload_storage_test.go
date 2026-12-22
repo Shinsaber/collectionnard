@@ -4,12 +4,14 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"image"
 	"image/color"
 	"image/png"
 	"mime/multipart"
 	"net/http"
 	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/google/uuid"
@@ -32,10 +34,13 @@ func TestUploadFile_StorageQuota(t *testing.T) {
 			}
 			return usage, nil
 		},
-		RecordUploadFn: func(_ context.Context, id uuid.UUID, name string, size int64) error {
+		RecordUploadFn: func(_ context.Context, id uuid.UUID, name string, size, limit int64) (bool, error) {
+			if usage+size > limit {
+				return false, nil
+			}
 			recorded = append(recorded, name)
 			usage += size
-			return nil
+			return true, nil
 		},
 	}
 	srv := testutil.NewTestServerFromHandler(testutil.NewTestHandlerWithConfig(mock, cfg))
@@ -90,5 +95,66 @@ func TestUploadFile_StorageQuota(t *testing.T) {
 	// Les admins n'ont pas de plafond (leur compte n'est même pas lu).
 	if status, _, _ := send(testutil.AdminToken(), 4); status != http.StatusCreated {
 		t.Errorf("admin: %d", status)
+	}
+}
+
+// Audit Q-030 : un envoi refusé n'efface pas un fichier qu'un autre envoi du même contenu vient de réutiliser. B
+// stocke le fichier, puis échoue à l'enregistrer ; entre les deux, A envoie le même contenu et le réutilise : le
+// fichier que la fiche de A va nommer doit rester.
+func TestUploadFile_RefusedUploadKeepsAFileReusedMeanwhile(t *testing.T) {
+	cfg := testutil.TestConfig()
+	cfg.UploadDir = t.TempDir()
+	bInRecord, release := make(chan struct{}), make(chan struct{})
+	mock := &testutil.MockStore{
+		RecordUploadFn: func(_ context.Context, id uuid.UUID, _ string, _, _ int64) (bool, error) {
+			if id != testutil.ContributorID {
+				t.Errorf("A reuses the file, it records nothing: %s", id)
+				return true, nil
+			}
+			close(bInRecord)
+			<-release
+			return false, errors.New("database unreachable")
+		},
+	}
+	srv := testutil.NewTestServerFromHandler(testutil.NewTestHandlerWithConfig(mock, cfg))
+	defer srv.Close()
+	send := func(token string) (int, model.UploadResponse) {
+		var buf bytes.Buffer
+		writer := multipart.NewWriter(&buf)
+		part, _ := writer.CreateFormFile("file", "same.png")
+		img := image.NewRGBA(image.Rect(0, 0, 2, 2))
+		img.Set(1, 1, color.Gray{Y: 7})
+		_ = png.Encode(part, img)
+		_ = writer.Close()
+		req, _ := http.NewRequest("POST", srv.URL+"/api/v1/uploads", &buf)
+		req.Header.Set("Content-Type", writer.FormDataContentType())
+		req.Header.Set("Authorization", "Bearer "+token)
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Error(err)
+			return 0, model.UploadResponse{}
+		}
+		defer resp.Body.Close()
+		var up model.UploadResponse
+		_ = json.NewDecoder(resp.Body).Decode(&up)
+		return resp.StatusCode, up
+	}
+
+	bDone := make(chan int)
+	go func() {
+		status, _ := send(testutil.ContributorToken())
+		bDone <- status
+	}()
+	<-bInRecord
+	status, a := send(testutil.UserToken())
+	close(release)
+	if bStatus := <-bDone; bStatus != http.StatusInternalServerError {
+		t.Errorf("B: %d, want 500", bStatus)
+	}
+	if status != http.StatusCreated || a.Filename == "" {
+		t.Fatalf("A: %d %+v", status, a)
+	}
+	if _, err := os.Stat(filepath.Join(cfg.UploadDir, a.Filename)); err != nil {
+		t.Errorf("the file A reused is gone: %v", err)
 	}
 }

@@ -7,11 +7,11 @@ import (
 )
 
 // RecordUpload, UploadUsage and ForgetUploads default to an empty account: the upload and the purge ask for them.
-func (m *MockStore) RecordUpload(ctx context.Context, userID uuid.UUID, name string, size int64) error {
+func (m *MockStore) RecordUpload(ctx context.Context, userID uuid.UUID, name string, size, limit int64) (bool, error) {
 	if m.RecordUploadFn != nil {
-		return m.RecordUploadFn(ctx, userID, name, size)
+		return m.RecordUploadFn(ctx, userID, name, size, limit)
 	}
-	return nil
+	return true, nil
 }
 
 func (m *MockStore) UploadUsage(ctx context.Context, userID uuid.UUID) (int64, error) {

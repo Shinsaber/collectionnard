@@ -205,7 +205,8 @@ Production : images publiées par la CI sur ghcr.io (job `images`, tags `v*` et 
 8. **Tests et couverture** (`docs/tests.md`, à lire avant d'écrire ou de corriger du code) :
    - **La couverture ne baisse pas.** Planchers par périmètre (au 2026-11-13, relevés au lot E — Go, profil fusionné
      unitaires + intégration : ensemble 84 %, `handler` 84 % (relevé au lot D de l'audit du 2026-12-21), `store` 84 %, `connectors` 82 %, `dbmigrate` 75 % (relevé au lot B de l'audit du 2026-12-21), `config` 71 % (relevé au lot 5 de la Phase 8),
-     tout autre paquet de `internal/` 90 % ; front, fournisseur istanbul : 87 % de lignes, `src/lib` 94 %, relevés au lot D de l'audit du 2026-12-21 ; détail au § 2). Un plancher se relève quand la mesure le dépasse de 2 points ; il ne se baisse jamais sans décision
+     tout autre paquet de `internal/` 90 % ; front, fournisseur istanbul : 87 % de lignes, `src/lib` 94 %, relevés au lot D de l'audit du 2026-12-21 ; détail au § 2). Un plancher se relève quand la mesure le dépasse de 2 points, dans le même commit : `covercheck` et
+     `web/scripts/coverage-ratchet.mjs` échouent tant qu'il ne l'est pas (audit Q-027) ; il ne se baisse jamais sans décision
      du mainteneur.
    - **Un bug corrigé laisse un test** de non-régression, écrit avant le correctif et vu en échec, avec un commentaire
      d'origine (`// Audit S-008`).
@@ -227,7 +228,7 @@ Production : images publiées par la CI sur ghcr.io (job `images`, tags `v*` et 
    - **Tout nouveau code arrive avec ses tests dans le même commit** (route, requête SQL, vue, composant, code d'erreur,
      extension `x-*`, type de paquet : tableau du § 5). Ni `t.Skip`, ni `it.skip`, ni `.only` dans un commit.
    - La CI vérifie planchers et gardes depuis le lot 0 de `docs/phases/correctifs-audit-2026-11.md` (2026-11-11) :
-     `server/coverage-floors.txt` lu par `covercheck`, `test.coverage.thresholds` de `web/vite.config.ts`. Les tests
+     `server/coverage-floors.txt` lu par `covercheck`, `web/scripts/coverage-floors.mjs` (seuils de Vitest et cliquet). Les tests
      d'intégration du store sont mélangés (`-shuffle=on`) depuis le lot E : un test qui compte ce que contient le seed
      prend sa propre copie de la base (`seededStore`), jamais la base partagée.
 
@@ -328,4 +329,9 @@ mainteneur le même jour pour le lot D : compte relu à chaque requête et sessi
 10 signalements de visiteurs par jour et par adresse, sans plafond global (S-024). **Lot D livré le même jour**
 (`Store.SessionState` lu par `Authenticate`, migration 043 `users.sessions_valid_after`, 403 `terms_pending` et garde
 `TestSpecDeclaresTermsPending`, écran `/accept-terms` qui propose l'export et la suppression du compte,
-`noticeDailyLimit`, défis d'avant le démarrage refusés).
+`noticeDailyLimit`, défis d'avant le démarrage refusés). **Lot E livré le même jour** (Q-027 à Q-031, Q-033 à Q-035 : cliquet
+des planchers du front `web/scripts/coverage-ratchet.mjs`, et `covercheck` qui échoue aussi sur un plancher à relever ;
+export du compte écrit en flux (`store.AccountWriter`), historique sans instantanés, et quatorze sections qui sortaient en
+listes de `null` depuis la Phase 8 corrigées ; purge qui passe outre une règle en échec ; envois d'images simultanés
+(`uploadFiles`, plafond revérifié sous verrou) ; tests du store d'authentification et des relations de la fiche ; lecteur
+de texte arrêté au démontage ; attentes fixes et avertissements des tests retirés).

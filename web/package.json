@@ -13,7 +13,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "vitest run",
-    "test:coverage": "vitest run --coverage",
+    "test:coverage": "vitest run --coverage && node scripts/coverage-ratchet.mjs",
     "lint:openapi": "redocly lint ../api/openapi.yaml",
     "budget": "node scripts/bundle-budget.mjs",
     "e2e": "playwright test --project=mobile --project=tablette --project=bureau --project=parcours",

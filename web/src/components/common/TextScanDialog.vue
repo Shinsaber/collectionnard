@@ -127,7 +127,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, defineAsyncComponent, ref } from "vue";
+import { computed, defineAsyncComponent, onBeforeUnmount, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useAnnounce } from "@/composables/useAnnounce";
 import { useCloseGuard } from "@/composables/useCloseGuard";
@@ -248,6 +248,10 @@ async function teardown() {
   lastZone.value = null;
   if (closing) await closing.then((r) => r.terminate()).catch(() => {});
 }
+
+// Page quittée dialogue ouvert : pas de `closed`, le lecteur s'arrête quand même (audit Q-033). Après une
+// fermeture, `teardown` n'a plus de lecteur à arrêter.
+onBeforeUnmount(() => void teardown());
 
 function openCamera() {
   cameraOpened.value = true;

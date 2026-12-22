@@ -320,7 +320,7 @@ func TestDeleteAccount_Refusals(t *testing.T) {
 
 func TestExportAccount(t *testing.T) {
 	w := newAccountWorld(t, "colec_test_export_account")
-	out, err := w.st.ExportAccount(ctx, w.member.ID)
+	out, err := exportAccount(w.st, w.member.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -348,6 +348,21 @@ func TestExportAccount(t *testing.T) {
 			t.Errorf("%s: %d rows, want %d", section, got, want)
 		}
 	}
+	// Trouvé avec l'audit Q-028 : les sections sans clé secrète sortaient en listes de null (`jsonb - NULL`), que les
+	// comptes de lignes ci-dessus ne voyaient pas. Chaque ligne de chaque section est un objet qui dit quelque chose.
+	for section := range out {
+		if section == "users" {
+			continue
+		}
+		for i, row := range rows(section) {
+			if len(row) == 0 {
+				t.Errorf("%s: row %d is empty or null", section, i)
+			}
+		}
+	}
+	if c := rows("collections"); len(c) != 1 || c[0]["name"] == nil {
+		t.Errorf("collections: %v", c)
+	}
 	// Jamais un jeton, ni ce qu'un autre garde pour lui.
 	if _, ok := rows("share_links")[0]["token_hash"]; ok {
 		t.Error("the hash of a share link must not leave")
@@ -362,11 +377,11 @@ func TestExportAccount(t *testing.T) {
 	if _, err := w.conn.Exec(ctx, `UPDATE gift_reservations SET status = 'given', given_at = now() WHERE id = $1`, w.reservation); err != nil {
 		t.Fatal(err)
 	}
-	out, _ = w.st.ExportAccount(ctx, w.member.ID)
+	out, _ = exportAccount(w.st, w.member.ID)
 	if got := rows("received_gifts"); len(got) != 1 || got[0]["note"] != nil {
 		t.Errorf("a gift handed over: %v", got)
 	}
-	if _, err := w.st.ExportAccount(ctx, uuid.New()); !errors.Is(err, store.ErrNotFound) {
+	if _, err := exportAccount(w.st, uuid.New()); !errors.Is(err, store.ErrNotFound) {
 		t.Errorf("unknown account: %v", err)
 	}
 }
@@ -391,7 +406,7 @@ func TestExportAccount_NamesNoModerator(t *testing.T) {
 	if n := w.count(t, `SELECT count(*) FROM reports WHERE reporter_id = $1 AND handled_by = $2`, w.member.ID, mod.ID); n != 1 {
 		t.Fatalf("the report of the member must be handled by the moderator: %d", n)
 	}
-	out, err := w.st.ExportAccount(ctx, w.member.ID)
+	out, err := exportAccount(w.st, w.member.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -404,4 +419,80 @@ func TestExportAccount_NamesNoModerator(t *testing.T) {
 	if err := json.Unmarshal(out["reviews"], &reviews); err != nil || len(reviews) != 1 || reviews[0]["hidden_at"] == nil {
 		t.Errorf("the hidden review stays in the export, with its date: %v %s", err, out["reviews"])
 	}
+}
+
+// Audit Q-028 : l'historique d'un contributeur ne recopie pas dans son export les instantanés complets de chaque
+// écriture (avant / après : le contenu du catalogue, pas ce qui le nomme) ; 5 000 écritures pèsent quelques
+// centaines d'octets chacune, et toutes sont là.
+func TestExportAccount_HistoryWithoutSnapshots(t *testing.T) {
+	w := newAccountWorld(t, "colec_test_export_history")
+	const writes = 5000
+	if _, err := w.conn.Exec(ctx, `INSERT INTO item_history (item_id, version, item_type_id, user_id, origin, before, after)
+		SELECT gen_random_uuid(), 1, gen_random_uuid(), $1, 'import', jsonb_build_object('title', repeat('a', 2000)),
+			jsonb_build_object('title', repeat('b', 2000)) FROM generate_series(1, $2)`, w.member.ID, writes); err != nil {
+		t.Fatal(err)
+	}
+	out, err := exportAccount(w.st, w.member.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var history []map[string]any
+	if err := json.Unmarshal(out["item_history"], &history); err != nil {
+		t.Fatal(err)
+	}
+	if len(history) < writes {
+		t.Fatalf("%d writes in the export, want at least %d", len(history), writes)
+	}
+	for _, key := range []string{"before", "after"} {
+		if _, ok := history[0][key]; ok {
+			t.Errorf("the history carries %q", key)
+		}
+	}
+	for _, key := range []string{"item_id", "version", "origin", "created_at"} {
+		if _, ok := history[0][key]; !ok {
+			t.Errorf("the history lost %q", key)
+		}
+	}
+	if size := len(out["item_history"]); size > 400*writes {
+		t.Errorf("history of %d writes: %d bytes", writes, size)
+	}
+}
+
+// accountSink collects the export of an account by section, as the tests read it.
+type accountSink struct {
+	out     map[string]json.RawMessage
+	section string
+	rows    []json.RawMessage
+}
+
+func (s *accountSink) Account(account json.RawMessage) error {
+	s.out["users"] = account
+	return nil
+}
+
+func (s *accountSink) Section(name string) error {
+	s.end()
+	s.section, s.rows = name, []json.RawMessage{}
+	return nil
+}
+
+func (s *accountSink) Row(row json.RawMessage) error {
+	s.rows = append(s.rows, row)
+	return nil
+}
+
+func (s *accountSink) end() {
+	if s.section != "" {
+		s.out[s.section], _ = json.Marshal(s.rows)
+	}
+}
+
+// exportAccount returns the export of an account by section: "users", then the list of each section.
+func exportAccount(st *store.PgStore, id uuid.UUID) (map[string]json.RawMessage, error) {
+	sink := &accountSink{out: map[string]json.RawMessage{}}
+	if err := st.ExportAccount(ctx, id, sink); err != nil {
+		return nil, err
+	}
+	sink.end()
+	return sink.out, nil
 }

@@ -40,6 +40,7 @@ type Handler struct {
 	Connectors []external.Connector
 
 	uploads uploadQuota // hourly quota of POST /uploads per account (upload_quota.go)
+	files   uploadFiles // placement of the uploaded files (upload_files.go, audit Q-030)
 	thumbs  thumbGate   // decodings of thumbnails in flight (thumbnail.go)
 	rates   hourlyLimit // hourly limits of the social writes per account (rate.go)
 	notices *pow.Issuer // proof of work of the public notices (notice.go)

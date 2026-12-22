@@ -122,11 +122,13 @@ Pinia · Vue Router (lazy imports) · alias `@` → `src/`.
   suivant ; `setValue` déclenche aussi `change` ; un bouchon par nom ne remplace pas un composant
   `defineAsyncComponent` (son `import()` survit au fichier, erreur non gérée « Vite module runner has been closed ») :
   remplacer le module qui l'exporte (`vi.mock("@/components/review/lazy")`, 2026-11-15). Planchers de couverture
-  (fournisseur **istanbul**, le v8 compte pour zéro les fichiers qu'aucun test ne charge) : ensemble 84 / 83 / 75 /
-  87 % (instructions / branches / fonctions / lignes), `src/lib/**` 92 / 87 / 92 / 94 % (relevés au lot D de l'audit du 2026-12-21) ;
-  jamais baissés sans décision du mainteneur. Les seuils sont dans `test.coverage.thresholds` de
-  `vite.config.ts` ; `npm run test:coverage` les vérifie (la CI le lance
-  à la place de `npm test`, rapport détaillé dans `coverage/index.html`).
+  (fournisseur **istanbul**, le v8 compte pour zéro les fichiers qu'aucun test ne charge) : ensemble 86 / 83 / 77 /
+  87 % (instructions / branches / fonctions / lignes), `src/lib/**` 92 / 87 / 92 / 94 % (relevés aux lots D et E de l'audit du
+  2026-12-21) ; jamais baissés sans décision du mainteneur. Ils vivent dans `scripts/coverage-floors.mjs`, seuils de
+  `test.coverage.thresholds` dans `vite.config.ts` ; `npm run test:coverage` les vérifie (la CI le lance à la place de
+  `npm test`, rapport détaillé dans `coverage/index.html`), puis lance le cliquet `scripts/coverage-ratchet.mjs`, qui
+  échoue quand une mesure dépasse son plancher de 2 points : le relever à l'entier sous la mesure, dans le même commit
+  (audit Q-027 ; ensemble sur tous les fichiers comme Vitest, motif sur ses fichiers).
 - Tests de garde (`src/conventions.test.ts`, aides dans `tests/conventions.ts`, `docs/tests.md` § 4), lancés avec les
   autres tests : **G5** tout `.vue` de `views/` et `components/` est importé directement par un `*.test.ts`
   (`tests/untested.json` : seuls 21 composants sans fonctionnel, rendus par le test d'un parent qu'ils nomment,

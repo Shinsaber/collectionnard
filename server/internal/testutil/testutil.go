@@ -45,7 +45,7 @@ type MockStore struct {
 	CheckInvitationFn            func(ctx context.Context, tokenHash string) (time.Time, error)
 	RegisterWithInvitationFn     func(ctx context.Context, tokenHash, username, email, passwordHash string, termsVersion *int) (*model.User, error)
 	ChangeEmailFn                func(ctx context.Context, id uuid.UUID, email string) (*model.User, string, error)
-	ExportAccountFn              func(ctx context.Context, id uuid.UUID) (map[string]json.RawMessage, error)
+	ExportAccountFn              func(ctx context.Context, id uuid.UUID, out store.AccountWriter) error
 	DeleteAccountFn              func(ctx context.Context, id uuid.UUID, erase, byAdmin bool) error
 	ReleaseUsernameFn            func(ctx context.Context, username string) error
 	CreateNoticeFn               func(ctx context.Context, in model.NoticeCreate, tokenHash string) error
@@ -147,7 +147,7 @@ type MockStore struct {
 	FindItemsByAttributeFn       func(ctx context.Context, itemTypeID uuid.UUID, path, values []string, fold bool) ([]model.Item, error)
 	ListRelationsBetweenFn       func(ctx context.Context, ids []uuid.UUID) ([]model.ItemRelation, error)
 	ReferencedUploadsFn          func(ctx context.Context) ([]string, error)
-	RecordUploadFn               func(ctx context.Context, userID uuid.UUID, name string, size int64) error
+	RecordUploadFn               func(ctx context.Context, userID uuid.UUID, name string, size, limit int64) (bool, error)
 	UploadUsageFn                func(ctx context.Context, userID uuid.UUID) (int64, error)
 	ForgetUploadsFn              func(ctx context.Context, names []string) error
 	ListRelatedItemCollectionsFn func(ctx context.Context, userID, itemID uuid.UUID) ([]model.RelatedItemCollections, error)

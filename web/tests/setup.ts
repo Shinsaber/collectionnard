@@ -49,9 +49,13 @@ import { i18n } from "@/i18n";
 config.global.plugins = [...(config.global.plugins ?? []), i18n];
 
 // jsdom annonce `en-US` : on fige la langue des tests sur le français (useLang lit
-// d'abord la préférence mémorisée).
-try {
-  localStorage.setItem("colec-lang", "fr");
-} catch {
-  /* stockage indisponible */
+// d'abord la préférence mémorisée). Seulement sous jsdom : dans un fichier en environnement
+// `node`, `localStorage` est le Web Storage natif de Node, qui avertit à chaque accès sans
+// `--localstorage-file` (audit Q-035).
+if (typeof window !== "undefined") {
+  try {
+    window.localStorage.setItem("colec-lang", "fr");
+  } catch {
+    /* stockage indisponible */
+  }
 }

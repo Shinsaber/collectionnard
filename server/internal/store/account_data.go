@@ -92,8 +92,12 @@ var accountSections = []accountSection{
 		ORDER BY created_at, id`, nil},
 	{"friend_links", `SELECT * FROM friend_links WHERE user_id = $1 ORDER BY created_at, id`, []string{"token_hash"}},
 	{"invitations", `SELECT * FROM invitations WHERE created_by = $1 ORDER BY created_at, id`, []string{"token_hash"}},
-	{"item_history", `SELECT * FROM item_history WHERE user_id = $1 ORDER BY created_at, id`, nil},
-	{"relation_history", `SELECT * FROM relation_history WHERE user_id = $1 ORDER BY created_at, id`, nil},
+	// Ce qui nomme le membre : quelle fiche ou relation, quelle version, d'où, quand ; pas les instantanés complets de
+	// chaque écriture (contenu du catalogue, lisible dans l'historique de la fiche), qui pèseraient des dizaines de
+	// mégaoctets pour un contributeur (audit Q-028).
+	{"item_history", `SELECT * FROM item_history WHERE user_id = $1 ORDER BY created_at, id`, []string{"before", "after"}},
+	{"relation_history", `SELECT * FROM relation_history WHERE user_id = $1 ORDER BY created_at, id`,
+		[]string{"before", "after"}},
 	{"content_traces", `SELECT * FROM content_traces WHERE user_id = $1 ORDER BY created_at, id`, nil},
 }
 
@@ -106,35 +110,67 @@ func AccountSections() []string {
 	return names
 }
 
-// ExportAccount returns everything that names the account (GET /me/export): the
-// account itself under "users" (an object, without its password), then one list
-// per section. ErrNotFound when there is no such account.
-func (s *PgStore) ExportAccount(ctx context.Context, id uuid.UUID) (map[string]json.RawMessage, error) {
+// AccountWriter receives the export of an account as the store reads it (GET
+// /me/export): the account, then each section by its name and its rows one at a
+// time, so that neither side holds the whole export in memory (audit Q-028).
+type AccountWriter interface {
+	Account(account json.RawMessage) error
+	Section(name string) error
+	Row(row json.RawMessage) error
+}
+
+// ExportAccount gives out everything that names the account (GET /me/export):
+// the account itself (an object, without its password), then one list per
+// section, read in one snapshot. ErrNotFound, before anything is given out, when
+// there is no such account; an error of out ends the export.
+func (s *PgStore) ExportAccount(ctx context.Context, id uuid.UUID, out AccountWriter) error {
 	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
 	if err != nil {
-		return nil, err
+		return err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
-	out := map[string]json.RawMessage{}
 	var account json.RawMessage
 	err = tx.QueryRow(ctx, `SELECT to_jsonb(u) - '{password,ghost}'::text[] FROM users u WHERE id = $1 AND NOT ghost`,
 		id).Scan(&account)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, ErrNotFound
+		return ErrNotFound
 	}
 	if err != nil {
-		return nil, err
+		return err
 	}
-	out["users"] = account
+	if err := out.Account(account); err != nil {
+		return err
+	}
 	for _, sec := range accountSections {
-		var rows json.RawMessage
-		if err := tx.QueryRow(ctx, `SELECT COALESCE(jsonb_agg(to_jsonb(t) - $2::text[]), '[]'::jsonb)
-			FROM (`+sec.query+`) t`, id, sec.secret).Scan(&rows); err != nil {
-			return nil, err
+		if err := out.Section(sec.name); err != nil {
+			return err
 		}
-		out[sec.name] = rows
+		if err := exportSection(ctx, tx, sec, id, out); err != nil {
+			return err
+		}
 	}
-	return out, nil
+	return nil
+}
+
+// exportSection gives out the rows of one section, less its secret keys. A
+// section without secret passes an empty list, never NULL: `jsonb - NULL` is
+// NULL, and fourteen sections came out as lists of null (found with audit Q-028).
+func exportSection(ctx context.Context, tx pgx.Tx, sec accountSection, id uuid.UUID, out AccountWriter) error {
+	rows, err := tx.Query(ctx, `SELECT to_jsonb(t) - COALESCE($2::text[], '{}') FROM (`+sec.query+`) t`, id, sec.secret)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var row json.RawMessage
+		if err := rows.Scan(&row); err != nil {
+			return err
+		}
+		if err := out.Row(row); err != nil {
+			return err
+		}
+	}
+	return rows.Err()
 }
 
 // ghostUsername is the « membre supprimé » account (migration 033): outside the
