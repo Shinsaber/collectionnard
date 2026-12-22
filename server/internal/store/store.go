@@ -57,7 +57,10 @@ type Store interface {
 	ListUsers(ctx context.Context, pg model.Pagination) ([]model.User, int, error)
 	UpdateUser(ctx context.Context, id uuid.UUID, in model.UserUpdate) (*model.User, error)
 	UpdateProfile(ctx context.Context, id uuid.UUID, in model.ProfileUpdate) (*model.User, error)
+	// SetPassword and ResetPassword also refuse the access tokens issued before (sessions_valid_after, audit S-022).
 	SetPassword(ctx context.Context, id uuid.UUID, passwordHash string) error
+	// SessionState: what Authenticate reads of an account at each request (audits S-022 and S-026).
+	SessionState(ctx context.Context, userID uuid.UUID) (*model.SessionState, error)
 	CreateInvitation(ctx context.Context, tokenHash string, createdBy uuid.UUID, role, note string, expiresAt time.Time) (*model.Invitation, error)
 	GetInvitation(ctx context.Context, id uuid.UUID) (*model.Invitation, error)
 	ListInvitations(ctx context.Context, createdBy *uuid.UUID) ([]model.Invitation, error)
@@ -65,12 +68,16 @@ type Store interface {
 	CheckInvitation(ctx context.Context, tokenHash string) (time.Time, error)
 	RegisterWithInvitation(ctx context.Context, tokenHash, username, email, passwordHash string, termsVersion *int) (*model.User, error)
 	CreatePasswordReset(ctx context.Context, userID uuid.UUID, tokenHash string, createdBy uuid.UUID, expiresAt time.Time) error
-	ResetPassword(ctx context.Context, tokenHash, passwordHash string) error
+	// ResetPassword returns the account of the link (audit C-026: its trace).
+	ResetPassword(ctx context.Context, tokenHash, passwordHash string) (uuid.UUID, error)
 
 	// Rights of a member on their data (Phase 8, lot 2)
-	ChangeEmail(ctx context.Context, id uuid.UUID, email string) (*model.User, error)
-	ExportAccount(ctx context.Context, id uuid.UUID) (map[string]json.RawMessage, error)
+	// ChangeEmail returns the account and the address it replaced (audit C-026: the trace keeps it).
+	ChangeEmail(ctx context.Context, id uuid.UUID, email string) (*model.User, string, error)
+	ExportAccount(ctx context.Context, id uuid.UUID, out AccountWriter) error
 	DeleteAccount(ctx context.Context, id uuid.UUID, erase, byAdmin bool) error
+	// Username of a deleted account, reserved a year (audit S-023): freed by an admin.
+	ReleaseUsername(ctx context.Context, username string) error
 
 	// Notices of illegal content from anyone (Phase 8, lot 4)
 	CreateNotice(ctx context.Context, in model.NoticeCreate, tokenHash string) error
@@ -341,7 +348,7 @@ type Store interface {
 	// relations, collection items), for the purge of unused images.
 	ReferencedUploads(ctx context.Context) ([]string, error)
 	// Cumulated quota of the images an account stores (Phase 8, lot 5)
-	RecordUpload(ctx context.Context, userID uuid.UUID, name string, size int64) error
+	RecordUpload(ctx context.Context, userID uuid.UUID, name string, size, limit int64) (bool, error)
 	UploadUsage(ctx context.Context, userID uuid.UUID) (int64, error)
 	ForgetUploads(ctx context.Context, names []string) error
 }

@@ -57,6 +57,10 @@ func normalize(s string) string { return strings.Join(strings.Fields(s), " ") }
 // Len returns the number of listed deviations.
 func (e *Exceptions) Len() int { return len(e.reasons) }
 
+// Reason returns what the list says of entry, "" when it does not list it: a guard that checks the content of a
+// declaration, not only its presence.
+func (e *Exceptions) Reason(entry string) string { return e.reasons[normalize(entry)] }
+
 // Diff compares the deviations found in the code with the list. It returns one
 // message per deviation that is not listed, and one per entry that nothing
 // justifies any more: fixing a deviation means removing its line.

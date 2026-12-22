@@ -6,7 +6,7 @@ import { setRouteTitle, usePageTitle } from "./usePageTitle";
 
 describe("usePageTitle", () => {
   afterEach(async () => {
-    useLang().setLang("fr");
+    await useLang().setLang("fr");
     setRouteTitle(undefined);
     await nextTick();
   });
@@ -36,7 +36,7 @@ describe("usePageTitle", () => {
 
   it("suit la langue ; une route sans titre connu ne garde que le nom de l'application", async () => {
     setRouteTitle("collections");
-    useLang().setLang("en");
+    await useLang().setLang("en");
     await nextTick();
     expect(document.title).toBe("My collections · Collectionnard");
     setRouteTitle("inconnue");

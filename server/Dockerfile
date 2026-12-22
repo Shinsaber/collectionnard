@@ -15,12 +15,19 @@ RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags=
 RUN go run ./internal/tools/notices > /THIRD_PARTY_NOTICES.txt
 
 FROM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
-RUN apk add --no-cache ca-certificates tzdata \
+# Dossier des journaux, partagé avec nginx (volume logs) : réservé à leur groupe commun colec-logs (gid 10002, le même
+# dans web/Dockerfile), setgid pour que chaque fichier en hérite (audit S-028) ; le serveur y purge aussi ceux de nginx.
+# apk upgrade : les correctifs de sécurité d'Alpine parus depuis le digest épinglé (Trivy en CI, audit S-030).
+RUN apk upgrade --no-cache \
+    && apk add --no-cache ca-certificates tzdata \
     && adduser -D -H -u 10001 colec \
     && mkdir -p /data/uploads \
     && chown colec:colec /data/uploads \
+    && addgroup -g 10002 colec-logs \
+    && addgroup colec colec-logs \
     && mkdir -p /var/log/colec \
-    && chmod 0777 /var/log/colec
+    && chgrp colec-logs /var/log/colec \
+    && chmod 2770 /var/log/colec
 COPY --from=builder /colec-server /usr/local/bin/colec-server
 COPY --from=builder /THIRD_PARTY_NOTICES.txt /usr/share/licenses/colec-server/THIRD_PARTY_NOTICES.txt
 COPY LICENSE /usr/share/licenses/colec-server/LICENSE

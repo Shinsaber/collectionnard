@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
+	"io"
 	"log/slog"
 	"net/http"
 	"strings"
@@ -31,15 +33,23 @@ func withPassword(t *testing.T, mock *testutil.MockStore) {
 func TestExportAccount(t *testing.T) {
 	var got uuid.UUID
 	mock := &testutil.MockStore{
-		ExportAccountFn: func(_ context.Context, id uuid.UUID) (map[string]json.RawMessage, error) {
+		ExportAccountFn: func(_ context.Context, id uuid.UUID, out store.AccountWriter) error {
 			got = id
 			if id == testutil.AdminID {
-				return nil, store.ErrNotFound
+				return store.ErrNotFound
 			}
-			return map[string]json.RawMessage{
-				"users":   json.RawMessage(`{"username":"camille"}`),
-				"reviews": json.RawMessage(`[{"rating":8}]`),
-			}, nil
+			for _, step := range []func() error{
+				func() error { return out.Account(json.RawMessage(`{"username":"camille"}`)) },
+				func() error { return out.Section("reviews") },
+				func() error { return out.Row(json.RawMessage(`{"rating":8}`)) },
+				func() error { return out.Row(json.RawMessage(`{"rating":6}`)) },
+				func() error { return out.Section("collections") },
+			} {
+				if err := step(); err != nil {
+					return err
+				}
+			}
+			return nil
 		},
 	}
 	srv := testutil.NewTestServer(mock)
@@ -53,14 +63,30 @@ func TestExportAccount(t *testing.T) {
 	}
 	defer resp.Body.Close()
 	var body struct {
-		Format     string           `json:"format"`
-		ExportedAt string           `json:"exported_at"`
-		Reviews    []map[string]any `json:"reviews"`
+		Format      string           `json:"format"`
+		ExportedAt  string           `json:"exported_at"`
+		Users       map[string]any   `json:"users"`
+		Reviews     []map[string]any `json:"reviews"`
+		Collections []map[string]any `json:"collections"`
 	}
-	_ = json.NewDecoder(resp.Body).Decode(&body)
+	raw, _ := io.ReadAll(resp.Body)
+	if err := json.Unmarshal(raw, &body); err != nil {
+		t.Fatalf("not a JSON document: %v\n%s", err, raw)
+	}
 	if resp.StatusCode != http.StatusOK || got != testutil.UserID || body.Format != model.AccountFormat ||
-		len(body.Reviews) != 1 || body.Reviews[0]["rating"] != 8.0 || body.ExportedAt == "" {
-		t.Fatalf("export: %d %v", resp.StatusCode, body)
+		body.Users["username"] != "camille" || len(body.Reviews) != 2 || body.Reviews[0]["rating"] != 8.0 ||
+		body.Collections == nil || len(body.Collections) != 0 || body.ExportedAt == "" {
+		t.Fatalf("export: %d %s", resp.StatusCode, raw)
+	}
+	// Indenté comme avant l'écriture en flux (audit Q-028).
+	for _, layout := range []string{
+		"{\n  \"format\": \"" + model.AccountFormat + "\",\n",
+		"\n  \"reviews\": [\n    {\n      \"rating\": 8\n    },\n    {\n      \"rating\": 6\n    }\n  ],\n",
+		"\n  \"collections\": []\n}\n",
+	} {
+		if !strings.Contains(string(raw), layout) {
+			t.Errorf("layout: %q not in\n%s", layout, raw)
+		}
 	}
 	if cd := resp.Header.Get("Content-Disposition"); !strings.Contains(cd, `filename="collectionnard-account-`) {
 		t.Errorf("Content-Disposition: %q", cd)
@@ -76,12 +102,12 @@ func TestExportAccount(t *testing.T) {
 func TestChangeEmail(t *testing.T) {
 	var got string
 	mock := &testutil.MockStore{
-		ChangeEmailFn: func(_ context.Context, id uuid.UUID, email string) (*model.User, error) {
+		ChangeEmailFn: func(_ context.Context, id uuid.UUID, email string) (*model.User, string, error) {
 			got = email
 			if email == "pris@example.org" {
-				return nil, store.ErrConflict
+				return nil, "", store.ErrConflict
 			}
-			return &model.User{ID: id, Username: "camille", Email: email}, nil
+			return &model.User{ID: id, Username: "camille", Email: email}, "ancienne@example.org", nil
 		},
 	}
 	withPassword(t, mock)
@@ -238,5 +264,119 @@ func TestAccountDeletionIsLogged(t *testing.T) {
 	}
 	if !found {
 		t.Errorf("no deletion record in the log:\n%s", buf.String())
+	}
+}
+
+// Audit S-025 : le mot de passe actuel se vérifie dix fois par heure et par compte, les trois routes ensemble, admins
+// compris : qui détient un jeton d'accès volé ne peut pas essayer des mots de passe.
+func TestPasswordChecksAreLimited(t *testing.T) {
+	mock := &testutil.MockStore{}
+	withPassword(t, mock)
+	srv := testutil.NewTestServer(mock)
+	defer srv.Close()
+	for who, token := range map[string]string{"membre": testutil.UserToken(), "admin": testutil.AdminToken()} {
+		calls := []func() (int, string, []byte){
+			func() (int, string, []byte) {
+				return callJSON(t, srv, "PUT", "/api/v1/me/email", token,
+					model.EmailChange{Email: "new@example.org", CurrentPassword: "wrong"})
+			},
+			func() (int, string, []byte) {
+				return callJSON(t, srv, "PUT", "/api/v1/me/password", token,
+					model.PasswordChange{CurrentPassword: "wrong", NewPassword: "brand-new-pass"})
+			},
+			func() (int, string, []byte) {
+				return callJSON(t, srv, "DELETE", "/api/v1/me", token, model.AccountDeletion{Password: "wrong"})
+			},
+		}
+		for i := range 10 {
+			if status, code, raw := calls[i%len(calls)](); status != http.StatusForbidden || code != "wrong_password" {
+				t.Fatalf("%s, check %d: %d %s", who, i+1, status, raw)
+			}
+		}
+		for i, call := range calls {
+			if status, code, raw := call(); status != http.StatusTooManyRequests || code != "rate_limited" {
+				t.Errorf("%s, route %d past the limit: %d %s", who, i+1, status, raw)
+			}
+		}
+	}
+}
+
+// Audit S-023 : un admin libère le nom d'un compte supprimé, que l'inscription refuse un an ; qui l'a libéré, et quel
+// nom, s'écrit au journal.
+func TestReleaseUsername(t *testing.T) {
+	var buf bytes.Buffer
+	previous := slog.Default()
+	slog.SetDefault(slog.New(slog.NewJSONHandler(&buf, nil)))
+	t.Cleanup(func() { slog.SetDefault(previous) })
+	var got string
+	mock := &testutil.MockStore{ReleaseUsernameFn: func(_ context.Context, name string) error {
+		got = name
+		if name != "Alice" {
+			return store.ErrNotFound
+		}
+		return nil
+	}}
+	srv := testutil.NewTestServer(mock)
+	defer srv.Close()
+
+	if status, _, raw := callJSON(t, srv, "DELETE", "/api/v1/reserved-usernames/Alice", testutil.AdminToken(), nil); status != http.StatusNoContent || got != "Alice" {
+		t.Fatalf("release: %d %s (store got %q)", status, raw, got)
+	}
+	if !strings.Contains(buf.String(), `"msg":"username released","username":"alice","by":"`+testutil.AdminID.String()) {
+		t.Errorf("no release record in the log:\n%s", buf.String())
+	}
+	for _, c := range []struct {
+		name, token string
+		status      int
+		code        string
+	}{
+		{"sans jeton", "", 401, "unauthorized"},
+		{"membre", testutil.UserToken(), 403, "forbidden"},
+	} {
+		if status, code, raw := callJSON(t, srv, "DELETE", "/api/v1/reserved-usernames/Alice", c.token, nil); status != c.status || code != c.code {
+			t.Errorf("%s: %d %s", c.name, status, raw)
+		}
+	}
+	if status, code, raw := callJSON(t, srv, "DELETE", "/api/v1/reserved-usernames/bob", testutil.AdminToken(), nil); status != 404 || code != "not_found" {
+		t.Errorf("a name not reserved: %d %s", status, raw)
+	}
+}
+
+// Audit Q-028 : l'export s'écrit à mesure qu'il se lit ; une erreur après le début de l'envoi coupe la connexion, au
+// lieu de laisser au membre un fichier tronqué qui passerait pour complet. Une erreur avant reste une réponse 500.
+func TestExportAccount_ErrorWhileWriting(t *testing.T) {
+	var late bool
+	mock := &testutil.MockStore{
+		ExportAccountFn: func(_ context.Context, _ uuid.UUID, out store.AccountWriter) error {
+			if !late {
+				return errors.New("database unreachable")
+			}
+			if err := out.Account(json.RawMessage(`{"username":"camille"}`)); err != nil {
+				return err
+			}
+			if err := out.Section("reviews"); err != nil {
+				return err
+			}
+			return errors.New("connection to the database lost")
+		},
+	}
+	srv := testutil.NewTestServer(mock)
+	defer srv.Close()
+
+	if status, code, raw := callJSON(t, srv, "GET", "/api/v1/me/export", testutil.UserToken(), nil); status != 500 || code != "internal" {
+		t.Errorf("error before writing: %d %s", status, raw)
+	}
+
+	late = true
+	req, _ := http.NewRequest("GET", srv.URL+"/api/v1/me/export", nil)
+	req.Header = testutil.AuthHeader(testutil.UserToken())
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return // coupée avant même l'en-tête : rien de lisible, c'est ce qu'on veut
+	}
+	defer resp.Body.Close()
+	raw, err := io.ReadAll(resp.Body)
+	if err == nil {
+		t.Errorf("the export cut short reads as a whole file (%d):\n%s", resp.StatusCode, raw)
 	}
 }

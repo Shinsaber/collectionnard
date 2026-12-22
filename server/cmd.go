@@ -43,6 +43,15 @@ func runMigrate() int {
 		slog.Error("migrate", "err", err)
 		return 1
 	}
+	// The role of the server (audit S-021, migration 041) logs in with this password; without it, the server keeps
+	// the role of DATABASE_URL (development, tests).
+	if password := os.Getenv("POSTGRES_APP_PASSWORD"); password != "" {
+		if err := dbmigrate.EnableAppRole(ctx, databaseURL, password); err != nil {
+			slog.Error("app role", "role", dbmigrate.AppRole, "err", err)
+			return 1
+		}
+		slog.Info("app role ready", "role", dbmigrate.AppRole)
+	}
 
 	seedOnEmpty, _ := strconv.ParseBool(os.Getenv("SEED_ON_EMPTY"))
 	if !seedOnEmpty {

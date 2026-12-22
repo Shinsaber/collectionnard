@@ -38,6 +38,14 @@ export const STORAGE = {
     exemption: "authentication",
     lifetime: "logout",
   },
+  // Audit S-027 : une déconnexion faite sans réseau n'a pas révoqué la session du cookie sur le serveur ; notée ici
+  // (sans secret), elle est rejouée au lancement suivant et au retour du réseau, puis effacée.
+  pendingLogout: {
+    key: "colec-logout-pending",
+    area: "local",
+    exemption: "authentication",
+    lifetime: "logout",
+  },
   // Jetons qu'écrivaient les versions d'avant le lot 5b : effacés au lancement de celle-ci, jamais relus.
   legacyAccessToken: {
     key: "token",

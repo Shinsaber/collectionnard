@@ -63,7 +63,7 @@ describe("AppUserCard", () => {
   });
   afterEach(async () => {
     ElMessage.closeAll();
-    useLang().setLang("fr");
+    await useLang().setLang("fr");
     theme.value = "light";
     await nextTick();
   });
@@ -182,5 +182,21 @@ describe("AppUserCard", () => {
     expect(useAuthStore().isAuthenticated).toBe(false);
     expect(localStorage.getItem("colec-session")).toBeNull();
     expect(document.body.querySelector(".el-message--error")).toBeNull();
+    // Audit S-027 : la session reste à fermer sur le serveur ; le membre le sait, et l'appareil s'en souvient.
+    expect(
+      document.body.querySelector(".el-message--warning")?.textContent,
+    ).toContain("le serveur n'a pas pu être prévenu");
+    expect(localStorage.getItem("colec-logout-pending")).toBe("1");
+    localStorage.removeItem("colec-logout-pending");
+  });
+
+  it("ne prévient de rien quand le serveur a fermé la session", async () => {
+    openSession("access-1", "u1");
+    const { w } = await mountCard();
+    await w.get('[data-test="logout"]').trigger("click");
+    await flushPromises();
+    expect(api.logout).toHaveBeenCalledOnce();
+    expect(document.body.querySelector(".el-message--warning")).toBeNull();
+    expect(localStorage.getItem("colec-logout-pending")).toBeNull();
   });
 });

@@ -51,10 +51,10 @@ garde ce comportement à part. Tout composant touché par un lot de l'audit d'er
 Adopté le 2026-11-15 (décision 3 de l'audit d'ergonomie) : l'audit a relevé des défauts que jsdom ne peut pas voir
 (bouton flottant sur la pagination, nom d'un ami écrasé sur un téléphone, cibles trop petites).
 
-- **Ce qu'il vérifie.** Six pages (une collection de 25 lots, la fiche de Breaking Bad, les membres avec une
-  demande d'ami en attente, la page publique de la collection, et depuis le lot 2 le dialogue « Bien reçu » d'un cadeau
-  remis, ouvert par `ouvrir` et seul mesuré, `racine` ; depuis le lot 3, l'étape « Trouver » de l'ajout d'un item,
-  résultats affichés), dans trois projets : `mobile` (375 × 812, tactile),
+- **Ce qu'il vérifie.** Les pages et dialogues de la liste `PAGES` de `web/e2e/layout.spec.ts`, qui fait foi (entre
+  autres une collection de 25 lots, la fiche de Breaking Bad, une demande d'ami en attente, un dialogue ouvert par
+  `ouvrir` et seul mesuré, `racine`, et depuis la Phase 8 et le lot M6 les pages des visiteurs et la lecture de texte),
+  dans trois projets : `mobile` (375 × 812, tactile),
   `tablette` (768 × 1024, tactile), `bureau` (1 280 × 800, souris). Sept règles (`web/e2e/mesures.ts`) : pas de
   défilement en largeur, ni de la page ni du corps d'un dialogue ; toute cible active d'au moins **44 × 44 px au toucher** (`pointer: coarse` ; WCAG 2.5.5,
   guides d'Apple et de Google) et **24 × 24 px à la souris** (WCAG 2.5.8, exception d'espacement comprise), un lien
@@ -124,6 +124,8 @@ Après le lot 0 (2026-11-11) : ensemble 79,0 %, avec deux paquets de plus (`guar
 les autres mesures n'ont pas bougé. Lot D : plancher de `handler` relevé à **75 %** (mesure 75,3 %) ; ensemble
 79,6 %, `store` 76,3 %. Lot E (2026-11-13), les trois cibles dépassées : ensemble **84 %** (84,3 %), `handler`
 **82 %** (82,0 %), `store` **84 %** (84,2 %). Les cibles sont atteintes : ce sont désormais les planchers qui comptent.
+Lot B de l'audit du 2026-12-21 (2026-12-22) : `dbmigrate` relevé à **75 %** (75,9 %, tests du rôle applicatif). Lot D
+de la même branche : `handler` relevé à **84 %** (84,2 %, compte relu à chaque requête) ; ensemble 85,2 %.
 
 `handler` et `store` portent les deux tiers des instructions : ce sont eux qui font l'ensemble.
 
@@ -143,7 +145,11 @@ Lot E (2026-11-13, tests de 83 vues et composants), cibles dépassées : ensembl
 82,1 / 79,4 / 72,5 / 83,7 %), `src/lib/**` **90 / 85 / 92 / 92 %** (90,9 / 85,9 / 92,2 / 92,8 %). Lot 5 de
 l'audit d'ergonomie (2026-11-17) : ensemble **84 / 81 / 75 / 85 %** (84,2 / 81,6 / 75,0 / 85,8 %), `src/lib/**`
 **90 / 87 / 92 / 92 %** (91,5 / 87,2 / 92,6 / 93,3 %) ; le lot 4 aurait déjà dû relever les fonctions et les lignes
-(74,2 et 85,1 %).
+(74,2 et 85,1 %). Lot D de l'audit du 2026-12-21 (2026-12-22) : ensemble **84 / 83 / 75 / 87 %** (85,9 /
+83,1 / 76,9 / 87,4 %), `src/lib/**` **92 / 87 / 92 / 94 %** (92,6 / 88,0 / 93,5 / 94,1 %) ; branches et lignes de l'ensemble,
+instructions et lignes de `src/lib/**` dépassaient sans doute déjà leur plancher de 2 points aux lots précédents. Lot E de
+la même branche, avec les tests du store d'authentification et des relations de la fiche : ensemble **86 / 83 / 77 / 87 %**
+(86,2 / 83,4 / 77,1 / 87,7 %) ; le cliquet `scripts/coverage-ratchet.mjs` tient désormais ces planchers (audit Q-027).
 
 Pour situer le reste (lignes, au lot C) : `stores` 71 %, `components` 56 %, `composables` 53 %, `views/admin` 45 %,
 `views` 37 %, `api` 28 % (`client.ts` est une suite d'appels que les tests remplacent par des doubles). 42 fichiers
@@ -158,9 +164,11 @@ test ne ferait pas baisser le taux. Istanbul les compte à 0 % (suite en 37 s co
 - **Un plancher ne baisse pas.** Seule exception : une décision du mainteneur, écrite à côté de la valeur avec la date
   et la raison (par exemple le retrait d'un code très testé).
 - **Il se relève.** À la fin d'un lot, si la mesure dépasse un plancher de 2 points ou plus, le plancher passe à
-  l'entier sous la mesure, dans le même commit. L'outil de contrôle le signale.
+  l'entier sous la mesure, dans le même commit. Les deux outils de contrôle échouent tant qu'il n'est pas relevé
+  (audit Q-027 : signalé sans échec, le plancher de `handler` est resté en retard plusieurs lots) : `covercheck` côté Go,
+  `web/scripts/coverage-ratchet.mjs` côté front, que `npm run test:coverage` lance après Vitest.
 - **Où vivent les valeurs.** `server/coverage-floors.txt` (lu par `internal/tools/covercheck`) et
-  `test.coverage.thresholds` de `web/vite.config.ts`. Les tableaux ci-dessus gardent le point de départ ; en cas
+  `web/scripts/coverage-floors.mjs` (seuils de `test.coverage.thresholds` dans `vite.config.ts`, lus aussi par le cliquet). Les tableaux ci-dessus gardent le point de départ ; en cas
   d'écart, les fichiers font foi.
 - **Marge.** Un plancher posé juste sous la mesure ne voit pas tout : côté front, il faut environ 140 lignes
   exécutables sans test pour passer sous le plancher des lignes. Les gardes G1 et G5 voient le reste : une route ou un
@@ -181,8 +189,10 @@ nix develop -c npm run test:coverage
 ```
 
 `covercheck` fusionne les blocs du profil (un bloc y figure une fois par binaire de test), agrège par paquet et échoue
-en nommant le périmètre, sa mesure et son plancher ; il signale aussi un plancher à relever, un paquet sans plancher et
-une ligne du fichier qui ne correspond plus à rien. `go tool cover -func` compte tout le module, `main` et support de
+en nommant le périmètre, sa mesure et son plancher ; il échoue aussi sur un plancher à relever, un paquet sans plancher
+et une ligne du fichier qui ne correspond plus à rien. Côté front, `coverage-ratchet.mjs` lit `coverage-summary.json` :
+l'ensemble sur tous les fichiers, comme Vitest, et chaque motif (`src/lib/**`) sur ses fichiers ; un motif qui ne désigne
+aucun fichier le fait échouer. `go tool cover -func` compte tout le module, `main` et support de
 test compris : 76,6 % le 2026-11-11 pour 78,7 % dans le tableau.
 
 ## 3. Tests de non-régression
@@ -230,7 +240,7 @@ une est une décision du mainteneur. Ces listes ne fondent pas : elles suivent c
 | Catalogues i18n | Mêmes clés en `fr` et en `en` | `web/src/i18n/i18n.test.ts` | en place |
 | Composants Element Plus | La liste enregistrée correspond aux gabarits | `web/src/plugins/elementPlus.test.ts` | en place |
 | G1 — routes testées | Chaque route de `Router()` reçoit au moins un succès (statut < 400) et un refus dans les tests de handler ; les serveurs de test enregistrent chaque requête, `TestMain` compare après la suite (pas avec `-run`) | `handler/guards_test.go`, `testutil/routes.go` ; `testdata/untested_routes.txt` | en place (72 exceptions à la pose ; liste vide depuis le lot E) |
-| G2 — codes d'erreur | Tout code émis (relevé dans le source par `go/ast`) est traduit en `fr` et `en` et listé dans l'`enum` du schéma `Error`, et l'inverse ; tout statut d'erreur répondu à un test est déclaré par l'opération, et son code nommé par la réponse de ce statut (entre accents graves dans la description, ou par l'exemple) ; toute réponse d'erreur au schéma `Error` nomme au moins un code ; toute opération déclare 500, et 401 quand le routeur y refuse un jeton invalide | `handler/guards_test.go` (`TestErrorCodes`, `TestSpecErrorResponsesNameACode`, `TestSpecDeclaresCommonErrors`, contrôles de `TestMain`), `testutil/routes.go` ; `testdata/error_code_exceptions.txt`, `undeclared_statuses.txt`, `unnamed_codes.txt` | en place (8 et 6 exceptions à la pose ; étendu au lot D, les trois listes sont vides) |
+| G2 — codes d'erreur | Tout code émis (relevé dans le source par `go/ast`) est traduit en `fr` et `en` et listé dans l'`enum` du schéma `Error`, et l'inverse ; tout statut d'erreur répondu à un test est déclaré par l'opération, et son code nommé par la réponse de ce statut (entre accents graves dans la description, ou par l'exemple) ; toute réponse d'erreur au schéma `Error` nomme au moins un code ; toute opération déclare 500, et 401 quand le routeur y refuse un jeton invalide ; toute écriture que le routeur refuse à un membre qui doit accepter les conditions nomme `terms_pending` dans son 403 (audit S-026) | `handler/guards_test.go` (`TestErrorCodes`, `TestSpecErrorResponsesNameACode`, `TestSpecDeclaresCommonErrors`, `TestSpecDeclaresTermsPending`, contrôles de `TestMain`), `testutil/routes.go` ; `testdata/error_code_exceptions.txt`, `undeclared_statuses.txt`, `unnamed_codes.txt` | en place (8 et 6 exceptions à la pose ; étendu au lot D, les trois listes sont vides) |
 | G3 — rien en dur | Aucun nom de type ni UUID des paquets en littéral dans le socle (Go hors connecteurs, TypeScript hors catalogues i18n) ni dans une migration postérieure à 013 | `domains/guards_test.go` (`testdata/hard_coded.txt`), `web/src/conventions.test.ts` | en place (aucune exception) |
 | G4 — paquets de domaine | `x-title` et `x-description` en `fr` et `en`, `x-labels` de chaque propriété, `x-enum-labels` de chaque valeur d'une propriété du type, `x-order` complet, clés et valeurs d'enum en snake_case ASCII, préfixe d'UUID de la sorte, noms uniques | `domains/guards_test.go` ; `testdata/package_conventions.txt` | en place (22 exceptions à la pose, 11 types ; étendu au lot F au `x-sort` et aux libellés des catégories d'images, liste vide) |
 | G5 — vues et composants testés | Tout `.vue` de `views/` et `components/` est importé directement par un `*.test.ts` ; seule exception admise (décision 6) : un composant sans fonctionnel que le test d'un parent rend vraiment, l'entrée nommant ce test | `web/src/conventions.test.ts` ; `tests/untested.json` | en place (108 exceptions à la pose ; 22 depuis le lot E, toutes de la décision 6 ; 21 depuis le lot 7 de l'audit d'ergonomie, `ReviewHeaderSummary` ayant son test) |
@@ -244,11 +254,14 @@ une est une décision du mainteneur. Ces listes ne fondent pas : elles suivent c
 | Clés étrangères indexées | Toute clé étrangère a un index dont elle est la première colonne, sauf exception listée avec sa raison | `store/schema_guards_integration_test.go` ; `store/testdata/unindexed_foreign_keys.txt` | en place (17 exceptions à la pose ; 5 depuis la Phase 8, lot 2 : les douze vers `users`, réservées à la suppression de compte, sont indexées) |
 | `errors.Is` | Aucune comparaison d'erreur par `==`, aucune assertion de type sur une erreur | `errorlint` dans `.golangci.yml` | en place |
 | Variables d'environnement | Toute variable lue par le serveur (`config.go`, `main.go`) ou par ses sous-commandes (`cmd.go`) est posée par le service `server` ou `migrate` des deux fichiers compose, ou par l'`ENV` de l'image, et nommée dans le README ; toute variable de `.env.example` est lue par un fichier compose, et l'inverse | `config/deploy_test.go` | en place |
+| Déploiement d'exemple durci | En production, `web` n'est publié que sur `127.0.0.1` (S-020) ; dans les deux fichiers compose, le serveur se connecte avec `colec_app` et `migrate` reçoit son mot de passe (S-021) ; journaux de Docker bornés, dossier des journaux en `2770` au groupe `colec-logs`, jamais `0777` (S-028) ; aucun conteneur ne garde de capacité ni n'en gagne, une action de la CI n'a qu'une empreinte, tout `npm ci` porte `--ignore-scripts` (S-030) | `config/deploy_hardening_test.go` | en place (2026-12-22, audit du 2026-12-21, lot B) |
+| Scripts de sauvegarde et de restauration | Les scripts de `deploy/`, rejoués par bash avec des doubles de restic et de compose : la restauration cherche ses instantanés avant tout, restaure à côté, défait ce qu'elle a restauré sur un échec, ne permute qu'après lecture, l'essai efface sa copie ; la sauvegarde purge sans rien tolérer d'inutilisé (`--max-unused 0`), ou laisse la purge à une autre machine (`COLEC_PRUNE=non`) (S-018, S-019) | `config/deploy_scripts_test.go` | en place (idem) |
+| Droits du rôle du serveur | `colec_app` lit et écrit toute table, sauf `moderation_log` (`SELECT, INSERT`) et `schema_version` (`SELECT`) ; il ne peut ni toucher au schéma, ni vider une table, ni lancer un programme, ni effacer le journal hors de `purge_moderation_log`, qui garde deux ans ; la conservation, la suppression d'un compte et les notifications passent sous ce rôle (S-021) | `store/app_role_integration_test.go` (`TestAppRoleGrants`, `TestAppRoleLimits`, intégration) | en place (idem) |
 | Version de Node | Même version majeure pour l'image de build (`web/Dockerfile`), `@types/node` et le Node qui lance les tests, celui du shell Nix | `web/src/conventions.test.ts` | en place |
 | Imports hors de `web/` | Aucun import relatif de `web/src` ne sort de `web/`, seul contexte de l'image du front (`npm run build` vérifie aussi les types des tests) | `web/src/conventions.test.ts` | en place (2026-11-14, après la branche) |
 | Lecture de `x-order` (Go) | Seul `label.PropertyKeys` lit `x-order` ; `privacy.StripSchema` n'en retire que les clés cachées | `label/label_test.go` (`TestXOrderReadByLabelOnly`) | en place (2026-11-14, point du lot F tranché) |
 | Notices des modules Go | Tout module compilé dans le serveur (`go list -deps`) a un fichier de licence à sa racine, que la construction de l'image réunit dans `/usr/share/licenses/colec-server/` ; la bibliothèque standard aussi, vérifiée par la construction (le Go de Nix n'a pas son `LICENSE`) | `internal/tools/notices` (`TestEveryModuleOfTheServerHasALicence`), `server/Dockerfile` | en place (2026-11-23, Phase 8 lot 7) |
-| Budget du bundle | Chargement initial (chunk d'entrée et ses imports statiques, gzip) et précache du service worker sous leurs plafonds ; la police SVG de primeicons hors du précache ; la fiche d'un item n'embarque pas markdown-it | `web/scripts/bundle-budget.mjs`, `npm run budget` après `npm run build` | en place (lot G : 255 KiB pour 280, 3 854 KiB pour 4 100) |
+| Budget du bundle | Chargement initial (chunk d'entrée et ses imports statiques, gzip) et précache du service worker sous leurs plafonds ; la police SVG de primeicons hors du précache ; la fiche d'un item n'embarque pas markdown-it | `web/scripts/bundle-budget.mjs`, `npm run budget` après `npm run build` | en place (lot G : 255 KiB pour 280, 3 854 KiB pour 4 100 ; chargement initial resserré à 265 KiB le 2026-12-22, mesure 252, Q-032) |
 | G9 — sélection par ligne de tableau | Un `ElTable` qui choisit une ligne (`@current-change`, `@row-click`) porte un `RouterLink` : Element Plus 2.14 ne donne le focus à aucune ligne (U-003) | `web/src/conventions.test.ts` ; `tests/row-selection.json` | en place (2026-11-15, 2 exceptions : U-003, U-007 ; U-007 seule depuis le lot 3) |
 | G10 — contrastes des jetons | Les couples de `tests/contrast-pairs.json` (textes, liens, boutons, étoiles, texte indicatif, contour des champs) atteignent 4,5:1 pour un texte, 3:1 pour un graphique ou un contour, dans les deux thèmes ; jetons lus dans `main.css` | idem ; exceptions dans `tests/contrast-pairs.json` | en place (2026-11-15, 7 exceptions : U-014, U-059 ; vide depuis le lot 2) |
 | G11 — pagination affichée | Un `.vue` qui appelle `usePagination` contient une `ElPagination` (U-001) | idem ; `tests/pagination.json` | en place (2026-11-15, 1 exception : U-001 ; vide depuis le lot 1) |
@@ -259,8 +272,8 @@ une est une décision du mainteneur. Ces listes ne fondent pas : elles suivent c
 | Version de Playwright | `@playwright/test` est épinglé sur la version de Playwright de nixpkgs (`PLAYWRIGHT_DRIVER_VERSION`, exportée par le flake) : sinon il cherche une révision de Chromium que le shell n'a pas | `web/src/conventions.test.ts` | en place (2026-11-15) |
 | G13 — stockages du navigateur déclarés | Seuls `lib/storage.ts` (registre : clé, stockage, motif d'exemption de consentement, durée), `lib/offlineDb.ts` et `lib/offlineCovers.ts` touchent à `localStorage`, `sessionStorage`, IndexedDB ou Cache Storage, chacun à ses API ; aucun `document.cookie` ni `cookieStore` ; aucun nom de base ou de cache en chaîne ; chaque entrée du registre sert encore, une seule par clé. La politique de confidentialité liste le registre (Phase 8) | `web/src/conventions.test.ts` | en place (2026-11-20, Phase 8 lot 0, sans exception) |
 | G14 — aucune origine tierce | La `Content-Security-Policy` de `nginx-security-headers.conf`, seule du front, n'autorise que `'self'`, `'none'`, `'unsafe-inline'`, `'wasm-unsafe-eval'`, `data:` et `blob:`, et a un `default-src` ; `index.html` ne charge rien d'ailleurs. Un tiers appelé par le navigateur obligerait à revoir le consentement (`docs/phases/ouverture-publique.md` § 2.1) | `handler/guards_test.go` (`TestCSPNamesNoThirdParty`) | en place (2026-11-20, Phase 8 lot 0) |
-| G15 — cookies déclarés | Tout cookie posé par le serveur (littéral `http.Cookie` au nom littéral ; aucun en-tête `Set-Cookie` écrit à la main) est déclaré avec sa finalité | `handler/guards_test.go` (`TestCookiesAreDeclared`) ; `testdata/cookies.txt` (déclarations, lues par `guard.CheckDeclared`) | en place (2026-11-20, Phase 8 lot 0 : aucun cookie) |
-| G16 — carte des données personnelles | Toute clé étrangère vers `users` (avec sa règle `ON DELETE`) et toute colonne de `users` et de `closed_accounts` et de `content_traces` sont déclarées avec leur sort à la suppression du compte et leur présence dans l'export | `store/schema_guards_integration_test.go` (`TestPersonalDataIsMapped`, intégration) ; `store/testdata/personal_data.txt` (déclarations) | en place (2026-11-20, Phase 8 lot 0 : 47 colonnes) |
+| G15 — cookies déclarés | Tout cookie posé par le serveur (littéral `http.Cookie` au nom littéral ; aucun en-tête `Set-Cookie` écrit à la main) est déclaré avec sa finalité | `handler/guards_test.go` (`TestCookiesAreDeclared`) ; `testdata/cookies.txt` (déclarations, lues par `guard.CheckDeclared`) | en place (2026-11-20, Phase 8 lot 0 ; une déclaration depuis le lot 5b : le refresh token) |
+| G16 — carte des données personnelles | Toute clé étrangère vers `users` (avec sa règle `ON DELETE`) et toute colonne de `users` et de `closed_accounts` et de `content_traces` sont déclarées avec leur sort à la suppression du compte et leur présence dans l'export, comme les cibles sans clé étrangère (`target_id` d'une table qui a `target_kind`, audit C-024) ; une colonne de `users` copiée dans `closed_accounts` le dit dans sa déclaration | `store/schema_guards_integration_test.go` (`TestPersonalDataIsMapped`, `TestClosedAccountColumnsReferToClosedAccounts`, intégration) ; `store/testdata/personal_data.txt` (déclarations) | en place (2026-11-20, Phase 8 lot 0 : 47 colonnes) |
 | Export du compte ↔ carte | Toute table dont la carte des données personnelles déclare une colonne exportée a sa section dans `GET /me/export`, et toute section est une telle table (ou l'atteint par une collection, ou en est une moitié : emprunts, cadeaux reçus) | `store/account_sections_test.go` (`TestAccountExportCoversPersonalData`, unitaire) | en place (2026-11-21, Phase 8 lot 2) |
 
 ## 5. Ce qu'un changement apporte
@@ -269,6 +282,7 @@ une est une décision du mainteneur. Ces listes ne fondent pas : elles suivent c
 | --- | --- |
 | Nouvelle route | Cas tabulaires de handler (`runRouteCases`) : succès, 401 / 403, 404, 409 ou 422 selon le cas ; si la réponse dépend du lecteur, un cas par lecteur qui vérifie ce qui est retiré |
 | Nouvelle requête SQL, verrou, déclencheur, migration | Test d'intégration du store ; pour un verrou, un test de concurrence |
+| Nouvelle table | Droits de `colec_app` reçus des privilèges par défaut (migration 041) ; une table en ajout seul retire les siens dans sa migration et entre dans `TestAppRoleGrants` ; une opération réservée au propriétaire passe par une fonction `SECURITY DEFINER`, avec son test sous le rôle |
 | Nouveau code d'erreur | Code ajouté à l'`enum` du schéma `Error`, nommé par la réponse de même statut de chaque opération qui l'émet, traduit en `fr` et `en`, et provoqué par un test de handler (garde G2) |
 | Nouvelle variable d'environnement | Transmise par les deux fichiers compose, présentée dans `.env.example` si l'exploitant la règle, décrite dans le README (garde `config/deploy_test.go`) |
 | Règle de visibilité ou de confidentialité | Test qui affirme l'absence, pour chaque lecteur non autorisé |
@@ -301,10 +315,10 @@ une est une décision du mainteneur. Ces listes ne fondent pas : elles suivent c
 
 | Contrôle | Job | Commande |
 | --- | --- | --- |
-| Tests unitaires Go, gardes G1 à G4 | `go` | `go test -race -shuffle=on ./...` |
+| Tests unitaires Go, gardes G1 à G4, G14 et G15 | `go` | `go test -race -shuffle=on ./...` |
 | Intégration et profil de couverture | `go-integration` | `go test -tags integration -shuffle=on -coverpkg=./... -coverprofile=cover.out ./...` (tous les paquets) |
 | Planchers Go | `go-integration` | `go run ./internal/tools/covercheck cover.out` |
-| Tests du front, gardes G5 à G12, axe-core, versions de Node et de Playwright, planchers | `web` | `npm run test:coverage` (seuils dans `vite.config.ts`) |
+| Tests du front, gardes G5 à G13, axe-core, versions de Node et de Playwright, planchers | `web` | `npm run test:coverage` (seuils dans `scripts/coverage-floors.mjs`, puis le cliquet) |
 | Budget du bundle | `web` | `npm run budget` après `npm run build` |
 | Mise en page dans un navigateur, écarts connus | `e2e` | `nix develop .#e2e -c npm run e2e` (pile jetable, Chromium de nixpkgs) |
 | Les deux images se construisent | `images-build`, sur les pull requests | `docker/build-push-action`, sans publication, `linux/amd64` |

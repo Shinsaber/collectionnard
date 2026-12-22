@@ -15,6 +15,18 @@ const (
 	RoleUser  = "user"
 )
 
+// SessionState is what the server reads of an account at each authenticated
+// request, rather than trusting the access token until it expires (audits S-022
+// and S-026, decisions of the maintainer of 2026-12-22): the role, whether the
+// account is disabled, the date before which its tokens are refused (a new
+// password), and whether it has terms to accept before it writes again.
+type SessionState struct {
+	Role         string
+	Disabled     bool
+	ValidAfter   *time.Time
+	TermsPending bool
+}
+
 // UserUpdate is the change of an account by an admin (PUT /users/{id}); nil = unchanged.
 type UserUpdate struct {
 	Role     *string `json:"role,omitempty"`

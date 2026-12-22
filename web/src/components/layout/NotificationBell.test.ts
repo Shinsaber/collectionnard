@@ -41,12 +41,6 @@ async function mountBell(role: "user" | "contributor") {
   return w;
 }
 
-/** Ouverture et fermeture passent par un minuteur d'Element Plus (`show-after`, `hide-after`). */
-const settle = async () => {
-  await new Promise((r) => setTimeout(r, 250));
-  await flushPromises();
-};
-
 describe("NotificationBell", () => {
   beforeEach(() => {
     setActivePinia(createPinia());
@@ -93,14 +87,19 @@ describe("NotificationBell", () => {
 
     bell.element.focus();
     await bell.trigger("click");
-    await settle();
+    // Ouverture et fermeture passent par un minuteur d'Element Plus (`show-after`, `hide-after`) puis la
+    // transition : leur effet est attendu, sans durée fixe (audit Q-034).
+    await vi.waitFor(() =>
+      expect(bell.attributes("aria-expanded")).toBe("true"),
+    );
     const dialog = document
       .querySelector('[data-test="notification-panel"]')!
       .closest('[role="dialog"]')!;
     expect(dialog).not.toBeNull();
     expect(dialog.getAttribute("aria-label")).toBe("Notifications");
-    expect(bell.attributes("aria-expanded")).toBe("true");
-    expect(dialog.contains(document.activeElement)).toBe(true);
+    await vi.waitFor(() =>
+      expect(dialog.contains(document.activeElement)).toBe(true),
+    );
 
     // Tab depuis la dernière cible revient à la première : le focus reste dans le panneau.
     const targets = [...dialog.querySelectorAll<HTMLElement>("a, button")];
@@ -121,8 +120,9 @@ describe("NotificationBell", () => {
         bubbles: true,
       }),
     );
-    await settle();
-    expect(bell.attributes("aria-expanded")).toBe("false");
+    await vi.waitFor(() =>
+      expect(bell.attributes("aria-expanded")).toBe("false"),
+    );
     expect(document.activeElement).toBe(bell.element);
   });
 

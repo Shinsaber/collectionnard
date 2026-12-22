@@ -71,7 +71,7 @@ func TestHiddenProfiles(t *testing.T) {
 	if h, _ := st.HiddenProfile(ctx, author.ID); h == nil || h.DisplayName == nil || *h.DisplayName != "Le Calme" || h.Avatar != nil {
 		t.Errorf("copy after the edit: %+v", h)
 	}
-	if export, err := st.ExportAccount(ctx, author.ID); err != nil || !strings.Contains(string(export["hidden_profiles"]), "Le Calme") ||
+	if export, err := exportAccount(st, author.ID); err != nil || !strings.Contains(string(export["hidden_profiles"]), "Le Calme") ||
 		strings.Contains(string(export["hidden_profiles"]), "hidden_by") {
 		t.Errorf("export: %s %v", export["hidden_profiles"], err)
 	}

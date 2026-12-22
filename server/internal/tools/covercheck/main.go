@@ -1,5 +1,6 @@
 // Command covercheck compares a Go coverage profile with the floors of
-// coverage-floors.txt and fails when a scope is under its floor (docs/tests.md § 2).
+// coverage-floors.txt and fails when a scope is under its floor, or over it by
+// raiseMargin points (the floor is then raised, docs/tests.md § 2).
 //
 //	go test -tags integration -coverpkg=./... -coverprofile=cover.out ./...
 //	go run ./internal/tools/covercheck cover.out
@@ -21,7 +22,9 @@ import (
 	"strings"
 )
 
-// raiseMargin: a floor exceeded by that many points is reported as due for a raise.
+// raiseMargin: a floor exceeded by that many points is due for a raise, in the same
+// commit: covercheck fails until it is raised (audit Q-027 ; signalled only, the
+// floor of handler stayed behind for several lots).
 const raiseMargin = 2.0
 
 // tally counts the statements of a scope.
@@ -145,7 +148,8 @@ func (f *floors) floorOf(pkg string) (floor int, explicit, ok bool) {
 }
 
 // check prints one line per scope and returns the failures: scopes under their
-// floor, packages without a floor, lines of the file that match nothing.
+// floor or due for a raise, packages without a floor, lines of the file that
+// match nothing.
 func check(pkgs map[string]tally, f *floors, out io.Writer) []string {
 	var failures []string
 	names := make([]string, 0, len(pkgs))
@@ -162,6 +166,8 @@ func check(pkgs map[string]tally, f *floors, out io.Writer) []string {
 			failures = append(failures, fmt.Sprintf("%s : %.1f %% pour un plancher de %d %%", scope, pct, floor))
 		case explicit && pct-float64(floor) >= raiseMargin:
 			note = fmt.Sprintf("  à relever : plancher à %d %%", int(math.Floor(pct)))
+			failures = append(failures, fmt.Sprintf("%s : %.1f %% pour un plancher de %d %%, à relever à %d %% dans ce commit",
+				scope, pct, floor, int(math.Floor(pct))))
 		}
 		_, _ = fmt.Fprintf(out, "%-48s %6.1f %%   plancher %3d %%%s\n", scope, t.percent(), floor, note)
 	}

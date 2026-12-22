@@ -55,7 +55,7 @@ describe("PublicLayout", () => {
     document.documentElement.classList.remove("dark");
   });
   afterEach(async () => {
-    useLang().setLang("fr");
+    await useLang().setLang("fr");
     theme.value = "light";
     await nextTick();
   });

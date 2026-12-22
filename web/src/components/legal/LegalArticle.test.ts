@@ -23,7 +23,7 @@ const mountWith = (d: LegalDocument) =>
   });
 
 afterEach(async () => {
-  useLang().setLang("fr");
+  await useLang().setLang("fr");
   await nextTick();
 });
 
@@ -43,7 +43,7 @@ describe("LegalArticle", () => {
 
   it("suit la langue de l'interface, et dit quand le texte manque dans celle-ci", async () => {
     const wrapper = mountWith(doc({ fr: "# Objet", en: "# Purpose" }));
-    useLang().setLang("en");
+    await useLang().setLang("en");
     await nextTick();
     expect(wrapper.get("h2").text()).toBe("Purpose");
 

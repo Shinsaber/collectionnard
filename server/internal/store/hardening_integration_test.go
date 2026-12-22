@@ -92,14 +92,14 @@ func TestHardening(t *testing.T) {
 			name string
 			size int64
 		}{{"a.png", 300}, {"b.png", 200}, {"a.png", 300}} {
-			if err := st.RecordUpload(ctx, author.ID, f.name, f.size); err != nil {
-				t.Fatal(err)
+			if fits, err := st.RecordUpload(ctx, author.ID, f.name, f.size, 1000); err != nil || !fits {
+				t.Fatal(fits, err)
 			}
 		}
 		if n, err := st.UploadUsage(ctx, author.ID); err != nil || n != 500 {
 			t.Errorf("usage: %d %v", n, err)
 		}
-		export, err := st.ExportAccount(ctx, author.ID)
+		export, err := exportAccount(st, author.ID)
 		if err != nil {
 			t.Fatal(err)
 		}

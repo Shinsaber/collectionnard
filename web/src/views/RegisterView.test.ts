@@ -46,7 +46,7 @@ describe("RegisterView", () => {
       response: { status: 404 },
     });
     localStorage.clear();
-    useLang().setLang("fr");
+    await useLang().setLang("fr");
     await nextTick();
   });
 

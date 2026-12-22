@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -29,10 +30,12 @@ const (
 	maxNote               = 255
 	// bcrypt ignores the bytes past 72 (and GenerateFromPassword refuses them).
 	maxPasswordBytes = 72
+	// maxUsernameLength is the longest username (users.username, usernameRE).
+	maxUsernameLength = 100
 )
 
 var (
-	usernameRE = regexp.MustCompile(`^[A-Za-z0-9_.-]{2,100}$`)
+	usernameRE = regexp.MustCompile(`^[A-Za-z0-9_.-]{2,` + strconv.Itoa(maxUsernameLength) + `}$`)
 	avatarRE   = regexp.MustCompile(`^/api/v1/uploads/[^/]+$`)
 )
 
@@ -156,7 +159,7 @@ func (h *Handler) ResetPassword(w http.ResponseWriter, r *http.Request) {
 		respondInternal(w, r, err, "internal error")
 		return
 	}
-	err = h.Store.ResetPassword(r.Context(), hashToken(req.Token), string(hash))
+	userID, err := h.Store.ResetPassword(r.Context(), hashToken(req.Token), string(hash))
 	if errors.Is(err, store.ErrNotFound) {
 		respondError(w, http.StatusUnauthorized, "invalid_reset_link", "reset link unknown, used or expired")
 		return
@@ -165,6 +168,7 @@ func (h *Handler) ResetPassword(w http.ResponseWriter, r *http.Request) {
 		respondInternal(w, r, err, "internal error")
 		return
 	}
+	h.trace(r, userID, model.TracePasswordReset, model.TraceUpdate, userID.String()) // audit C-026
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -216,16 +220,10 @@ func (h *Handler) ChangePassword(w http.ResponseWriter, r *http.Request) {
 		respondError(w, http.StatusBadRequest, "weak_password", msg)
 		return
 	}
+	if !h.checkOwnPassword(w, r, in.CurrentPassword) {
+		return
+	}
 	id := middleware.GetUserID(r.Context())
-	current, err := h.Store.GetUserPasswordHash(r.Context(), id)
-	if err != nil {
-		handleStoreError(w, r, err)
-		return
-	}
-	if bcrypt.CompareHashAndPassword([]byte(current), []byte(in.CurrentPassword)) != nil {
-		respondError(w, http.StatusForbidden, "wrong_password", "current password is incorrect")
-		return
-	}
 	hash, err := bcrypt.GenerateFromPassword([]byte(in.NewPassword), bcrypt.DefaultCost)
 	if err != nil {
 		respondInternal(w, r, err, "internal error")
@@ -235,6 +233,7 @@ func (h *Handler) ChangePassword(w http.ResponseWriter, r *http.Request) {
 		handleStoreError(w, r, err)
 		return
 	}
+	h.trace(r, id, model.TracePassword, model.TraceUpdate, id.String()) // audit C-026
 	user, err := h.Store.GetUserByID(r.Context(), id)
 	if err != nil {
 		handleStoreError(w, r, err)

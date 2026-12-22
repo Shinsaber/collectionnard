@@ -4,6 +4,7 @@ package store_test
 
 import (
 	"net/url"
+	"strings"
 	"testing"
 
 	"github.com/jackc/pgx/v5"
@@ -60,12 +61,13 @@ func TestForeignKeysAreIndexed(t *testing.T) {
 	guard.Check(t, "testdata/unindexed_foreign_keys.txt", missing)
 }
 
-// G16 — every column that names a member (a foreign key to users, the columns
-// of users itself, of closed_accounts and content_traces, which keep them a year) is declared in testdata/personal_data.txt with what
-// becomes of it when the account is deleted and whether the account export
-// carries it (Phase 8, docs/phases/ouverture-publique.md, lots 0 and 2). A table
-// added with a reference to a member fails here until its fate is written; the
-// declared ON DELETE rule is read from the schema, so changing it changes the line.
+// G16 — every column that names a member (a foreign key to users, the columns of users itself, of closed_accounts,
+// content_traces and reserved_usernames, which outlive the account) is declared in testdata/personal_data.txt with
+// what becomes of it when the account is deleted and whether the account export carries it (Phase 8,
+// docs/phases/ouverture-publique.md, lots 0 and 2). A table added with a reference to a member fails here until its
+// fate is written; the declared ON DELETE rule is read from the schema, so changing it changes the line. A target
+// without foreign key (target_id beside a target_kind), which may name an account (a reported profile, lot 4c), is
+// declared as well (audit C-024).
 func TestPersonalDataIsMapped(t *testing.T) {
 	conn := schemaConn(t)
 	rows, err := conn.Query(ctx, `
@@ -77,7 +79,12 @@ func TestPersonalDataIsMapped(t *testing.T) {
 		WHERE c.contype = 'f' AND c.confrelid = 'users'::regclass
 		UNION ALL
 		SELECT table_name || '.' || column_name FROM information_schema.columns
-		WHERE table_schema = 'public' AND table_name IN ('users', 'closed_accounts', 'content_traces')
+		WHERE table_schema = 'public' AND table_name IN ('users', 'closed_accounts', 'content_traces', 'reserved_usernames')
+		UNION ALL
+		SELECT c.table_name || '.target_id (cible : target_kind)' FROM information_schema.columns c
+		WHERE c.table_schema = 'public' AND c.column_name = 'target_id' AND EXISTS (
+			SELECT 1 FROM information_schema.columns k
+			WHERE k.table_schema = 'public' AND k.table_name = c.table_name AND k.column_name = 'target_kind')
 		ORDER BY 1`)
 	if err != nil {
 		t.Fatal(err)
@@ -90,4 +97,38 @@ func TestPersonalDataIsMapped(t *testing.T) {
 		t.Fatalf("only %d columns read: the guard no longer sees the schema", len(found))
 	}
 	guard.CheckDeclared(t, "testdata/personal_data.txt", found)
+}
+
+// A column of users that DeleteAccount copies into closed_accounts outlives the account there, for that table's
+// durations: its declaration sends the reader to closed_accounts instead of stating a duration of its own, which the
+// map got wrong once (audit C-024: « gardé un an » for a name and an e-mail kept five years).
+func TestClosedAccountColumnsReferToClosedAccounts(t *testing.T) {
+	conn := schemaConn(t)
+	// Same name in both tables, plus the two the copy renames.
+	rows, err := conn.Query(ctx, `
+		SELECT 'users.' || u.column_name FROM information_schema.columns u
+		JOIN information_schema.columns c ON c.table_schema = 'public' AND c.table_name = 'closed_accounts'
+			AND c.column_name = CASE u.column_name WHEN 'id' THEN 'user_id' WHEN 'password' THEN 'password_hash'
+				ELSE u.column_name END
+		WHERE u.table_schema = 'public' AND u.table_name = 'users'
+		ORDER BY 1`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	copied, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(copied) < 6 {
+		t.Fatalf("only %d columns of users found in closed_accounts: %v", len(copied), copied)
+	}
+	declared, err := guard.Load("testdata/personal_data.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, column := range copied {
+		if reason := declared.Reason(column); !strings.Contains(reason, "closed_accounts") {
+			t.Errorf("%s : la déclaration doit renvoyer à closed_accounts, qui la garde : %q", column, reason)
+		}
+	}
 }

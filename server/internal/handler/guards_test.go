@@ -11,6 +11,8 @@ package handler_test
 // Known deviations are listed in testdata/*.txt; those lists may only shrink.
 
 import (
+	"context"
+	"encoding/json"
 	"flag"
 	"fmt"
 	"go/ast"
@@ -31,6 +33,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 	"github.com/shinsaber/colec/internal/guard"
+	"github.com/shinsaber/colec/internal/model"
 	"github.com/shinsaber/colec/internal/testutil"
 	"gopkg.in/yaml.v3"
 )
@@ -311,6 +314,48 @@ func TestSpecDeclaresCommonErrors(t *testing.T) {
 	}
 }
 
+// Every write behind a token waits for the terms (audit S-026): any operation
+// that refuses a member with terms to accept names terms_pending in its 403,
+// whether a test provokes it or not.
+func TestSpecDeclaresTermsPending(t *testing.T) {
+	declared, err := specResponses()
+	if err != nil {
+		t.Fatal(err)
+	}
+	routes, err := routerRoutes()
+	if err != nil {
+		t.Fatal(err)
+	}
+	mock := &testutil.MockStore{SessionStateFn: func(context.Context, uuid.UUID) (*model.SessionState, error) {
+		return &model.SessionState{Role: model.RoleAdmin, TermsPending: true}, nil
+	}}
+	// Served without the recorder: these requests are no test of their route (G1).
+	router := testutil.NewTestHandler(mock).Router()
+	refused := 0
+	for _, route := range routes {
+		responses, ok := declared[specKey(route)]
+		if !ok {
+			continue // TestRoutesMatchOpenAPI reports it
+		}
+		method, pattern, _ := strings.Cut(route, " ")
+		req := httptest.NewRequest(method, pathParam.ReplaceAllString(pattern, uuid.NewString()), nil)
+		req.Header.Set("Authorization", "Bearer "+testutil.AdminToken())
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+		var e model.APIError
+		if rec.Code != http.StatusForbidden || json.Unmarshal(rec.Body.Bytes(), &e) != nil || e.Error != "terms_pending" {
+			continue
+		}
+		refused++
+		if !responses["403"].named["terms_pending"] {
+			t.Errorf("%s : refuse un membre qui doit accepter les conditions, 403 `terms_pending` non nommé dans la spec", route)
+		}
+	}
+	if refused < 100 {
+		t.Fatalf("only %d routes refused a member with terms to accept: the guard no longer reaches the router", refused)
+	}
+}
+
 // An error response says which codes it carries, whether a test provokes it or
 // not: every response whose body is the Error schema names at least one code
 // of the enum (audits C-009 and C-010).
@@ -572,15 +617,19 @@ func TestNoSecretInPathNorLogs(t *testing.T) {
 
 // The public reads are limited by IP address in nginx (audit 2026-11-11, Phase 8 lot 5): the pages of a profile or
 // a collection, the share links, the legal texts, the visitors' notices; the rest of the API, behind a token, is bounded
-// by account (handler/rate.go).
+// by account (handler/rate.go). An IPv6 address counts by its /64 prefix, its first 8 bytes (audit S-016), like
+// middleware.RateKey.
 func TestNginxLimitsPublicReads(t *testing.T) {
 	raw, err := os.ReadFile("../../../web/nginx.conf")
 	if err != nil {
 		t.Fatal(err)
 	}
 	conf := string(raw)
-	if !regexp.MustCompile(`(?m)^limit_req_zone\s+\$binary_remote_addr\s+zone=public_reads:`).MatchString(conf) {
-		t.Fatal("web/nginx.conf : pas de zone public_reads par adresse IP")
+	if !regexp.MustCompile(`(?m)^limit_req_zone\s+\$public_reads_key\s+zone=public_reads:`).MatchString(conf) {
+		t.Fatal("web/nginx.conf : pas de zone public_reads par adresse IP (clé $public_reads_key)")
+	}
+	if !regexp.MustCompile(`(?s)map \$binary_remote_addr \$public_reads_key \{\s*"~\^\(\?s\)\(\?<prefix>\.\{8\}\)\.\{8\}\$" \$prefix;\s*default\s+\$binary_remote_addr;\s*\}`).MatchString(conf) {
+		t.Fatal("web/nginx.conf : la clé de public_reads doit compter une IPv6 par son /64 (audit S-016)")
 	}
 	var limited []*regexp.Regexp
 	for _, m := range regexp.MustCompile(`(?s)location ~ (\S+) \{([^}]*)\}`).FindAllStringSubmatch(conf, -1) {

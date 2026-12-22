@@ -4,6 +4,7 @@ import {
   type RouteLocationNormalized,
 } from "vue-router";
 import { nextTick } from "vue";
+import { termsGate } from "@/api/client";
 import { setRouteTitle } from "@/composables/usePageTitle";
 import { useAuthStore } from "@/stores/auth";
 import { useOfflineStore } from "@/stores/offline";
@@ -388,5 +389,19 @@ router.afterEach((to, from, failure) => {
     document.getElementById("contenu")?.focus({ preventScroll: true }),
   );
 });
+
+// Audit S-026 : une écriture refusée parce qu'une nouvelle version des conditions attend (403 `terms_pending`, un
+// onglet resté ouvert pendant la publication) relit le compte et mène à l'écran d'acceptation, avec le retour.
+termsGate.onPending = async () => {
+  const auth = useAuthStore();
+  await auth.fetchMe();
+  const current = router.currentRoute.value;
+  if (auth.user?.pending_terms_version && current.name !== "accept-terms") {
+    await router.push({
+      name: "accept-terms",
+      query: { redirect: current.fullPath },
+    });
+  }
+};
 
 export default router;

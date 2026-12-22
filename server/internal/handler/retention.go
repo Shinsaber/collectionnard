@@ -55,15 +55,26 @@ func (h *Handler) applyRetention(ctx context.Context, now time.Time) {
 	}
 }
 
+// traceTimeout bounds the recording of a trace, which no longer ends with its request.
+const traceTimeout = 5 * time.Second
+
 // trace keeps the identification trace of what userID just created, changed
 // or deleted (decision 6, LCEN; décret n° 2021-1362, art. 7): a failure is
-// logged, never answered.
+// logged, never answered. The content is written by then: its trace is due
+// even if the client has gone, so it keeps the values of the request (its id,
+// for the logs) but not its end, which comes with the connection (audit Q-026).
 func (h *Handler) trace(r *http.Request, userID uuid.UUID, operation, action, contentRef string) {
-	err := h.Store.RecordTrace(r.Context(), model.Trace{
-		UserID: userID, Operation: operation, Action: action, ContentRef: contentRef, IP: middleware.ClientIP(r),
-	})
-	if err != nil {
-		slog.WarnContext(r.Context(), "identification trace not recorded", "operation", operation, "action", action, "err", err)
+	h.recordTrace(r, model.Trace{UserID: userID, Operation: operation, Action: action, ContentRef: contentRef})
+}
+
+// recordTrace is trace for a trace that carries more than its content: the
+// previous address of a TraceEmail.
+func (h *Handler) recordTrace(r *http.Request, tr model.Trace) {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), traceTimeout)
+	defer cancel()
+	tr.IP = middleware.ClientIP(r)
+	if err := h.Store.RecordTrace(ctx, tr); err != nil {
+		slog.WarnContext(ctx, "identification trace not recorded", "operation", tr.Operation, "action", tr.Action, "err", err)
 	}
 }
 

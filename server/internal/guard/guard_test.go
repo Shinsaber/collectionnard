@@ -24,6 +24,12 @@ func TestParse(t *testing.T) {
 	if e.Len() != 2 || !reflect.DeepEqual(e.reasons, want) {
 		t.Errorf("got %v", e.reasons)
 	}
+	if got := e.Reason("GET  /a sans test"); got != "Q-012" {
+		t.Errorf("Reason of a listed entry, spacing aside: %q", got)
+	}
+	if got := e.Reason("GET /c"); got != "" {
+		t.Errorf("Reason of an entry not listed: %q", got)
+	}
 	for name, bad := range map[string]string{
 		"sans raison":  "GET /a sans test\n",
 		"raison vide":  "GET /a sans test |  \n",

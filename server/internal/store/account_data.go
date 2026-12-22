@@ -14,15 +14,35 @@ import (
 // the email, exporting the account, deleting it. What becomes of each column
 // that names a member is declared in testdata/personal_data.txt (guard G16).
 
-// ChangeEmail replaces the email of an account; ErrConflict when another
-// account uses it.
-func (s *PgStore) ChangeEmail(ctx context.Context, id uuid.UUID, email string) (*model.User, error) {
-	u, err := scanUser(s.pool.QueryRow(ctx, `UPDATE users SET email = $2, updated_at = now()
-		WHERE id = $1 AND NOT ghost RETURNING `+userColumns, id, email))
-	if err != nil && isUniqueViolation(err) {
-		return nil, ErrConflict
+// ChangeEmail replaces the email of an account and returns the address it
+// replaced, read under the lock of the row (audit C-026: the trace keeps it);
+// ErrConflict when another account uses the new one.
+func (s *PgStore) ChangeEmail(ctx context.Context, id uuid.UUID, email string) (*model.User, string, error) {
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return nil, "", err
 	}
-	return u, err
+	defer func() { _ = tx.Rollback(ctx) }()
+	var previous string
+	err = tx.QueryRow(ctx, `SELECT email FROM users WHERE id = $1 AND NOT ghost FOR UPDATE`, id).Scan(&previous)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, "", ErrNotFound
+	}
+	if err != nil {
+		return nil, "", err
+	}
+	u, err := scanUser(tx.QueryRow(ctx, `UPDATE users SET email = $2, updated_at = now()
+		WHERE id = $1 RETURNING `+userColumns, id, email))
+	if err != nil {
+		if isUniqueViolation(err) {
+			return nil, "", ErrConflict
+		}
+		return nil, "", err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return nil, "", err
+	}
+	return u, previous, nil
 }
 
 // accountSection is a part of the export of an account: a query whose rows
@@ -36,7 +56,9 @@ type accountSection struct {
 // (the guard compares them to testdata/personal_data.txt). Never a token nor
 // a hash; never what another member keeps to themselves: the note of a lender
 // or of a giver, the reservations made on the member's own wish lists before
-// they are handed over (P7-4), the blocks that target the member.
+// they are handed over (P7-4), the blocks that target the member; never who
+// moderated, reviewed or handled (audit S-017: the map declares these columns
+// « ni à l'auteur », and TestAccountExportHidesModerators checks the secrets).
 var accountSections = []accountSection{
 	{"collections", `SELECT * FROM collections WHERE user_id = $1 ORDER BY created_at, id`, nil},
 	{"collection_items", `SELECT ci.* FROM collection_items ci JOIN collections c ON c.id = ci.collection_id
@@ -46,13 +68,14 @@ var accountSections = []accountSection{
 	{"borrowings", `SELECT * FROM loans WHERE borrower_id = $1 ORDER BY lent_at, id`, []string{"note", "reminded_at"}},
 	{"share_links", `SELECT s.* FROM share_links s JOIN collections c ON c.id = s.collection_id
 		WHERE c.user_id = $1 ORDER BY s.created_at, s.id`, []string{"token_hash"}},
-	{"reviews", `SELECT * FROM reviews WHERE user_id = $1 ORDER BY created_at, id`, nil},
+	{"reviews", `SELECT * FROM reviews WHERE user_id = $1 ORDER BY created_at, id`, []string{"hidden_by"}},
 	{"review_reactions", `SELECT * FROM review_reactions WHERE user_id = $1 ORDER BY created_at, review_id`, nil},
-	{"comments", `SELECT * FROM comments WHERE author_id = $1 ORDER BY created_at, id`, nil},
-	{"item_articles", `SELECT * FROM item_articles WHERE author_id = $1 ORDER BY created_at, id`, nil},
-	{"proposals", `SELECT * FROM proposals WHERE author_id = $1 ORDER BY created_at, id`, nil},
+	{"comments", `SELECT * FROM comments WHERE author_id = $1 ORDER BY created_at, id`, []string{"hidden_by"}},
+	{"item_articles", `SELECT * FROM item_articles WHERE author_id = $1 ORDER BY created_at, id`,
+		[]string{"hidden_by", "reviewed_by"}},
+	{"proposals", `SELECT * FROM proposals WHERE author_id = $1 ORDER BY created_at, id`, []string{"reviewer_id"}},
 	{"proposal_comments", `SELECT * FROM proposal_comments WHERE author_id = $1 ORDER BY created_at, id`, nil},
-	{"reports", `SELECT * FROM reports WHERE reporter_id = $1 ORDER BY created_at, id`, nil},
+	{"reports", `SELECT * FROM reports WHERE reporter_id = $1 ORDER BY created_at, id`, []string{"handled_by"}},
 	// Ni le modérateur qui a masqué ni celui qui a décidé (lot 4b) ; un profil masqué (lot 4c) : sa copie mise à l'écart.
 	{"moderation_appeals", `SELECT * FROM moderation_appeals WHERE author_id = $1 ORDER BY created_at, id`, []string{"decided_by"}},
 	{"hidden_profiles", `SELECT * FROM hidden_profiles WHERE user_id = $1`, []string{"hidden_by"}},
@@ -69,8 +92,12 @@ var accountSections = []accountSection{
 		ORDER BY created_at, id`, nil},
 	{"friend_links", `SELECT * FROM friend_links WHERE user_id = $1 ORDER BY created_at, id`, []string{"token_hash"}},
 	{"invitations", `SELECT * FROM invitations WHERE created_by = $1 ORDER BY created_at, id`, []string{"token_hash"}},
-	{"item_history", `SELECT * FROM item_history WHERE user_id = $1 ORDER BY created_at, id`, nil},
-	{"relation_history", `SELECT * FROM relation_history WHERE user_id = $1 ORDER BY created_at, id`, nil},
+	// Ce qui nomme le membre : quelle fiche ou relation, quelle version, d'où, quand ; pas les instantanés complets de
+	// chaque écriture (contenu du catalogue, lisible dans l'historique de la fiche), qui pèseraient des dizaines de
+	// mégaoctets pour un contributeur (audit Q-028).
+	{"item_history", `SELECT * FROM item_history WHERE user_id = $1 ORDER BY created_at, id`, []string{"before", "after"}},
+	{"relation_history", `SELECT * FROM relation_history WHERE user_id = $1 ORDER BY created_at, id`,
+		[]string{"before", "after"}},
 	{"content_traces", `SELECT * FROM content_traces WHERE user_id = $1 ORDER BY created_at, id`, nil},
 }
 
@@ -83,35 +110,67 @@ func AccountSections() []string {
 	return names
 }
 
-// ExportAccount returns everything that names the account (GET /me/export): the
-// account itself under "users" (an object, without its password), then one list
-// per section. ErrNotFound when there is no such account.
-func (s *PgStore) ExportAccount(ctx context.Context, id uuid.UUID) (map[string]json.RawMessage, error) {
+// AccountWriter receives the export of an account as the store reads it (GET
+// /me/export): the account, then each section by its name and its rows one at a
+// time, so that neither side holds the whole export in memory (audit Q-028).
+type AccountWriter interface {
+	Account(account json.RawMessage) error
+	Section(name string) error
+	Row(row json.RawMessage) error
+}
+
+// ExportAccount gives out everything that names the account (GET /me/export):
+// the account itself (an object, without its password), then one list per
+// section, read in one snapshot. ErrNotFound, before anything is given out, when
+// there is no such account; an error of out ends the export.
+func (s *PgStore) ExportAccount(ctx context.Context, id uuid.UUID, out AccountWriter) error {
 	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
 	if err != nil {
-		return nil, err
+		return err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
-	out := map[string]json.RawMessage{}
 	var account json.RawMessage
 	err = tx.QueryRow(ctx, `SELECT to_jsonb(u) - '{password,ghost}'::text[] FROM users u WHERE id = $1 AND NOT ghost`,
 		id).Scan(&account)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, ErrNotFound
+		return ErrNotFound
 	}
 	if err != nil {
-		return nil, err
+		return err
 	}
-	out["users"] = account
+	if err := out.Account(account); err != nil {
+		return err
+	}
 	for _, sec := range accountSections {
-		var rows json.RawMessage
-		if err := tx.QueryRow(ctx, `SELECT COALESCE(jsonb_agg(to_jsonb(t) - $2::text[]), '[]'::jsonb)
-			FROM (`+sec.query+`) t`, id, sec.secret).Scan(&rows); err != nil {
-			return nil, err
+		if err := out.Section(sec.name); err != nil {
+			return err
 		}
-		out[sec.name] = rows
+		if err := exportSection(ctx, tx, sec, id, out); err != nil {
+			return err
+		}
 	}
-	return out, nil
+	return nil
+}
+
+// exportSection gives out the rows of one section, less its secret keys. A
+// section without secret passes an empty list, never NULL: `jsonb - NULL` is
+// NULL, and fourteen sections came out as lists of null (found with audit Q-028).
+func exportSection(ctx context.Context, tx pgx.Tx, sec accountSection, id uuid.UUID, out AccountWriter) error {
+	rows, err := tx.Query(ctx, `SELECT to_jsonb(t) - COALESCE($2::text[], '{}') FROM (`+sec.query+`) t`, id, sec.secret)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var row json.RawMessage
+		if err := rows.Scan(&row); err != nil {
+			return err
+		}
+		if err := out.Row(row); err != nil {
+			return err
+		}
+	}
+	return rows.Err()
 }
 
 // ghostUsername is the « membre supprimé » account (migration 033): outside the
@@ -183,6 +242,11 @@ func (s *PgStore) DeleteAccount(ctx context.Context, id uuid.UUID, erase, byAdmi
 		ON CONFLICT (user_id) DO NOTHING`, id, byAdmin); err != nil {
 		return err
 	}
+	// Audit S-023: nobody takes the name for a year, its former holder included (an admin frees it).
+	if _, err := tx.Exec(ctx, `INSERT INTO reserved_usernames (username) SELECT lower(username) FROM users WHERE id = $1
+		ON CONFLICT (username) DO UPDATE SET reserved_at = now()`, id); err != nil {
+		return err
+	}
 	// Each step takes the account ($1) and the « membre supprimé » one ($2).
 	steps := []string{
 		// An open report counts once per reporter and target (reports_open_once).
@@ -211,4 +275,37 @@ func (s *PgStore) DeleteAccount(ctx context.Context, id uuid.UUID, erase, byAdmi
 		return err
 	}
 	return tx.Commit(ctx)
+}
+
+// Reserved usernames (audit S-023, migration 040; decision of the maintainer of 2026-12-22): the username of a
+// deleted account stays out of reach for model.RetainReservedName, its former holder included, whom nothing
+// recognises (no address is ever verified). An admin frees it (ReleaseUsername). Compared without case, like the
+// uniqueness of the accounts (migration 004).
+
+// refuseReservedName gives ErrConflict when username is reserved. Called after the INSERT into users, in its
+// transaction: a deletion of the same name running at that moment has committed before the INSERT went through (the
+// unique index waited for it), so this read, a later statement, sees its reservation.
+func refuseReservedName(ctx context.Context, tx pgx.Tx, username string) error {
+	var reserved bool
+	if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM reserved_usernames WHERE username = lower($1))`,
+		username).Scan(&reserved); err != nil {
+		return err
+	}
+	if reserved {
+		return ErrConflict
+	}
+	return nil
+}
+
+// ReleaseUsername frees a reserved username (DELETE /reserved-usernames/{username}); ErrNotFound when it is not
+// reserved.
+func (s *PgStore) ReleaseUsername(ctx context.Context, username string) error {
+	tag, err := s.pool.Exec(ctx, `DELETE FROM reserved_usernames WHERE username = lower($1)`, username)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+	return nil
 }

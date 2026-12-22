@@ -7,7 +7,9 @@ COPY package.json package-lock.json ./
 # Les binaires natifs (rolldown, @tailwindcss/oxide, lightningcss) sont des dépendances optionnelles :
 # npm ignore silencieusement un téléchargement raté. On vérifie donc leur présence tout de suite,
 # pour échouer ici avec un message clair plutôt qu'au `vite build`. Remède : `docker compose build --no-cache web`.
-RUN npm ci --no-audit --no-fund \
+# Aucun script d'installation ne s'exécute (audit S-030) : aucune dépendance n'en a besoin (tesseract.js n'y affiche
+# qu'un appel aux dons, fsevents ne sert que sous macOS).
+RUN npm ci --ignore-scripts --no-audit --no-fund \
  && node --input-type=module -e "await import('rolldown'); await import('@tailwindcss/oxide'); await import('lightningcss')" \
  || { echo "Binaire natif manquant (dépendance optionnelle npm non téléchargée) : relancer le build avec --no-cache"; exit 1; }
 COPY . .
@@ -23,10 +25,14 @@ COPY nginx-security-headers.conf /etc/nginx/conf.d/security-headers.inc
 COPY nginx-real-ip.conf.template /etc/nginx/templates/real-ip.conf.template
 ENV REAL_IP_FROM=127.0.0.1
 # Journal d'accès (Phase 8, lot 3) : sortie standard par défaut ; en production, un fichier par jour du volume
-# /var/log/colec (NGINX_ACCESS_LOG du compose), dossier ouvert à l'écriture du serveur qui le purge.
+# /var/log/colec (NGINX_ACCESS_LOG du compose), dossier du groupe colec-logs (gid 10002, le même dans
+# server/Dockerfile), que nginx et le serveur, qui le purge, partagent seuls (audit S-028).
 COPY nginx-access-log.inc.template /etc/nginx/templates/access-log.inc.template
 ENV NGINX_ACCESS_LOG=/var/log/nginx/access.log
+# apk upgrade : les correctifs de sécurité d'Alpine parus depuis le digest épinglé (Trivy en CI, audit S-030).
 USER root
-RUN mkdir -p /var/log/colec && chmod 0777 /var/log/colec
+RUN apk upgrade --no-cache \
+ && addgroup -g 10002 colec-logs && addgroup nginx colec-logs \
+ && mkdir -p /var/log/colec && chgrp colec-logs /var/log/colec && chmod 2770 /var/log/colec
 USER 101
 EXPOSE 8080

@@ -63,6 +63,9 @@ async function type(el: HTMLInputElement | HTMLTextAreaElement, value: string) {
 
 describe("RecommendDialog", () => {
   beforeEach(() => {
+    // Minuteurs simulés qui avancent aussi avec le temps réel : la recherche différée se purge à la fin de chaque
+    // test sans attente fixe (audit Q-034).
+    vi.useFakeTimers({ shouldAdvanceTime: true });
     setActivePinia(createPinia());
     Object.values(api).forEach((m) => m.mockReset());
     api.members.mockResolvedValue({
@@ -76,7 +79,8 @@ describe("RecommendDialog", () => {
   });
   afterEach(async () => {
     // La recherche différée d'ElAutocomplete (300 ms) survit au démontage : qu'elle tombe avant le test suivant.
-    await new Promise((resolve) => setTimeout(resolve, 350));
+    await vi.runOnlyPendingTimersAsync();
+    vi.useRealTimers();
     document.body.innerHTML = "";
   });
 

@@ -145,10 +145,11 @@ const publicRead = { publicRead: true };
 const linkToken = (token: string) => ({ headers: { "X-Token": token } });
 
 /**
- * En-tête que `/auth/refresh` et `/auth/logout` exigent avec le cookie de session (Phase 8, lot 5b) : un formulaire
- * d'un autre site ne peut pas le poser.
+ * En-tête que toute route qui ouvre ou lit une session exige (Phase 8, lot 5b ; audit S-015) : connexion, inscription,
+ * nouveau mot de passe, renouvellement, déconnexion. Un formulaire d'un autre site ne peut pas le poser.
  */
 const SESSION_HEADER = { "X-Colec-Client": "1" };
+const sessionCall = { headers: SESSION_HEADER };
 
 /** Routes d'authentification qui n'ont pas besoin d'une session (connexion, inscription, invitation…). */
 const sessionless = (url: string) =>
@@ -256,9 +257,27 @@ function redirectToLogin(keepOfflineCopy = false): void {
   }
 }
 
+/**
+ * Conditions d'utilisation à accepter (audit S-026) : le serveur refuse les écritures d'un membre qui n'a pas accepté
+ * la dernière version qui le demande (403 `terms_pending`), même depuis un onglet resté ouvert. Le routeur y branche
+ * le retour vers `/accept-terms` ; l'erreur suit son cours vers l'appelant, qui l'affiche.
+ */
+export const termsGate = {
+  onPending(): void | Promise<void> {},
+};
+
 http.interceptors.response.use(
   (r) => r,
   async (error) => {
+    if (
+      axios.isAxiosError(error) &&
+      error.response?.status === 403 &&
+      (error.response.data as { error?: string } | undefined)?.error ===
+        "terms_pending"
+    ) {
+      void termsGate.onPending();
+      return Promise.reject(error);
+    }
     if (!axios.isAxiosError(error) || error.response?.status !== 401) {
       return Promise.reject(error);
     }
@@ -340,10 +359,11 @@ export function extractApiError(e: unknown): {
 // ── Auth ──────────────────────────────────────────────────────────────
 export const authApi = {
   login: (data: LoginRequest) =>
-    http.post<LoginResponse>("/auth/login", data).then((r) => r.data),
+    http
+      .post<LoginResponse>("/auth/login", data, sessionCall)
+      .then((r) => r.data),
   /** Révoque la session du cookie et l'efface (le renouvellement, lui, est le fait de l'intercepteur). */
-  logout: () =>
-    http.post<void>("/auth/logout", undefined, { headers: SESSION_HEADER }),
+  logout: () => http.post<void>("/auth/logout", undefined, sessionCall),
   me: () => http.get<User>("/auth/me").then((r) => r.data),
   /** Invitation encore utilisable ? (public) */
   checkInvitation: (token: string) =>
@@ -352,10 +372,12 @@ export const authApi = {
       .then((r) => r.data),
   /** Crée le compte d'une invitation et connecte (public). */
   register: (data: RegisterRequest) =>
-    http.post<LoginResponse>("/auth/register", data).then((r) => r.data),
+    http
+      .post<LoginResponse>("/auth/register", data, sessionCall)
+      .then((r) => r.data),
   /** Nouveau mot de passe depuis un lien de réinitialisation (public). */
   resetPassword: (token: string, password: string) =>
-    http.post<void>("/auth/reset-password", { token, password }),
+    http.post<void>("/auth/reset-password", { token, password }, sessionCall),
 };
 
 // ── Mon compte, invitations, comptes (P4-0) ──────────────────────────
@@ -392,6 +414,11 @@ export const userApi = {
   /** Supprime un compte ; ses avis, commentaires et articles sont effacés (Phase 8). */
   delete: (id: string) =>
     http.delete<void>(`/users/${id}`).then(() => undefined),
+  /** Libère le nom d'un compte supprimé, réservé un an (audit S-023) ; 404 `not_found` s'il ne l'est pas. */
+  releaseUsername: (username: string) =>
+    http
+      .delete<void>(`/reserved-usernames/${encodeURIComponent(username)}`)
+      .then(() => undefined),
 };
 
 // ── Item Types ────────────────────────────────────────────────────────
@@ -874,7 +901,7 @@ export const publicApi = {
       .then((r) => r.data),
 };
 
-/** Collection ouverte par un lien de partage (jeton en paramètre de requête). */
+/** Collection ouverte par un lien de partage (jeton dans l'en-tête `X-Token`, `linkToken`). */
 export const sharedApi = {
   collection: (token: string) =>
     http
@@ -1273,7 +1300,7 @@ export const noticeApi = {
     http
       .post<{ token: string }>("/notices", data, publicRead)
       .then((r) => r.data.token),
-  /** État et décision d'un signalement, par son jeton (en paramètre de requête). */
+  /** État et décision d'un signalement, par son jeton (dans l'en-tête `X-Token`, `linkToken`). */
   status: (token: string) =>
     http
       .get<NoticeStatus>("/notices/status", {

@@ -261,4 +261,33 @@ describe("TextScanDialog", () => {
     await vi.waitFor(() => expect(ocr.terminate).toHaveBeenCalled());
     w.unmount();
   });
+
+  // Audit Q-033 : quitter la page pendant une lecture démonte le dialogue sans `closed` ; le lecteur (worker, cœur
+  // wasm et modèle) restait en mémoire jusqu'au rechargement.
+  it("arrête le lecteur quand le dialogue est démonté pendant une lecture", async () => {
+    let finish: (r: { text: string; confidence: number }) => void = () => {};
+    ocr.read.mockImplementationOnce(
+      () => new Promise((resolve) => (finish = resolve)),
+    );
+    const w = mountDialog();
+    await readZone(w);
+    expect(byTest("text-scan-reading")).not.toBeNull();
+    w.unmount();
+    await vi.waitFor(() => expect(ocr.terminate).toHaveBeenCalledTimes(1));
+    // La lecture qui s'achève ensuite est ignorée : pas de seconde lecture.
+    finish({ text: "Trop tard", confidence: 99 });
+    await flushPromises();
+    expect(ocr.read).toHaveBeenCalledTimes(1);
+  });
+
+  it("n'arrête le lecteur qu'une fois, fermé puis démonté", async () => {
+    const w = mountDialog();
+    await w.setProps({ visible: true });
+    await flushPromises();
+    await w.setProps({ visible: false });
+    await vi.waitFor(() => expect(ocr.terminate).toHaveBeenCalledTimes(1));
+    w.unmount();
+    await flushPromises();
+    expect(ocr.terminate).toHaveBeenCalledTimes(1);
+  });
 });

@@ -6,14 +6,16 @@
 # Une table ajoutée avec une référence à un membre fait échouer le garde tant que sa ligne n'est pas écrite ; changer
 # une règle ON DELETE change la ligne. Ce que le garde ne voit pas : les tables atteintes par cascade depuis une ligne
 # du membre (lots, prêts et liens de partage d'une collection), et les copies en texte (journal de modération, nom
-# figé d'un emprunteur, notifications) : elles suivent la ligne qui les porte.
+# figé d'un emprunteur, notifications) : elles suivent la ligne qui les porte. Une cible sans clé étrangère
+# (target_id à côté d'un target_kind), qui nomme un compte quand elle vise un profil, est déclarée aussi (audit C-024).
+# Une colonne de users que la suppression copie dans closed_accounts renvoie à cette table, qui dit sa durée.
 
 # Le compte lui-même.
-users.id                      | gardé un an avec les identifiants du compte fermé (décision 6) ; exporté
-users.username                | gardé un an (décision 6) ; exporté
-users.email                   | gardée un an, lecture admin seule (décision 6) ; exportée
-users.created_at              | gardée un an (décision 6) ; exportée
-users.password                | supprimé (empreinte bcrypt) ; jamais exporté
+users.id                      | copié dans closed_accounts (user_id), qui le garde cinq ans (décision 6) ; exporté
+users.username                | copié dans closed_accounts, cinq ans, et réservé un an dans reserved_usernames ; exporté
+users.email                   | copiée dans closed_accounts, cinq ans, lecture en base seule (décision 6) ; une adresse remplacée reste un an dans content_traces.previous_email (audit C-026) ; exportée
+users.created_at              | copiée dans closed_accounts, cinq ans ; exportée
+users.password                | empreinte bcrypt copiée dans closed_accounts (password_hash), effacée un an après la fermeture ; jamais exporté
 users.role                    | supprimé ; exporté
 users.display_name            | supprimé ; exporté
 users.bio                     | supprimée ; exportée
@@ -23,8 +25,9 @@ users.accepts_recommendations | supprimé ; exporté
 users.disabled_at             | supprimée ; exportée
 users.disabled_reason         | motif d'une désactivation (lot 4b), montré au titulaire à la connexion ; supprimé ; exporté
 users.updated_at              | supprimée ; exportée
-users.terms_version           | gardée un an avec les identifiants du compte fermé, preuve de l'acceptation des conditions (décision 6) ; exportée
-users.terms_accepted_at       | gardée un an avec les identifiants du compte fermé, preuve de l'acceptation des conditions (décision 6) ; exportée
+users.terms_version           | copiée dans closed_accounts, cinq ans, preuve de l'acceptation des conditions (décision 6) ; exportée
+users.terms_accepted_at       | copiée dans closed_accounts, cinq ans, preuve de l'acceptation des conditions (décision 6) ; exportée
+users.sessions_valid_after    | date avant laquelle les jetons d'accès du compte sont refusés, posée par un nouveau mot de passe (audit S-022, migration 043) ; supprimée ; exportée
 users.ghost                   | vrai pour le seul compte « membre supprimé », qui reçoit les contributions anonymisées ; jamais exporté
 
 # Identifiants d'un compte fermé (décision 6 ; décret n° 2021-1362, décisions du 2026-11-23) : nom et e-mail cinq ans
@@ -39,6 +42,11 @@ closed_accounts.terms_accepted_at | gardée cinq ans, preuve de l'acceptation de
 closed_accounts.closed_at         | gardée cinq ans ; jamais exportée (compte fermé)
 closed_accounts.closed_by_admin   | gardé cinq ans ; jamais exporté (compte fermé)
 
+# Nom d'un compte supprimé, réservé pour que personne ne le reprenne (audit S-023, migration 040 ; décision du
+# 2026-12-22) : table à part de closed_accounts, autre finalité ; le nom seul, sans lien vers le compte.
+reserved_usernames.username       | nom en minuscules, réservé un an puis purgé (RunRetention), libérable par un admin ; jamais exporté (compte fermé)
+reserved_usernames.reserved_at    | date de la suppression du compte, purgée avec le nom ; jamais exportée (compte fermé)
+
 # Traces d'identification des auteurs de contenus (décision 6, LCEN) : un an, sans clé étrangère, la trace survivant
 # au compte. L'export les donne au membre (droit d'accès) ; l'exploitant les lit en base, sur réquisition.
 content_traces.id                 | effacée un an après la trace (RunRetention) ; exportée
@@ -48,6 +56,7 @@ content_traces.operation          | sorte de contenu (avis, item…), gardée un
 content_traces.action             | nature de l'opération (création, modification, suppression), gardée un an ; exportée
 content_traces.content_ref        | gardée un an ; exportée
 content_traces.ip                 | adresse IP de l'opération, gardée un an ; exportée
+content_traces.previous_email     | adresse remplacée par un changement d'adresse (audit C-026, décision du 2026-12-22), gardée un an avec la trace, même après la fermeture du compte ; exportée
 content_traces.created_at         | gardée un an ; exportée
 
 # Ce que le membre possède ou écrit.
@@ -81,18 +90,27 @@ relation_history.user_id → users SET NULL   | contributions au catalogue gard�
 loans.borrower_id → users SET NULL          | prêt gardé chez le prêteur, nom de l'emprunteur figé (décision 5) ; exportés (« Empruntés »)
 invitations.created_by → users SET NULL     | invitations envoyées gardées sans auteur, purgées selon la décision 7 ; exportées
 invitations.used_by → users SET NULL        | invitation qui a ouvert le compte gardée sans invité, purgée selon la décision 7 ; non exportée
-moderation_log.target_author_id → users SET NULL | copie du contenu gardée deux ans, sans auteur (décision 7) ; non exportée (les décisions sont dans les notifications)
+moderation_log.target_author_id → users SET NULL | copie du contenu gardée deux ans, sans auteur (décision 7), sauf un profil masqué, que target_id rattache au compte ; non exportée (les décisions sont dans les notifications)
+
+# Cibles sans clé étrangère (audit C-024) : un avis, un commentaire, un article, ou le compte quand la cible est un
+# profil (lot 4c). Décision du mainteneur du 2026-12-22 : un profil masqué ou signalé reste rattaché au compte, même
+# supprimé, le temps du journal ou du signalement : la preuve de la décision (intérêt légitime de la modération) ; la
+# politique de confidentialité le dit.
+moderation_log.target_id (cible : target_kind) | contenu visé ; pour un profil, le compte : l'entrée et sa copie du nom affiché et de la présentation restent deux ans, même après la suppression du compte ; non exporté
+reports.target_id (cible : target_kind)        | contenu signalé ; pour un profil, le compte, gardé avec le signalement (un an après sa clôture), même après la suppression du compte ; exporté au seul signaleur
+moderation_appeals.target_id (cible : target_kind) | contenu dont le masquage est contesté, le compte de l'auteur pour un profil ; supprimé avec la contestation, qui part avec le compte ; exporté
+comments.target_id (cible : target_kind)       | avis ou article commenté, jamais un compte ; suit le commentaire ; exporté
 
 # Actes de modération ou d'administration : la décision reste, sans le nom de qui l'a prise.
-reviews.hidden_by → users SET NULL          | masquage gardé sans nom ; non exporté
-comments.hidden_by → users SET NULL         | masquage gardé sans nom ; non exporté
-item_articles.hidden_by → users SET NULL    | masquage gardé sans nom ; non exporté
-item_articles.reviewed_by → users SET NULL  | validation ou refus gardés sans nom ; non exporté
-proposals.reviewer_id → users SET NULL      | décision gardée sans nom ; non exportée
-reports.handled_by → users SET NULL         | traitement gardé sans nom ; non exporté
+reviews.hidden_by → users SET NULL          | masquage gardé sans nom ; non exporté, ni à qui a décidé ni à l'auteur du contenu (audit S-017)
+comments.hidden_by → users SET NULL         | masquage gardé sans nom ; non exporté, ni à qui a décidé ni à l'auteur du contenu (audit S-017)
+item_articles.hidden_by → users SET NULL    | masquage gardé sans nom ; non exporté, ni à qui a décidé ni à l'auteur du contenu (audit S-017)
+item_articles.reviewed_by → users SET NULL  | validation ou refus gardés sans nom ; non exporté, ni à qui a décidé ni à l'auteur du contenu (audit S-017)
+proposals.reviewer_id → users SET NULL      | décision gardée sans nom ; non exportée, ni à qui a décidé ni à l'auteur du contenu (audit S-017)
+reports.handled_by → users SET NULL         | traitement gardé sans nom ; non exporté, ni à qui a décidé ni à l'auteur du contenu (audit S-017)
 moderation_log.moderator_id → users SET NULL | journal gardé deux ans sans le nom du modérateur (décision 7) ; non exporté
 password_resets.created_by → users SET NULL | lien purgé 30 jours après usage ou expiration (décision 7) ; non exporté
 legal_documents.published_by → users SET NULL | version du texte gardée sans le nom de l'admin qui l'a publiée ; non exportée
 notices.decided_by → users SET NULL          | décision gardée sans le nom du modérateur, purgée un an après (décision 7) ; non exportée
-moderation_appeals.decided_by → users SET NULL | réponse gardée sans le nom du modérateur, purgée deux ans après (décision 7) ; non exportée
-hidden_profiles.hidden_by → users SET NULL   | masquage gardé sans le nom du modérateur ; non exporté
+moderation_appeals.decided_by → users SET NULL | réponse gardée sans le nom du modérateur, purgée deux ans après (décision 7) ; non exportée, ni à qui a décidé ni à l'auteur du contenu (audit S-017)
+hidden_profiles.hidden_by → users SET NULL   | masquage gardé sans le nom du modérateur ; non exporté, ni à qui a décidé ni à l'auteur du contenu (audit S-017)

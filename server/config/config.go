@@ -16,6 +16,14 @@ import (
 // HS256 is only as strong as its key: 32 bytes matches the hash output size.
 const MinJWTSecretLen = 32
 
+// PublicJWTSecrets are the JWT_SECRET values written in the repository (development shell and README, Playwright
+// stack): anyone can read them, so a server behind the production proxy (TRUSTED_PROXY=true) refuses to sign with
+// one (audit S-029). TestPublicSecretsListTheRepository keeps the list in step with the files.
+var PublicJWTSecrets = []string{
+	"dev-secret-dev-secret-dev-secret-0000",
+	"e2e-e2e-e2e-e2e-e2e-e2e-e2e-e2e-e2e-0",
+}
+
 // DefaultExternalUserAgent is sent to the external sources when EXTERNAL_USER_AGENT is unset.
 const DefaultExternalUserAgent = "Collectionnard/1.0 (+https://github.com/Shinsaber/collectionnard)"
 
@@ -127,6 +135,9 @@ func Load() (*Config, error) {
 			return nil, fmt.Errorf("invalid TRUSTED_PROXY: %q (true/false expected)", v)
 		}
 		trustedProxy = b
+	}
+	if trustedProxy && slices.Contains(PublicJWTSecrets, jwtSecret) {
+		return nil, fmt.Errorf("JWT_SECRET is a secret published in the repository (development shell, README, Playwright stack): set a random one, TRUSTED_PROXY=true means a deployment")
 	}
 
 	memberInvites := false

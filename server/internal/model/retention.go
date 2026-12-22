@@ -24,6 +24,12 @@ const (
 	// TraceImport: a catalogue import (file, external source, accepted
 	// proposal), its history naming the entities it wrote.
 	TraceImport = "import"
+	// Changes of the identifiers of an account (audit C-026; décret
+	// n° 2021-1362, art. 7), its id as content: a new email (the previous
+	// one kept in the trace), a new password, a password set by a reset link.
+	TraceEmail         = "email"
+	TracePassword      = "password"
+	TracePasswordReset = "password_reset"
 )
 
 // Nature of a traced operation (décret n° 2021-1362, art. 6 and 7).
@@ -40,6 +46,9 @@ type Trace struct {
 	Action     string // TraceCreate, TraceUpdate or TraceDelete
 	ContentRef string // id of the content, or name of the image
 	IP         string // "" when unknown
+	// PreviousEmail: the address a TraceEmail replaced, "" for any other
+	// trace (decision of the maintainer, 2026-12-22).
+	PreviousEmail string
 }
 
 // Durations of the decision 7 that the store applies (RunRetention). The
@@ -55,4 +64,6 @@ const (
 	RetainSpentLink        = 30 * 24 * time.Hour // reset links, friend links, revoked share links
 	RetainClosedReport     = 365 * 24 * time.Hour
 	RetainModerationLog    = 730 * 24 * time.Hour
+	// Username of a deleted account, kept from reuse (audit S-023, decision of the maintainer of 2026-12-22).
+	RetainReservedName = 365 * 24 * time.Hour
 )

@@ -187,9 +187,8 @@ describe("CollectionAddItemDialog", () => {
 
   it("à l'ouverture, le focus est dans la recherche", async () => {
     await openDialog({ transitions: true });
-    await new Promise((r) => setTimeout(r, 400));
-    await flushPromises();
-    expect(document.activeElement).toBe(searchInput());
+    // Le focus suit la transition d'ouverture : attendu, sans durée fixe (audit Q-034).
+    await vi.waitFor(() => expect(document.activeElement).toBe(searchInput()));
   });
 
   it("item déjà présent : choisir le lot à augmenter fait de l'étape 2 la dernière", async () => {

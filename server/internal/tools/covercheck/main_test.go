@@ -98,7 +98,7 @@ func TestFloorOf(t *testing.T) {
 }
 
 func TestCheck(t *testing.T) {
-	seventy := 70
+	seventySeven := 77
 	pkgs := map[string]tally{
 		".":                {total: 50, covered: 0},
 		"internal/handler": {total: 100, covered: 75},
@@ -107,26 +107,48 @@ func TestCheck(t *testing.T) {
 	}
 	base := func() *floors {
 		return &floors{
-			total:    &seventy,
-			exact:    map[string]int{"internal/handler": 73},
+			total:    &seventySeven,
+			exact:    map[string]int{"internal/handler": 74},
 			defaults: map[string]int{"internal": 90},
 			excluded: map[string]bool{".": true},
 		}
 	}
 
-	t.Run("au-dessus des planchers", func(t *testing.T) {
+	t.Run("au-dessus des planchers, sous la marge", func(t *testing.T) {
+		f := base()
 		var out bytes.Buffer
-		if failures := check(pkgs, base(), &out); len(failures) != 0 {
+		if failures := check(pkgs, f, &out); len(failures) != 0 {
 			t.Fatalf("unexpected failures: %v", failures)
 		}
 		// 85 sur 110 : le paquet exclu ne pèse pas dans le total.
-		for _, want := range []string{"internal/handler", "75.0 %", "total", "77.3 %", "à relever : plancher à 75 %"} {
+		for _, want := range []string{"internal/handler", "75.0 %", "total", "77.3 %"} {
 			if !strings.Contains(out.String(), want) {
 				t.Errorf("output lacks %q:\n%s", want, out.String())
 			}
 		}
+		if strings.Contains(out.String(), "à relever") {
+			t.Errorf("no raise within the margin:\n%s", out.String())
+		}
+	})
+
+	// Audit Q-027 : un plancher dépassé de 2 points fait échouer la vérification, comme sous le plancher ; le seul
+	// signaler laissait le plancher de handler en retard plusieurs lots (82 pour 84,2 au lot D de l'audit du 2026-12-21).
+	t.Run("à relever", func(t *testing.T) {
+		f := base()
+		f.exact["internal/handler"] = 73
+		seventy := 70
+		f.total = &seventy
+		var out bytes.Buffer
+		failures := check(pkgs, f, &out)
+		want := []string{
+			"internal/handler : 75.0 % pour un plancher de 73 %, à relever à 75 % dans ce commit",
+			"total : 77.3 % pour un plancher de 70 %, à relever à 77 % dans ce commit",
+		}
+		if strings.Join(failures, "\n") != strings.Join(want, "\n") {
+			t.Errorf("failures:\n%s\nwant:\n%s", strings.Join(failures, "\n"), strings.Join(want, "\n"))
+		}
 		// Le plancher commun aux autres paquets ne se relève pas paquet par paquet.
-		if strings.Count(out.String(), "à relever") != 2 {
+		if strings.Count(out.String(), "à relever") != 2 || !strings.Contains(out.String(), "à relever : plancher à 75 %") {
 			t.Errorf("expected a raise hint for internal/handler and total only:\n%s", out.String())
 		}
 	})
@@ -205,8 +227,8 @@ func TestRun(t *testing.T) {
 	}
 	mod := write("go.mod", "module "+module+"\n\ngo 1.26.0\n")
 	prof := write("cover.out", profile)
-	ok := write("ok.txt", "total 70\ninternal/... 60\nexclude .\n")
-	low := write("low.txt", "total 70\ninternal/a 61\ninternal/... 60\nexclude .\n")
+	ok := write("ok.txt", "total 79\ninternal/... 60\nexclude .\n")
+	low := write("low.txt", "total 79\ninternal/a 61\ninternal/... 60\nexclude .\n")
 
 	cases := []struct {
 		name   string

@@ -1,6 +1,8 @@
 package config
 
 import (
+	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -154,6 +156,46 @@ func TestLoad_Logs(t *testing.T) {
 		t.Setenv("LOG_RETENTION_DAYS", v)
 		if _, err := Load(); err == nil || !strings.Contains(err.Error(), "LOG_RETENTION_DAYS") {
 			t.Errorf("LOG_RETENTION_DAYS=%q must be refused, got %v", v, err)
+		}
+	}
+}
+
+// Audit S-029 : le secret du shell de développement (flake.nix, README) est public ; un serveur lancé avec lui
+// derrière le proxy de production signerait des jetons que tout le monde peut forger. Il reste permis en
+// développement, sans proxy.
+func TestLoad_PublicSecretRefusedBehindTheProxy(t *testing.T) {
+	t.Setenv("DATABASE_URL", "postgres://u:p@localhost:5432/db")
+	t.Setenv("JWT_SECRET", "dev-secret-dev-secret-dev-secret-0000")
+	t.Setenv("TRUSTED_PROXY", "true")
+	_, err := Load()
+	if err == nil || !strings.Contains(err.Error(), "JWT_SECRET") {
+		t.Fatalf("public secret behind the proxy: want an error naming JWT_SECRET, got %v", err)
+	}
+	t.Setenv("TRUSTED_PROXY", "false")
+	if _, err := Load(); err != nil {
+		t.Fatalf("public secret in development: %v", err)
+	}
+}
+
+// Every JWT_SECRET written in the repository is public, hence refused behind the proxy: a new one (another shell, a
+// script, an example) joins PublicJWTSecrets (audit S-029).
+func TestPublicSecretsListTheRepository(t *testing.T) {
+	literal := regexp.MustCompile(`JWT_SECRET\s*=\s*"([^"]*)"`)
+	found := map[string]bool{}
+	for _, file := range []string{"../../flake.nix", "../../README.md", "../../web/e2e/stack.sh", "../../.github/workflows/ci.yml"} {
+		for _, m := range literal.FindAllStringSubmatch(readFile(t, file), -1) {
+			if len(m[1]) < MinJWTSecretLen {
+				continue // refused anyway
+			}
+			found[m[1]] = true
+			if !slices.Contains(PublicJWTSecrets, m[1]) {
+				t.Errorf("%s: JWT_SECRET %q is missing from PublicJWTSecrets", file, m[1])
+			}
+		}
+	}
+	for _, s := range PublicJWTSecrets {
+		if !found[s] {
+			t.Errorf("PublicJWTSecrets: %q is no longer in the repository, remove it", s)
 		}
 	}
 }

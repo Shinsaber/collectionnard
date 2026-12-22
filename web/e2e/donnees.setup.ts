@@ -8,7 +8,7 @@ import {
   test as setup,
   type APIRequestContext,
 } from "@playwright/test";
-import { AUTH_DIR, DATA_FILE, session, type Donnees } from "./donnees";
+import { AUTH_DIR, CLIENT, DATA_FILE, session, type Donnees } from "./donnees";
 
 const BREAKING_BAD = "e0000000-0000-0000-0000-000000000001";
 const OWNERSHIP = "d0000000-0000-0000-0000-000000000001";
@@ -27,6 +27,7 @@ async function as(
   password = username,
 ) {
   const login = await request.post("/api/v1/auth/login", {
+    headers: CLIENT,
     data: { username, password },
   });
   expect(login.ok(), `connexion de ${username}`).toBeTruthy();
@@ -86,6 +87,7 @@ setup(
       token: string;
     };
     const register = await request.post("/api/v1/auth/register", {
+      headers: CLIENT,
       data: {
         token,
         username: "camille",

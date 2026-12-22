@@ -37,15 +37,17 @@ type MockStore struct {
 	UpdateUserFn                 func(ctx context.Context, id uuid.UUID, in model.UserUpdate) (*model.User, error)
 	UpdateProfileFn              func(ctx context.Context, id uuid.UUID, in model.ProfileUpdate) (*model.User, error)
 	SetPasswordFn                func(ctx context.Context, id uuid.UUID, passwordHash string) error
+	SessionStateFn               func(ctx context.Context, userID uuid.UUID) (*model.SessionState, error)
 	CreateInvitationFn           func(ctx context.Context, tokenHash string, createdBy uuid.UUID, role, note string, expiresAt time.Time) (*model.Invitation, error)
 	GetInvitationFn              func(ctx context.Context, id uuid.UUID) (*model.Invitation, error)
 	ListInvitationsFn            func(ctx context.Context, createdBy *uuid.UUID) ([]model.Invitation, error)
 	DeleteInvitationFn           func(ctx context.Context, id uuid.UUID) error
 	CheckInvitationFn            func(ctx context.Context, tokenHash string) (time.Time, error)
 	RegisterWithInvitationFn     func(ctx context.Context, tokenHash, username, email, passwordHash string, termsVersion *int) (*model.User, error)
-	ChangeEmailFn                func(ctx context.Context, id uuid.UUID, email string) (*model.User, error)
-	ExportAccountFn              func(ctx context.Context, id uuid.UUID) (map[string]json.RawMessage, error)
+	ChangeEmailFn                func(ctx context.Context, id uuid.UUID, email string) (*model.User, string, error)
+	ExportAccountFn              func(ctx context.Context, id uuid.UUID, out store.AccountWriter) error
 	DeleteAccountFn              func(ctx context.Context, id uuid.UUID, erase, byAdmin bool) error
+	ReleaseUsernameFn            func(ctx context.Context, username string) error
 	CreateNoticeFn               func(ctx context.Context, in model.NoticeCreate, tokenHash string) error
 	NoticeStatusByTokenFn        func(ctx context.Context, tokenHash string) (*model.NoticeStatus, error)
 	ListNoticesFn                func(ctx context.Context, status string, pg model.Pagination) ([]model.Notice, int, error)
@@ -66,7 +68,7 @@ type MockStore struct {
 	PendingTermsVersionFn        func(ctx context.Context, userID uuid.UUID) (*int, error)
 	AcceptTermsFn                func(ctx context.Context, userID uuid.UUID, version int) error
 	CreatePasswordResetFn        func(ctx context.Context, userID uuid.UUID, tokenHash string, createdBy uuid.UUID, expiresAt time.Time) error
-	ResetPasswordFn              func(ctx context.Context, tokenHash, passwordHash string) error
+	ResetPasswordFn              func(ctx context.Context, tokenHash, passwordHash string) (uuid.UUID, error)
 	CreateRefreshTokenFn         func(ctx context.Context, userID uuid.UUID, tokenHash string, expiresAt time.Time) error
 	ConsumeRefreshTokenFn        func(ctx context.Context, tokenHash string) (uuid.UUID, error)
 	DeleteRefreshTokenFn         func(ctx context.Context, tokenHash string) error
@@ -145,7 +147,7 @@ type MockStore struct {
 	FindItemsByAttributeFn       func(ctx context.Context, itemTypeID uuid.UUID, path, values []string, fold bool) ([]model.Item, error)
 	ListRelationsBetweenFn       func(ctx context.Context, ids []uuid.UUID) ([]model.ItemRelation, error)
 	ReferencedUploadsFn          func(ctx context.Context) ([]string, error)
-	RecordUploadFn               func(ctx context.Context, userID uuid.UUID, name string, size int64) error
+	RecordUploadFn               func(ctx context.Context, userID uuid.UUID, name string, size, limit int64) (bool, error)
 	UploadUsageFn                func(ctx context.Context, userID uuid.UUID) (int64, error)
 	ForgetUploadsFn              func(ctx context.Context, names []string) error
 	ListRelatedItemCollectionsFn func(ctx context.Context, userID, itemID uuid.UUID) ([]model.RelatedItemCollections, error)

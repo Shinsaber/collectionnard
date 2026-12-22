@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/shinsaber/colec/internal/handler"
 	"github.com/shinsaber/colec/internal/model"
 	"github.com/shinsaber/colec/internal/store"
 	"github.com/shinsaber/colec/internal/testutil"
@@ -45,6 +46,12 @@ func callJSON(t *testing.T, srv *httptest.Server, method, path, token string, bo
 	return resp.StatusCode, e.Error, raw
 }
 
+// callClient posts to a route that opens a session as the application does: with the client header (audit S-015).
+func callClient(t *testing.T, srv *httptest.Server, path string, body any) (int, string, []byte) {
+	t.Helper()
+	return callJSON(t, srv, http.MethodPost, path, "", body, handler.ClientHeader, "1")
+}
+
 func serverWith(mock *testutil.MockStore, memberInvites bool) *httptest.Server {
 	cfg := testutil.TestConfig()
 	cfg.MemberInvites = memberInvites
@@ -73,7 +80,7 @@ func TestRegister(t *testing.T) {
 	srv := serverWith(mock, false)
 	defer srv.Close()
 
-	status, _, raw := callJSON(t, srv, "POST", "/api/v1/auth/register", "",
+	status, _, raw := callClient(t, srv, "/api/v1/auth/register",
 		model.RegisterRequest{Token: "tok", Username: "camille", Email: "camille@example.org", Password: "longenough"})
 	var res model.LoginResponse
 	_ = json.Unmarshal(raw, &res)
@@ -95,7 +102,7 @@ func TestRegister(t *testing.T) {
 		{model.RegisterRequest{Token: "tok", Username: "late", Email: "x@y.z", Password: "longenough"}, 401, "invalid_invitation"},
 		{model.RegisterRequest{Token: "tok", Username: "taken", Email: "x@y.z", Password: "longenough"}, 409, "account_exists"},
 	} {
-		if status, code, raw := callJSON(t, srv, "POST", "/api/v1/auth/register", "", c.req); status != c.status || code != c.code {
+		if status, code, raw := callClient(t, srv, "/api/v1/auth/register", c.req); status != c.status || code != c.code {
 			t.Errorf("%+v: %d %s", c.req, status, raw)
 		}
 	}
@@ -135,7 +142,7 @@ func TestDisabledAccount(t *testing.T) {
 	}
 	srv := serverWith(mock, false)
 	defer srv.Close()
-	if status, code, _ := callJSON(t, srv, "POST", "/api/v1/auth/login", "", model.LoginRequest{Username: "u", Password: "secret-pass"}); status != 401 || code != "account_disabled" {
+	if status, code, _ := callClient(t, srv, "/api/v1/auth/login", model.LoginRequest{Username: "u", Password: "secret-pass"}); status != 401 || code != "account_disabled" {
 		t.Errorf("login: %d %s", status, code)
 	}
 	resp := postSession(t, srv, "/api/v1/auth/refresh", "r", false)
@@ -305,11 +312,11 @@ func TestProfileAndPassword(t *testing.T) {
 		GetUserPasswordHashFn: func(context.Context, uuid.UUID) (string, error) { return string(hash), nil },
 		SetPasswordFn:         func(context.Context, uuid.UUID, string) error { setCalled = true; return nil },
 		GetUserByIDFn:         func(context.Context, uuid.UUID) (*model.User, error) { return testutil.RegularUser(), nil },
-		ResetPasswordFn: func(_ context.Context, h, _ string) error {
+		ResetPasswordFn: func(_ context.Context, h, _ string) (uuid.UUID, error) {
 			if h == "" {
-				return store.ErrNotFound
+				return uuid.Nil, store.ErrNotFound
 			}
-			return nil
+			return testutil.UserID, nil
 		},
 	}
 	noTokens(mock)
@@ -334,10 +341,10 @@ func TestProfileAndPassword(t *testing.T) {
 	if status != 200 || !setCalled || res.Token == "" {
 		t.Errorf("password change: %d %s", status, raw)
 	}
-	if status, _, _ := callJSON(t, srv, "POST", "/api/v1/auth/reset-password", "", model.ResetPasswordRequest{Token: "t", Password: "brand-new-pass"}); status != 204 {
+	if status, _, _ := callClient(t, srv, "/api/v1/auth/reset-password", model.ResetPasswordRequest{Token: "t", Password: "brand-new-pass"}); status != 204 {
 		t.Errorf("reset: %d", status)
 	}
-	if status, code, _ := callJSON(t, srv, "POST", "/api/v1/auth/reset-password", "", model.ResetPasswordRequest{Token: "t", Password: "short"}); status != 400 || code != "weak_password" {
+	if status, code, _ := callClient(t, srv, "/api/v1/auth/reset-password", model.ResetPasswordRequest{Token: "t", Password: "short"}); status != 400 || code != "weak_password" {
 		t.Errorf("reset weak: %d %s", status, code)
 	}
 }

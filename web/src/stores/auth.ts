@@ -17,6 +17,7 @@ import type {
 } from "@/api/types";
 import { clearOfflineData } from "@/lib/offlineDb";
 import { clearScanEntries } from "@/lib/scanEntries";
+import { readStored, removeStored, writeStored } from "@/lib/storage";
 import { useOfflineStore } from "@/stores/offline";
 import axios from "axios";
 
@@ -42,6 +43,8 @@ export const useAuthStore = defineStore("auth", () => {
   // dans le cookie que la réponse a posé.
   function openSession(res: LoginResponse) {
     keepSession(res.token, res.user.id);
+    // Le cookie de la nouvelle session remplace l'ancien : une déconnexion en attente n'a plus d'objet (S-027).
+    removeStored("pendingLogout");
     token.value = res.token;
     user.value = res.user;
   }
@@ -102,19 +105,48 @@ export const useAuthStore = defineStore("auth", () => {
     await clearOfflineData();
   }
 
-  async function logout() {
+  /**
+   * Ferme la session sur l'appareil, puis sur le serveur. Renvoie `false` quand le serveur n'a pas pu être joint : la
+   * révocation est notée sur l'appareil et rejouée au retour du réseau (`finishLogout`, audit S-027) ; jusque-là, le
+   * cookie, que les outils du navigateur montrent, resterait valide.
+   */
+  async function logout(): Promise<boolean> {
     const open = !!sessionAccount();
     clearSession();
     // La copie hors ligne (lot E5) et la liste du scanner (audit U-030) appartiennent à l'utilisateur : effacées.
     clearScanEntries();
     await clearOfflineData();
-    if (open) {
-      try {
-        await authApi.logout();
-      } catch {
-        /* révocation côté serveur impossible (réseau) : la session locale est déjà purgée */
+    return open ? revokeSession() : true;
+  }
+
+  /** Révoque la session du cookie auprès du serveur ; sans réponse, ou sur une panne, la note pour plus tard. */
+  async function revokeSession(): Promise<boolean> {
+    try {
+      await authApi.logout();
+    } catch (e) {
+      // Une réponse 4xx dit qu'il n'y a plus rien à révoquer (cookie expiré ou déjà effacé).
+      const answered =
+        axios.isAxiosError(e) && !!e.response && e.response.status < 500;
+      if (!answered) {
+        writeStored("pendingLogout", "1");
+        return false;
       }
     }
+    removeStored("pendingLogout");
+    return true;
+  }
+
+  /**
+   * Termine une déconnexion restée en attente faute de réseau (audit S-027) : appelé au lancement de l'application et
+   * au retour du réseau. Une session ouverte depuis a remplacé le cookie : plus rien à révoquer sur l'appareil.
+   */
+  async function finishLogout(): Promise<void> {
+    if (readStored("pendingLogout") === null) return;
+    if (sessionAccount()) {
+      removeStored("pendingLogout");
+      return;
+    }
+    await revokeSession();
   }
 
   return {
@@ -131,5 +163,6 @@ export const useAuthStore = defineStore("auth", () => {
     deleteAccount,
     fetchMe,
     logout,
+    finishLogout,
   };
 });

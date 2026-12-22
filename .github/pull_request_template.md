@@ -8,8 +8,8 @@ Politique de tests : `docs/tests.md`. Cocher, ou écrire « sans objet » et pou
       type de paquet (tableau du § 5).
 - [ ] **Bug corrigé** : un test de non-régression, écrit avant le correctif et vu en échec, avec son commentaire
       d'origine (`// Audit S-008`).
-- [ ] **Couverture** : aucun plancher baissé (`server/coverage-floors.txt`, `web/vite.config.ts`) ; un plancher dépassé
-      de 2 points est relevé.
+- [ ] **Couverture** : aucun plancher baissé (`server/coverage-floors.txt`, `web/scripts/coverage-floors.mjs`) ; un
+      plancher dépassé de 2 points est relevé (la CI échoue sinon).
 - [ ] **Tests de garde** : aucune entrée ajoutée à une liste d'exceptions (`server/internal/*/testdata/*.txt`,
       `web/tests/*.json`) ; les entrées devenues inutiles sont retirées.
 - [ ] Ni `t.Skip`, ni `it.skip`, ni `.only`.

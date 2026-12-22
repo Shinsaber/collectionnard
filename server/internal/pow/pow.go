@@ -42,6 +42,9 @@ type Issuer struct {
 	max int
 	ttl time.Duration
 	now func() time.Time
+	// started: the challenges issued before are refused, the list of those used
+	// having been lost with the previous process (audit S-024).
+	started time.Time
 
 	mu   sync.Mutex
 	used map[string]time.Time // salt → expiry
@@ -50,7 +53,8 @@ type Issuer struct {
 // NewIssuer returns an issuer whose challenges are signed with key, ask for a
 // number below max and expire after ttl.
 func NewIssuer(key []byte, max int, ttl time.Duration) *Issuer {
-	return &Issuer{key: key, max: max, ttl: ttl, now: time.Now, used: map[string]time.Time{}}
+	return &Issuer{key: key, max: max, ttl: ttl, now: time.Now, started: time.Now().Truncate(time.Second),
+		used: map[string]time.Time{}}
 }
 
 // Hash is the hex SHA-256 of the salt followed by the number in decimal.
@@ -82,10 +86,14 @@ func (i *Issuer) New() (Challenge, error) {
 }
 
 // Verify tells whether s solves a challenge of this issuer, not expired and
-// not used before; a solution accepted once is refused afterwards.
+// not used before; a solution accepted once is refused afterwards. The list of
+// the solutions used lives in memory: a challenge issued before this issuer
+// started is refused, or a restart would let a solution be used again until it
+// expires; the browser asks for another (audit S-024).
 func (i *Issuer) Verify(s Solution) bool {
 	now := i.now()
-	if s.Expires <= now.Unix() || s.Number < 0 || s.Number >= i.max {
+	issued := time.Unix(s.Expires, 0).Add(-i.ttl)
+	if s.Expires <= now.Unix() || issued.Before(i.started) || s.Number < 0 || s.Number >= i.max {
 		return false
 	}
 	if !hmac.Equal([]byte(i.sign(s.Salt, s.Hash, s.Expires)), []byte(s.Signature)) || Hash(s.Salt, s.Number) != s.Hash {

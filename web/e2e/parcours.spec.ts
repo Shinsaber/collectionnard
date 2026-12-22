@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { donnees } from "./donnees";
+import { CLIENT, donnees } from "./donnees";
 
 // Parcours de bout en bout (Phase 8, lot 6 ; docs/tests.md § 8) : ce que font un nouveau membre et un visiteur, de
 // l'invitation à la suppression du compte, sur la pile jetable (`stack.sh`). Une fois, au bureau : la mise en page
@@ -95,6 +95,7 @@ test("un membre invité s'inscrit, range un item, donne son avis, exporte puis s
 
   // Le compte n'existe plus : il ne se connecte plus.
   const connexion = await page.request.post("/api/v1/auth/login", {
+    headers: CLIENT,
     data: MEMBRE,
   });
   expect(connexion.status()).toBe(401);

@@ -1,10 +1,12 @@
 package handler_test
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"slices"
@@ -116,7 +118,7 @@ func TestContentLeavesATrace(t *testing.T) {
 		t.Fatalf("profile: %d %s", status, raw)
 	}
 	register := func(name string) int {
-		status, _, _ := callJSON(t, srv, "POST", "/api/v1/auth/register", "",
+		status, _, _ := callClient(t, srv, "/api/v1/auth/register",
 			model.RegisterRequest{Token: "tok", Username: name, Email: name + "@example.org", Password: "longenough"})
 		return status
 	}
@@ -294,5 +296,104 @@ func TestWritesLeaveATraceWithTheirNature(t *testing.T) {
 		if !slices.Equal(got, s.want) {
 			t.Errorf("%s %s: traces %+v, want %+v", s.method, s.path, got, s.want)
 		}
+	}
+}
+
+// Audit Q-026 : la trace d'un contenu écrit est due même si le client a coupé la connexion entre-temps (le contexte
+// de la requête finit avec elle) : son enregistrement ne suit pas la fin de la requête.
+func TestTraceOutlivesTheRequest(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	traceErr := errors.New("no trace recorded")
+	mock := &testutil.MockStore{
+		UpdateProfileFn: func(_ context.Context, id uuid.UUID, _ model.ProfileUpdate) (*model.User, error) {
+			cancel() // le client s'en va pendant l'écriture
+			return &model.User{ID: id, Username: "camille"}, nil
+		},
+		RecordTraceFn: func(c context.Context, _ model.Trace) error {
+			traceErr = c.Err()
+			return traceErr
+		},
+	}
+	body, _ := json.Marshal(model.ProfileUpdate{Bio: "Collectionne."})
+	req := httptest.NewRequest(http.MethodPut, "/api/v1/me/profile", bytes.NewReader(body)).WithContext(ctx)
+	req.Header = testutil.MergeHeaders(req.Header, testutil.AuthHeader(testutil.UserToken()))
+	testutil.NewTestHandler(mock).Router().ServeHTTP(httptest.NewRecorder(), req)
+	if traceErr != nil {
+		t.Errorf("the trace was recorded with the context of a request that ended: %v", traceErr)
+	}
+}
+
+// Audit C-026 : changer son adresse électronique ou son mot de passe, ou le réinitialiser par un lien, laisse une
+// trace d'identification (décret n° 2021-1362, art. 7) ; celle d'un changement d'adresse garde l'ancienne (décision
+// du mainteneur du 2026-12-22). Un changement refusé n'en laisse aucune.
+func TestAccountChangesLeaveATrace(t *testing.T) {
+	var mu sync.Mutex
+	var traces []model.Trace
+	memberID := uuid.New() // le compte du lien de réinitialisation : aucun jeton ne le nomme
+	resets := 0
+	mock := &testutil.MockStore{
+		RecordTraceFn: func(_ context.Context, tr model.Trace) error {
+			mu.Lock()
+			defer mu.Unlock()
+			traces = append(traces, tr)
+			return nil
+		},
+		ChangeEmailFn: func(_ context.Context, id uuid.UUID, email string) (*model.User, string, error) {
+			if email == "pris@example.org" {
+				return nil, "", store.ErrConflict
+			}
+			return &model.User{ID: id, Username: "camille", Email: email}, "ancienne@example.org", nil
+		},
+		SetPasswordFn: func(context.Context, uuid.UUID, string) error { return nil },
+		GetUserByIDFn: func(context.Context, uuid.UUID) (*model.User, error) { return testutil.RegularUser(), nil },
+		ResetPasswordFn: func(context.Context, string, string) (uuid.UUID, error) {
+			resets++
+			if resets > 1 { // lien déjà servi
+				return uuid.Nil, store.ErrNotFound
+			}
+			return memberID, nil
+		},
+	}
+	withPassword(t, mock)
+	noTokens(mock)
+	srv := testutil.NewTestServer(mock)
+	defer srv.Close()
+	tok := testutil.UserToken()
+
+	for _, c := range []struct {
+		name, method, path string
+		body               any
+		status             int
+	}{
+		{"adresse", "PUT", "/api/v1/me/email", model.EmailChange{Email: "nouvelle@example.org", CurrentPassword: "secret"}, http.StatusOK},
+		{"adresse prise", "PUT", "/api/v1/me/email", model.EmailChange{Email: "pris@example.org", CurrentPassword: "secret"}, http.StatusConflict},
+		{"adresse, mauvais mot de passe", "PUT", "/api/v1/me/email", model.EmailChange{Email: "autre@example.org", CurrentPassword: "faux"}, http.StatusForbidden},
+		{"mot de passe", "PUT", "/api/v1/me/password", model.PasswordChange{CurrentPassword: "secret", NewPassword: "new-password"}, http.StatusOK},
+		{"mot de passe trop court", "PUT", "/api/v1/me/password", model.PasswordChange{CurrentPassword: "secret", NewPassword: "short"}, http.StatusBadRequest},
+	} {
+		if status, _, raw := callJSON(t, srv, c.method, c.path, tok, c.body); status != c.status {
+			t.Fatalf("%s: %d %s", c.name, status, raw)
+		}
+	}
+	for i, want := range []int{http.StatusNoContent, http.StatusUnauthorized} {
+		if status, _, raw := callClient(t, srv, "/api/v1/auth/reset-password",
+			model.ResetPasswordRequest{Token: "t", Password: "brand-new-pass"}); status != want {
+			t.Fatalf("reset %d: %d %s", i, status, raw)
+		}
+	}
+
+	mu.Lock()
+	got := append([]model.Trace(nil), traces...)
+	mu.Unlock()
+	me := testutil.UserID.String()
+	want := []model.Trace{
+		{UserID: testutil.UserID, Operation: model.TraceEmail, Action: model.TraceUpdate, ContentRef: me,
+			PreviousEmail: "ancienne@example.org", IP: "127.0.0.1"},
+		{UserID: testutil.UserID, Operation: model.TracePassword, Action: model.TraceUpdate, ContentRef: me, IP: "127.0.0.1"},
+		{UserID: memberID, Operation: model.TracePasswordReset, Action: model.TraceUpdate, ContentRef: memberID.String(), IP: "127.0.0.1"},
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("traces:\n got %+v\nwant %+v", got, want)
 	}
 }

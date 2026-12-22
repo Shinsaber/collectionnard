@@ -44,14 +44,21 @@ if (typeof window !== "undefined" && !("ResizeObserver" in window)) {
 
 // vue-i18n : installé sur tous les montages de composants (langue par défaut : fr).
 import { config } from "@vue/test-utils";
-import { i18n } from "@/i18n";
+import { i18n, LANGS, loadLang } from "@/i18n";
 
 config.global.plugins = [...(config.global.plugins ?? []), i18n];
+// Toutes les langues chargées d'avance : un test passe en anglais sans attendre son catalogue,
+// que l'application charge à la demande (audit Q-032, `composables/useLang.test.ts`).
+await Promise.all(LANGS.map(loadLang));
 
 // jsdom annonce `en-US` : on fige la langue des tests sur le français (useLang lit
-// d'abord la préférence mémorisée).
-try {
-  localStorage.setItem("colec-lang", "fr");
-} catch {
-  /* stockage indisponible */
+// d'abord la préférence mémorisée). Seulement sous jsdom : dans un fichier en environnement
+// `node`, `localStorage` est le Web Storage natif de Node, qui avertit à chaque accès sans
+// `--localstorage-file` (audit Q-035).
+if (typeof window !== "undefined") {
+  try {
+    window.localStorage.setItem("colec-lang", "fr");
+  } catch {
+    /* stockage indisponible */
+  }
 }

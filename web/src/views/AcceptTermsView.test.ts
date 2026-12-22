@@ -4,6 +4,7 @@ import ElementPlus from "element-plus";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createMemoryHistory, createRouter } from "vue-router";
 import type { LegalDocument } from "@/api/types";
+import { openSession } from "@/api/session";
 import { useAuthStore } from "@/stores/auth";
 import { expectAccessible } from "../../tests/a11y";
 import AcceptTermsView from "./AcceptTermsView.vue";
@@ -96,11 +97,34 @@ describe("AcceptTermsView", () => {
     expect(wrapper.text()).toContain("Version 3");
   });
 
+  // Audit S-026 : les conditions promettent qu'on peut les refuser et supprimer son compte ; le serveur laisse passer
+  // l'export et la suppression, la page les propose, sans le changement d'adresse.
+  it("refuser, c'est aussi pouvoir partir avec ses données", async () => {
+    const { wrapper } = await mountAt("/accept-terms");
+    expect(wrapper.find('[data-test="export-account"]').exists()).toBe(true);
+    expect(wrapper.find('[data-test="delete-account"]').exists()).toBe(true);
+    expect(wrapper.find('[data-test="email-form"]').exists()).toBe(false);
+  });
+
   it("refuser, c'est se déconnecter", async () => {
     const { wrapper, router } = await mountAt("/accept-terms");
     await wrapper.get('[data-test="refuse-terms"]').trigger("click");
     await flushPromises();
     expect(useAuthStore().user).toBeNull();
     expect(router.currentRoute.value.name).toBe("login");
+  });
+
+  it("sans réseau, se déconnecte quand même et dit que le serveur reste à prévenir", async () => {
+    // Audit S-027.
+    auth.logout.mockRejectedValue(new Error("réseau"));
+    openSession("access-1", "u1");
+    const { wrapper, router } = await mountAt("/accept-terms");
+    await wrapper.get('[data-test="refuse-terms"]').trigger("click");
+    await flushPromises();
+    expect(router.currentRoute.value.name).toBe("login");
+    expect(
+      document.body.querySelector(".el-message--warning")?.textContent,
+    ).toContain("le serveur n'a pas pu être prévenu");
+    localStorage.removeItem("colec-logout-pending");
   });
 });

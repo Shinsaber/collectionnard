@@ -30,6 +30,8 @@ export default {
     title: "Mes données",
     intro:
       "À tout moment, téléchargez tout ce que l'application garde de vous, changez votre adresse e-mail ou supprimez votre compte.",
+    leaveIntro:
+      "Vous refusez les nouvelles conditions ? Téléchargez tout ce que l'application garde de vous, puis supprimez votre compte.",
     exportTitle: "Exporter mes données",
     exportHelp:
       "Un fichier JSON : votre compte, vos collections, avis, commentaires, prêts, cadeaux, amis, notifications…",
@@ -41,7 +43,7 @@ export default {
     emailChanged: "Adresse e-mail changée.",
     deleteTitle: "Supprimer mon compte",
     deleteHelp:
-      "La suppression est immédiate et définitive. Vos collections, prêts, cadeaux réservés, amis et notifications partent avec le compte ; vos contributions au catalogue restent, sans votre nom. Comme la loi le demande à l'hébergeur, votre nom d'utilisateur et votre adresse sont gardés cinq ans, l'empreinte de votre mot de passe un an, puis effacés.",
+      "La suppression est immédiate et définitive. Vos collections, prêts, cadeaux réservés, amis et notifications partent avec le compte ; vos contributions au catalogue restent, sans votre nom. Comme la loi le demande à l'hébergeur, votre nom d'utilisateur et votre adresse sont gardés cinq ans, l'empreinte de votre mot de passe un an, puis effacés. Votre nom reste réservé un an : personne ne peut s'inscrire sous ce nom, vous non plus, sauf si un administrateur le libère.",
     delete: "Supprimer mon compte…",
     dialogTitle: "Supprimer mon compte",
     dialogExport:
@@ -115,7 +117,7 @@ export default {
     delete: "Supprimer",
     deleteFor: "Supprimer le compte de {name}",
     deleteConfirm:
-      "Supprimer le compte de {name} ? Ses avis, commentaires et articles sont effacés, son nom et son adresse gardés cinq ans (obligation de l'hébergeur). Cette action ne s'annule pas.",
+      "Supprimer le compte de {name} ? Ses avis, commentaires et articles sont effacés, son nom et son adresse gardés cinq ans (obligation de l'hébergeur), son nom réservé un an. Cette action ne s'annule pas.",
     deleted: "Compte de {name} supprimé.",
     resetLinkTitle: "Réinitialisation du mot de passe de {name}",
     disable: "Désactiver",
@@ -127,5 +129,16 @@ export default {
       "Donner le rôle « {role} » à {name} ? Ses nouveaux droits s'appliquent aussitôt.",
     demoteConfirm:
       "Retirer le rôle « Admin » à {name} ? Son compte devient « {role} ».",
+  },
+  // Audit S-023 : le nom d'un compte supprimé reste réservé un an ; l'admin le libère pour son ancien titulaire.
+  reserved: {
+    title: "Noms réservés",
+    help: "Le nom d'un compte supprimé reste réservé un an : personne ne peut s'inscrire sous ce nom, pas même son ancien titulaire, que rien ne permet de reconnaître. Si vous l'avez reconnu, libérez son nom avant de l'inviter.",
+    username: "Nom d'utilisateur",
+    release: "Libérer",
+    confirm:
+      "Libérer le nom « {name} » ? Toute personne invitée pourra s'inscrire sous ce nom.",
+    released: "Le nom « {name} » est libéré.",
+    notReserved: "Aucun nom « {name} » n'est réservé.",
   },
 };

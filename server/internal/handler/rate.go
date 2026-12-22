@@ -21,6 +21,9 @@ const (
 	rateReports      = 20
 	rateReactions    = 300
 	rateSweepEntries = 10000
+	// Checks of the current password per hour (PUT /me/email, PUT /me/password, DELETE /me), admins included: the
+	// stolen token of an admin is the worst case (audit S-025).
+	ratePasswordChecks = 10
 )
 
 // hourlyLimit counts the writes of each (account, action) per window (an hour
@@ -87,9 +90,14 @@ func (h *Handler) limitedIn(w http.ResponseWriter, r *http.Request, action strin
 	if ok {
 		return false
 	}
+	respondRateLimited(w, action, max, per, retry)
+	return true
+}
+
+// respondRateLimited answers 429 rate_limited for action, limited to max per window (per names it), retry to wait.
+func respondRateLimited(w http.ResponseWriter, action string, max int, per string, retry time.Duration) {
 	seconds := int(retry.Seconds()) + 1
 	w.Header().Set("Retry-After", strconv.Itoa(seconds))
 	respondError(w, http.StatusTooManyRequests, "rate_limited",
 		fmt.Sprintf("too many %s (%d per %s), retry in %d s", action, max, per, seconds))
-	return true
 }

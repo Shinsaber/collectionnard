@@ -122,7 +122,7 @@ describe("ExternalImportView", () => {
       updated_at: "",
     };
     Object.values(api).forEach((m) => m.mockReset());
-    useLang().setLang("fr");
+    await useLang().setLang("fr");
     await nextTick();
   });
 
@@ -337,7 +337,7 @@ describe("ExternalImportView — corrections avant la simulation", () => {
       updated_at: "",
     };
     Object.values(api).forEach((m) => m.mockReset());
-    useLang().setLang("fr");
+    await useLang().setLang("fr");
     await nextTick();
   });
 

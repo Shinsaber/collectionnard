@@ -92,6 +92,8 @@ func TestProposalDecisionRoutes(t *testing.T) {
 	c := &proposalCalls{}
 	pending := proposalMock(model.ProposalPending, c)
 	accepted := proposalMock(model.ProposalAccepted, c)
+	ownPending := proposalMock(model.ProposalPending, c)
+	ownPending.SessionStateFn = asRole(model.RoleContributor)
 	draft := proposalMock(model.ProposalDraft, c)
 	path := "/proposals/" + someID.String()
 	decided := func(status, kind string) func(t *testing.T, b []byte) {
@@ -112,7 +114,9 @@ func TestProposalDecisionRoutes(t *testing.T) {
 		{"request changes (contributor)", "POST", path + "/request-changes", testutil.ContributorToken(), comment, pending, 200,
 			decided(model.ProposalChangesRequested, model.NotifyProposalChangesRequested)},
 		{"request changes (member)", "POST", path + "/request-changes", tokenFor(t, authorID, "user"), comment, pending, 403, nil},
-		{"request changes on my own proposal", "POST", path + "/request-changes", tokenFor(t, testutil.UserID, "contributor"), comment, pending, 403, nil},
+		// The author (UserID) is a contributor here: the role comes from the account, not from the token (audit S-022).
+		{"request changes on my own proposal", "POST", path + "/request-changes", testutil.UserToken(), comment, ownPending, 403,
+			codeIs("own_proposal")},
 		{"request changes on a decided proposal", "POST", path + "/request-changes", testutil.AdminToken(), comment, accepted, 409, nil},
 		{"request changes without a comment", "POST", path + "/request-changes", testutil.AdminToken(), `{"comment":" "}`, pending, 400, nil},
 		{"request changes on a draft: invisible", "POST", path + "/request-changes", testutil.AdminToken(), comment, draft, 404, nil},

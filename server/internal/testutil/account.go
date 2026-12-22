@@ -2,7 +2,6 @@ package testutil
 
 import (
 	"context"
-	"encoding/json"
 	"time"
 
 	"github.com/google/uuid"
@@ -11,6 +10,28 @@ import (
 )
 
 // MockStore methods of the accounts (P4-0); an unset XxxFn answers store.ErrNotFound.
+
+// fixtureRoles are the roles of the accounts of the fixtures; any other account is a member.
+var fixtureRoles = map[uuid.UUID]string{
+	AdminID:       model.RoleAdmin,
+	ContributorID: model.RoleContributor,
+	ModeratorID:   model.RoleModerator,
+}
+
+// SessionState: unset, the account exists, is enabled, has no terms to accept
+// and holds the role of its fixture (AdminToken, ModeratorToken,
+// ContributorToken; any other account is a member). A test of what the server
+// reads of an account at each request sets SessionStateFn (audits S-022, S-026).
+func (m *MockStore) SessionState(ctx context.Context, userID uuid.UUID) (*model.SessionState, error) {
+	if m.SessionStateFn != nil {
+		return m.SessionStateFn(ctx, userID)
+	}
+	role, ok := fixtureRoles[userID]
+	if !ok {
+		role = model.RoleUser
+	}
+	return &model.SessionState{Role: role}, nil
+}
 
 func (m *MockStore) GetUserPasswordHash(ctx context.Context, id uuid.UUID) (string, error) {
 	if m.GetUserPasswordHashFn != nil {
@@ -96,30 +117,37 @@ func (m *MockStore) CreatePasswordReset(ctx context.Context, userID uuid.UUID, t
 	return store.ErrNotFound
 }
 
-func (m *MockStore) ResetPassword(ctx context.Context, tokenHash, passwordHash string) error {
+func (m *MockStore) ResetPassword(ctx context.Context, tokenHash, passwordHash string) (uuid.UUID, error) {
 	if m.ResetPasswordFn != nil {
 		return m.ResetPasswordFn(ctx, tokenHash, passwordHash)
 	}
-	return store.ErrNotFound
+	return uuid.Nil, store.ErrNotFound
 }
 
-func (m *MockStore) ChangeEmail(ctx context.Context, id uuid.UUID, email string) (*model.User, error) {
+func (m *MockStore) ChangeEmail(ctx context.Context, id uuid.UUID, email string) (*model.User, string, error) {
 	if m.ChangeEmailFn != nil {
 		return m.ChangeEmailFn(ctx, id, email)
 	}
-	return nil, store.ErrNotFound
+	return nil, "", store.ErrNotFound
 }
 
-func (m *MockStore) ExportAccount(ctx context.Context, id uuid.UUID) (map[string]json.RawMessage, error) {
+func (m *MockStore) ExportAccount(ctx context.Context, id uuid.UUID, out store.AccountWriter) error {
 	if m.ExportAccountFn != nil {
-		return m.ExportAccountFn(ctx, id)
+		return m.ExportAccountFn(ctx, id, out)
 	}
-	return nil, store.ErrNotFound
+	return store.ErrNotFound
 }
 
 func (m *MockStore) DeleteAccount(ctx context.Context, id uuid.UUID, erase, byAdmin bool) error {
 	if m.DeleteAccountFn != nil {
 		return m.DeleteAccountFn(ctx, id, erase, byAdmin)
+	}
+	return store.ErrNotFound
+}
+
+func (m *MockStore) ReleaseUsername(ctx context.Context, username string) error {
+	if m.ReleaseUsernameFn != nil {
+		return m.ReleaseUsernameFn(ctx, username)
 	}
 	return store.ErrNotFound
 }

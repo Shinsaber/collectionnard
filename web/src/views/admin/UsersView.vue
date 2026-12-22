@@ -112,6 +112,8 @@
 
     <InvitationsCard admin />
 
+    <ReservedNameCard />
+
     <OneTimeLinkDialog
       :url="link"
       :title="t('account.users.resetLinkTitle', { name: linkFor })"
@@ -122,7 +124,8 @@
 </template>
 
 <script setup lang="ts">
-// Comptes de l'instance (admin, P4-0) : rôle, activation, lien de réinitialisation ; invitations.
+// Comptes de l'instance (admin, P4-0) : rôle, activation, lien de réinitialisation ; invitations ; noms réservés des
+// comptes supprimés (audit S-023).
 import { onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { userApi } from "@/api/client";
@@ -132,6 +135,7 @@ import { useConfirmDialog } from "@/composables/useConfirmDialog";
 import { useReasonPrompt } from "@/composables/useReasonPrompt";
 import PageHeader from "@/components/common/PageHeader.vue";
 import InvitationsCard from "@/components/account/InvitationsCard.vue";
+import ReservedNameCard from "@/components/account/ReservedNameCard.vue";
 import OneTimeLinkDialog from "@/components/account/OneTimeLinkDialog.vue";
 import UserAvatar from "@/components/account/UserAvatar.vue";
 import type { User, UserUpdate } from "@/api/types";

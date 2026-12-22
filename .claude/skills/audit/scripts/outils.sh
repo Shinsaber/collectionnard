@@ -54,10 +54,10 @@ run gofmt server sh -c 'gofmt -l . ; test -z "$(gofmt -l .)"'
 run go-vet server go vet ./...
 run golangci-lint server golangci-lint run ./...
 if [ $RAPIDE = 0 ]; then
-  run go-test server go test -cover ./...
+  run go-test server go test -shuffle=on -cover ./...
   # Profil fusionné (unitaires + intégration) face aux planchers de coverage-floors.txt : demande PostgreSQL
   # (DATABASE_URL ; « code 1 » sans base : couverture non mesurée, à dire dans le rapport).
-  run go-couverture server sh -c 'go test -tags integration -coverpkg=./... -coverprofile="$0/cover.out" ./... >"$0/go-integration.txt" 2>&1; rc=$?; grep -E "^(FAIL|---)" "$0/go-integration.txt"; go run ./internal/tools/covercheck "$0/cover.out"; exit $(( rc | $? ))' "$OUT"
+  run go-couverture server sh -c 'go test -tags integration -shuffle=on -coverpkg=./... -coverprofile="$0/cover.out" ./... >"$0/go-integration.txt" 2>&1; rc=$?; grep -E "^(FAIL|---)" "$0/go-integration.txt"; go run ./internal/tools/covercheck "$0/cover.out"; exit $(( rc | $? ))' "$OUT"
   run govulncheck server govulncheck ./...
 fi
 run go-outdated server go list -m -u -f '{{if .Update}}{{.Path}} {{.Version}} -> {{.Update.Version}}{{end}}' all
@@ -108,8 +108,11 @@ for (const [k,v] of Object.entries({...p.dependencies})) {
   grep -rn 'pool\.Begin' server/internal/store --include='*.go' --exclude='*_test.go' || echo aucun
   echo; echo "## catch silencieux côté front"
   grep -rnE 'catch\s*(\([^)]*\))?\s*\{\s*\}' web/src --include='*.ts' --include='*.vue' || echo aucun
-  echo; echo "## axios importé hors api/client.ts (règle : un seul point d'appel HTTP)"
-  grep -rlnE "from ['\"]axios['\"]" web/src --include='*.ts' --include='*.vue' --exclude='*.test.ts' | grep -v 'api/client.ts' || echo aucun
+  echo; echo "## axios hors api/client.ts pour autre chose qu'isAxiosError (règle : un seul point d'appel HTTP ; garde G7)"
+  # Même règle qu'axiosMisuses (web/tests/conventions.ts) : isAxiosError et les types sont permis, commentaires ignorés.
+  grep -rnE '\baxios\b' web/src --include='*.ts' --include='*.vue' --exclude='*.test.ts' | grep -v 'api/client.ts' \
+    | grep -vE "^[^:]+:[0-9]+:\s*(//|/\*|\*)|import type .* from ['\"]axios['\"]|import \{ *isAxiosError *\} from ['\"]axios['\"]|import axios from ['\"]axios['\"]|axios\.isAxiosError\(" \
+    | grep . || echo aucun
   echo; echo "## Couleurs Tailwind brutes ou variante dark: dans les vues et composants (règle : utilitaires sémantiques)"
   grep -rnoE '\b(bg|text|border|ring|from|to)-(gray|slate|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-[0-9]{2,3}\b|\bdark:[a-z-]+' web/src/views web/src/components --include='*.vue' | sort | uniq -c | sort -rn | head -40 | grep . || echo aucun
   echo; echo "## any explicites en TypeScript"
@@ -146,16 +149,17 @@ for (const [k,v] of Object.entries({...p.dependencies})) {
 # ---- Documentation : tableaux, liens, motifs périmés (audit C-013) -------------
 {
   echo "## Fichiers de docs/ absents du tableau du README ou de CLAUDE.md (rapports datés d'audit exceptés)"
+  # Une ligne de dossier (« (docs/modeles/) ») couvre les fichiers qu'il contient.
   manque=0
-  for f in $(find docs -name '*.md' | grep -vE '^docs/audits/[0-9]{4}-[0-9]{2}-[0-9]{2}\.md$' | sort); do
+  for f in $(find docs -name '*.md' | grep -vE '^docs/audits/[0-9]{4}-[0-9]{2}-[0-9]{2}(-[0-9]+)?\.md$' | sort); do
     for idx in README.md CLAUDE.md; do
-      grep -qF "($f)" "$idx" || { echo "$f absent de $idx"; manque=1; }
+      grep -qF "($f)" "$idx" || grep -qF "($(dirname "$f")/)" "$idx" || { echo "$f absent de $idx"; manque=1; }
     done
   done
   [ "$manque" = 0 ] && echo aucun
-  echo; echo "## Liens relatifs cassés (README, CLAUDE.md, docs/)"
+  echo; echo "## Liens relatifs cassés (README, CLAUDE.md, docs/ ; rapports datés d'audit exceptés, figés à leur date)"
   casse=0
-  for md in README.md CLAUDE.md server/CLAUDE.md web/CLAUDE.md $(find docs -name '*.md'); do
+  for md in README.md CLAUDE.md server/CLAUDE.md web/CLAUDE.md $(find docs -name '*.md' | grep -vE '^docs/audits/[0-9]{4}-[0-9]{2}-[0-9]{2}(-[0-9]+)?\.md$'); do
     for lien in $(grep -oE '\]\([^)#[:space:]]+' "$md" | sed 's/^](//' | grep -vE '^(https?|mailto):'); do
       [ -e "$(dirname "$md")/$lien" ] || { echo "$md -> $lien"; casse=1; }
     done

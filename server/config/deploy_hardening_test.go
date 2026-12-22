@@ -1,0 +1,151 @@
+package config
+
+// Guards on the hardening of the example deployment (audit of 2026-12-21, lot B): docker-compose.prod.yml, the
+// Dockerfiles and the CI keep what the audit asked for.
+
+import (
+	"net/url"
+	"regexp"
+	"strings"
+	"testing"
+
+	"github.com/shinsaber/colec/internal/dbmigrate"
+	"gopkg.in/yaml.v3"
+)
+
+const prodCompose = "../../docker-compose.prod.yml"
+
+type composeService struct {
+	Environment map[string]string `yaml:"environment"`
+	Ports       []string          `yaml:"ports"`
+	User        string            `yaml:"user"`
+	CapDrop     []string          `yaml:"cap_drop"`
+	SecurityOpt []string          `yaml:"security_opt"`
+	Logging     *struct {
+		Options map[string]string `yaml:"options"`
+	} `yaml:"logging"`
+}
+
+func composeServices(t *testing.T, file string) map[string]composeService {
+	t.Helper()
+	var compose struct {
+		Services map[string]composeService `yaml:"services"`
+	}
+	if err := yaml.Unmarshal([]byte(readFile(t, file)), &compose); err != nil {
+		t.Fatalf("%s : %v", file, err)
+	}
+	if len(compose.Services) < 4 {
+		t.Fatalf("%s : %d services read", file, len(compose.Services))
+	}
+	return compose.Services
+}
+
+// Audit S-020 : sans réglage, le port publié ne répond que sur la boucle locale, pour le reverse-proxy de l'hôte ;
+// Docker publie ses ports avant le pare-feu de l'hôte.
+func TestProductionPublishesOnLoopbackOnly(t *testing.T) {
+	loopback := regexp.MustCompile(`^(127\.0\.0\.1:\d+|\$\{[A-Z_]+:-127\.0\.0\.1:\d+\}):\d+$`)
+	published := 0
+	for name, service := range composeServices(t, prodCompose) {
+		for _, port := range service.Ports {
+			published++
+			if !loopback.MatchString(port) {
+				t.Errorf("%s : le service %s publie %q, hors de 127.0.0.1 par défaut", prodCompose, name, port)
+			}
+		}
+	}
+	if published == 0 {
+		t.Errorf("%s : aucun port publié lu", prodCompose)
+	}
+	if !regexp.MustCompile(`(?m)^# ?WEB_PORT=127\.0\.0\.1:\d+$`).MatchString(readFile(t, envExampleFile)) {
+		t.Errorf("%s : WEB_PORT n'y est pas proposé sur 127.0.0.1", envExampleFile)
+	}
+}
+
+// Audit S-021 : le serveur se connecte avec le rôle applicatif, les migrations avec le propriétaire des tables, qui
+// ouvre le rôle applicatif avec son mot de passe.
+func TestComposeConnectsTheServerWithItsRole(t *testing.T) {
+	for _, file := range composeFiles {
+		services := composeServices(t, file)
+		user := func(service string) string {
+			raw := strings.NewReplacer("${", "", "}", "").Replace(services[service].Environment["DATABASE_URL"])
+			u, err := url.Parse(raw)
+			if err != nil || u.User == nil {
+				t.Fatalf("%s : DATABASE_URL de %s illisible : %v", file, service, err)
+			}
+			pw, _ := u.User.Password()
+			return u.User.Username() + ":" + pw
+		}
+		if got := user("server"); got != dbmigrate.AppRole+":POSTGRES_APP_PASSWORD" {
+			t.Errorf("%s : le serveur se connecte en %q, pas avec le rôle %s", file, got, dbmigrate.AppRole)
+		}
+		if got := user("migrate"); got != "colec:POSTGRES_PASSWORD" {
+			t.Errorf("%s : les migrations se connectent en %q, pas avec le propriétaire", file, got)
+		}
+		if pw := services["migrate"].Environment["POSTGRES_APP_PASSWORD"]; !strings.HasPrefix(pw, "${POSTGRES_APP_PASSWORD:?") {
+			t.Errorf("%s : migrate n'exige pas POSTGRES_APP_PASSWORD (%q)", file, pw)
+		}
+	}
+}
+
+// Audit S-028 : les journaux de Docker de chaque service sont bornés.
+func TestProductionLogsAreBounded(t *testing.T) {
+	for name, service := range composeServices(t, prodCompose) {
+		if service.Logging == nil || service.Logging.Options["max-size"] == "" || service.Logging.Options["max-file"] == "" {
+			t.Errorf("%s : les journaux de Docker du service %s ne sont pas bornés", prodCompose, name)
+		}
+	}
+}
+
+// Audit S-028 : le dossier des journaux, partagé par nginx et le serveur, n'est ouvert qu'à leur groupe commun.
+func TestLogDirectoryIsOpenToItsGroupOnly(t *testing.T) {
+	for _, file := range []string{dockerfile, "../../web/Dockerfile"} {
+		raw := readFile(t, file)
+		if strings.Contains(raw, "0777") || !strings.Contains(raw, "2770 /var/log/colec") ||
+			!strings.Contains(raw, "-g 10002 colec-logs") {
+			t.Errorf("%s : /var/log/colec n'est pas réservé au groupe colec-logs (gid 10002, mode 2770)", file)
+		}
+	}
+}
+
+// Audit S-030 : aucun conteneur de la production ne garde de capacité, ni ne peut en gagner.
+func TestProductionContainersDropTheirCapabilities(t *testing.T) {
+	for name, service := range composeServices(t, prodCompose) {
+		if strings.Join(service.CapDrop, ",") != "ALL" || !strings.Contains(strings.Join(service.SecurityOpt, ","), "no-new-privileges:true") {
+			t.Errorf("%s : le service %s garde des capacités (cap_drop %v, security_opt %v)", prodCompose, name,
+				service.CapDrop, service.SecurityOpt)
+		}
+	}
+}
+
+// Audit S-030 : une action de la CI est épinglée sur une seule empreinte, et `npm ci` n'exécute aucun script
+// d'installation (en CI comme dans l'image).
+func TestSupplyChainPinsAndScripts(t *testing.T) {
+	ci := readFile(t, "../../.github/workflows/ci.yml")
+	pins := map[string]map[string]bool{}
+	for _, m := range regexp.MustCompile(`uses: ([\w.-]+/[\w.-]+)@([0-9a-f]{40})`).FindAllStringSubmatch(ci, -1) {
+		if pins[m[1]] == nil {
+			pins[m[1]] = map[string]bool{}
+		}
+		pins[m[1]][m[2]] = true
+	}
+	if len(pins) < 5 {
+		t.Fatalf("ci.yml : %d actions épinglées lues", len(pins))
+	}
+	for action, shas := range pins {
+		if len(shas) != 1 {
+			t.Errorf("ci.yml : %s est épinglée sur %d empreintes", action, len(shas))
+		}
+	}
+	for _, file := range []string{"../../.github/workflows/ci.yml", "../../web/Dockerfile"} {
+		// Une commande (pas l'intitulé d'une étape) : après `run:`, `&&` ou `RUN`.
+		calls := regexp.MustCompile(`(?:run:|&&|RUN)\s*npm ci[^\n'"&]*`).FindAllString(readFile(t, file), -1)
+		if len(calls) == 0 {
+			t.Errorf("%s : aucun npm ci lu", file)
+		}
+		for _, call := range calls {
+			if !strings.Contains(call, "--ignore-scripts") {
+				t.Errorf("%s : %q exécute les scripts d'installation", file, call)
+			}
+		}
+	}
+}

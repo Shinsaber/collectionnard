@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Sauvegarde chiffrée d'une instance (Phase 8, lot 7 ; docs/exploitation.md § 4) : la base (pg_dump, format
+# Sauvegarde chiffrée d'une instance (Phase 8, lot 7 ; docs/exploitation.md § 4), exemple de déploiement à adapter à
+# son hébergement (voir « Bonnes pratiques » au § 4) : la base (pg_dump, format
 # personnalisé) et les images envoyées (volume uploads, vignettes exclues : elles se refont), dans un dépôt restic hors
 # du serveur, chiffré par restic (AES-256), gardées COLEC_KEEP (30 jours glissants, décision 7). Chaque partie passe
 # par --stdin-from-command : une commande qui échoue ne laisse aucun instantané. Lancée chaque nuit par
@@ -12,6 +13,9 @@
 #   COLEC_DIR      dossier de docker-compose.prod.yml et de .env (défaut : le dossier courant)
 #   COLEC_COMPOSE  commande compose (défaut : « docker compose -f docker-compose.prod.yml »)
 #   COLEC_KEEP     durée gardée (défaut : 30d)
+#   COLEC_PRUNE    « non » : ne purge pas le dépôt (restic forget --prune), laissé à une autre machine ou au cycle de
+#                  vie du stockage, quand les clés de ce serveur ne peuvent pas effacer (dépôt en ajout seul, audit
+#                  S-019) ; défaut : « oui »
 #   COLEC_PING_URL adresse appelée après une sauvegarde réussie (surveillance « homme mort » : l'alerte vient de son
 #                  silence) ; vide : aucun appel
 set -euo pipefail
@@ -41,7 +45,11 @@ restic backup --quiet "${tags[@]}" --stdin-filename colec.dump --stdin-from-comm
 	"${compose[@]}" exec -T postgres pg_dump -U colec -d colec --format=custom
 restic backup --quiet "${tags[@]}" --stdin-filename uploads.tar --stdin-from-command -- \
 	"${compose[@]}" exec -T server tar -C /data/uploads --exclude ./.thumbs -cf - .
-restic forget --quiet "${tags[@]}" --keep-within "$keep" --prune
+# --max-unused 0 : aucun paquet ne garde de données oubliées ; par défaut, restic en tolère 5 %, qui survivraient à la
+# durée annoncée par la politique de confidentialité.
+if [[ ${COLEC_PRUNE:-oui} != non ]]; then
+	restic forget --quiet "${tags[@]}" --keep-within "$keep" --prune --max-unused 0
+fi
 if [[ ${1:-} == --verifier || $(date +%u) == 7 ]]; then
 	restic check --read-data-subset=10%
 fi

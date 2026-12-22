@@ -197,8 +197,9 @@ stables (`error`) traduits par le front ; son `message` est un texte technique e
 
 Ajouter une langue (ex. `de`) : l'ajouter à `LANGS` et `LANG_NAMES` (`web/src/i18n/langs.ts`) et à `Langs`
 (`server/internal/label/label.go`) ; créer `web/src/i18n/locales/de/` (même forme que `fr`, imposée par le
-compilateur et vérifiée par `i18n.test.ts`) ; brancher catalogue et locale Element Plus dans
-`web/src/i18n/index.ts` ; donner son modèle à la lecture de texte (M6) : paquet `@tesseract.js-data/<code>` (code
+compilateur et vérifiée par `i18n.test.ts`) ; brancher son catalogue, chargé à la demande (entrée de `catalogs`, audit
+Q-032), et sa locale Element Plus dans `web/src/i18n/index.ts` ; écrire les quatre modèles des textes légaux
+(`web/src/legal/templates/de/` : `legal_notice`, `terms`, `privacy`, `sources`), que `lib/legal.test.ts` exige ; donner son modèle à la lecture de texte (M6) : paquet `@tesseract.js-data/<code>` (code
 Tesseract, `deu`) en dépendance et entrée dans `OCR_MODELS` (`langs.ts`), que `lib/ocr.test.ts` exige. Les schémas
 existants n'ont pas à migrer : les objets `i18n-text` acceptent déjà d'autres codes de langue, et les traductions de
 types / champs / enums se complètent dans le SchemaBuilder.
@@ -314,6 +315,15 @@ User "shinsaber" :
   pour les photos de l'état d'un exemplaire (lot M5), qui sont des données personnelles. Piste si nécessaire : servir les
   galeries des `collection_items` par une route authentifiée (`fetch` + `blob:`, déjà permis par la CSP) ou en
   `Cache-Control: private`.
+- **Compte relu à chaque requête** (audits S-022 et S-026 du 2026-12-21, décisions du mainteneur du 2026-12-22) : le
+  jeton d'accès dit qui, la base dit ce que ce compte peut faire maintenant. `Authenticate` lit à chaque requête
+  connectée le rôle, la désactivation, `sessions_valid_after` et les conditions à accepter (`Store.SessionState`, une
+  lecture par clé primaire, sans cache : un cache remettrait un délai). Désactiver un compte (401 `account_disabled`),
+  le supprimer, changer son rôle, ou changer son mot de passe — par le membre ou par un lien, qui pose
+  `sessions_valid_after` et refuse les jetons émis avant (migration 043) — agit dès la requête suivante, au lieu
+  d'attendre l'échéance du jeton (`ACCESS_TOKEN_TTL`). Un membre qui n'a pas accepté la dernière version des conditions
+  qui le demande n'écrit plus rien (403 `terms_pending`, admins compris, quel que soit le client) : il lit, accepte, ou
+  part — export et `DELETE /me` restent permis, que l'écran `/accept-terms` propose —, comme les conditions l'annoncent.
 
 ---
 
@@ -553,8 +563,8 @@ barcode-detector / zxing-wasm (MIT, `.wasm` servi localement) pour les codes-bar
       fichiers servis par l'application, deux lectures dont une à l'éclairage corrigé), relu puis inséré dans tout champ
       `i18n-text` ; champ `back_cover` du Tome et des éditions vidéo et de jeu, marqué `x-third-party` (hors de la
       licence du catalogue ; paquets `books` v10, `video` v8, `games` v7).
-      Essai sur photos réelles, décisions du mainteneur et livraison le 2026-12-21, branche `lecture-de-texte`
-      (`docs/phases/mobile.md` M6) ; recadrage rendu à la résolution de la photo ; reste la mesure sur téléphone.
+      Essai sur photos réelles, décisions du mainteneur et livraison le 2026-12-21, branche `lecture-de-texte`, fusionnée
+      dans `main` le même jour (#28) (`docs/phases/mobile.md` M6) ; recadrage rendu à la résolution de la photo ; reste la mesure sur téléphone.
 - [ ] Plus tard (voir `docs/phases/mobile.md`) : recadrage d'une image déjà en galerie, titre lu pour préremplir la
       recherche, QR code des liens de partage, scan d'étagère.
 
@@ -687,7 +697,7 @@ d'ajout sans résultat notées dans `docs/idées.md`.
 
 ### Phase 8 : Ouverture au public
 
-Ouverte le 2026-11-19, branche `ouverture-publique` (état des lieux, obligations légales, décisions et lots :
+Ouverte le 2026-11-19, branche `ouverture-publique`, fusionnée dans `main` le 2026-12-20 (#27) (état des lieux, obligations légales, décisions et lots :
 `docs/phases/ouverture-publique.md`), un commit par lot. Décisions du 2026-11-20 : éditeur anonyme, hébergé chez OVH ;
 inscription sur invitation pour la V1 ; 15 ans ; suppression immédiate du compte, le membre choisissant d'effacer ou
 d'anonymiser ses contributions ; traces LCEN d'un an ; journaux à 6 mois ; textes légaux édités en base ; catalogue en
@@ -728,7 +738,8 @@ CC BY-SA 4.0 ; refresh token en cookie `HttpOnly`.
 - [x] **Lot 7b — Exploitation et documents internes** (2026-11-23) : `docs/exploitation.md`, sauvegardes chiffrées et
       restauration essayée (`deploy/`, restic), modèles des documents internes (`docs/modeles/` : registre des
       traitements, des violations, réponses aux demandes, réquisitions), recherche d'antériorité préparée.
-- [ ] **Audit final** : `/audit tout` avant l'ouverture, constats hauts corrigés.
+- [x] **Audit final** (2026-12-21, `docs/audits/2026-12-21.md`) : `/audit tout` avant l'ouverture, aucun constat
+      critique ni haut ; ses 34 constats corrigés par les lots A à F (branche `correctifs-audit-2026-12`, 2026-12-22).
 
 ---
 
@@ -736,14 +747,14 @@ CC BY-SA 4.0 ; refresh token en cookie `HttpOnly`.
 
 | Composant       | Choix                                                                                          | Version              |
 | --------------- | ---------------------------------------------------------------------------------------------- | -------------------- |
-| Backend         | Go (chi 5.3, pgx 5.11, JWT 5.3, jsonschema v5 — v6 différé, API incompatible, sans CVE)        | 1.27 (go.mod ≥ 1.26) |
+| Backend         | Go (chi 5.5, pgx 5.12, JWT 5.3, jsonschema v5 — v6 différé, API incompatible, sans CVE)        | 1.27 (go.mod ≥ 1.26) |
 | Base de données | PostgreSQL                                                                                     | 16                   |
 | Frontend        | Vue 3 + TypeScript                                                                             | 3.5 / 6.0            |
 | UI              | Element Plus (MIT) + Tailwind CSS ; identité « Étiquette » (Schibsted Grotesk, IBM Plex Mono)  | 2.14 / 4.3           |
-| Graphes         | Cytoscape.js                                                                                   | 3.34                 |
+| Graphes         | Cytoscape.js                                                                                   | 3.35                 |
 | Statistiques    | Apache ECharts (Apache 2.0), modules à la carte, rendu SVG, chargé à la demande                | 6.1                  |
 | Langues         | vue-i18n (fr / en, registre `web/src/i18n/langs.ts`)                                           | 11.4                 |
-| Mobile          | vite-plugin-pwa (Workbox), cropperjs (recadrage), barcode-detector + zxing-wasm (codes-barres) | 1.3 / 2.3 / 3.1      |
+| Mobile          | vite-plugin-pwa (Workbox), cropperjs (recadrage), barcode-detector + zxing-wasm (codes-barres), tesseract.js (lecture de texte) | 1.3 / 2.3 / 3.1 / 7.0 |
 | Build           | Vite (Rolldown), vue-tsc 3, Pinia 4, vue-router 5                                              | 8.3                  |
 | Déploiement     | Docker Compose (4 services : postgres, migrate, server, web)                                   | —                    |
 | Dev             | Nix flake (Go, Node, PostgreSQL, golangci-lint) + direnv                                       | flake.lock           |
@@ -752,9 +763,9 @@ CC BY-SA 4.0 ; refresh token en cookie `HttpOnly`.
 
 ## Contribuer
 
-Phases 1 à 7 livrées (6 et 7 en test ; voir § 8) ; le projet évolue par lots, une branche et une pull request par lot, avec la CI
+Phases 1 à 8 livrées (6 à 8 en test ; voir § 8) ; le projet évolue par lots, une branche et une pull request par lot, avec la CI
 (`.github/workflows/ci.yml`) comme garde-fou. Retours, questions et suggestions : issues du dépôt. Licence MIT (`LICENSE`).
 
 ---
 
-**Dernière mise à jour** : 2026-11-13
+**Dernière mise à jour** : 2026-12-22

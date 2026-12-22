@@ -29,7 +29,7 @@ const panel = (w: Field, l: string) => w.find(`#synopsis-panel-${l}`);
 
 describe("I18nTextField", () => {
   afterEach(async () => {
-    useLang().setLang("fr");
+    await useLang().setLang("fr");
     await nextTick();
   });
 
@@ -51,7 +51,7 @@ describe("I18nTextField", () => {
   });
 
   it("suit la langue de l'interface tant qu'aucun onglet n'a été choisi", async () => {
-    useLang().setLang("en");
+    await useLang().setLang("en");
     await nextTick();
     const w = await mountField({});
     expect(panel(w, "en").isVisible()).toBe(true);

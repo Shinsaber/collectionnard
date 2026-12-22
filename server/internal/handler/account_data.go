@@ -1,13 +1,14 @@
 package handler
 
 import (
-	"encoding/json"
 	"errors"
 	"log/slog"
 	"net/http"
 	"strings"
 	"time"
 
+	"github.com/go-chi/chi/v5"
+	chimiddleware "github.com/go-chi/chi/v5/middleware"
 	"github.com/google/uuid"
 	"github.com/shinsaber/colec/internal/middleware"
 	"github.com/shinsaber/colec/internal/model"
@@ -18,34 +19,37 @@ import (
 // Rights of a member on their data (Phase 8, lot 2): export, email, deletion.
 
 // ExportAccount answers GET /me/export: everything that names the account, as
-// a JSON attachment (format collectionnard.account).
+// a JSON attachment (format collectionnard.account), written as the store reads
+// it (accountStream, audit Q-028).
 func (h *Handler) ExportAccount(w http.ResponseWriter, r *http.Request) {
-	sections, err := h.Store.ExportAccount(r.Context(), middleware.GetUserID(r.Context()))
-	if err != nil {
+	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(accountExportDeadline))
+	out := &accountStream{w: w}
+	err := h.Store.ExportAccount(r.Context(), middleware.GetUserID(r.Context()), out)
+	if err == nil {
+		err = out.close()
+	}
+	switch {
+	case err == nil:
+	case !out.started():
 		handleStoreError(w, r, err)
-		return
+	default:
+		// L'en-tête est parti : un fichier tronqué passerait pour complet, la connexion est coupée.
+		slog.Error("account export cut short", "err", err, "request_id", chimiddleware.GetReqID(r.Context()))
+		panic(http.ErrAbortHandler)
 	}
-	head := map[string]any{"format": model.AccountFormat, "version": model.ExportVersion, "exported_at": time.Now().UTC()}
-	out := make(map[string]any, len(sections)+len(head))
-	for k, v := range sections {
-		out[k] = v
-	}
-	for k, v := range head {
-		out[k] = v
-	}
-	body, err := json.MarshalIndent(out, "", "  ")
-	if err != nil {
-		respondInternal(w, r, err, "internal error")
-		return
-	}
-	attachment(w, "application/json", "collectionnard-account-"+today()+".json")
-	_, _ = w.Write(append(body, '\n'))
 }
 
 // checkOwnPassword answers 403 wrong_password and returns false unless
-// password is the one of the account of the request.
+// password is the one of the account of the request; past ratePasswordChecks
+// checks in the hour, 429 rate_limited, whatever the role (audit S-025): the
+// holder of a stolen access token cannot try passwords.
 func (h *Handler) checkOwnPassword(w http.ResponseWriter, r *http.Request, password string) bool {
-	current, err := h.Store.GetUserPasswordHash(r.Context(), middleware.GetUserID(r.Context()))
+	id := middleware.GetUserID(r.Context())
+	if ok, retry := h.rates.allow(id, "password checks", ratePasswordChecks, rateWindow); !ok {
+		respondRateLimited(w, "password checks", ratePasswordChecks, "hour", retry)
+		return false
+	}
+	current, err := h.Store.GetUserPasswordHash(r.Context(), id)
 	if err != nil {
 		handleStoreError(w, r, err)
 		return false
@@ -72,7 +76,7 @@ func (h *Handler) ChangeEmail(w http.ResponseWriter, r *http.Request) {
 	if !h.checkOwnPassword(w, r, in.CurrentPassword) {
 		return
 	}
-	user, err := h.Store.ChangeEmail(r.Context(), middleware.GetUserID(r.Context()), in.Email)
+	user, previous, err := h.Store.ChangeEmail(r.Context(), middleware.GetUserID(r.Context()), in.Email)
 	if errors.Is(err, store.ErrConflict) {
 		respondError(w, http.StatusConflict, "account_exists", "email already in use")
 		return
@@ -81,6 +85,9 @@ func (h *Handler) ChangeEmail(w http.ResponseWriter, r *http.Request) {
 		handleStoreError(w, r, err)
 		return
 	}
+	// Audit C-026 : la trace garde l'ancienne adresse (décision du mainteneur du 2026-12-22).
+	h.recordTrace(r, model.Trace{UserID: user.ID, Operation: model.TraceEmail, Action: model.TraceUpdate,
+		ContentRef: user.ID.String(), PreviousEmail: previous})
 	respondJSON(w, http.StatusOK, user)
 }
 
@@ -127,4 +134,18 @@ func (h *Handler) deleteAccount(w http.ResponseWriter, r *http.Request, id uuid.
 		slog.InfoContext(r.Context(), "account deleted", "account", id.String(), "erase", erase, "by_admin", byAdmin)
 		w.WriteHeader(http.StatusNoContent)
 	}
+}
+
+// ReleaseUsername answers DELETE /reserved-usernames/{username} (admins; audit S-023): the username of a deleted
+// account, reserved a year, can be taken again — by its former holder, whom the admin recognised before inviting them.
+// The log keeps who freed which name.
+func (h *Handler) ReleaseUsername(w http.ResponseWriter, r *http.Request) {
+	name := chi.URLParam(r, "username")
+	if err := h.Store.ReleaseUsername(r.Context(), name); err != nil {
+		handleStoreError(w, r, err)
+		return
+	}
+	slog.InfoContext(r.Context(), "username released", "username", strings.ToLower(name),
+		"by", middleware.GetUserID(r.Context()).String())
+	w.WriteHeader(http.StatusNoContent)
 }

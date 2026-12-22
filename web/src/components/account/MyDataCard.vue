@@ -3,12 +3,18 @@
     class="flex flex-col gap-6 rounded-2xl bg-surface p-5 shadow-card"
     aria-labelledby="my-data-title"
   >
-    <!-- Phase 8, lot 2 (RGPD) : export, rectification de l'adresse e-mail, suppression du compte. -->
+    <!-- Phase 8, lot 2 (RGPD) : export, rectification de l'adresse e-mail, suppression du compte. `leaving` : la
+       carte de qui refuse une nouvelle version des conditions (audit S-026), qui peut partir et emporter ses données,
+       mais plus rien écrire d'autre. -->
     <div class="flex flex-col gap-1">
       <h2 id="my-data-title" class="text-lg font-extrabold tracking-tight">
         {{ t("account.myData.title") }}
       </h2>
-      <p class="text-sm text-muted">{{ t("account.myData.intro") }}</p>
+      <p class="text-sm text-muted">
+        {{
+          leaving ? t("account.myData.leaveIntro") : t("account.myData.intro")
+        }}
+      </p>
     </div>
 
     <div class="flex flex-col items-start gap-2">
@@ -23,6 +29,7 @@
     </div>
 
     <form
+      v-if="!leaving"
       :key="emailKey"
       class="flex max-w-sm flex-col gap-3"
       data-test="email-form"
@@ -139,6 +146,11 @@ import { meApi } from "@/api/client";
 import { useAuthStore } from "@/stores/auth";
 import { useConfirmDialog } from "@/composables/useConfirmDialog";
 import { useNotify } from "@/composables/useNotify";
+
+defineProps<{
+  /** Refus d'une nouvelle version des conditions : télécharger et partir seulement (audit S-026). */
+  leaving?: boolean;
+}>();
 
 const { t } = useI18n();
 const router = useRouter();

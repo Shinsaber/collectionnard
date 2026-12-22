@@ -16,8 +16,10 @@ vous les acceptez.
   de leur publication, le droit gratuit et non exclusif de les héberger, de les reproduire et de les afficher sur le
   service, selon la visibilité que vous choisissez.
 - Vous garantissez avoir le droit de publier ce que vous envoyez, en particulier les images : une couverture ou une
-  pochette est en général une œuvre protégée ; elle est retirée à la demande de son ayant droit.
-- Vos contributions au catalogue partagé (fiches, attributs, relations, images exceptées) sont publiées sous licence
+  pochette est en général une œuvre protégée ; elle est retirée à la demande de son ayant droit. Un texte que vous
+  recopiez, comme la quatrième de couverture d'un livre, reste à son auteur ou à son éditeur.
+- Vos contributions au catalogue partagé (fiches, attributs, relations ; images et textes d'éditeurs exceptés, comme
+  les quatrièmes de couverture ou le texte au dos d'un DVD, que la fiche signale) sont publiées sous licence
   [Creative Commons Attribution – Partage dans les mêmes conditions 4.0](https://creativecommons.org/licenses/by-sa/4.0/deed.fr).
   Elles restent dans le catalogue, sans votre nom, si vous supprimez votre compte. Les données reprises de sources
   ouvertes (Wikidata, BnF, MusicBrainz, TVmaze) gardent leur licence et leur attribution.

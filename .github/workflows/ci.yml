@@ -29,21 +29,32 @@ jobs:
       - name: govulncheck
         run: nix develop -c sh -c 'cd server && govulncheck ./...'
 
-  # Vulnérabilités du binaire que l'image embarque (audit 2026-11-11, Phase 8 lot 5) : `govulncheck ./...` lit les
-  # sources avec le Go du flake ; le binaire, lui, est compilé par le Go de l'image (server/Dockerfile).
+  # Images et scripts d'exploitation. Vulnérabilités du binaire que l'image embarque (audit 2026-11-11, Phase 8 lot 5) :
+  # `govulncheck ./...` lit les sources avec le Go du flake ; le binaire, lui, est compilé par le Go de l'image
+  # (server/Dockerfile). Paquets des deux images (alpine, nginx, modules du binaire) dont une version corrigée existe,
+  # gravité élevée ou critique (Trivy, audit S-030). Scripts de deploy/ et de la pile jetable (shellcheck).
   image-vuln:
-    name: Binaire de l'image serveur (govulncheck)
+    name: Images et scripts d'exploitation (govulncheck, Trivy, shellcheck)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31.11.5
-      - name: Binaire de l'image
+      - name: Images
         run: |
           docker build --target builder -t colec-builder -f server/Dockerfile .
           docker create --name colec-builder colec-builder
           docker cp colec-builder:/colec-server ./colec-server
+          docker build -t colec-server:ci -f server/Dockerfile .
+          docker build -t colec-web:ci -f web/Dockerfile web
       - name: govulncheck -mode=binary
         run: nix develop -c govulncheck -mode=binary ./colec-server
+      - name: Paquets des images (Trivy)
+        run: |
+          for image in colec-server:ci colec-web:ci; do
+            nix develop .#ops -c trivy image --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 "$image"
+          done
+      - name: Scripts d'exploitation (shellcheck)
+        run: nix develop .#ops -c shellcheck deploy/*.sh web/e2e/stack.sh
 
   go-integration:
     name: Backend Go — intégration PostgreSQL
@@ -81,7 +92,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31.11.5
       - name: npm ci
-        run: nix develop -c sh -c 'cd web && npm ci'
+        run: nix develop -c sh -c 'cd web && npm ci --ignore-scripts'
+      # Signatures du registre et attestations de provenance des paquets installés (audit S-030).
+      - name: npm audit signatures
+        run: nix develop -c sh -c 'cd web && npm audit signatures'
       - name: lint
         run: nix develop -c sh -c 'cd web && npm run lint'
       - name: lint OpenAPI (redocly)
@@ -111,9 +125,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: cachix/install-nix-action@75c75c31ebece974e48ebc36b4ad125bd97bd97b # v31.11.3
+      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31.11.5
       - name: npm ci
-        run: nix develop .#e2e -c sh -c 'cd web && npm ci'
+        run: nix develop .#e2e -c sh -c 'cd web && npm ci --ignore-scripts'
       - name: contrôles de mise en page
         run: nix develop .#e2e -c sh -c 'cd web && npm run e2e'
 

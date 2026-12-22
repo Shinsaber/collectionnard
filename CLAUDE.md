@@ -42,13 +42,13 @@ leur emplacement par Claude Code). Un nouveau document va dans `docs/`, avec une
 | [docs/phases/mobile.md](docs/phases/mobile.md)                         | Phase 5 (mobile) : cas d'usage et décisions — photo de couverture et recadrage, scanner de codes-barres, page « Scanner » ; lecture de texte (M6 : essai, décisions et livraison du 2026-12-21)                           |
 | [docs/phases/interactions.md](docs/phases/interactions.md)             | Phase 6 (livrée en test) : avis à critères, modération et réactions, commentaires, articles, recommandations et blocage                                                                                                   |
 | [docs/phases/exemplaires.md](docs/phases/exemplaires.md)               | Phase 7 (close le 2026-11-08, P7-4b et P7-4c le 2026-11-10) : exemplaires multiples, amis, prêts, cadeaux réservés                                                                                                                |
-| [docs/exploitation.md](docs/exploitation.md) | Exploitation d'une instance publique (Phase 8, lot 7) : TLS et HSTS, sauvegardes chiffrées et restauration essayée (`deploy/`), surveillance, mises à jour, réquisitions, demandes des membres, violation de données |
+| [docs/exploitation.md](docs/exploitation.md) | Exploitation d'une instance publique (Phase 8, lot 7) : déploiement d'exemple (`docker-compose.prod.yml`, `deploy/`) et règles qui valent pour tout déploiement : TLS et HSTS, durcissement des conteneurs et rôle `colec_app`, sauvegardes (bonnes pratiques : 3-2-1-1-0, hors d'atteinte du serveur, durée totale) et restauration essayée, surveillance, mises à jour, réquisitions, demandes des membres, violation de données |
 | [docs/modeles/](docs/modeles/) | Modèles des documents internes, remplis hors du dépôt (dossier `prive/` ignoré par git) : registre des traitements, registre et notification des violations, réponses aux demandes RGPD, réquisitions, hébergeur, antériorité du nom |
 | [docs/tests.md](docs/tests.md)                                         | **Politique de tests** : niveaux, planchers de couverture et cliquet, tests de non-régression, tests de garde et listes d'exceptions, ce qu'un changement doit apporter comme tests                                       |
 | [docs/phases/correctifs-audit-2026-11.md](docs/phases/correctifs-audit-2026-11.md) | Correctifs de l'audit du 2026-11-11 (lots 0 et A à G livrés) : décisions du mainteneur, lots 0 (filet : couverture en CI, gardes) et A à G, test de non-régression de chaque constat |
 | [docs/phases/correctifs-ux-2026-11.md](docs/phases/correctifs-ux-2026-11.md) | Correctifs de l'audit d'ergonomie et d'accessibilité du 2026-11-14 (lots 0 à 7 livrés) : décisions du mainteneur, lots 0 à 7, test de chaque constat `U-` |
 | [docs/phases/ouverture-publique.md](docs/phases/ouverture-publique.md) | Phase 8 (décisions prises les 2026-11-20 et 2026-11-23) : ouverture au public — état des lieux, obligations (traceurs : aucun bandeau tant qu'aucun tiers ni mesure d'audience, mentions légales LCEN, RGPD, DSA, conservation LCEN), décisions du mainteneur, lots 0 à 7 |
-| [docs/idées.md](docs/idées.md)                                         | Pistes notées mais non retenues : prêts, cadeaux, comparaison de collections, suivi, collections à plusieurs…                                                                                                               |
+| [docs/idées.md](docs/idées.md)                                         | Pistes pour plus tard : comparaison de collections, suivi, collections à plusieurs, échanges… (prêts et cadeaux retenus en Phase 7)                                                                                                            |
 
 ## Modèle en une table
 
@@ -96,8 +96,8 @@ les mots-clés qu'il ne connaît pas), lue via `lib/schema.ts`, et documentée d
 
 ## Stack
 
-Go 1.27 (chi 5.3, pgx 5.11, golang-jwt 5.3, santhosh-tekuri/jsonschema v5) · PostgreSQL 16 ·
-Vue 3.5 + TypeScript 6 · Element Plus 2 (MIT) + Tailwind 4 (plugin Vite, configuration dans `main.css`) · Cytoscape.js · Apache ECharts 6 · Vite 8 · Docker Compose.
+Go 1.27 (chi 5.5, pgx 5.12, golang-jwt 5.3, santhosh-tekuri/jsonschema v5) · PostgreSQL 16 ·
+Vue 3.5 + TypeScript 6 · Element Plus 2 (MIT) + Tailwind 4 (plugin Vite, configuration dans `main.css`) · Cytoscape.js · Apache ECharts 6 · tesseract.js 7 (lecture de texte) · Vite 8 · Docker Compose.
 
 ## Environnement : Nix
 
@@ -129,7 +129,7 @@ nix develop -c go build ./...
 nix develop -c gofmt -l .            # doit ne rien afficher
 nix develop -c go vet ./...
 nix develop -c golangci-lint run ./...
-nix develop -c go test -race -shuffle=on ./...               # tests unitaires et gardes G1 à G4, comme la CI
+nix develop -c go test -race -shuffle=on ./...               # tests unitaires et gardes G1 à G4, G14, G15, comme la CI
 nix develop -c go test -tags integration -shuffle=on ./internal/store/   # SQL réel : PostgreSQL requis (pg-start)
 # Couverture face aux planchers (coverage-floors.txt) : profil fusionné unitaires + intégration, PostgreSQL requis
 nix develop -c go test -tags integration -shuffle=on -coverpkg=./... -coverprofile=cover.out ./...
@@ -143,14 +143,19 @@ nix develop -c npm run dev          # Vite
 nix develop -c npm run type-check   # vue-tsc — à lancer après toute modif TS/Vue
 nix develop -c npm run lint         # eslint (flat config) ; `lint:fix` pour corriger
 nix develop -c npm run format:check # prettier ; `format` pour réécrire
-nix develop -c npm test             # vitest (src/**/*.test.ts), gardes G5 à G12 et axe-core compris
+nix develop -c npm test             # vitest (src/**/*.test.ts), gardes G5 à G13 et axe-core compris
 nix develop -c npm run test:coverage # les mêmes tests + planchers de couverture (vite.config.ts), comme la CI
 nix develop -c npm run build
+nix develop -c npm run budget       # budget du bundle (chargement initial, précache), après le build
 nix develop .#e2e -c npm run e2e    # mise en page dans un navigateur (Playwright, pile jetable : ports 55440, 18080, 4180)
 CAPTURES=avant nix develop .#e2e -c npm run e2e:captures   # captures avant / après (e2e/captures/<étiquette>/)
 
+# Exploitation (shell .#ops : trivy, shellcheck, restic), depuis la racine, comme le job CI image-vuln
+nix develop .#ops -c shellcheck deploy/*.sh web/e2e/stack.sh
+nix develop .#ops -c trivy image --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed colec-server:ci
+
 # Stack complète conteneurisée (front :3000, API :8080/api/v1, PG :5432)
-cp .env.example .env                 # une fois : JWT_SECRET (≥ 32 car.) et POSTGRES_PASSWORD obligatoires
+cp .env.example .env                 # une fois : JWT_SECRET (≥ 32 car.), POSTGRES_PASSWORD et POSTGRES_APP_PASSWORD obligatoires
 docker compose up --build
 docker compose down -v && docker compose up --build   # repart d'une base vide (migrations + seed rejoués)
 (cd server && go run . migrate)     # appliquer les migrations à la main (SEED_ON_EMPTY=true pour le seed)
@@ -185,7 +190,7 @@ Production : images publiées par la CI sur ghcr.io (job `images`, tags `v*` et 
 4. Avant de dire « terminé » : `gofmt -l .` + `go vet` + `golangci-lint run` + `go test -race -shuffle=on ./...` +
    couverture face aux planchers (`go test -tags integration -shuffle=on -coverpkg=./... -coverprofile=cover.out ./...` puis
    `go run ./internal/tools/covercheck cover.out`, PostgreSQL requis) côté server, `npm run lint` + `npm run lint:openapi`
-   (dès que `api/openapi.yaml` change) + `npm run format:check` + `npm run type-check` + `npm run test:coverage` côté web,
+   (dès que `api/openapi.yaml` change) + `npm run format:check` + `npm run type-check` + `npm run test:coverage` + `npm run build` + `npm run budget` côté web,
    plus `nix develop .#e2e -c npm run e2e` dès qu'une vue, un composant ou `main.css` change, selon ce qui a été touché (via `nix develop -c` si besoin). **Audits CVE avant le dernier commit, toujours
    des deux côtés** (de nouveaux avis paraissent sans que le code change) : `govulncheck ./...` dans `server/` et
    `npm audit --audit-level=high` dans `web/` ; corriger ce qui a un correctif non cassant (`npm audit fix`, `go get
@@ -200,8 +205,9 @@ Production : images publiées par la CI sur ghcr.io (job `images`, tags `v*` et 
    (ignoré par git, modèle dans `.env.example`) ; le serveur refuse un `JWT_SECRET` < 32 caractères.
 8. **Tests et couverture** (`docs/tests.md`, à lire avant d'écrire ou de corriger du code) :
    - **La couverture ne baisse pas.** Planchers par périmètre (au 2026-11-13, relevés au lot E — Go, profil fusionné
-     unitaires + intégration : ensemble 84 %, `handler` 82 %, `store` 84 %, `connectors` 82 %, `dbmigrate` 70 %, `config` 71 % (relevé au lot 5 de la Phase 8),
-     tout autre paquet de `internal/` 90 % ; front, fournisseur istanbul : 85 % de lignes, `src/lib` 92 %, relevés au lot 5 de l'audit d'ergonomie ; détail au § 2). Un plancher se relève quand la mesure le dépasse de 2 points ; il ne se baisse jamais sans décision
+     unitaires + intégration : ensemble 84 %, `handler` 84 % (relevé au lot D de l'audit du 2026-12-21), `store` 84 %, `connectors` 82 %, `dbmigrate` 75 % (relevé au lot B de l'audit du 2026-12-21), `config` 71 % (relevé au lot 5 de la Phase 8),
+     tout autre paquet de `internal/` 90 % ; front, fournisseur istanbul : 87 % de lignes, `src/lib` 94 %, relevés au lot D de l'audit du 2026-12-21 ; détail au § 2). Un plancher se relève quand la mesure le dépasse de 2 points, dans le même commit : `covercheck` et
+     `web/scripts/coverage-ratchet.mjs` échouent tant qu'il ne l'est pas (audit Q-027) ; il ne se baisse jamais sans décision
      du mainteneur.
    - **Un bug corrigé laisse un test** de non-régression, écrit avant le correctif et vu en échec, avec un commentaire
      d'origine (`// Audit S-008`).
@@ -218,12 +224,12 @@ Production : images publiées par la CI sur ghcr.io (job `images`, tags `v*` et 
      listé = retirer son entrée, le garde échoue sinon. Gardes de la vie privée (Phase 8, lot 0), à listes de
      **déclarations** (ce que le code détient, avec sa raison) : G13 stockages du navigateur passés par le registre
      `web/src/lib/storage.ts`, G14 aucune origine tierce dans la CSP ni dans `index.html`, G15 cookies déclarés
-     (`handler/testdata/cookies.txt`, vide), G16 carte des données personnelles (`store/testdata/personal_data.txt` :
+     (`handler/testdata/cookies.txt` : une déclaration, le refresh token du lot 5b), G16 carte des données personnelles (`store/testdata/personal_data.txt` :
      toute colonne qui nomme un membre, son sort à la suppression du compte et dans l'export).
    - **Tout nouveau code arrive avec ses tests dans le même commit** (route, requête SQL, vue, composant, code d'erreur,
      extension `x-*`, type de paquet : tableau du § 5). Ni `t.Skip`, ni `it.skip`, ni `.only` dans un commit.
    - La CI vérifie planchers et gardes depuis le lot 0 de `docs/phases/correctifs-audit-2026-11.md` (2026-11-11) :
-     `server/coverage-floors.txt` lu par `covercheck`, `test.coverage.thresholds` de `web/vite.config.ts`. Les tests
+     `server/coverage-floors.txt` lu par `covercheck`, `web/scripts/coverage-floors.mjs` (seuils de Vitest et cliquet). Les tests
      d'intégration du store sont mélangés (`-shuffle=on`) depuis le lot E : un test qui compte ce que contient le seed
      prend sa propre copie de la base (`seededStore`), jamais la base partagée.
 
@@ -242,14 +248,16 @@ M1 (photo de couverture et recadrage), M2 (scanner de codes-barres), M3 (page «
 perspective) et M5 (photos de l'état d'un exemplaire, paquet `collections` v3) livrés ; M6 (lecture de texte, OCR) conçu
 le 2026-12-21 après un essai sur photos réelles et livré le même jour (branche `lecture-de-texte` : tesseract.js dans le
 navigateur, fichiers servis par l'application, champ `back_cover` marqué `x-third-party`, recadrage rendu à la
-résolution de la photo, CSP de production sous Playwright ; reste la mesure sur téléphone) ; pistes tracées pour plus tard
+résolution de la photo, CSP de production sous Playwright ; fusionnée dans `main` le même jour, #28 ; reste la mesure sur téléphone) ; pistes
+tracées pour plus tard
 dans `docs/phases/mobile.md`. Retours de la v0.4.0 (branche `retours-mobile`, fusionnée, v0.4.1) : caméra dans
 l'application, loupe et rotation au redressement, visionneuse maison, menus des relations et des collections, thème des
 pages publiques. Documentation restructurée le 2026-11-01 : tout dans `docs/`, README seul à la racine, `LICENSE` (MIT).
 Phase 6 (interactions, `docs/phases/interactions.md`), branche `phase6-interactions` : I-0 (avis et critères), I-1 (signalements, modération, réactions, rôle `moderator`) I-2 (commentaires), I-3 (articles validés par la modération) et I-4 (recommandations, blocage) livrés : Phase 6 close le 2026-11-07, livrée en test ; restent le cadre légal et le RGPD avant l'ouverture publique. Phase 7 (exemplaires multiples, amis, prêts, cadeaux réservés, `docs/phases/exemplaires.md`), branche `phase7-exemplaires` : conception tranchée le 2026-11-07 ; P7-1 (lots avec quantité, routes `/collections/{collectionId}/lots/{lotId}`, scission et fusion, paquet `collections` v5) livré le 2026-11-08, puis P7-1b (types d'item acceptés par une collection, collections spécialisées, tri par défaut, migration 021) et P7-2 (amis, visibilité `friends`, liens d'ami, migrations 022–023, onglets « Amis » / « Annuaire » de la page Membres), P7-3 (prêts, migration 024, `x-lendable`, paquet `collections` v6) et P7-4 (cadeaux réservés, durée limitée, migrations 025–026, `x-reservable`, paquet `collections` v7, page « Prêts et cadeaux ») : Phase 7 close le 2026-11-08, échanges reportés ; P7-4b (remise d'un cadeau confirmée par le propriétaire, migration 027) et P7-4c (onglet « Reçus », cadeaux reçus gardés des deux côtés) le 2026-11-10.
 Audit du 2026-11-11 (`docs/audits/2026-11-11.md`, phases 6 et 7 relues pour la première fois : 37 constats ouverts, dont un haut, S-008) : branche `correctifs-audit-2026-11`, lots 0 (filet : couverture en CI, tests de garde) et A à G planifiés dans `docs/phases/correctifs-audit-2026-11.md` ; **lot 0 livré le 2026-11-11** (`covercheck` et planchers Go, couverture istanbul et seuils du front, gardes G1 à G8 avec leurs listes d'exceptions, `enum` du schéma `Error`, modèle de pull request, dépendances mineures ; `vue-tsc` épinglé en 3.3.13) et **lot A le même jour** (S-008, S-011 : un blocage vise un membre nommé et n'agit que sur ce qui le nomme au bloqueur, 422 `author_not_named` depuis un contenu anonyme, migration 028 ; le blocage coupe aussi prêts, cadeaux et demandes d'ami), puis **lot B** (S-009, S-010, S-012, S-013, S-014 : charge d'une proposition en liste blanche, jeton d'ami hors du chemin et `Referrer-Policy: no-referrer`, copie hors ligne effacée avec la session, import respectant les prêts, un seul `v-html` dans `MarkdownBody` ; redirection `/friend/:token`, retirée le 2026-11-14), puis **lot C** (Q-013, Q-016 à Q-020, Q-023 : signalements clos avec leur cible, migration 029 ; état des réservations gardé en SQL ; `runServer` attend les requêtes en vol ; `remindEach` ; index et garde des clés étrangères ; prêts d'un lot et articles en attente paginés ; `errorlint`), puis **lot D** (C-009 à C-012, C-015 à C-017 : codes d'erreur traduits et nommés par chaque réponse de la spec, garde G2 étendu, composants de réponse des propositions, `privacy.Visibilities`, `GRAPH_MAX_NODES` transmise et garde des variables d'environnement, Node 26 dans le flake avec son garde de version, job `images-build` sur les pull requests), puis **lot E** le 2026-11-13 (Q-005, Q-012, Q-024 : toutes les routes testées, G1 vide ; 83 fichiers de test du front, G5 réduit à 22 composants sans fonctionnel admis par la décision 6, tri validé le 2026-11-13 ; tests d'intégration mélangés, chaque test qui compte le seed sur sa copie `seededStore` ; `navigation.toLogin` ; cinq défauts trouvés par les tests et corrigés ; planchers Go 84 %, front 83 % de lignes), puis **lot F** le même jour (C-008, C-019 à C-022 : extension `x-sort` et migration 030, posée aussi sur la copie de référence des paquets ; éditeur de schéma sans perte sur les 54 schémas des paquets ; `x-description` complètes ; libellés des catégories d'images ; lectures des extensions dans `lib/schema.ts` et cas partagés Go / TypeScript ; les sept paquets montent d'une version ; G4, G7 et G8 vides ; C-018 consigné), puis **lot G** le même jour (C-013, C-014, Q-014, Q-015, Q-021, Q-022, Q-025 : documentation à jour et contrôlée par `outils.sh` ; `ModerationView` et `ItemDetailView` sous 400 lignes, G6 vide ; file de modération en dix requêtes ; avis et articles chargés à la demande, garde du budget du bundle en CI ; appartenance par `part_of=true`) : la branche est complète ; points « À trancher » des lots E à G tranchés le 2026-11-14 pour la plupart (textes génériques de la modération, 404 de `PUT /me/password` et de `BlockUser` vers un compte inconnu, `label.PropertyKeys` seule lecture de `x-order` côté Go, C-018 accepté, redirection `/friend/:token` retirée, majeures de Node ignorées par Dependabot…), les autres en attente (`docs/phases/correctifs-audit-2026-11.md`, « Après la branche ») ; décisions du mainteneur prises le 2026-11-11 : on ne bloque plus depuis un contenu qui ne nomme pas son auteur (le signalement suffit), extension `x-sort`, Node 26 partout, planchers de couverture validés. Politique de tests `docs/tests.md` adoptée le même jour.
 Audit d'ergonomie et d'accessibilité du front du 2026-11-14 (`docs/audits/2026-11-14.md`, premier de cette dimension, hors `/audit` : 63 constats `U-`, dont 7 hauts ; les 5 des sources externes reportés à leur ouverture aux membres, décision du 2026-11-15) : lots 0 à 7 planifiés dans `docs/phases/correctifs-ux-2026-11.md` (branche `correctifs-ux-2026-11`, ouverte le 2026-11-15) ; décisions du mainteneur prises le 2026-11-15 : ajout d'un item revu en étapes (lot 3), axe-core dans Vitest et Playwright documenté (lot 0), cibles de 44 px au toucher et 24 px à la souris, bordure des champs à 3:1 validée sur captures avant et après, confirmation des actions qui détruisent ; dimension « ergonomie » de `/audit` et sorties d'une recherche d'ajout sans résultat notées dans `docs/idées.md`. U-004 (l'API renvoyait une liste vide en `null` : ajout d'un item et page « Scanner » cassés) est corrigé le 2026-11-15, avant le lot 0. **Lot 0 livré le même jour** : règle des lignes d'`ElTable` corrigée dans `web/CLAUDE.md`, gardes G9 (sélection par ligne de tableau), G10 (contrastes des jetons de `main.css`) et G11 (pagination affichée), axe-core dans les tests de montage (`web/tests/a11y.ts`), contrôles de mise en page dans un navigateur (`web/e2e/`, Playwright 1.64.1 et Chromium de nixpkgs, shell `nix develop .#e2e`, pile jetable, job CI `e2e`, écarts connus dans `web/e2e/connus.json` : U-002 et U-012 confirmés, U-008 et U-009 élargis), captures avant / après pour la bordure des champs. **Lot 1 livré le même jour** (U-001, U-002, U-005, U-006, U-017, U-020, U-021, U-038, U-039 : pagination de « Mes collections », place du bouton flottant, notifications en dialogue au focus géré, demandes d'ami, envoi d'image qui retient le formulaire, curseur vide, `common/DateField`, une action d'administration à la fois, clés de champ vérifiées ; règles « coupé » et « tronqué » de `web/e2e/mesures.ts`, qui confirment U-013 et trouvent U-064, onglets de la fiche cachés à 375 px, placé au lot 2 par le mainteneur). **Lot 2 livré le 2026-11-16** (U-008 à U-015, U-043 à U-045, U-059, U-064 : 44 px au toucher par le bloc `@media (pointer: coarse)` de `main.css` et la variante `pointer-coarse:`, radios qui passent à la ligne, en-tête public, colonne d'actions fixe, bordure des champs à 3:1 validée sur captures, déconnexion à part, `scroll-padding`, garde G12 des textes sous 11 px, onglets `tabs-wrap` ; `web/e2e/connus.json` et G10 vides ; scène Playwright du dialogue « Bien reçu » et règle « focus »). **Lot 3 livré le même jour** (U-003 : ajout d'un item en étapes Trouver / Exemplaires / Détails, résultats en cartes radio natives `collection/ItemSearchPicker`, focus sur chaque étape, fermeture confirmée par `useCloseGuard`, G9 sans `CollectionAddItemDialog`, page Playwright « ajout d'un item »). **Lot 4 livré le 2026-11-17** (U-026 à U-028, U-031 à U-033, U-056 : titre de page par route `layout.titles` et `usePageTitle`, focus sur `#contenu` à chaque page, `common/LoadError` aux onze emplacements d'un chargement, région `AnnounceRegion` et `useAnnounce`, visionneuse qui rend le focus et rend la page inerte, modération qui place le focus sur la cible suivante, graphe résumé et ses nœuds en liste `graph/GraphNodeList`). **Lot 5 livré le même jour** (U-016, U-018, U-019, U-022, U-024, U-025, U-042, U-049, U-053, U-054 : erreurs des formulaires générés reliées et marquées par la directive `v-control-aria`, focus sur la première par `validate()`, champs lus par `lib/formFields.ts` ; envoi d'image repris par « Réessayer » ; `useCloseGuard` sur la fiche, les propositions de texte et le lien montré une fois ; mot de passe trop court en toutes lettres ; boutons du cadre du recadrage et anneau de focus des coins ; avatar en vrai bouton ; nom d'un type refusé sous le champ ; exemple et position de l'erreur des champs JSON, pavé numérique ; scène Playwright « recadrage », étapes du recadrage à 44 px ; planchers du front relevés à 84 / 81 / 75 / 85 %). **Lot 6 livré le même jour** (U-023, U-029, U-030, U-040, U-041, U-051, U-052 : confirmations avant d'écarter une recommandation, de bloquer par nom, de révoquer un lien d'ami, de supprimer un champ du schéma — focus sur la carte voisine —, de changer un rôle sensible, de refuser une proposition — commentaire requis sous le champ — et de clore un prêt ; aide de test `tests/messageBox.ts` ; état des pages dans l'URL par `useQueryState` — collection, fiche, modération, listes de types et retour de l'éditeur ; codes du scanner gardés en `sessionStorage`, effacés à la déconnexion). **Lot 7 livré le même jour** (U-034 à U-037, U-046 à U-048, U-050, U-055, U-057, U-058 : noms accessibles — résumé des avis, « Plus », boutons répétés qui nomment leur objet, groupes —, sens des relations et retard d'un prêt en mots, courbes résumées sur leurs 12 derniers mois avec un tableau replié, un `h2` par panneau de la fiche, `aria-current` des sous-pages, réinitialisation sans jeton expliquée, journal vide, bloc `prefers-reduced-motion`, `theme-color` du thème choisi) : les 58 constats hors sources externes sont corrigés. Retours du mainteneur le 2026-11-18 : sélecteurs et grand bouton à la hauteur du champ voisin (`main.css`), règle `rangees` des contrôles Playwright, catalogue contrôlé, qui montre U-065 et U-066, corrigés ; l'avis picomatch (`npm audit`, élevé), dont le mainteneur acceptait le risque, est retiré par GitHub le même jour (`web/CLAUDE.md`) ; restent deux vérifications à la main (zone de sécurité de l'iPhone, date au clavier dans Firefox et Safari).
-Phase 8 (ouverture au public, `docs/phases/ouverture-publique.md`), branche `ouverture-publique` ouverte le 2026-11-19 :
+Phase 8 (ouverture au public, `docs/phases/ouverture-publique.md`), branche `ouverture-publique` ouverte le 2026-11-19,
+fusionnée dans `main` le 2026-12-20 (#27) :
 état des lieux (aucun cookie ni tiers appelé par le navigateur, donc aucun bandeau de consentement ; ni suppression ni
 export du compte, ni pages légales, ni durées de conservation, signalement réservé aux membres), obligations (traceurs,
 mentions légales LCEN, RGPD, DSA, conservation LCEN d'un an), lots 0 à 7 ; décisions du mainteneur prises le 2026-11-20 : éditeur anonyme (hébergeur
@@ -297,4 +305,41 @@ de passe un an, migration 039 ; port source non relevé, exigé des seuls fourni
 serveur (`internal/tools/notices`) ; puis le **lot 7b** le même jour : `docs/exploitation.md` (TLS, sauvegardes, surveillance,
 mises à jour, réquisitions, demandes, violation de données), sauvegarde et restauration par restic (`deploy/`, essayées
 sur une pile jetable), modèles des documents internes (`docs/modeles/`, copies remplies dans `prive/` ignoré par git),
-recherche d'antériorité préparée ; reste l'audit final (`/audit tout`).
+recherche d'antériorité préparée ; l'audit final suit.
+Audit du 2026-12-21 (`/audit tout`, `docs/audits/2026-12-21.md`, commit audité `6f57c5d`) : aucun constat critique ni
+haut, 34 nouveaux dont 10 moyens ; lots A à F proposés, branche `correctifs-audit-2026-12`. Décision du mainteneur le
+2026-12-22 : le nom d'un compte supprimé est réservé un an pour tous, ancien titulaire compris, dans une table à part,
+libéré par un admin (à réévaluer à l'ouverture de l'inscription à tous). **Lot A livré le même jour** (S-015, S-016,
+S-017, S-023, S-025, Q-026 : en-tête `X-Colec-Client` exigé par les routes qui ouvrent une session, limiteurs par /64
+en IPv6 (Go et nginx) et compteur par nom à la connexion, 10 vérifications du mot de passe par heure, colonnes de
+modérateur hors de l'export du compte, noms réservés — migration 040, `DELETE /reserved-usernames/{username}`, carte
+`account/ReservedNameCard` —, trace d'identification détachée de la requête). Décision du mainteneur le même jour
+pour S-019 : documenter toutes les bonnes pratiques des sauvegardes, le déploiement fourni n'étant qu'un exemple.
+**Lot B livré le même jour** (S-018 à S-021, S-028, S-030 : restauration à côté puis permutation, rien détruit avant
+lecture ; « Bonnes pratiques » des sauvegardes dans `docs/exploitation.md` § 4 — 3-2-1-1-0, dépôt hors d'atteinte du
+serveur, durée totale, secrets, exercice annuel —, `COLEC_PRUNE`, purge `--max-unused 0` ; `web` publié sur
+`127.0.0.1` ; rôle `colec_app` du serveur, migration 041, `POSTGRES_APP_PASSWORD` obligatoire, purge du journal de
+modération par une fonction ; journaux de Docker bornés, dossier des journaux en `2770` ; conteneurs sans capacité,
+`npm ci --ignore-scripts`, `npm audit signatures`, Trivy et shellcheck en CI par le shell `.#ops` ; gardes
+`config/deploy_hardening_test.go` et `config/deploy_scripts_test.go`). Décisions du mainteneur le même jour : un profil
+signalé ou masqué reste rattaché à son compte le temps du journal, même après la suppression, et c'est écrit (C-024) ;
+changements d'adresse électronique, l'ancienne gardée dans la trace, et de mot de passe tracés (C-026). **Lot C livré
+le même jour** (C-023, C-024, C-026 : textes d'éditeurs exceptés de la licence des conditions, profil dans les mentions
+légales, à republier par une instance en service ; carte des données renvoyée à `closed_accounts`, cibles polymorphes
+vues par G16 et garde `TestClosedAccountColumnsReferToClosedAccounts` ; migration 042, `content_traces.previous_email`). Décisions du
+mainteneur le même jour pour le lot D : compte relu à chaque requête et sessions coupées par un nouveau mot de passe
+(S-022) ; écritures refusées côté serveur tant qu'une nouvelle version des conditions attend, départ possible (S-026) ;
+10 signalements de visiteurs par jour et par adresse, sans plafond global (S-024). **Lot D livré le même jour**
+(`Store.SessionState` lu par `Authenticate`, migration 043 `users.sessions_valid_after`, 403 `terms_pending` et garde
+`TestSpecDeclaresTermsPending`, écran `/accept-terms` qui propose l'export et la suppression du compte,
+`noticeDailyLimit`, défis d'avant le démarrage refusés). **Lot E livré le même jour** (Q-027 à Q-031, Q-033 à Q-035 : cliquet
+des planchers du front `web/scripts/coverage-ratchet.mjs`, et `covercheck` qui échoue aussi sur un plancher à relever ;
+export du compte écrit en flux (`store.AccountWriter`), historique sans instantanés, et quatorze sections qui sortaient en
+listes de `null` depuis la Phase 8 corrigées ; purge qui passe outre une règle en échec ; envois d'images simultanés
+(`uploadFiles`, plafond revérifié sous verrou) ; tests du store d'authentification et des relations de la fiche ; lecteur
+de texte arrêté au démontage ; attentes fixes et avertissements des tests retirés). **Lot F livré le même jour**
+(Q-032, Q-036, Q-037, S-027, S-029, C-025, C-027, C-028 : catalogue anglais chargé à la demande, `setLang` asynchrone,
+chargement initial à 252 KiB et plafond resserré à 265 ; `safeRedirect` de `lib/navigation.ts` ; mesures d'`outils.sh`
+redressées ; déconnexion sans réseau rejouée au retour du réseau, entrée `pendingLogout` du registre ; secrets du dépôt
+refusés avec `TRUSTED_PROXY=true`, `config.PublicJWTSecrets` ; documentation alignée sur le code) : les 34 constats de
+l'audit sont corrigés, la branche est complète.

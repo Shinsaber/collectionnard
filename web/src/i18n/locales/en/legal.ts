@@ -41,6 +41,8 @@ const en: typeof fr = {
     purposes: {
       session:
         "Account whose session is open on this device (its identifier, no secret); the session itself lives in a cookie only the server reads",
+      pendingLogout:
+        "Sign-out made without network, still to be sent to the server: sent when the network is back, then erased",
       legacyAccessToken:
         "Former session token, written by an earlier version: erased when this one starts",
       legacyRefreshToken:
@@ -75,7 +77,7 @@ const en: typeof fr = {
     submit: "I accept the terms of use",
     logout: "Sign out",
     refuse:
-      "You do not accept them? Sign out; you can write to the address of the legal notice.",
+      "You do not accept them? Sign out, or download your data and delete your account below; you can also write to the address of the legal notice.",
     accepted: "Thank you, terms accepted.",
     changed:
       "A new version has just been published: here it is, read it before accepting.",

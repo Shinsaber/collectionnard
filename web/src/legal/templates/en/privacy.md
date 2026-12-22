@@ -13,12 +13,17 @@
 - **Catalogue contributions**: history of the changes to records. For the quality and traceability of the shared
   catalogue (legitimate interest).
 - **Moderation**: reports, decisions and moderation log, including a copy of the content concerned; for a report sent
-  with the public form, the name and email address of its author, if given. To enforce the rules and answer reports
-  (legitimate interest, obligations of the host).
+  with the public form, the name and email address of its author, if given. A reported or hidden profile stays linked
+  to its account there, display name and bio included, even after the account is deleted, for the period stated
+  below: the decision must remain justifiable. To enforce the rules and answer reports (legitimate interest,
+  obligations of the host).
 - **Security**: technical logs (IP address, date, requested page, result) and rate limits. To protect the service
   (legitimate interest).
+- **Username of a deleted account**: reserved, so that no other member takes it and passes themselves off as its
+  former holder (legitimate interest).
 - **Identification of content authors**: for each content created, changed or deleted (changes to the catalogue
-  included), the IP address, date and type of operation; for a closed account, its username, email address and the
+  included), the IP address, date and type of operation; the same for each change of email address, with the former
+  address, and of password; for a closed account, its username, email address and the
   hash of its last password. Legal obligation of the host (French LCEN, article 6; decrees no. 2021-1362 and
   2021-1363): this data is disclosed only at the request of a judicial authority.
 
@@ -34,13 +39,16 @@ neither your identity nor your IP address.
 
 - Account and content: as long as the account exists. When it is deleted, your reviews, comments and articles are
   erased or anonymised, as you choose; your catalogue contributions remain, without your name.
-- Traces of the creation, change or deletion of content, hash of the password of a closed account: one year.
+- Traces of the creation, change or deletion of content, of a change of email address (former address included) or
+  of password, hash of the password of a closed account: one year.
 - Username and email address of a closed account: five years (civil identity, decree no. 2021-1362, article 2).
+- Username of a deleted account, reserved: one year (an administrator can release it sooner, at the request of its
+  former holder).
 - Technical logs: six months.
 - Notifications: six months after being read, one year otherwise.
 - Invitations: three months after they expire, one year after they are used.
 - Reset links, friend links and revoked share links: thirty days.
-- Closed reports: one year; moderation log: two years.
+- Closed reports: one year; moderation log: two years, including for a profile after its account is deleted.
 - Backups: thirty rolling days (a deleted account still appears in them during that time).
 
 ## Your rights

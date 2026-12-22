@@ -52,13 +52,25 @@ func (s *PgStore) GetUserPasswordHash(ctx context.Context, id uuid.UUID) (string
 }
 
 // CreateUser adds an account (command `colec-server create-user`). A username
-// already taken, whatever its case (migration 004), or an email in use gives ErrConflict.
+// already taken, whatever its case (migration 004), or reserved (audit S-023),
+// or an email in use gives ErrConflict.
 func (s *PgStore) CreateUser(ctx context.Context, username, email, passwordHash, role string) (*model.User, error) {
-	u, err := scanUser(s.pool.QueryRow(ctx,
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	u, err := scanUser(tx.QueryRow(ctx,
 		`INSERT INTO users (username, email, password, role) VALUES ($1, $2, $3, $4)
 		 RETURNING `+userColumns, username, email, passwordHash, role))
-	if err != nil && isUniqueViolation(err) {
-		return nil, ErrConflict
+	if err != nil {
+		if isUniqueViolation(err) {
+			return nil, ErrConflict
+		}
+		return nil, err
 	}
-	return u, err
+	if err := refuseReservedName(ctx, tx, username); err != nil {
+		return nil, err
+	}
+	return u, tx.Commit(ctx)
 }

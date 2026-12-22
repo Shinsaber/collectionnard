@@ -1,12 +1,13 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import ElementPlus from "element-plus";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { nextTick } from "vue";
 import { createMemoryHistory, createRouter, type Router } from "vue-router";
 import { useLang } from "@/composables/useLang";
 import type { Item } from "@/api/types";
 import fixtures from "../../tests/fixtures/seed-schemas.json";
+import { answerConfirm } from "../../tests/messageBox";
 import ItemDetailView from "./ItemDetailView.vue";
 
 const api = vi.hoisted(() => ({
@@ -17,9 +18,10 @@ const api = vi.hoisted(() => ({
   summary: vi.fn(),
   mine: vi.fn(),
 }));
+const relationApi = vi.hoisted(() => ({ delete: vi.fn() }));
 vi.mock("@/api/client", () => ({
   itemApi: api,
-  relationApi: { delete: vi.fn() },
+  relationApi,
   // Cache des méta-types (useMetaTypes) : vide, les fixtures portent déjà leurs types.
   itemTypeApi: { list: api.listTypes },
   relationTypeApi: { list: api.listTypes },
@@ -78,6 +80,7 @@ const stubs = {
   ReviewSection: true,
   ArticleSection: true,
   ItemEditDialog: true,
+  ItemHistoryCard: true,
   NavIcon: true,
 };
 
@@ -124,7 +127,7 @@ describe("ItemDetailView", () => {
     api.listTypes.mockResolvedValue(page([]));
     api.summary.mockResolvedValue({ enabled: false, count: 0, rating: null });
     api.mine.mockResolvedValue(null);
-    useLang().setLang("fr");
+    await useLang().setLang("fr");
     await nextTick();
   });
 
@@ -250,7 +253,7 @@ describe("ItemDetailView — en-tête A2", () => {
     api.listTypes.mockResolvedValue(page([]));
     api.summary.mockResolvedValue({ enabled: false, count: 0, rating: null });
     api.mine.mockResolvedValue(null);
-    useLang().setLang("fr");
+    await useLang().setLang("fr");
     await nextTick();
   });
 
@@ -338,10 +341,10 @@ describe("ItemDetailView — en-tête A2", () => {
     expect(partOf.text()).toContain("(n° 3)");
     expect(partOf.text()).not.toContain("Autre");
     // Audit C-008 : « n° » passe par t().
-    useLang().setLang("en");
+    await useLang().setLang("en");
     await nextTick();
     expect(w.find('[data-test="part-of"]').text()).toContain("(no. 3)");
-    useLang().setLang("fr");
+    await useLang().setLang("fr");
     await nextTick();
 
     const pill = w.find('[data-test="collections-pill"]');
@@ -449,5 +452,170 @@ describe("ItemDetailView — titres", () => {
     const w = await mountDetail({ title: "Breaking Bad" });
     const h2 = w.findAll("h2").map((h) => h.text());
     expect(h2).toContain("Relations");
+  });
+});
+
+// Audit Q-031 : la suppression d'une relation (composables/useRelationActions, extrait au lot G) n'était affirmée
+// nulle part ; ni la pagination ni la relecture après une écriture.
+describe("ItemDetailView — actions sur les relations", () => {
+  const ITEM = "e0000000-0000-0000-0000-000000000501";
+  const relation = {
+    id: "r1",
+    relation_type_id: "rt",
+    relation_type: {
+      id: "rt",
+      name: "published_by",
+      attributes_schema: { type: "object" },
+    },
+    source_item_id: ITEM,
+    target_item_id: "e2",
+    target_item: { id: "e2", item_type_id: "x", attributes: { name: "Kana" } },
+    attributes: {},
+  };
+  const relationTree = (w: Awaited<ReturnType<typeof mountDetail>>) =>
+    w.findComponent({ name: "RelationTree" });
+  const historyVersion = (w: Awaited<ReturnType<typeof mountDetail>>) =>
+    w.findComponent({ name: "ItemHistoryCard" }).props("version") as number;
+  const message = (type: "success" | "error") =>
+    document.body.querySelector(`.el-message--${type}`)?.textContent?.trim();
+
+  beforeEach(async () => {
+    setActivePinia(createPinia());
+    Object.values(api).forEach((m) => m.mockReset());
+    relationApi.delete.mockReset();
+    api.relations.mockResolvedValue(page([relation]));
+    api.collections.mockResolvedValue([]);
+    api.listTypes.mockResolvedValue(page([]));
+    api.summary.mockResolvedValue({ enabled: false, count: 0, rating: null });
+    api.mine.mockResolvedValue(null);
+    await useLang().setLang("fr");
+    await nextTick();
+  });
+  afterEach(() => {
+    document.body.innerHTML = "";
+  });
+
+  it("supprime une relation après confirmation, la retire de la liste et relit l'historique", async () => {
+    relationApi.delete.mockResolvedValue(undefined);
+    // Onglet « Historique » ouvert : son panneau, chargé à la demande, est rendu.
+    const w = await mountDetail(
+      { name: "Glénat" },
+      `/items/${ITEM}?tab=history`,
+    );
+    expect(relationTree(w).props("relations")).toHaveLength(1);
+    const version = historyVersion(w);
+
+    relationTree(w).vm.$emit("delete", relation);
+    expect(await answerConfirm(true)).toBe(
+      "Supprimer la relation avec « Kana » ?",
+    );
+    await vi.waitFor(() =>
+      expect(relationApi.delete).toHaveBeenCalledWith("r1"),
+    );
+    await vi.waitFor(() =>
+      expect(w.text()).toContain("Aucune relation trouvée."),
+    );
+    expect(w.find(".el-tabs__item").text()).toBe("Relations · 0");
+    expect(message("success")).toBe("Relation supprimée");
+    expect(historyVersion(w)).toBe(version + 1);
+  });
+
+  it("ne supprime rien quand la confirmation est annulée ; une relation entrante nomme sa source", async () => {
+    // Relation entrante : l'item lié est la source.
+    const incoming = {
+      ...relation,
+      source_item_id: "e3",
+      source_item: {
+        id: "e3",
+        item_type_id: "x",
+        attributes: { name: "Dupuis" },
+      },
+      target_item_id: ITEM,
+      target_item: undefined,
+    };
+    api.relations.mockResolvedValue(page([incoming]));
+    relationApi.delete.mockResolvedValue(undefined);
+    const w = await mountDetail({ name: "Glénat" });
+    relationTree(w).vm.$emit("delete", incoming);
+    expect(await answerConfirm(false)).toBe(
+      "Supprimer la relation avec « Dupuis » ?",
+    );
+    await flushPromises();
+    expect(relationApi.delete).not.toHaveBeenCalled();
+    expect(relationTree(w).props("relations")).toHaveLength(1);
+    // La suppression confirmée qui suit est la seule envoyée.
+    relationTree(w).vm.$emit("delete", incoming);
+    await answerConfirm(true);
+    await vi.waitFor(() =>
+      expect(w.text()).toContain("Aucune relation trouvée."),
+    );
+    expect(relationApi.delete).toHaveBeenCalledTimes(1);
+  });
+
+  it("un refus du serveur se dit et garde la relation", async () => {
+    relationApi.delete.mockRejectedValue(new Error("403"));
+    const w = await mountDetail(
+      { name: "Glénat" },
+      `/items/${ITEM}?tab=history`,
+    );
+    const version = historyVersion(w);
+    relationTree(w).vm.$emit("delete", relation);
+    await answerConfirm(true);
+    await vi.waitFor(() => expect(message("error")).toBeDefined());
+    expect(relationTree(w).props("relations")).toHaveLength(1);
+    expect(historyVersion(w)).toBe(version);
+  });
+
+  it("ouvre la modification d'une relation", async () => {
+    const w = await mountDetail({ name: "Glénat" });
+    relationTree(w).vm.$emit("edit", relation);
+    await nextTick();
+    const edit = w.findComponent({ name: "RelationEditDialog" });
+    expect(edit.props("visible")).toBe(true);
+    expect(edit.props("relation")).toEqual(relation);
+  });
+
+  it("relit la page courante après une création, puis une autre page à la demande", async () => {
+    api.relations.mockImplementation(
+      (_id: string, params: { page?: number; part_of?: boolean }) =>
+        Promise.resolve(
+          params.part_of
+            ? page([])
+            : { ...page([relation]), total: 250, page: params.page ?? 1 },
+        ),
+    );
+    const w = await mountDetail(
+      { name: "Glénat" },
+      `/items/${ITEM}?tab=history`,
+    );
+    const version = historyVersion(w);
+    api.relations.mockClear();
+
+    w.findComponent({ name: "RelationCreateDialog" }).vm.$emit("created");
+    await flushPromises();
+    expect(api.relations).toHaveBeenCalledWith(ITEM, {
+      page: 1,
+      per_page: 100,
+    });
+    expect(historyVersion(w)).toBe(version + 1);
+
+    api.relations.mockClear();
+    w.findComponent({ name: "ElPagination" }).vm.$emit("current-change", 2);
+    await flushPromises();
+    expect(api.relations).toHaveBeenCalledWith(ITEM, {
+      page: 2,
+      per_page: 100,
+    });
+    expect(router.currentRoute.value.query.rpage).toBe("2");
+    // Changer de page n'écrit rien : l'historique n'est pas relu.
+    expect(historyVersion(w)).toBe(version + 1);
+  });
+
+  it("dit qu'une page de relations est indisponible", async () => {
+    const w = await mountDetail({ name: "Glénat" });
+    api.relations.mockRejectedValue(new Error("réseau"));
+    w.findComponent({ name: "RelationCreateDialog" }).vm.$emit("created");
+    await flushPromises();
+    expect(message("error")).toBe("Relations indisponibles");
   });
 });

@@ -111,6 +111,8 @@ const en: typeof fr = {
     terms_required: "Accept the terms of use to create your account.",
     terms_outdated:
       "The terms of use have just changed: read them again, then accept the new version.",
+    terms_pending:
+      "The terms of use have changed: accept them before you go on.",
     challenge_failed: "The anti-robot check failed or expired: try again.",
     notice_state: "This notice is already decided.",
     appeal_exists: "An appeal of this decision is already open.",

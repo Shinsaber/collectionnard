@@ -12,11 +12,11 @@ Séries TV, DVD, livres, cartes à collectionner, vinyles… tout type de collec
 
 | Composant           | Technologie                                                                                            | Version    |
 | ------------------- | ------------------------------------------------------------------------------------------------------ | ---------- |
-| **Backend**         | Go (chi 5.3, pgx 5.11, JWT 5.3)                                                                        | 1.27       |
+| **Backend**         | Go (chi 5.5, pgx 5.12, JWT 5.3)                                                                        | 1.27       |
 | **Base de données** | PostgreSQL                                                                                             | 16         |
 | **Frontend**        | Vue 3 + TypeScript                                                                                     | 3.5 / 6.0  |
 | **UI**              | Element Plus (MIT) + Tailwind CSS (plugin Vite) ; identité « Étiquette », responsive (mobile → bureau) | 2.14 / 4.3 |
-| **Graphes**         | Cytoscape.js                                                                                           | 3.34       |
+| **Graphes**         | Cytoscape.js                                                                                           | 3.35       |
 | **Statistiques**    | Apache ECharts (Apache 2.0, chargé à la demande)                                                       | 6.1        |
 | **Build**           | Vite (Rolldown) + vue-tsc 3, Pinia 4, vue-router 5                                                     | 8.3        |
 | **Déploiement**     | Docker Compose                                                                                         | 4 services |
@@ -37,7 +37,7 @@ Séries TV, DVD, livres, cartes à collectionner, vinyles… tout type de collec
 ### Lancer le projet
 
 ```bash
-cp .env.example .env      # puis renseigner JWT_SECRET (openssl rand -base64 48) et POSTGRES_PASSWORD
+cp .env.example .env      # puis renseigner JWT_SECRET (openssl rand -base64 48), POSTGRES_PASSWORD et POSTGRES_APP_PASSWORD
 docker compose up --build
 ```
 
@@ -90,7 +90,7 @@ pg-start
 ```bash
 cd server
 export DATABASE_URL="postgres://colec:colec@localhost:5432/colec?sslmode=disable"
-export JWT_SECRET="dev-secret-dev-secret-dev-secret-0000"   # 32 caractères minimum
+export JWT_SECRET="dev-secret-dev-secret-dev-secret-0000"   # 32 caractères minimum ; refusé avec TRUSTED_PROXY=true
 go run .
 ```
 
@@ -107,10 +107,11 @@ npm run dev
 | Variable                | Défaut                               | Rôle                                                                                                                                                                                                            |
 | ----------------------- | ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `DATABASE_URL`          | **requis**                           | DSN PostgreSQL                                                                                                                                                                                                  |
-| `JWT_SECRET`            | **requis**                           | Clé HS256 des access tokens, 32 caractères minimum                                                                                                                                                              |
-| `ACCESS_TOKEN_TTL`      | `15m`                                | Durée de vie des access tokens JWT (format Go)                                                                                                                                                                  |
+| `POSTGRES_APP_PASSWORD` | —                                    | Lu par `colec-server migrate` : mot de passe donné au rôle `colec_app` (migration 041, audit S-021), ni superutilisateur ni propriétaire des tables, avec lequel le serveur se connecte ; vide : le rôle reste fermé |
+| `JWT_SECRET`            | **requis**                           | Clé HS256 des access tokens, 32 caractères minimum ; un secret écrit dans le dépôt (shell Nix, exemple ci-dessus) est refusé avec `TRUSTED_PROXY=true` |
+| `ACCESS_TOKEN_TTL`      | `15m`                                | Durée de vie des access tokens JWT (format Go) ; le compte est relu à chaque requête : désactivation, rôle et nouveau mot de passe agissent sans attendre l'échéance                                           |
 | `REFRESH_TOKEN_TTL`     | `720h`                               | Durée de vie des refresh tokens (rotation à chaque utilisation)                                                                                                                                                 |
-| `LOGIN_RATE_LIMIT`      | `10`                                 | Appels par minute et par IP sur `/auth/*`, en deux compteurs : identifiants et jetons à usage unique (`login`, `register`, `reset-password`, `invitation`) d'une part, session (`refresh`, `logout`) de l'autre |
+| `LOGIN_RATE_LIMIT`      | `10`                                 | Appels par minute et par IP sur `/auth/*`, en deux compteurs : identifiants et jetons à usage unique (`login`, `register`, `reset-password`, `invitation`) d'une part, session (`refresh`, `logout`) de l'autre ; à la connexion, autant d'essais par nom d'utilisateur en 15 minutes. Une IPv6 compte pour son /64 |
 | `TRUSTED_PROXY`         | `false`                              | `true` derrière un reverse-proxy qui pose `X-Real-IP` (nginx du compose) ; sinon l'IP serait usurpable                                                                                                          |
 | `GRAPH_MAX_NODES`       | `500`                                | Nombre max de nœuds renvoyés par `GET /items/{id}/graph` (au-delà : `truncated: true`)                                                                                                                          |
 | `PORT`                  | `8080`                               | Port HTTP                                                                                                                                                                                                       |
@@ -158,14 +159,16 @@ nix develop -c npm run format:check       # `npm run format` pour réécrire
 nix develop -c npm run type-check
 nix develop -c npm run test:coverage      # tests, tests de garde et planchers de couverture (`npm test` : sans couverture)
 nix develop -c npm run build
+nix develop -c npm run budget             # budget du bundle, après le build
 nix develop -c npm audit --audit-level=high
+nix develop -c npm audit signatures
 # Mise en page dans un navigateur (Playwright, Chromium de nixpkgs) : pile jetable lancée et arrêtée par la commande
 nix develop .#e2e -c npm run e2e
 CAPTURES=avant nix develop .#e2e -c npm run e2e:captures   # images avant / après d'un changement visuel
 ```
 
 Tout changement arrive avec ses tests, et la couverture ne baisse pas : la CI échoue sous un plancher
-(`server/coverage-floors.txt`, `test.coverage.thresholds` de `web/vite.config.ts`). Un bug corrigé laisse un test de
+(`server/coverage-floors.txt`, `web/scripts/coverage-floors.mjs`), et 2 points au-dessus, tant qu'il n'est pas relevé. Un bug corrigé laisse un test de
 non-régression. Les conventions vérifiables ont leurs tests de garde (routes testées, codes d'erreur traduits et déclarés,
 rien de métier en dur, vues testées…), avec des listes d'exceptions qui ne font que diminuer. Les règles et la façon de
 mesurer sont dans [docs/tests.md](docs/tests.md) ; le modèle de pull request en reprend la liste.
@@ -193,6 +196,10 @@ migration déjà appliquée. Les types (séries TV, livres, musique…) ne sont 
 
 ### Mise en production
 
+`docker-compose.prod.yml` et `deploy/` sont **un exemple** de déploiement (un hôte, un reverse-proxy HTTPS devant, des
+sauvegardes restic hors du serveur), à adapter à son hébergement ; les règles à tenir, quel que soit le déploiement,
+sont dans [docs/exploitation.md](docs/exploitation.md) (sauvegardes : § 4, « Bonnes pratiques »).
+
 La CI publie les images sur GitHub Container Registry (publiques, `linux/amd64` et `linux/arm64`),
 après les vérifications : `ghcr.io/shinsaber/collectionnard-server` et `ghcr.io/shinsaber/collectionnard-web`.
 
@@ -205,7 +212,7 @@ après les vérifications : `ghcr.io/shinsaber/collectionnard-server` et `ghcr.i
 Sur le serveur, `docker-compose.prod.yml` utilise ces images (aucun build, aucun jeu de démonstration) :
 
 ```bash
-cp .env.example .env              # JWT_SECRET, POSTGRES_PASSWORD ; COLEC_VERSION (latest), WEB_PORT (3000)
+cp .env.example .env              # JWT_SECRET, POSTGRES_PASSWORD, POSTGRES_APP_PASSWORD ; COLEC_VERSION, WEB_PORT
 docker compose -f docker-compose.prod.yml pull
 docker compose -f docker-compose.prod.yml up -d
 # premier compte (la base démarre vide) :
@@ -219,9 +226,10 @@ Publier une version : `git tag v1.0.0 && git push origin v1.0.0`. Mettre à jour
 à mettre à jour ; la mise à jour **fusionne** : les types modifiés sur l'instance gardent leurs modifications, seuls
 les ajouts du paquet (champs, valeurs, libellés) sont appliqués.
 
-- Seul le service `web` (nginx, non-root, port 3000) est publié ; `server` et `postgres` restent
-  sur le réseau interne de compose. Le lier à l'hôte seul (`WEB_PORT=127.0.0.1:3000`) quand le reverse-proxy y tourne ;
-  sa configuration, les sauvegardes et le reste de l'exploitation : [docs/exploitation.md](docs/exploitation.md). Placer devant un reverse-proxy qui termine TLS (Caddy,
+- Seul le service `web` (nginx, non-root) est publié, sur `127.0.0.1:3000` par défaut (`WEB_PORT`), pour le
+  reverse-proxy de l'hôte ; `server` et `postgres` restent sur le réseau interne de compose. Docker publie ses ports
+  avant les règles du pare-feu de l'hôte (ufw compris) : un port publié sur toutes les adresses répondrait en clair
+  (audit S-020). Sa configuration, les sauvegardes et le reste de l'exploitation : [docs/exploitation.md](docs/exploitation.md). Placer devant un reverse-proxy qui termine TLS (Caddy,
   Traefik, nginx) : l'API suppose HTTPS pour les mots de passe et les tokens, et l'application
   installable (mode hors ligne) l'exige, comme l'accès à la caméra (photo de couverture, scanner de
   codes-barres ; `Permissions-Policy: camera=(self)` et CSP `'wasm-unsafe-eval'` dans `web/nginx-security-headers.conf`).
@@ -234,11 +242,16 @@ les ajouts du paquet (champs, valeurs, libellés) sont appliqués.
   ne voit que l'adresse du proxy : le limiteur de débit par IP de `/auth/*` deviendrait global à l'instance
   et les journaux inutilisables. Avec elle, nginx relit l'adresse du client dans `X-Forwarded-For` (dernier
   saut non fiable) et la transmet au serveur en `X-Real-IP` (`web/nginx-real-ip.conf.template`).
-- `.env` : `JWT_SECRET` aléatoire (≥ 32 caractères), `POSTGRES_PASSWORD` aléatoire (le modèle
+- `.env` : `JWT_SECRET` aléatoire (≥ 32 caractères), `POSTGRES_PASSWORD` et `POSTGRES_APP_PASSWORD` aléatoires (le modèle
   `.env.example` ne fournit plus de valeur), `SEED_ON_EMPTY=false` avec `docker-compose.yml` (sinon le compte
   `admin/admin` est créé sur une base vide) ; `docker-compose.prod.yml` l'impose, et `colec-server seed` refuse de
   s'exécuter sans `SEED_ON_EMPTY=true`. `.gitignore` exclut tout `.env*` sauf `.env.example`.
-- Les conteneurs tournent sans privilèges (uid 10001 pour l'API, 101 pour nginx) ; les images de base (lignes
+- Les conteneurs tournent sans privilèges (uid 10001 pour l'API, 101 pour nginx, 70 pour PostgreSQL), sans aucune
+  capacité ni moyen d'en gagner (`cap_drop: [ALL]`, `no-new-privileges`), journaux de Docker bornés à 30 Mo par
+  service (audit S-028, S-030) ; le serveur se connecte à PostgreSQL avec le rôle `colec_app`, ni superutilisateur ni
+  propriétaire des tables (audit S-021) ; `npm ci --ignore-scripts` n'exécute aucun script d'installation ; les images
+  reçoivent à leur construction les correctifs d'Alpine parus depuis leur base (`apk upgrade`), et la CI les analyse
+  (Trivy : aucune faille haute ou critique corrigée en amont) ; les images de base (lignes
   `FROM` de `server/Dockerfile` et `web/Dockerfile`, `postgres` des fichiers compose) et les actions de la CI sont
   épinglées par digest / SHA de commit, suivis par Dependabot (`.github/dependabot.yml`).
 - Santé : `GET /api/v1/healthz` (utilisé par le healthcheck compose) ; logs JSON sur stdout
@@ -281,13 +294,13 @@ emplacement).
 | [docs/phases/correctifs-audit-2026-11.md](docs/phases/correctifs-audit-2026-11.md)           | Correctifs de l'audit du 2026-11-11 (lots 0 et A à G livrés) : décisions prises, lots 0 et A à G, test de chaque constat |
 | [docs/phases/correctifs-ux-2026-11.md](docs/phases/correctifs-ux-2026-11.md)                 | Correctifs de l'audit d'ergonomie du 2026-11-14 (lots 0 à 7 livrés) : décisions prises, lots 0 à 7, test de chaque constat |
 | [docs/phases/ouverture-publique.md](docs/phases/ouverture-publique.md) | Phase 8 (décisions prises les 2026-11-20 et 2026-11-23) : ouverture au public — état des lieux, obligations légales (traceurs, mentions légales, RGPD, DSA), décisions du mainteneur, lots 0 à 7 |
-| [docs/exploitation.md](docs/exploitation.md) | Exploitation d'une instance publique : TLS et HSTS, sauvegardes chiffrées et restauration essayée (`deploy/`), surveillance, mises à jour, réquisitions, demandes des membres, violation de données |
+| [docs/exploitation.md](docs/exploitation.md) | Exploitation d'une instance publique : déploiement d'exemple (`docker-compose.prod.yml`, `deploy/`) et règles qui valent pour tout déploiement : TLS et HSTS, durcissement des conteneurs et rôle `colec_app`, sauvegardes (bonnes pratiques : 3-2-1-1-0, hors d'atteinte du serveur, durée totale) et restauration essayée, surveillance, mises à jour, réquisitions, demandes des membres, violation de données |
 | [docs/modeles/](docs/modeles/) | Modèles des documents internes, à remplir hors du dépôt : registre des traitements, registre et notification des violations, réponses aux demandes, réquisitions, hébergeur, antériorité du nom |
 | [docs/tests.md](docs/tests.md)                                                               | Politique de tests : niveaux, planchers de couverture, tests de non-régression, tests de garde                          |
-| [docs/idées.md](docs/idées.md)                                                               | Pistes notées mais non retenues : prêts, cadeaux, comparaison de collections, suivi, collections à plusieurs…             |
+| [docs/idées.md](docs/idées.md)                                                               | Pistes pour plus tard : comparaison de collections, suivi, collections à plusieurs…             |
 | [docs/audits/suivi.md](docs/audits/suivi.md)                                                 | Audits récurrents (`/audit`, lecture seule) : suivi des constats à identifiant stable et rapports datés `AAAA-MM-DD.md` |
 | [api/openapi.yaml](api/openapi.yaml)                                                         | Spécification OpenAPI 3.1, **source de vérité de l'API**                                                                |
-| [db/migrations/001_init.sql](db/migrations/001_init.sql)                                     | Schéma de base de données commenté (puis `002` à `012`)                                                                 |
+| [db/migrations/001_init.sql](db/migrations/001_init.sql)                                     | Schéma de base de données commenté (les suivantes dans `db/migrations/`)                                                                 |
 | [CLAUDE.md](CLAUDE.md), [server/CLAUDE.md](server/CLAUDE.md), [web/CLAUDE.md](web/CLAUDE.md) | Règles de travail, checklists et organisation du code (backend Go, frontend Vue)                                        |
 
 ---
@@ -333,6 +346,11 @@ collectionnard/
 │       ├── model/          # Structs Go (tags JSON)
 │       ├── store/          # Accès BDD (pgx), import / export, historique, propositions
 │       ├── validator/      # Validation JSON Schema
+│       ├── review/         # Règles d'un avis (critères, moyenne, seuil d'affichage)
+│       ├── pow/            # Anti-robot sans tiers des signalements de visiteurs (preuve de travail signée)
+│       ├── logfile/        # Journaux en fichiers quotidiens et leur purge
+│       ├── guard/          # Support des tests de garde (listes d'exceptions et de déclarations)
+│       ├── tools/          # Commandes de la CI et de l'image : covercheck (planchers), notices (licences)
 │       ├── label/, identifier/, privacy/, collstats/, itemquery/, csvexport/
 │       │                   # Extensions x-* (libellés, identifiants, champs privés, complétude), recherche, CSV
 │       ├── domains/        # Paquets de domaine embarqués (packages/*.json) et fusion à trois versions
@@ -341,13 +359,17 @@ collectionnard/
 │       └── testutil/       # MockStore et serveur de test
 └── web/                    # Frontend Vue 3
     ├── Dockerfile, nginx.conf, nginx-security-headers.conf
-    ├── scripts/            # seed-fixtures.mjs : schémas des paquets de domaine pour les tests
-    ├── tests/              # Configuration Vitest et fixtures
+    ├── scripts/            # Construction et contrôles : budget du bundle, planchers et cliquet de couverture, notices des
+    │                       # licences, fichiers de la lecture de texte, CSP de l'aperçu, fixtures des schémas des paquets
+    ├── tests/              # Configuration Vitest, aides des tests (axe-core, gardes) et fixtures
+    ├── e2e/                # Contrôles dans un navigateur (Playwright) : pile jetable, mise en page, parcours, captures
     └── src/
         ├── api/            # client.ts (axios, seul point d'appel HTTP), types.ts (miroir des models Go)
         ├── stores/         # Pinia : auth, metaTypes, notifications, offline
         ├── router/         # Routes Vue Router
         ├── i18n/           # vue-i18n : registre des langues, catalogues fr / en
+        ├── legal/          # Modèles des textes légaux, par langue (publiés en base par un admin)
+        ├── plugins/        # Element Plus, composant par composant
         ├── lib/            # Logique pure testée : schema, itemSearch, csv, barcode, perspective, images, lightbox…
         ├── composables/    # useLang, useTheme, useNotify, useCamera, usePagination…
         ├── views/          # Pages (catalogue, fiche, graphe, collections, statistiques, scanner, propositions, membres, prêts et cadeaux, recommandations, modération, profil), admin/, public/
@@ -392,13 +414,13 @@ lisibles sans compte.
 | Auth                 | `POST /auth/login`, `/auth/refresh`, `/auth/logout`, `GET /auth/invitation`, `POST /auth/register`, `POST /auth/reset-password` ; `GET /auth/me`                                                                                                                                                                    | Public (rate-limited) / JWT                              |
 | Mon compte           | `PUT /me/profile`, `PUT /me/password`, `GET /me/stats`, `GET /me/offline` (copie hors ligne), `GET /me/notifications`, `POST /me/notifications/read`, `GET /me/export`, `PUT /me/email`, `DELETE /me` (Phase 8 : export, adresse, suppression), `POST /me/terms`, `GET /me/moderation/{kind}/{id}` (décision sur un de mes contenus), `POST …/appeal` (la contester)                                                                                                                                                                | JWT                                                      |
 | Invitations, membres | `GET` / `POST /invitations`, `DELETE /invitations/{id}` ; `GET /members`                                                                                                                                                                                                                                            | JWT (invitations : admin, ou membre si `MEMBER_INVITES`) |
-| Utilisateurs         | `GET /users`, `PUT /users/{id}`, `POST /users/{id}/reset-link`, `DELETE /users/{id}`                                                                                                                                                                                                                                                      | Admin                                                    |
+| Utilisateurs         | `GET /users`, `PUT /users/{id}`, `POST /users/{id}/reset-link`, `DELETE /users/{id}`, `DELETE /reserved-usernames/{username}`                                                                                                                                                                                                                                                      | Admin                                                    |
 | Méta-types           | `GET /item-types`, `/relation-types`, `/collection-types` (+ `/{id}`) ; `POST` / `PUT` / `DELETE`                                                                                                                                                                                                                   | JWT (lecture) / Admin (écriture)                         |
 | Items                | `GET /items` (plein texte, filtres et tri par attribut, `related_to`), `GET /items/{id}` (+ `/relations`, `/relations/collections`, `/graph`, `/collections`, `/history`), `GET /items/export` (CSV), `POST /items/duplicates` ; `POST /items`, `PUT /items/{id}`, `POST /items/{id}/revert` ; `DELETE /items/{id}` | JWT / Admin ou contributeur / Admin                      |
 | Relations            | `GET /relations/{id}` ; `POST /relations`, `PUT` / `DELETE /relations/{id}`                                                                                                                                                                                                                                         | JWT / Admin ou contributeur                              |
 | Collections          | CRUD `/collections`, `/collections/{id}/items`, `/export` (JSON, CSV), `POST /collections/import`, `/stats`, `/share-links`                                                                                                                                                                                         | JWT (propriétaire)                                       |
 | Lots, prêts, cadeaux | `PUT` / `DELETE /collections/{id}/lots/{lotId}` (+ `/split`, `/merge`, `/loans`, `/reservations`) ; `PUT` / `DELETE /loans/{id}`, `GET /me/loans`, `/me/borrowings` ; `PUT` / `DELETE /reservations/{id}`, `/hand-over` ; `POST /collections/{id}/gifts/{id}/receive`, `/decline` ; `GET /me/gifts`, `/me/received-gifts`| JWT (propriétaire ; amis pour les réservations)          |
-| Amis                 | `GET` / `POST /me/friends`, `DELETE /me/friends/{id}` ; `GET /me/friend-requests`, `POST …/{id}/accept` ; `GET` / `POST /me/friend-links`, `DELETE /me/friend-links/{id}` ; `GET /friend-links?token=…`, `POST /friend-links/accept`                                                                                | JWT                                                      |
+| Amis                 | `GET` / `POST /me/friends`, `DELETE /me/friends/{id}` ; `GET /me/friend-requests`, `POST …/{id}/accept` ; `GET` / `POST /me/friend-links`, `DELETE /me/friend-links/{id}` ; `GET /friend-links` (jeton dans l'en-tête `X-Token`), `POST /friend-links/accept`                                                                                | JWT                                                      |
 | Avis                 | `GET /review-types` (+ `/{id}`) ; `GET /items/{id}/reviews` (+ `/summary`, `/mine`), `PUT` / `DELETE /items/{id}/reviews/mine`, `GET /me/reviews`, `GET /public/users/{username}/reviews` ; `PUT` / `DELETE /reviews/{id}/reactions/{kind}`                                                                         | JWT (types : écriture admin)                             |
 | Commentaires, articles| `GET` / `POST /reviews/{id}/comments`, `/articles/{id}/comments` (+ `/close`, `/open`), `PUT` / `DELETE /comments/{id}` ; `GET` / `POST /items/{id}/articles`, `PUT` / `DELETE /articles/{id}`                                                                                                                      | JWT                                                      |
 | Recommandations, blocages| `POST /items/{id}/recommendations` ; `GET /me/recommendations` (+ `/read`), `DELETE /me/recommendations/{id}` ; `GET` / `POST /me/blocks`, `DELETE /me/blocks/{id}`                                                                                                                                                 | JWT                                                      |

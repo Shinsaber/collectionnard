@@ -220,14 +220,14 @@ func TestLoginTellsWhyTheAccountIsDisabled(t *testing.T) {
 		},
 	})
 	defer srv.Close()
-	status, code, raw := callJSON(t, srv, "POST", "/api/v1/auth/login", "", model.LoginRequest{Username: "user", Password: "secret"})
+	status, code, raw := callClient(t, srv, "/api/v1/auth/login", model.LoginRequest{Username: "user", Password: "secret"})
 	var body model.APIError
 	_ = json.Unmarshal(raw, &body)
 	details, _ := body.Details.(map[string]any)
 	if status != 401 || code != "account_disabled" || details["reason"] != reason {
 		t.Errorf("disabled login: %d %s", status, raw)
 	}
-	if status, code, raw := callJSON(t, srv, "POST", "/api/v1/auth/login", "", model.LoginRequest{Username: "user", Password: "wrong"}); status != 401 ||
+	if status, code, raw := callClient(t, srv, "/api/v1/auth/login", model.LoginRequest{Username: "user", Password: "wrong"}); status != 401 ||
 		code != "unauthorized" || strings.Contains(string(raw), "Harcèlement") {
 		t.Errorf("wrong password: %d %s", status, raw)
 	}

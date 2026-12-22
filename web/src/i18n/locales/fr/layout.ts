@@ -78,5 +78,7 @@ export default {
   logout: "Se déconnecter",
   logoutOffline:
     "Le serveur est injoignable : se déconnecter efface la copie hors ligne de vos collections, et vous ne pourrez pas vous reconnecter avant le retour du réseau.",
+  logoutPending:
+    "La session est fermée sur cet appareil, mais le serveur n'a pas pu être prévenu : elle le sera au retour du réseau, l'application ouverte.",
   profile: "Mon profil",
 };
