@@ -139,7 +139,7 @@ Mesures de sécurité communes à toutes les fiches (« Mesures » ci-dessous le
 | Source | Le signaleur ; la modération |
 | Destinataires | Modérateurs et administrateurs ; l'auteur du contenu (décision motivée, sans le nom du modérateur ni du signaleur) ; le signaleur (suite donnée) ; autorités sur réquisition |
 | Transferts hors UE | Aucun |
-| Durées | Signalements clos : 1 an ; journal de modération (copies comprises) et contestations décidées : 2 ans ; signalement ouvert : jusqu'à sa décision |
+| Durées | Signalements clos : 1 an ; journal de modération (copies comprises) et contestations décidées : 2 ans ; signalement ouvert : jusqu'à sa décision. Un profil signalé ou masqué reste rattaché à son compte (nom affiché, présentation, avatar) les mêmes durées, même après la suppression du compte : preuve de la décision (intérêt légitime ; décision du 2026-12-22, audit C-024) |
 | Mesures | Communes ; journal en ajout seul ; anti-robot sans tiers (preuve de travail) pour le formulaire public ; limites de débit |
 
 ## 6. Conservation des données d'identification
@@ -150,7 +150,7 @@ Mesures de sécurité communes à toutes les fiches (« Mesures » ci-dessous le
 | Finalité | Permettre l'identification de l'auteur d'un contenu à la demande de l'autorité judiciaire (LCEN, art. 6 ; décret n° 2021-1362) |
 | Base légale | Obligation légale (RGPD, art. 6, 1, c) ; l'emporte sur l'effacement (art. 17, 3, b) |
 | Personnes concernées | Membres auteurs de contenus ; membres dont le compte est fermé |
-| Données | Pour chaque création, modification ou suppression d'un contenu (compte, profil, avis, commentaire, article, proposition, image, fiche ou relation du catalogue) : compte et nom du moment, contenu, nature de l'opération, adresse IP, date et heure ; d'un compte fermé : identifiant, nom d'utilisateur, adresse électronique, dates, conditions acceptées, empreinte du dernier mot de passe |
+| Données | Pour chaque création, modification ou suppression d'un contenu (compte, profil, avis, commentaire, article, proposition, image, fiche ou relation du catalogue) et chaque changement d'adresse électronique ou de mot de passe (par le membre ou par un lien de réinitialisation) : compte et nom du moment, contenu, nature de l'opération, adresse IP, date et heure, adresse remplacée pour un changement d'adresse ; d'un compte fermé : identifiant, nom d'utilisateur, adresse électronique, dates, conditions acceptées, empreinte du dernier mot de passe |
 | Source | Le membre ; le serveur (adresse IP) |
 | Destinataires | Exploitant seul (lecture en base, aucune route ne les expose) ; autorité judiciaire sur réquisition (fiche 9) ; le membre pour ses propres traces (export) |
 | Transferts hors UE | Aucun |

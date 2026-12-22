@@ -64,13 +64,17 @@ const traceTimeout = 5 * time.Second
 // even if the client has gone, so it keeps the values of the request (its id,
 // for the logs) but not its end, which comes with the connection (audit Q-026).
 func (h *Handler) trace(r *http.Request, userID uuid.UUID, operation, action, contentRef string) {
+	h.recordTrace(r, model.Trace{UserID: userID, Operation: operation, Action: action, ContentRef: contentRef})
+}
+
+// recordTrace is trace for a trace that carries more than its content: the
+// previous address of a TraceEmail.
+func (h *Handler) recordTrace(r *http.Request, tr model.Trace) {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), traceTimeout)
 	defer cancel()
-	err := h.Store.RecordTrace(ctx, model.Trace{
-		UserID: userID, Operation: operation, Action: action, ContentRef: contentRef, IP: middleware.ClientIP(r),
-	})
-	if err != nil {
-		slog.WarnContext(ctx, "identification trace not recorded", "operation", operation, "action", action, "err", err)
+	tr.IP = middleware.ClientIP(r)
+	if err := h.Store.RecordTrace(ctx, tr); err != nil {
+		slog.WarnContext(ctx, "identification trace not recorded", "operation", tr.Operation, "action", tr.Action, "err", err)
 	}
 }
 

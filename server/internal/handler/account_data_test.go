@@ -76,12 +76,12 @@ func TestExportAccount(t *testing.T) {
 func TestChangeEmail(t *testing.T) {
 	var got string
 	mock := &testutil.MockStore{
-		ChangeEmailFn: func(_ context.Context, id uuid.UUID, email string) (*model.User, error) {
+		ChangeEmailFn: func(_ context.Context, id uuid.UUID, email string) (*model.User, string, error) {
 			got = email
 			if email == "pris@example.org" {
-				return nil, store.ErrConflict
+				return nil, "", store.ErrConflict
 			}
-			return &model.User{ID: id, Username: "camille", Email: email}, nil
+			return &model.User{ID: id, Username: "camille", Email: email}, "ancienne@example.org", nil
 		},
 	}
 	withPassword(t, mock)

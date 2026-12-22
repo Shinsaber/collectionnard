@@ -96,18 +96,18 @@ func (m *MockStore) CreatePasswordReset(ctx context.Context, userID uuid.UUID, t
 	return store.ErrNotFound
 }
 
-func (m *MockStore) ResetPassword(ctx context.Context, tokenHash, passwordHash string) error {
+func (m *MockStore) ResetPassword(ctx context.Context, tokenHash, passwordHash string) (uuid.UUID, error) {
 	if m.ResetPasswordFn != nil {
 		return m.ResetPasswordFn(ctx, tokenHash, passwordHash)
 	}
-	return store.ErrNotFound
+	return uuid.Nil, store.ErrNotFound
 }
 
-func (m *MockStore) ChangeEmail(ctx context.Context, id uuid.UUID, email string) (*model.User, error) {
+func (m *MockStore) ChangeEmail(ctx context.Context, id uuid.UUID, email string) (*model.User, string, error) {
 	if m.ChangeEmailFn != nil {
 		return m.ChangeEmailFn(ctx, id, email)
 	}
-	return nil, store.ErrNotFound
+	return nil, "", store.ErrNotFound
 }
 
 func (m *MockStore) ExportAccount(ctx context.Context, id uuid.UUID) (map[string]json.RawMessage, error) {

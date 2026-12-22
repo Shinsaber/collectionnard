@@ -103,11 +103,13 @@ par `colec-server migrate`, qui ouvre au serveur le rôle `colec_app` (« Rôle 
   réponses de connexion (`withPendingTerms`, défaut du `MockStore` : rien à accepter) ; l'inscription vérifie
   `terms_version` contre `TermsStatus` (`acceptedTerms` : 400 `terms_required`, 409 `terms_outdated`) et l'enregistre
   avec sa date.
-- Conservation (`handler/retention.go`, `store/retention.go`, Phase 8 lots 3 et 7, migrations 034 et 039 ; décret
+- Conservation (`handler/retention.go`, `store/retention.go`, Phase 8 lots 3 et 7, migrations 034, 039 et 042 ; décret
   n° 2021-1362) : `h.trace(r, userID, op, action, ref)` après le succès de toute création, modification ou suppression
   d'un contenu (compte, profil, avis, commentaire, article, proposition, image ; item et relation par un contributeur
   ou un admin) — **un nouveau contenu public, ou une nouvelle écriture d'un contenu tracé, ajoute son appel**, avec sa
-  nature (`model.TraceCreate`, `TraceUpdate`, `TraceDelete`) ; un import qui écrit le catalogue passe par `traceImport`
+  nature (`model.TraceCreate`, `TraceUpdate`, `TraceDelete`) ; de même tout changement d'un identifiant du compte
+  (audit C-026, migration 042 : `TraceEmail`, `TracePassword`, `TracePasswordReset` par un lien), l'adresse remplacée
+  gardée dans la trace (`h.recordTrace`, `Trace.PreviousEmail`, décision du mainteneur du 2026-12-22) ; un import qui écrit le catalogue passe par `traceImport`
   (origine : `catalog`, `external:<connecteur>`, `proposal:<id>`). `RecordTrace` lit le nom du compte dans `users`, ou
   dans `closed_accounts` quand il vient de se supprimer. `RunRetention` (quotidien) : `retentionRules` (une règle par
   sorte de ligne, durées `model.Retain*` : un an légal = 366 jours ; nom et e-mail d'un compte fermé cinq ans, empreinte de

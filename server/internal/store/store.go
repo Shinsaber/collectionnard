@@ -65,10 +65,12 @@ type Store interface {
 	CheckInvitation(ctx context.Context, tokenHash string) (time.Time, error)
 	RegisterWithInvitation(ctx context.Context, tokenHash, username, email, passwordHash string, termsVersion *int) (*model.User, error)
 	CreatePasswordReset(ctx context.Context, userID uuid.UUID, tokenHash string, createdBy uuid.UUID, expiresAt time.Time) error
-	ResetPassword(ctx context.Context, tokenHash, passwordHash string) error
+	// ResetPassword returns the account of the link (audit C-026: its trace).
+	ResetPassword(ctx context.Context, tokenHash, passwordHash string) (uuid.UUID, error)
 
 	// Rights of a member on their data (Phase 8, lot 2)
-	ChangeEmail(ctx context.Context, id uuid.UUID, email string) (*model.User, error)
+	// ChangeEmail returns the account and the address it replaced (audit C-026: the trace keeps it).
+	ChangeEmail(ctx context.Context, id uuid.UUID, email string) (*model.User, string, error)
 	ExportAccount(ctx context.Context, id uuid.UUID) (map[string]json.RawMessage, error)
 	DeleteAccount(ctx context.Context, id uuid.UUID, erase, byAdmin bool) error
 	// Username of a deleted account, reserved a year (audit S-023): freed by an admin.

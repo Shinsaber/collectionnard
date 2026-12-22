@@ -317,4 +317,9 @@ serveur, durée totale, secrets, exercice annuel —, `COLEC_PRUNE`, purge `--ma
 `127.0.0.1` ; rôle `colec_app` du serveur, migration 041, `POSTGRES_APP_PASSWORD` obligatoire, purge du journal de
 modération par une fonction ; journaux de Docker bornés, dossier des journaux en `2770` ; conteneurs sans capacité,
 `npm ci --ignore-scripts`, `npm audit signatures`, Trivy et shellcheck en CI par le shell `.#ops` ; gardes
-`config/deploy_hardening_test.go` et `config/deploy_scripts_test.go`).
+`config/deploy_hardening_test.go` et `config/deploy_scripts_test.go`). Décisions du mainteneur le même jour : un profil
+signalé ou masqué reste rattaché à son compte le temps du journal, même après la suppression, et c'est écrit (C-024) ;
+changements d'adresse électronique, l'ancienne gardée dans la trace, et de mot de passe tracés (C-026). **Lot C livré
+le même jour** (C-023, C-024, C-026 : textes d'éditeurs exceptés de la licence des conditions, profil dans les mentions
+légales, à republier par une instance en service ; carte des données renvoyée à `closed_accounts`, cibles polymorphes
+vues par G16 et garde `TestClosedAccountColumnsReferToClosedAccounts` ; migration 042, `content_traces.previous_email`).

@@ -23,11 +23,11 @@ func (s *PgStore) RecordTrace(ctx context.Context, tr model.Trace) error {
 		v := parsed.String()
 		ip = &v
 	}
-	_, err := s.pool.Exec(ctx, `INSERT INTO content_traces (user_id, username, operation, action, content_ref, ip)
-		SELECT id, username, $2, $3, $4, $5::inet FROM (
+	_, err := s.pool.Exec(ctx, `INSERT INTO content_traces (user_id, username, operation, action, content_ref, ip, previous_email)
+		SELECT id, username, $2, $3, $4, $5::inet, NULLIF($6, '') FROM (
 			SELECT id, username FROM users WHERE id = $1
 			UNION ALL SELECT user_id, username FROM closed_accounts WHERE user_id = $1
-			LIMIT 1) account`, tr.UserID, tr.Operation, tr.Action, tr.ContentRef, ip)
+			LIMIT 1) account`, tr.UserID, tr.Operation, tr.Action, tr.ContentRef, ip, tr.PreviousEmail)
 	return err
 }
 

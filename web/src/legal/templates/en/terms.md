@@ -15,8 +15,10 @@ films, series, games…), share them and interact with other members. By creatin
   they are published, the free and non-exclusive right to host, reproduce and display them on the service, according
   to the visibility you choose.
 - You warrant that you have the right to publish what you send, especially images: a cover or a sleeve is usually a
-  protected work; it is removed at the request of its rights holder.
-- Your contributions to the shared catalogue (records, attributes, relations, except images) are published under the
+  protected work; it is removed at the request of its rights holder. A text you copy, such as the back cover of a
+  book, remains with its author or publisher.
+- Your contributions to the shared catalogue (records, attributes, relations; except images and publishers' texts,
+  such as back covers or the text on the back of a DVD, which the record marks) are published under the
   [Creative Commons Attribution-ShareAlike 4.0](https://creativecommons.org/licenses/by-sa/4.0/) licence. They stay in
   the catalogue, without your name, if you delete your account. Data taken from open sources (Wikidata, BnF,
   MusicBrainz, TVmaze) keeps its own licence and attribution.

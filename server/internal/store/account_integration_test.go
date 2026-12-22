@@ -123,11 +123,12 @@ func TestPasswordReset(t *testing.T) {
 	if err := st.CreatePasswordReset(ctx, user.ID, "r2", admin.ID, time.Now().Add(time.Hour)); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.ResetPassword(ctx, "r1", "new"); !errors.Is(err, store.ErrNotFound) {
+	if _, err := st.ResetPassword(ctx, "r1", "new"); !errors.Is(err, store.ErrNotFound) {
 		t.Errorf("link cancelled by a newer one: %v", err)
 	}
-	if err := st.ResetPassword(ctx, "r2", "new"); err != nil {
-		t.Fatalf("reset: %v", err)
+	// Audit C-026 : le compte du lien revient au handler, qui écrit sa trace.
+	if id, err := st.ResetPassword(ctx, "r2", "new"); err != nil || id != user.ID {
+		t.Fatalf("reset: %s %v", id, err)
 	}
 	if h, _ := st.GetUserPasswordHash(ctx, user.ID); h != "new" {
 		t.Errorf("password: %q", h)
@@ -135,13 +136,13 @@ func TestPasswordReset(t *testing.T) {
 	if _, err := st.ConsumeRefreshToken(ctx, "rt"); !errors.Is(err, store.ErrNotFound) {
 		t.Errorf("sessions kept after reset: %v", err)
 	}
-	if err := st.ResetPassword(ctx, "r2", "again"); !errors.Is(err, store.ErrNotFound) {
+	if _, err := st.ResetPassword(ctx, "r2", "again"); !errors.Is(err, store.ErrNotFound) {
 		t.Errorf("second use: %v", err)
 	}
 	yes := true
 	_ = st.CreatePasswordReset(ctx, user.ID, "r3", admin.ID, time.Now().Add(time.Hour))
 	_, _ = st.UpdateUser(ctx, user.ID, model.UserUpdate{Disabled: &yes})
-	if err := st.ResetPassword(ctx, "r3", "x"); !errors.Is(err, store.ErrNotFound) {
+	if _, err := st.ResetPassword(ctx, "r3", "x"); !errors.Is(err, store.ErrNotFound) {
 		t.Errorf("disabled account: %v", err)
 	}
 	if err := st.CreatePasswordReset(ctx, admin.ID, "r4", admin.ID, time.Now().Add(time.Hour)); err != nil {

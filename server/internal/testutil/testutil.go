@@ -43,7 +43,7 @@ type MockStore struct {
 	DeleteInvitationFn           func(ctx context.Context, id uuid.UUID) error
 	CheckInvitationFn            func(ctx context.Context, tokenHash string) (time.Time, error)
 	RegisterWithInvitationFn     func(ctx context.Context, tokenHash, username, email, passwordHash string, termsVersion *int) (*model.User, error)
-	ChangeEmailFn                func(ctx context.Context, id uuid.UUID, email string) (*model.User, error)
+	ChangeEmailFn                func(ctx context.Context, id uuid.UUID, email string) (*model.User, string, error)
 	ExportAccountFn              func(ctx context.Context, id uuid.UUID) (map[string]json.RawMessage, error)
 	DeleteAccountFn              func(ctx context.Context, id uuid.UUID, erase, byAdmin bool) error
 	ReleaseUsernameFn            func(ctx context.Context, username string) error
@@ -67,7 +67,7 @@ type MockStore struct {
 	PendingTermsVersionFn        func(ctx context.Context, userID uuid.UUID) (*int, error)
 	AcceptTermsFn                func(ctx context.Context, userID uuid.UUID, version int) error
 	CreatePasswordResetFn        func(ctx context.Context, userID uuid.UUID, tokenHash string, createdBy uuid.UUID, expiresAt time.Time) error
-	ResetPasswordFn              func(ctx context.Context, tokenHash, passwordHash string) error
+	ResetPasswordFn              func(ctx context.Context, tokenHash, passwordHash string) (uuid.UUID, error)
 	CreateRefreshTokenFn         func(ctx context.Context, userID uuid.UUID, tokenHash string, expiresAt time.Time) error
 	ConsumeRefreshTokenFn        func(ctx context.Context, tokenHash string) (uuid.UUID, error)
 	DeleteRefreshTokenFn         func(ctx context.Context, tokenHash string) error

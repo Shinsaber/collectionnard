@@ -23,7 +23,7 @@ personnelles (voir la [politique de confidentialité](/legal/privacy)).
 
 ## Signaler un contenu
 
-Un membre signale un avis, un commentaire ou un article depuis le contenu lui-même (« Signaler »). Toute personne,
+Un membre signale un avis, un commentaire, un article ou un profil depuis le contenu lui-même (« Signaler »). Toute personne,
 membre ou non, peut signaler un contenu qu'elle estime illicite par le formulaire [Signaler un contenu](/report),
 accessible depuis le pied de chaque page : adresse (URL) du contenu, raison pour laquelle il paraît illicite, nom et
 adresse électronique (facultatifs pour un contenu pédopornographique). Un lien de suivi permet ensuite de lire la

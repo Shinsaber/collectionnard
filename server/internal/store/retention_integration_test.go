@@ -39,27 +39,33 @@ func TestRecordTrace(t *testing.T) {
 		{UserID: uuid.New(), Operation: model.TraceComment, Action: model.TraceUpdate, ContentRef: "c1", IP: "192.0.2.8"},
 		// Lot 7 : la suppression de son propre compte se trace après coup, sous le nom gardé par closed_accounts.
 		{UserID: gone.ID, Operation: model.TraceAccount, Action: model.TraceDelete, ContentRef: gone.ID.String(), IP: "192.0.2.9"},
+		// Audit C-026 : la trace d'un changement d'adresse garde l'adresse remplacée.
+		{UserID: u.ID, Operation: model.TraceEmail, Action: model.TraceUpdate, ContentRef: u.ID.String(), IP: "192.0.2.7",
+			PreviousEmail: "ancienne@example.org"},
 	} {
 		if err := st.RecordTrace(ctx, tr); err != nil {
 			t.Fatal(err)
 		}
 	}
-	rows, err := conn.Query(ctx, `SELECT username, operation, action, content_ref, COALESCE(host(ip), '') FROM content_traces ORDER BY id`)
+	rows, err := conn.Query(ctx, `SELECT username, operation, action, content_ref, COALESCE(host(ip), ''),
+		COALESCE(previous_email, '-') FROM content_traces ORDER BY id`)
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) ([5]string, error) {
-		var v [5]string
-		return v, r.Scan(&v[0], &v[1], &v[2], &v[3], &v[4])
+	got, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) ([6]string, error) {
+		var v [6]string
+		return v, r.Scan(&v[0], &v[1], &v[2], &v[3], &v[4], &v[5])
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Le nom du moment, l'adresse quand elle en est une ; rien pour un compte qui n'a jamais existé.
-	want := [][5]string{
-		{u.Username, "review", "create", "r1", "192.0.2.7"},
-		{u.Username, "image", "create", "abc.jpg", ""},
-		{gone.Username, "account", "delete", gone.ID.String(), "192.0.2.9"},
+	// Le nom du moment, l'adresse quand elle en est une ; rien pour un compte qui n'a jamais existé ; l'adresse
+	// remplacée, NULL pour toute autre trace.
+	want := [][6]string{
+		{u.Username, "review", "create", "r1", "192.0.2.7", "-"},
+		{u.Username, "image", "create", "abc.jpg", "", "-"},
+		{gone.Username, "account", "delete", gone.ID.String(), "192.0.2.9", "-"},
+		{u.Username, "email", "update", u.ID.String(), "192.0.2.7", "ancienne@example.org"},
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("traces: %v, want %v", got, want)

@@ -80,7 +80,7 @@ func (h *Handler) ChangeEmail(w http.ResponseWriter, r *http.Request) {
 	if !h.checkOwnPassword(w, r, in.CurrentPassword) {
 		return
 	}
-	user, err := h.Store.ChangeEmail(r.Context(), middleware.GetUserID(r.Context()), in.Email)
+	user, previous, err := h.Store.ChangeEmail(r.Context(), middleware.GetUserID(r.Context()), in.Email)
 	if errors.Is(err, store.ErrConflict) {
 		respondError(w, http.StatusConflict, "account_exists", "email already in use")
 		return
@@ -89,6 +89,9 @@ func (h *Handler) ChangeEmail(w http.ResponseWriter, r *http.Request) {
 		handleStoreError(w, r, err)
 		return
 	}
+	// Audit C-026 : la trace garde l'ancienne adresse (décision du mainteneur du 2026-12-22).
+	h.recordTrace(r, model.Trace{UserID: user.ID, Operation: model.TraceEmail, Action: model.TraceUpdate,
+		ContentRef: user.ID.String(), PreviousEmail: previous})
 	respondJSON(w, http.StatusOK, user)
 }
 

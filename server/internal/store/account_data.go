@@ -14,15 +14,35 @@ import (
 // the email, exporting the account, deleting it. What becomes of each column
 // that names a member is declared in testdata/personal_data.txt (guard G16).
 
-// ChangeEmail replaces the email of an account; ErrConflict when another
-// account uses it.
-func (s *PgStore) ChangeEmail(ctx context.Context, id uuid.UUID, email string) (*model.User, error) {
-	u, err := scanUser(s.pool.QueryRow(ctx, `UPDATE users SET email = $2, updated_at = now()
-		WHERE id = $1 AND NOT ghost RETURNING `+userColumns, id, email))
-	if err != nil && isUniqueViolation(err) {
-		return nil, ErrConflict
+// ChangeEmail replaces the email of an account and returns the address it
+// replaced, read under the lock of the row (audit C-026: the trace keeps it);
+// ErrConflict when another account uses the new one.
+func (s *PgStore) ChangeEmail(ctx context.Context, id uuid.UUID, email string) (*model.User, string, error) {
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return nil, "", err
 	}
-	return u, err
+	defer func() { _ = tx.Rollback(ctx) }()
+	var previous string
+	err = tx.QueryRow(ctx, `SELECT email FROM users WHERE id = $1 AND NOT ghost FOR UPDATE`, id).Scan(&previous)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, "", ErrNotFound
+	}
+	if err != nil {
+		return nil, "", err
+	}
+	u, err := scanUser(tx.QueryRow(ctx, `UPDATE users SET email = $2, updated_at = now()
+		WHERE id = $1 RETURNING `+userColumns, id, email))
+	if err != nil {
+		if isUniqueViolation(err) {
+			return nil, "", ErrConflict
+		}
+		return nil, "", err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return nil, "", err
+	}
+	return u, previous, nil
 }
 
 // accountSection is a part of the export of an account: a query whose rows

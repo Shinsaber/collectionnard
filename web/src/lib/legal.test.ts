@@ -59,4 +59,43 @@ describe("textes légaux", () => {
         expect(text, `${lang}/${kind}`).toMatch(/^## /m);
       }
   });
+
+  // Audit C-023 : les conditions, que chaque membre accepte, ne placent pas sous la licence du catalogue les textes
+  // d'éditeurs (x-third-party) que « Sources et licences » en exclut ; les mentions légales disent qu'un profil se
+  // signale (lot 4c). Une langue ajoutée donne ici sa formule.
+  const publisherTexts: Record<string, RegExp> = {
+    fr: /textes d['’]éditeurs/i,
+    en: /publishers['’] texts/i,
+  };
+  const profileReport: Record<string, RegExp> = {
+    fr: /signale un avis, un commentaire, un article ou un profil/,
+    en: /reports a review, a comment, an article or a profile/,
+  };
+
+  it("exclut les textes d'éditeurs de la licence du catalogue dans les conditions comme dans les sources", async () => {
+    for (const lang of LANGS) {
+      const formula = publisherTexts[lang];
+      expect(formula, `formule de ${lang}`).toBeDefined();
+      expect(await legalTemplate("sources", lang), `${lang}/sources`).toMatch(
+        formula!,
+      );
+      const terms = await legalTemplate("terms", lang);
+      // La puce (ou le paragraphe) qui donne la licence, pas une autre de la même liste.
+      const licence = terms
+        .split(/\n(?=- )|\n\n/)
+        .find((p) => /by-sa\/4\.0/.test(p));
+      expect(licence, `${lang}/terms : puce de la licence`).toMatch(formula!);
+    }
+  });
+
+  it("dit dans les mentions légales qu'un profil se signale", async () => {
+    for (const lang of LANGS) {
+      const formula = profileReport[lang];
+      expect(formula, `formule de ${lang}`).toBeDefined();
+      expect(
+        await legalTemplate("legal_notice", lang),
+        `${lang}/legal_notice`,
+      ).toMatch(formula!);
+    }
+  });
 });

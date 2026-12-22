@@ -278,11 +278,12 @@ func (s *PgStore) CreatePasswordReset(ctx context.Context, userID uuid.UUID, tok
 }
 
 // ResetPassword consumes a usable reset link of an enabled account, sets the
-// password and revokes the refresh tokens (ErrNotFound for any unusable link).
-func (s *PgStore) ResetPassword(ctx context.Context, tokenHash, passwordHash string) error {
+// password, revokes the refresh tokens and returns the account, whose trace the
+// handler writes (audit C-026; ErrNotFound for any unusable link).
+func (s *PgStore) ResetPassword(ctx context.Context, tokenHash, passwordHash string) (uuid.UUID, error) {
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
-		return err
+		return uuid.Nil, err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 	var userID uuid.UUID
@@ -292,16 +293,19 @@ func (s *PgStore) ResetPassword(ctx context.Context, tokenHash, passwordHash str
 		WHERE r.token_hash = $1 AND r.used_at IS NULL AND r.expires_at > now() AND u.id = r.user_id AND u.disabled_at IS NULL
 		RETURNING r.user_id`, tokenHash).Scan(&userID)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return ErrNotFound
+		return uuid.Nil, ErrNotFound
 	}
 	if err != nil {
-		return err
+		return uuid.Nil, err
 	}
 	if _, err := tx.Exec(ctx, `UPDATE users SET password = $2, updated_at = now() WHERE id = $1`, userID, passwordHash); err != nil {
-		return err
+		return uuid.Nil, err
 	}
 	if _, err := tx.Exec(ctx, `DELETE FROM refresh_tokens WHERE user_id = $1`, userID); err != nil {
-		return err
+		return uuid.Nil, err
 	}
-	return tx.Commit(ctx)
+	if err := tx.Commit(ctx); err != nil {
+		return uuid.Nil, err
+	}
+	return userID, nil
 }

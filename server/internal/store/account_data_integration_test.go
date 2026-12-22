@@ -254,6 +254,49 @@ func TestDeleteAccount_Erase(t *testing.T) {
 	}
 }
 
+// Audit C-026 : un changement d'adresse rend l'adresse remplacée, que garde sa trace ; une adresse prise est refusée
+// sans rien changer ; ni un compte inconnu ni le compte « membre supprimé » ne changent d'adresse.
+func TestChangeEmail(t *testing.T) {
+	url := createDatabase(t, "colec_test_change_email", seedDBName)
+	st, err := store.NewPgStore(ctx, url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(st.Close)
+	conn, err := pgx.Connect(ctx, url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = conn.Close(ctx) })
+	a := member(t, st, "courriel", model.RoleUser)
+	b := member(t, st, "autre", model.RoleUser)
+
+	next := "nouvelle-" + a.Email
+	u, previous, err := st.ChangeEmail(ctx, a.ID, next)
+	if err != nil || previous != a.Email || u.Email != next || u.ID != a.ID {
+		t.Fatalf("change: %+v %q %v", u, previous, err)
+	}
+	if _, _, err := st.ChangeEmail(ctx, a.ID, b.Email); !errors.Is(err, store.ErrConflict) {
+		t.Errorf("address of another account: %v", err)
+	}
+	if got, err := st.GetUserByID(ctx, a.ID); err != nil || got.Email != next {
+		t.Errorf("a refused change changed the address: %+v %v", got, err)
+	}
+	if _, _, err := st.ChangeEmail(ctx, uuid.New(), "inconnu@example.org"); !errors.Is(err, store.ErrNotFound) {
+		t.Errorf("unknown account: %v", err)
+	}
+	if err := st.DeleteAccount(ctx, b.ID, false, false); err != nil {
+		t.Fatal(err)
+	}
+	var ghost uuid.UUID
+	if err := conn.QueryRow(ctx, `SELECT id FROM users WHERE ghost`).Scan(&ghost); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := st.ChangeEmail(ctx, ghost, "fantome@example.org"); !errors.Is(err, store.ErrNotFound) {
+		t.Errorf("the deleted member account: %v", err)
+	}
+}
+
 func TestDeleteAccount_Refusals(t *testing.T) {
 	w := newAccountWorld(t, "colec_test_delete_refusals")
 	if err := w.st.DeleteAccount(ctx, uuid.New(), false, false); !errors.Is(err, store.ErrNotFound) {

@@ -312,11 +312,11 @@ func TestProfileAndPassword(t *testing.T) {
 		GetUserPasswordHashFn: func(context.Context, uuid.UUID) (string, error) { return string(hash), nil },
 		SetPasswordFn:         func(context.Context, uuid.UUID, string) error { setCalled = true; return nil },
 		GetUserByIDFn:         func(context.Context, uuid.UUID) (*model.User, error) { return testutil.RegularUser(), nil },
-		ResetPasswordFn: func(_ context.Context, h, _ string) error {
+		ResetPasswordFn: func(_ context.Context, h, _ string) (uuid.UUID, error) {
 			if h == "" {
-				return store.ErrNotFound
+				return uuid.Nil, store.ErrNotFound
 			}
-			return nil
+			return testutil.UserID, nil
 		},
 	}
 	noTokens(mock)
