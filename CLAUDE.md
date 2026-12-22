@@ -48,6 +48,7 @@ leur emplacement par Claude Code). Un nouveau document va dans `docs/`, avec une
 | [docs/phases/correctifs-audit-2026-11.md](docs/phases/correctifs-audit-2026-11.md) | Correctifs de l'audit du 2026-11-11 (lots 0 et A à G livrés) : décisions du mainteneur, lots 0 (filet : couverture en CI, gardes) et A à G, test de non-régression de chaque constat |
 | [docs/phases/correctifs-ux-2026-11.md](docs/phases/correctifs-ux-2026-11.md) | Correctifs de l'audit d'ergonomie et d'accessibilité du 2026-11-14 (lots 0 à 7 livrés) : décisions du mainteneur, lots 0 à 7, test de chaque constat `U-` |
 | [docs/phases/ouverture-publique.md](docs/phases/ouverture-publique.md) | Phase 8 (décisions prises les 2026-11-20 et 2026-11-23) : ouverture au public — état des lieux, obligations (traceurs : aucun bandeau tant qu'aucun tiers ni mesure d'audience, mentions légales LCEN, RGPD, DSA, conservation LCEN), décisions du mainteneur, lots 0 à 7 |
+| [docs/phases/version-1.md](docs/phases/version-1.md) | Version 1.0 (ouverte le 2026-12-22) : remise à plat des types, vocabulaire commun, ordres d'épisodes, ajout groupé, regroupement par parent, fusion de doublons, lots 0 à 10 |
 | [docs/idées.md](docs/idées.md)                                         | Pistes pour plus tard : comparaison de collections, suivi, collections à plusieurs, échanges… (prêts et cadeaux retenus en Phase 7)                                                                                                            |
 
 ## Modèle en une table

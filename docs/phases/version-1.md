@@ -1,0 +1,227 @@
+# Version 1.0 — Remise à plat du socle : conception
+
+Ouverte le 2026-12-22. Ce document porte les décisions, le vocabulaire commun, le modèle visé et les lots. Les modèles
+d'aujourd'hui restent décrits dans [`docs/domaines/`](../domaines/) ; chacun est réécrit par le lot qui le change.
+
+**Cible** : figer un socle qu'on ne cassera plus. Tout ce qui casse (types, clés, relations, migrations) se fait avant la
+1.0 ; ensuite, un changement de type passe par une nouvelle version de son paquet, sans perte.
+
+## Décisions du mainteneur (2026-12-22)
+
+| Sujet | Décision |
+| --- | --- |
+| Données existantes | L'instance est exploratoire : **leur perte est acceptée**. Pas de conversion, la 1.0 part d'une base vide. |
+| Livres | **Toujours un tome** (`Volume`), même pour un roman en un seul volume. L'édition n'est plus jamais le livre lui-même. |
+| Manga et BD | Restent **deux types séparés** (une collection peut se limiter à l'un), aux champs alignés. |
+| Univers | Passe dans un **paquet commun**, ouvert à tous les domaines. |
+| Rang | Le tri se lit **toujours sur le lien**, dans tous les domaines : le socle reste générique. Le tome garde en plus son `number`, qui est imprimé dessus et s'affiche. |
+| Saga | Suit l'univers dans le paquet commun. |
+| Ordres d'épisodes | Un item `EpisodeOrder` qui possède **ses propres saisons** ; le numéro d'un épisode est porté par le lien seulement. |
+| Relations | **Épurées** : une seule relation vers les personnes (`credited`), une seule vers les sociétés (`published_by`). |
+| Vocabulaire | **Commun** à tous les paquets, tenu par un test de garde. |
+| Saison | Rattachée **directement à la série**, plus à la diffusion. |
+| Champs manquants | Complétés domaine par domaine. |
+| Regroupement par parent | Retenu tel que proposé (lot 6). |
+| Ajout groupé | Retenu tel que proposé (lot 5). |
+| Fusion de doublons | Dans la 1.0. |
+| Import CSV | **Après la 1.0**, selon les besoins des membres ([`docs/idées.md`](../idées.md)). |
+| Ergonomie | Constats restants corrigés (U-007, U-060 à U-063), puis nouvelle passe d'ergonomie sur l'ensemble. |
+
+## Vocabulaire commun
+
+Une notion porte le même nom et la même forme dans tous les paquets.
+
+| Notion | Clé | Forme | Remplace |
+| --- | --- | --- | --- |
+| Titre d'une œuvre ou d'un objet | `title` | `i18n-text` partout | `title` en texte simple (Series, Episode, éditions vidéo, musique et jeux) |
+| Nom propre (personne morale, chaîne, plateforme) | `name` | texte | — |
+| Texte de présentation | `description` | `i18n-text` | `synopsis` |
+| Code-barres d'un objet | `barcode` | texte, `x-identifier` | `ean` ; `isbn` reste à part, c'est l'identifiant propre au livre |
+| Date de sortie d'un objet | `release_date` et `release_year` | date ; entier | `publication_date` ; l'année seule est ce que donne la BnF |
+| Début et fin d'une œuvre qui dure | `start_year`, `end_year` | entiers | — |
+| Année d'une œuvre unique | `release_year` | entier | `first_publication_year`, `first_release_year` |
+| Langue, pays | `language(s)`, `original_language`, `country` / `countries` | codes ISO 639 et ISO 3166-1, même motif partout | liste fermée de huit langues (Edition), motifs absents |
+| Genres | `genres` | liste d'enum propre au domaine | absents de Manga, Comic, Series, Album |
+| État de parution | `status` | `ongoing`, `completed`, `on_hold`, `cancelled` ; une édition ajoute `out_of_print` | absent de Series |
+
+**Relations.** Le nom d'un `RelationType` est unique dans l'instance : le vocabulaire commun ne donne donc pas quatre
+relations de même nom.
+
+- **Fusionnées** dans le paquet commun, parce que la cible est la même (`Publisher`) : `edited_by`, `published_by` et
+  `produced_by` deviennent `published_by` {`roles`} (publisher, distributor, developer, manufacturer). `released_by`
+  (musique) reste à part : sa cible est `Label` et le lien porte la référence catalogue.
+- **Fusionnées** : `created_by` et `credited` deviennent `credited` {`roles`, `character`, `order`}. Rôles ajoutés pour la
+  BD : `inker`, `letterer`, `cover_artist`.
+- **Gardées par domaine** : « œuvre → objet » (`published_as`, `issued_as`, `game_released_as`, `released_as`). Une relation
+  accepte toute source vers toute cible : les réunir permettrait de publier un film en édition de livre.
+
+## Extensions du socle nécessaires
+
+| Besoin | Proposition |
+| --- | --- |
+| Libellé d'un tome sans titre ou sans numéro (« 12. » aujourd'hui) | `x-label` accepte une **liste** de gabarits ; le premier dont toutes les clés sont remplies s'applique : `["{number}. {title}", "{title}", "#{number}"]`. Go et TS alignés par `label-cases.json`. |
+| Relation commune dont une cible arrive plus tard | Une relation du paquet commun nomme des types d'autres paquets. L'installation sait déjà ignorer un type absent ; installer un paquet devra aussi **compléter** les relations communes déjà en place. |
+| Retirer un champ après la 1.0 | La mise à jour d'un paquet ne retire jamais rien (C-018) : ajouter une déclaration de retrait au format. |
+
+## Paquet commun `common`
+
+Remplace `people`. Contient `Person`, `Publisher`, `Universe`, `Saga`, et les relations `contains_saga`, `contains_work`,
+`credited`, `published_by`, `adapted_as`.
+
+- `contains_work` : Univers ou Saga → Manga, Comic, Novel, **Film, Series, Game**. Aujourd'hui les livres seulement.
+- `adapted_as` : mêmes œuvres en source et en cible (un roman adapté en film, un jeu en série). Le type de la cible dit
+  déjà « film » ou « série » : `adaptation_type` ne garde que `anime`, `live_action`, `ova`.
+- `Saga` suit l'univers : une trilogie de films ou une série de jeux est la même notion.
+- `Saga.order` disparaît : le rang d'une saga dépend de l'univers, il reste sur le lien.
+
+## Livres — modèle cible
+
+```
+Univers ── contains_work ──▶ Manga / BD / Roman ◀── contains_work {order} ── Saga
+Manga / BD / Roman
+├── credited {roles} ──▶ Personne
+├── adapted_as ──▶ Film / Série / Jeu / Manga…
+└── published_as ──▶ Édition
+                     ├── published_by {roles} ──▶ Éditeur
+                     ├── credited {roles: translator…} ──▶ Personne
+                     └── contains_volume ──▶ Tome        (toujours, un seul pour un roman)
+```
+
+| Type | Changement |
+| --- | --- |
+| `Manga`, `Comic` | Mêmes champs, sauf `demographic` (Manga) et les valeurs de `sub_type`. Ajout de `genres` et `original_language`. `volumes_vo` devient `original_volume_count`. |
+| `Novel` | `first_publication_year` devient `release_year`. |
+| `Edition` | **Perd** `isbn`, `publication_date`, `page_count`, `retail_price` et `collection_number`, qui vont au tome. Garde `title`, `language`, `format`, `collection`, `status`, `volume_count`, `start_year`, `end_year`. |
+| `Volume` | `number` et `title` facultatifs, **l'un des deux au moins** (`anyOf`). `number` devient décimal (tome 10,5). Gagne `collection_number`, `release_year` et `variant` (texte : couverture alternative). |
+| `contains_volume` | Garde `order` (`x-sort`), qui devient décimal comme `number` ; `x-completeness` inchangé. |
+
+**Conséquences**
+
+- C'est toujours un tome qu'on met en collection : un seul type pour l'ajout groupé, le scanner et le regroupement.
+- Un roman demande un niveau de plus. Le connecteur `novels` crée l'édition **et** son tome, avec le titre du roman.
+- Dans une collection regroupée, une édition d'un seul tome s'affiche sans en-tête de groupe : une étagère de romans
+  reste une liste simple.
+- `Volume.number` s'affiche, `contains_volume.order` trie. Les connecteurs remplissent déjà le second depuis le premier ;
+  à la main, le dialogue de relation proposera le rang suivant. Corriger l'un ne corrige pas l'autre : à dire dans l'aide du
+  champ.
+- Le formulaire doit rendre lisible le refus d'un tome sans numéro ni titre (`anyOf` n'est pas encore géré).
+
+## Séries — modèle cible et ordres d'épisodes
+
+```
+Série
+├── broadcast_on {start_year, end_year} ──▶ Diffuseur (AMC, Netflix : réutilisé d'une série à l'autre)
+├── contains_season {order} ──▶ Saison ── contains_episode {number, …} ──▶ Épisode      ordre de référence
+├── ordered_as ──▶ Ordre d'épisodes (« Ordre DVD »)
+│                  ├── contains_season {order} ──▶ Saison propre à cet ordre
+│                  │                               └── arranges_episode {number, …} ──▶ les mêmes épisodes
+│                  └── arranges_episode {number} ──▶ les mêmes épisodes    (ordre absolu, sans saison)
+└── released_as ──▶ Édition vidéo ── includes_episode {disc, track} ──▶ Épisode
+```
+
+**Ce que font les autres** (lu le 2026-12-22). TheTVDB rattache un épisode à plusieurs saisons, chacune portant un type
+d'ordre (official, dvd, absolute, alternate, regional…). TMDB garde une numérotation principale et range les autres dans des « groupes
+d'épisodes » (diffusion, absolu, DVD, numérique, arc, production, TV). Ni l'un ni l'autre ne documente, dans les pages
+lues, le cas des épisodes réunis par deux. La partie de la spécification TheTVDB sur les épisodes et saisons n'a été lue
+que par un résumé : à relire avant de coder un connecteur.
+
+**Décision : un ordre alternatif possède ses propres saisons** (piste du mainteneur, 2026-12-22).
+
+- L'ordre de référence, la première diffusion, reste directement sous la série : la plupart des séries n'en ont pas
+  d'autre. La saison 0 est permise, ce sont les épisodes spéciaux.
+- Un ordre alternatif est un item `EpisodeOrder` (`title`, `kind` : `dvd`, `streaming`, `absolute`, `production`,
+  `story_arc`, `regional`, `other`). Ses saisons sont des `Season` ordinaires, avec leur nom, leur année et leur image.
+- **Les épisodes ne sont jamais dupliqués** : les saisons de tous les ordres mènent aux mêmes items.
+- Le numéro d'un épisode dépend de la saison qui le contient : il est **sur le lien seulement**, et `Episode.number`
+  disparaît. Sinon, « 5. Titre » s'afficherait au rang 2 de la saison DVD. Le libellé d'un épisode est son titre.
+- `contains_episode` et `arranges_episode` portent les mêmes attributs : `number`, `part`, `number_end`, avec
+  `x-sort: ["number", "part"]`.
+
+| Cas | Représentation |
+| --- | --- |
+| Ordre différent | L'épisode 5 de la saison 1 diffusée porte `{number: 2}` dans la saison 1 du DVD |
+| Deux épisodes réunis en un | Les deux liens ont le même `number`, avec `part: 1` et `part: 2` |
+| Un épisode double coupé en deux | Un seul lien, `{number: 1, number_end: 2}` |
+| Numérotation absolue | `{number: 27}`, de l'ordre directement vers l'épisode |
+
+- **Pourquoi deux relations vers l'épisode.** Seule `contains_episode` porte `x-completeness`. Avec une relation unique,
+  un épisode possédé compterait dans sa saison diffusée **et** dans sa saison DVD, et apparaîtrait deux fois dans une
+  collection regroupée par saison. En contrepartie, le regroupement suit l'ordre de référence.
+- Un coffret dit déjà son ordre par `includes_episode` {`disc`, `track`} : un ordre `dvd` ne sert que si la numérotation
+  imprimée diffère.
+
+**Première version écartée : saison et numéro sur le lien de l'ordre**, sans item saison. Moins d'items, mais une saison DVD
+n'aurait eu ni page, ni nom, ni image.
+
+**Alternative écartée : les ordres dans un champ de l'épisode** (`orders: [{kind, season, number}]`). Plus simple à
+saisir épisode par épisode, mais l'ordre DVD n'existerait nulle part en entier : ni page, ni tri, ni regroupement, et une
+correction demanderait de rouvrir chaque épisode.
+
+| Type | Autres changements |
+| --- | --- |
+| `Series` | Gagne `genres` et `status`. |
+| `Broadcast` | Devient `Broadcaster` : `name`, `kind` (tv, cable, streaming, web), `country`. Les années passent sur le lien. |
+| `Season` | Garde `number` (0 permis), gagne `images`, `description`. `x-label` : `["{name}", "#{number}"]`. |
+| `contains_season` | Sources : `Series` et `EpisodeOrder`. Gagne `order`, `x-sort: ["order"]` et `x-completeness`. |
+| `contains_episode` | `order` devient `number` ; gagne `part` et `number_end`. |
+| `Episode` | Perd `number`, porté par le lien. |
+
+## Films, musique, jeux
+
+À détailler au début de leur lot ; déjà acquis :
+
+- **Vidéo** : `VideoRelease.publisher` (texte libre) disparaît au profit de `published_by`.
+- **Musique** : `contains_track` perd `order`, qui double `disc` et `position`. Un coffret mixte (CD + DVD) demande
+  plusieurs supports par édition : MusicBrainz a pour cela une entité *medium*.
+- **Jeux** : lien entre un jeu et ses extensions, remasters et rééditions, absent aujourd'hui.
+
+Sources de comparaison : TMDB, MusicBrainz, schema.org et ComicInfo lus ; TVmaze et IGDB en partie ; AniList, Metron et
+Discogs refusent la lecture automatique et restent à consulter à la main.
+
+## Regrouper une collection par parent (lot 6)
+
+- `GET /collections/{id}/groups` : groupes paginés (parent, possédés, total), puis les lots d'un groupe.
+- Le choix « Regrouper par » vient des relations `x-completeness` dont la cible est un type présent dans la collection :
+  rien n'est nommé dans le code.
+- Un item à plusieurs parents apparaît dans chaque groupe et compte une fois dans le total. Les items sans parent forment
+  un groupe final.
+- Groupes repliables, avec couverture, progression et éléments manquants. Le choix est gardé par collection, comme
+  `default_sort`. Mêmes règles de visibilité en lecture publique et par lien de partage.
+
+## Ajouter plusieurs éléments (lot 5)
+
+- `POST /collections/{id}/items/batch` : liste d'items, attributs et quantité communs, tout ou rien, taille bornée.
+- Item déjà possédé : signalé et décoché. Le cocher crée un nouveau lot, comme l'ajout simple.
+- Entrées : fiche d'un parent (cases, « tout », plage « 1-12, 15 »), groupe d'une collection (« Compléter », « Mettre les
+  manquants en liste de souhaits »), page Scanner, fin d'un import externe.
+- La même sélection sert à modifier, déplacer ou retirer plusieurs lots. Un lot prêté ne se retire pas ainsi.
+
+## Fusionner des doublons (lot 7)
+
+Le principe est simple : un item gardé reçoit tout ce qui pointe vers l'autre. Les cas à traiter :
+
+- relations devenues identiques, ou reliant l'item à lui-même ;
+- **deux avis du même membre**, alors qu'un seul est permis par item : garder le plus récent (à confirmer au lot) ;
+- lots, étiquettes, articles, recommandations, réservations et propositions en cours ;
+- ancienne adresse de l'item retiré, et historique de la fusion.
+
+Réservée aux admins, avec un aperçu avant validation.
+
+## Lots
+
+| Lot | Contenu |
+| --- | --- |
+| **0 — Conception** | Ce document ; validation du modèle des livres et des séries. |
+| **1 — Socle** | `x-label` en liste, rang suivant proposé, relations communes complétées, déclaration de retrait, garde du vocabulaire. |
+| **2 — Commun et livres** | Paquets `common` et `books`, connecteurs `bd-manga` et `novels`, données de démonstration. |
+| **3 — Séries et vidéo** | Paquets `tv` et `video`, connecteurs `series` et `films`. |
+| **4 — Musique et jeux** | Paquets `music` et `games`, leurs connecteurs. |
+| **5 — Ajout groupé** | Route, sélection multiple, entrées ci-dessus. |
+| **6 — Regroupement** | Route, affichage, choix par collection. |
+| **7 — Doublons** | Fusion de deux items. |
+| **8 — Ergonomie** | U-007, U-060 à U-063, puis nouvelle passe sur l'ensemble, écrans des lots 5 à 7 compris. |
+| **9 — Nettoyage** | Migrations réunies en une seule, documents de phases condensés, historique de `CLAUDE.md` sorti vers un journal des versions. |
+| **10 — Sortie** | `/audit tout`, correctifs, v1.0.0. |
+
+Des lots 1 à 9, une base existante peut devenir incohérente à chaque changement de type : la recréer (`pg-reset`,
+`docker compose down -v`). Au lot 9, le serveur doit refuser une base d'avant la 1.0 avec un message clair.

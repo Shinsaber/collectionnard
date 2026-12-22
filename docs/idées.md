@@ -40,3 +40,11 @@ Issues de l'[audit d'ergonomie du 2026-11-14](audits/2026-11-14.md) et de son
 | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Dimension « ergonomie » de `/audit`**           | Une checklist `ergonomie` pour le skill `/audit` (`.claude/skills/audit/checklists/`), tirée de la grille du rapport du 2026-11-14 et des pièges d'Element Plus qu'il relève (lignes de tableau hors du clavier, petites variantes, popover en infobulle).                                       | Attend la fin de l'essai des skills d'ergonomie (décision 1). Le préfixe `U-` et la dimension sont déjà dans [`audits/suivi.md`](audits/suivi.md).                                                                                          |
 | **Sorties d'une recherche d'ajout sans résultat** | Quand la recherche du dialogue d'ajout à une collection ne trouve rien : « Chercher dans tous les types » si la collection en limite, et « Créer cet item » pour qui peut écrire dans le catalogue (`ItemEditDialog` prérempli par le texte ou le code), puis retour à l'ajout avec l'item créé. | Écartée du lot 3 (décision 7) : le dialogue en étapes affiche le message seul, le scanner reste à côté de la recherche. Un membre sans droit d'écriture proposerait l'item (`ItemEditDialog` en mode `propose`), comme la page « Scanner ». |
+
+## Après la 1.0
+
+Écartées de la [version 1.0](phases/version-1.md) le 2026-12-22.
+
+| Piste | Idée | Remarques |
+| --- | --- | --- |
+| **Import CSV d'une collection** | Reprendre une liste tenue dans un tableur ou une autre application. | Seul le JSON se réimporte aujourd'hui. À concevoir quand les membres diront d'où ils viennent : rapprochement par ISBN ou code-barres, choix des colonnes, lignes non trouvées. |

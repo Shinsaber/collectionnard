@@ -741,6 +741,23 @@ CC BY-SA 4.0 ; refresh token en cookie `HttpOnly`.
 - [x] **Audit final** (2026-12-21, `docs/audits/2026-12-21.md`) : `/audit tout` avant l'ouverture, aucun constat
       critique ni haut ; ses 34 constats corrigés par les lots A à F (branche `correctifs-audit-2026-12`, 2026-12-22).
 
+### Version 1.0 : Remise à plat du socle
+
+Ouverte le 2026-12-22 (décisions, vocabulaire commun, modèle visé et contenu des lots : `docs/phases/version-1.md`). Rupture
+assumée : la 1.0 part d'une base vide.
+
+- [x] **Lot 0 — Conception** (2026-12-22)
+- [ ] **Lot 1 — Socle** (`x-label`, paquets, garde du vocabulaire)
+- [ ] **Lot 2 — Commun et livres**
+- [ ] **Lot 3 — Séries et vidéo**
+- [ ] **Lot 4 — Musique et jeux**
+- [ ] **Lot 5 — Ajout groupé**
+- [ ] **Lot 6 — Regroupement par parent**
+- [ ] **Lot 7 — Fusion de doublons**
+- [ ] **Lot 8 — Ergonomie**
+- [ ] **Lot 9 — Nettoyage** (migrations, documentation)
+- [ ] **Lot 10 — Audit et sortie**
+
 ---
 
 ## 9. Stack technique
