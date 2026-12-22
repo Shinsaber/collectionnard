@@ -27,6 +27,7 @@ users.disabled_reason         | motif d'une désactivation (lot 4b), montré au 
 users.updated_at              | supprimée ; exportée
 users.terms_version           | copiée dans closed_accounts, cinq ans, preuve de l'acceptation des conditions (décision 6) ; exportée
 users.terms_accepted_at       | copiée dans closed_accounts, cinq ans, preuve de l'acceptation des conditions (décision 6) ; exportée
+users.sessions_valid_after    | date avant laquelle les jetons d'accès du compte sont refusés, posée par un nouveau mot de passe (audit S-022, migration 043) ; supprimée ; exportée
 users.ghost                   | vrai pour le seul compte « membre supprimé », qui reçoit les contributions anonymisées ; jamais exporté
 
 # Identifiants d'un compte fermé (décision 6 ; décret n° 2021-1362, décisions du 2026-11-23) : nom et e-mail cinq ans

@@ -32,6 +32,8 @@ const en: typeof fr = {
     title: "My data",
     intro:
       "At any time, download everything the application keeps about you, change your email address or delete your account.",
+    leaveIntro:
+      "You refuse the new terms? Download everything the application keeps about you, then delete your account.",
     exportTitle: "Export my data",
     exportHelp:
       "A JSON file: your account, collections, reviews, comments, loans, gifts, friends, notifications…",

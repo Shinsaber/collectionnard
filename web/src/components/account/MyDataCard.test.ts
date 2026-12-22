@@ -21,7 +21,7 @@ vi.mock("@/api/client", () => ({
 
 enableAutoUnmount(afterEach);
 
-async function mountCard() {
+async function mountCard(props: { leaving?: boolean } = {}) {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
@@ -31,6 +31,7 @@ async function mountCard() {
   });
   await router.push("/profile");
   const wrapper = mount(MyDataCard, {
+    props,
     global: { plugins: [ElementPlus, router] },
     attachTo: document.body,
   });
@@ -59,6 +60,15 @@ describe("MyDataCard", () => {
     await wrapper.get('[data-test="export-account"]').trigger("click");
     await flushPromises();
     expect(me.exportAccount).toHaveBeenCalledTimes(1);
+  });
+
+  // Audit S-026 : la carte de qui refuse une nouvelle version des conditions ; partir, oui, rien écrire d'autre.
+  it("pour partir : télécharger et supprimer, sans changer d'adresse", async () => {
+    const { wrapper } = await mountCard({ leaving: true });
+    expect(wrapper.text()).toContain("Vous refusez les nouvelles conditions");
+    expect(wrapper.find('[data-test="email-form"]').exists()).toBe(false);
+    expect(wrapper.find('[data-test="export-account"]').exists()).toBe(true);
+    expect(wrapper.find('[data-test="delete-account"]').exists()).toBe(true);
   });
 
   it("change l'adresse e-mail, le mot de passe demandé", async () => {

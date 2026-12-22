@@ -12,6 +12,28 @@ import (
 
 // MockStore methods of the accounts (P4-0); an unset XxxFn answers store.ErrNotFound.
 
+// fixtureRoles are the roles of the accounts of the fixtures; any other account is a member.
+var fixtureRoles = map[uuid.UUID]string{
+	AdminID:       model.RoleAdmin,
+	ContributorID: model.RoleContributor,
+	ModeratorID:   model.RoleModerator,
+}
+
+// SessionState: unset, the account exists, is enabled, has no terms to accept
+// and holds the role of its fixture (AdminToken, ModeratorToken,
+// ContributorToken; any other account is a member). A test of what the server
+// reads of an account at each request sets SessionStateFn (audits S-022, S-026).
+func (m *MockStore) SessionState(ctx context.Context, userID uuid.UUID) (*model.SessionState, error) {
+	if m.SessionStateFn != nil {
+		return m.SessionStateFn(ctx, userID)
+	}
+	role, ok := fixtureRoles[userID]
+	if !ok {
+		role = model.RoleUser
+	}
+	return &model.SessionState{Role: role}, nil
+}
+
 func (m *MockStore) GetUserPasswordHash(ctx context.Context, id uuid.UUID) (string, error) {
 	if m.GetUserPasswordHashFn != nil {
 		return m.GetUserPasswordHashFn(ctx, id)

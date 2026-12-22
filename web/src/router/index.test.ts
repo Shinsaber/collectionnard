@@ -6,8 +6,11 @@ vi.mock("@/api/client", () => ({
   meApi: {},
   offlineApi: { snapshot: vi.fn() },
   extractApiError: () => ({ message: "" }),
+  termsGate: { onPending: () => {} },
 }));
 
+import { authApi, termsGate } from "@/api/client";
+import { closeSession, openSession } from "@/api/session";
 import router from "./index";
 
 // Audit S-010 : le jeton d'un lien d'ami est dans la chaîne de requête de la page (`/friend?token=…`), plus
@@ -124,6 +127,7 @@ describe("routeur — conditions d'utilisation à accepter", () => {
     return auth;
   }
   afterEach(() => {
+    closeSession();
     window.history.replaceState({}, "", "/");
   });
 
@@ -139,6 +143,34 @@ describe("routeur — conditions d'utilisation à accepter", () => {
     await signIn(3);
     await router.push("/legal/terms");
     expect(router.currentRoute.value.name).toBe("legal");
+  });
+
+  // Audit S-026 : un onglet ouvert pendant la publication d'une nouvelle version ne repasse pas par le garde ; le
+  // serveur refuse son écriture (403 `terms_pending`), le compte relu mène à l'écran d'acceptation, avec le retour.
+  it("mène à l'acceptation quand le serveur refuse une écriture", async () => {
+    const auth = await signIn();
+    openSession("jeton", "u1"); // fetchMe reprend le jeton de la session
+    await router.push("/collections?page=2");
+    expect(router.currentRoute.value.name).toBe("collections");
+    vi.mocked(authApi.me).mockResolvedValueOnce({
+      ...auth.user!,
+      pending_terms_version: 4,
+    });
+    await termsGate.onPending();
+    expect(authApi.me).toHaveBeenCalled();
+    expect(router.currentRoute.value.name).toBe("accept-terms");
+    expect(router.currentRoute.value.query.redirect).toBe(
+      "/collections?page=2",
+    );
+  });
+
+  it("reste sur la page quand le compte relu n'a plus rien à accepter", async () => {
+    const auth = await signIn();
+    openSession("jeton", "u1");
+    await router.push("/collections");
+    vi.mocked(authApi.me).mockResolvedValueOnce({ ...auth.user! });
+    await termsGate.onPending();
+    expect(router.currentRoute.value.name).toBe("collections");
   });
 
   it("sans rien à accepter, l'écran d'acceptation renvoie à l'accueil", async () => {

@@ -73,7 +73,7 @@ export default {
     submit: "J'accepte les conditions d'utilisation",
     logout: "Me déconnecter",
     refuse:
-      "Vous ne les acceptez pas ? Déconnectez-vous ; vous pouvez écrire à l'adresse des mentions légales.",
+      "Vous ne les acceptez pas ? Déconnectez-vous, ou téléchargez vos données et supprimez votre compte ci-dessous ; vous pouvez aussi écrire à l'adresse des mentions légales.",
     accepted: "Merci, conditions acceptées.",
     changed:
       "Une nouvelle version vient d'être publiée : la voici, relisez-la avant d'accepter.",

@@ -314,6 +314,15 @@ User "shinsaber" :
   pour les photos de l'état d'un exemplaire (lot M5), qui sont des données personnelles. Piste si nécessaire : servir les
   galeries des `collection_items` par une route authentifiée (`fetch` + `blob:`, déjà permis par la CSP) ou en
   `Cache-Control: private`.
+- **Compte relu à chaque requête** (audits S-022 et S-026 du 2026-12-21, décisions du mainteneur du 2026-12-22) : le
+  jeton d'accès dit qui, la base dit ce que ce compte peut faire maintenant. `Authenticate` lit à chaque requête
+  connectée le rôle, la désactivation, `sessions_valid_after` et les conditions à accepter (`Store.SessionState`, une
+  lecture par clé primaire, sans cache : un cache remettrait un délai). Désactiver un compte (401 `account_disabled`),
+  le supprimer, changer son rôle, ou changer son mot de passe — par le membre ou par un lien, qui pose
+  `sessions_valid_after` et refuse les jetons émis avant (migration 043) — agit dès la requête suivante, au lieu
+  d'attendre l'échéance du jeton (`ACCESS_TOKEN_TTL`). Un membre qui n'a pas accepté la dernière version des conditions
+  qui le demande n'écrit plus rien (403 `terms_pending`, admins compris, quel que soit le client) : il lit, accepte, ou
+  part — export et `DELETE /me` restent permis, que l'écran `/accept-terms` propose —, comme les conditions l'annoncent.
 
 ---
 

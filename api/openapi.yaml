@@ -324,6 +324,9 @@ components:
         Token JWT obtenu via `POST /auth/login`.
         Durée de validité : configurable côté serveur.
         À envoyer dans le header : `Authorization: Bearer <token>`
+        Le jeton dit qui ; le serveur relit le compte à chaque requête (audits S-022 et S-026) : rôle, désactivation
+        (401 `account_disabled`), suppression ou changement de mot de passe depuis l'émission du jeton (401
+        `unauthorized`), conditions d'utilisation à accepter (403 `terms_pending` sur une écriture).
 
   # ===========================================================================
   # Schémas réutilisables
@@ -2939,7 +2942,8 @@ components:
             `lots_not_mergeable`, `invalid_sort` (422). Amis (P7-2) : `friendship_exists`, `member_blocked`,
             `friend_links_limit` (409). Prêts (P7-3) : `not_lendable`, `borrower_not_friend`, `loan_exceeds_lot`
             (422). Cadeaux (P7-4) : `reservation_exceeds_lot` (422), `gift_state` (409). Textes légaux (Phase 8) :
-            `terms_required` (400), `terms_outdated` (409). Signalements de visiteurs : `challenge_failed` (400),
+            `terms_required` (400), `terms_outdated` (409), `terms_pending` (403, écriture d'un membre qui doit accepter une
+            nouvelle version des conditions, audit S-026). Signalements de visiteurs : `challenge_failed` (400),
             `notice_state` (409). Contestations : `appeal_exists`, `appeal_state` (409), `own_decision` (403).
 
             Chaque réponse d'erreur d'une opération nomme les codes qu'elle émet : entre accents graves dans sa
@@ -3002,6 +3006,7 @@ components:
             - gift_state
             - terms_required
             - terms_outdated
+            - terms_pending
             - challenge_failed
             - notice_state
             - appeal_exists
@@ -3698,7 +3703,10 @@ components:
             message: resource not found
     Unauthorized:
       description: |
-        Non authentifié. Le token JWT est absent, expiré ou invalide.
+        Non authentifié (`unauthorized`). Le token JWT est absent, expiré ou invalide, son compte n'existe plus, ou il a
+        été émis avant un changement de mot de passe (`sessions_valid_after`). Compte désactivé depuis l'émission du
+        jeton : `account_disabled`. Le serveur relit le compte à chaque requête, sans attendre l'échéance du jeton
+        (audit S-022).
         Utilisez `POST /auth/refresh` (refresh token valide) ou `POST /auth/login`
         pour obtenir un nouveau token.
       content:
@@ -3710,8 +3718,9 @@ components:
             message: invalid or expired token
     Forbidden:
       description: |
-        Droits insuffisants. L'utilisateur est authentifié mais son rôle
-        ne permet pas cette opération (ex: un user tente de créer un ItemType).
+        Droits insuffisants (`forbidden`). L'utilisateur est authentifié mais le rôle de son compte, relu à chaque
+        requête, ne permet pas cette opération (ex: un user tente de créer un ItemType). Sur une écriture, aussi
+        `terms_pending` : voir `TermsPending`.
       content:
         application/json:
           schema:
@@ -3719,6 +3728,18 @@ components:
           example:
             error: forbidden
             message: admin role required
+    TermsPending:
+      description: |
+        Nouvelle version des conditions d'utilisation à accepter (`terms_pending`) : toute écriture d'un membre qui n'a
+        pas accepté la dernière version qui le demande est refusée, admins compris, quel que soit le client (audit
+        S-026). Restent permis les lectures, `POST /me/terms` (accepter) et `DELETE /me` (partir sans accepter).
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error: terms_pending
+            message: accept the new terms of use first
     ValidationError:
       description: |
         Erreur de validation. Les données envoyées ne respectent pas le JSON Schema
@@ -3748,7 +3769,7 @@ components:
             message: resource already exists or is still referenced
     TooManyRequests:
       description: |
-        Trop de requêtes : `rate_limited`, avec l'en-tête `Retry-After` (secondes à attendre). Trois familles
+        Trop de requêtes : `rate_limited`, avec l'en-tête `Retry-After` (secondes à attendre). Quatre familles
         de limites :
 
         - **par adresse IP, sur `/auth/*`** (`LOGIN_RATE_LIMIT` par minute, défaut 10) — deux compteurs
@@ -3761,7 +3782,10 @@ components:
         - **par compte** — vérifications du mot de passe actuel (`PUT /me/email`, `PUT /me/password`,
           `DELETE /me`) : 10 par heure, admins compris (audit S-025) ; écritures sociales (admins exemptés),
           par heure : avis 60, signalements 20, réactions 300, commentaires 120, articles 10, réservations de
-          cadeaux 60, prêts à un membre 120 ; par jour : recommandations, demandes d'ami et liens d'ami 20.
+          cadeaux 60, prêts à un membre 120 ; par jour : recommandations, demandes d'ami et liens d'ami 20 ;
+        - **par adresse IP, sur les signalements de visiteurs** (`/notices/*`) : `LOGIN_RATE_LIMIT` requêtes par
+          minute, et 10 signalements reçus par jour (`POST /notices`, comptés une fois acceptés : un formulaire refusé
+          ne coûte rien ; audit S-024).
 
         L'envoi d'images a son propre quota (`upload_quota`, décrit sur `POST /uploads`).
       headers:
@@ -3865,7 +3889,7 @@ components:
     OwnProposal:
       description: |
         `forbidden` : réservé aux admins et aux contributeurs ; `own_proposal` : on ne modère pas sa propre
-        proposition.
+        proposition ; `terms_pending` : voir `TermsPending`.
       content:
         application/json:
           schema:
@@ -4062,7 +4086,10 @@ paths:
         Public, connecté ou non (Phase 8, lot 4 ; règlement (UE) 2022/2065, art. 16) : adresse de la page, catégorie,
         explications, nom et e-mail du notifiant (facultatifs pour un contenu pédopornographique), déclaration de
         bonne foi, défi anti-robot résolu. Répond le jeton du lien de suivi (`/report/status?token=…`), montré cette
-        seule fois. Limité par adresse IP.
+        seule fois. Limité par adresse IP : 10 signalements reçus par jour (adresse IPv4, ou préfixe /64 d'une IPv6),
+        en plus du limiteur par minute ; pas de plafond global, qu'un robot atteindrait exprès pour fermer le canal à
+        tous (audit S-024). Un défi émis avant le dernier démarrage du serveur est refusé : le navigateur en redemande
+        un.
       operationId: createNotice
       security: []
       requestBody:
@@ -4077,7 +4104,9 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/NoticeReceipt" }
         "400":
-          description: JSON invalide (`bad_request`) ; défi anti-robot faux, expiré ou déjà servi (`challenge_failed`).
+          description: >-
+            JSON invalide (`bad_request`) ; défi anti-robot faux, expiré, déjà servi ou émis avant le dernier démarrage
+            du serveur (`challenge_failed`).
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
@@ -4134,7 +4163,8 @@ paths:
         modération ; le nom d'utilisateur et l'e-mail du compte sont gardés cinq ans, l'empreinte de son mot de passe un an
         (obligation de l'hébergeur, décret n° 2021-1362) ; le nom reste en outre réservé un an, pour que personne ne le
         reprenne (audit S-023) ; le reste part avec lui.
-        Les sessions sont closes.
+        Les sessions sont closes. Permise même quand une nouvelle version des conditions attend d'être acceptée : qui
+        les refuse peut partir (`TermsPending`, audit S-026).
       operationId: deleteMyAccount
       requestBody:
         required: true
@@ -4220,7 +4250,7 @@ paths:
               schema: { $ref: "#/components/schemas/Error" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403":
-          description: Mot de passe incorrect (`wrong_password`).
+          description: Mot de passe incorrect (`wrong_password`). Ou `terms_pending` (conditions à accepter, voir `TermsPending`).
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
@@ -4297,6 +4327,7 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
         "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/TermsPending" }
         "404":
           description: Contenu inconnu, d'un autre membre, ou jamais masqué (`not_found`).
           content:
@@ -4323,7 +4354,8 @@ paths:
       description: |
         Enregistre l'acceptation par le membre de la version `version` des conditions d'utilisation (date
         comprise). La version doit exister et ne pas être antérieure à la dernière version qui demande une
-        acceptation (`pending_terms_version` de `GET /auth/me`).
+        acceptation (`pending_terms_version` de `GET /auth/me`). Seule écriture permise, avec `DELETE /me`, tant que
+        cette version n'est pas acceptée (`TermsPending`, audit S-026).
       operationId: acceptTerms
       requestBody:
         required: true
@@ -4665,6 +4697,7 @@ paths:
               schema: { $ref: "#/components/schemas/User" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/TermsPending" }
         "413": { $ref: "#/components/responses/PayloadTooLarge" }
         "500": { $ref: "#/components/responses/InternalError" }
 
@@ -4696,7 +4729,7 @@ paths:
               schema: { $ref: "#/components/schemas/Error" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403":
-          description: Mot de passe actuel incorrect (`wrong_password`).
+          description: Mot de passe actuel incorrect (`wrong_password`). Ou `terms_pending` (conditions à accepter, voir `TermsPending`).
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
@@ -5600,6 +5633,8 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/TermsPending"
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
@@ -5631,6 +5666,8 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/TermsPending"
         "404":
           $ref: "#/components/responses/NotFound"
         "500":
@@ -5656,7 +5693,7 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
-          description: "`own_content` : on ne signale pas son propre contenu."
+          description: "`own_content` : on ne signale pas son propre contenu. Ou `terms_pending` (conditions à accepter, voir `TermsPending`)."
           content:
             application/json:
               schema:
@@ -5708,7 +5745,7 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
-          description: "`own_content` : pas de réaction à son propre avis ; `blocked` : l'auteur de l'avis signé a bloqué le lecteur."
+          description: "`own_content` : pas de réaction à son propre avis ; `blocked` : l'auteur de l'avis signé a bloqué le lecteur. Ou `terms_pending` (conditions à accepter, voir `TermsPending`)."
           content:
             application/json:
               schema:
@@ -5735,7 +5772,7 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
-          description: "`own_content`."
+          description: "`own_content`. Ou `terms_pending` (conditions à accepter, voir `TermsPending`)."
           content:
             application/json:
               schema:
@@ -5950,6 +5987,7 @@ paths:
           description: |
             Rôle (`forbidden`), contestation de son propre contenu (`own_content`), ou de son propre masquage par un
             modérateur qui n'est pas admin (`own_decision`).
+            Ou `terms_pending` (conditions à accepter, voir `TermsPending`).
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
@@ -6045,7 +6083,7 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
-          description: "`forbidden` (rôle) ou `own_content` : on ne modère pas son propre contenu."
+          description: "`forbidden` (rôle) ou `own_content` : on ne modère pas son propre contenu. Ou `terms_pending` (conditions à accepter, voir `TermsPending`)."
           content:
             application/json:
               schema:
@@ -6088,7 +6126,7 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
-          description: "`forbidden` (rôle) ou `own_content` : on ne modère pas son propre contenu."
+          description: "`forbidden` (rôle) ou `own_content` : on ne modère pas son propre contenu. Ou `terms_pending` (conditions à accepter, voir `TermsPending`)."
           content:
             application/json:
               schema:
@@ -6131,7 +6169,7 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
-          description: "`forbidden` (rôle) ou `own_content` : on ne modère pas son propre contenu."
+          description: "`forbidden` (rôle) ou `own_content` : on ne modère pas son propre contenu. Ou `terms_pending` (conditions à accepter, voir `TermsPending`)."
           content:
             application/json:
               schema:
@@ -6203,7 +6241,7 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
-          description: "`blocked` : l'auteur du contenu, nommé au lecteur, l'a bloqué."
+          description: "`blocked` : l'auteur du contenu, nommé au lecteur, l'a bloqué. Ou `terms_pending` (conditions à accepter, voir `TermsPending`)."
           content:
             application/json:
               schema:
@@ -6248,6 +6286,8 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/TermsPending"
         "404":
           $ref: "#/components/responses/NotFound"
         "500":
@@ -6267,6 +6307,8 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/TermsPending"
         "404":
           $ref: "#/components/responses/NotFound"
         "500":
@@ -6292,6 +6334,8 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/TermsPending"
         "404":
           $ref: "#/components/responses/NotFound"
         "500":
@@ -6315,6 +6359,8 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/TermsPending"
         "404":
           $ref: "#/components/responses/NotFound"
         "500":
@@ -6346,7 +6392,7 @@ paths:
         "500":
           $ref: "#/components/responses/InternalError"
         "403":
-          description: "`forbidden` (rôle) ou `own_content`."
+          description: "`forbidden` (rôle) ou `own_content`. Ou `terms_pending` (conditions à accepter, voir `TermsPending`)."
           content:
             application/json:
               schema:
@@ -6389,7 +6435,7 @@ paths:
         "500":
           $ref: "#/components/responses/InternalError"
         "403":
-          description: "`forbidden` (rôle) ou `own_content`."
+          description: "`forbidden` (rôle) ou `own_content`. Ou `terms_pending` (conditions à accepter, voir `TermsPending`)."
           content:
             application/json:
               schema:
@@ -6432,7 +6478,7 @@ paths:
         "500":
           $ref: "#/components/responses/InternalError"
         "403":
-          description: "`forbidden` (rôle) ou `own_content`."
+          description: "`forbidden` (rôle) ou `own_content`. Ou `terms_pending` (conditions à accepter, voir `TermsPending`)."
           content:
             application/json:
               schema:
@@ -6472,7 +6518,7 @@ paths:
         "500":
           $ref: "#/components/responses/InternalError"
         "403":
-          description: "`forbidden` (rôle) ou `own_content`."
+          description: "`forbidden` (rôle) ou `own_content`. Ou `terms_pending` (conditions à accepter, voir `TermsPending`)."
           content:
             application/json:
               schema:
@@ -6515,7 +6561,7 @@ paths:
         "500":
           $ref: "#/components/responses/InternalError"
         "403":
-          description: "`forbidden` (rôle) ou `own_content`."
+          description: "`forbidden` (rôle) ou `own_content`. Ou `terms_pending` (conditions à accepter, voir `TermsPending`)."
           content:
             application/json:
               schema:
@@ -6558,7 +6604,7 @@ paths:
         "500":
           $ref: "#/components/responses/InternalError"
         "403":
-          description: "`forbidden` (rôle) ou `own_content`."
+          description: "`forbidden` (rôle) ou `own_content`. Ou `terms_pending` (conditions à accepter, voir `TermsPending`)."
           content:
             application/json:
               schema:
@@ -6624,6 +6670,8 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/TermsPending"
         "404":
           $ref: "#/components/responses/NotFound"
         "500":
@@ -6664,6 +6712,8 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/TermsPending"
         "404":
           $ref: "#/components/responses/NotFound"
         "500":
@@ -6693,6 +6743,8 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/TermsPending"
         "404":
           $ref: "#/components/responses/NotFound"
         "500":
@@ -6748,7 +6800,7 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
-          description: "`blocked` : l'auteur du contenu, nommé au lecteur, l'a bloqué."
+          description: "`blocked` : l'auteur du contenu, nommé au lecteur, l'a bloqué. Ou `terms_pending` (conditions à accepter, voir `TermsPending`)."
           content:
             application/json:
               schema:
@@ -6792,6 +6844,8 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/TermsPending"
         "404":
           $ref: "#/components/responses/NotFound"
         "500":
@@ -6811,6 +6865,8 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/TermsPending"
         "404":
           $ref: "#/components/responses/NotFound"
         "500":
@@ -6873,7 +6929,7 @@ paths:
         "500":
           $ref: "#/components/responses/InternalError"
         "403":
-          description: "`forbidden` (rôle) ou `own_content`."
+          description: "`forbidden` (rôle) ou `own_content`. Ou `terms_pending` (conditions à accepter, voir `TermsPending`)."
           content:
             application/json:
               schema:
@@ -6916,7 +6972,7 @@ paths:
         "500":
           $ref: "#/components/responses/InternalError"
         "403":
-          description: "`forbidden` (rôle) ou `own_content`."
+          description: "`forbidden` (rôle) ou `own_content`. Ou `terms_pending` (conditions à accepter, voir `TermsPending`)."
           content:
             application/json:
               schema:
@@ -6956,7 +7012,7 @@ paths:
         "500":
           $ref: "#/components/responses/InternalError"
         "403":
-          description: "`forbidden` (rôle) ou `own_content`."
+          description: "`forbidden` (rôle) ou `own_content`. Ou `terms_pending` (conditions à accepter, voir `TermsPending`)."
           content:
             application/json:
               schema:
@@ -6999,7 +7055,7 @@ paths:
         "500":
           $ref: "#/components/responses/InternalError"
         "403":
-          description: "`forbidden` (rôle) ou `own_content`."
+          description: "`forbidden` (rôle) ou `own_content`. Ou `terms_pending` (conditions à accepter, voir `TermsPending`)."
           content:
             application/json:
               schema:
@@ -7042,7 +7098,7 @@ paths:
         "500":
           $ref: "#/components/responses/InternalError"
         "403":
-          description: "`forbidden` (rôle) ou `own_content`."
+          description: "`forbidden` (rôle) ou `own_content`. Ou `terms_pending` (conditions à accepter, voir `TermsPending`)."
           content:
             application/json:
               schema:
@@ -8023,6 +8079,8 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/TermsPending"
         "404":
           description: "`not_found` : `collection_type_id` inconnu."
           content:
@@ -8103,6 +8161,8 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/TermsPending"
         "500":
           $ref: "#/components/responses/InternalError"
         "200":
@@ -8140,6 +8200,8 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/TermsPending"
         "500":
           $ref: "#/components/responses/InternalError"
         "204":
@@ -8261,6 +8323,8 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/TermsPending"
         "500":
           $ref: "#/components/responses/InternalError"
         "201":
@@ -8323,6 +8387,8 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/TermsPending"
         "500":
           $ref: "#/components/responses/InternalError"
         "200":
@@ -8355,6 +8421,8 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/TermsPending"
         "500":
           $ref: "#/components/responses/InternalError"
         "204":
@@ -8396,6 +8464,8 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/TermsPending"
         "500":
           $ref: "#/components/responses/InternalError"
         "201":
@@ -8446,6 +8516,8 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/TermsPending"
         "500":
           $ref: "#/components/responses/InternalError"
         "200":
@@ -8520,6 +8592,8 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/TermsPending"
         "404":
           $ref: "#/components/responses/NotFound"
         "413":
@@ -8563,6 +8637,8 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/TermsPending"
         "404":
           $ref: "#/components/responses/NotFound"
         "413":
@@ -8591,6 +8667,8 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/TermsPending"
         "404":
           $ref: "#/components/responses/NotFound"
         "500":
@@ -8652,6 +8730,8 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/TermsPending"
         "404":
           $ref: "#/components/responses/NotFound"
         "413":
@@ -8699,7 +8779,7 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
-          description: "`blocked` : le propriétaire de la liste a bloqué l'offrant."
+          description: "`blocked` : le propriétaire de la liste a bloqué l'offrant. Ou `terms_pending` (conditions à accepter, voir `TermsPending`)."
           content:
             application/json:
               schema:
@@ -8737,6 +8817,8 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/TermsPending"
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
@@ -8767,7 +8849,7 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
-          description: "`blocked` : le propriétaire de la liste a bloqué l'offrant."
+          description: "`blocked` : le propriétaire de la liste a bloqué l'offrant. Ou `terms_pending` (conditions à accepter, voir `TermsPending`)."
           content:
             application/json:
               schema:
@@ -8814,6 +8896,8 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/TermsPending"
         "404":
           $ref: "#/components/responses/NotFound"
         "413":
@@ -8848,6 +8932,8 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/TermsPending"
         "404":
           $ref: "#/components/responses/NotFound"
         "500":
@@ -9515,6 +9601,8 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/TermsPending"
         "413":
           $ref: "#/components/responses/PayloadTooLarge"
         "500":
@@ -9711,6 +9799,8 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/TermsPending"
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
@@ -10078,6 +10168,8 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/TermsPending"
         "404":
           $ref: "#/components/responses/NotFound"
         "500":
@@ -10105,6 +10197,8 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/TermsPending"
         "404":
           $ref: "#/components/responses/NotFound"
         "500":
@@ -10195,6 +10289,8 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/TermsPending"
         "404":
           $ref: "#/components/responses/NotFound"
         "500":
@@ -10264,6 +10360,8 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/TermsPending"
         "409":
           $ref: "#/components/responses/ProposalQuota"
         "422":
@@ -10368,6 +10466,8 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/TermsPending"
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
@@ -10396,6 +10496,8 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/TermsPending"
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
@@ -10430,6 +10532,8 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/TermsPending"
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
@@ -10635,6 +10739,8 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/TermsPending"
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
@@ -10674,7 +10780,7 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
-          description: "`recommendations_refused` : le membre refuse les recommandations, ou a bloqué l'expéditeur."
+          description: "`recommendations_refused` : le membre refuse les recommandations, ou a bloqué l'expéditeur. Ou `terms_pending` (conditions à accepter, voir `TermsPending`)."
           content:
             application/json:
               schema:
@@ -10761,6 +10867,8 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/TermsPending"
         "500":
           $ref: "#/components/responses/InternalError"
         "204":
@@ -10778,6 +10886,8 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/TermsPending"
         "404":
           $ref: "#/components/responses/NotFound"
         "500":
@@ -10830,6 +10940,8 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/TermsPending"
         "404":
           $ref: "#/components/responses/NotFound"
         "413":
@@ -10863,6 +10975,8 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/TermsPending"
         "404":
           $ref: "#/components/responses/NotFound"
         "500":
@@ -10912,6 +11026,8 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/TermsPending"
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
@@ -10953,6 +11069,8 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/TermsPending"
         "404":
           $ref: "#/components/responses/NotFound"
         "500":
@@ -10999,6 +11117,8 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/TermsPending"
         "404":
           $ref: "#/components/responses/NotFound"
         "500":
@@ -11037,6 +11157,8 @@ paths:
       responses:
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/TermsPending"
         "409":
           description: "`friend_links_limit` : 10 liens valides au plus, en révoquer un d'abord."
           content:
@@ -11070,6 +11192,8 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/TermsPending"
         "404":
           $ref: "#/components/responses/NotFound"
         "500":
@@ -11122,6 +11246,8 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/TermsPending"
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
@@ -11198,6 +11324,8 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/TermsPending"
         "500":
           $ref: "#/components/responses/InternalError"
         "204":

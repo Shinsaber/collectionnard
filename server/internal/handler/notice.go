@@ -21,10 +21,19 @@ import (
 // decision of the moderation that the notifier reads by that link.
 
 // Proof of work of a notice: about a second in a browser, ten minutes to send it.
+// It slows a browser only: a robot written in a compiled language solves it in
+// milliseconds. The real brake is noticeDailyLimit (audit S-024).
 const (
 	noticePowMax = 50000
 	noticePowTTL = 10 * time.Minute
 )
+
+// noticeDailyLimit is the number of notices one address (an IPv4 address, an
+// IPv6 /64) sends per day, counted once accepted: a form refused costs nothing
+// (audit S-024, decision of the maintainer of 2026-12-22). Kept in memory, lost
+// at a restart. There is no global ceiling: a robot would reach it on purpose
+// and close the channel to everyone (Regulation (EU) 2022/2065, art. 16).
+const noticeDailyLimit = 10
 
 // newNoticeIssuer signs the challenges with a key drawn from JWT_SECRET, kept
 // apart from the tokens by its prefix.
@@ -82,6 +91,9 @@ func (h *Handler) CreateNotice(w http.ResponseWriter, r *http.Request) {
 	}
 	if !h.notices.Verify(in.Challenge) {
 		respondError(w, http.StatusBadRequest, "challenge_failed", "the anti-robot check failed or expired: try again")
+		return
+	}
+	if !h.noticesDaily.Admit(w, middleware.RateKey(r)) {
 		return
 	}
 	token, err := newToken()

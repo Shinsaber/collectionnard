@@ -105,14 +105,47 @@ func (s *PgStore) UpdateProfile(ctx context.Context, id uuid.UUID, in model.Prof
 		WHERE id = $1 RETURNING `+userColumns, id, in.DisplayName, in.Bio, in.Avatar, in.ProfileVisibility, in.AcceptsRecommendations))
 }
 
-// SetPassword changes the password of a user and revokes all its refresh tokens.
+// SessionState reads what the authentication checks of an account at each
+// request (audits S-022 and S-026): its role, whether it is disabled, the date
+// before which its access tokens are refused, and whether the last version of
+// the terms that requires acceptance is newer than the one it accepted (same
+// rule as PendingTermsVersion). ErrNotFound for no account, or the « membre
+// supprimé » one, which never signs in.
+func (s *PgStore) SessionState(ctx context.Context, userID uuid.UUID) (*model.SessionState, error) {
+	var st model.SessionState
+	err := s.pool.QueryRow(ctx, `SELECT u.role, u.disabled_at IS NOT NULL, u.sessions_valid_after,
+			COALESCE((SELECT max(version) FILTER (WHERE requires_acceptance) FROM legal_documents WHERE kind = $2), 0)
+				> COALESCE(u.terms_version, 0)
+		FROM users u WHERE u.id = $1 AND NOT u.ghost`, userID, model.LegalTerms).
+		Scan(&st.Role, &st.Disabled, &st.ValidAfter, &st.TermsPending)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &st, nil
+}
+
+// sessionCut is the date a new password sets in sessions_valid_after: the
+// tokens issued before it are refused (audit S-022). Taken from the clock of the
+// server that signs the tokens, never from the database's, and cut to the
+// second like their issue date: the token issued just after, in the same
+// second, is kept.
+func sessionCut() time.Time {
+	return time.Now().Truncate(time.Second)
+}
+
+// SetPassword changes the password of a user, revokes all its refresh tokens
+// and refuses the access tokens issued before (sessions_valid_after, audit S-022).
 func (s *PgStore) SetPassword(ctx context.Context, id uuid.UUID, passwordHash string) error {
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
-	tag, err := tx.Exec(ctx, `UPDATE users SET password = $2, updated_at = now() WHERE id = $1`, id, passwordHash)
+	tag, err := tx.Exec(ctx, `UPDATE users SET password = $2, sessions_valid_after = $3, updated_at = now() WHERE id = $1`,
+		id, passwordHash, sessionCut())
 	if err != nil {
 		return err
 	}
@@ -278,8 +311,9 @@ func (s *PgStore) CreatePasswordReset(ctx context.Context, userID uuid.UUID, tok
 }
 
 // ResetPassword consumes a usable reset link of an enabled account, sets the
-// password, revokes the refresh tokens and returns the account, whose trace the
-// handler writes (audit C-026; ErrNotFound for any unusable link).
+// password, revokes the refresh tokens, refuses the access tokens issued before
+// (audit S-022) and returns the account, whose trace the handler writes (audit
+// C-026; ErrNotFound for any unusable link).
 func (s *PgStore) ResetPassword(ctx context.Context, tokenHash, passwordHash string) (uuid.UUID, error) {
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
@@ -298,7 +332,8 @@ func (s *PgStore) ResetPassword(ctx context.Context, tokenHash, passwordHash str
 	if err != nil {
 		return uuid.Nil, err
 	}
-	if _, err := tx.Exec(ctx, `UPDATE users SET password = $2, updated_at = now() WHERE id = $1`, userID, passwordHash); err != nil {
+	if _, err := tx.Exec(ctx, `UPDATE users SET password = $2, sessions_valid_after = $3, updated_at = now() WHERE id = $1`,
+		userID, passwordHash, sessionCut()); err != nil {
 		return uuid.Nil, err
 	}
 	if _, err := tx.Exec(ctx, `DELETE FROM refresh_tokens WHERE user_id = $1`, userID); err != nil {

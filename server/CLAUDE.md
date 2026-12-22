@@ -13,13 +13,13 @@ par `colec-server migrate`, qui ouvre au serveur le rôle `colec_app` (« Rôle 
 | `model`      | Structs JSON (entités, `*Create`, `*Update`, `Pagination`, `APIError`)                               |
 | `store`      | Interface `Store` (`store.go`) + implémentation pgx (1 fichier/domaine)                              |
 | `handler`    | Handlers HTTP, 1 fichier/domaine ; **toutes les routes** dans `handler.go` → `Router()`              |
-| `middleware` | Six niveaux d'accès du `Router()` : public ; `OptionalAuthenticate` (routes `/public/…`, `/share` : anonyme ou jeton valide) ; `Authenticate` (JWT HS256, `exp` obligatoire) ; `RequireRole(admin, contributor)` (écriture du catalogue, modération des propositions, import externe) ; `RequireRole(admin, moderator)` (modération des avis, I-1) ; `RequireAdmin` (méta-types, administration, suppression d'item). Plus `RateLimiter` (`/auth/*`, deux compteurs ; clé `RateKey` : l'adresse IPv4, le /64 d'une IPv6, audit S-016 ; `Admit` compte une clé choisie par le handler, comme le nom d'utilisateur de `Login`), `TrustedProxyRealIP`, `RequestLogger` |
+| `middleware` | Six niveaux d'accès du `Router()` : public ; `OptionalAuthenticate` (routes `/public/…`, `/share` : anonyme ou jeton valide) ; `Authenticate` (JWT HS256, `exp` obligatoire ; relit le compte à chaque requête par `UseSessions`, branché par `handler.New` sur `Store.SessionState` : rôle, désactivation → 401 `account_disabled`, compte supprimé ou jeton émis avant `sessions_valid_after` → 401, conditions à accepter mises dans le contexte, `TermsPending` ; audits S-022 et S-026) ; `RequireRole(admin, contributor)` (écriture du catalogue, modération des propositions, import externe) ; `RequireRole(admin, moderator)` (modération des avis, I-1) ; `RequireAdmin` (méta-types, administration, suppression d'item). Plus `RateLimiter` (`/auth/*`, deux compteurs ; clé `RateKey` : l'adresse IPv4, le /64 d'une IPv6, audit S-016 ; `Admit` compte une clé choisie par le handler, comme le nom d'utilisateur de `Login`), `TrustedProxyRealIP`, `RequestLogger` |
 | `validator`  | `ValidateAttributes(schema, data)` + `FormatValidationError`                                         |
-| `testutil`   | `MockStore` (champs `XxxFn`), `NewTestServer`, `AdminToken`/`UserToken`, `AuthHeader` ; `RouteHits` : ce que chaque route a répondu aux serveurs de test, statut et code d'erreur (`Answer` ; gardes G1 et G2) |
+| `testutil`   | `MockStore` (champs `XxxFn` ; sans `SessionStateFn`, le compte d'un jeton est actif, sans conditions à accepter, avec le rôle de sa fixture : `AdminID`, `ModeratorID`, `ContributorID`, tout autre compte membre), `NewTestServer`, `AdminToken`/`UserToken`, `AuthHeader` ; `RouteHits` : ce que chaque route a répondu aux serveurs de test, statut et code d'erreur (`Answer` ; gardes G1 et G2) |
 | `guard`      | Support des tests de garde : listes d'exceptions `écart \| raison` qui ne font que diminuer (`Load`, `Diff`, `Check`), et listes de déclarations `chose \| raison` (`CheckDeclared` : cookies G15, carte des données personnelles G16) |
 | `tools/covercheck` | Commande de la CI : compare un profil de couverture aux planchers de `coverage-floors.txt` |
 | `tools/notices` | Commande de la construction de l'image (Phase 8, lot 7) : notices des modules compilés dans le binaire (`go list -deps`) et de la bibliothèque standard, écrites dans `/usr/share/licenses/colec-server/` ; un module sans fichier de licence la fait échouer (garde `TestEveryModuleOfTheServerHasALicence`) |
-| `pow`        | Anti-robot sans tiers (Phase 8, lot 4) : défi de preuve de travail signé par HMAC (`Issuer.New`), vérifié une seule fois avant son échéance (`Verify`) ; `Hash(sel, n)`, pendant de `web/src/lib/pow.ts` |
+| `pow`        | Anti-robot sans tiers (Phase 8, lot 4) : défi de preuve de travail signé par HMAC (`Issuer.New`), vérifié une seule fois avant son échéance (`Verify`), refusé s'il précède le démarrage du processus (la liste des défis servis vit en mémoire, audit S-024) ; `Hash(sel, n)`, pendant de `web/src/lib/pow.ts` |
 | `label`      | `Render(schema, attrs, lang)` : libellé d'un item via `x-label` ; `PropertyKeys(schema)` : clés dans l'ordre d'affichage, **seule lecture de `x-order`** côté Go (garde `TestXOrderReadByLabelOnly`, utilisée par `privacy`, `csvexport`, `collstats`, `review`) — pendant de `web/src/lib/schema.ts`, cas partagés avec Vitest dans `web/tests/fixtures/label-cases.json` |
 | `itemquery`  | Recherche avancée de `GET /items` : filtres `attr.<clé>[.<op>]`, tri `attr.<clé>`, requête plein texte — validés contre le schéma du type (pendant de `web/src/lib/itemSearch.ts`) |
 | `collstats`  | Statistiques d'une collection (P4-1) déduites du schéma du CollectionType : nombres, répartitions (enum, booléen), mois des dates, ajouts par mois ; la complétude (relations `x-completeness`) est calculée en SQL dans `store/stats.go` |
@@ -102,7 +102,11 @@ par `colec-server migrate`, qui ouvre au serveur le rôle `colec_app` (« Rôle 
   publique sans jeton ; les conditions qui `requires_acceptance` posent `pending_terms_version` sur `/auth/me` et les
   réponses de connexion (`withPendingTerms`, défaut du `MockStore` : rien à accepter) ; l'inscription vérifie
   `terms_version` contre `TermsStatus` (`acceptedTerms` : 400 `terms_required`, 409 `terms_outdated`) et l'enregistre
-  avec sa date.
+  avec sa date. Tant qu'une telle version n'est pas acceptée, `requireAcceptedTerms` (groupe des routes connectées)
+  refuse toute écriture, admins compris : 403 `terms_pending`, sauf `POST /me/terms` et `DELETE /me` (`termsExempt`) ;
+  les lectures restent permises (audit S-026, décision du mainteneur du 2026-12-22). **Toute écriture connectée nomme
+  `terms_pending` dans son 403** (réponse `TermsPending`, ou phrase ajoutée à son 403 ; garde
+  `TestSpecDeclaresTermsPending`).
 - Conservation (`handler/retention.go`, `store/retention.go`, Phase 8 lots 3 et 7, migrations 034, 039 et 042 ; décret
   n° 2021-1362) : `h.trace(r, userID, op, action, ref)` après le succès de toute création, modification ou suppression
   d'un contenu (compte, profil, avis, commentaire, article, proposition, image ; item et relation par un contributeur
@@ -156,7 +160,10 @@ par `colec-server migrate`, qui ouvre au serveur le rôle `colec_app` (« Rôle 
 - Comptes (`handler/account.go`, `store/account.go`, P4-0) : invitations et liens de réinitialisation suivent le même
   principe (jeton aléatoire `newToken` montré une fois, seul son hash stocké, lien construit par le front). Inscription
   en une transaction (invitation verrouillée `FOR UPDATE`). Désactiver un compte, changer ou réinitialiser son mot de
-  passe révoque ses refresh tokens ; `Login` / `Refresh` refusent un compte désactivé (401 `account_disabled`).
+  passe révoque ses refresh tokens, et ses jetons d'accès dès la requête suivante : la désactivation est relue par
+  `Authenticate`, un nouveau mot de passe pose `sessions_valid_after` (`sessionCut`, horloge du serveur coupée à la
+  seconde comme `iat` ; migration 043, audit S-022) ; `Login` / `Refresh` refusent un compte désactivé (401
+  `account_disabled`).
   Désactiver exige un motif (`disabled_reason`, 422 sinon ; Phase 8 lot 4b), que `Login` donne dans `details.reason`
   une fois le mot de passe vérifié, jamais avant.
   `UpdateUser` verrouille les admins et refuse de retirer le dernier actif (`store.ErrLastAdmin` → 409 `last_admin`).
@@ -203,7 +210,7 @@ par `colec-server migrate`, qui ouvre au serveur le rôle `colec_app` (« Rôle 
 - Signalements de visiteurs (`handler/notice.go`, `store/notice.go`, Phase 8 lot 4a, migration 035 ; DSA art. 16) :
   table `notices`, à part de `reports` (notifiant hors compte, cible = adresse). Routes publiques derrière le limiteur
   des routes d'authentification ; `POST /notices` exige un défi `pow` résolu (`GET /notices/challenge`, clé dérivée de
-  `JWT_SECRET`, 400 `challenge_failed`) ; nom et e-mail facultatifs pour `child_abuse` seulement. Lien de suivi : jeton
+  `JWT_SECRET`, 400 `challenge_failed`) ; nom et e-mail facultatifs pour `child_abuse` seulement. Une adresse (IPv4, ou /64 d'une IPv6) envoie au plus `noticeDailyLimit` (10) signalements reçus par jour (`noticesDaily`, compté une fois le formulaire et le défi acceptés), sans plafond global, qu'un robot atteindrait pour fermer le canal à tous ; un défi émis avant le démarrage du serveur est refusé (audit S-024, décision du mainteneur du 2026-12-22). Lien de suivi : jeton
   `newToken` montré une fois, hash seul gardé, lu par `GET /notices/status?token=…` (jamais dans un chemin). Décision
   par la modération (`DecideNotice`, état gardé en SQL, 409 `notice_state`), motifs obligatoires ; `open_notices` dans
   `GET /moderation/count`. Le motif `illegal` des membres passe en tête de la file (`ListModerationQueue`).
@@ -323,7 +330,7 @@ Politique commune au projet : [`docs/tests.md`](../docs/tests.md) (règle 8 du `
 - **Planchers de couverture** : `coverage-floors.txt`, vérifié en CI par `internal/tools/covercheck` sur le profil
   fusionné des tests unitaires et d'intégration (PostgreSQL requis) :
   `go test -tags integration -shuffle=on -coverpkg=./... -coverprofile=cover.out ./... && go run ./internal/tools/covercheck cover.out`.
-  Ensemble 84 %, `handler` 82 %, `store` 84 % (relevés au lot E), `connectors` 82 %, `dbmigrate` 75 % (relevé au lot B de l'audit du 2026-12-21), `config` 71 % (relevé au lot 5 de la Phase 8), tout autre paquet
+  Ensemble 84 %, `handler` 84 % (relevé au lot D de l'audit du 2026-12-21), `store` 84 % (relevé au lot E), `connectors` 82 %, `dbmigrate` 75 % (relevé au lot B de l'audit du 2026-12-21), `config` 71 % (relevé au lot 5 de la Phase 8), tout autre paquet
   de `internal/` 90 % (un nouveau paquet aussi ; `domains` et `model` sont à 90,0 % : tout code ajouté sans test y fait
   échouer la CI). Jamais baissés sans décision du mainteneur ; `covercheck` signale un plancher à relever (mesure
   supérieure de 2 points) ; cibles de la branche `correctifs-audit-2026-11` : `handler` et `store` à 80 %.

@@ -11,6 +11,8 @@ package handler_test
 // Known deviations are listed in testdata/*.txt; those lists may only shrink.
 
 import (
+	"context"
+	"encoding/json"
 	"flag"
 	"fmt"
 	"go/ast"
@@ -31,6 +33,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 	"github.com/shinsaber/colec/internal/guard"
+	"github.com/shinsaber/colec/internal/model"
 	"github.com/shinsaber/colec/internal/testutil"
 	"gopkg.in/yaml.v3"
 )
@@ -308,6 +311,48 @@ func TestSpecDeclaresCommonErrors(t *testing.T) {
 	}
 	if refused < 100 {
 		t.Fatalf("only %d routes refused an invalid token: the guard no longer reaches the router", refused)
+	}
+}
+
+// Every write behind a token waits for the terms (audit S-026): any operation
+// that refuses a member with terms to accept names terms_pending in its 403,
+// whether a test provokes it or not.
+func TestSpecDeclaresTermsPending(t *testing.T) {
+	declared, err := specResponses()
+	if err != nil {
+		t.Fatal(err)
+	}
+	routes, err := routerRoutes()
+	if err != nil {
+		t.Fatal(err)
+	}
+	mock := &testutil.MockStore{SessionStateFn: func(context.Context, uuid.UUID) (*model.SessionState, error) {
+		return &model.SessionState{Role: model.RoleAdmin, TermsPending: true}, nil
+	}}
+	// Served without the recorder: these requests are no test of their route (G1).
+	router := testutil.NewTestHandler(mock).Router()
+	refused := 0
+	for _, route := range routes {
+		responses, ok := declared[specKey(route)]
+		if !ok {
+			continue // TestRoutesMatchOpenAPI reports it
+		}
+		method, pattern, _ := strings.Cut(route, " ")
+		req := httptest.NewRequest(method, pathParam.ReplaceAllString(pattern, uuid.NewString()), nil)
+		req.Header.Set("Authorization", "Bearer "+testutil.AdminToken())
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+		var e model.APIError
+		if rec.Code != http.StatusForbidden || json.Unmarshal(rec.Body.Bytes(), &e) != nil || e.Error != "terms_pending" {
+			continue
+		}
+		refused++
+		if !responses["403"].named["terms_pending"] {
+			t.Errorf("%s : refuse un membre qui doit accepter les conditions, 403 `terms_pending` non nommé dans la spec", route)
+		}
+	}
+	if refused < 100 {
+		t.Fatalf("only %d routes refused a member with terms to accept: the guard no longer reaches the router", refused)
 	}
 }
 

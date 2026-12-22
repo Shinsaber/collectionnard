@@ -115,14 +115,14 @@ export default defineConfig({
       // (2026-11-17) : ensemble 84 / 81 / 75 / 85, branches de src/lib 87.
       thresholds: {
         statements: 84,
-        branches: 81,
+        branches: 83,
         functions: 75,
-        lines: 85,
+        lines: 87,
         "src/lib/**": {
-          statements: 90,
+          statements: 92,
           branches: 87,
           functions: 92,
-          lines: 92,
+          lines: 94,
         },
       },
     },

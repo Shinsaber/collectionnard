@@ -30,6 +30,8 @@ export default {
     title: "Mes données",
     intro:
       "À tout moment, téléchargez tout ce que l'application garde de vous, changez votre adresse e-mail ou supprimez votre compte.",
+    leaveIntro:
+      "Vous refusez les nouvelles conditions ? Téléchargez tout ce que l'application garde de vous, puis supprimez votre compte.",
     exportTitle: "Exporter mes données",
     exportHelp:
       "Un fichier JSON : votre compte, vos collections, avis, commentaires, prêts, cadeaux, amis, notifications…",

@@ -124,7 +124,8 @@ Après le lot 0 (2026-11-11) : ensemble 79,0 %, avec deux paquets de plus (`guar
 les autres mesures n'ont pas bougé. Lot D : plancher de `handler` relevé à **75 %** (mesure 75,3 %) ; ensemble
 79,6 %, `store` 76,3 %. Lot E (2026-11-13), les trois cibles dépassées : ensemble **84 %** (84,3 %), `handler`
 **82 %** (82,0 %), `store` **84 %** (84,2 %). Les cibles sont atteintes : ce sont désormais les planchers qui comptent.
-Lot B de l'audit du 2026-12-21 (2026-12-22) : `dbmigrate` relevé à **75 %** (75,9 %, tests du rôle applicatif).
+Lot B de l'audit du 2026-12-21 (2026-12-22) : `dbmigrate` relevé à **75 %** (75,9 %, tests du rôle applicatif). Lot D
+de la même branche : `handler` relevé à **84 %** (84,2 %, compte relu à chaque requête) ; ensemble 85,2 %.
 
 `handler` et `store` portent les deux tiers des instructions : ce sont eux qui font l'ensemble.
 
@@ -144,7 +145,9 @@ Lot E (2026-11-13, tests de 83 vues et composants), cibles dépassées : ensembl
 82,1 / 79,4 / 72,5 / 83,7 %), `src/lib/**` **90 / 85 / 92 / 92 %** (90,9 / 85,9 / 92,2 / 92,8 %). Lot 5 de
 l'audit d'ergonomie (2026-11-17) : ensemble **84 / 81 / 75 / 85 %** (84,2 / 81,6 / 75,0 / 85,8 %), `src/lib/**`
 **90 / 87 / 92 / 92 %** (91,5 / 87,2 / 92,6 / 93,3 %) ; le lot 4 aurait déjà dû relever les fonctions et les lignes
-(74,2 et 85,1 %).
+(74,2 et 85,1 %). Lot D de l'audit du 2026-12-21 (2026-12-22) : ensemble **84 / 83 / 75 / 87 %** (85,9 /
+83,1 / 76,9 / 87,4 %), `src/lib/**` **92 / 87 / 92 / 94 %** (92,6 / 88,0 / 93,5 / 94,1 %) ; branches et lignes de l'ensemble,
+instructions et lignes de `src/lib/**` dépassaient sans doute déjà leur plancher de 2 points aux lots précédents.
 
 Pour situer le reste (lignes, au lot C) : `stores` 71 %, `components` 56 %, `composables` 53 %, `views/admin` 45 %,
 `views` 37 %, `api` 28 % (`client.ts` est une suite d'appels que les tests remplacent par des doubles). 42 fichiers
@@ -231,7 +234,7 @@ une est une décision du mainteneur. Ces listes ne fondent pas : elles suivent c
 | Catalogues i18n | Mêmes clés en `fr` et en `en` | `web/src/i18n/i18n.test.ts` | en place |
 | Composants Element Plus | La liste enregistrée correspond aux gabarits | `web/src/plugins/elementPlus.test.ts` | en place |
 | G1 — routes testées | Chaque route de `Router()` reçoit au moins un succès (statut < 400) et un refus dans les tests de handler ; les serveurs de test enregistrent chaque requête, `TestMain` compare après la suite (pas avec `-run`) | `handler/guards_test.go`, `testutil/routes.go` ; `testdata/untested_routes.txt` | en place (72 exceptions à la pose ; liste vide depuis le lot E) |
-| G2 — codes d'erreur | Tout code émis (relevé dans le source par `go/ast`) est traduit en `fr` et `en` et listé dans l'`enum` du schéma `Error`, et l'inverse ; tout statut d'erreur répondu à un test est déclaré par l'opération, et son code nommé par la réponse de ce statut (entre accents graves dans la description, ou par l'exemple) ; toute réponse d'erreur au schéma `Error` nomme au moins un code ; toute opération déclare 500, et 401 quand le routeur y refuse un jeton invalide | `handler/guards_test.go` (`TestErrorCodes`, `TestSpecErrorResponsesNameACode`, `TestSpecDeclaresCommonErrors`, contrôles de `TestMain`), `testutil/routes.go` ; `testdata/error_code_exceptions.txt`, `undeclared_statuses.txt`, `unnamed_codes.txt` | en place (8 et 6 exceptions à la pose ; étendu au lot D, les trois listes sont vides) |
+| G2 — codes d'erreur | Tout code émis (relevé dans le source par `go/ast`) est traduit en `fr` et `en` et listé dans l'`enum` du schéma `Error`, et l'inverse ; tout statut d'erreur répondu à un test est déclaré par l'opération, et son code nommé par la réponse de ce statut (entre accents graves dans la description, ou par l'exemple) ; toute réponse d'erreur au schéma `Error` nomme au moins un code ; toute opération déclare 500, et 401 quand le routeur y refuse un jeton invalide ; toute écriture que le routeur refuse à un membre qui doit accepter les conditions nomme `terms_pending` dans son 403 (audit S-026) | `handler/guards_test.go` (`TestErrorCodes`, `TestSpecErrorResponsesNameACode`, `TestSpecDeclaresCommonErrors`, `TestSpecDeclaresTermsPending`, contrôles de `TestMain`), `testutil/routes.go` ; `testdata/error_code_exceptions.txt`, `undeclared_statuses.txt`, `unnamed_codes.txt` | en place (8 et 6 exceptions à la pose ; étendu au lot D, les trois listes sont vides) |
 | G3 — rien en dur | Aucun nom de type ni UUID des paquets en littéral dans le socle (Go hors connecteurs, TypeScript hors catalogues i18n) ni dans une migration postérieure à 013 | `domains/guards_test.go` (`testdata/hard_coded.txt`), `web/src/conventions.test.ts` | en place (aucune exception) |
 | G4 — paquets de domaine | `x-title` et `x-description` en `fr` et `en`, `x-labels` de chaque propriété, `x-enum-labels` de chaque valeur d'une propriété du type, `x-order` complet, clés et valeurs d'enum en snake_case ASCII, préfixe d'UUID de la sorte, noms uniques | `domains/guards_test.go` ; `testdata/package_conventions.txt` | en place (22 exceptions à la pose, 11 types ; étendu au lot F au `x-sort` et aux libellés des catégories d'images, liste vide) |
 | G5 — vues et composants testés | Tout `.vue` de `views/` et `components/` est importé directement par un `*.test.ts` ; seule exception admise (décision 6) : un composant sans fonctionnel que le test d'un parent rend vraiment, l'entrée nommant ce test | `web/src/conventions.test.ts` ; `tests/untested.json` | en place (108 exceptions à la pose ; 22 depuis le lot E, toutes de la décision 6 ; 21 depuis le lot 7 de l'audit d'ergonomie, `ReviewHeaderSummary` ayant son test) |

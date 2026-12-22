@@ -37,6 +37,7 @@ type MockStore struct {
 	UpdateUserFn                 func(ctx context.Context, id uuid.UUID, in model.UserUpdate) (*model.User, error)
 	UpdateProfileFn              func(ctx context.Context, id uuid.UUID, in model.ProfileUpdate) (*model.User, error)
 	SetPasswordFn                func(ctx context.Context, id uuid.UUID, passwordHash string) error
+	SessionStateFn               func(ctx context.Context, userID uuid.UUID) (*model.SessionState, error)
 	CreateInvitationFn           func(ctx context.Context, tokenHash string, createdBy uuid.UUID, role, note string, expiresAt time.Time) (*model.Invitation, error)
 	GetInvitationFn              func(ctx context.Context, id uuid.UUID) (*model.Invitation, error)
 	ListInvitationsFn            func(ctx context.Context, createdBy *uuid.UUID) ([]model.Invitation, error)

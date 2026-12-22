@@ -8,6 +8,7 @@ package handler
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -42,14 +43,17 @@ type Handler struct {
 	thumbs  thumbGate   // decodings of thumbnails in flight (thumbnail.go)
 	rates   hourlyLimit // hourly limits of the social writes per account (rate.go)
 	notices *pow.Issuer // proof of work of the public notices (notice.go)
+	// Notices accepted per address and per day (audit S-024, notice.go).
+	noticesDaily *middleware.RateLimiter
 	// Attempts of POST /auth/login per username, whatever the address (audit S-016, auth.go).
 	loginNames *middleware.RateLimiter
 }
 
 func New(s store.Store, auth *middleware.Auth, cfg *config.Config) *Handler {
 	fetch := external.NewClient(cfg.ExternalUserAgent)
-	return &Handler{Store: s, Auth: auth, Config: cfg, notices: newNoticeIssuer(cfg.JWTSecret),
-		loginNames: middleware.NewRateLimiter(cfg.LoginRateLimit, loginNameWindow), Connectors: []external.Connector{
+	h := &Handler{Store: s, Auth: auth, Config: cfg, notices: newNoticeIssuer(cfg.JWTSecret),
+		loginNames:   middleware.NewRateLimiter(cfg.LoginRateLimit, loginNameWindow),
+		noticesDaily: middleware.NewRateLimiter(noticeDailyLimit, 24*time.Hour), Connectors: []external.Connector{
 			connectors.New(s, fetch),
 			connectors.NewNovels(s, fetch),
 			connectors.NewMusic(s, fetch),
@@ -57,6 +61,49 @@ func New(s store.Store, auth *middleware.Auth, cfg *config.Config) *Handler {
 			connectors.NewSeries(s, fetch),
 			connectors.NewGames(s, fetch),
 		}}
+	// The authentication reads the account at each request (audits S-022 and S-026).
+	auth.UseSessions(h.sessionState)
+	return h
+}
+
+// sessionState is what Authenticate reads of an account at each request
+// (audits S-022 and S-026): an account the store does not know is no account.
+func (h *Handler) sessionState(ctx context.Context, userID uuid.UUID) (*model.SessionState, error) {
+	st, err := h.Store.SessionState(ctx, userID)
+	if errors.Is(err, store.ErrNotFound) {
+		return nil, middleware.ErrNoAccount
+	}
+	return st, err
+}
+
+// termsExempt are the writes a member with terms to accept still makes (audit
+// S-026): accept them, or leave — delete the account, as the terms promise to
+// whoever refuses them; the export is a read. Sign-out and refresh are outside
+// the authenticated routes.
+var termsExempt = map[string]bool{
+	"POST /api/v1/me/terms": true,
+	"DELETE /api/v1/me":     true,
+}
+
+// requireAcceptedTerms refuses with 403 terms_pending the writes of a member who
+// has not accepted the last version of the terms that requires acceptance
+// (audit S-026, decision of the maintainer of 2026-12-22): the terms say it
+// "must be accepted to go on", and a tab left open or an installed application
+// never goes back through the screen of the front. Reads stay open, admins
+// included.
+func requireAcceptedTerms(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if middleware.TermsPending(r.Context()) && !safeMethod(r.Method) && !termsExempt[r.Method+" "+r.URL.Path] {
+			respondError(w, http.StatusForbidden, "terms_pending", "accept the new terms of use first")
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+// safeMethod tells a read (RFC 9110, § 9.2.1).
+func safeMethod(method string) bool {
+	return method == http.MethodGet || method == http.MethodHead || method == http.MethodOptions
 }
 
 // Router builds the chi router with all routes.
@@ -152,7 +199,7 @@ func (h *Handler) Router() chi.Router {
 
 	// Authenticated
 	r.Group(func(r chi.Router) {
-		r.Use(h.Auth.Authenticate, withActor)
+		r.Use(h.Auth.Authenticate, withActor, requireAcceptedTerms)
 
 		r.Get("/api/v1/auth/me", h.GetCurrentUser)
 		r.Put("/api/v1/me/profile", h.UpdateProfile)

@@ -1,7 +1,7 @@
 <template>
   <article class="mx-auto flex w-full max-w-3xl flex-col gap-5">
     <!-- Nouvelle version des conditions d'utilisation à accepter (Phase 8) : le routeur y mène tant qu'elle ne l'est
-       pas. Refuser, c'est se déconnecter. -->
+       pas. Refuser, c'est se déconnecter, ou partir avec ses données (audit S-026). -->
     <PageHeader :title="t('legal.accept.title')" />
     <p>{{ t("legal.accept.intro") }}</p>
     <ElAlert
@@ -30,6 +30,9 @@
         }}</ElButton>
       </div>
       <p class="text-sm text-muted">{{ t("legal.accept.refuse") }}</p>
+      <!-- Audit S-026 : refuser, c'est aussi pouvoir partir avec ses données, comme les conditions le promettent ; le
+         serveur laisse passer l'export et la suppression du compte. -->
+      <MyDataCard leaving />
     </template>
   </article>
 </template>
@@ -46,6 +49,7 @@ import AppSpinner from "@/components/common/AppSpinner.vue";
 import LoadError from "@/components/common/LoadError.vue";
 import PageHeader from "@/components/common/PageHeader.vue";
 import LegalArticle from "@/components/legal/LegalArticle.vue";
+import MyDataCard from "@/components/account/MyDataCard.vue";
 
 const { t } = useI18n();
 const route = useRoute();

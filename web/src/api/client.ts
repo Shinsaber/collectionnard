@@ -257,9 +257,27 @@ function redirectToLogin(keepOfflineCopy = false): void {
   }
 }
 
+/**
+ * Conditions d'utilisation à accepter (audit S-026) : le serveur refuse les écritures d'un membre qui n'a pas accepté
+ * la dernière version qui le demande (403 `terms_pending`), même depuis un onglet resté ouvert. Le routeur y branche
+ * le retour vers `/accept-terms` ; l'erreur suit son cours vers l'appelant, qui l'affiche.
+ */
+export const termsGate = {
+  onPending(): void | Promise<void> {},
+};
+
 http.interceptors.response.use(
   (r) => r,
   async (error) => {
+    if (
+      axios.isAxiosError(error) &&
+      error.response?.status === 403 &&
+      (error.response.data as { error?: string } | undefined)?.error ===
+        "terms_pending"
+    ) {
+      void termsGate.onPending();
+      return Promise.reject(error);
+    }
     if (!axios.isAxiosError(error) || error.response?.status !== 401) {
       return Promise.reject(error);
     }

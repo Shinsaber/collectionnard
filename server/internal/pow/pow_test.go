@@ -76,3 +76,30 @@ func TestVerifyRefusesExpiredAndForgetsThem(t *testing.T) {
 		t.Error("an expired solution must be refused")
 	}
 }
+
+// Audit S-024: the list of the solutions used lives in memory. A challenge
+// issued before a restart is refused by the new process, or its solution would
+// be used again until it expires; a challenge of the new process is accepted.
+func TestVerifyRefusesChallengesFromBeforeTheStart(t *testing.T) {
+	before := NewIssuer([]byte("clé"), 100, time.Minute)
+	clock := time.Now()
+	before.now = func() time.Time { return clock }
+	c, _ := before.New()
+	s := solve(t, c)
+	if !before.Verify(s) {
+		t.Fatal("fresh solution refused")
+	}
+
+	// The server restarts a second later, with the same key.
+	restart := clock.Add(time.Second)
+	after := NewIssuer([]byte("clé"), 100, time.Minute)
+	after.started = restart.Truncate(time.Second)
+	after.now = func() time.Time { return restart }
+	if after.Verify(s) {
+		t.Error("a solution used before the restart is accepted again")
+	}
+	c2, _ := after.New()
+	if !after.Verify(solve(t, c2)) {
+		t.Error("a challenge of the new process must be accepted")
+	}
+}

@@ -57,7 +57,10 @@ type Store interface {
 	ListUsers(ctx context.Context, pg model.Pagination) ([]model.User, int, error)
 	UpdateUser(ctx context.Context, id uuid.UUID, in model.UserUpdate) (*model.User, error)
 	UpdateProfile(ctx context.Context, id uuid.UUID, in model.ProfileUpdate) (*model.User, error)
+	// SetPassword and ResetPassword also refuse the access tokens issued before (sessions_valid_after, audit S-022).
 	SetPassword(ctx context.Context, id uuid.UUID, passwordHash string) error
+	// SessionState: what Authenticate reads of an account at each request (audits S-022 and S-026).
+	SessionState(ctx context.Context, userID uuid.UUID) (*model.SessionState, error)
 	CreateInvitation(ctx context.Context, tokenHash string, createdBy uuid.UUID, role, note string, expiresAt time.Time) (*model.Invitation, error)
 	GetInvitation(ctx context.Context, id uuid.UUID) (*model.Invitation, error)
 	ListInvitations(ctx context.Context, createdBy *uuid.UUID) ([]model.Invitation, error)

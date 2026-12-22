@@ -119,6 +119,8 @@ export default {
       "Acceptez les conditions d'utilisation pour créer votre compte.",
     terms_outdated:
       "Les conditions d'utilisation viennent de changer : relisez-les, puis acceptez la nouvelle version.",
+    terms_pending:
+      "Les conditions d'utilisation ont changé : acceptez-les avant de continuer.",
     challenge_failed:
       "La vérification anti-robot a échoué ou expiré : réessayez.",
     notice_state: "Ce signalement est déjà décidé.",

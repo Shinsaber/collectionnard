@@ -204,8 +204,8 @@ Production : images publiées par la CI sur ghcr.io (job `images`, tags `v*` et 
    (ignoré par git, modèle dans `.env.example`) ; le serveur refuse un `JWT_SECRET` < 32 caractères.
 8. **Tests et couverture** (`docs/tests.md`, à lire avant d'écrire ou de corriger du code) :
    - **La couverture ne baisse pas.** Planchers par périmètre (au 2026-11-13, relevés au lot E — Go, profil fusionné
-     unitaires + intégration : ensemble 84 %, `handler` 82 %, `store` 84 %, `connectors` 82 %, `dbmigrate` 75 % (relevé au lot B de l'audit du 2026-12-21), `config` 71 % (relevé au lot 5 de la Phase 8),
-     tout autre paquet de `internal/` 90 % ; front, fournisseur istanbul : 85 % de lignes, `src/lib` 92 %, relevés au lot 5 de l'audit d'ergonomie ; détail au § 2). Un plancher se relève quand la mesure le dépasse de 2 points ; il ne se baisse jamais sans décision
+     unitaires + intégration : ensemble 84 %, `handler` 84 % (relevé au lot D de l'audit du 2026-12-21), `store` 84 %, `connectors` 82 %, `dbmigrate` 75 % (relevé au lot B de l'audit du 2026-12-21), `config` 71 % (relevé au lot 5 de la Phase 8),
+     tout autre paquet de `internal/` 90 % ; front, fournisseur istanbul : 87 % de lignes, `src/lib` 94 %, relevés au lot D de l'audit du 2026-12-21 ; détail au § 2). Un plancher se relève quand la mesure le dépasse de 2 points ; il ne se baisse jamais sans décision
      du mainteneur.
    - **Un bug corrigé laisse un test** de non-régression, écrit avant le correctif et vu en échec, avec un commentaire
      d'origine (`// Audit S-008`).
@@ -322,4 +322,10 @@ signalé ou masqué reste rattaché à son compte le temps du journal, même apr
 changements d'adresse électronique, l'ancienne gardée dans la trace, et de mot de passe tracés (C-026). **Lot C livré
 le même jour** (C-023, C-024, C-026 : textes d'éditeurs exceptés de la licence des conditions, profil dans les mentions
 légales, à republier par une instance en service ; carte des données renvoyée à `closed_accounts`, cibles polymorphes
-vues par G16 et garde `TestClosedAccountColumnsReferToClosedAccounts` ; migration 042, `content_traces.previous_email`).
+vues par G16 et garde `TestClosedAccountColumnsReferToClosedAccounts` ; migration 042, `content_traces.previous_email`). Décisions du
+mainteneur le même jour pour le lot D : compte relu à chaque requête et sessions coupées par un nouveau mot de passe
+(S-022) ; écritures refusées côté serveur tant qu'une nouvelle version des conditions attend, départ possible (S-026) ;
+10 signalements de visiteurs par jour et par adresse, sans plafond global (S-024). **Lot D livré le même jour**
+(`Store.SessionState` lu par `Authenticate`, migration 043 `users.sessions_valid_after`, 403 `terms_pending` et garde
+`TestSpecDeclaresTermsPending`, écran `/accept-terms` qui propose l'export et la suppression du compte,
+`noticeDailyLimit`, défis d'avant le démarrage refusés).
