@@ -124,6 +124,7 @@ Après le lot 0 (2026-11-11) : ensemble 79,0 %, avec deux paquets de plus (`guar
 les autres mesures n'ont pas bougé. Lot D : plancher de `handler` relevé à **75 %** (mesure 75,3 %) ; ensemble
 79,6 %, `store` 76,3 %. Lot E (2026-11-13), les trois cibles dépassées : ensemble **84 %** (84,3 %), `handler`
 **82 %** (82,0 %), `store` **84 %** (84,2 %). Les cibles sont atteintes : ce sont désormais les planchers qui comptent.
+Lot B de l'audit du 2026-12-21 (2026-12-22) : `dbmigrate` relevé à **75 %** (75,9 %, tests du rôle applicatif).
 
 `handler` et `store` portent les deux tiers des instructions : ce sont eux qui font l'ensemble.
 
@@ -244,6 +245,9 @@ une est une décision du mainteneur. Ces listes ne fondent pas : elles suivent c
 | Clés étrangères indexées | Toute clé étrangère a un index dont elle est la première colonne, sauf exception listée avec sa raison | `store/schema_guards_integration_test.go` ; `store/testdata/unindexed_foreign_keys.txt` | en place (17 exceptions à la pose ; 5 depuis la Phase 8, lot 2 : les douze vers `users`, réservées à la suppression de compte, sont indexées) |
 | `errors.Is` | Aucune comparaison d'erreur par `==`, aucune assertion de type sur une erreur | `errorlint` dans `.golangci.yml` | en place |
 | Variables d'environnement | Toute variable lue par le serveur (`config.go`, `main.go`) ou par ses sous-commandes (`cmd.go`) est posée par le service `server` ou `migrate` des deux fichiers compose, ou par l'`ENV` de l'image, et nommée dans le README ; toute variable de `.env.example` est lue par un fichier compose, et l'inverse | `config/deploy_test.go` | en place |
+| Déploiement d'exemple durci | En production, `web` n'est publié que sur `127.0.0.1` (S-020) ; dans les deux fichiers compose, le serveur se connecte avec `colec_app` et `migrate` reçoit son mot de passe (S-021) ; journaux de Docker bornés, dossier des journaux en `2770` au groupe `colec-logs`, jamais `0777` (S-028) ; aucun conteneur ne garde de capacité ni n'en gagne, une action de la CI n'a qu'une empreinte, tout `npm ci` porte `--ignore-scripts` (S-030) | `config/deploy_hardening_test.go` | en place (2026-12-22, audit du 2026-12-21, lot B) |
+| Scripts de sauvegarde et de restauration | Les scripts de `deploy/`, rejoués par bash avec des doubles de restic et de compose : la restauration cherche ses instantanés avant tout, restaure à côté, défait ce qu'elle a restauré sur un échec, ne permute qu'après lecture, l'essai efface sa copie ; la sauvegarde purge sans rien tolérer d'inutilisé (`--max-unused 0`), ou laisse la purge à une autre machine (`COLEC_PRUNE=non`) (S-018, S-019) | `config/deploy_scripts_test.go` | en place (idem) |
+| Droits du rôle du serveur | `colec_app` lit et écrit toute table, sauf `moderation_log` (`SELECT, INSERT`) et `schema_version` (`SELECT`) ; il ne peut ni toucher au schéma, ni vider une table, ni lancer un programme, ni effacer le journal hors de `purge_moderation_log`, qui garde deux ans ; la conservation, la suppression d'un compte et les notifications passent sous ce rôle (S-021) | `store/app_role_integration_test.go` (`TestAppRoleGrants`, `TestAppRoleLimits`, intégration) | en place (idem) |
 | Version de Node | Même version majeure pour l'image de build (`web/Dockerfile`), `@types/node` et le Node qui lance les tests, celui du shell Nix | `web/src/conventions.test.ts` | en place |
 | Imports hors de `web/` | Aucun import relatif de `web/src` ne sort de `web/`, seul contexte de l'image du front (`npm run build` vérifie aussi les types des tests) | `web/src/conventions.test.ts` | en place (2026-11-14, après la branche) |
 | Lecture de `x-order` (Go) | Seul `label.PropertyKeys` lit `x-order` ; `privacy.StripSchema` n'en retire que les clés cachées | `label/label_test.go` (`TestXOrderReadByLabelOnly`) | en place (2026-11-14, point du lot F tranché) |
@@ -269,6 +273,7 @@ une est une décision du mainteneur. Ces listes ne fondent pas : elles suivent c
 | --- | --- |
 | Nouvelle route | Cas tabulaires de handler (`runRouteCases`) : succès, 401 / 403, 404, 409 ou 422 selon le cas ; si la réponse dépend du lecteur, un cas par lecteur qui vérifie ce qui est retiré |
 | Nouvelle requête SQL, verrou, déclencheur, migration | Test d'intégration du store ; pour un verrou, un test de concurrence |
+| Nouvelle table | Droits de `colec_app` reçus des privilèges par défaut (migration 041) ; une table en ajout seul retire les siens dans sa migration et entre dans `TestAppRoleGrants` ; une opération réservée au propriétaire passe par une fonction `SECURITY DEFINER`, avec son test sous le rôle |
 | Nouveau code d'erreur | Code ajouté à l'`enum` du schéma `Error`, nommé par la réponse de même statut de chaque opération qui l'émet, traduit en `fr` et `en`, et provoqué par un test de handler (garde G2) |
 | Nouvelle variable d'environnement | Transmise par les deux fichiers compose, présentée dans `.env.example` si l'exploitant la règle, décrite dans le README (garde `config/deploy_test.go`) |
 | Règle de visibilité ou de confidentialité | Test qui affirme l'absence, pour chaque lecteur non autorisé |

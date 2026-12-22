@@ -1,5 +1,7 @@
-# Production : images publiées par la CI sur GitHub Container Registry (pas de build local).
-# Variables : copier .env.example en .env (JWT_SECRET et POSTGRES_PASSWORD obligatoires).
+# Production : images publiées par la CI sur GitHub Container Registry (pas de build local). Exemple de déploiement,
+# à adapter à son hébergement (docs/exploitation.md) : un hôte, un reverse-proxy HTTPS devant, des sauvegardes hors du
+# serveur (deploy/).
+# Variables : copier .env.example en .env (JWT_SECRET, POSTGRES_PASSWORD et POSTGRES_APP_PASSWORD obligatoires).
 #
 #   docker compose -f docker-compose.prod.yml pull
 #   docker compose -f docker-compose.prod.yml up -d
@@ -8,12 +10,28 @@
 #
 # Pas de jeu de démonstration : la base démarre vide ; le premier compte se crée avec create-user, les
 # types (séries TV, livres…) s'installent avec install-domain ou la page Administration → Domaines.
-# Seul le service web est publié (WEB_PORT, 3000 par défaut, en HTTP) : placer devant un reverse-proxy
-# HTTPS (Caddy, Traefik, nginx…), indispensable à l'application installable et au mode hors ligne.
+# Seul le service web est publié, en HTTP, sur 127.0.0.1:3000 par défaut (WEB_PORT) : placer devant un reverse-proxy
+# HTTPS (Caddy, Traefik, nginx…) sur l'hôte, indispensable à l'application installable et au mode hors ligne. Docker
+# publie ses ports avant les règles du pare-feu de l'hôte : publié sur toutes les adresses, le port répondrait en clair
+# malgré ufw (audit S-020).
+#
+# Durcissement commun (audit du 2026-12-21, lot B) : aucun conteneur ne garde de capacité ni n'en gagne (S-030), et
+# Docker ne garde de leurs journaux que 30 Mo par service (S-028 ; les journaux datés vont dans le volume logs).
+x-durci: &durci
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  logging:
+    driver: local
+    options: { max-size: "10m", max-file: "3" }
+
 services:
   postgres:
     image: postgres:16-alpine@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93
     restart: unless-stopped
+    <<: *durci
+    # Sans capacité, l'entrée de l'image ne peut plus passer de root à postgres : elle démarre en postgres (uid 70),
+    # propriétaire des données (l'image le fait d'un volume neuf, l'entrée de l'image l'avait fait d'un ancien).
+    user: postgres
     # Mémoire bornée par service (audit 2026-11-11, Phase 8 lot 5) : un service emballé ne prive pas les autres.
     mem_limit: ${POSTGRES_MEM_LIMIT:-1g}
     environment:
@@ -29,11 +47,15 @@ services:
       retries: 5
 
   # Applique les migrations puis se termine (jamais de seed en production).
+  # Le propriétaire des tables migre ; il ouvre au serveur son propre rôle, colec_app (audit S-021, migration 041),
+  # ni superutilisateur ni propriétaire, avec POSTGRES_APP_PASSWORD.
   migrate:
     image: ghcr.io/shinsaber/collectionnard-server:${COLEC_VERSION:-latest}
+    <<: *durci
     command: ["colec-server", "migrate"]
     environment:
       DATABASE_URL: "postgres://colec:${POSTGRES_PASSWORD}@postgres:5432/colec?sslmode=disable"
+      POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD:?Définir POSTGRES_APP_PASSWORD dans .env (voir .env.example)}
       SEED_ON_EMPTY: "false"
       LOG_FORMAT: ${LOG_FORMAT:-json}
     depends_on:
@@ -43,11 +65,12 @@ services:
   server:
     image: ghcr.io/shinsaber/collectionnard-server:${COLEC_VERSION:-latest}
     restart: unless-stopped
+    <<: *durci
     # Une image de 25 mégapixels décodée pour ses vignettes occupe environ 100 Mio.
     mem_limit: ${SERVER_MEM_LIMIT:-1g}
     environment:
       PORT: "8080"
-      DATABASE_URL: "postgres://colec:${POSTGRES_PASSWORD}@postgres:5432/colec?sslmode=disable"
+      DATABASE_URL: "postgres://colec_app:${POSTGRES_APP_PASSWORD}@postgres:5432/colec?sslmode=disable"
       JWT_SECRET: ${JWT_SECRET:?Définir JWT_SECRET (32 caractères minimum) dans .env (voir .env.example)}
       ACCESS_TOKEN_TTL: ${ACCESS_TOKEN_TTL:-15m}
       REFRESH_TOKEN_TTL: ${REFRESH_TOKEN_TTL:-720h}
@@ -74,9 +97,6 @@ services:
     volumes:
       - uploads:/data/uploads
       - logs:/var/log/colec
-    logging:
-      driver: local
-      options: { max-size: "10m", max-file: "3" }
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/api/v1/healthz"]
       interval: 10s
@@ -92,9 +112,10 @@ services:
   web:
     image: ghcr.io/shinsaber/collectionnard-web:${COLEC_VERSION:-latest}
     restart: unless-stopped
+    <<: *durci
     mem_limit: ${WEB_MEM_LIMIT:-256m}
     ports:
-      - "${WEB_PORT:-3000}:8080"
+      - "${WEB_PORT:-127.0.0.1:3000}:8080"
     environment:
       # Adresse ou réseau du reverse-proxy TLS placé devant (web/nginx-real-ip.conf.template) ;
       # 127.0.0.1 : aucun X-Forwarded-For relu.
@@ -103,9 +124,6 @@ services:
       NGINX_ACCESS_LOG: /var/log/colec/nginx-access-$$logdate.log
     volumes:
       - logs:/var/log/colec
-    logging:
-      driver: local
-      options: { max-size: "10m", max-file: "3" }
     depends_on:
       server:
         condition: service_healthy

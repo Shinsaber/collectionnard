@@ -37,7 +37,7 @@ Séries TV, DVD, livres, cartes à collectionner, vinyles… tout type de collec
 ### Lancer le projet
 
 ```bash
-cp .env.example .env      # puis renseigner JWT_SECRET (openssl rand -base64 48) et POSTGRES_PASSWORD
+cp .env.example .env      # puis renseigner JWT_SECRET (openssl rand -base64 48), POSTGRES_PASSWORD et POSTGRES_APP_PASSWORD
 docker compose up --build
 ```
 
@@ -107,6 +107,7 @@ npm run dev
 | Variable                | Défaut                               | Rôle                                                                                                                                                                                                            |
 | ----------------------- | ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `DATABASE_URL`          | **requis**                           | DSN PostgreSQL                                                                                                                                                                                                  |
+| `POSTGRES_APP_PASSWORD` | —                                    | Lu par `colec-server migrate` : mot de passe donné au rôle `colec_app` (migration 041, audit S-021), ni superutilisateur ni propriétaire des tables, avec lequel le serveur se connecte ; vide : le rôle reste fermé |
 | `JWT_SECRET`            | **requis**                           | Clé HS256 des access tokens, 32 caractères minimum                                                                                                                                                              |
 | `ACCESS_TOKEN_TTL`      | `15m`                                | Durée de vie des access tokens JWT (format Go)                                                                                                                                                                  |
 | `REFRESH_TOKEN_TTL`     | `720h`                               | Durée de vie des refresh tokens (rotation à chaque utilisation)                                                                                                                                                 |
@@ -193,6 +194,10 @@ migration déjà appliquée. Les types (séries TV, livres, musique…) ne sont 
 
 ### Mise en production
 
+`docker-compose.prod.yml` et `deploy/` sont **un exemple** de déploiement (un hôte, un reverse-proxy HTTPS devant, des
+sauvegardes restic hors du serveur), à adapter à son hébergement ; les règles à tenir, quel que soit le déploiement,
+sont dans [docs/exploitation.md](docs/exploitation.md) (sauvegardes : § 4, « Bonnes pratiques »).
+
 La CI publie les images sur GitHub Container Registry (publiques, `linux/amd64` et `linux/arm64`),
 après les vérifications : `ghcr.io/shinsaber/collectionnard-server` et `ghcr.io/shinsaber/collectionnard-web`.
 
@@ -205,7 +210,7 @@ après les vérifications : `ghcr.io/shinsaber/collectionnard-server` et `ghcr.i
 Sur le serveur, `docker-compose.prod.yml` utilise ces images (aucun build, aucun jeu de démonstration) :
 
 ```bash
-cp .env.example .env              # JWT_SECRET, POSTGRES_PASSWORD ; COLEC_VERSION (latest), WEB_PORT (3000)
+cp .env.example .env              # JWT_SECRET, POSTGRES_PASSWORD, POSTGRES_APP_PASSWORD ; COLEC_VERSION, WEB_PORT
 docker compose -f docker-compose.prod.yml pull
 docker compose -f docker-compose.prod.yml up -d
 # premier compte (la base démarre vide) :
@@ -219,9 +224,10 @@ Publier une version : `git tag v1.0.0 && git push origin v1.0.0`. Mettre à jour
 à mettre à jour ; la mise à jour **fusionne** : les types modifiés sur l'instance gardent leurs modifications, seuls
 les ajouts du paquet (champs, valeurs, libellés) sont appliqués.
 
-- Seul le service `web` (nginx, non-root, port 3000) est publié ; `server` et `postgres` restent
-  sur le réseau interne de compose. Le lier à l'hôte seul (`WEB_PORT=127.0.0.1:3000`) quand le reverse-proxy y tourne ;
-  sa configuration, les sauvegardes et le reste de l'exploitation : [docs/exploitation.md](docs/exploitation.md). Placer devant un reverse-proxy qui termine TLS (Caddy,
+- Seul le service `web` (nginx, non-root) est publié, sur `127.0.0.1:3000` par défaut (`WEB_PORT`), pour le
+  reverse-proxy de l'hôte ; `server` et `postgres` restent sur le réseau interne de compose. Docker publie ses ports
+  avant les règles du pare-feu de l'hôte (ufw compris) : un port publié sur toutes les adresses répondrait en clair
+  (audit S-020). Sa configuration, les sauvegardes et le reste de l'exploitation : [docs/exploitation.md](docs/exploitation.md). Placer devant un reverse-proxy qui termine TLS (Caddy,
   Traefik, nginx) : l'API suppose HTTPS pour les mots de passe et les tokens, et l'application
   installable (mode hors ligne) l'exige, comme l'accès à la caméra (photo de couverture, scanner de
   codes-barres ; `Permissions-Policy: camera=(self)` et CSP `'wasm-unsafe-eval'` dans `web/nginx-security-headers.conf`).
@@ -234,11 +240,16 @@ les ajouts du paquet (champs, valeurs, libellés) sont appliqués.
   ne voit que l'adresse du proxy : le limiteur de débit par IP de `/auth/*` deviendrait global à l'instance
   et les journaux inutilisables. Avec elle, nginx relit l'adresse du client dans `X-Forwarded-For` (dernier
   saut non fiable) et la transmet au serveur en `X-Real-IP` (`web/nginx-real-ip.conf.template`).
-- `.env` : `JWT_SECRET` aléatoire (≥ 32 caractères), `POSTGRES_PASSWORD` aléatoire (le modèle
+- `.env` : `JWT_SECRET` aléatoire (≥ 32 caractères), `POSTGRES_PASSWORD` et `POSTGRES_APP_PASSWORD` aléatoires (le modèle
   `.env.example` ne fournit plus de valeur), `SEED_ON_EMPTY=false` avec `docker-compose.yml` (sinon le compte
   `admin/admin` est créé sur une base vide) ; `docker-compose.prod.yml` l'impose, et `colec-server seed` refuse de
   s'exécuter sans `SEED_ON_EMPTY=true`. `.gitignore` exclut tout `.env*` sauf `.env.example`.
-- Les conteneurs tournent sans privilèges (uid 10001 pour l'API, 101 pour nginx) ; les images de base (lignes
+- Les conteneurs tournent sans privilèges (uid 10001 pour l'API, 101 pour nginx, 70 pour PostgreSQL), sans aucune
+  capacité ni moyen d'en gagner (`cap_drop: [ALL]`, `no-new-privileges`), journaux de Docker bornés à 30 Mo par
+  service (audit S-028, S-030) ; le serveur se connecte à PostgreSQL avec le rôle `colec_app`, ni superutilisateur ni
+  propriétaire des tables (audit S-021) ; `npm ci --ignore-scripts` n'exécute aucun script d'installation ; les images
+  reçoivent à leur construction les correctifs d'Alpine parus depuis leur base (`apk upgrade`), et la CI les analyse
+  (Trivy : aucune faille haute ou critique corrigée en amont) ; les images de base (lignes
   `FROM` de `server/Dockerfile` et `web/Dockerfile`, `postgres` des fichiers compose) et les actions de la CI sont
   épinglées par digest / SHA de commit, suivis par Dependabot (`.github/dependabot.yml`).
 - Santé : `GET /api/v1/healthz` (utilisé par le healthcheck compose) ; logs JSON sur stdout
@@ -281,7 +292,7 @@ emplacement).
 | [docs/phases/correctifs-audit-2026-11.md](docs/phases/correctifs-audit-2026-11.md)           | Correctifs de l'audit du 2026-11-11 (lots 0 et A à G livrés) : décisions prises, lots 0 et A à G, test de chaque constat |
 | [docs/phases/correctifs-ux-2026-11.md](docs/phases/correctifs-ux-2026-11.md)                 | Correctifs de l'audit d'ergonomie du 2026-11-14 (lots 0 à 7 livrés) : décisions prises, lots 0 à 7, test de chaque constat |
 | [docs/phases/ouverture-publique.md](docs/phases/ouverture-publique.md) | Phase 8 (décisions prises les 2026-11-20 et 2026-11-23) : ouverture au public — état des lieux, obligations légales (traceurs, mentions légales, RGPD, DSA), décisions du mainteneur, lots 0 à 7 |
-| [docs/exploitation.md](docs/exploitation.md) | Exploitation d'une instance publique : TLS et HSTS, sauvegardes chiffrées et restauration essayée (`deploy/`), surveillance, mises à jour, réquisitions, demandes des membres, violation de données |
+| [docs/exploitation.md](docs/exploitation.md) | Exploitation d'une instance publique : déploiement d'exemple (`docker-compose.prod.yml`, `deploy/`) et règles qui valent pour tout déploiement : TLS et HSTS, durcissement des conteneurs et rôle `colec_app`, sauvegardes (bonnes pratiques : 3-2-1-1-0, hors d'atteinte du serveur, durée totale) et restauration essayée, surveillance, mises à jour, réquisitions, demandes des membres, violation de données |
 | [docs/modeles/](docs/modeles/) | Modèles des documents internes, à remplir hors du dépôt : registre des traitements, registre et notification des violations, réponses aux demandes, réquisitions, hébergeur, antériorité du nom |
 | [docs/tests.md](docs/tests.md)                                                               | Politique de tests : niveaux, planchers de couverture, tests de non-régression, tests de garde                          |
 | [docs/idées.md](docs/idées.md)                                                               | Pistes notées mais non retenues : prêts, cadeaux, comparaison de collections, suivi, collections à plusieurs…             |

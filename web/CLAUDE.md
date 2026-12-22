@@ -159,7 +159,8 @@ Pinia · Vue Router (lazy imports) · alias `@` → `src/`.
   textes désignés par `entiers` lus en entier) ; champs, sélecteurs et boutons d'une même rangée (`rangees`) de même
   hauteur ; une page peut ouvrir un dialogue (`ouvrir`) et ne mesurer que lui
   (`racine`, scène « cadeau reçu » : compte `camille` invité par `donnees.setup.ts` ; scène « recadrage » : image d'un pixel choisie dans la fiche, audit U-024) ; écarts connus dans `e2e/connus.json` ; `donnees.setup.ts` (projet `données`) crée par l'API ce que le seed
-  n'a pas et écrit les sessions (`e2e/.auth/`) ; `stack.sh` est la pile jetable (PostgreSQL 55440, serveur 18080),
+  n'a pas et écrit les sessions (`e2e/.auth/`) ; `stack.sh` est la pile jetable (PostgreSQL 55440, serveur 18080, connecté avec le rôle `colec_app` comme en
+production, audit S-021),
   `vite preview` sert le bundle (4180, `API_TARGET`) sous la CSP de production, lue dans `nginx-security-headers.conf`
   (`scripts/preview-csp.mjs`, lot M6 : worker et wasm de la lecture de texte) ; `captures.spec.ts` (projet `captures`) produit les images avant
   / après d'un changement visuel. Commandes, depuis `web/` : `nix develop .#e2e -c npm run e2e` ;
@@ -179,6 +180,13 @@ Pinia · Vue Router (lazy imports) · alias `@` → `src/`.
   deux workers se partagent la pile et `vite preview` ; la première page d'un projet, lancée pendant une scène lourde
   de l'autre (« recadrage »), peut attendre ses données plus de 5 s (passe seule, échoue dans la suite) : le `h1` est
   attendu 15 s, jamais moins.
+- Installation en CI et dans l'image : `npm ci --ignore-scripts` (audit S-030, garde `TestSupplyChainPinsAndScripts` de
+  `server/config/deploy_hardening_test.go`) : aucun script d'installation ne s'exécute. Le seul du projet
+  (`tesseract.js` : `opencollective-postinstall || true`) n'affiche qu'un message, `fsevents` ne sert que sous macOS ;
+  une dépendance qui aurait besoin du sien se construit autrement. La CI vérifie aussi les signatures et attestations
+  de provenance du registre (`npm audit signatures`, 2026-12-22). `tesseract.js-core` 7.0.0 est publié par le même
+  mainteneur que la 6.1.2 et que `tesseract.js` 7.0.0 : son étiquette `latest`, restée sur 6.1.2, est un oubli de
+  publication, pas un signe de compromission (vérifié le 2026-12-22).
 - Versions liées : `vitest` et `@vitest/coverage-istanbul` montent ensemble. `vue-tsc` est **épinglé en 3.3.13** :
   la 3.3.14 refuse du code valide (`ArticleSection.vue`, `auth.isAuthenticated` dans un gabarit : TS2339) ; à
   réessayer à chaque audit, sans toucher au code pour la contourner.

@@ -1,4 +1,4 @@
-# Variables : copier .env.example en .env (JWT_SECRET et POSTGRES_PASSWORD obligatoires).
+# Variables : copier .env.example en .env (JWT_SECRET, POSTGRES_PASSWORD et POSTGRES_APP_PASSWORD obligatoires).
 # Seul le service web est publié (port 3000) ; l'API et PostgreSQL restent sur le réseau interne.
 services:
   postgres:
@@ -25,8 +25,10 @@ services:
     image: colec-server:local
     container_name: colec-migrate
     command: ["colec-server", "migrate"]
+    # Le propriétaire des tables migre et ouvre au serveur son propre rôle, comme en production (audit S-021).
     environment:
       DATABASE_URL: "postgres://colec:${POSTGRES_PASSWORD}@postgres:5432/colec?sslmode=disable"
+      POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD:?Définir POSTGRES_APP_PASSWORD dans .env (voir .env.example)}
       SEED_ON_EMPTY: ${SEED_ON_EMPTY:-true}
       LOG_FORMAT: ${LOG_FORMAT:-json}
     depends_on:
@@ -41,7 +43,7 @@ services:
     container_name: colec-server
     environment:
       PORT: "8080"
-      DATABASE_URL: "postgres://colec:${POSTGRES_PASSWORD}@postgres:5432/colec?sslmode=disable"
+      DATABASE_URL: "postgres://colec_app:${POSTGRES_APP_PASSWORD}@postgres:5432/colec?sslmode=disable"
       JWT_SECRET: ${JWT_SECRET:?Définir JWT_SECRET (32 caractères minimum) dans .env (voir .env.example)}
       ACCESS_TOKEN_TTL: ${ACCESS_TOKEN_TTL:-15m}
       REFRESH_TOKEN_TTL: ${REFRESH_TOKEN_TTL:-720h}

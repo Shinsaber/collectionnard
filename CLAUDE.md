@@ -42,7 +42,7 @@ leur emplacement par Claude Code). Un nouveau document va dans `docs/`, avec une
 | [docs/phases/mobile.md](docs/phases/mobile.md)                         | Phase 5 (mobile) : cas d'usage et décisions — photo de couverture et recadrage, scanner de codes-barres, page « Scanner » ; lecture de texte (M6 : essai, décisions et livraison du 2026-12-21)                           |
 | [docs/phases/interactions.md](docs/phases/interactions.md)             | Phase 6 (livrée en test) : avis à critères, modération et réactions, commentaires, articles, recommandations et blocage                                                                                                   |
 | [docs/phases/exemplaires.md](docs/phases/exemplaires.md)               | Phase 7 (close le 2026-11-08, P7-4b et P7-4c le 2026-11-10) : exemplaires multiples, amis, prêts, cadeaux réservés                                                                                                                |
-| [docs/exploitation.md](docs/exploitation.md) | Exploitation d'une instance publique (Phase 8, lot 7) : TLS et HSTS, sauvegardes chiffrées et restauration essayée (`deploy/`), surveillance, mises à jour, réquisitions, demandes des membres, violation de données |
+| [docs/exploitation.md](docs/exploitation.md) | Exploitation d'une instance publique (Phase 8, lot 7) : déploiement d'exemple (`docker-compose.prod.yml`, `deploy/`) et règles qui valent pour tout déploiement : TLS et HSTS, durcissement des conteneurs et rôle `colec_app`, sauvegardes (bonnes pratiques : 3-2-1-1-0, hors d'atteinte du serveur, durée totale) et restauration essayée, surveillance, mises à jour, réquisitions, demandes des membres, violation de données |
 | [docs/modeles/](docs/modeles/) | Modèles des documents internes, remplis hors du dépôt (dossier `prive/` ignoré par git) : registre des traitements, registre et notification des violations, réponses aux demandes RGPD, réquisitions, hébergeur, antériorité du nom |
 | [docs/tests.md](docs/tests.md)                                         | **Politique de tests** : niveaux, planchers de couverture et cliquet, tests de non-régression, tests de garde et listes d'exceptions, ce qu'un changement doit apporter comme tests                                       |
 | [docs/phases/correctifs-audit-2026-11.md](docs/phases/correctifs-audit-2026-11.md) | Correctifs de l'audit du 2026-11-11 (lots 0 et A à G livrés) : décisions du mainteneur, lots 0 (filet : couverture en CI, gardes) et A à G, test de non-régression de chaque constat |
@@ -149,8 +149,12 @@ nix develop -c npm run build
 nix develop .#e2e -c npm run e2e    # mise en page dans un navigateur (Playwright, pile jetable : ports 55440, 18080, 4180)
 CAPTURES=avant nix develop .#e2e -c npm run e2e:captures   # captures avant / après (e2e/captures/<étiquette>/)
 
+# Exploitation (shell .#ops : trivy, shellcheck, restic), depuis la racine, comme le job CI image-vuln
+nix develop .#ops -c shellcheck deploy/*.sh web/e2e/stack.sh
+nix develop .#ops -c trivy image --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed colec-server:ci
+
 # Stack complète conteneurisée (front :3000, API :8080/api/v1, PG :5432)
-cp .env.example .env                 # une fois : JWT_SECRET (≥ 32 car.) et POSTGRES_PASSWORD obligatoires
+cp .env.example .env                 # une fois : JWT_SECRET (≥ 32 car.), POSTGRES_PASSWORD et POSTGRES_APP_PASSWORD obligatoires
 docker compose up --build
 docker compose down -v && docker compose up --build   # repart d'une base vide (migrations + seed rejoués)
 (cd server && go run . migrate)     # appliquer les migrations à la main (SEED_ON_EMPTY=true pour le seed)
@@ -200,7 +204,7 @@ Production : images publiées par la CI sur ghcr.io (job `images`, tags `v*` et 
    (ignoré par git, modèle dans `.env.example`) ; le serveur refuse un `JWT_SECRET` < 32 caractères.
 8. **Tests et couverture** (`docs/tests.md`, à lire avant d'écrire ou de corriger du code) :
    - **La couverture ne baisse pas.** Planchers par périmètre (au 2026-11-13, relevés au lot E — Go, profil fusionné
-     unitaires + intégration : ensemble 84 %, `handler` 82 %, `store` 84 %, `connectors` 82 %, `dbmigrate` 70 %, `config` 71 % (relevé au lot 5 de la Phase 8),
+     unitaires + intégration : ensemble 84 %, `handler` 82 %, `store` 84 %, `connectors` 82 %, `dbmigrate` 75 % (relevé au lot B de l'audit du 2026-12-21), `config` 71 % (relevé au lot 5 de la Phase 8),
      tout autre paquet de `internal/` 90 % ; front, fournisseur istanbul : 85 % de lignes, `src/lib` 92 %, relevés au lot 5 de l'audit d'ergonomie ; détail au § 2). Un plancher se relève quand la mesure le dépasse de 2 points ; il ne se baisse jamais sans décision
      du mainteneur.
    - **Un bug corrigé laisse un test** de non-régression, écrit avant le correctif et vu en échec, avec un commentaire
@@ -305,4 +309,12 @@ libéré par un admin (à réévaluer à l'ouverture de l'inscription à tous). 
 S-017, S-023, S-025, Q-026 : en-tête `X-Colec-Client` exigé par les routes qui ouvrent une session, limiteurs par /64
 en IPv6 (Go et nginx) et compteur par nom à la connexion, 10 vérifications du mot de passe par heure, colonnes de
 modérateur hors de l'export du compte, noms réservés — migration 040, `DELETE /reserved-usernames/{username}`, carte
-`account/ReservedNameCard` —, trace d'identification détachée de la requête).
+`account/ReservedNameCard` —, trace d'identification détachée de la requête). Décision du mainteneur le même jour
+pour S-019 : documenter toutes les bonnes pratiques des sauvegardes, le déploiement fourni n'étant qu'un exemple.
+**Lot B livré le même jour** (S-018 à S-021, S-028, S-030 : restauration à côté puis permutation, rien détruit avant
+lecture ; « Bonnes pratiques » des sauvegardes dans `docs/exploitation.md` § 4 — 3-2-1-1-0, dépôt hors d'atteinte du
+serveur, durée totale, secrets, exercice annuel —, `COLEC_PRUNE`, purge `--max-unused 0` ; `web` publié sur
+`127.0.0.1` ; rôle `colec_app` du serveur, migration 041, `POSTGRES_APP_PASSWORD` obligatoire, purge du journal de
+modération par une fonction ; journaux de Docker bornés, dossier des journaux en `2770` ; conteneurs sans capacité,
+`npm ci --ignore-scripts`, `npm audit signatures`, Trivy et shellcheck en CI par le shell `.#ops` ; gardes
+`config/deploy_hardening_test.go` et `config/deploy_scripts_test.go`).

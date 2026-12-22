@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"net"
+	"strings"
 	"time"
 
 	"github.com/shinsaber/colec/internal/model"
@@ -30,7 +31,8 @@ func (s *PgStore) RecordTrace(ctx context.Context, tr model.Trace) error {
 	return err
 }
 
-// retentionRule deletes (or empties) what is older than its duration ($1: the oldest date kept).
+// retentionRule deletes (or empties) what is older than its duration ($1: the oldest date kept). A rule that SELECTs
+// a function reads the number of rows it deleted in its result.
 type retentionRule struct {
 	name  string
 	keep  time.Duration
@@ -54,7 +56,9 @@ var retentionRules = []retentionRule{
 	{"friend_links", model.RetainSpentLink, `DELETE FROM friend_links WHERE expires_at < $1`},
 	{"share_links", model.RetainSpentLink, `DELETE FROM share_links WHERE revoked_at < $1`},
 	{"reports", model.RetainClosedReport, `DELETE FROM reports WHERE status <> 'open' AND COALESCE(handled_at, created_at) < $1`},
-	{"moderation_log", model.RetainModerationLog, `DELETE FROM moderation_log WHERE created_at < $1`},
+	// The role of the server may not delete from the moderation log (audit S-021, migration 041): its purge runs with
+	// the rights of the owner of the table, never more recent than two years.
+	{"moderation_log", model.RetainModerationLog, `SELECT purge_moderation_log($1)`},
 	{"notices", model.RetainClosedReport, `DELETE FROM notices WHERE status <> 'open' AND decided_at < $1`},
 	{"moderation_appeals", model.RetainModerationLog, `DELETE FROM moderation_appeals WHERE status <> 'open' AND decided_at < $1`},
 }
@@ -64,7 +68,7 @@ var retentionRules = []retentionRule{
 func (s *PgStore) PurgeExpired(ctx context.Context, now time.Time) (map[string]int64, error) {
 	out := map[string]int64{}
 	for _, r := range retentionRules {
-		n, err := s.purge(ctx, r.query, now.Add(-r.keep))
+		n, err := s.purge(ctx, r, now.Add(-r.keep))
 		if err != nil {
 			return out, err
 		}
@@ -75,20 +79,13 @@ func (s *PgStore) PurgeExpired(ctx context.Context, now time.Time) (map[string]i
 	return out, nil
 }
 
-// purge runs one retention rule in a transaction that says it is the retention: the moderation log refuses any other
-// deletion (migration 038).
-func (s *PgStore) purge(ctx context.Context, query string, before time.Time) (int64, error) {
-	tx, err := s.pool.Begin(ctx)
-	if err != nil {
-		return 0, err
+// purge runs one retention rule.
+func (s *PgStore) purge(ctx context.Context, r retentionRule, before time.Time) (int64, error) {
+	if strings.HasPrefix(r.query, "SELECT ") {
+		var n int64
+		err := s.pool.QueryRow(ctx, r.query, before).Scan(&n)
+		return n, err
 	}
-	defer func() { _ = tx.Rollback(ctx) }() // sans effet après Commit
-	if _, err := tx.Exec(ctx, `SELECT set_config('colec.retention', 'on', true)`); err != nil {
-		return 0, err
-	}
-	tag, err := tx.Exec(ctx, query, before)
-	if err != nil {
-		return 0, err
-	}
-	return tag.RowsAffected(), tx.Commit(ctx)
+	tag, err := s.pool.Exec(ctx, r.query, before)
+	return tag.RowsAffected(), err
 }

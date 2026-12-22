@@ -3,7 +3,8 @@
 Module : `github.com/shinsaber/colec` · Entrée : `main.go` · Config par variables
 d'environnement (`config/config.go`) : `DATABASE_URL` et `JWT_SECRET` (≥ 32 caractères) sont
 **obligatoires** (le serveur refuse de démarrer sinon) ; `PORT`, `ACCESS_TOKEN_TTL` (15m),
-`REFRESH_TOKEN_TTL` (720h), `LOGIN_RATE_LIMIT` (10/min/IP, deux compteurs : identifiants / session ; à la connexion, autant par nom d'utilisateur en 15 min), `UPLOAD_DIR`, `MAX_UPLOAD_SIZE`, `UPLOAD_RATE_LIMIT` (60 fichiers/h/compte, admins exemptés), `UPLOAD_RATE_BYTES` (300 Mio/h/compte), `UPLOAD_STORAGE_QUOTA` (1 Gio par compte en tout, admins exemptés), `UPLOAD_PURGE_INTERVAL` (24h, `0` désactive la purge automatique), `MAX_IMPORT_SIZE` (20 Mio), `GRAPH_MAX_NODES` (500), `TRUSTED_PROXY` (false), `EXTERNAL_USER_AGENT` (User-Agent envoyé à Wikidata / BnF), `MEMBER_INVITES` (false : seuls les admins invitent), `CATALOG_LICENSE` (vide : licence du catalogue écrite dans son export, `CC0-1.0`, `CC-BY-4.0` ou `CC-BY-SA-4.0`), `LOG_DIR` (vide : sortie standard ; un fichier par jour sinon, production : `/var/log/colec`), `LOG_RETENTION_DAYS` (183), `PROPOSAL_QUOTA` (5), `LOG_FORMAT` (json), `LOG_LEVEL` (info) ont un défaut.
+`REFRESH_TOKEN_TTL` (720h), `LOGIN_RATE_LIMIT` (10/min/IP, deux compteurs : identifiants / session ; à la connexion, autant par nom d'utilisateur en 15 min), `UPLOAD_DIR`, `MAX_UPLOAD_SIZE`, `UPLOAD_RATE_LIMIT` (60 fichiers/h/compte, admins exemptés), `UPLOAD_RATE_BYTES` (300 Mio/h/compte), `UPLOAD_STORAGE_QUOTA` (1 Gio par compte en tout, admins exemptés), `UPLOAD_PURGE_INTERVAL` (24h, `0` désactive la purge automatique), `MAX_IMPORT_SIZE` (20 Mio), `GRAPH_MAX_NODES` (500), `TRUSTED_PROXY` (false), `EXTERNAL_USER_AGENT` (User-Agent envoyé à Wikidata / BnF), `MEMBER_INVITES` (false : seuls les admins invitent), `CATALOG_LICENSE` (vide : licence du catalogue écrite dans son export, `CC0-1.0`, `CC-BY-4.0` ou `CC-BY-SA-4.0`), `LOG_DIR` (vide : sortie standard ; un fichier par jour sinon, production : `/var/log/colec`), `LOG_RETENTION_DAYS` (183), `PROPOSAL_QUOTA` (5), `LOG_FORMAT` (json), `LOG_LEVEL` (info) ont un défaut. `POSTGRES_APP_PASSWORD` n'est lue que
+par `colec-server migrate`, qui ouvre au serveur le rôle `colec_app` (« Rôle de la base » ci-dessous).
 
 ## Couches (`internal/`)
 
@@ -26,7 +27,7 @@ d'environnement (`config/config.go`) : `DATABASE_URL` et `JWT_SECRET` (≥ 32 ca
 | `review`     | Règles d'un avis (I-0) : `CheckSchema` (critères = entiers de 0 à 10), `Rate` (moyenne, tous les critères obligatoires), `MinRatings` (seuil d'affichage d'une moyenne), `MaxBody`, `Languages` (pendant de `web/src/i18n/langs.ts`) |
 | `identifier` | Champs `x-identifier` d'un schéma (premier niveau ou un niveau dans un objet) et leurs valeurs : doublons (`POST /items/duplicates`, P4-3b) |
 | `csvexport`  | Mise à plat CSV des attributs (colonnes depuis le schéma, i18n-text → `clé.langue`, BOM, anti-injection de formules) |
-| `dbmigrate`  | Migrations tern (`db/migrations`) + seeds de démonstration (`SEED_FILE` : liste séparée par des virgules ; défaut `seed.sql`, `seed_bd_manga.sql`, `seed_music.sql`, `seed_video.sql` puis `seed_games.sql`), précédés de l'installation des paquets de domaine : sous-commandes `colec-server migrate` / `seed` / `install-domain` (`cmd.go`) |
+| `dbmigrate`  | Migrations tern (`db/migrations`) + seeds de démonstration (`SEED_FILE` : liste séparée par des virgules ; défaut `seed.sql`, `seed_bd_manga.sql`, `seed_music.sql`, `seed_video.sql` puis `seed_games.sql`), précédés de l'installation des paquets de domaine : sous-commandes `colec-server migrate` / `seed` / `install-domain` (`cmd.go`) ; `EnableAppRole` (`approle.go`) donne au rôle `colec_app` le mot de passe `POSTGRES_APP_PASSWORD`, en empreinte SCRAM-SHA-256 calculée en Go (le mot de passe ne passe jamais en clair dans une requête) |
 | `domains`    | Paquets de domaine embarqués (`packages/*.json`, types au format de l'import) et plan d'installation : `Merge3` (référence / local / paquet ; les modifications locales sont gardées, seuls les ajouts du paquet sont fusionnés). `requires` : paquets requis (ex. `books` → `people`, qui porte Person et Publisher), installés d'abord dans la même transaction (`Requirements`, rapport `required`). Le store écrit par l'import et garde les copies de référence (`meta_type_origins`, migration 007) |
 | `external`   | Sources ouvertes : client HTTP commun (User-Agent, délai, taille max, cache 15 min, espacement par hôte `Throttle`, 404 → `ErrNotFound`, `StatusError`), `wikidata/` (recherche par classe, entités, `wbgetclaims`), `bnf/` (SRU UNIMARC, ARK + caractère de contrôle, ISBN), `musicbrainz/` (JSON `ws/2`, 1,1 s entre deux requêtes, 503 retenté une fois, jamais tags ni genres), `tvmaze/` (CC BY-SA, 0,55 s entre deux requêtes, 429 retenté une fois, ni résumés ni images), `NormalizeBarcode` (EAN / UPC) ; connecteurs `connectors/` (un profil par sorte : `bd-manga`, `novels`, `music`, `films`, `series`, `games` ; recherche d'éditions BnF des films, séries et jeux par le squelette commun `editions.go` (`editionSearch`) ; correspondance par identifiant, ou par relation depuis le parent (`via` : la diffusion d'une série) ; liens des fiches sources ajoutés à chaque item (`links.go` : Wikidata, Wikipédia fr / en, BnF, MusicBrainz, TVmaze, IMDb ; fusion par URL) ; types du domaine trouvés par identifiant du paquet puis nom technique, rapprochement du catalogue, champs vides seulement, sortie au format de `POST /import`) ; `connectors/connectorstest` = sources simulées (réponses enregistrées dans `testdata/`) + catalogue en mémoire |
 
@@ -70,12 +71,23 @@ d'environnement (`config/config.go`) : `DATABASE_URL` et `JWT_SECRET` (≥ 32 ca
   écrit en entier (Phase 8 lot 5 ; garde `TestNoSecretInPathNorLogs`, qui lit aussi la spec). Un jeton qu'on accepte ou
   qu'on consomme va dans le corps.
 - Durcissement (Phase 8 lot 5, migration 038) : chaque membre garde au plus `model.MaxNotifications` notifications
-  (`CreateNotifications` retire les plus anciennes) ; `moderation_log` est en ajout seul par déclencheur (seules la mise à
-  `NULL` d'un compte supprimé et la purge de `RunRetention`, qui pose `colec.retention` dans sa transaction, passent) :
-  **une règle de purge qui touche le journal passe par `purge`** ; l'envoi d'une image vérifie ses deux quotas avant de
+  (`CreateNotifications` retire les plus anciennes) ; `moderation_log` est en ajout seul, par déclencheur et par les
+  droits de `colec_app` (seules la mise à `NULL` d'un compte supprimé, faite par la clé étrangère avec les droits du
+  propriétaire, et la purge de `RunRetention`, par la fonction `purge_moderation_log`, passent) : **une règle de purge
+  qui touche le journal passe par cette fonction**, qui ne remonte pas en deçà de deux ans ; l'envoi d'une image vérifie ses deux quotas avant de
   lire le formulaire et compte un fichier nouveau dans `uploads` (`RecordUpload`, `UploadUsage`), que la purge des images
   oublie (`ForgetUploads`). Lectures publiques bornées par adresse IP dans nginx (zone `public_reads`, garde
   `TestNginxLimitsPublicReads`) : **une nouvelle route publique** entre dans la `location` de cette zone.
+- Rôle de la base (audit S-021, migration 041) : le serveur se connecte avec `colec_app`, ni superutilisateur ni
+  propriétaire des tables, que `migrate` (le propriétaire, qui a `CREATEROLE`) ouvre avec `POSTGRES_APP_PASSWORD` ; les
+  deux fichiers compose et la pile de Playwright (`web/e2e/stack.sh`) le font (garde
+  `TestComposeConnectsTheServerWithItsRole`). Il lit et écrit les lignes de toute table (privilèges par défaut : une
+  table nouvelle les reçoit), sans `CREATE` sur le schéma ni `TRUNCATE` ; `moderation_log` en `SELECT, INSERT`,
+  `schema_version` en `SELECT`. **Rien de ce que fait le serveur ne demande d'être propriétaire** : une opération qui
+  le demande passe par une fonction `SECURITY DEFINER` au `search_path` fixé et bornée en SQL (`purge_moderation_log`)
+  ; une table qui doit rester en ajout seul retire ses droits dans sa migration et entre dans `TestAppRoleGrants`
+  (`store/app_role_integration_test.go`, qui prend le rôle par l'option `-crole=colec_app` et vérifie aussi ce qui est
+  refusé). Les autres tests d'intégration tournent sous le propriétaire.
 - Logs : `log/slog` (JSON par défaut, `LOG_FORMAT=text` en dev) ; `respondInternal(w, r, err, msg)` et
   `handleStoreError(w, r, err)` loguent la cause des 500 avec le `request_id` — ne jamais renvoyer `err` au client.
 - `GET /api/v1/healthz` (public) ping la base : 200 `{"status":"ok"}` ou 503.
@@ -309,7 +321,7 @@ Politique commune au projet : [`docs/tests.md`](../docs/tests.md) (règle 8 du `
 - **Planchers de couverture** : `coverage-floors.txt`, vérifié en CI par `internal/tools/covercheck` sur le profil
   fusionné des tests unitaires et d'intégration (PostgreSQL requis) :
   `go test -tags integration -shuffle=on -coverpkg=./... -coverprofile=cover.out ./... && go run ./internal/tools/covercheck cover.out`.
-  Ensemble 84 %, `handler` 82 %, `store` 84 % (relevés au lot E), `connectors` 82 %, `dbmigrate` 70 %, `config` 71 % (relevé au lot 5 de la Phase 8), tout autre paquet
+  Ensemble 84 %, `handler` 82 %, `store` 84 % (relevés au lot E), `connectors` 82 %, `dbmigrate` 75 % (relevé au lot B de l'audit du 2026-12-21), `config` 71 % (relevé au lot 5 de la Phase 8), tout autre paquet
   de `internal/` 90 % (un nouveau paquet aussi ; `domains` et `model` sont à 90,0 % : tout code ajouté sans test y fait
   échouer la CI). Jamais baissés sans décision du mainteneur ; `covercheck` signale un plancher à relever (mesure
   supérieure de 2 points) ; cibles de la branche `correctifs-audit-2026-11` : `handler` et `store` à 80 %.
@@ -325,7 +337,10 @@ Politique commune au projet : [`docs/tests.md`](../docs/tests.md) (règle 8 du `
   enregistrent chaque requête, `TestMain` compare après la suite, sauf quand `-run` la filtre ; s'y ajoutent, sans
   dépendre des tests, `TestSpecErrorResponsesNameACode` et `TestSpecDeclaresCommonErrors`) ; variables
   d'environnement (`config/deploy_test.go` : une variable lue par le serveur est posée par les deux fichiers compose
-  ou par l'image et décrite dans le README, `.env.example` et compose nomment les mêmes) ; **G3** « rien en dur »
+  ou par l'image et décrite dans le README, `.env.example` et compose nomment les mêmes) ; déploiement d'exemple
+  (`config/deploy_hardening_test.go` : port local, rôle `colec_app`, journaux bornés et dossier en `2770`, conteneurs
+  sans capacité, actions épinglées, `npm ci --ignore-scripts` ; `config/deploy_scripts_test.go` : les scripts de
+  `deploy/` rejoués par bash avec des doubles de restic et de compose, audit du 2026-12-21, lot B) ; **G3** « rien en dur »
   et **G4** conventions des paquets (`domains/guards_test.go`). Écarts connus dans `handler/testdata/*.txt` et
   `domains/testdata/*.txt` (`écart | constat`, lus par `internal/guard`) : une entrée devenue inutile fait échouer le
   garde, en ajouter une est une décision du mainteneur.

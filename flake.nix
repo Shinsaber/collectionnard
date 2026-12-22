@@ -92,6 +92,13 @@
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD = "1";
           PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS = "true";
         });
+
+        # Exploitation (audit du 2026-12-21, lot B) : analyse des paquets des images (trivy), scripts de deploy/
+        # (shellcheck), essais de sauvegarde et de restauration sur une pile jetable (restic).
+        # `nix develop .#ops -c trivy image …` ; la CI s'en sert dans le job image-vuln.
+        ops = pkgs.mkShell (shell // {
+          packages = shell.packages ++ (with pkgs; [ trivy shellcheck restic ]);
+        });
       });
     };
 }
