@@ -42,6 +42,7 @@ Une notion porte le même nom et la même forme dans tous les paquets.
 | Année d'une œuvre unique | `release_year` | entier | `first_publication_year`, `first_release_year` |
 | Langue, pays | `language(s)`, `original_language`, `country` / `countries` | codes ISO 639 et ISO 3166-1, même motif partout | liste fermée de huit langues (Edition), motifs absents |
 | Genres | `genres` | liste d'enum propre au domaine | absents de Manga, Comic, Series, Album |
+| État commercial d'un disque | `release_status` | `official`, `promotion`, `bootleg`, `pseudo_release` | `status` de Release, qui n'est pas un état de parution |
 | État de parution | `status` | `ongoing`, `completed`, `on_hold`, `cancelled` ; une édition ajoute `out_of_print` | absent de Series |
 
 **Relations.** Le nom d'un `RelationType` est unique dans l'instance : le vocabulaire commun ne donne donc pas quatre
@@ -57,11 +58,13 @@ relations de même nom.
 
 ## Extensions du socle nécessaires
 
-| Besoin | Proposition |
+Livrées par le lot 1 (2026-12-22).
+
+| Besoin | Réponse |
 | --- | --- |
 | Libellé d'un tome sans titre ou sans numéro (« 12. » aujourd'hui) | `x-label` accepte une **liste** de gabarits ; le premier dont toutes les clés sont remplies s'applique : `["{number}. {title}", "{title}", "#{number}"]`. Go et TS alignés par `label-cases.json`. |
-| Relation commune dont une cible arrive plus tard | Une relation du paquet commun nomme des types d'autres paquets. L'installation sait déjà ignorer un type absent ; installer un paquet devra aussi **compléter** les relations communes déjà en place. |
-| Retirer un champ après la 1.0 | La mise à jour d'un paquet ne retire jamais rien (C-018) : ajouter une déclaration de retrait au format. |
+| Relation commune dont une cible arrive plus tard | **Déjà en place** : installer un paquet refait passer les autres (`RefreshInstalledDomains`), qui complètent leurs relations. |
+| Retirer un champ après la 1.0 | Une mise à jour garde le champ d'un type modifié localement, et laisse toujours ses valeurs dans les instances (C-018). Le paquet déclare ses retraits : `removals: [{type, property, since}]`, appliqués une seule fois. |
 
 ## Paquet commun `common`
 
@@ -212,7 +215,7 @@ Réservée aux admins, avec un aperçu avant validation.
 | Lot | Contenu |
 | --- | --- |
 | **0 — Conception** | Ce document ; validation du modèle des livres et des séries. |
-| **1 — Socle** | `x-label` en liste, rang suivant proposé, relations communes complétées, déclaration de retrait, garde du vocabulaire. |
+| **1 — Socle** (livré le 2026-12-22) | `x-label` en liste, rang suivant proposé (`composables/useNextRank.ts`), déclaration de retrait, garde G17 du vocabulaire. |
 | **2 — Commun et livres** | Paquets `common` et `books`, connecteurs `bd-manga` et `novels`, données de démonstration. |
 | **3 — Séries et vidéo** | Paquets `tv` et `video`, connecteurs `series` et `films`. |
 | **4 — Musique et jeux** | Paquets `music` et `games`, leurs connecteurs. |

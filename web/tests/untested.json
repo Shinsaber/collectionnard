@@ -1,6 +1,5 @@
 {
   "src/components/account/UserAvatar.vue": "sans fonctionnel (décision 6) : monté par MembersView.test.ts",
-  "src/components/admin/DomainReport.vue": "sans fonctionnel (décision 6) : monté par DomainsView.test.ts",
   "src/components/common/AppSpinner.vue": "sans fonctionnel (décision 6) : monté par DomainsView.test.ts",
   "src/components/common/FilterChip.vue": "sans fonctionnel (décision 6) : monté par ItemsView.test.ts",
   "src/components/common/ImportReportView.vue": "sans fonctionnel (décision 6) : monté par ImportExportView.test.ts",

@@ -206,9 +206,11 @@ func (s *PgStore) installTx(ctx context.Context, tx pgx.Tx, pkg *model.DomainPac
 	if err != nil {
 		return nil, err
 	}
-	st := domains.State{Local: local, Base: map[uuid.UUID]domains.Snapshot{}, ItemTypes: map[uuid.UUID]bool{}}
+	st := domains.State{Local: local, Base: map[uuid.UUID]domains.Snapshot{}, ItemTypes: map[uuid.UUID]bool{},
+		Versions: map[uuid.UUID]int{}}
 	for id, o := range origins {
 		st.Base[id] = o.base
+		st.Versions[id] = o.version
 		if o.domain == pkg.ID && (rep.FromVersion == nil || o.version > *rep.FromVersion) {
 			v := o.version
 			rep.FromVersion = &v
@@ -248,6 +250,10 @@ func (s *PgStore) installTx(ctx context.Context, tx pgx.Tx, pkg *model.DomainPac
 	rep.Errors = imp.Errors
 	if len(rep.Errors) > 0 {
 		return rep, nil
+	}
+
+	if err := applyRemovals(ctx, tx, plan, rep); err != nil {
+		return nil, err
 	}
 
 	for id, base := range plan.Bases {

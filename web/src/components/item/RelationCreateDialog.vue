@@ -115,7 +115,8 @@ import { itemApi, relationApi } from "@/api/client";
 import { useLang } from "@/composables/useLang";
 import { useNotify } from "@/composables/useNotify";
 import { useMetaTypes } from "@/stores/metaTypes";
-import { itemLabel, typeTitle } from "@/lib/schema";
+import { nextRankFrom } from "@/composables/useNextRank";
+import { itemLabel, sortKeys, typeTitle } from "@/lib/schema";
 import DynamicForm from "@/components/common/DynamicForm.vue";
 import type { Item, ItemRelation } from "@/api/types";
 
@@ -188,6 +189,7 @@ watch(
     targetItemId.value = null;
     direction.value = "source";
     attrs.value = {};
+    suggested = {};
     candidates.value = [];
     try {
       await metaTypes.loadRelationTypes();
@@ -200,12 +202,41 @@ watch(
 function onRelationTypeChange() {
   targetItemId.value = null;
   attrs.value = {};
+  suggested = {};
   candidates.value = [];
   const first = directionOptions.value[0];
   direction.value =
     directionOptions.value.length === 1 && first ? first.value : "source";
   loadCandidates("");
 }
+
+/** Rang proposé, tant que la saisie ne l'a pas changé. */
+let suggested: Record<string, number> = {};
+
+// La source connue, propose le rang suivant de ses relations (lib `x-sort`), sans toucher à un rang saisi.
+watch([relationType, direction, targetItemId], async ([rt, dir, target]) => {
+  const source = dir === "source" ? props.item.id : target;
+  if (!rt || !source) return;
+  let next: Record<string, number>;
+  try {
+    next = await nextRankFrom(source, rt);
+  } catch {
+    return; // une aide à la saisie : sans elle, le rang se saisit à la main
+  }
+  const stale =
+    relationType.value !== rt ||
+    direction.value !== dir ||
+    (dir === "target" && targetItemId.value !== target);
+  const typed = sortKeys(rt.attributes_schema).some(
+    (k) => attrs.value[k] !== undefined && attrs.value[k] !== suggested[k],
+  );
+  if (stale || typed) return;
+  const rest = Object.fromEntries(
+    Object.entries(attrs.value).filter(([k]) => !(k in suggested)),
+  );
+  suggested = next;
+  attrs.value = { ...rest, ...next };
+});
 
 /** Items de « l'autre côté » de la relation, hors item courant et items déjà liés. */
 async function loadCandidates(search: string) {

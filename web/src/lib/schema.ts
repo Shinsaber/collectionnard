@@ -66,15 +66,21 @@ export function i18nText(
   return "";
 }
 
-/** Gabarit `x-label` du schéma, ou "" s'il n'en a pas. */
-export function labelTemplate(schema?: Schema | null): string {
-  const tpl = schema?.["x-label"];
-  return typeof tpl === "string" ? tpl.trim() : "";
+/**
+ * Gabarits `x-label` du schéma : un pour une chaîne, plusieurs pour une liste (les vides sont écartés),
+ * aucun s'il n'en a pas.
+ */
+export function labelTemplates(schema?: Schema | null): string[] {
+  const raw = schema?.["x-label"];
+  const list = Array.isArray(raw) ? raw : [raw];
+  if (!list.every((t) => typeof t === "string")) return [];
+  return (list as string[]).map((t) => t.trim()).filter(Boolean);
 }
 
 /**
  * Libellé d'une instance à partir du schéma de son méta-type et de ses attributs :
- * gabarit `x-label` (`"{number}. {title}"`) ou première clé de repli trouvée, sinon "".
+ * gabarit `x-label` (`"{number}. {title}"`), ou première clé de repli trouvée, sinon "". D'une liste de
+ * gabarits, le premier dont toutes les clés sont remplies s'applique.
  */
 export function renderLabel(
   schema: Schema | null | undefined,
@@ -82,13 +88,15 @@ export function renderLabel(
   lang: Lang = DEFAULT_LANG,
 ): string {
   if (!attrs || typeof attrs !== "object") return "";
-  const tpl = labelTemplate(schema);
-  if (tpl) {
-    return tpl
-      .replace(PLACEHOLDER, (_m, key: string) => displayValue(attrs[key], lang))
-      .split(/\s+/)
-      .filter(Boolean)
-      .join(" ");
+  const strict = Array.isArray(schema?.["x-label"]);
+  for (const tpl of labelTemplates(schema)) {
+    let complete = true;
+    const out = tpl.replace(PLACEHOLDER, (_m, key: string) => {
+      const s = displayValue(attrs[key], lang);
+      if (s === "") complete = false;
+      return s;
+    });
+    if (complete || !strict) return out.split(/\s+/).filter(Boolean).join(" ");
   }
   for (const key of FALLBACK_LABEL_KEYS) {
     if (key in attrs) {
@@ -203,6 +211,26 @@ export function compareRank(
     return x - y;
   }
   return 0;
+}
+
+/**
+ * Rang qui suit celui de `attrs` : la dernière clé de rang présente augmente (à l'entier suivant), les
+ * précédentes restent (« piste suivante du même disque »). {} sans rang.
+ */
+export function nextRank(
+  schema: unknown,
+  attrs: Record<string, unknown> | undefined,
+): Record<string, number> {
+  const keys = sortKeys(schema);
+  const values = rankValues(schema, attrs);
+  let last = values.length - 1;
+  while (last >= 0 && values[last] === null) last--;
+  const out: Record<string, number> = {};
+  for (let i = 0; i <= last; i++) {
+    const v = values[i] ?? null;
+    if (v !== null) out[keys[i]!] = i === last ? Math.floor(v) + 1 : v;
+  }
+  return out;
 }
 
 /** Champs `x-private` d'un CollectionType : cachés aux autres lecteurs par défaut (P4-2). */

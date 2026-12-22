@@ -33,13 +33,15 @@
       }}</span>
     </div>
 
-    <!-- Gabarit du libellé des instances (x-label) -->
+    <!-- Gabarits du libellé des instances (x-label), un par ligne -->
     <div class="flex flex-col gap-1">
       <label :for="`${uid}-xlabel`" class="text-[13px] font-bold text-ink"
         >{{ t("schema.root.xLabel") }} (<code>x-label</code>)</label
       >
       <ElInput
         :id="`${uid}-xlabel`"
+        type="textarea"
+        :autosize="{ minRows: 1, maxRows: 4 }"
         :model-value="xLabel"
         :placeholder="t('schema.root.xLabelPlaceholder')"
         class="font-mono"

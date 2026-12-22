@@ -53,35 +53,62 @@ func PropertyKeys(schema json.RawMessage) []string {
 	return append(keys, rest...)
 }
 
-// Template returns the `x-label` template of a schema, or "" when absent.
-func Template(schema json.RawMessage) string {
+// Templates returns the `x-label` templates of a schema: one for a string,
+// several for a list (blank ones skipped), none when absent or malformed.
+// strict tells a list, whose templates apply only when all their keys are filled.
+func Templates(schema json.RawMessage) (templates []string, strict bool) {
 	if len(schema) == 0 {
-		return ""
+		return nil, false
 	}
 	var root struct {
-		XLabel string `json:"x-label"`
+		XLabel json.RawMessage `json:"x-label"`
 	}
-	if err := json.Unmarshal(schema, &root); err != nil {
-		return ""
+	if json.Unmarshal(schema, &root) != nil || root.XLabel == nil {
+		return nil, false
 	}
-	return strings.TrimSpace(root.XLabel)
+	var one string
+	list := []string{}
+	if json.Unmarshal(root.XLabel, &one) == nil {
+		list = append(list, one)
+	} else if json.Unmarshal(root.XLabel, &list) == nil {
+		strict = true
+	} else {
+		return nil, false
+	}
+	for _, t := range list {
+		if t = strings.TrimSpace(t); t != "" {
+			templates = append(templates, t)
+		}
+	}
+	return templates, strict
+}
+
+// fill replaces the placeholders of tpl; complete is false when one is empty.
+func fill(tpl string, values map[string]any, lang string) (out string, complete bool) {
+	complete = true
+	out = placeholder.ReplaceAllStringFunc(tpl, func(m string) string {
+		s := Stringify(values[m[1:len(m)-1]], lang)
+		complete = complete && s != ""
+		return s
+	})
+	return strings.Join(strings.Fields(out), " "), complete
 }
 
 // Render returns the label of an item: the `x-label` template of schema with
 // its placeholders replaced by the attribute values (lang chooses the variant
-// of i18n objects), or the first fallback key found, or "" when nothing
-// usable exists (callers then fall back to the id).
+// of i18n objects); with a list of templates, the first one whose keys are all
+// filled. Otherwise the first fallback key found, or "" when nothing usable
+// exists (callers then fall back to the id).
 func Render(schema, attrs json.RawMessage, lang string) string {
 	var values map[string]any
 	if err := json.Unmarshal(attrs, &values); err != nil || values == nil {
 		return ""
 	}
-	if tpl := Template(schema); tpl != "" {
-		out := placeholder.ReplaceAllStringFunc(tpl, func(m string) string {
-			key := m[1 : len(m)-1]
-			return Stringify(values[key], lang)
-		})
-		return strings.Join(strings.Fields(out), " ")
+	templates, strict := Templates(schema)
+	for _, tpl := range templates {
+		if out, complete := fill(tpl, values, lang); complete || !strict {
+			return out
+		}
 	}
 	for _, key := range FallbackKeys {
 		if v, ok := values[key]; ok {

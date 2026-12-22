@@ -3161,6 +3161,19 @@ components:
                 type: array
                 items: { type: string, format: uuid }
                 description: Types d'item référencés par le paquet mais absents de l'instance.
+              removed:
+                type: array
+                description: |
+                  Propriétés que le paquet a retirées du type depuis la version installée, même s'il était modifié
+                  localement. Leurs valeurs sont effacées des instances (la simulation les compte sans rien effacer).
+                items:
+                  type: object
+                  required: [property, instances]
+                  properties:
+                    property: { type: string }
+                    instances:
+                      type: integer
+                      description: Items, relations, lots ou avis qui portaient une valeur.
         errors:
           type: array
           description: Erreurs d'écriture (mêmes entrées que celles du rapport d'import).

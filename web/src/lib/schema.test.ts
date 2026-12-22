@@ -16,6 +16,7 @@ import {
   isThirdParty,
   isLinks,
   itemLabel,
+  nextRank,
   linkText,
   linksOf,
   linksProperty,
@@ -485,3 +486,22 @@ describe("textes d'un tiers (x-third-party, lot M6)", () => {
 function properties(schema: Schema): Record<string, Schema> {
   return (schema.properties ?? {}) as Record<string, Schema>;
 }
+
+describe("nextRank", () => {
+  const disc = { "x-sort": ["disc", "track"] };
+  it("augmente la dernière clé présente et garde les précédentes", () => {
+    expect(nextRank(disc, { disc: 2, track: 5 })).toEqual({
+      disc: 2,
+      track: 6,
+    });
+    expect(nextRank(disc, { disc: 2 })).toEqual({ disc: 3 });
+    expect(nextRank(disc, { track: 5 })).toEqual({ track: 6 });
+  });
+  it("passe à l'entier suivant d'un rang décimal, rien sans rang", () => {
+    expect(nextRank({ "x-sort": ["order"] }, { order: 10.5 })).toEqual({
+      order: 11,
+    });
+    expect(nextRank(disc, {})).toEqual({});
+    expect(nextRank({}, { order: 1 })).toEqual({});
+  });
+});

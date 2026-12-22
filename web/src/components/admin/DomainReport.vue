@@ -56,6 +56,18 @@
         <span v-if="e.missing_types?.length" class="text-xs text-muted">{{
           t("admin.domains.missingTypes", { n: e.missing_types.length })
         }}</span>
+        <span
+          v-for="r in e.removed ?? []"
+          :key="r.property"
+          class="text-xs text-muted"
+          >{{
+            t(
+              "admin.domains.removed",
+              { property: r.property, n: r.instances },
+              r.instances,
+            )
+          }}</span
+        >
       </li>
     </ul>
   </div>

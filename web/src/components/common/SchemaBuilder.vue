@@ -113,6 +113,7 @@ import {
   isCompleteness,
   isLendable,
   isReservable,
+  labelTemplates,
   sortKeys,
 } from "@/lib/schema";
 import SchemaFieldCard from "./SchemaFieldCard.vue";
@@ -178,7 +179,7 @@ const ids = ref<number[]>([]);
 let nextId = 1;
 const expanded = ref(new Set<number>());
 const showRaw = ref(false);
-// Gabarit du libellé des instances (extension racine x-label), ex. "{number}. {title}".
+// Gabarits du libellé des instances (extension racine x-label), un par ligne, ex. "{number}. {title}".
 const xLabel = ref("");
 // Nom et description affichés du méta-type, par langue (extensions racine x-title / x-description).
 const xTitle = ref<Record<string, string>>({});
@@ -232,7 +233,10 @@ const schema = computed<Record<string, unknown>>(() => {
   };
   // Sans champ, pas d'ordre : un type de relation vide ressort tel qu'il est (audit C-019).
   if (named.length > 0) result["x-order"] = named.map((f) => f.key);
-  if (xLabel.value.trim()) result["x-label"] = xLabel.value.trim();
+  // Une ligne : une chaîne ; plusieurs : une liste, dont le premier gabarit complet s'applique.
+  const templates = labelTemplates({ "x-label": xLabel.value.split("\n") });
+  if (templates.length)
+    result["x-label"] = templates.length > 1 ? templates : templates[0];
   if (requiredKeys.length > 0) result.required = requiredKeys;
   if (Object.keys(xLabels).length > 0) result["x-labels"] = xLabels;
   if (Object.keys(xTitle.value).length > 0) result["x-title"] = xTitle.value;
@@ -284,7 +288,7 @@ function loadFrom(value: Record<string, unknown>) {
   fields.value = parseSchema(value);
   ids.value = fields.value.map(() => nextId++);
   expanded.value = new Set();
-  xLabel.value = typeof value["x-label"] === "string" ? value["x-label"] : "";
+  xLabel.value = labelTemplates(value).join("\n");
   xTitle.value = stringMap(value["x-title"]);
   xDescription.value = stringMap(value["x-description"]);
   xCompleteness.value = isCompleteness(value);

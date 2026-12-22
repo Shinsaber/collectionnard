@@ -30,6 +30,34 @@
       "want": ". Pilot"
     },
     {
+      "name": "liste : premier gabarit complet",
+      "schema": { "x-label": ["{number}. {title}", "{title}", "#{number}"] },
+      "attrs": { "number": 12, "title": { "fr": "Freezer" } },
+      "lang": "fr",
+      "want": "12. Freezer"
+    },
+    {
+      "name": "liste : sans numéro",
+      "schema": { "x-label": ["{number}. {title}", "{title}", "#{number}"] },
+      "attrs": { "title": { "fr": "L'Étranger" } },
+      "lang": "fr",
+      "want": "L'Étranger"
+    },
+    {
+      "name": "liste : sans titre, titre vide compris",
+      "schema": { "x-label": ["{number}. {title}", "{title}", "#{number}"] },
+      "attrs": { "number": 0, "title": { "fr": "" } },
+      "lang": "fr",
+      "want": "#0"
+    },
+    {
+      "name": "liste : aucun gabarit complet, clé de repli",
+      "schema": { "x-label": ["{number}. {title}", "{title}", "#{number}"] },
+      "attrs": { "name": "Hors-série" },
+      "lang": "fr",
+      "want": "Hors-série"
+    },
+    {
       "name": "i18n selon la langue",
       "schema": { "x-label": "{title}" },
       "attrs": { "title": { "fr": "Le Pilote", "en": "Pilot" } },

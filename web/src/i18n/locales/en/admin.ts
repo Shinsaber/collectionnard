@@ -156,6 +156,8 @@ const en: typeof fr = {
     },
     conflicts: "Local value kept: {paths}",
     missingTypes: "Types missing on the instance: {n}",
+    removed:
+      "Field removed: {property} (no value) | Field removed: {property} (1 value erased) | Field removed: {property} ({n} values erased)",
     errorsTitle: "Errors: nothing will be written",
   },
   images: {

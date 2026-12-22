@@ -1337,6 +1337,8 @@ export interface DomainInstallEntry {
   /** Chemins modifiés des deux côtés : valeur locale gardée. */
   conflicts?: string[];
   missing_types?: string[];
+  /** Propriétés retirées par le paquet, et nombre d'instances dont la valeur est effacée. */
+  removed?: { property: string; instances: number }[];
 }
 
 export interface DomainInstallReport {

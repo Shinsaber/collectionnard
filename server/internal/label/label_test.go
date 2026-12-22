@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -116,14 +117,22 @@ func TestRender(t *testing.T) {
 	}
 }
 
-func TestTemplate(t *testing.T) {
-	if got := Template(json.RawMessage(`{"x-label":"  {title} "}`)); got != "{title}" {
-		t.Errorf("Template() = %q", got)
+func TestTemplates(t *testing.T) {
+	cases := []struct {
+		name, schema string
+		want         []string
+		strict       bool
+	}{
+		{"chaîne", `{"x-label":"  {title} "}`, []string{"{title}"}, false},
+		{"liste, gabarits vides écartés", `{"x-label":["{number}. {title}"," ","#{number}"]}`, []string{"{number}. {title}", "#{number}"}, true},
+		{"absent", `{"type":"object"}`, nil, false},
+		{"ni chaîne ni liste de chaînes", `{"x-label":[1]}`, nil, false},
+		{"schéma vide", ``, nil, false},
 	}
-	if got := Template(json.RawMessage(`{"type":"object"}`)); got != "" {
-		t.Errorf("Template() = %q, want empty", got)
-	}
-	if got := Template(nil); got != "" {
-		t.Errorf("Template(nil) = %q", got)
+	for _, c := range cases {
+		got, strict := Templates(json.RawMessage(c.schema))
+		if !slices.Equal(got, c.want) || strict != c.strict {
+			t.Errorf("%s: Templates() = %q, %v ; want %q, %v", c.name, got, strict, c.want, c.strict)
+		}
 	}
 }

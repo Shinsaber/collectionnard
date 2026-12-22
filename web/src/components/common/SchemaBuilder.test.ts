@@ -602,3 +602,12 @@ describe("SchemaBuilder — suppression et déplacement au clavier", () => {
     w.unmount();
   });
 });
+
+itTop("rend une liste de gabarits x-label à l'identique", async () => {
+  const out = await roundTrip({
+    type: "object",
+    "x-label": ["{number}. {title}", "{title}", "#{number}"],
+    properties: { number: { type: "integer" }, title: { type: "string" } },
+  });
+  expect(out["x-label"]).toEqual(["{number}. {title}", "{title}", "#{number}"]);
+});

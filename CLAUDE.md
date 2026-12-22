@@ -75,7 +75,7 @@ leur emplacement par Claude Code). Un nouveau document va dans `docs/`, avec une
 
 ### Extensions JSON Schema maison (pilotent le front)
 
-`x-label` (gabarit du libellé d'une instance : `"{number}. {title}"` — Go `internal/label`, TS
+`x-label` (gabarit du libellé d'une instance : `"{number}. {title}"`, ou liste de gabarits, le premier aux clés toutes remplies s'applique — Go `internal/label`, TS
 `web/src/lib/schema.ts`, à garder alignés : cas partagés dans `web/tests/fixtures/label-cases.json`, lus par les
 deux (dans `web/`, seul contexte de l'image du front), avec l'ordre des clés — `x-order` d'abord, puis les autres par ordre alphabétique), `x-order` (ordre des champs), `x-labels` (`{fr:{…}, en:{…}}`),
 `x-widget` (`image-gallery`, `i18n-text`, `links` : tableau de `{label?, url}`, liens cliquables sur la fiche), `x-image-categories` (`{poster:{label?:{fr,en}, ratio:"2/3", tolerance?, min_width?, min_height?, strict?}}`, libellé affiché par `categoryLabel`, contrôles à l'envoi dans `ImageGalleryField` via `checkImage`), `x-title` / `x-description`
@@ -186,8 +186,9 @@ Production : images publiées par la CI sur ghcr.io (job `images`, tags `v*` et 
    `d…` collection_types, `e…` items, `f0…` collections des seeds, `f1…` review_types. Garder ce schéma pour les nouveaux jeux de données
    (prendre des plages libres, ne pas renuméroter l'existant). Seule exception au « rien en dur » des migrations : la 013
    retire `rating` du type Watching par UUID et par clé (décision I-0) ; une migration postérieure ne nomme ni type ni
-   UUID de paquet (garde G3). La mise à jour d'un paquet fusionne sans jamais retirer : le premier retrait réel d'une
-   propriété demandera une déclaration de retrait dans le format des paquets (constat C-018).
+   UUID de paquet (garde G3). La mise à jour d'un paquet fusionne : retirer une propriété se
+   déclare dans `removals` (`{type, property, since}`, `since` = version qui la retire), qui l'ôte du type même modifié
+   localement et efface ses valeurs des instances (constat C-018).
 4. Avant de dire « terminé » : `gofmt -l .` + `go vet` + `golangci-lint run` + `go test -race -shuffle=on ./...` +
    couverture face aux planchers (`go test -tags integration -shuffle=on -coverpkg=./... -coverprofile=cover.out ./...` puis
    `go run ./internal/tools/covercheck cover.out`, PostgreSQL requis) côté server, `npm run lint` + `npm run lint:openapi`
@@ -218,7 +219,7 @@ Production : images publiées par la CI sur ghcr.io (job `images`, tags `v*` et 
      401 si elle refuse un jeton ; `server/internal/handler/guards_test.go`, listes `handler/testdata/*.txt`), G3 rien
      en dur, G4 conventions des paquets (`server/internal/domains/guards_test.go`, `domains/testdata/*.txt`), G5 vues
      et composants testés, G6 taille des `.vue`, G7 `v-html` / `axios` / clés `x-*` aux endroits prévus, G8 fixtures,
-     G9 sélection par ligne de tableau, G10 contrastes des jetons, G11 pagination affichée, G12 aucun texte sous 11 px, version majeure de Node,
+     G9 sélection par ligne de tableau, G17 vocabulaire commun des paquets (`domains/vocabulary_test.go`, `domains/testdata/vocabulary.txt`), G10 contrastes des jetons, G11 pagination affichée, G12 aucun texte sous 11 px, version majeure de Node,
      version de Playwright (`web/src/conventions.test.ts`, listes `web/tests/*.json`), violations d'axe-core
      (`web/tests/a11y-known.json`), écarts de mise en page dans le navigateur (`web/e2e/connus.json`), variables d'environnement
      transmises par compose et présentées par `.env.example` (`server/config/deploy_test.go`). Corriger un écart
@@ -344,3 +345,7 @@ chargement initial à 252 KiB et plafond resserré à 265 ; `safeRedirect` de `l
 redressées ; déconnexion sans réseau rejouée au retour du réseau, entrée `pendingLogout` du registre ; secrets du dépôt
 refusés avec `TRUSTED_PROXY=true`, `config.PublicJWTSecrets` ; documentation alignée sur le code) : les 34 constats de
 l'audit sont corrigés, la branche est complète.
+Version 1.0 (`docs/phases/version-1.md`), branche `version-1` ouverte le 2026-12-22 : plan et vocabulaire commun (lot 0),
+puis **lot 1 le même jour** (socle : `x-label` en liste de gabarits, rang suivant proposé à la création d'une relation
+par `useNextRank`, `removals` des paquets — champ retiré du type et des instances, compté dans le rapport —, garde G17
+du vocabulaire commun et ses 18 écarts à corriger par les lots 2 à 4). La 1.0 part d'une base vide : perte de données acceptée.

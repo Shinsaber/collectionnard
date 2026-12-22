@@ -8,11 +8,12 @@ import fixtures from "../../../tests/fixtures/seed-schemas.json";
 const api = vi.hoisted(() => ({
   relationTypes: vi.fn(),
   items: vi.fn(),
+  relations: vi.fn(),
   create: vi.fn(),
 }));
 vi.mock("@/api/client", () => ({
   relationTypeApi: { list: api.relationTypes },
-  itemApi: { list: api.items },
+  itemApi: { list: api.items, relations: api.relations },
   relationApi: { create: api.create },
   extractApiError: () => ({ message: "" }),
 }));
@@ -164,6 +165,7 @@ describe("RelationCreateDialog", () => {
       ),
     );
     api.create.mockResolvedValue({ id: "r2" });
+    api.relations.mockResolvedValue(page(existing));
   });
   afterEach(() => {
     document.body.innerHTML = "";
@@ -233,6 +235,49 @@ describe("RelationCreateDialog", () => {
       target_item_id: edition.id,
       attributes: {},
     });
+    w.unmount();
+  });
+
+  it("propose le rang suivant, envoyé tel quel", async () => {
+    const w = await openDialog();
+    await pick("Contient le tome");
+    await pick("1. Astérix le Gaulois");
+    createButton().click();
+    await flushPromises();
+    expect(api.create.mock.calls[0]![0].attributes).toEqual({ order: 3 });
+    w.unmount();
+  });
+
+  it("garde un rang déjà saisi quand la proposition arrive après", async () => {
+    let answer = (_: unknown) => {};
+    api.relations.mockReturnValue(new Promise((r) => (answer = r)));
+    const w = await openDialog();
+    await pick("Contient le tome");
+    const order = body().querySelector<HTMLInputElement>(
+      ".el-dialog .el-input-number input",
+    )!;
+    order.value = "7";
+    order.dispatchEvent(new Event("input"));
+    order.dispatchEvent(new Event("change"));
+    await flushPromises();
+    answer(page(existing));
+    await flushPromises();
+    await pick("1. Astérix le Gaulois");
+    createButton().click();
+    await flushPromises();
+    expect(api.create.mock.calls[0]![0].attributes).toEqual({ order: 7 });
+    w.unmount();
+  });
+
+  it("laisse le rang vide si les relations ne se lisent pas", async () => {
+    api.relations.mockRejectedValue(new Error("réseau"));
+    const w = await openDialog();
+    await pick("Contient le tome");
+    await pick("1. Astérix le Gaulois");
+    expect(body().querySelector(".el-message--error")).toBeNull();
+    createButton().click();
+    await flushPromises();
+    expect(api.create.mock.calls[0]![0].attributes).toEqual({});
     w.unmount();
   });
 

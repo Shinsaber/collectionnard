@@ -180,7 +180,7 @@ une abstraction de ce schéma ; elle n'existe pas dans l'implémentation.
 | `x-sort`             | racine    | RelationType seulement : liste, dans l'ordre, d'une à trois propriétés numériques du schéma (`["disc", "track"]`). Les relations se trient par ces valeurs, croissantes, absentes en dernier, puis par date de création (SQL : `store/relation.go`, sans interpolation) ; le badge de rang les joint par un point (« #2.3 »). Écriture refusée (422) si une clé est absente, non numérique ou répétée (`model.CheckSortKeys`, TS `sortKeys`). Audit C-008, migration 030 |
 | `x-lendable`         | racine    | CollectionType seulement : `true` ouvre les prêts des lots de ses collections (P7-3, `Ownership` du paquet `collections` v6). Le serveur refuse un prêt ailleurs (422 `not_lendable`)                                                                                                                                                                                                                                         |
 | `x-reservable`       | racine    | CollectionType seulement : `true` ouvre les réservations de cadeau des amis du propriétaire (P7-4, `Wishlist` du paquet `collections` v7). Jamais renvoyées au propriétaire ; refusées ailleurs (404)                                                                                                                                                                                                                         |
-| `x-label`            | racine    | Gabarit du libellé des instances : `"{title}"`, `"{number}. {title}"`, `"{last_name} {first_name}"` ; sans gabarit, repli sur `title`, `name`, `label` (Go `internal/label`, TS `web/src/lib/schema.ts`)                                                                                                                                                                                                                      |
+| `x-label`            | racine    | Gabarit du libellé des instances : `"{title}"`, `"{number}. {title}"`, `"{last_name} {first_name}"` ; une **liste** de gabarits : le premier dont toutes les clés sont remplies (`["{number}. {title}", "{title}", "#{number}"]`) ; sans gabarit, repli sur `title`, `name`, `label` (Go `internal/label`, TS `web/src/lib/schema.ts`)                                                                                                                                                                                                                      |
 
 Règles d'affichage dérivées du schéma lui-même (pas d'extension) : un `integer` / `number` avec `minimum`
 **et** `maximum` est rendu par un curseur ; un `enum` par une liste déroulante ; `format: date` / `uri` par
@@ -747,7 +747,8 @@ Ouverte le 2026-12-22 (décisions, vocabulaire commun, modèle visé et contenu 
 assumée : la 1.0 part d'une base vide.
 
 - [x] **Lot 0 — Conception** (2026-12-22)
-- [ ] **Lot 1 — Socle** (`x-label`, paquets, garde du vocabulaire)
+- [x] **Lot 1 — Socle** (2026-12-22) : `x-label` en liste de gabarits, rang suivant proposé à la création d'une relation,
+      retrait d'un champ déclaré par un paquet (`removals`, C-018), garde G17 du vocabulaire commun
 - [ ] **Lot 2 — Commun et livres**
 - [ ] **Lot 3 — Séries et vidéo**
 - [ ] **Lot 4 — Musique et jeux**

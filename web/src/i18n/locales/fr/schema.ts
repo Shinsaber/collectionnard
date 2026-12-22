@@ -134,7 +134,7 @@ export default {
     xLabelPlaceholder:
       "ex. {'{'}title{'}'} ou {'{'}number{'}'}. {'{'}title{'}'}",
     xLabelHelp:
-      "Gabarit avec les clés des champs entre accolades ; sans gabarit, le premier champ title, name ou label est utilisé.",
+      "Gabarit avec les clés des champs entre accolades. Plusieurs lignes : le premier gabarit dont tous les champs sont remplis s'applique. Sans gabarit, le premier champ title, name ou label est utilisé.",
     completeness: "Relation de composition",
     completenessHelp:
       "La cible fait partie de la source (tome d'une édition, épisode d'une saison…) : les statistiques comptent les cibles possédées sur le total (« 30 tomes sur 42 »).",

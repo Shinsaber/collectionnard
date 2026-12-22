@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { nextTick } from "vue";
 import { useLang } from "@/composables/useLang";
 import type { DomainInfo, DomainInstallReport } from "@/api/types";
+import DomainReport from "@/components/admin/DomainReport.vue";
 import DomainsView from "./DomainsView.vue";
 
 const api = vi.hoisted(() => ({ list: vi.fn(), install: vi.fn() }));
@@ -55,6 +56,19 @@ describe("DomainsView", () => {
     api.install.mockReset();
     await useLang().setLang("fr");
     await nextTick();
+  });
+
+  it("annonce les champs retirés d'un type et le nombre de valeurs effacées", () => {
+    const rep = report("books", ["Volume"]);
+    rep.entries[0]!.removed = [
+      { property: "ean", instances: 0 },
+      { property: "shelf", instances: 1 },
+      { property: "order", instances: 12 },
+    ];
+    const w = mount(DomainReport, { props: { report: rep } });
+    expect(w.text()).toContain("Champ retiré : ean (aucune valeur)");
+    expect(w.text()).toContain("Champ retiré : shelf (1 valeur effacée)");
+    expect(w.text()).toContain("Champ retiré : order (12 valeurs effacées)");
   });
 
   it("affiche les paquets requis et leur rapport dans la simulation", async () => {

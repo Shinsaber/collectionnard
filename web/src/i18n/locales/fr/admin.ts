@@ -156,6 +156,8 @@ export default {
     },
     conflicts: "Valeur locale gardée : {paths}",
     missingTypes: "Types absents de l'instance : {n}",
+    removed:
+      "Champ retiré : {property} (aucune valeur) | Champ retiré : {property} (1 valeur effacée) | Champ retiré : {property} ({n} valeurs effacées)",
     errorsTitle: "Erreurs : rien ne sera écrit",
   },
   images: {
