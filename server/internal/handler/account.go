@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -29,10 +30,12 @@ const (
 	maxNote               = 255
 	// bcrypt ignores the bytes past 72 (and GenerateFromPassword refuses them).
 	maxPasswordBytes = 72
+	// maxUsernameLength is the longest username (users.username, usernameRE).
+	maxUsernameLength = 100
 )
 
 var (
-	usernameRE = regexp.MustCompile(`^[A-Za-z0-9_.-]{2,100}$`)
+	usernameRE = regexp.MustCompile(`^[A-Za-z0-9_.-]{2,` + strconv.Itoa(maxUsernameLength) + `}$`)
 	avatarRE   = regexp.MustCompile(`^/api/v1/uploads/[^/]+$`)
 )
 
@@ -216,16 +219,10 @@ func (h *Handler) ChangePassword(w http.ResponseWriter, r *http.Request) {
 		respondError(w, http.StatusBadRequest, "weak_password", msg)
 		return
 	}
+	if !h.checkOwnPassword(w, r, in.CurrentPassword) {
+		return
+	}
 	id := middleware.GetUserID(r.Context())
-	current, err := h.Store.GetUserPasswordHash(r.Context(), id)
-	if err != nil {
-		handleStoreError(w, r, err)
-		return
-	}
-	if bcrypt.CompareHashAndPassword([]byte(current), []byte(in.CurrentPassword)) != nil {
-		respondError(w, http.StatusForbidden, "wrong_password", "current password is incorrect")
-		return
-	}
 	hash, err := bcrypt.GenerateFromPassword([]byte(in.NewPassword), bcrypt.DefaultCost)
 	if err != nil {
 		respondInternal(w, r, err, "internal error")

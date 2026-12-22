@@ -213,7 +213,8 @@ func (s *PgStore) CheckInvitation(ctx context.Context, tokenHash string) (time.T
 
 // RegisterWithInvitation creates an account with the role of a usable
 // invitation and consumes it, in one transaction. ErrNotFound: invitation
-// unknown, used or expired; ErrConflict: username or email taken.
+// unknown, used or expired; ErrConflict: username or email taken, or the
+// username reserved (audit S-023).
 // termsVersion, when set, is the version of the terms accepted at sign-up
 // (checked by the handler against TermsStatus), recorded with the date.
 func (s *PgStore) RegisterWithInvitation(ctx context.Context, tokenHash, username, email, passwordHash string, termsVersion *int) (*model.User, error) {
@@ -239,6 +240,9 @@ func (s *PgStore) RegisterWithInvitation(ctx context.Context, tokenHash, usernam
 		if isUniqueViolation(err) {
 			return nil, ErrConflict
 		}
+		return nil, err
+	}
+	if err := refuseReservedName(ctx, tx, username); err != nil {
 		return nil, err
 	}
 	if _, err := tx.Exec(ctx, `UPDATE invitations SET used_at = now(), used_by = $2 WHERE id = $1`, invID, u.ID); err != nil {

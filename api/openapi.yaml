@@ -499,7 +499,9 @@ components:
       type: object
       description: |
         Export d'un compte (`collectionnard.account`, Phase 8) : `users` (le compte, sans mot de passe), puis une liste
-        par table qui le nomme, lignes en objets JSON (colonnes de la table, sans jeton ni empreinte).
+        par table qui le nomme, lignes en objets JSON (colonnes de la table, sans jeton ni empreinte, ni la colonne
+        qui désigne un modérateur ou un relecteur : `hidden_by`, `reviewed_by`, `reviewer_id`, `handled_by`,
+        `decided_by`).
       required: [format, version, exported_at, users]
       properties:
         format: { type: string, enum: [collectionnard.account] }
@@ -3746,16 +3748,20 @@ components:
             message: resource already exists or is still referenced
     TooManyRequests:
       description: |
-        Trop de requêtes : `rate_limited`, avec l'en-tête `Retry-After` (secondes à attendre). Deux familles
+        Trop de requêtes : `rate_limited`, avec l'en-tête `Retry-After` (secondes à attendre). Trois familles
         de limites :
 
         - **par adresse IP, sur `/auth/*`** (`LOGIN_RATE_LIMIT` par minute, défaut 10) — deux compteurs
           distincts : l'un pour `login`, `register`, `reset-password` et `invitation` (identifiants et jetons
           à usage unique), l'autre pour `refresh` et `logout` (appelés par chaque appareil toutes les
-          `ACCESS_TOKEN_TTL`) ;
-        - **par compte, sur les écritures sociales** (admins exemptés) — par heure : avis 60, signalements 20,
-          réactions 300, commentaires 120, articles 10, réservations de cadeaux 60, prêts à un membre 120 ;
-          par jour : recommandations, demandes d'ami et liens d'ami 20.
+          `ACCESS_TOKEN_TTL`). Une adresse IPv6 compte pour son préfixe /64, qu'un client détient en entier
+          (audit S-016) ;
+        - **par nom d'utilisateur, sur `login`** (`LOGIN_RATE_LIMIT` par quart d'heure, sans casse, que le nom
+          existe ou non) : des essais répartis sur de nombreuses adresses restent freinés (audit S-016) ;
+        - **par compte** — vérifications du mot de passe actuel (`PUT /me/email`, `PUT /me/password`,
+          `DELETE /me`) : 10 par heure, admins compris (audit S-025) ; écritures sociales (admins exemptés),
+          par heure : avis 60, signalements 20, réactions 300, commentaires 120, articles 10, réservations de
+          cadeaux 60, prêts à un membre 120 ; par jour : recommandations, demandes d'ami et liens d'ami 20.
 
         L'envoi d'images a son propre quota (`upload_quota`, décrit sur `POST /uploads`).
       headers:
@@ -4126,7 +4132,8 @@ paths:
         à faux, anonymisés — rattachés au compte « membre supprimé », toujours comptés dans les moyennes, sans rien qui
         les relie entre eux. Les contributions au catalogue restent sans auteur ; les signalements restent à la
         modération ; le nom d'utilisateur et l'e-mail du compte sont gardés cinq ans, l'empreinte de son mot de passe un an
-        (obligation de l'hébergeur, décret n° 2021-1362) ; le reste part avec lui.
+        (obligation de l'hébergeur, décret n° 2021-1362) ; le nom reste en outre réservé un an, pour que personne ne le
+        reprenne (audit S-023) ; le reste part avec lui.
         Les sessions sont closes.
       operationId: deleteMyAccount
       requestBody:
@@ -4159,6 +4166,7 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
         "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
         "500": { $ref: "#/components/responses/InternalError" }
 
   /me/export:
@@ -4171,7 +4179,8 @@ paths:
         (`Content-Disposition: attachment; filename="collectionnard-account-<date>.json"`). Le compte sous `users` (sans
         mot de passe), puis une liste par table. Jamais un jeton ni une empreinte ; jamais ce qu'un autre membre garde
         pour lui : la note d'un prêteur ou d'un offrant, les réservations faites sur ses propres listes avant leur
-        remise, les blocages qui le visent.
+        remise, les blocages qui le visent ; jamais qui a modéré ses contenus, relu ses propositions ou traité ses
+        signalements (audit S-017).
       operationId: exportAccount
       responses:
         "200":
@@ -4226,6 +4235,7 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
         "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
         "500": { $ref: "#/components/responses/InternalError" }
 
   /me/moderation/{kind}/{id}:
@@ -4356,9 +4366,13 @@ paths:
         le client le renouvelle avec `POST /auth/refresh`. Le refresh token expire après
         `REFRESH_TOKEN_TTL` (défaut 30 jours) et est révoqué par `POST /auth/logout`.
 
-        Limité à `LOGIN_RATE_LIMIT` appels par minute et par adresse IP (défaut 10).
+        Limité à `LOGIN_RATE_LIMIT` appels par minute et par adresse IP (défaut 10), et autant par quart d'heure
+        et par nom d'utilisateur. Exige l'en-tête `X-Colec-Client`, comme toute route qui ouvre une session : sans
+        lui, un formulaire d'un autre site pourrait connecter le navigateur au compte de son auteur (audit S-015).
       operationId: login
       security: []
+      parameters:
+        - $ref: "#/components/parameters/clientHeader"
       requestBody:
         required: true
         content:
@@ -4400,6 +4414,12 @@ paths:
                     error: account_disabled
                     message: this account is disabled
                     details: { reason: Harcèlement répété de plusieurs membres. }
+        "403":
+          description: "En-tête `X-Colec-Client` absent (`forbidden`) : une requête qu'un autre site aurait pu forger."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "429":
           $ref: "#/components/responses/TooManyRequests"
 
@@ -4534,10 +4554,14 @@ paths:
       summary: Créer un compte depuis une invitation
       description: |
         Public. Crée le compte avec le rôle de l'invitation, consomme l'invitation (usage unique) et connecte
-        l'utilisateur (même réponse que `POST /auth/login`). Limité comme `/auth/login`. Dès qu'une version des
-        conditions d'utilisation est publiée, `terms_version` l'accepte : elle est enregistrée avec sa date.
+        l'utilisateur (même réponse que `POST /auth/login`). Limité comme `/auth/login` ; exige l'en-tête
+        `X-Colec-Client` (audit S-015). Dès qu'une version des conditions d'utilisation est publiée,
+        `terms_version` l'accepte : elle est enregistrée avec sa date. Le nom d'un compte supprimé reste réservé un
+        an, ancien titulaire compris, sauf si un admin le libère (`DELETE /reserved-usernames/{username}`, audit S-023).
       operationId: register
       security: []
+      parameters:
+        - $ref: "#/components/parameters/clientHeader"
       requestBody:
         required: true
         content:
@@ -4564,10 +4588,16 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
+        "403":
+          description: "En-tête `X-Colec-Client` absent (`forbidden`)."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
         "409":
           description: |
-            Nom d'utilisateur (sans casse) ou adresse e-mail déjà utilisé (`account_exists`) ; version des conditions
-            inconnue, ou antérieure à celle qu'il faut accepter (`terms_outdated`).
+            Nom d'utilisateur (sans casse) ou adresse e-mail déjà utilisé, ou nom d'un compte supprimé depuis moins
+            d'un an (`account_exists`, même réponse dans les trois cas) ; version des conditions inconnue, ou
+            antérieure à celle qu'il faut accepter (`terms_outdated`).
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
@@ -4582,9 +4612,12 @@ paths:
       summary: Choisir un nouveau mot de passe
       description: |
         Public. Consomme un lien de réinitialisation (`POST /users/{id}/reset-link`), change le mot de passe et
-        révoque les jetons de rafraîchissement du compte. Limité comme `/auth/login`.
+        révoque les jetons de rafraîchissement du compte. Limité comme `/auth/login` ; exige l'en-tête
+        `X-Colec-Client` (audit S-015).
       operationId: resetPassword
       security: []
+      parameters:
+        - $ref: "#/components/parameters/clientHeader"
       requestBody:
         required: true
         content:
@@ -4601,6 +4634,11 @@ paths:
               schema: { $ref: "#/components/schemas/Error" }
         "401":
           description: Lien inconnu, utilisé ou expiré (`invalid_reset_link`), ou compte désactivé (`account_disabled`).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "403":
+          description: "En-tête `X-Colec-Client` absent (`forbidden`)."
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
@@ -4664,11 +4702,12 @@ paths:
               schema: { $ref: "#/components/schemas/Error" }
         "404":
           description: |
-            Le compte du jeton n'existe plus (`not_found`), le jeton d'accès restant valable jusqu'à son expiration.
-            Aucune route ne supprime de compte : le cas ne se produit que si la ligne disparaît de la base.
+            Le compte du jeton n'existe plus (`not_found`) : supprimé depuis un autre appareil ou par un admin, le
+            jeton d'accès restant valable jusqu'à son expiration.
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
         "500": { $ref: "#/components/responses/InternalError" }
 
   /invitations:
@@ -4808,7 +4847,7 @@ paths:
         **Admin uniquement** (Phase 8, lot 2) : supprime un compte et **efface** ses avis, commentaires (réduits à leur
         place vide dans leur fil) et articles ; ses signalements restent à la modération, sous le compte « membre
         supprimé ». Son nom d'utilisateur et son e-mail sont gardés cinq ans, l'empreinte de son mot de passe un an (obligation
-        de l'hébergeur), le reste part avec lui (collections,
+        de l'hébergeur), son nom reste réservé un an (audit S-023), le reste part avec lui (collections,
         lots, prêts, cadeaux réservés, amis, notifications…). Un admin supprime son propre compte par `DELETE /me`.
       operationId: deleteUser
       parameters:
@@ -4854,6 +4893,31 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "500": { $ref: "#/components/responses/InternalError" }
+
+  /reserved-usernames/{username}:
+    delete:
+      tags: [Users]
+      summary: Libérer le nom d'un compte supprimé
+      description: |
+        **Admin uniquement** (audit S-023, décision du mainteneur du 2026-12-22). Le nom d'un compte supprimé reste
+        réservé un an : personne ne s'inscrit sous ce nom, pas même son ancien titulaire, que rien ne permet de
+        reconnaître (aucune adresse n'est vérifiée). L'admin qui a reconnu l'ancien titulaire libère le nom avant de
+        lui envoyer une invitation. Le nom se compare sans casse. Aucune route ne liste les noms réservés : l'admin
+        connaît celui qu'on lui demande.
+      operationId: releaseUsername
+      parameters:
+        - { name: username, in: path, required: true, schema: { type: string, maxLength: 100 } }
+      responses:
+        "204":
+          description: Nom libéré.
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404":
+          description: Aucun nom réservé de ce nom (`not_found`).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
         "500": { $ref: "#/components/responses/InternalError" }
 
   # ===========================================================================

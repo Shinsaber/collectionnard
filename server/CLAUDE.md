@@ -3,7 +3,7 @@
 Module : `github.com/shinsaber/colec` · Entrée : `main.go` · Config par variables
 d'environnement (`config/config.go`) : `DATABASE_URL` et `JWT_SECRET` (≥ 32 caractères) sont
 **obligatoires** (le serveur refuse de démarrer sinon) ; `PORT`, `ACCESS_TOKEN_TTL` (15m),
-`REFRESH_TOKEN_TTL` (720h), `LOGIN_RATE_LIMIT` (10/min/IP, deux compteurs : identifiants / session), `UPLOAD_DIR`, `MAX_UPLOAD_SIZE`, `UPLOAD_RATE_LIMIT` (60 fichiers/h/compte, admins exemptés), `UPLOAD_RATE_BYTES` (300 Mio/h/compte), `UPLOAD_STORAGE_QUOTA` (1 Gio par compte en tout, admins exemptés), `UPLOAD_PURGE_INTERVAL` (24h, `0` désactive la purge automatique), `MAX_IMPORT_SIZE` (20 Mio), `GRAPH_MAX_NODES` (500), `TRUSTED_PROXY` (false), `EXTERNAL_USER_AGENT` (User-Agent envoyé à Wikidata / BnF), `MEMBER_INVITES` (false : seuls les admins invitent), `CATALOG_LICENSE` (vide : licence du catalogue écrite dans son export, `CC0-1.0`, `CC-BY-4.0` ou `CC-BY-SA-4.0`), `LOG_DIR` (vide : sortie standard ; un fichier par jour sinon, production : `/var/log/colec`), `LOG_RETENTION_DAYS` (183), `PROPOSAL_QUOTA` (5), `LOG_FORMAT` (json), `LOG_LEVEL` (info) ont un défaut.
+`REFRESH_TOKEN_TTL` (720h), `LOGIN_RATE_LIMIT` (10/min/IP, deux compteurs : identifiants / session ; à la connexion, autant par nom d'utilisateur en 15 min), `UPLOAD_DIR`, `MAX_UPLOAD_SIZE`, `UPLOAD_RATE_LIMIT` (60 fichiers/h/compte, admins exemptés), `UPLOAD_RATE_BYTES` (300 Mio/h/compte), `UPLOAD_STORAGE_QUOTA` (1 Gio par compte en tout, admins exemptés), `UPLOAD_PURGE_INTERVAL` (24h, `0` désactive la purge automatique), `MAX_IMPORT_SIZE` (20 Mio), `GRAPH_MAX_NODES` (500), `TRUSTED_PROXY` (false), `EXTERNAL_USER_AGENT` (User-Agent envoyé à Wikidata / BnF), `MEMBER_INVITES` (false : seuls les admins invitent), `CATALOG_LICENSE` (vide : licence du catalogue écrite dans son export, `CC0-1.0`, `CC-BY-4.0` ou `CC-BY-SA-4.0`), `LOG_DIR` (vide : sortie standard ; un fichier par jour sinon, production : `/var/log/colec`), `LOG_RETENTION_DAYS` (183), `PROPOSAL_QUOTA` (5), `LOG_FORMAT` (json), `LOG_LEVEL` (info) ont un défaut.
 
 ## Couches (`internal/`)
 
@@ -12,7 +12,7 @@ d'environnement (`config/config.go`) : `DATABASE_URL` et `JWT_SECRET` (≥ 32 ca
 | `model`      | Structs JSON (entités, `*Create`, `*Update`, `Pagination`, `APIError`)                               |
 | `store`      | Interface `Store` (`store.go`) + implémentation pgx (1 fichier/domaine)                              |
 | `handler`    | Handlers HTTP, 1 fichier/domaine ; **toutes les routes** dans `handler.go` → `Router()`              |
-| `middleware` | Six niveaux d'accès du `Router()` : public ; `OptionalAuthenticate` (routes `/public/…`, `/share` : anonyme ou jeton valide) ; `Authenticate` (JWT HS256, `exp` obligatoire) ; `RequireRole(admin, contributor)` (écriture du catalogue, modération des propositions, import externe) ; `RequireRole(admin, moderator)` (modération des avis, I-1) ; `RequireAdmin` (méta-types, administration, suppression d'item). Plus `RateLimiter` (`/auth/*`, deux compteurs), `TrustedProxyRealIP`, `RequestLogger` |
+| `middleware` | Six niveaux d'accès du `Router()` : public ; `OptionalAuthenticate` (routes `/public/…`, `/share` : anonyme ou jeton valide) ; `Authenticate` (JWT HS256, `exp` obligatoire) ; `RequireRole(admin, contributor)` (écriture du catalogue, modération des propositions, import externe) ; `RequireRole(admin, moderator)` (modération des avis, I-1) ; `RequireAdmin` (méta-types, administration, suppression d'item). Plus `RateLimiter` (`/auth/*`, deux compteurs ; clé `RateKey` : l'adresse IPv4, le /64 d'une IPv6, audit S-016 ; `Admit` compte une clé choisie par le handler, comme le nom d'utilisateur de `Login`), `TrustedProxyRealIP`, `RequestLogger` |
 | `validator`  | `ValidateAttributes(schema, data)` + `FormatValidationError`                                         |
 | `testutil`   | `MockStore` (champs `XxxFn`), `NewTestServer`, `AdminToken`/`UserToken`, `AuthHeader` ; `RouteHits` : ce que chaque route a répondu aux serveurs de test, statut et code d'erreur (`Answer` ; gardes G1 et G2) |
 | `guard`      | Support des tests de garde : listes d'exceptions `écart \| raison` qui ne font que diminuer (`Load`, `Diff`, `Check`), et listes de déclarations `chose \| raison` (`CheckDeclared` : cookies G15, carte des données personnelles G16) |
@@ -98,13 +98,18 @@ d'environnement (`config/config.go`) : `DATABASE_URL` et `JWT_SECRET` (≥ 32 ca
   nature (`model.TraceCreate`, `TraceUpdate`, `TraceDelete`) ; un import qui écrit le catalogue passe par `traceImport`
   (origine : `catalog`, `external:<connecteur>`, `proposal:<id>`). `RecordTrace` lit le nom du compte dans `users`, ou
   dans `closed_accounts` quand il vient de se supprimer. `RunRetention` (quotidien) : `retentionRules` (une règle par
-  sorte de ligne, durées `model.Retain*` : un an = 366 jours ; nom et e-mail d'un compte fermé cinq ans, empreinte de
-  son mot de passe un an) puis les journaux de `LOG_DIR` (`logfile.Purge`). Le journal va dans `LOG_DIR` par
-  `internal/logfile.Daily` quand il est posé (`main.go`).
+  sorte de ligne, durées `model.Retain*` : un an légal = 366 jours ; nom et e-mail d'un compte fermé cinq ans, empreinte de
+  son mot de passe un an, nom réservé 365 jours) puis les journaux de `LOG_DIR` (`logfile.Purge`). Le journal va dans `LOG_DIR` par
+  `internal/logfile.Daily` quand il est posé (`main.go`). La trace s'écrit sous un contexte détaché de la requête
+  (`context.WithoutCancel`, borné à `traceTimeout`) : un client qui coupe la connexion ne l'efface pas (audit Q-026).
 - Droits sur ses données (`handler/account_data.go`, `store/account_data.go`, Phase 8 lot 2, migration 033) : export
   (`accountSections`, une requête par table, `to_jsonb(t) - secrets`, nommées comme leur table : le test
-  `TestAccountExportCoversPersonalData` les compare à la carte), `ChangeEmail`, `DeleteAccount` (identifiants dans
-  `closed_accounts`, contributions anonymisées ou effacées, puis `DELETE FROM users` et les règles du schéma). Une
+  `TestAccountExportCoversPersonalData` les compare à la carte ; les colonnes qui nomment un modérateur ou un décideur
+  sont des secrets, et la carte le dit « ni à l'auteur du contenu », audit S-017), `ChangeEmail`, `DeleteAccount`
+  (identifiants dans `closed_accounts`, nom réservé dans `reserved_usernames`, contributions anonymisées ou effacées,
+  puis `DELETE FROM users` et les règles du schéma). Le mot de passe actuel, demandé par `ChangeEmail`, `DeleteAccount`
+  et `ChangePassword`, passe par `checkOwnPassword` : 10 vérifications par heure et par compte, admins compris
+  (`ratePasswordChecks`, 429 `rate_limited`, audit S-025). Une
   suppression s'écrit au journal (`account deleted` : compte, choix d'effacer, par un admin ou non), pour être refaite après
   une restauration (`docs/exploitation.md` § 4). Le
   compte « membre supprimé » (`users.ghost`, `ensureGhost`) ne se liste, ne se connecte, ne reçoit ni notification ni
@@ -131,7 +136,9 @@ d'environnement (`config/config.go`) : `DATABASE_URL` et `JWT_SECRET` (≥ 32 ca
   `Secure`, `SameSite=Strict`, `Path=/api/v1/auth`, déclaré au garde G15), posé par `issueTokens` (connexion,
   inscription, nouveau mot de passe, refresh), relu par `sessionToken` avec l'en-tête `X-Colec-Client` exigé
   (`/auth/refresh`, `/auth/logout`), effacé par la déconnexion et par un refresh refusé ; aucune réponse ne le
-  contient.
+  contient. Les routes qui ouvrent une session (`/auth/login`, `/auth/register`, `/auth/reset-password`) exigent le même
+  en-tête par `requireClient` (403 `forbidden` sinon) : un formulaire d'un autre site ne peut pas poser le cookie d'un
+  compte qu'il choisit (CSRF de connexion, audit S-015).
 - Comptes (`handler/account.go`, `store/account.go`, P4-0) : invitations et liens de réinitialisation suivent le même
   principe (jeton aléatoire `newToken` montré une fois, seul son hash stocké, lien construit par le front). Inscription
   en une transaction (invitation verrouillée `FOR UPDATE`). Désactiver un compte, changer ou réinitialiser son mot de
@@ -139,6 +146,11 @@ d'environnement (`config/config.go`) : `DATABASE_URL` et `JWT_SECRET` (≥ 32 ca
   Désactiver exige un motif (`disabled_reason`, 422 sinon ; Phase 8 lot 4b), que `Login` donne dans `details.reason`
   une fois le mot de passe vérifié, jamais avant.
   `UpdateUser` verrouille les admins et refuse de retirer le dernier actif (`store.ErrLastAdmin` → 409 `last_admin`).
+  Noms réservés (audit S-023, migration 040, décision du mainteneur du 2026-12-22) : le nom d'un compte supprimé reste
+  dans `reserved_usernames` un an (`model.RetainReservedName`), pour tous, ancien titulaire compris ;
+  `RegisterWithInvitation` et `CreateUser` le vérifient après leur `INSERT` (`refuseReservedName`, 409
+  `account_exists`), ce qui ferme la course avec une suppression simultanée ; un admin le libère
+  (`DELETE /reserved-usernames/{username}`, écrit au journal).
   Toute colonne qui référence un envoi (comme `users.avatar`) doit figurer dans `ReferencedUploads` (purge des images).
 - Historique du catalogue (P4-3a, migration 010) : des déclencheurs PostgreSQL écrivent `item_history` /
   `relation_history` à chaque écriture d'un item ou d'une relation. Toute transaction qui écrit dans le catalogue

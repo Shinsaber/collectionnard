@@ -42,18 +42,21 @@ type Handler struct {
 	thumbs  thumbGate   // decodings of thumbnails in flight (thumbnail.go)
 	rates   hourlyLimit // hourly limits of the social writes per account (rate.go)
 	notices *pow.Issuer // proof of work of the public notices (notice.go)
+	// Attempts of POST /auth/login per username, whatever the address (audit S-016, auth.go).
+	loginNames *middleware.RateLimiter
 }
 
 func New(s store.Store, auth *middleware.Auth, cfg *config.Config) *Handler {
 	fetch := external.NewClient(cfg.ExternalUserAgent)
-	return &Handler{Store: s, Auth: auth, Config: cfg, notices: newNoticeIssuer(cfg.JWTSecret), Connectors: []external.Connector{
-		connectors.New(s, fetch),
-		connectors.NewNovels(s, fetch),
-		connectors.NewMusic(s, fetch),
-		connectors.NewFilms(s, fetch),
-		connectors.NewSeries(s, fetch),
-		connectors.NewGames(s, fetch),
-	}}
+	return &Handler{Store: s, Auth: auth, Config: cfg, notices: newNoticeIssuer(cfg.JWTSecret),
+		loginNames: middleware.NewRateLimiter(cfg.LoginRateLimit, loginNameWindow), Connectors: []external.Connector{
+			connectors.New(s, fetch),
+			connectors.NewNovels(s, fetch),
+			connectors.NewMusic(s, fetch),
+			connectors.NewFilms(s, fetch),
+			connectors.NewSeries(s, fetch),
+			connectors.NewGames(s, fetch),
+		}}
 }
 
 // Router builds the chi router with all routes.
@@ -79,13 +82,15 @@ func (h *Handler) Router() chi.Router {
 	// stuffing, token guessing), and the session routes every device calls each
 	// ACCESS_TOKEN_TTL — so that refreshes never eat the login budget, nor the
 	// reverse (audit S-002).
+	// A route that opens a session requires the client header (audit S-015); the login counts its attempts by
+	// username too (audit S-016, Login).
 	credentialLimiter := middleware.NewRateLimiter(h.Config.LoginRateLimit, time.Minute)
 	r.Group(func(r chi.Router) {
 		r.Use(credentialLimiter.Handler)
-		r.Post("/api/v1/auth/login", h.Login)
+		r.With(requireClient).Post("/api/v1/auth/login", h.Login)
 		r.Get("/api/v1/auth/invitation", h.CheckInvitation)
-		r.Post("/api/v1/auth/register", h.Register)
-		r.Post("/api/v1/auth/reset-password", h.ResetPassword)
+		r.With(requireClient).Post("/api/v1/auth/register", h.Register)
+		r.With(requireClient).Post("/api/v1/auth/reset-password", h.ResetPassword)
 	})
 	// Signalements de contenus illicites par toute personne (Phase 8) : publics, limités par IP comme la connexion,
 	// une preuve de travail en plus pour l'envoi.
@@ -348,6 +353,7 @@ func (h *Handler) Router() chi.Router {
 			r.Put("/api/v1/users/{id}", h.UpdateUser)
 			r.Post("/api/v1/users/{id}/reset-link", h.CreateResetLink)
 			r.Delete("/api/v1/users/{id}", h.DeleteUser)
+			r.Delete("/api/v1/reserved-usernames/{username}", h.ReleaseUsername)
 			r.Post("/api/v1/legal/{kind}", h.PublishLegalDocument)
 
 			r.Get("/api/v1/export", h.ExportCatalog)

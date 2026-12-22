@@ -145,10 +145,11 @@ const publicRead = { publicRead: true };
 const linkToken = (token: string) => ({ headers: { "X-Token": token } });
 
 /**
- * En-tête que `/auth/refresh` et `/auth/logout` exigent avec le cookie de session (Phase 8, lot 5b) : un formulaire
- * d'un autre site ne peut pas le poser.
+ * En-tête que toute route qui ouvre ou lit une session exige (Phase 8, lot 5b ; audit S-015) : connexion, inscription,
+ * nouveau mot de passe, renouvellement, déconnexion. Un formulaire d'un autre site ne peut pas le poser.
  */
 const SESSION_HEADER = { "X-Colec-Client": "1" };
+const sessionCall = { headers: SESSION_HEADER };
 
 /** Routes d'authentification qui n'ont pas besoin d'une session (connexion, inscription, invitation…). */
 const sessionless = (url: string) =>
@@ -340,10 +341,11 @@ export function extractApiError(e: unknown): {
 // ── Auth ──────────────────────────────────────────────────────────────
 export const authApi = {
   login: (data: LoginRequest) =>
-    http.post<LoginResponse>("/auth/login", data).then((r) => r.data),
+    http
+      .post<LoginResponse>("/auth/login", data, sessionCall)
+      .then((r) => r.data),
   /** Révoque la session du cookie et l'efface (le renouvellement, lui, est le fait de l'intercepteur). */
-  logout: () =>
-    http.post<void>("/auth/logout", undefined, { headers: SESSION_HEADER }),
+  logout: () => http.post<void>("/auth/logout", undefined, sessionCall),
   me: () => http.get<User>("/auth/me").then((r) => r.data),
   /** Invitation encore utilisable ? (public) */
   checkInvitation: (token: string) =>
@@ -352,10 +354,12 @@ export const authApi = {
       .then((r) => r.data),
   /** Crée le compte d'une invitation et connecte (public). */
   register: (data: RegisterRequest) =>
-    http.post<LoginResponse>("/auth/register", data).then((r) => r.data),
+    http
+      .post<LoginResponse>("/auth/register", data, sessionCall)
+      .then((r) => r.data),
   /** Nouveau mot de passe depuis un lien de réinitialisation (public). */
   resetPassword: (token: string, password: string) =>
-    http.post<void>("/auth/reset-password", { token, password }),
+    http.post<void>("/auth/reset-password", { token, password }, sessionCall),
 };
 
 // ── Mon compte, invitations, comptes (P4-0) ──────────────────────────
@@ -392,6 +396,11 @@ export const userApi = {
   /** Supprime un compte ; ses avis, commentaires et articles sont effacés (Phase 8). */
   delete: (id: string) =>
     http.delete<void>(`/users/${id}`).then(() => undefined),
+  /** Libère le nom d'un compte supprimé, réservé un an (audit S-023) ; 404 `not_found` s'il ne l'est pas. */
+  releaseUsername: (username: string) =>
+    http
+      .delete<void>(`/reserved-usernames/${encodeURIComponent(username)}`)
+      .then(() => undefined),
 };
 
 // ── Item Types ────────────────────────────────────────────────────────

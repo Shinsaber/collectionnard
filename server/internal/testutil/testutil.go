@@ -46,6 +46,7 @@ type MockStore struct {
 	ChangeEmailFn                func(ctx context.Context, id uuid.UUID, email string) (*model.User, error)
 	ExportAccountFn              func(ctx context.Context, id uuid.UUID) (map[string]json.RawMessage, error)
 	DeleteAccountFn              func(ctx context.Context, id uuid.UUID, erase, byAdmin bool) error
+	ReleaseUsernameFn            func(ctx context.Context, username string) error
 	CreateNoticeFn               func(ctx context.Context, in model.NoticeCreate, tokenHash string) error
 	NoticeStatusByTokenFn        func(ctx context.Context, tokenHash string) (*model.NoticeStatus, error)
 	ListNoticesFn                func(ctx context.Context, status string, pg model.Pagination) ([]model.Notice, int, error)

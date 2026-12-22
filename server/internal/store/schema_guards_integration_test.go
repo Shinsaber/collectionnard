@@ -77,7 +77,7 @@ func TestPersonalDataIsMapped(t *testing.T) {
 		WHERE c.contype = 'f' AND c.confrelid = 'users'::regclass
 		UNION ALL
 		SELECT table_name || '.' || column_name FROM information_schema.columns
-		WHERE table_schema = 'public' AND table_name IN ('users', 'closed_accounts', 'content_traces')
+		WHERE table_schema = 'public' AND table_name IN ('users', 'closed_accounts', 'content_traces', 'reserved_usernames')
 		ORDER BY 1`)
 	if err != nil {
 		t.Fatal(err)

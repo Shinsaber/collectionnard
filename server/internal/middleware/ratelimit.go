@@ -3,12 +3,14 @@ package middleware
 import (
 	"net"
 	"net/http"
+	"net/netip"
 	"strconv"
 	"sync"
 	"time"
 )
 
-// RateLimiter is a small in-memory fixed-window limiter keyed by client IP.
+// RateLimiter is a small in-memory fixed-window limiter keyed by the address
+// of the client (Handler, RateKey) or by any other key (Admit: a username).
 // It is meant for a single instance (no shared state) and for low-volume
 // endpoints such as /auth/login.
 type RateLimiter struct {
@@ -65,18 +67,26 @@ func (rl *RateLimiter) Allow(key string) (allowed bool, retryAfter time.Duration
 	return true, 0
 }
 
-// Handler rejects requests over the limit with 429 and a Retry-After header.
+// Admit records one request for key; over the limit, it answers 429 with a
+// Retry-After header and returns false.
+func (rl *RateLimiter) Admit(w http.ResponseWriter, key string) bool {
+	ok, retryAfter := rl.Allow(key)
+	if !ok {
+		seconds := int(retryAfter.Seconds()) + 1
+		w.Header().Set("Retry-After", strconv.Itoa(seconds))
+		writeError(w, http.StatusTooManyRequests, "rate_limited",
+			"too many attempts, retry in "+strconv.Itoa(seconds)+" s")
+	}
+	return ok
+}
+
+// Handler rejects requests over the limit of their address (RateKey) with 429
+// and a Retry-After header.
 func (rl *RateLimiter) Handler(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		ok, retryAfter := rl.Allow(ClientIP(r))
-		if !ok {
-			seconds := int(retryAfter.Seconds()) + 1
-			w.Header().Set("Retry-After", strconv.Itoa(seconds))
-			writeError(w, http.StatusTooManyRequests, "rate_limited",
-				"too many attempts, retry in "+strconv.Itoa(seconds)+" s")
-			return
+		if rl.Admit(w, RateKey(r)) {
+			next.ServeHTTP(w, r)
 		}
-		next.ServeHTTP(w, r)
 	})
 }
 
@@ -88,4 +98,22 @@ func ClientIP(r *http.Request) string {
 		return r.RemoteAddr
 	}
 	return host
+}
+
+// RateKey is what the limiters count by address: an IPv4 address whole, an
+// IPv6 one by its /64 prefix, which a client usually holds entire and could
+// otherwise change at each request (audit S-016; nginx does the same for its
+// zone public_reads). The logs and the identification traces keep the whole
+// address (ClientIP).
+func RateKey(r *http.Request) string {
+	ip := ClientIP(r)
+	addr, err := netip.ParseAddr(ip)
+	if err != nil {
+		return ip
+	}
+	addr = addr.Unmap().WithZone("")
+	if addr.Is4() {
+		return addr.String()
+	}
+	return netip.PrefixFrom(addr, 64).Masked().String()
 }

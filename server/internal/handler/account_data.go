@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 	"github.com/shinsaber/colec/internal/middleware"
 	"github.com/shinsaber/colec/internal/model"
@@ -43,9 +44,16 @@ func (h *Handler) ExportAccount(w http.ResponseWriter, r *http.Request) {
 }
 
 // checkOwnPassword answers 403 wrong_password and returns false unless
-// password is the one of the account of the request.
+// password is the one of the account of the request; past ratePasswordChecks
+// checks in the hour, 429 rate_limited, whatever the role (audit S-025): the
+// holder of a stolen access token cannot try passwords.
 func (h *Handler) checkOwnPassword(w http.ResponseWriter, r *http.Request, password string) bool {
-	current, err := h.Store.GetUserPasswordHash(r.Context(), middleware.GetUserID(r.Context()))
+	id := middleware.GetUserID(r.Context())
+	if ok, retry := h.rates.allow(id, "password checks", ratePasswordChecks, rateWindow); !ok {
+		respondRateLimited(w, "password checks", ratePasswordChecks, "hour", retry)
+		return false
+	}
+	current, err := h.Store.GetUserPasswordHash(r.Context(), id)
 	if err != nil {
 		handleStoreError(w, r, err)
 		return false
@@ -127,4 +135,18 @@ func (h *Handler) deleteAccount(w http.ResponseWriter, r *http.Request, id uuid.
 		slog.InfoContext(r.Context(), "account deleted", "account", id.String(), "erase", erase, "by_admin", byAdmin)
 		w.WriteHeader(http.StatusNoContent)
 	}
+}
+
+// ReleaseUsername answers DELETE /reserved-usernames/{username} (admins; audit S-023): the username of a deleted
+// account, reserved a year, can be taken again — by its former holder, whom the admin recognised before inviting them.
+// The log keeps who freed which name.
+func (h *Handler) ReleaseUsername(w http.ResponseWriter, r *http.Request) {
+	name := chi.URLParam(r, "username")
+	if err := h.Store.ReleaseUsername(r.Context(), name); err != nil {
+		handleStoreError(w, r, err)
+		return
+	}
+	slog.InfoContext(r.Context(), "username released", "username", strings.ToLower(name),
+		"by", middleware.GetUserID(r.Context()).String())
+	w.WriteHeader(http.StatusNoContent)
 }

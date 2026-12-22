@@ -572,15 +572,19 @@ func TestNoSecretInPathNorLogs(t *testing.T) {
 
 // The public reads are limited by IP address in nginx (audit 2026-11-11, Phase 8 lot 5): the pages of a profile or
 // a collection, the share links, the legal texts, the visitors' notices; the rest of the API, behind a token, is bounded
-// by account (handler/rate.go).
+// by account (handler/rate.go). An IPv6 address counts by its /64 prefix, its first 8 bytes (audit S-016), like
+// middleware.RateKey.
 func TestNginxLimitsPublicReads(t *testing.T) {
 	raw, err := os.ReadFile("../../../web/nginx.conf")
 	if err != nil {
 		t.Fatal(err)
 	}
 	conf := string(raw)
-	if !regexp.MustCompile(`(?m)^limit_req_zone\s+\$binary_remote_addr\s+zone=public_reads:`).MatchString(conf) {
-		t.Fatal("web/nginx.conf : pas de zone public_reads par adresse IP")
+	if !regexp.MustCompile(`(?m)^limit_req_zone\s+\$public_reads_key\s+zone=public_reads:`).MatchString(conf) {
+		t.Fatal("web/nginx.conf : pas de zone public_reads par adresse IP (clé $public_reads_key)")
+	}
+	if !regexp.MustCompile(`(?s)map \$binary_remote_addr \$public_reads_key \{\s*"~\^\(\?s\)\(\?<prefix>\.\{8\}\)\.\{8\}\$" \$prefix;\s*default\s+\$binary_remote_addr;\s*\}`).MatchString(conf) {
+		t.Fatal("web/nginx.conf : la clé de public_reads doit compter une IPv6 par son /64 (audit S-016)")
 	}
 	var limited []*regexp.Regexp
 	for _, m := range regexp.MustCompile(`(?s)location ~ (\S+) \{([^}]*)\}`).FindAllStringSubmatch(conf, -1) {

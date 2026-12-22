@@ -45,6 +45,7 @@ var retentionRules = []retentionRule{
 	{"closed_accounts_password", model.RetainIdentification,
 		`UPDATE closed_accounts SET password_hash = NULL WHERE password_hash IS NOT NULL AND closed_at < $1`},
 	{"closed_accounts", model.RetainCivilIdentity, `DELETE FROM closed_accounts WHERE closed_at < $1`},
+	{"reserved_usernames", model.RetainReservedName, `DELETE FROM reserved_usernames WHERE reserved_at < $1`},
 	{"notifications_read", model.RetainReadNotification, `DELETE FROM notifications WHERE read_at < $1`},
 	{"notifications_unread", model.RetainNotification, `DELETE FROM notifications WHERE read_at IS NULL AND created_at < $1`},
 	{"invitations_expired", model.RetainExpiredInvite, `DELETE FROM invitations WHERE used_at IS NULL AND expires_at < $1`},

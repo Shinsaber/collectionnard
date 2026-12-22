@@ -39,6 +39,11 @@ closed_accounts.terms_accepted_at | gardée cinq ans, preuve de l'acceptation de
 closed_accounts.closed_at         | gardée cinq ans ; jamais exportée (compte fermé)
 closed_accounts.closed_by_admin   | gardé cinq ans ; jamais exporté (compte fermé)
 
+# Nom d'un compte supprimé, réservé pour que personne ne le reprenne (audit S-023, migration 040 ; décision du
+# 2026-12-22) : table à part de closed_accounts, autre finalité ; le nom seul, sans lien vers le compte.
+reserved_usernames.username       | nom en minuscules, réservé un an puis purgé (RunRetention), libérable par un admin ; jamais exporté (compte fermé)
+reserved_usernames.reserved_at    | date de la suppression du compte, purgée avec le nom ; jamais exportée (compte fermé)
+
 # Traces d'identification des auteurs de contenus (décision 6, LCEN) : un an, sans clé étrangère, la trace survivant
 # au compte. L'export les donne au membre (droit d'accès) ; l'exploitant les lit en base, sur réquisition.
 content_traces.id                 | effacée un an après la trace (RunRetention) ; exportée
@@ -84,15 +89,15 @@ invitations.used_by → users SET NULL        | invitation qui a ouvert le compt
 moderation_log.target_author_id → users SET NULL | copie du contenu gardée deux ans, sans auteur (décision 7) ; non exportée (les décisions sont dans les notifications)
 
 # Actes de modération ou d'administration : la décision reste, sans le nom de qui l'a prise.
-reviews.hidden_by → users SET NULL          | masquage gardé sans nom ; non exporté
-comments.hidden_by → users SET NULL         | masquage gardé sans nom ; non exporté
-item_articles.hidden_by → users SET NULL    | masquage gardé sans nom ; non exporté
-item_articles.reviewed_by → users SET NULL  | validation ou refus gardés sans nom ; non exporté
-proposals.reviewer_id → users SET NULL      | décision gardée sans nom ; non exportée
-reports.handled_by → users SET NULL         | traitement gardé sans nom ; non exporté
+reviews.hidden_by → users SET NULL          | masquage gardé sans nom ; non exporté, ni à qui a décidé ni à l'auteur du contenu (audit S-017)
+comments.hidden_by → users SET NULL         | masquage gardé sans nom ; non exporté, ni à qui a décidé ni à l'auteur du contenu (audit S-017)
+item_articles.hidden_by → users SET NULL    | masquage gardé sans nom ; non exporté, ni à qui a décidé ni à l'auteur du contenu (audit S-017)
+item_articles.reviewed_by → users SET NULL  | validation ou refus gardés sans nom ; non exporté, ni à qui a décidé ni à l'auteur du contenu (audit S-017)
+proposals.reviewer_id → users SET NULL      | décision gardée sans nom ; non exportée, ni à qui a décidé ni à l'auteur du contenu (audit S-017)
+reports.handled_by → users SET NULL         | traitement gardé sans nom ; non exporté, ni à qui a décidé ni à l'auteur du contenu (audit S-017)
 moderation_log.moderator_id → users SET NULL | journal gardé deux ans sans le nom du modérateur (décision 7) ; non exporté
 password_resets.created_by → users SET NULL | lien purgé 30 jours après usage ou expiration (décision 7) ; non exporté
 legal_documents.published_by → users SET NULL | version du texte gardée sans le nom de l'admin qui l'a publiée ; non exportée
 notices.decided_by → users SET NULL          | décision gardée sans le nom du modérateur, purgée un an après (décision 7) ; non exportée
-moderation_appeals.decided_by → users SET NULL | réponse gardée sans le nom du modérateur, purgée deux ans après (décision 7) ; non exportée
-hidden_profiles.hidden_by → users SET NULL   | masquage gardé sans le nom du modérateur ; non exporté
+moderation_appeals.decided_by → users SET NULL | réponse gardée sans le nom du modérateur, purgée deux ans après (décision 7) ; non exportée, ni à qui a décidé ni à l'auteur du contenu (audit S-017)
+hidden_profiles.hidden_by → users SET NULL   | masquage gardé sans le nom du modérateur ; non exporté, ni à qui a décidé ni à l'auteur du contenu (audit S-017)

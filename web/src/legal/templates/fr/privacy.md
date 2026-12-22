@@ -17,6 +17,8 @@
   faire respecter les règles et répondre aux signalements (intérêt légitime, obligations de l'hébergeur).
 - **Sécurité** : journaux techniques (adresse IP, date, page demandée, résultat) et limites de débit. Pour protéger
   le service (intérêt légitime).
+- **Nom d'un compte supprimé** : réservé, pour qu'aucun autre membre ne le reprenne et ne se fasse passer pour son
+  ancien titulaire (intérêt légitime).
 - **Identification des auteurs de contenus** : pour chaque contenu créé, modifié ou supprimé (modifications du
   catalogue comprises), l'adresse IP, la date et la nature de l'opération ; d'un compte fermé, le nom d'utilisateur,
   l'adresse électronique et l'empreinte du dernier mot de passe. Obligation légale de l'hébergeur (LCEN, article 6 ;
@@ -38,6 +40,8 @@ MusicBrainz, TVmaze) sont faites par le serveur : elles ne transmettent ni votre
   an.
 - Nom d'utilisateur et adresse électronique d'un compte fermé : cinq ans (identité civile, décret n° 2021-1362,
   article 2).
+- Nom d'utilisateur d'un compte supprimé, réservé : un an (un administrateur peut le libérer plus tôt, à la demande
+  de son ancien titulaire).
 - Journaux techniques : six mois.
 - Notifications : six mois après leur lecture, un an sinon.
 - Invitations : trois mois après leur expiration, un an après leur usage.

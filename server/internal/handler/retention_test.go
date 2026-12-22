@@ -1,10 +1,12 @@
 package handler_test
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"slices"
@@ -116,7 +118,7 @@ func TestContentLeavesATrace(t *testing.T) {
 		t.Fatalf("profile: %d %s", status, raw)
 	}
 	register := func(name string) int {
-		status, _, _ := callJSON(t, srv, "POST", "/api/v1/auth/register", "",
+		status, _, _ := callClient(t, srv, "/api/v1/auth/register",
 			model.RegisterRequest{Token: "tok", Username: name, Email: name + "@example.org", Password: "longenough"})
 		return status
 	}
@@ -294,5 +296,30 @@ func TestWritesLeaveATraceWithTheirNature(t *testing.T) {
 		if !slices.Equal(got, s.want) {
 			t.Errorf("%s %s: traces %+v, want %+v", s.method, s.path, got, s.want)
 		}
+	}
+}
+
+// Audit Q-026 : la trace d'un contenu écrit est due même si le client a coupé la connexion entre-temps (le contexte
+// de la requête finit avec elle) : son enregistrement ne suit pas la fin de la requête.
+func TestTraceOutlivesTheRequest(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	traceErr := errors.New("no trace recorded")
+	mock := &testutil.MockStore{
+		UpdateProfileFn: func(_ context.Context, id uuid.UUID, _ model.ProfileUpdate) (*model.User, error) {
+			cancel() // le client s'en va pendant l'écriture
+			return &model.User{ID: id, Username: "camille"}, nil
+		},
+		RecordTraceFn: func(c context.Context, _ model.Trace) error {
+			traceErr = c.Err()
+			return traceErr
+		},
+	}
+	body, _ := json.Marshal(model.ProfileUpdate{Bio: "Collectionne."})
+	req := httptest.NewRequest(http.MethodPut, "/api/v1/me/profile", bytes.NewReader(body)).WithContext(ctx)
+	req.Header = testutil.MergeHeaders(req.Header, testutil.AuthHeader(testutil.UserToken()))
+	testutil.NewTestHandler(mock).Router().ServeHTTP(httptest.NewRecorder(), req)
+	if traceErr != nil {
+		t.Errorf("the trace was recorded with the context of a request that ended: %v", traceErr)
 	}
 }

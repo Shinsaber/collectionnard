@@ -240,3 +240,78 @@ func TestAccountDeletionIsLogged(t *testing.T) {
 		t.Errorf("no deletion record in the log:\n%s", buf.String())
 	}
 }
+
+// Audit S-025 : le mot de passe actuel se vérifie dix fois par heure et par compte, les trois routes ensemble, admins
+// compris : qui détient un jeton d'accès volé ne peut pas essayer des mots de passe.
+func TestPasswordChecksAreLimited(t *testing.T) {
+	mock := &testutil.MockStore{}
+	withPassword(t, mock)
+	srv := testutil.NewTestServer(mock)
+	defer srv.Close()
+	for who, token := range map[string]string{"membre": testutil.UserToken(), "admin": testutil.AdminToken()} {
+		calls := []func() (int, string, []byte){
+			func() (int, string, []byte) {
+				return callJSON(t, srv, "PUT", "/api/v1/me/email", token,
+					model.EmailChange{Email: "new@example.org", CurrentPassword: "wrong"})
+			},
+			func() (int, string, []byte) {
+				return callJSON(t, srv, "PUT", "/api/v1/me/password", token,
+					model.PasswordChange{CurrentPassword: "wrong", NewPassword: "brand-new-pass"})
+			},
+			func() (int, string, []byte) {
+				return callJSON(t, srv, "DELETE", "/api/v1/me", token, model.AccountDeletion{Password: "wrong"})
+			},
+		}
+		for i := range 10 {
+			if status, code, raw := calls[i%len(calls)](); status != http.StatusForbidden || code != "wrong_password" {
+				t.Fatalf("%s, check %d: %d %s", who, i+1, status, raw)
+			}
+		}
+		for i, call := range calls {
+			if status, code, raw := call(); status != http.StatusTooManyRequests || code != "rate_limited" {
+				t.Errorf("%s, route %d past the limit: %d %s", who, i+1, status, raw)
+			}
+		}
+	}
+}
+
+// Audit S-023 : un admin libère le nom d'un compte supprimé, que l'inscription refuse un an ; qui l'a libéré, et quel
+// nom, s'écrit au journal.
+func TestReleaseUsername(t *testing.T) {
+	var buf bytes.Buffer
+	previous := slog.Default()
+	slog.SetDefault(slog.New(slog.NewJSONHandler(&buf, nil)))
+	t.Cleanup(func() { slog.SetDefault(previous) })
+	var got string
+	mock := &testutil.MockStore{ReleaseUsernameFn: func(_ context.Context, name string) error {
+		got = name
+		if name != "Alice" {
+			return store.ErrNotFound
+		}
+		return nil
+	}}
+	srv := testutil.NewTestServer(mock)
+	defer srv.Close()
+
+	if status, _, raw := callJSON(t, srv, "DELETE", "/api/v1/reserved-usernames/Alice", testutil.AdminToken(), nil); status != http.StatusNoContent || got != "Alice" {
+		t.Fatalf("release: %d %s (store got %q)", status, raw, got)
+	}
+	if !strings.Contains(buf.String(), `"msg":"username released","username":"alice","by":"`+testutil.AdminID.String()) {
+		t.Errorf("no release record in the log:\n%s", buf.String())
+	}
+	for _, c := range []struct {
+		name, token string
+		status      int
+		code        string
+	}{
+		{"sans jeton", "", 401, "unauthorized"},
+		{"membre", testutil.UserToken(), 403, "forbidden"},
+	} {
+		if status, code, raw := callJSON(t, srv, "DELETE", "/api/v1/reserved-usernames/Alice", c.token, nil); status != c.status || code != c.code {
+			t.Errorf("%s: %d %s", c.name, status, raw)
+		}
+	}
+	if status, code, raw := callJSON(t, srv, "DELETE", "/api/v1/reserved-usernames/bob", testutil.AdminToken(), nil); status != 404 || code != "not_found" {
+		t.Errorf("a name not reserved: %d %s", status, raw)
+	}
+}

@@ -123,3 +123,10 @@ func (m *MockStore) DeleteAccount(ctx context.Context, id uuid.UUID, erase, byAd
 	}
 	return store.ErrNotFound
 }
+
+func (m *MockStore) ReleaseUsername(ctx context.Context, username string) error {
+	if m.ReleaseUsernameFn != nil {
+		return m.ReleaseUsernameFn(ctx, username)
+	}
+	return store.ErrNotFound
+}

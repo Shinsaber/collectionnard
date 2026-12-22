@@ -4,6 +4,9 @@ import type { Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
+/** En-tête qu'exigent les routes qui ouvrent une session, comme l'envoie `api/client.ts` (audit S-015). */
+export const CLIENT = { "X-Colec-Client": "1" };
+
 export const AUTH_DIR = fileURLToPath(new URL(".auth/", import.meta.url));
 export const DATA_FILE = `${AUTH_DIR}donnees.json`;
 
@@ -39,6 +42,7 @@ export async function connecter(
   username: "admin" | "shinsaber",
 ): Promise<void> {
   const res = await page.request.post("/api/v1/auth/login", {
+    headers: CLIENT,
     data: { username, password: username },
   });
   if (!res.ok()) throw new Error(`connexion de ${username} refusée`);

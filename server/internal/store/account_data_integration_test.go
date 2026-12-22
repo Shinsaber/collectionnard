@@ -327,3 +327,38 @@ func TestExportAccount(t *testing.T) {
 		t.Errorf("unknown account: %v", err)
 	}
 }
+
+// Audit S-017 : l'export ne désigne jamais qui a masqué les contenus du membre ni qui a traité ses signalements ; par
+// recoupement (ses amis, ses emprunteurs), l'identifiant d'un modérateur de son entourage le nommerait.
+func TestExportAccount_NamesNoModerator(t *testing.T) {
+	w := newAccountWorld(t, "colec_test_export_moderator")
+	mod := member(t, w.st, "acc_mod", model.RoleModerator)
+	for kind, id := range map[string]uuid.UUID{
+		model.ReportTargetReview: w.review.ID, model.ReportTargetComment: w.comment.ID,
+		model.ReportTargetArticle: w.article.ID,
+	} {
+		if _, err := w.st.Moderate(ctx, kind, id, mod.ID, model.ModerationHide, "Hors sujet", model.GroundTerms); err != nil {
+			t.Fatalf("hide %s: %v", kind, err)
+		}
+	}
+	// Masquer l'avis de l'ami traite le signalement que le membre en avait fait.
+	if _, err := w.st.Moderate(ctx, model.ReportTargetReview, w.friendReview.ID, mod.ID, model.ModerationHide, "Spam", model.GroundTerms); err != nil {
+		t.Fatal(err)
+	}
+	if n := w.count(t, `SELECT count(*) FROM reports WHERE reporter_id = $1 AND handled_by = $2`, w.member.ID, mod.ID); n != 1 {
+		t.Fatalf("the report of the member must be handled by the moderator: %d", n)
+	}
+	out, err := w.st.ExportAccount(ctx, w.member.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for section, rows := range out {
+		if strings.Contains(string(rows), mod.ID.String()) {
+			t.Errorf("section %s names the moderator: %s", section, rows)
+		}
+	}
+	var reviews []map[string]any
+	if err := json.Unmarshal(out["reviews"], &reviews); err != nil || len(reviews) != 1 || reviews[0]["hidden_at"] == nil {
+		t.Errorf("the hidden review stays in the export, with its date: %v %s", err, out["reviews"])
+	}
+}

@@ -167,7 +167,7 @@ func TestRegisterAcceptsTerms(t *testing.T) {
 		return model.RegisterRequest{Token: "tok", Username: "camille", Email: "camille@example.org", Password: "longenough", TermsVersion: terms}
 	}
 	for _, accepted := range []int{2, 3} {
-		if status, _, raw := callJSON(t, srv, "POST", "/api/v1/auth/register", "", req(v(accepted))); status != http.StatusOK || gotTerms == nil || *gotTerms != accepted {
+		if status, _, raw := callClient(t, srv, "/api/v1/auth/register", req(v(accepted))); status != http.StatusOK || gotTerms == nil || *gotTerms != accepted {
 			t.Errorf("terms %d: %d %s", accepted, status, raw)
 		}
 	}
@@ -181,20 +181,20 @@ func TestRegisterAcceptsTerms(t *testing.T) {
 		{"version antérieure à celle qu'il faut accepter", v(1), 409, "terms_outdated"},
 		{"version inconnue", v(4), 409, "terms_outdated"},
 	} {
-		if status, code, raw := callJSON(t, srv, "POST", "/api/v1/auth/register", "", req(c.terms)); status != c.status || code != c.code {
+		if status, code, raw := callClient(t, srv, "/api/v1/auth/register", req(c.terms)); status != c.status || code != c.code {
 			t.Errorf("%s: %d %s", c.name, status, raw)
 		}
 	}
 
 	// Instance sans conditions publiées : rien à accepter, la version envoyée est ignorée.
 	mock.TermsStatusFn = nil
-	if status, _, raw := callJSON(t, srv, "POST", "/api/v1/auth/register", "", req(v(1))); status != http.StatusOK || gotTerms != nil {
+	if status, _, raw := callClient(t, srv, "/api/v1/auth/register", req(v(1))); status != http.StatusOK || gotTerms != nil {
 		t.Errorf("no terms: %d %s (terms %v)", status, raw, gotTerms)
 	}
 	mock.TermsStatusFn = func(context.Context) (model.TermsStatus, error) {
 		return model.TermsStatus{}, errors.New("database down")
 	}
-	if status, code, raw := callJSON(t, srv, "POST", "/api/v1/auth/register", "", req(v(1))); status != 500 || code != "internal" {
+	if status, code, raw := callClient(t, srv, "/api/v1/auth/register", req(v(1))); status != 500 || code != "internal" {
 		t.Errorf("status failure: %d %s", status, raw)
 	}
 }

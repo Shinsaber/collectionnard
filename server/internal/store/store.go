@@ -71,6 +71,8 @@ type Store interface {
 	ChangeEmail(ctx context.Context, id uuid.UUID, email string) (*model.User, error)
 	ExportAccount(ctx context.Context, id uuid.UUID) (map[string]json.RawMessage, error)
 	DeleteAccount(ctx context.Context, id uuid.UUID, erase, byAdmin bool) error
+	// Username of a deleted account, reserved a year (audit S-023): freed by an admin.
+	ReleaseUsername(ctx context.Context, username string) error
 
 	// Notices of illegal content from anyone (Phase 8, lot 4)
 	CreateNotice(ctx context.Context, in model.NoticeCreate, tokenHash string) error

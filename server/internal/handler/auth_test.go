@@ -8,10 +8,12 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/shinsaber/colec/internal/handler"
 	"github.com/shinsaber/colec/internal/model"
 	"github.com/shinsaber/colec/internal/store"
 	"github.com/shinsaber/colec/internal/testutil"
@@ -32,7 +34,7 @@ func TestLogin_Success(t *testing.T) {
 	defer srv.Close()
 
 	body, _ := json.Marshal(model.LoginRequest{Username: "admin", Password: "secret"})
-	resp, err := http.Post(srv.URL+"/api/v1/auth/login", "application/json", bytes.NewReader(body))
+	resp, err := postLogin(srv, body)
 	if err != nil {
 		t.Fatalf("request failed: %v", err)
 	}
@@ -64,7 +66,7 @@ func TestLogin_BadCredentials(t *testing.T) {
 	defer srv.Close()
 
 	body, _ := json.Marshal(model.LoginRequest{Username: "admin", Password: "wrong"})
-	resp, err := http.Post(srv.URL+"/api/v1/auth/login", "application/json", bytes.NewReader(body))
+	resp, err := postLogin(srv, body)
 	if err != nil {
 		t.Fatalf("request failed: %v", err)
 	}
@@ -81,7 +83,7 @@ func TestLogin_UnknownUser(t *testing.T) {
 	defer srv.Close()
 
 	body, _ := json.Marshal(model.LoginRequest{Username: "ghost", Password: "x"})
-	resp, err := http.Post(srv.URL+"/api/v1/auth/login", "application/json", bytes.NewReader(body))
+	resp, err := postLogin(srv, body)
 	if err != nil {
 		t.Fatalf("request failed: %v", err)
 	}
@@ -188,7 +190,7 @@ func TestLogin_SetsTheSessionCookie(t *testing.T) {
 	defer srv.Close()
 
 	body, _ := json.Marshal(model.LoginRequest{Username: "admin", Password: "secret"})
-	resp, err := http.Post(srv.URL+"/api/v1/auth/login", "application/json", bytes.NewReader(body))
+	resp, err := postLogin(srv, body)
 	if err != nil {
 		t.Fatalf("request failed: %v", err)
 	}
@@ -336,6 +338,17 @@ func TestLogout_RevokesTheSession(t *testing.T) {
 	}
 }
 
+// postLogin posts a login as the application does: with the client header (audit S-015).
+func postLogin(srv *httptest.Server, body []byte) (*http.Response, error) {
+	req, err := http.NewRequest(http.MethodPost, srv.URL+"/api/v1/auth/login", bytes.NewReader(body))
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set(handler.ClientHeader, "1")
+	return http.DefaultClient.Do(req)
+}
+
 // --- Rate limiting ---
 
 func TestLogin_RateLimited(t *testing.T) {
@@ -347,7 +360,7 @@ func TestLogin_RateLimited(t *testing.T) {
 	body, _ := json.Marshal(model.LoginRequest{Username: "ghost", Password: "x"})
 	var last *http.Response
 	for i := 0; i < 4; i++ {
-		resp, err := http.Post(srv.URL+"/api/v1/auth/login", "application/json", bytes.NewReader(body))
+		resp, err := postLogin(srv, body)
 		if err != nil {
 			t.Fatalf("request %d failed: %v", i+1, err)
 		}
@@ -375,7 +388,7 @@ func TestRateLimit_SeparateCounters(t *testing.T) {
 
 	login, _ := json.Marshal(model.LoginRequest{Username: "ghost", Password: "x"})
 	for i := 0; i < 3; i++ {
-		resp, err := http.Post(srv.URL+"/api/v1/auth/login", "application/json", bytes.NewReader(login))
+		resp, err := postLogin(srv, login)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -398,5 +411,70 @@ func TestRateLimit_SeparateCounters(t *testing.T) {
 	resp = postSession(t, srv, "/api/v1/auth/refresh", "unknown", false)
 	if resp.StatusCode != http.StatusTooManyRequests {
 		t.Errorf("refresh keeps its own limit: %d, want 429", resp.StatusCode)
+	}
+}
+
+// Audit S-015 : une route qui ouvre une session exige l'en-tête client. Sans lui, un formulaire d'un autre site
+// (text/plain, navigation de premier niveau) poserait dans le navigateur de la victime le cookie de session du compte
+// de son auteur (CSRF de connexion) : 403 forbidden, aucun cookie.
+func TestOpeningASessionRequiresTheClientHeader(t *testing.T) {
+	srv := testutil.NewTestServer(&testutil.MockStore{})
+	defer srv.Close()
+	for path, body := range map[string]any{
+		"/api/v1/auth/login":          model.LoginRequest{Username: "admin", Password: "secret"},
+		"/api/v1/auth/register":       model.RegisterRequest{Token: "t", Username: "eve", Email: "eve@example.org", Password: "longenough"},
+		"/api/v1/auth/reset-password": model.ResetPasswordRequest{Token: "t", Password: "brand-new-pass"},
+	} {
+		raw, _ := json.Marshal(body)
+		req, _ := http.NewRequest(http.MethodPost, srv.URL+path, bytes.NewReader(raw))
+		req.Header.Set("Content-Type", "text/plain")
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		out, _ := io.ReadAll(resp.Body)
+		resp.Body.Close()
+		var e model.APIError
+		_ = json.Unmarshal(out, &e)
+		if resp.StatusCode != http.StatusForbidden || e.Error != "forbidden" || len(resp.Cookies()) != 0 {
+			t.Errorf("%s without the client header: %d %s, cookies %v", path, resp.StatusCode, out, resp.Cookies())
+		}
+		if status, _, _ := callClient(t, srv, path, body); status == http.StatusForbidden {
+			t.Errorf("%s with the client header: 403", path)
+		}
+	}
+}
+
+// Audit S-016 : la connexion compte ses essais par nom d'utilisateur, quelle que soit l'adresse : des essais répartis
+// sur de nombreuses adresses restent freinés. Le nom se compare sans casse ; un autre nom garde son compteur.
+func TestLogin_LimitedPerUsername(t *testing.T) {
+	cfg := testutil.TestConfig()
+	cfg.LoginRateLimit = 3
+	cfg.TrustedProxy = true
+	srv := testutil.NewTestServerFromHandler(testutil.NewTestHandlerWithConfig(&testutil.MockStore{}, cfg))
+	defer srv.Close()
+	try := func(name string, from int) *http.Response {
+		t.Helper()
+		body, _ := json.Marshal(model.LoginRequest{Username: name, Password: "x"})
+		req, _ := http.NewRequest(http.MethodPost, srv.URL+"/api/v1/auth/login", bytes.NewReader(body))
+		req.Header.Set(handler.ClientHeader, "1")
+		req.Header.Set("X-Real-IP", "198.51.100."+strconv.Itoa(from))
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		return resp
+	}
+	for i, name := range []string{"alice", "Alice", "ALICE"} {
+		if resp := try(name, i+1); resp.StatusCode != http.StatusUnauthorized {
+			t.Fatalf("attempt %d: %d, want 401", i+1, resp.StatusCode)
+		}
+	}
+	if resp := try("alice", 9); resp.StatusCode != http.StatusTooManyRequests || resp.Header.Get("Retry-After") == "" {
+		t.Errorf("4th attempt on the same name from a new address: %d, want 429 with Retry-After", resp.StatusCode)
+	}
+	if resp := try("bob", 10); resp.StatusCode != http.StatusUnauthorized {
+		t.Errorf("another name: %d, want 401", resp.StatusCode)
 	}
 }

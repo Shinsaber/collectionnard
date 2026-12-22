@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/shinsaber/colec/internal/middleware"
@@ -16,6 +17,22 @@ import (
 )
 
 const refreshTokenBytes = 32
+
+// loginNameWindow: POST /auth/login counts LOGIN_RATE_LIMIT attempts per username in this window, from any address
+// (audit S-016), every attempt counted, whether the username exists or not (nothing to learn from the 429). An
+// attacker can hold back the login of a name as long as they keep trying: the price of a brake on guesses spread
+// over many addresses.
+const loginNameWindow = 15 * time.Minute
+
+// loginNameKey is the key of a username in the login counter: without case, as the accounts compare them (migration
+// 004), and never longer than a username can be (usernameRE), so that a guess does not cost more memory than a name.
+func loginNameKey(username string) string {
+	key := strings.ToLower(username)
+	if len(key) > maxUsernameLength {
+		key = key[:maxUsernameLength]
+	}
+	return key
+}
 
 // dummyHash is compared against the submitted password when the username is
 // unknown, so that a login attempt costs the same time whether or not the user
@@ -36,6 +53,9 @@ func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
 	}
 	if req.Username == "" || req.Password == "" {
 		respondError(w, http.StatusBadRequest, "bad_request", "username and password are required")
+		return
+	}
+	if !h.loginNames.Admit(w, loginNameKey(req.Username)) {
 		return
 	}
 

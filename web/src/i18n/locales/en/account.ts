@@ -43,7 +43,7 @@ const en: typeof fr = {
     emailChanged: "Email address changed.",
     deleteTitle: "Delete my account",
     deleteHelp:
-      "Deletion is immediate and final. Your collections, loans, reserved gifts, friends and notifications go with the account; your catalogue contributions remain, without your name. As the law requires of the host, your username and email address are kept for five years, the hash of your password for one year, then erased.",
+      "Deletion is immediate and final. Your collections, loans, reserved gifts, friends and notifications go with the account; your catalogue contributions remain, without your name. As the law requires of the host, your username and email address are kept for five years, the hash of your password for one year, then erased. Your username stays reserved for a year: nobody can sign up under it, you included, unless an administrator releases it.",
     delete: "Delete my account…",
     dialogTitle: "Delete my account",
     dialogExport:
@@ -114,7 +114,7 @@ const en: typeof fr = {
     delete: "Delete",
     deleteFor: "Delete the account of {name}",
     deleteConfirm:
-      "Delete the account of {name}? Their reviews, comments and articles are erased, their username and email address kept for five years (an obligation of the host). This cannot be undone.",
+      "Delete the account of {name}? Their reviews, comments and articles are erased, their username and email address kept for five years (an obligation of the host), their username reserved for a year. This cannot be undone.",
     deleted: "Account of {name} deleted.",
     resetLinkTitle: "Password reset for {name}",
     disable: "Disable",
@@ -125,6 +125,16 @@ const en: typeof fr = {
       "Give the “{role}” role to {name}? The new rights apply immediately.",
     demoteConfirm:
       "Remove the “Admin” role from {name}? The account becomes “{role}”.",
+  },
+  reserved: {
+    title: "Reserved usernames",
+    help: "The username of a deleted account stays reserved for a year: nobody can sign up under it, not even its former holder, whom nothing allows to recognise. If you have recognised them, release their username before inviting them.",
+    username: "Username",
+    release: "Release",
+    confirm:
+      "Release the username “{name}”? Anyone invited will be able to sign up under it.",
+    released: "The username “{name}” is released.",
+    notReserved: "No username “{name}” is reserved.",
   },
 };
 

@@ -55,4 +55,6 @@ const (
 	RetainSpentLink        = 30 * 24 * time.Hour // reset links, friend links, revoked share links
 	RetainClosedReport     = 365 * 24 * time.Hour
 	RetainModerationLog    = 730 * 24 * time.Hour
+	// Username of a deleted account, kept from reuse (audit S-023, decision of the maintainer of 2026-12-22).
+	RetainReservedName = 365 * 24 * time.Hour
 )

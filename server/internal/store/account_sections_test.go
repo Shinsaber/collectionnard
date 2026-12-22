@@ -61,3 +61,36 @@ func TestAccountExportCoversPersonalData(t *testing.T) {
 		}
 	}
 }
+
+// Audit S-017: a column that the map declares « ni à l'auteur » — who hid, reviewed or decided — never leaves in the
+// export of the author of the content: it is a secret of the section named after its table. The map already said
+// « non exporté », meaning the rows of the moderator; the export gave the column all the same with the rows of the
+// author, and a moderator among the friends of the member was named by recoupment.
+func TestAccountExportHidesModerators(t *testing.T) {
+	raw, err := os.ReadFile("testdata/personal_data.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := 0
+	for line := range strings.SplitSeq(string(raw), "\n") {
+		line, _, _ = strings.Cut(line, "#")
+		entry, reason, ok := strings.Cut(line, "|")
+		if !ok || !strings.Contains(reason, "ni à l'auteur") {
+			continue
+		}
+		n++
+		column := strings.Fields(entry)[0]
+		table, col, _ := strings.Cut(column, ".")
+		i := slices.IndexFunc(accountSections, func(s accountSection) bool { return s.name == table })
+		if i < 0 {
+			t.Errorf("%s : aucune section %s dans l'export", column, table)
+			continue
+		}
+		if !slices.Contains(accountSections[i].secret, col) {
+			t.Errorf("%s sort dans l'export de l'auteur (section %s) : l'ajouter à ses secrets", column, table)
+		}
+	}
+	if n < 8 {
+		t.Fatalf("only %d columns marked « ni à l'auteur »: the guard no longer reads the map", n)
+	}
+}

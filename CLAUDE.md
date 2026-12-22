@@ -297,4 +297,12 @@ de passe un an, migration 039 ; port source non relevé, exigé des seuls fourni
 serveur (`internal/tools/notices`) ; puis le **lot 7b** le même jour : `docs/exploitation.md` (TLS, sauvegardes, surveillance,
 mises à jour, réquisitions, demandes, violation de données), sauvegarde et restauration par restic (`deploy/`, essayées
 sur une pile jetable), modèles des documents internes (`docs/modeles/`, copies remplies dans `prive/` ignoré par git),
-recherche d'antériorité préparée ; reste l'audit final (`/audit tout`).
+recherche d'antériorité préparée ; l'audit final suit.
+Audit du 2026-12-21 (`/audit tout`, `docs/audits/2026-12-21.md`, commit audité `6f57c5d`) : aucun constat critique ni
+haut, 34 nouveaux dont 10 moyens ; lots A à F proposés, branche `correctifs-audit-2026-12`. Décision du mainteneur le
+2026-12-22 : le nom d'un compte supprimé est réservé un an pour tous, ancien titulaire compris, dans une table à part,
+libéré par un admin (à réévaluer à l'ouverture de l'inscription à tous). **Lot A livré le même jour** (S-015, S-016,
+S-017, S-023, S-025, Q-026 : en-tête `X-Colec-Client` exigé par les routes qui ouvrent une session, limiteurs par /64
+en IPv6 (Go et nginx) et compteur par nom à la connexion, 10 vérifications du mot de passe par heure, colonnes de
+modérateur hors de l'export du compte, noms réservés — migration 040, `DELETE /reserved-usernames/{username}`, carte
+`account/ReservedNameCard` —, trace d'identification détachée de la requête).

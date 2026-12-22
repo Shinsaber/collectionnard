@@ -79,7 +79,7 @@ Mesures de sécurité communes à toutes les fiches (« Mesures » ci-dessous le
 | Source | Le membre ; l'administrateur pour un compte qu'il crée |
 | Destinataires | Administrateurs ; le membre lui-même (export de son compte) |
 | Transferts hors UE | Aucun |
-| Durées | Tant que le compte existe ; compte désactivé : jusqu'à sa suppression par un admin ou à une demande d'effacement ; invitations : 3 mois après expiration, 1 an après usage ; liens de réinitialisation : 30 jours après usage ou expiration ; sessions : 30 jours au plus ; compte supprimé : fiche 6 |
+| Durées | Tant que le compte existe ; compte désactivé : jusqu'à sa suppression par un admin ou à une demande d'effacement ; invitations : 3 mois après expiration, 1 an après usage ; liens de réinitialisation : 30 jours après usage ou expiration ; sessions : 30 jours au plus ; compte supprimé : fiche 6, et son nom d'utilisateur réservé 1 an pour qu'aucun autre membre ne le reprenne (intérêt légitime, audit S-023 ; table `reserved_usernames`, nom seul), libéré plus tôt par un admin à la demande de l'ancien titulaire |
 | Mesures | Communes ; jetons d'invitation et de réinitialisation montrés une fois, seule leur empreinte est gardée ; suppression immédiate du compte par le membre, mot de passe demandé |
 
 ## 2. Collections et vie entre membres

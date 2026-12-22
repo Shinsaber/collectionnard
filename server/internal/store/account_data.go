@@ -36,7 +36,9 @@ type accountSection struct {
 // (the guard compares them to testdata/personal_data.txt). Never a token nor
 // a hash; never what another member keeps to themselves: the note of a lender
 // or of a giver, the reservations made on the member's own wish lists before
-// they are handed over (P7-4), the blocks that target the member.
+// they are handed over (P7-4), the blocks that target the member; never who
+// moderated, reviewed or handled (audit S-017: the map declares these columns
+// « ni à l'auteur », and TestAccountExportHidesModerators checks the secrets).
 var accountSections = []accountSection{
 	{"collections", `SELECT * FROM collections WHERE user_id = $1 ORDER BY created_at, id`, nil},
 	{"collection_items", `SELECT ci.* FROM collection_items ci JOIN collections c ON c.id = ci.collection_id
@@ -46,13 +48,14 @@ var accountSections = []accountSection{
 	{"borrowings", `SELECT * FROM loans WHERE borrower_id = $1 ORDER BY lent_at, id`, []string{"note", "reminded_at"}},
 	{"share_links", `SELECT s.* FROM share_links s JOIN collections c ON c.id = s.collection_id
 		WHERE c.user_id = $1 ORDER BY s.created_at, s.id`, []string{"token_hash"}},
-	{"reviews", `SELECT * FROM reviews WHERE user_id = $1 ORDER BY created_at, id`, nil},
+	{"reviews", `SELECT * FROM reviews WHERE user_id = $1 ORDER BY created_at, id`, []string{"hidden_by"}},
 	{"review_reactions", `SELECT * FROM review_reactions WHERE user_id = $1 ORDER BY created_at, review_id`, nil},
-	{"comments", `SELECT * FROM comments WHERE author_id = $1 ORDER BY created_at, id`, nil},
-	{"item_articles", `SELECT * FROM item_articles WHERE author_id = $1 ORDER BY created_at, id`, nil},
-	{"proposals", `SELECT * FROM proposals WHERE author_id = $1 ORDER BY created_at, id`, nil},
+	{"comments", `SELECT * FROM comments WHERE author_id = $1 ORDER BY created_at, id`, []string{"hidden_by"}},
+	{"item_articles", `SELECT * FROM item_articles WHERE author_id = $1 ORDER BY created_at, id`,
+		[]string{"hidden_by", "reviewed_by"}},
+	{"proposals", `SELECT * FROM proposals WHERE author_id = $1 ORDER BY created_at, id`, []string{"reviewer_id"}},
 	{"proposal_comments", `SELECT * FROM proposal_comments WHERE author_id = $1 ORDER BY created_at, id`, nil},
-	{"reports", `SELECT * FROM reports WHERE reporter_id = $1 ORDER BY created_at, id`, nil},
+	{"reports", `SELECT * FROM reports WHERE reporter_id = $1 ORDER BY created_at, id`, []string{"handled_by"}},
 	// Ni le modérateur qui a masqué ni celui qui a décidé (lot 4b) ; un profil masqué (lot 4c) : sa copie mise à l'écart.
 	{"moderation_appeals", `SELECT * FROM moderation_appeals WHERE author_id = $1 ORDER BY created_at, id`, []string{"decided_by"}},
 	{"hidden_profiles", `SELECT * FROM hidden_profiles WHERE user_id = $1`, []string{"hidden_by"}},
@@ -183,6 +186,11 @@ func (s *PgStore) DeleteAccount(ctx context.Context, id uuid.UUID, erase, byAdmi
 		ON CONFLICT (user_id) DO NOTHING`, id, byAdmin); err != nil {
 		return err
 	}
+	// Audit S-023: nobody takes the name for a year, its former holder included (an admin frees it).
+	if _, err := tx.Exec(ctx, `INSERT INTO reserved_usernames (username) SELECT lower(username) FROM users WHERE id = $1
+		ON CONFLICT (username) DO UPDATE SET reserved_at = now()`, id); err != nil {
+		return err
+	}
 	// Each step takes the account ($1) and the « membre supprimé » one ($2).
 	steps := []string{
 		// An open report counts once per reporter and target (reports_open_once).
@@ -211,4 +219,37 @@ func (s *PgStore) DeleteAccount(ctx context.Context, id uuid.UUID, erase, byAdmi
 		return err
 	}
 	return tx.Commit(ctx)
+}
+
+// Reserved usernames (audit S-023, migration 040; decision of the maintainer of 2026-12-22): the username of a
+// deleted account stays out of reach for model.RetainReservedName, its former holder included, whom nothing
+// recognises (no address is ever verified). An admin frees it (ReleaseUsername). Compared without case, like the
+// uniqueness of the accounts (migration 004).
+
+// refuseReservedName gives ErrConflict when username is reserved. Called after the INSERT into users, in its
+// transaction: a deletion of the same name running at that moment has committed before the INSERT went through (the
+// unique index waited for it), so this read, a later statement, sees its reservation.
+func refuseReservedName(ctx context.Context, tx pgx.Tx, username string) error {
+	var reserved bool
+	if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM reserved_usernames WHERE username = lower($1))`,
+		username).Scan(&reserved); err != nil {
+		return err
+	}
+	if reserved {
+		return ErrConflict
+	}
+	return nil
+}
+
+// ReleaseUsername frees a reserved username (DELETE /reserved-usernames/{username}); ErrNotFound when it is not
+// reserved.
+func (s *PgStore) ReleaseUsername(ctx context.Context, username string) error {
+	tag, err := s.pool.Exec(ctx, `DELETE FROM reserved_usernames WHERE username = lower($1)`, username)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+	return nil
 }
