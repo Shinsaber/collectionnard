@@ -33,7 +33,7 @@ describe("ImportExportView", () => {
   beforeEach(async () => {
     setActivePinia(createPinia());
     importMock.mockReset();
-    useLang().setLang("fr");
+    await useLang().setLang("fr");
     await nextTick();
   });
 

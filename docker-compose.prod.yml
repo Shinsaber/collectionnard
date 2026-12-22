@@ -120,7 +120,7 @@ services:
       # Adresse ou réseau du reverse-proxy TLS placé devant (web/nginx-real-ip.conf.template) ;
       # 127.0.0.1 : aucun X-Forwarded-For relu.
       REAL_IP_FROM: ${REAL_IP_FROM:-127.0.0.1}
-      # Journal d'accès : un fichier par jour du volume logs, purgé par le serveur (web/nginx-access-log.conf.template).
+      # Journal d'accès : un fichier par jour du volume logs, purgé par le serveur (web/nginx-access-log.inc.template).
       NGINX_ACCESS_LOG: /var/log/colec/nginx-access-$$logdate.log
     volumes:
       - logs:/var/log/colec

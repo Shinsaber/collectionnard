@@ -79,6 +79,8 @@ const en: typeof fr = {
   logout: "Log out",
   logoutOffline:
     "The server cannot be reached: signing out deletes the offline copy of your collections, and you will not be able to sign in again until the network is back.",
+  logoutPending:
+    "The session is closed on this device, but the server could not be told: it will be when the network is back, with the application open.",
   profile: "My profile",
 };
 

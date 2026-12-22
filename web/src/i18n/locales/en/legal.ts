@@ -41,6 +41,8 @@ const en: typeof fr = {
     purposes: {
       session:
         "Account whose session is open on this device (its identifier, no secret); the session itself lives in a cookie only the server reads",
+      pendingLogout:
+        "Sign-out made without network, still to be sent to the server: sent when the network is back, then erased",
       legacyAccessToken:
         "Former session token, written by an earlier version: erased when this one starts",
       legacyRefreshToken:

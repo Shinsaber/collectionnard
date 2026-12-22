@@ -252,7 +252,7 @@ describe("useAuthStore", () => {
       saveScanEntries([scanned]);
       const auth = useAuthStore();
       await auth.login({ username: "shinsaber", password: "secret" });
-      await expect(auth.logout()).resolves.toBeUndefined();
+      await expect(auth.logout()).resolves.toBe(false);
       expect(api.logout).toHaveBeenCalledTimes(1);
       expect(getAccessToken()).toBeNull();
       expect(sessionAccount()).toBeNull();
@@ -265,9 +265,64 @@ describe("useAuthStore", () => {
     it("sans session ouverte, ne demande pas de révocation", async () => {
       api.logout.mockResolvedValue(undefined);
       const auth = useAuthStore();
-      await auth.logout();
+      await expect(auth.logout()).resolves.toBe(true);
       expect(api.logout).not.toHaveBeenCalled();
       expect(db.clearOfflineData).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  // Audit S-027 : sans réseau, le cookie et son refresh token restaient valides 30 jours sur le serveur, et rien ne
+  // relançait la révocation.
+  describe("déconnexion à terminer", () => {
+    async function logoutOffline() {
+      api.login.mockResolvedValue(loginResponse("jeton"));
+      api.logout.mockRejectedValueOnce(networkError());
+      const auth = useAuthStore();
+      await auth.login({ username: "shinsaber", password: "secret" });
+      await expect(auth.logout()).resolves.toBe(false);
+      api.logout.mockClear();
+      setActivePinia(createPinia()); // rechargement de la page
+    }
+
+    it("est rejouée au chargement suivant, en ligne, puis oubliée", async () => {
+      await logoutOffline();
+      api.logout.mockResolvedValue(undefined);
+      await useAuthStore().finishLogout();
+      expect(api.logout).toHaveBeenCalledTimes(1);
+      await useAuthStore().finishLogout();
+      expect(api.logout).toHaveBeenCalledTimes(1);
+    });
+
+    it("attend encore quand le réseau manque toujours, ou que le serveur est en panne", async () => {
+      await logoutOffline();
+      api.logout.mockRejectedValueOnce(networkError());
+      await useAuthStore().finishLogout();
+      api.logout.mockRejectedValueOnce(refused(503));
+      await useAuthStore().finishLogout();
+      api.logout.mockResolvedValue(undefined);
+      await useAuthStore().finishLogout();
+      expect(api.logout).toHaveBeenCalledTimes(3);
+      await useAuthStore().finishLogout();
+      expect(api.logout).toHaveBeenCalledTimes(3);
+    });
+
+    it("s'arrête quand le serveur répond qu'il n'y a plus de session", async () => {
+      await logoutOffline();
+      api.logout.mockRejectedValueOnce(refused(401));
+      await useAuthStore().finishLogout();
+      await useAuthStore().finishLogout();
+      expect(api.logout).toHaveBeenCalledTimes(1);
+    });
+
+    it("n'est pas rejouée après une nouvelle connexion, qui a remplacé le cookie", async () => {
+      await logoutOffline();
+      const auth = useAuthStore();
+      await auth.login({ username: "shinsaber", password: "secret" });
+      await auth.finishLogout();
+      expect(api.logout).not.toHaveBeenCalled();
+      closeSession();
+      await useAuthStore().finishLogout();
+      expect(api.logout).not.toHaveBeenCalled();
     });
   });
 

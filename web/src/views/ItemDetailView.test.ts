@@ -127,7 +127,7 @@ describe("ItemDetailView", () => {
     api.listTypes.mockResolvedValue(page([]));
     api.summary.mockResolvedValue({ enabled: false, count: 0, rating: null });
     api.mine.mockResolvedValue(null);
-    useLang().setLang("fr");
+    await useLang().setLang("fr");
     await nextTick();
   });
 
@@ -253,7 +253,7 @@ describe("ItemDetailView — en-tête A2", () => {
     api.listTypes.mockResolvedValue(page([]));
     api.summary.mockResolvedValue({ enabled: false, count: 0, rating: null });
     api.mine.mockResolvedValue(null);
-    useLang().setLang("fr");
+    await useLang().setLang("fr");
     await nextTick();
   });
 
@@ -341,10 +341,10 @@ describe("ItemDetailView — en-tête A2", () => {
     expect(partOf.text()).toContain("(n° 3)");
     expect(partOf.text()).not.toContain("Autre");
     // Audit C-008 : « n° » passe par t().
-    useLang().setLang("en");
+    await useLang().setLang("en");
     await nextTick();
     expect(w.find('[data-test="part-of"]').text()).toContain("(no. 3)");
-    useLang().setLang("fr");
+    await useLang().setLang("fr");
     await nextTick();
 
     const pill = w.find('[data-test="collections-pill"]');
@@ -488,7 +488,7 @@ describe("ItemDetailView — actions sur les relations", () => {
     api.listTypes.mockResolvedValue(page([]));
     api.summary.mockResolvedValue({ enabled: false, count: 0, rating: null });
     api.mine.mockResolvedValue(null);
-    useLang().setLang("fr");
+    await useLang().setLang("fr");
     await nextTick();
   });
   afterEach(() => {

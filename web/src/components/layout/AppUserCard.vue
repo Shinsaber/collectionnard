@@ -84,6 +84,7 @@ import { useRouter } from "vue-router";
 import { useAuthStore } from "@/stores/auth";
 import { useOfflineStore } from "@/stores/offline";
 import { useConfirmDialog } from "@/composables/useConfirmDialog";
+import { useNotify } from "@/composables/useNotify";
 import { useTheme } from "@/composables/useTheme";
 import { useLang } from "@/composables/useLang";
 import UserAvatar from "@/components/account/UserAvatar.vue";
@@ -94,6 +95,7 @@ const { t } = useI18n();
 const { theme, toggle: toggleTheme } = useTheme();
 const { lang, setLang, langs, langNames } = useLang();
 const { confirm } = useConfirmDialog();
+const { notifyWarning } = useNotify();
 const offline = useOfflineStore();
 
 const themeLabel = computed(() =>
@@ -114,7 +116,8 @@ async function handleLogout() {
   // Quitter la page d'abord : ses requêtes en cours ou relancées par le changement de route
   // partiraient sinon sans jeton (401 affichés après la déconnexion).
   await router.push("/login");
-  await auth.logout();
+  // Sans réseau, la session reste à fermer sur le serveur : rejouée plus tard (audit S-027), et dit.
+  if (!(await auth.logout())) notifyWarning(t("layout.logoutPending"));
   offline.clear();
 }
 </script>

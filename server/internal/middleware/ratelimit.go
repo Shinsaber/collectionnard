@@ -90,8 +90,8 @@ func (rl *RateLimiter) Handler(next http.Handler) http.Handler {
 	})
 }
 
-// ClientIP returns the host part of RemoteAddr (chi's RealIP middleware, when
-// enabled, has already rewritten it from X-Forwarded-For / X-Real-IP).
+// ClientIP returns the host part of RemoteAddr (TrustedProxyRealIP, when
+// TRUSTED_PROXY is set, has already rewritten it from X-Real-IP).
 func ClientIP(r *http.Request) string {
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {

@@ -18,7 +18,7 @@ describe("ThemeToggle", () => {
     localStorage.removeItem("colec-theme");
   });
   afterEach(async () => {
-    useLang().setLang("fr");
+    await useLang().setLang("fr");
     theme.value = "light";
     await nextTick();
   });
@@ -54,7 +54,7 @@ describe("ThemeToggle", () => {
     await nextTick();
     expect(isDark()).toBe(true);
     expect(w.find("button").attributes("aria-label")).toBe("Mode clair");
-    useLang().setLang("en");
+    await useLang().setLang("en");
     await nextTick();
     expect(w.find("button").attributes("aria-label")).toBe("Light mode");
   });

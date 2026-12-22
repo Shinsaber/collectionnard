@@ -901,7 +901,7 @@ export const publicApi = {
       .then((r) => r.data),
 };
 
-/** Collection ouverte par un lien de partage (jeton en paramètre de requête). */
+/** Collection ouverte par un lien de partage (jeton dans l'en-tête `X-Token`, `linkToken`). */
 export const sharedApi = {
   collection: (token: string) =>
     http
@@ -1300,7 +1300,7 @@ export const noticeApi = {
     http
       .post<{ token: string }>("/notices", data, publicRead)
       .then((r) => r.data.token),
-  /** État et décision d'un signalement, par son jeton (en paramètre de requête). */
+  /** État et décision d'un signalement, par son jeton (dans l'en-tête `X-Token`, `linkToken`). */
   status: (token: string) =>
     http
       .get<NoticeStatus>("/notices/status", {

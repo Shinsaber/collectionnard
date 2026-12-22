@@ -63,7 +63,7 @@ describe("routeur — titre et focus à chaque page", () => {
     };
     // `localStorage.clear()` efface aussi la langue mémorisée des tests (`tests/setup.ts`).
     const { useLang } = await import("@/composables/useLang");
-    useLang().setLang("fr");
+    await useLang().setLang("fr");
     document.body.innerHTML =
       '<button id="lien">lien</button><main id="contenu" tabindex="-1"></main>';
     await router.push("/");

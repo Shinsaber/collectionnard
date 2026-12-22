@@ -39,6 +39,8 @@ export default {
     purposes: {
       session:
         "Compte dont la session est ouverte sur cet appareil (son identifiant, sans secret) ; la session elle-même tient dans un cookie que seul le serveur lit",
+      pendingLogout:
+        "Déconnexion faite sans réseau, à terminer auprès du serveur : envoyée au retour du réseau, puis effacée",
       legacyAccessToken:
         "Ancien jeton de session, écrit par une version précédente : effacé au lancement de celle-ci",
       legacyRefreshToken:

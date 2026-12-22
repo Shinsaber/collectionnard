@@ -40,7 +40,7 @@ describe("LoginView", () => {
     localStorage.clear();
     closeSession(); // le jeton d'accès vit en mémoire (Phase 8, lot 5b)
     // jsdom annonce en-US : on fixe la langue de l'interface (textes attendus en français).
-    useLang().setLang("fr");
+    await useLang().setLang("fr");
     await nextTick();
   });
 

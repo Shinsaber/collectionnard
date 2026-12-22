@@ -67,18 +67,12 @@ import { useRoute, useRouter } from "vue-router";
 import { useAuthStore } from "@/stores/auth";
 import { extractApiError } from "@/api/client";
 import AuthShell from "@/components/layout/AuthShell.vue";
+import { safeRedirect } from "@/lib/navigation";
 
 const auth = useAuthStore();
 const router = useRouter();
 const route = useRoute();
 
-/** Page demandée avant la connexion : un chemin interne seulement (jamais `//hôte`). */
-function nextPath(): string {
-  const r = route.query.redirect;
-  return typeof r === "string" && r.startsWith("/") && !r.startsWith("//")
-    ? r
-    : "/";
-}
 const { t } = useI18n();
 
 const username = ref("");
@@ -96,7 +90,7 @@ async function handleLogin() {
   loading.value = true;
   try {
     await auth.login({ username: username.value, password: password.value });
-    router.push(nextPath());
+    router.push(safeRedirect(route.query));
   } catch (e) {
     const err = extractApiError(e);
     errorKey.value =

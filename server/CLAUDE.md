@@ -2,7 +2,9 @@
 
 Module : `github.com/shinsaber/colec` · Entrée : `main.go` · Config par variables
 d'environnement (`config/config.go`) : `DATABASE_URL` et `JWT_SECRET` (≥ 32 caractères) sont
-**obligatoires** (le serveur refuse de démarrer sinon) ; `PORT`, `ACCESS_TOKEN_TTL` (15m),
+**obligatoires** (le serveur refuse de démarrer sinon ; il refuse aussi, dès que `TRUSTED_PROXY=true`, un secret écrit
+dans le dépôt — shell de développement, README, pile de Playwright —, liste `config.PublicJWTSecrets` que le garde
+`TestPublicSecretsListTheRepository` tient à jour, audit S-029) ; `PORT`, `ACCESS_TOKEN_TTL` (15m),
 `REFRESH_TOKEN_TTL` (720h), `LOGIN_RATE_LIMIT` (10/min/IP, deux compteurs : identifiants / session ; à la connexion, autant par nom d'utilisateur en 15 min), `UPLOAD_DIR`, `MAX_UPLOAD_SIZE`, `UPLOAD_RATE_LIMIT` (60 fichiers/h/compte, admins exemptés), `UPLOAD_RATE_BYTES` (300 Mio/h/compte), `UPLOAD_STORAGE_QUOTA` (1 Gio par compte en tout, admins exemptés), `UPLOAD_PURGE_INTERVAL` (24h, `0` désactive la purge automatique), `MAX_IMPORT_SIZE` (20 Mio), `GRAPH_MAX_NODES` (500), `TRUSTED_PROXY` (false), `EXTERNAL_USER_AGENT` (User-Agent envoyé à Wikidata / BnF), `MEMBER_INVITES` (false : seuls les admins invitent), `CATALOG_LICENSE` (vide : licence du catalogue écrite dans son export, `CC0-1.0`, `CC-BY-4.0` ou `CC-BY-SA-4.0`), `LOG_DIR` (vide : sortie standard ; un fichier par jour sinon, production : `/var/log/colec`), `LOG_RETENTION_DAYS` (183), `PROPOSAL_QUOTA` (5), `LOG_FORMAT` (json), `LOG_LEVEL` (info) ont un défaut. `POSTGRES_APP_PASSWORD` n'est lue que
 par `colec-server migrate`, qui ouvre au serveur le rôle `colec_app` (« Rôle de la base » ci-dessous).
 
@@ -13,7 +15,7 @@ par `colec-server migrate`, qui ouvre au serveur le rôle `colec_app` (« Rôle 
 | `model`      | Structs JSON (entités, `*Create`, `*Update`, `Pagination`, `APIError`)                               |
 | `store`      | Interface `Store` (`store.go`) + implémentation pgx (1 fichier/domaine)                              |
 | `handler`    | Handlers HTTP, 1 fichier/domaine ; **toutes les routes** dans `handler.go` → `Router()`              |
-| `middleware` | Six niveaux d'accès du `Router()` : public ; `OptionalAuthenticate` (routes `/public/…`, `/share` : anonyme ou jeton valide) ; `Authenticate` (JWT HS256, `exp` obligatoire ; relit le compte à chaque requête par `UseSessions`, branché par `handler.New` sur `Store.SessionState` : rôle, désactivation → 401 `account_disabled`, compte supprimé ou jeton émis avant `sessions_valid_after` → 401, conditions à accepter mises dans le contexte, `TermsPending` ; audits S-022 et S-026) ; `RequireRole(admin, contributor)` (écriture du catalogue, modération des propositions, import externe) ; `RequireRole(admin, moderator)` (modération des avis, I-1) ; `RequireAdmin` (méta-types, administration, suppression d'item). Plus `RateLimiter` (`/auth/*`, deux compteurs ; clé `RateKey` : l'adresse IPv4, le /64 d'une IPv6, audit S-016 ; `Admit` compte une clé choisie par le handler, comme le nom d'utilisateur de `Login`), `TrustedProxyRealIP`, `RequestLogger` |
+| `middleware` | Six niveaux d'accès du `Router()` : public ; `OptionalAuthenticate` (routes `/public/…`, `/share` : anonyme ou jeton valide) ; `Authenticate` (JWT HS256, `exp` obligatoire ; relit le compte à chaque requête par `UseSessions`, branché par `handler.New` sur `Store.SessionState` : rôle, désactivation → 401 `account_disabled`, compte supprimé ou jeton émis avant `sessions_valid_after` → 401, conditions à accepter mises dans le contexte, `TermsPending` ; audits S-022 et S-026) ; `RequireRole(admin, contributor)` (écriture du catalogue, modération des propositions, import externe) ; `RequireRole(admin, moderator)` (modération des avis, I-1) ; `RequireAdmin` (méta-types, administration, suppression d'item). Plus `RateLimiter` (`/auth/*` et `/notices*`, deux compteurs ; clé `RateKey` : l'adresse IPv4, le /64 d'une IPv6, audit S-016 ; `Admit` compte une clé choisie par le handler, comme le nom d'utilisateur de `Login`), `TrustedProxyRealIP`, `RequestLogger` |
 | `validator`  | `ValidateAttributes(schema, data)` + `FormatValidationError`                                         |
 | `testutil`   | `MockStore` (champs `XxxFn` ; sans `SessionStateFn`, le compte d'un jeton est actif, sans conditions à accepter, avec le rôle de sa fixture : `AdminID`, `ModeratorID`, `ContributorID`, tout autre compte membre), `NewTestServer`, `AdminToken`/`UserToken`, `AuthHeader` ; `RouteHits` : ce que chaque route a répondu aux serveurs de test, statut et code d'erreur (`Answer` ; gardes G1 et G2) |
 | `guard`      | Support des tests de garde : listes d'exceptions `écart \| raison` qui ne font que diminuer (`Load`, `Diff`, `Check`), et listes de déclarations `chose \| raison` (`CheckDeclared` : cookies G15, carte des données personnelles G16) |
@@ -36,7 +38,8 @@ par `colec-server migrate`, qui ouvre au serveur le rôle `colec_app` (« Rôle 
 - Store : renvoyer `store.ErrNotFound` / `store.ErrConflict` ; le handler les traduit en 404 / 409.
 - Handler : utiliser `respondJSON`, `respondError(w, status, code, message)` et
   `respondValidationError` (422) — pas de `w.Write` à la main. Seules exceptions : les pièces jointes d'export
-  (`handler/export.go`, `attachment` + `csv.Writer` ou corps JSON en flux) et `readImport`, qui lit le corps avec sa
+  (`handler/export.go`, `attachment` + `csv.Writer` ou corps JSON en flux ; export du compte, `handler/account_export.go`,
+  `accountStream`, JSON écrit au fil de la lecture) et `readImport`, qui lit le corps avec sa
   propre limite `MAX_IMPORT_SIZE` au lieu de `decodeJSON` (1 Mio). Tout code d'erreur émis par `respondError` est nommé
   par la réponse de même statut de l'opération dans `api/openapi.yaml` (entre accents graves dans sa description, ou
   par son exemple ; composants partagés pour les codes des propositions), listé dans l'`enum` du schéma `Error` et
@@ -142,7 +145,7 @@ par `colec-server migrate`, qui ouvre au serveur le rôle `colec_app` (« Rôle 
   (avec sa règle `ON DELETE`) et toute colonne de `users` figurent dans `store/testdata/personal_data.txt`, avec leur
   sort à la suppression du compte et leur présence dans l'export. Une table qui nomme un membre, ou une règle changée,
   fait échouer le garde tant que sa ligne n'est pas écrite. Un cookie posé par le serveur est un `http.Cookie` au nom
-  littéral, déclaré dans `handler/testdata/cookies.txt` (G15, vide : aucun cookie) ; la CSP de nginx ne nomme aucune
+  littéral, déclaré dans `handler/testdata/cookies.txt` (G15 : une déclaration, le refresh token du lot 5b) ; la CSP de nginx ne nomme aucune
   origine tierce (G14, `TestCSPNamesNoThirdParty`).
 - Schéma : toute clé étrangère a un index dont elle est la première colonne, sauf exception justifiée dans
   `store/testdata/unindexed_foreign_keys.txt` (`TestForeignKeysAreIndexed`, intégration ; audit Q-019). Une table
@@ -216,7 +219,7 @@ par `colec-server migrate`, qui ouvre au serveur le rôle `colec_app` (« Rôle 
   table `notices`, à part de `reports` (notifiant hors compte, cible = adresse). Routes publiques derrière le limiteur
   des routes d'authentification ; `POST /notices` exige un défi `pow` résolu (`GET /notices/challenge`, clé dérivée de
   `JWT_SECRET`, 400 `challenge_failed`) ; nom et e-mail facultatifs pour `child_abuse` seulement. Une adresse (IPv4, ou /64 d'une IPv6) envoie au plus `noticeDailyLimit` (10) signalements reçus par jour (`noticesDaily`, compté une fois le formulaire et le défi acceptés), sans plafond global, qu'un robot atteindrait pour fermer le canal à tous ; un défi émis avant le démarrage du serveur est refusé (audit S-024, décision du mainteneur du 2026-12-22). Lien de suivi : jeton
-  `newToken` montré une fois, hash seul gardé, lu par `GET /notices/status?token=…` (jamais dans un chemin). Décision
+  `newToken` montré une fois, hash seul gardé, lu dans l'en-tête `X-Token` par `GET /notices/status` (jamais dans le chemin ni la requête). Décision
   par la modération (`DecideNotice`, état gardé en SQL, 409 `notice_state`), motifs obligatoires ; `open_notices` dans
   `GET /moderation/count`. Le motif `illegal` des membres passe en tête de la file (`ListModerationQueue`).
 - Exposé des motifs et contestations (`handler/appeal.go`, `store/appeal.go`, Phase 8 lot 4b, migration 036 ; DSA
@@ -268,7 +271,7 @@ par `colec-server migrate`, qui ouvre au serveur le rôle `colec_app` (« Rôle 
   exemplaires.
 - Amis (`handler/friend.go`, `store/friend.go`, P7-2, migrations 022–023) : une ligne par paire (`friendships_pair`), demande par
   nom réservée aux profils visibles du demandeur (sinon 404, comme un nom inconnu : rien à deviner), liens d'ami à usage
-  unique pour les autres (`friend_links`, hash seul, `UseFriendLink` en transaction ; jeton en paramètre de
+  unique pour les autres (`friend_links`, hash seul, `UseFriendLink` en transaction ; jeton dans l'en-tête `X-Token` de
   `GET /friend-links` ou dans le corps de `POST /friend-links/accept`, **jamais dans un chemin**, que les journaux
   gardent : garde `TestNoSecretInPathNorLogs`, audit S-010), demande croisée = acceptation, `BlockUser` rompt l'amitié ; la demande
   d'un bloqué reste muette (cachée par `notBlockedBy`, jamais notifiée) ; une demande reçue se bloque depuis elle-même
@@ -336,9 +339,8 @@ Politique commune au projet : [`docs/tests.md`](../docs/tests.md) (règle 8 du `
   fusionné des tests unitaires et d'intégration (PostgreSQL requis) :
   `go test -tags integration -shuffle=on -coverpkg=./... -coverprofile=cover.out ./... && go run ./internal/tools/covercheck cover.out`.
   Ensemble 84 %, `handler` 84 % (relevé au lot D de l'audit du 2026-12-21), `store` 84 % (relevé au lot E), `connectors` 82 %, `dbmigrate` 75 % (relevé au lot B de l'audit du 2026-12-21), `config` 71 % (relevé au lot 5 de la Phase 8), tout autre paquet
-  de `internal/` 90 % (un nouveau paquet aussi ; `domains` et `model` sont à 90,0 % : tout code ajouté sans test y fait
-  échouer la CI). Jamais baissés sans décision du mainteneur ; `covercheck` échoue sur un plancher à relever (mesure
-  supérieure de 2 points, audit Q-027 : il se relève dans le même commit) ; cibles de la branche `correctifs-audit-2026-11` : `handler` et `store` à 80 %.
+  de `internal/` 90 % (un nouveau paquet aussi ; `domains` est à 90,0 % : tout code ajouté sans test y fait échouer la CI). Jamais baissés sans décision du mainteneur ; `covercheck` échoue sur un plancher à relever (mesure
+  supérieure de 2 points, audit Q-027 : il se relève dans le même commit).
 - **Non-régression** : un bug corrigé (constat d'audit, retour, défaut trouvé en codant) a son test, écrit avant le
   correctif et vu en échec, au niveau le plus bas qui voit le défaut — un défaut de SQL ne se voit pas sur `MockStore`.
   Commentaire d'origine : `// Audit S-008`.

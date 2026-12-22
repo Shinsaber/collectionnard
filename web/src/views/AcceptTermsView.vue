@@ -50,12 +50,13 @@ import LoadError from "@/components/common/LoadError.vue";
 import PageHeader from "@/components/common/PageHeader.vue";
 import LegalArticle from "@/components/legal/LegalArticle.vue";
 import MyDataCard from "@/components/account/MyDataCard.vue";
+import { safeRedirect } from "@/lib/navigation";
 
 const { t } = useI18n();
 const route = useRoute();
 const router = useRouter();
 const auth = useAuthStore();
-const { notifyError, notifySuccess } = useNotify();
+const { notifyError, notifySuccess, notifyWarning } = useNotify();
 
 const doc = ref<LegalDocument | null>(null);
 const loading = ref(true);
@@ -77,19 +78,13 @@ async function load() {
 }
 onMounted(load);
 
-/** Retour à la page demandée, jamais vers un autre site. */
-function target(): string {
-  const r = route.query.redirect;
-  return typeof r === "string" && /^\/(?!\/)/.test(r) ? r : "/";
-}
-
 async function accept() {
   if (!doc.value) return;
   saving.value = true;
   try {
     await auth.acceptTerms(doc.value.version);
     notifySuccess(t("legal.accept.accepted"));
-    await router.replace(target());
+    await router.replace(safeRedirect(route.query));
   } catch (e) {
     if (extractApiError(e).code === "terms_outdated") {
       changed.value = true;
@@ -101,7 +96,7 @@ async function accept() {
 }
 
 async function logout() {
-  await auth.logout();
+  if (!(await auth.logout())) notifyWarning(t("layout.logoutPending"));
   await router.replace({ name: "login" });
 }
 </script>

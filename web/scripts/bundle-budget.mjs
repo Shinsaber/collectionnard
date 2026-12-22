@@ -10,9 +10,13 @@ import process from "node:process";
 import { gzipSync } from "node:zlib";
 
 const KIB = 1024;
-/** Plafonds : mesures du 2026-11-13 (255 KiB, 3 854 KiB) plus une marge ; l'ancien précache (4 186 KiB, police SVG comprise) ne passe pas. */
+/**
+ * Plafonds : mesures du 2026-11-13 (255 KiB, 3 854 KiB) plus une marge ; l'ancien précache (4 186 KiB, police SVG
+ * comprise) ne passe pas. Chargement initial resserré le 2026-12-22 (252 KiB, catalogues des langues autres que le
+ * français chargés à la demande, audit Q-032) : le catalogue anglais (≈ 21 KiB) revenu au démarrage le dépasserait.
+ */
 const BUDGET = {
-  initialGzip: 280 * KIB,
+  initialGzip: 265 * KIB,
   precache: 4100 * KIB,
 };
 

@@ -51,10 +51,10 @@ garde ce comportement à part. Tout composant touché par un lot de l'audit d'er
 Adopté le 2026-11-15 (décision 3 de l'audit d'ergonomie) : l'audit a relevé des défauts que jsdom ne peut pas voir
 (bouton flottant sur la pagination, nom d'un ami écrasé sur un téléphone, cibles trop petites).
 
-- **Ce qu'il vérifie.** Six pages (une collection de 25 lots, la fiche de Breaking Bad, les membres avec une
-  demande d'ami en attente, la page publique de la collection, et depuis le lot 2 le dialogue « Bien reçu » d'un cadeau
-  remis, ouvert par `ouvrir` et seul mesuré, `racine` ; depuis le lot 3, l'étape « Trouver » de l'ajout d'un item,
-  résultats affichés), dans trois projets : `mobile` (375 × 812, tactile),
+- **Ce qu'il vérifie.** Les pages et dialogues de la liste `PAGES` de `web/e2e/layout.spec.ts`, qui fait foi (entre
+  autres une collection de 25 lots, la fiche de Breaking Bad, une demande d'ami en attente, un dialogue ouvert par
+  `ouvrir` et seul mesuré, `racine`, et depuis la Phase 8 et le lot M6 les pages des visiteurs et la lecture de texte),
+  dans trois projets : `mobile` (375 × 812, tactile),
   `tablette` (768 × 1024, tactile), `bureau` (1 280 × 800, souris). Sept règles (`web/e2e/mesures.ts`) : pas de
   défilement en largeur, ni de la page ni du corps d'un dialogue ; toute cible active d'au moins **44 × 44 px au toucher** (`pointer: coarse` ; WCAG 2.5.5,
   guides d'Apple et de Google) et **24 × 24 px à la souris** (WCAG 2.5.8, exception d'espacement comprise), un lien
@@ -261,7 +261,7 @@ une est une décision du mainteneur. Ces listes ne fondent pas : elles suivent c
 | Imports hors de `web/` | Aucun import relatif de `web/src` ne sort de `web/`, seul contexte de l'image du front (`npm run build` vérifie aussi les types des tests) | `web/src/conventions.test.ts` | en place (2026-11-14, après la branche) |
 | Lecture de `x-order` (Go) | Seul `label.PropertyKeys` lit `x-order` ; `privacy.StripSchema` n'en retire que les clés cachées | `label/label_test.go` (`TestXOrderReadByLabelOnly`) | en place (2026-11-14, point du lot F tranché) |
 | Notices des modules Go | Tout module compilé dans le serveur (`go list -deps`) a un fichier de licence à sa racine, que la construction de l'image réunit dans `/usr/share/licenses/colec-server/` ; la bibliothèque standard aussi, vérifiée par la construction (le Go de Nix n'a pas son `LICENSE`) | `internal/tools/notices` (`TestEveryModuleOfTheServerHasALicence`), `server/Dockerfile` | en place (2026-11-23, Phase 8 lot 7) |
-| Budget du bundle | Chargement initial (chunk d'entrée et ses imports statiques, gzip) et précache du service worker sous leurs plafonds ; la police SVG de primeicons hors du précache ; la fiche d'un item n'embarque pas markdown-it | `web/scripts/bundle-budget.mjs`, `npm run budget` après `npm run build` | en place (lot G : 255 KiB pour 280, 3 854 KiB pour 4 100) |
+| Budget du bundle | Chargement initial (chunk d'entrée et ses imports statiques, gzip) et précache du service worker sous leurs plafonds ; la police SVG de primeicons hors du précache ; la fiche d'un item n'embarque pas markdown-it | `web/scripts/bundle-budget.mjs`, `npm run budget` après `npm run build` | en place (lot G : 255 KiB pour 280, 3 854 KiB pour 4 100 ; chargement initial resserré à 265 KiB le 2026-12-22, mesure 252, Q-032) |
 | G9 — sélection par ligne de tableau | Un `ElTable` qui choisit une ligne (`@current-change`, `@row-click`) porte un `RouterLink` : Element Plus 2.14 ne donne le focus à aucune ligne (U-003) | `web/src/conventions.test.ts` ; `tests/row-selection.json` | en place (2026-11-15, 2 exceptions : U-003, U-007 ; U-007 seule depuis le lot 3) |
 | G10 — contrastes des jetons | Les couples de `tests/contrast-pairs.json` (textes, liens, boutons, étoiles, texte indicatif, contour des champs) atteignent 4,5:1 pour un texte, 3:1 pour un graphique ou un contour, dans les deux thèmes ; jetons lus dans `main.css` | idem ; exceptions dans `tests/contrast-pairs.json` | en place (2026-11-15, 7 exceptions : U-014, U-059 ; vide depuis le lot 2) |
 | G11 — pagination affichée | Un `.vue` qui appelle `usePagination` contient une `ElPagination` (U-001) | idem ; `tests/pagination.json` | en place (2026-11-15, 1 exception : U-001 ; vide depuis le lot 1) |
@@ -272,7 +272,7 @@ une est une décision du mainteneur. Ces listes ne fondent pas : elles suivent c
 | Version de Playwright | `@playwright/test` est épinglé sur la version de Playwright de nixpkgs (`PLAYWRIGHT_DRIVER_VERSION`, exportée par le flake) : sinon il cherche une révision de Chromium que le shell n'a pas | `web/src/conventions.test.ts` | en place (2026-11-15) |
 | G13 — stockages du navigateur déclarés | Seuls `lib/storage.ts` (registre : clé, stockage, motif d'exemption de consentement, durée), `lib/offlineDb.ts` et `lib/offlineCovers.ts` touchent à `localStorage`, `sessionStorage`, IndexedDB ou Cache Storage, chacun à ses API ; aucun `document.cookie` ni `cookieStore` ; aucun nom de base ou de cache en chaîne ; chaque entrée du registre sert encore, une seule par clé. La politique de confidentialité liste le registre (Phase 8) | `web/src/conventions.test.ts` | en place (2026-11-20, Phase 8 lot 0, sans exception) |
 | G14 — aucune origine tierce | La `Content-Security-Policy` de `nginx-security-headers.conf`, seule du front, n'autorise que `'self'`, `'none'`, `'unsafe-inline'`, `'wasm-unsafe-eval'`, `data:` et `blob:`, et a un `default-src` ; `index.html` ne charge rien d'ailleurs. Un tiers appelé par le navigateur obligerait à revoir le consentement (`docs/phases/ouverture-publique.md` § 2.1) | `handler/guards_test.go` (`TestCSPNamesNoThirdParty`) | en place (2026-11-20, Phase 8 lot 0) |
-| G15 — cookies déclarés | Tout cookie posé par le serveur (littéral `http.Cookie` au nom littéral ; aucun en-tête `Set-Cookie` écrit à la main) est déclaré avec sa finalité | `handler/guards_test.go` (`TestCookiesAreDeclared`) ; `testdata/cookies.txt` (déclarations, lues par `guard.CheckDeclared`) | en place (2026-11-20, Phase 8 lot 0 : aucun cookie) |
+| G15 — cookies déclarés | Tout cookie posé par le serveur (littéral `http.Cookie` au nom littéral ; aucun en-tête `Set-Cookie` écrit à la main) est déclaré avec sa finalité | `handler/guards_test.go` (`TestCookiesAreDeclared`) ; `testdata/cookies.txt` (déclarations, lues par `guard.CheckDeclared`) | en place (2026-11-20, Phase 8 lot 0 ; une déclaration depuis le lot 5b : le refresh token) |
 | G16 — carte des données personnelles | Toute clé étrangère vers `users` (avec sa règle `ON DELETE`) et toute colonne de `users` et de `closed_accounts` et de `content_traces` sont déclarées avec leur sort à la suppression du compte et leur présence dans l'export, comme les cibles sans clé étrangère (`target_id` d'une table qui a `target_kind`, audit C-024) ; une colonne de `users` copiée dans `closed_accounts` le dit dans sa déclaration | `store/schema_guards_integration_test.go` (`TestPersonalDataIsMapped`, `TestClosedAccountColumnsReferToClosedAccounts`, intégration) ; `store/testdata/personal_data.txt` (déclarations) | en place (2026-11-20, Phase 8 lot 0 : 47 colonnes) |
 | Export du compte ↔ carte | Toute table dont la carte des données personnelles déclare une colonne exportée a sa section dans `GET /me/export`, et toute section est une telle table (ou l'atteint par une collection, ou en est une moitié : emprunts, cadeaux reçus) | `store/account_sections_test.go` (`TestAccountExportCoversPersonalData`, unitaire) | en place (2026-11-21, Phase 8 lot 2) |
 
@@ -315,10 +315,10 @@ une est une décision du mainteneur. Ces listes ne fondent pas : elles suivent c
 
 | Contrôle | Job | Commande |
 | --- | --- | --- |
-| Tests unitaires Go, gardes G1 à G4 | `go` | `go test -race -shuffle=on ./...` |
+| Tests unitaires Go, gardes G1 à G4, G14 et G15 | `go` | `go test -race -shuffle=on ./...` |
 | Intégration et profil de couverture | `go-integration` | `go test -tags integration -shuffle=on -coverpkg=./... -coverprofile=cover.out ./...` (tous les paquets) |
 | Planchers Go | `go-integration` | `go run ./internal/tools/covercheck cover.out` |
-| Tests du front, gardes G5 à G12, axe-core, versions de Node et de Playwright, planchers | `web` | `npm run test:coverage` (seuils dans `scripts/coverage-floors.mjs`, puis le cliquet) |
+| Tests du front, gardes G5 à G13, axe-core, versions de Node et de Playwright, planchers | `web` | `npm run test:coverage` (seuils dans `scripts/coverage-floors.mjs`, puis le cliquet) |
 | Budget du bundle | `web` | `npm run budget` après `npm run build` |
 | Mise en page dans un navigateur, écarts connus | `e2e` | `nix develop .#e2e -c npm run e2e` (pile jetable, Chromium de nixpkgs) |
 | Les deux images se construisent | `images-build`, sur les pull requests | `docker/build-push-action`, sans publication, `linux/amd64` |

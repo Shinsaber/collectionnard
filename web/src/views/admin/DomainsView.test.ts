@@ -53,7 +53,7 @@ describe("DomainsView", () => {
     setActivePinia(createPinia());
     api.list.mockReset();
     api.install.mockReset();
-    useLang().setLang("fr");
+    await useLang().setLang("fr");
     await nextTick();
   });
 

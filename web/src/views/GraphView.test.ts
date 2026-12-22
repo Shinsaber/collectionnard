@@ -172,7 +172,7 @@ describe("GraphView", () => {
       page([metaType("Edition"), metaType("Volume")]),
     );
     api.relationTypes.mockResolvedValue(page([metaType("contains_volume")]));
-    useLang().setLang("fr");
+    await useLang().setLang("fr");
     await nextTick();
   });
   afterEach(() => {
@@ -330,7 +330,7 @@ describe("GraphView", () => {
   it("change les libellés avec la langue sans recharger le graphe", async () => {
     api.graph.mockResolvedValue(graph());
     const { w } = await mountView();
-    useLang().setLang("en");
+    await useLang().setLang("en");
     await nextTick();
     const cy = lastCy();
     expect(cy.nodes.map((n) => n.data("title"))).toEqual([
