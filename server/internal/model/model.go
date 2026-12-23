@@ -324,6 +324,45 @@ type CollectionItemUpdate struct {
 	Quantity   *int            `json:"quantity,omitempty"` // absent: unchanged
 }
 
+// MaxBatch bounds the items or lots of one batch action.
+const MaxBatch = 500
+
+// CollectionItemsAdd adds several items at once, one new lot each, with the same attributes and quantity.
+type CollectionItemsAdd struct {
+	ItemIDs    []uuid.UUID     `json:"item_ids"`
+	Attributes json.RawMessage `json:"attributes,omitempty"`
+	Quantity   *int            `json:"quantity,omitempty"` // absent: 1
+}
+
+// CollectionLotsUpdate writes the given properties in every lot; the others are unchanged.
+type CollectionLotsUpdate struct {
+	LotIDs     []uuid.UUID     `json:"lot_ids"`
+	Attributes json.RawMessage `json:"attributes"`
+}
+
+// CollectionLotsMove moves lots to another collection of the user; Attributes
+// replace theirs when the collection type changes.
+type CollectionLotsMove struct {
+	LotIDs       []uuid.UUID     `json:"lot_ids"`
+	CollectionID uuid.UUID       `json:"collection_id"`
+	Attributes   json.RawMessage `json:"attributes,omitempty"`
+}
+
+// CollectionLotsRemove removes several lots.
+type CollectionLotsRemove struct {
+	LotIDs []uuid.UUID `json:"lot_ids"`
+}
+
+// ItemIDs names several items of the catalogue.
+type ItemIDs struct {
+	ItemIDs []uuid.UUID `json:"item_ids"`
+}
+
+// BatchResult counts the lots of a batch action.
+type BatchResult struct {
+	Count int `json:"count"`
+}
+
 // CollectionLotSplit moves Quantity copies of a lot to a new lot of the same item.
 type CollectionLotSplit struct {
 	Quantity   int             `json:"quantity"`

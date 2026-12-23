@@ -87,7 +87,11 @@ import type {
   CollectionUpdate,
   CollectionItem,
   CollectionItemAdd,
+  BatchResult,
   CollectionItemUpdate,
+  CollectionItemsAdd,
+  CollectionLotsMove,
+  CollectionLotsUpdate,
   GraphResponse,
   Stats,
   MeStats,
@@ -750,6 +754,13 @@ export const itemApi = {
         params,
       })
       .then((r) => r.data),
+  /** Ceux de ces items que contiennent mes collections (`MAX_BATCH` au plus). */
+  ownedAmong: (itemIds: string[]) =>
+    http
+      .post<RelatedItemCollections[]>("/items/collections", {
+        item_ids: itemIds,
+      })
+      .then((r) => r.data),
   /** Items liés présents dans mes collections (indicateur de la liste des relations). */
   relatedCollections: (id: string) =>
     http
@@ -805,6 +816,25 @@ export const collectionApi = {
   addItem: (collectionId: string, data: CollectionItemAdd) =>
     http
       .post<CollectionItem>(`/collections/${collectionId}/items`, data)
+      .then((r) => r.data),
+  /** Actions groupées, tout ou rien (`MAX_BATCH` au plus). */
+  addItems: (collectionId: string, data: CollectionItemsAdd) =>
+    http
+      .post<BatchResult>(`/collections/${collectionId}/items/batch`, data)
+      .then((r) => r.data),
+  updateLots: (collectionId: string, data: CollectionLotsUpdate) =>
+    http
+      .post<BatchResult>(`/collections/${collectionId}/lots/batch/update`, data)
+      .then((r) => r.data),
+  moveLots: (collectionId: string, data: CollectionLotsMove) =>
+    http
+      .post<BatchResult>(`/collections/${collectionId}/lots/batch/move`, data)
+      .then((r) => r.data),
+  removeLots: (collectionId: string, lotIds: string[]) =>
+    http
+      .post<BatchResult>(`/collections/${collectionId}/lots/batch/remove`, {
+        lot_ids: lotIds,
+      })
       .then((r) => r.data),
   /** Lot (P7-1) : routes adressées par l'identifiant du lot, pas de l'item. */
   updateLot: (

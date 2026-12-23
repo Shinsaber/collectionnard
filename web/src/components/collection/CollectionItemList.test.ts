@@ -1,7 +1,9 @@
 import { mount } from "@vue/test-utils";
 import ElementPlus from "element-plus";
 import { describe, expect, it } from "vitest";
+import { nextTick } from "vue";
 import type { CollectionItem } from "@/api/types";
+import { useLotSelection } from "@/composables/useLotSelection";
 import CollectionItemList from "./CollectionItemList.vue";
 
 function lot(quantity: number): CollectionItem {
@@ -41,5 +43,21 @@ describe("CollectionItemList (P7-1)", () => {
     const w = mountList([lot(1), lot(3)]);
     expect(columns(w)).toContain("Qté");
     expect(w.text()).toContain("3 exemplaires"); // pastille des cartes mobiles
+  });
+
+  it("en sélection, une case par lot à la place des actions, et une pour la page", async () => {
+    const selection = useLotSelection();
+    const w = mountList([lot(1), lot(3)]);
+    expect(w.find('[data-test="select-card"]').exists()).toBe(false);
+    await w.setProps({ selection });
+    selection.setActive(true);
+    await nextTick();
+    expect(w.find('[data-test="lot-actions"]').exists()).toBe(false);
+    await w.find('[data-test="select-card"]').setValue(true);
+    expect([...selection.lots.keys()]).toEqual(["l1"]);
+    await w.find('label input[type="checkbox"]').trigger("change"); // toute la page (cartes)
+    expect(selection.count).toBe(2);
+    await w.findAll('[data-test="select-row"]')[0]!.trigger("change");
+    expect([...selection.lots.keys()]).toEqual(["l3"]);
   });
 });

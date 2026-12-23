@@ -59,6 +59,7 @@ const en: typeof fr = {
       "Impossible sort: sorting by an attribute requires a collection that accepts a single item type",
     invalid_quantity:
       "Impossible quantity: from 1 to 100,000 copies, and a split lot keeps at least one",
+    lot_lent: "One of these lots is on loan: end its loans first.",
     lots_not_mergeable:
       "Only two different lots of the same item can be merged",
     account_disabled:

@@ -359,5 +359,7 @@ seulement, autres ordres d'épisodes par `EpisodeOrder` et `arranges_episode` ; 
 texte par langue dans la langue du lecteur, en-tête `Accept-Language` ; Person masquée par défaut), puis **lot 4 le même
 jour** (musique et jeux : `formats` multiples pour l'édition musicale et l'édition vidéo, `performed_by` et `credited` vers
 Person ou Artist, rapprochés par identifiant dans les deux types, `soundtrack_of`, vinyles ; `Game.kind`, `extended_by`,
-`reworked_as`, saga et équipe d'un jeu ; liste des écarts de G17 vide). La 1.0 part d'une base
+`reworked_as`, saga et équipe d'un jeu ; liste des écarts de G17 vide), puis **lot 5 le même jour** (ajout groupé :
+`POST /collections/{id}/items/batch` et `/collections/{collectionId}/lots/batch/{update,move,remove}`, tout ou rien ; `BatchAddDialog` ouvert depuis la
+fiche d'un parent, « Scanner » et la fin d'un import ; sélection de lots `useLotSelection`). La 1.0 part d'une base
 vide : perte de données acceptée.

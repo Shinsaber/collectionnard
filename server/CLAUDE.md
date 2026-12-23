@@ -271,6 +271,14 @@ par `colec-server migrate`, qui ouvre au serveur le rôle `colec_app` (« Rôle 
   `item_type_id` ; `default_sort` vérifié par `checkCollectionSettings` (422 `invalid_sort`), appliqué sans `sort` par
   `applyDefaultSort`, pages publiques comprises, ignoré s'il ne s'applique plus. Statistiques pondérées par la quantité (`collstats.Entry.Quantity`) ; `item_count` = items distincts, `copy_count` =
   exemplaires.
+- Actions groupées (`handler/collection_batch.go`, `store/collection_batch.go`, version 1.0 lot 5) : 1 à `model.MaxBatch` (500)
+  identifiants distincts, **tout ou rien** en une transaction. `AddCollectionItems` crée un lot par item, dans l'ordre reçu ;
+  `UpdateCollectionLots` fusionne les seules propriétés données, chaque résultat validé par le handler (`check`) sous le
+  verrou ; `MoveCollectionLots` garde les attributs vers le même type et les remplace vers un autre ; `RemoveCollectionLots`.
+  `lockLots` verrouille dans l'ordre des id, et répond 404 si un lot manque à la collection. Un lot prêté refuse le retrait et le
+  départ vers un type non `x-lendable` (`ErrLotLent` → 409 `lot_lent`) ; un lot qui quitte une liste `x-reservable` laisse
+  ses réservations (offrant prévenu) et vaut réception de ses remises. `POST /items/collections` : lots du lecteur pour
+  une liste d'items.
 - Amis (`handler/friend.go`, `store/friend.go`, P7-2, migrations 022–023) : une ligne par paire (`friendships_pair`), demande par
   nom réservée aux profils visibles du demandeur (sinon 404, comme un nom inconnu : rien à deviner), liens d'ami à usage
   unique pour les autres (`friend_links`, hash seul, `UseFriendLink` en transaction ; jeton dans l'en-tête `X-Token` de

@@ -510,6 +510,11 @@ func (s *PgStore) ListRelatedItemCollections(ctx context.Context, userID, itemID
 	if err != nil {
 		return nil, err
 	}
+	return collectMemberships(rows)
+}
+
+// collectMemberships groups by item the lots of rows, sorted by item.
+func collectMemberships(rows pgx.Rows) ([]model.RelatedItemCollections, error) {
 	defer rows.Close()
 	result := []model.RelatedItemCollections{}
 	for rows.Next() {

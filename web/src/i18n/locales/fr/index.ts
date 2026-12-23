@@ -4,6 +4,7 @@ import account from "./account";
 import admin from "./admin";
 import articles from "./articles";
 import auth from "./auth";
+import batch from "./batch";
 import collections from "./collections";
 import common from "./common";
 import dashboard from "./dashboard";
@@ -35,6 +36,7 @@ const fr = {
   admin,
   articles,
   auth,
+  batch,
   collections,
   common,
   dashboard,

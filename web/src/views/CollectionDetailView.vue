@@ -59,11 +59,13 @@
       <ElTabPane :label="t('stats.itemsTab')" name="items">
         <CollectionItemsToolbar
           v-model="lotQuery"
+          :selecting="selection.active"
           :types="filterTypes"
           :specialized-type-id="
             collection ? specializedTypeId(collection) : undefined
           "
           @change="onFilter"
+          @update:selecting="selection.setActive"
         />
         <CollectionItemList
           :items="items.data.value"
@@ -71,6 +73,7 @@
           :schema="schema"
           :loading="items.loading.value"
           :lendable="lendable"
+          :selection="selection"
           @edit="(ci) => lotDialogs?.open('edit', ci)"
           @split="(ci) => lotDialogs?.open('split', ci)"
           @merge="(ci) => lotDialogs?.open('merge', ci)"
@@ -100,8 +103,17 @@
       </ElTabPane>
     </ElTabs>
 
+    <!-- Hors des onglets, dont le contenu rogné empêcherait la barre de coller au bas de l'écran. -->
+    <LotSelectionBar
+      v-if="selection.active && tab === 'items'"
+      :collection="collection"
+      :selection="selection"
+      @changed="afterChange"
+    />
+
     <!-- Mobile : ajout en bouton flottant, au-dessus de la barre d'onglets. -->
     <button
+      v-if="!selection.active"
       type="button"
       class="fixed right-4 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-10 flex h-14 items-center gap-2 rounded-2xl bg-primary px-5 font-semibold text-primary-ink shadow-primary md:hidden"
       data-fab
@@ -160,6 +172,7 @@ import { useAnnounce } from "@/composables/useAnnounce";
 import { useNotify } from "@/composables/useNotify";
 import { useConfirmDialog } from "@/composables/useConfirmDialog";
 import { useQueryState } from "@/composables/useQueryState";
+import { useLotSelection } from "@/composables/useLotSelection";
 import { useLotQueryUrl } from "@/composables/useLotQueryUrl";
 import { MOBILE_QUERY, useMediaQuery } from "@/composables/useMediaQuery";
 import { isLendable, itemLabel, typeTitle, type Schema } from "@/lib/schema";
@@ -175,6 +188,7 @@ import CollectionAddItemDialog from "@/components/collection/CollectionAddItemDi
 import CollectionItemList from "@/components/collection/CollectionItemList.vue";
 import CollectionItemsToolbar from "@/components/collection/CollectionItemsToolbar.vue";
 import CollectionEditDialog from "@/components/collection/CollectionEditDialog.vue";
+import LotSelectionBar from "@/components/collection/LotSelectionBar.vue";
 import LotDialogs from "@/components/collection/LotDialogs.vue";
 import CollectionShareDialog from "@/components/sharing/CollectionShareDialog.vue";
 import { defaultDelimiter } from "@/lib/csv";
@@ -257,6 +271,8 @@ const addVisible = ref(false);
 const shareVisible = ref(false);
 // Incrémenté à chaque modification : l'onglet Statistiques se recharge.
 const statsVersion = ref(0);
+
+const selection = useLotSelection();
 
 // Dialogues d'un lot (P7-1, P7-3, P7-4b).
 const lotDialogs = ref<InstanceType<typeof LotDialogs> | null>(null);

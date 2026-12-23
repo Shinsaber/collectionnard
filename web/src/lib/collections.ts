@@ -18,6 +18,15 @@ export function acceptedTypeIds(
   return both.length ? both : limit; // liste vidée par un resserrement ultérieur du type
 }
 
+/** La collection accepte-t-elle les items de ce type ? */
+export function acceptsType(
+  c: Pick<Collection, "item_type_ids" | "collection_type">,
+  typeId: string,
+): boolean {
+  const ids = acceptedTypeIds(c);
+  return ids.length === 0 || ids.includes(typeId);
+}
+
 /** Seul type d'item d'une collection spécialisée (tris par ses attributs), sinon `undefined`. */
 export function specializedTypeId(
   c: Pick<Collection, "item_type_ids" | "collection_type">,

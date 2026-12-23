@@ -73,6 +73,7 @@ const stubs = {
   ItemCover: true,
   ItemCollectionsCard: true,
   RelationTree: true,
+  BatchAddDialog: true,
   ItemGallery: true,
   AddToCollectionDialog: true,
   RelationCreateDialog: true,

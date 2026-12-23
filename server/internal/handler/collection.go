@@ -361,7 +361,7 @@ func validQuantity(w http.ResponseWriter, quantity int) bool {
 	return true
 }
 
-// respondLotError translates the errors of a split or a merge.
+// respondLotError translates the errors of an action on lots.
 func respondLotError(w http.ResponseWriter, r *http.Request, err error) {
 	switch {
 	case errors.Is(err, store.ErrInvalidQuantity):
@@ -371,6 +371,11 @@ func respondLotError(w http.ResponseWriter, r *http.Request, err error) {
 	case errors.Is(err, store.ErrNotMergeable):
 		respondError(w, http.StatusUnprocessableEntity, "lots_not_mergeable",
 			"only two different lots of the same item can be merged")
+	case errors.Is(err, store.ErrItemTypeNotAllowed):
+		respondError(w, http.StatusUnprocessableEntity, "item_type_not_allowed",
+			"the collection does not accept the type of one of the items")
+	case errors.Is(err, store.ErrLotLent):
+		respondError(w, http.StatusConflict, "lot_lent", "one of the lots is on loan: end its loans first")
 	default:
 		handleStoreError(w, r, err)
 	}

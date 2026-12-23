@@ -61,6 +61,7 @@ export default {
       "Tri impossible : un tri par attribut demande une collection qui n'accepte qu'un type d'item",
     invalid_quantity:
       "Quantité impossible : de 1 à 100 000 exemplaires, et un lot scindé en garde au moins un",
+    lot_lent: "Un de ces lots est prêté : terminez ses prêts d'abord.",
     lots_not_mergeable:
       "Seuls deux lots différents du même item peuvent fusionner",
     account_disabled:

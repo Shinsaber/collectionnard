@@ -279,6 +279,10 @@ func (h *Handler) Router() chi.Router {
 		r.Delete("/api/v1/collections/{id}/share-links/{linkId}", h.RevokeShareLink)
 		r.Get("/api/v1/collections/{id}/items", h.ListCollectionItems)
 		r.Post("/api/v1/collections/{id}/items", h.AddItemToCollection)
+		r.Post("/api/v1/collections/{id}/items/batch", h.AddItemsToCollection)
+		r.Post("/api/v1/collections/{collectionId}/lots/batch/update", h.UpdateCollectionLots)
+		r.Post("/api/v1/collections/{collectionId}/lots/batch/move", h.MoveCollectionLots)
+		r.Post("/api/v1/collections/{collectionId}/lots/batch/remove", h.RemoveCollectionLots)
 		r.Put("/api/v1/collections/{collectionId}/lots/{lotId}", h.UpdateCollectionItem)
 		r.Delete("/api/v1/collections/{collectionId}/lots/{lotId}", h.RemoveItemFromCollection)
 		r.Post("/api/v1/collections/{collectionId}/lots/{lotId}/split", h.SplitCollectionLot)
@@ -352,6 +356,7 @@ func (h *Handler) Router() chi.Router {
 		})
 
 		r.Post("/api/v1/items/duplicates", h.FindDuplicates)
+		r.Post("/api/v1/items/collections", h.ListItemsCollections)
 
 		// Sources externes (Wikidata, BnF, MusicBrainz, TVmaze) : recherche et aperçu pour tous ;
 		// un membre en fait une proposition (P4-3b), un contributeur importe directement.

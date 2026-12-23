@@ -12,6 +12,7 @@ import type {
 } from "@/api/types";
 import fixtures from "../../../tests/fixtures/seed-schemas.json";
 import { dragonBallPlan, MANGA } from "../../../tests/fixtures/external-plan";
+import BatchAddDialog from "@/components/collection/BatchAddDialog.vue";
 import ExternalImportView from "./ExternalImportView.vue";
 
 const api = vi.hoisted(() => ({
@@ -135,7 +136,10 @@ describe("ExternalImportView", () => {
         report(dryRun),
     );
     const w = mount(ExternalImportView, {
-      global: { plugins: [ElementPlus], stubs: { RouterLink: true } },
+      global: {
+        plugins: [ElementPlus],
+        stubs: { RouterLink: true, BatchAddDialog: true },
+      },
     });
     await flushPromises();
     expect(button(w, "Aperçu").attributes("disabled")).toBeDefined();
@@ -204,6 +208,19 @@ describe("ExternalImportView", () => {
       "Résultat de l'import",
     );
     expect(w.html()).toContain("/items/e0000000-0000-0000-0000-000000000900");
+    // Les items écrits s'ajoutent d'un coup à une collection (version 1.0, lot 5).
+    await w.get('[data-test="external-collect"]').trigger("click");
+    const batch = w.findComponent(BatchAddDialog);
+    expect(batch.props("visible")).toBe(true);
+    expect(batch.props("preselect")).toBe(false);
+    expect(batch.props("candidates")).toEqual([
+      {
+        id: "e0000000-0000-0000-0000-000000000900",
+        typeId: MANGA,
+        label: "Dragon Ball",
+        rank: [],
+      },
+    ]);
     // Les 4 étapes passent au vert.
     expect(
       w.findAll('[data-test="steps"] .el-step__head.is-success'),

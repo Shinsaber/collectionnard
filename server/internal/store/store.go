@@ -275,6 +275,12 @@ type Store interface {
 	AddCollectionItem(ctx context.Context, collectionID uuid.UUID, in model.CollectionItemAdd) (*model.CollectionItem, error)
 	UpdateCollectionItem(ctx context.Context, collectionID, lotID uuid.UUID, in model.CollectionItemUpdate) (*model.CollectionItem, error)
 	RemoveCollectionItem(ctx context.Context, collectionID, lotID uuid.UUID) error
+	// Batch actions, all or nothing (collection_batch.go).
+	AddCollectionItems(ctx context.Context, collectionID uuid.UUID, in model.CollectionItemsAdd, accepted []uuid.UUID) (int, error)
+	UpdateCollectionLots(ctx context.Context, collectionID uuid.UUID, in model.CollectionLotsUpdate, check func(attrs json.RawMessage) error) (int, error)
+	MoveCollectionLots(ctx context.Context, collectionID uuid.UUID, lotIDs []uuid.UUID, to LotDestination) (int, error)
+	RemoveCollectionLots(ctx context.Context, collectionID uuid.UUID, lotIDs []uuid.UUID) (int, error)
+	ListItemsCollections(ctx context.Context, userID uuid.UUID, itemIDs []uuid.UUID) ([]model.RelatedItemCollections, error)
 	SplitCollectionLot(ctx context.Context, collectionID, lotID uuid.UUID, quantity int, attrs json.RawMessage) (*model.CollectionItem, error)
 	MergeCollectionLots(ctx context.Context, collectionID, lotID, into uuid.UUID, galleries []string) (*model.CollectionItem, error)
 

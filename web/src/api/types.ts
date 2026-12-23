@@ -733,6 +733,34 @@ export interface CollectionItemUpdate {
   quantity?: number;
 }
 
+/** Items ou lots d'une action groupée (`model.MaxBatch`). */
+export const MAX_BATCH = 500;
+
+/** Ajout de plusieurs items : un nouveau lot chacun, mêmes attributs, même quantité. */
+export interface CollectionItemsAdd {
+  item_ids: string[];
+  attributes?: Record<string, unknown>;
+  quantity?: number;
+}
+
+/** Propriétés écrites dans plusieurs lots ; les autres ne changent pas. */
+export interface CollectionLotsUpdate {
+  lot_ids: string[];
+  attributes: Record<string, unknown>;
+}
+
+/** Déplacement de lots ; `attributes` remplace les leurs si le type de collection change. */
+export interface CollectionLotsMove {
+  lot_ids: string[];
+  collection_id: string;
+  attributes?: Record<string, unknown>;
+}
+
+/** Lots créés, modifiés, déplacés ou retirés par une action groupée. */
+export interface BatchResult {
+  count: number;
+}
+
 /** Bornes de `quantity` (CHECK de la migration 020). */
 export const MAX_QUANTITY = 100000;
 

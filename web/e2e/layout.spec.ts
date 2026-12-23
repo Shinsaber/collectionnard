@@ -70,6 +70,64 @@ const PAGES: Page[] = [
     rangees: ['.el-dialog [data-test="search-row"]'],
   },
   {
+    // Ajout groupé depuis la fiche d'une série (version 1.0, lot 5) : ses saisons, à cocher une à une ou par numéros.
+    nom: "ajout groupé",
+    chemin: (d) => `/items/${d.itemId}`,
+    compte: "shinsaber",
+    ouvrir: async (onglet) => {
+      await onglet.locator('[data-test="add-parts"]').click();
+      const dialogue = onglet.locator(".el-dialog").filter({ visible: true });
+      await dialogue
+        .getByRole("radio", { name: /Bibliothèque de contrôle/ })
+        .check();
+      await dialogue.locator('[data-test="batch-next"]').click();
+      await expect(
+        dialogue.locator('[data-test="batch-item"]').first(),
+      ).toBeVisible();
+    },
+    racine: ".el-dialog",
+    rangees: ['.el-dialog [data-test="batch-ranks"] > div'],
+  },
+  {
+    // Sélection de plusieurs lots : cases, et barre d'actions collée au bas de l'écran (version 1.0, lot 5).
+    nom: "sélection de lots",
+    chemin: (d) => `/collections/${d.collectionId}`,
+    compte: "shinsaber",
+    ouvrir: async (onglet) => {
+      await onglet.locator('[data-test="toolbar-select"]').click();
+      await onglet
+        .locator(
+          '[data-test="select-row"]:visible, [data-test="select-card"]:visible',
+        )
+        .first()
+        .check();
+      await expect(
+        onglet.locator('[data-test="selection-remove"]'),
+      ).toBeEnabled();
+    },
+    rangees: ['[data-test="collection-toolbar"]', "[data-selection-bar]"],
+  },
+  {
+    // Dialogue ouvert depuis la barre collante : enfermé dans son plan, il passait sous la barre d'onglets.
+    nom: "déplacement de lots",
+    chemin: (d) => `/collections/${d.collectionId}`,
+    compte: "shinsaber",
+    ouvrir: async (onglet) => {
+      await onglet.locator('[data-test="toolbar-select"]').click();
+      await onglet
+        .locator(
+          '[data-test="select-row"]:visible, [data-test="select-card"]:visible',
+        )
+        .first()
+        .check();
+      await onglet.locator('[data-test="selection-move"]').click();
+      await expect(
+        onglet.locator(".el-dialog").filter({ visible: true }),
+      ).toBeVisible();
+    },
+    racine: ".el-dialog",
+  },
+  {
     nom: "cadeau reçu",
     chemin: (d) => `/collections/${d.wishlistId}`,
     compte: "shinsaber",

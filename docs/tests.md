@@ -150,6 +150,7 @@ l'audit d'ergonomie (2026-11-17) : ensemble **84 / 81 / 75 / 85 %** (84,2 / 81,6
 instructions et lignes de `src/lib/**` dépassaient sans doute déjà leur plancher de 2 points aux lots précédents. Lot E de
 la même branche, avec les tests du store d'authentification et des relations de la fiche : ensemble **86 / 83 / 77 / 87 %**
 (86,2 / 83,4 / 77,1 / 87,7 %) ; le cliquet `scripts/coverage-ratchet.mjs` tient désormais ces planchers (audit Q-027).
+Version 1.0, lot 5 (2026-12-23) : `src/lib/**` **92 / 89 / 94 / 94 %** (93,2 / 89,5 / 94,2 / 94,6 %), l'ensemble inchangé.
 
 Pour situer le reste (lignes, au lot C) : `stores` 71 %, `components` 56 %, `composables` 53 %, `views/admin` 45 %,
 `views` 37 %, `api` 28 % (`client.ts` est une suite d'appels que les tests remplacent par des doubles). 42 fichiers

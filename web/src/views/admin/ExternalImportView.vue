@@ -147,9 +147,20 @@
               t("admin.external.openWork")
             }}</ElButton>
           </RouterLink>
+          <ElButton
+            v-if="imported.length"
+            data-test="external-collect"
+            @click="batchVisible = true"
+            >{{ t("batch.addParts") }}…</ElButton
+          >
           <ElButton @click="restart">{{
             t("admin.external.restart")
           }}</ElButton>
+          <BatchAddDialog
+            v-model:visible="batchVisible"
+            :candidates="imported"
+            :preselect="false"
+          />
         </template>
       </div>
     </div>
@@ -164,7 +175,9 @@ import { useAuthStore } from "@/stores/auth";
 import { computed, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { externalApi } from "@/api/client";
+import { useLang } from "@/composables/useLang";
 import { useNotify } from "@/composables/useNotify";
+import { importedCandidates } from "@/lib/batch";
 import { useConfirmDialog } from "@/composables/useConfirmDialog";
 import { useMetaTypes } from "@/stores/metaTypes";
 import {
@@ -176,6 +189,7 @@ import {
 import ExternalWorkSearch from "@/components/external/ExternalWorkSearch.vue";
 import ExternalEditionSearch from "@/components/external/ExternalEditionSearch.vue";
 import ExternalPlanView from "@/components/external/ExternalPlanView.vue";
+import BatchAddDialog from "@/components/collection/BatchAddDialog.vue";
 import ImportReportView from "@/components/common/ImportReportView.vue";
 import PageHeader from "@/components/common/PageHeader.vue";
 import { MOBILE_QUERY, useMediaQuery } from "@/composables/useMediaQuery";
@@ -193,6 +207,7 @@ import type {
 const ENTITIES: ImportEntity[] = ["items", "relations"];
 
 const { t } = useI18n();
+const { lang } = useLang();
 const { notifyError, notifySuccess } = useNotify();
 const { confirm } = useConfirmDialog();
 const metaTypes = useMetaTypes();
@@ -333,6 +348,21 @@ const workItemId = computed(() => {
   const key = plan.value?.nodes.find((n) => n.role === "work")?.key;
   return key && report.value?.applied ? report.value.item_ids[key] : undefined;
 });
+
+/** Items écrits ou retrouvés par l'import, à ajouter d'un coup à une collection (version 1.0, lot 5). */
+const batchVisible = ref(false);
+const imported = computed(() =>
+  plan.value && report.value?.applied
+    ? importedCandidates(
+        plan.value,
+        selected.value,
+        overrides.value,
+        report.value.item_ids,
+        { items: metaTypes.itemTypes, relations: metaTypes.relationTypes },
+        lang.value,
+      )
+    : [],
+);
 
 function restart() {
   // « Nouvel import » après un import : le code scanné ne se relance pas (un changement de connecteur

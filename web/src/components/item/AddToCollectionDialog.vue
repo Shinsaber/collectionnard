@@ -13,38 +13,10 @@
         {{ t("items.addToCollection.empty") }}
       </p>
       <template v-else>
-        <!-- Choix de la collection : cartes radio (cible tactile pleine largeur). -->
-        <fieldset class="flex flex-col gap-2">
-          <legend
-            class="mb-2 font-mono text-[11px] uppercase tracking-wider text-muted"
-          >
-            {{ t("items.addToCollection.collection") }}
-          </legend>
-          <label
-            v-for="c in availableCollections"
-            :key="c.id"
-            class="flex min-h-14 cursor-pointer items-center gap-3 rounded-[14px] bg-surface px-3.5 transition-shadow"
-            :class="
-              selectedCollectionId === c.id
-                ? 'shadow-[0_0_0_2px_var(--c-primary)]'
-                : 'shadow-card'
-            "
-          >
-            <input
-              v-model="selectedCollectionId"
-              type="radio"
-              name="add-to-collection"
-              :value="c.id"
-              class="size-5 accent-primary"
-            />
-            <span class="flex min-w-0 flex-col">
-              <span class="truncate text-[15px] font-bold">{{ c.name }}</span>
-              <span class="text-xs text-muted">{{
-                typeTitle(c.collection_type, lang) || "?"
-              }}</span>
-            </span>
-          </label>
-        </fieldset>
+        <CollectionRadioList
+          v-model="selectedCollectionId"
+          :collections="availableCollections"
+        />
 
         <LotTargetPicker
           v-if="selectedCollectionId"
@@ -98,11 +70,11 @@ import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { collectionApi } from "@/api/client";
 import { useNotify } from "@/composables/useNotify";
-import { useLang } from "@/composables/useLang";
-import { typeTitle, type Schema } from "@/lib/schema";
+import type { Schema } from "@/lib/schema";
 import { addCopies, lotsIn, type LotTarget } from "@/lib/lots";
-import { acceptedTypeIds } from "@/lib/collections";
+import { acceptsType } from "@/lib/collections";
 import DynamicForm from "@/components/common/DynamicForm.vue";
+import CollectionRadioList from "@/components/collection/CollectionRadioList.vue";
 import LotTargetPicker from "@/components/collection/LotTargetPicker.vue";
 import type { Collection, Item, ItemCollectionMembership } from "@/api/types";
 
@@ -120,7 +92,6 @@ const emit = defineEmits<{
 
 const { t } = useI18n();
 const { notifyError, notifySuccess } = useNotify();
-const { lang } = useLang();
 
 const collections = ref<Collection[]>([]);
 const selectedCollectionId = ref<string | null>(null);
@@ -142,10 +113,7 @@ watch(selectedCollectionId, () => {
 
 // Collections qui acceptent le type de l'item (P7-1b ; celles qui le contiennent déjà comprises, P7-1).
 const availableCollections = computed(() =>
-  collections.value.filter((c) => {
-    const allowed = acceptedTypeIds(c);
-    return allowed.length === 0 || allowed.includes(props.item.item_type_id);
-  }),
+  collections.value.filter((c) => acceptsType(c, props.item.item_type_id)),
 );
 
 const selectedSchema = computed(() => {

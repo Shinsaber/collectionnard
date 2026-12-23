@@ -243,6 +243,16 @@ html.dark .el-button--primary {
     }
   }
 
+  /* Barre de la sélection de lots (`data-selection-bar`), deux lignes au plus sur téléphone. */
+  html:has([data-selection-bar]) {
+    scroll-padding-bottom: 6rem;
+  }
+  @media (max-width: 1023.98px) {
+    html:has([data-selection-bar]) {
+      scroll-padding-bottom: calc(13rem + env(safe-area-inset-bottom));
+    }
+  }
+
   /* Tailwind 4 : bordure par défaut en `currentcolor` ; on garde un trait discret de la palette. */
   *,
   ::after,
@@ -340,6 +350,10 @@ html.dark .el-button--primary {
 }
 /* Vignettes (ItemCover) dans un tableau : la cellule d'Element Plus coupe ce qui
    dépasse, on lui laisse la place de l'ombre. */
+/* Case à cocher d'une ligne : la cible de 44 px remplit la cellule, sans la marge qui la rognait. */
+.el-table .select-cell.el-table__cell > .cell {
+  padding: 0 4px;
+}
 .el-table td.cover-cell > .cell {
   padding-block: 6px 10px;
 }

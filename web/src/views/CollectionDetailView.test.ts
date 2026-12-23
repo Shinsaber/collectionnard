@@ -7,6 +7,7 @@ import { nextTick } from "vue";
 import { createMemoryHistory, createRouter } from "vue-router";
 import type { Collection, CollectionItem } from "@/api/types";
 import CollectionItemList from "@/components/collection/CollectionItemList.vue";
+import LotSelectionBar from "@/components/collection/LotSelectionBar.vue";
 import CollectionMoreMenu from "@/components/collection/CollectionMoreMenu.vue";
 import CollectionItemsToolbar from "@/components/collection/CollectionItemsToolbar.vue";
 import { i18n } from "@/i18n";
@@ -252,6 +253,28 @@ describe("CollectionDetailView", () => {
     // Audit U-028 : l'en-tête garde le total ; le nombre de lots trouvés est annoncé.
     await flushPromises();
     expect(useAnnounce().message.value).toBe("1 lot trouvé");
+  });
+
+  it("« Sélectionner » remplace le bouton flottant par la barre d'actions, gardée d'une page à l'autre", async () => {
+    const w = await mountDetail();
+    const fab = () => w.findAll("button").some((b) => b.classes("fixed"));
+    expect(fab()).toBe(true);
+    expect(w.findComponent(LotSelectionBar).exists()).toBe(false);
+    await w.get('[data-test="toolbar-select"]').trigger("click");
+    expect(fab()).toBe(false);
+    const selection = w.findComponent(CollectionItemList).props("selection")!;
+    selection.toggle(exemplaire);
+    w.findComponent(ElPagination).vm.$emit("current-change", 2);
+    await flushPromises();
+    const bar = w.findComponent(LotSelectionBar);
+    expect(bar.text()).toContain("1 lot sélectionné");
+    api.listItems.mockClear();
+    bar.vm.$emit("changed");
+    await flushPromises();
+    expect(api.listItems).toHaveBeenCalled();
+    await w.get('[data-test="toolbar-select"]').trigger("click");
+    expect(w.findComponent(LotSelectionBar).exists()).toBe(false);
+    expect(selection.count).toBe(0);
   });
 
   // Audit U-027 : un échec laissait une page vide sous un message éphémère.

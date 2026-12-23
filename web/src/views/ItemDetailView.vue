@@ -126,14 +126,14 @@
         >
           <div class="flex flex-col gap-3.5">
             <h2 class="sr-only">{{ t("items.detail.relations") }}</h2>
-            <ElButton
-              v-if="auth.canEditCatalog"
-              class="self-end"
-              @click="relationActions.createVisible = true"
-            >
-              <i class="pi pi-plus mr-2" aria-hidden="true"></i>
-              {{ t("items.detail.createRelation") }}
-            </ElButton>
+            <RelationsToolbar
+              :item="item"
+              :relations="relations"
+              :total="relationsTotal"
+              :can-edit="auth.canEditCatalog"
+              @create="relationActions.createVisible = true"
+              @added="relationActions.onPage(relationsPage)"
+            />
             <p
               v-if="relations.length === 0"
               class="rounded-2xl bg-surface p-5 text-sm text-muted shadow-card"
@@ -284,6 +284,7 @@ import { collectionCount } from "@/lib/lots";
 import RelationCreateDialog from "@/components/item/RelationCreateDialog.vue";
 import RelationEditDialog from "@/components/item/RelationEditDialog.vue";
 import RelationTree from "@/components/item/RelationTree.vue";
+import RelationsToolbar from "@/components/item/RelationsToolbar.vue";
 // Avis et articles à la demande (audit Q-021).
 import { ArticleSection, ReviewSection } from "@/components/review/lazy";
 import ReviewHeaderSummary from "@/components/review/ReviewHeaderSummary.vue";

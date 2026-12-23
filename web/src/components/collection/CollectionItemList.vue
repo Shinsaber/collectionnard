@@ -10,6 +10,35 @@
         row-key="id"
         :empty-text="emptyText || t('collections.detail.empty')"
       >
+        <ElTableColumn
+          v-if="selection?.active"
+          width="52"
+          class-name="select-cell"
+          label-class-name="select-cell"
+        >
+          <template #header>
+            <input
+              type="checkbox"
+              class="size-5 accent-primary pointer-coarse:size-11"
+              :aria-label="t('batch.selectPage')"
+              :checked="pageChecked"
+              data-test="select-page"
+              @change="selection.togglePage(items)"
+            />
+          </template>
+          <template #default="{ row }">
+            <input
+              type="checkbox"
+              class="size-5 accent-primary pointer-coarse:size-11"
+              :aria-label="
+                t('batch.selectLot', { label: labelOf(row as CollectionItem) })
+              "
+              :checked="selection.has((row as CollectionItem).id)"
+              data-test="select-row"
+              @change="selection.toggle(row as CollectionItem)"
+            />
+          </template>
+        </ElTableColumn>
         <ElTableColumn width="68" class-name="cover-cell">
           <template #default="{ row }">
             <ItemCover
@@ -88,7 +117,12 @@
             />
           </template>
         </ElTableColumn>
-        <ElTableColumn v-if="!readonly" width="120" align="right" fixed="right">
+        <ElTableColumn
+          v-if="!readonly && !selection?.active"
+          width="120"
+          align="right"
+          fixed="right"
+        >
           <template #default="{ row }">
             <div class="flex justify-end gap-2">
               <ElButton
@@ -112,12 +146,37 @@
     </div>
 
     <!-- Mobile : cartes ; attributs renseignés en ligne, actions dans un menu. -->
+    <label
+      v-if="selection?.active && items.length"
+      class="mb-2.5 flex min-h-11 items-center gap-3 px-2.5 text-sm md:hidden"
+    >
+      <input
+        type="checkbox"
+        class="size-6 accent-primary"
+        :checked="pageChecked"
+        @change="selection.togglePage(items)"
+      />
+      {{ t("batch.selectPage") }}
+    </label>
     <ul v-loading="loading" class="flex flex-col gap-2.5 md:hidden">
       <li
         v-for="ci in items"
         :key="ci.id"
         class="flex gap-3 rounded-2xl bg-surface p-2.5 shadow-card"
       >
+        <label
+          v-if="selection?.active"
+          class="flex min-w-11 items-center justify-center self-stretch"
+        >
+          <input
+            type="checkbox"
+            class="size-6 accent-primary"
+            :aria-label="t('batch.selectLot', { label: labelOf(ci) })"
+            :checked="selection.has(ci.id)"
+            data-test="select-card"
+            @change="selection.toggle(ci)"
+          />
+        </label>
         <ItemCover
           v-if="ci.item"
           :item="ci.item"
@@ -169,7 +228,7 @@
           />
         </div>
         <LotActionsMenu
-          v-if="!readonly"
+          v-if="!readonly && !selection?.active"
           class="self-center"
           :lot="ci"
           :label="labelOf(ci)"
@@ -208,6 +267,7 @@ import GivenGiftsBlock from "@/components/gifts/GivenGiftsBlock.vue";
 import ReservationBlock from "@/components/gifts/ReservationBlock.vue";
 import LotActionsMenu from "./LotActionsMenu.vue";
 import type { LotCommand } from "@/lib/lots";
+import type { LotSelection } from "@/composables/useLotSelection";
 import type { CollectionItem, GiftReservation } from "@/api/types";
 
 // Items d'une collection : colonnes / attributs tirés du schéma du CollectionType.
@@ -226,6 +286,8 @@ const props = withDefaults(
     lendable?: boolean;
     /** Liste de souhaits d'un ami (P7-4) : réservations et « Réserver ». */
     reservable?: boolean;
+    /** Sélection de plusieurs lots (version 1.0, lot 5) : une case par lot, à la place de ses actions. */
+    selection?: LotSelection;
   }>(),
   {
     readonly: false,
@@ -233,6 +295,7 @@ const props = withDefaults(
     emptyText: "",
     lendable: false,
     reservable: false,
+    selection: undefined,
   },
 );
 
@@ -250,6 +313,13 @@ const emit = defineEmits<{
 
 const { t } = useI18n();
 const { lang } = useLang();
+
+/** Tous les lots de la page sont cochés. */
+const pageChecked = computed(
+  () =>
+    props.items.length > 0 &&
+    props.items.every((ci) => props.selection?.has(ci.id)),
+);
 
 /** Attributs contextuels du type de collection, dans l'ordre du schéma (hors galeries). */
 const attrKeys = computed(() =>

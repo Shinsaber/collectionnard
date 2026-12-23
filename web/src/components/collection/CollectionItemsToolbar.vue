@@ -61,6 +61,15 @@
       @change="emitChange"
       >{{ t("collections.toolbar.multiple") }}</ElCheckbox
     >
+    <ElButton
+      class="field-btn md:ml-auto!"
+      :aria-pressed="selecting"
+      data-test="toolbar-select"
+      @click="selecting = !selecting"
+    >
+      <i class="pi pi-check-square mr-2" aria-hidden="true"></i>
+      {{ selecting ? t("batch.selectEnd") : t("batch.select") }}
+    </ElButton>
   </form>
 </template>
 
@@ -81,6 +90,8 @@ const props = defineProps<{
   specializedTypeId?: string;
 }>();
 const model = defineModel<LotQuery>({ required: true });
+/** Plusieurs lots se choisissent (version 1.0, lot 5). */
+const selecting = defineModel<boolean>("selecting", { default: false });
 const emit = defineEmits<{ change: [] }>();
 
 const { t } = useI18n();

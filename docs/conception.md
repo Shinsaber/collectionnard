@@ -764,7 +764,9 @@ assumée : la 1.0 part d'une base vide.
 - [x] **Lot 4 — Musique et jeux** (2026-12-23) : plusieurs supports par édition (musique et vidéo), vinyles, bande originale
       d'une œuvre, artiste ou personne au choix pour les interprètes et les crédits, nature d'un jeu, extensions et
       remasters reliés à l'original, sagas et équipe d'un jeu
-- [ ] **Lot 5 — Ajout groupé**
+- [x] **Lot 5 — Ajout groupé** (2026-12-23) : plusieurs items ajoutés d'un coup à une collection depuis la fiche d'un parent
+      (cases ou numéros « 1-12, 15 »), la page « Scanner » et la fin d'un import ; plusieurs lots modifiés, déplacés ou
+      retirés ensemble
 - [ ] **Lot 6 — Regroupement par parent**
 - [ ] **Lot 7 — Fusion de doublons**
 - [ ] **Lot 8 — Ergonomie**

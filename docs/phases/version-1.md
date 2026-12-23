@@ -267,9 +267,25 @@ Décision du mainteneur du 2026-12-23 : la liste du catalogue montre les œuvres
 
 - `POST /collections/{id}/items/batch` : liste d'items, attributs et quantité communs, tout ou rien, taille bornée.
 - Item déjà possédé : signalé et décoché. Le cocher crée un nouveau lot, comme l'ajout simple.
-- Entrées : fiche d'un parent (cases, « tout », plage « 1-12, 15 »), groupe d'une collection (« Compléter », « Mettre les
-  manquants en liste de souhaits »), page Scanner, fin d'un import externe.
+- Entrées : fiche d'un parent (cases, « tout », plage « 1-12, 15 »), page Scanner, fin d'un import externe. L'entrée depuis un
+  groupe d'une collection (« Compléter », « Mettre les manquants en liste de souhaits ») vient avec les groupes, au lot 6.
 - La même sélection sert à modifier, déplacer ou retirer plusieurs lots. Un lot prêté ne se retire pas ainsi.
+
+Livré le 2026-12-23, avec ces choix :
+
+- **Tout ou rien** partout, 500 éléments au plus par action. Une route par action : `…/items/batch` et
+  `…/lots/batch/update`, `move` et `remove` ; `POST /items/collections` dit quels items sont déjà possédés.
+- Les parties d'un item sont les cibles de ses relations `x-completeness`, leur numéro le rang `x-sort` du lien : rien n'est
+  nommé dans le code.
+- **Modifier** n'écrit que les champs remplis ; vider un champ se fait lot par lot.
+- **Déplacer** garde les détails vers une collection du même type. Vers un autre type, ils sont remplacés par ceux qu'on
+  saisit, valables pour le type d'arrivée.
+- Un lot prêté refuse aussi le déplacement vers une collection qui ne se prête pas (409 `lot_lent`).
+- Un lot qui quitte une liste de souhaits : ses cadeaux remis passent à « reçu », ses réservations en cours préviennent
+  l'offrant, jamais le propriétaire.
+- À la fin d'un import, rien n'est coché d'office dans une collection qui accepte tous les types : l'import écrit aussi
+  des personnes et des éditeurs.
+- La sélection survit au changement de page et de recherche, et se vide après chaque action.
 
 ## Fusionner des doublons (lot 7)
 
@@ -292,8 +308,8 @@ Réservée aux admins, avec un aperçu avant validation.
 | **2b — Catalogue allégé** (livré le 2026-12-23) | Types masqués par défaut (`x-unlisted`, ci-dessous). |
 | **3 — Séries et vidéo** (livré le 2026-12-23) | Paquets `tv` et `video`, connecteurs `series` et `films`, tri d'un titre dans la langue du lecteur. |
 | **4 — Musique et jeux** (livré le 2026-12-23) | Paquets `music` et `games`, leurs connecteurs, supports multiples (vidéo comprise). |
-| **5 — Ajout groupé** | Route, sélection multiple, entrées ci-dessus. |
-| **6 — Regroupement** | Route, affichage, choix par collection. |
+| **5 — Ajout groupé** (livré le 2026-12-23) | Routes, sélection multiple, entrées ci-dessus. |
+| **6 — Regroupement** | Route, affichage, choix par collection, « Compléter » et « Mettre les manquants en liste de souhaits ». |
 | **7 — Doublons** | Fusion de deux items. |
 | **8 — Ergonomie** | U-007, U-060 à U-063, puis nouvelle passe sur l'ensemble, écrans des lots 5 à 7 compris. |
 | **9 — Nettoyage** | Migrations réunies en une seule, documents de phases condensés, historique de `CLAUDE.md` sorti vers un journal des versions. |

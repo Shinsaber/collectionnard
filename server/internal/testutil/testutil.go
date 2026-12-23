@@ -110,6 +110,11 @@ type MockStore struct {
 	AddCollectionItemFn          func(ctx context.Context, colID uuid.UUID, in model.CollectionItemAdd) (*model.CollectionItem, error)
 	UpdateCollectionItemFn       func(ctx context.Context, colID, itemID uuid.UUID, in model.CollectionItemUpdate) (*model.CollectionItem, error)
 	RemoveCollectionItemFn       func(ctx context.Context, colID, itemID uuid.UUID) error
+	AddCollectionItemsFn         func(ctx context.Context, colID uuid.UUID, in model.CollectionItemsAdd, accepted []uuid.UUID) (int, error)
+	UpdateCollectionLotsFn       func(ctx context.Context, colID uuid.UUID, in model.CollectionLotsUpdate, check func(attrs json.RawMessage) error) (int, error)
+	MoveCollectionLotsFn         func(ctx context.Context, colID uuid.UUID, lotIDs []uuid.UUID, to store.LotDestination) (int, error)
+	RemoveCollectionLotsFn       func(ctx context.Context, colID uuid.UUID, lotIDs []uuid.UUID) (int, error)
+	ListItemsCollectionsFn       func(ctx context.Context, userID uuid.UUID, itemIDs []uuid.UUID) ([]model.RelatedItemCollections, error)
 	SplitCollectionLotFn         func(ctx context.Context, colID, lotID uuid.UUID, quantity int, attrs json.RawMessage) (*model.CollectionItem, error)
 	MergeCollectionLotsFn        func(ctx context.Context, colID, lotID, into uuid.UUID, galleries []string) (*model.CollectionItem, error)
 	ListItemCollectionsFn        func(ctx context.Context, userID, itemID uuid.UUID) ([]model.ItemCollectionMembership, error)
@@ -780,6 +785,36 @@ func (m *MockStore) RemoveCollectionItem(ctx context.Context, colID, itemID uuid
 		return m.RemoveCollectionItemFn(ctx, colID, itemID)
 	}
 	return store.ErrNotFound
+}
+func (m *MockStore) AddCollectionItems(ctx context.Context, colID uuid.UUID, in model.CollectionItemsAdd, accepted []uuid.UUID) (int, error) {
+	if m.AddCollectionItemsFn != nil {
+		return m.AddCollectionItemsFn(ctx, colID, in, accepted)
+	}
+	return 0, store.ErrNotFound
+}
+func (m *MockStore) UpdateCollectionLots(ctx context.Context, colID uuid.UUID, in model.CollectionLotsUpdate, check func(attrs json.RawMessage) error) (int, error) {
+	if m.UpdateCollectionLotsFn != nil {
+		return m.UpdateCollectionLotsFn(ctx, colID, in, check)
+	}
+	return 0, store.ErrNotFound
+}
+func (m *MockStore) MoveCollectionLots(ctx context.Context, colID uuid.UUID, lotIDs []uuid.UUID, to store.LotDestination) (int, error) {
+	if m.MoveCollectionLotsFn != nil {
+		return m.MoveCollectionLotsFn(ctx, colID, lotIDs, to)
+	}
+	return 0, store.ErrNotFound
+}
+func (m *MockStore) RemoveCollectionLots(ctx context.Context, colID uuid.UUID, lotIDs []uuid.UUID) (int, error) {
+	if m.RemoveCollectionLotsFn != nil {
+		return m.RemoveCollectionLotsFn(ctx, colID, lotIDs)
+	}
+	return 0, store.ErrNotFound
+}
+func (m *MockStore) ListItemsCollections(ctx context.Context, userID uuid.UUID, itemIDs []uuid.UUID) ([]model.RelatedItemCollections, error) {
+	if m.ListItemsCollectionsFn != nil {
+		return m.ListItemsCollectionsFn(ctx, userID, itemIDs)
+	}
+	return nil, store.ErrNotFound
 }
 func (m *MockStore) SplitCollectionLot(ctx context.Context, colID, lotID uuid.UUID, quantity int, attrs json.RawMessage) (*model.CollectionItem, error) {
 	if m.SplitCollectionLotFn != nil {

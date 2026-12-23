@@ -2179,6 +2179,102 @@ components:
           default: 1
           description: Nombre d'exemplaires du lot.
 
+    CollectionItemsAdd:
+      type: object
+      description: Ajout de plusieurs items, avec les mêmes attributs et la même quantité.
+      required: [item_ids]
+      properties:
+        item_ids:
+          type: array
+          description: Items à ajouter, tous différents.
+          minItems: 1
+          maxItems: 500
+          uniqueItems: true
+          items: { type: string, format: uuid }
+        attributes:
+          type: object
+          additionalProperties: true
+          description: Attributs communs à tous les lots créés, validés contre le JSON Schema du CollectionType.
+        quantity:
+          type: integer
+          minimum: 1
+          maximum: 100000
+          default: 1
+          description: Nombre d'exemplaires de chaque lot.
+
+    CollectionLotsUpdate:
+      type: object
+      description: Modification de plusieurs lots d'une collection.
+      required: [lot_ids, attributes]
+      properties:
+        lot_ids:
+          type: array
+          description: Lots de la collection, tous différents.
+          minItems: 1
+          maxItems: 500
+          uniqueItems: true
+          items: { type: string, format: uuid }
+        attributes:
+          type: object
+          additionalProperties: true
+          description: Propriétés à écrire dans chaque lot (une au moins) ; les autres ne changent pas.
+
+    CollectionLotsMove:
+      type: object
+      description: Déplacement de plusieurs lots vers une autre collection.
+      required: [lot_ids, collection_id]
+      properties:
+        lot_ids:
+          type: array
+          description: Lots de la collection de départ, tous différents.
+          minItems: 1
+          maxItems: 500
+          uniqueItems: true
+          items: { type: string, format: uuid }
+        collection_id:
+          type: string
+          format: uuid
+          description: Collection d'arrivée, une autre des miennes.
+        attributes:
+          type: object
+          additionalProperties: true
+          description: Attributs des lots dans une collection d'un autre CollectionType ; ignoré si le type est le même.
+
+    CollectionLotsRemove:
+      type: object
+      description: Retrait de plusieurs lots d'une collection.
+      required: [lot_ids]
+      properties:
+        lot_ids:
+          type: array
+          description: Lots de la collection, tous différents.
+          minItems: 1
+          maxItems: 500
+          uniqueItems: true
+          items: { type: string, format: uuid }
+
+    BatchResult:
+      type: object
+      description: Résultat d'une action groupée (tout ou rien).
+      required: [count]
+      properties:
+        count:
+          type: integer
+          description: Nombre de lots créés, modifiés, déplacés ou retirés.
+
+    ItemIDs:
+      type: object
+      description: Items du catalogue désignés par leur identifiant.
+      required: [item_ids]
+      properties:
+        item_ids:
+          type: array
+          description: Items, tous différents.
+          minItems: 1
+          maxItems: 500
+          uniqueItems: true
+          items: { type: string, format: uuid }
+
     CollectionItemUpdate:
       type: object
       description: |
@@ -2939,7 +3035,7 @@ components:
             `report_exists`, `moderation_state` (409), `own_content` (403), `rate_limited` (429). Commentaires (I-2) :
             `comments_closed` (409). Recommandations et blocages (I-4) : `recommendations_refused`, `blocked` (403),
             `already_recommended` (409), `author_not_named` (422). Lots (P7-1) : `invalid_quantity`,
-            `lots_not_mergeable`, `invalid_sort` (422). Amis (P7-2) : `friendship_exists`, `member_blocked`,
+            `lots_not_mergeable`, `invalid_sort` (422), `lot_lent` (409, action groupée). Amis (P7-2) : `friendship_exists`, `member_blocked`,
             `friend_links_limit` (409). Prêts (P7-3) : `not_lendable`, `borrower_not_friend`, `loan_exceeds_lot`
             (422). Cadeaux (P7-4) : `reservation_exceeds_lot` (422), `gift_state` (409). Textes légaux (Phase 8) :
             `terms_required` (400), `terms_outdated` (409), `terms_pending` (403, écriture d'un membre qui doit accepter une
@@ -2995,6 +3091,7 @@ components:
             - author_not_named
             - invalid_quantity
             - lots_not_mergeable
+            - lot_lent
             - invalid_sort
             - friendship_exists
             - member_blocked
@@ -8368,6 +8465,263 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
 
+  /collections/{id}/items/batch:
+    parameters:
+      - $ref: "#/components/parameters/id"
+    post:
+      tags: [Collections]
+      summary: Ajouter plusieurs items à la collection
+      description: |
+        Ajoute d'un coup jusqu'à 500 items du catalogue (« tomes 1 à 12, et 15 »), avec des attributs contextuels et une
+        quantité communs. **Tout ou rien** : un seul item refusé, et rien n'est ajouté.
+
+        Comme l'ajout simple, crée un nouveau lot par item, même si l'item est déjà dans la collection : le client
+        signale ceux qui y sont déjà (`POST /items/collections`) et ne les coche pas. L'ordre de la liste est gardé par le
+        tri par date d'ajout.
+      operationId: addItemsToCollection
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CollectionItemsAdd"
+            example:
+              item_ids: [e0000000-0000-0000-0000-000000000020, e0000000-0000-0000-0000-000000000021]
+              attributes:
+                condition: new
+              quantity: 1
+      responses:
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/TermsPending"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "201":
+          description: Items ajoutés.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BatchResult"
+        "404":
+          description: |
+            `not_found` : collection ou un des items non trouvé.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: |
+            Attributs, ou liste vide, de plus de 500 items ou avec un doublon (`validation_error`) ; un des items est d'un type
+            que la collection n'accepte pas (`item_type_not_allowed`) ; quantité hors de 1 à 100000 (`invalid_quantity`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /collections/{collectionId}/lots/batch/update:
+    parameters:
+      - name: collectionId
+        in: path
+        required: true
+        description: UUID de la collection.
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags: [Collections]
+      summary: Modifier plusieurs lots
+      description: |
+        Donne aux lots (500 au plus) les attributs contextuels de `attributes` : seules les propriétés présentes changent, les
+        autres gardent leur valeur dans chaque lot. Le résultat de chaque lot est validé contre le JSON Schema du
+        CollectionType. **Tout ou rien.** La quantité se change lot par lot.
+      operationId: updateCollectionLots
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CollectionLotsUpdate"
+            example:
+              lot_ids: [e0000000-0000-0000-0000-000000000020, e0000000-0000-0000-0000-000000000021]
+              attributes:
+                condition: good
+      responses:
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/TermsPending"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "200":
+          description: Lots modifiés.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BatchResult"
+        "404":
+          description: |
+            `not_found` : collection ou un des lots non trouvé.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: |
+            `validation_error` : attributs invalides ou vides, liste vide, de plus de 500 lots ou avec un doublon.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+
+  /collections/{collectionId}/lots/batch/move:
+    parameters:
+      - name: collectionId
+        in: path
+        required: true
+        description: UUID de la collection.
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags: [Collections]
+      summary: Déplacer plusieurs lots vers une autre collection
+      description: |
+        Déplace les lots (500 au plus), avec leur quantité et leur date d'ajout, vers une autre de mes collections. **Tout ou
+        rien.**
+
+        - Même CollectionType : chaque lot garde ses attributs ; `attributes` est ignoré.
+        - Autre CollectionType : les attributs du lot n'y ont plus de sens, ils sont remplacés par `attributes` (vide par
+          défaut), validés contre le schéma du type d'arrivée.
+        - Un lot prêté garde ses prêts si le type d'arrivée ouvre les prêts (`x-lendable`), sinon il est refusé (`lot_lent`).
+        - Vers une collection qui n'est pas une liste de souhaits (`x-reservable`), le lot quitte la liste comme s'il en était
+          retiré : la surprise n'est pas levée, les offrants sont prévenus comme pour un retrait.
+      operationId: moveCollectionLots
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CollectionLotsMove"
+            example:
+              lot_ids: [e0000000-0000-0000-0000-000000000020, e0000000-0000-0000-0000-000000000021]
+              collection_id: f0000000-0000-0000-0000-000000000001
+              attributes: {}
+      responses:
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/TermsPending"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "200":
+          description: Lots déplacés.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BatchResult"
+        "404":
+          description: |
+            `not_found` : collection de départ ou d'arrivée, ou un des lots, non trouvé.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: |
+            `lot_lent` : un des lots a un prêt en cours, et la collection d'arrivée n'ouvre pas les prêts.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: |
+            `item_type_not_allowed` : un des items est d'un type que la collection d'arrivée n'accepte pas ;
+            `validation_error` : attributs invalides, collection d'arrivée égale à celle de départ, liste vide, de plus de
+            500 lots ou avec un doublon.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+
+  /collections/{collectionId}/lots/batch/remove:
+    parameters:
+      - name: collectionId
+        in: path
+        required: true
+        description: UUID de la collection.
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags: [Collections]
+      summary: Retirer plusieurs lots de la collection
+      description: |
+        Retire les lots (500 au plus) avec tous leurs exemplaires ; les items restent au catalogue. **Tout ou rien** : un lot
+        prêté ne se retire pas ainsi (`lot_lent`), ses prêts partiraient avec lui sans qu'on le voie dans le nombre.
+      operationId: removeCollectionLots
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CollectionLotsRemove"
+            example:
+              lot_ids: [e0000000-0000-0000-0000-000000000020, e0000000-0000-0000-0000-000000000021]
+      responses:
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/TermsPending"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "200":
+          description: Lots retirés.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BatchResult"
+        "404":
+          description: |
+            `not_found` : collection ou un des lots non trouvé.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: |
+            `lot_lent` : un des lots a un prêt en cours.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: |
+            `validation_error` : liste vide, de plus de 500 lots ou avec un doublon.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+
   /collections/{collectionId}/lots/{lotId}:
     parameters:
       - name: collectionId
@@ -10291,6 +10645,50 @@ paths:
   # ===========================================================================
   # Propositions et modération (P4-3b)
   # ===========================================================================
+
+  /items/collections:
+    post:
+      tags: [Items, Collections]
+      summary: Présence de plusieurs items dans mes collections
+      description: |
+        Pour chacun des items donnés (500 au plus) présent dans au moins une collection de l'utilisateur authentifié : ces
+        collections. Les autres, inconnus compris, ne figurent pas dans la réponse. Lecture seule, en `POST` pour la
+        longueur de la liste ; sert à signaler les items déjà possédés avant un ajout groupé.
+      operationId: listItemsCollections
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ItemIDs"
+            example:
+              item_ids: [e0000000-0000-0000-0000-000000000020, e0000000-0000-0000-0000-000000000021]
+      responses:
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/TermsPending"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "200":
+          description: Items présents dans les collections de l'utilisateur.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/RelatedItemCollections"
+        "422":
+          description: |
+            `validation_error` : liste vide, de plus de 500 items ou avec un doublon.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 
   /items/duplicates:
     post:

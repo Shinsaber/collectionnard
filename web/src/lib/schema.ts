@@ -197,7 +197,7 @@ export function sortKeys(schema: unknown): string[] {
 }
 
 /** Valeurs de rang d'une relation, une par clé de `x-sort` (`null` : absente ou non numérique). */
-function rankValues(
+export function rankValues(
   schema: unknown,
   attrs: Record<string, unknown> | undefined,
 ): (number | null)[] {
