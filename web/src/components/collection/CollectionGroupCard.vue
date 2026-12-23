@@ -1,20 +1,16 @@
 <template>
-  <!-- Un groupe : son parent, ce que la collection en contient, et ses lots une fois ouvert (version 1.0, lot 6). -->
-  <section data-test="group">
+  <!-- Un groupe : son parent, ce que la collection en contient, et ses lots une fois ouvert (version 1.0, lot 6) :
+       une ligne de la carte des groupes, dépliée sur place comme les relations d'une fiche. -->
+  <li class="border-b border-line last:border-b-0" data-test="group">
     <h2>
       <button
         type="button"
-        class="flex min-h-14 w-full cursor-pointer items-center gap-3 rounded-2xl bg-surface px-4 py-3 text-left shadow-card"
+        class="flex min-h-14 w-full cursor-pointer items-center gap-3 px-3.5 py-3 text-left -outline-offset-2 hover:bg-bar"
         :aria-expanded="open"
         :aria-controls="open ? bodyId : undefined"
         data-test="group-toggle"
         @click="emit('toggle')"
       >
-        <i
-          class="pi shrink-0 text-xs text-muted"
-          :class="open ? 'pi-chevron-down' : 'pi-chevron-right'"
-          aria-hidden="true"
-        ></i>
         <ItemCover
           v-if="parent"
           :item="parent as Item"
@@ -41,13 +37,18 @@
             aria-hidden="true"
           />
         </span>
+        <i
+          class="pi shrink-0 text-muted"
+          :class="open ? 'pi-chevron-up' : 'pi-chevron-down'"
+          aria-hidden="true"
+        ></i>
       </button>
     </h2>
 
     <div
       v-if="open"
       :id="bodyId"
-      class="mt-2 flex flex-col gap-3 md:pl-4"
+      class="mt-2 mr-3.5 mb-3.5 ml-5 flex flex-col gap-2 border-l-2 border-dash pl-3 sm:ml-8 sm:pl-4"
       data-test="group-body"
     >
       <LoadError v-if="loadError" :error="loadError" @retry="load" />
@@ -55,13 +56,14 @@
         <RouterLink
           v-if="parent && linkItems"
           :to="`/items/${parent.id}`"
-          class="inline-flex items-center gap-1.5 self-start px-1 text-sm font-semibold text-link pointer-coarse:min-h-11"
+          class="inline-flex items-center gap-1.5 self-start text-sm font-semibold text-link pointer-coarse:min-h-11"
         >
           {{ t("groups.open") }}<span class="sr-only"> : {{ label }}</span>
           <i class="pi pi-arrow-right text-xs" aria-hidden="true"></i>
         </RouterLink>
         <CollectionItemList
           v-bind="$attrs"
+          nested
           :items="lotPages.data.value"
           :schema="schema"
           :loading="lotPages.loading.value"
@@ -86,7 +88,7 @@
         />
       </template>
     </div>
-  </section>
+  </li>
 </template>
 
 <script setup lang="ts">

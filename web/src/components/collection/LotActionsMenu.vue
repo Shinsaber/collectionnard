@@ -7,7 +7,7 @@
   >
     <button
       type="button"
-      class="flex size-11 items-center justify-center rounded-[10px] text-muted md:pointer-fine:size-8"
+      class="row-action"
       :aria-label="t('collections.detail.itemActions', { label })"
       data-test="lot-actions"
     >

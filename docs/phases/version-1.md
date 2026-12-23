@@ -273,6 +273,8 @@ Livré le 2026-12-23, avec ces choix :
 - Un regroupement qui ne s'applique plus (type supprimé, plus aucun parent) rend la liste simple, sans erreur.
 - **Les manquants ne se voient que dans sa propre collection** : une page publique ou un lien de partage ne montre que la
   progression.
+- Une seule carte, une ligne par parent, dépliée sur place comme les relations d'une fiche ; les lots d'un groupe sont des
+  lignes aux détails en pastilles, sans tableau (retour du mainteneur du 2026-12-23).
 - « Compléter » ouvre l'ajout groupé sur la collection même, avec les seuls items qu'elle accepte ; « Mettre les manquants en
   liste de souhaits » propose les collections `x-reservable`.
 

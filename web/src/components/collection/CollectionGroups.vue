@@ -12,31 +12,33 @@
       {{ t("groups.empty") }}
     </p>
     <div v-else class="flex flex-col gap-3" :aria-busy="loading">
-      <CollectionGroupCard
-        v-for="g in groups.data"
-        :key="g.item.id"
-        v-bind="$attrs"
-        :parent="{ ...g.item, item_type: type }"
-        :group="g"
-        :params="{ ...query, parent: g.item.id }"
-        :load-lots="loadLots"
-        :version="version"
-        :open="open.includes(g.item.id)"
-        :collection="collection"
-        @toggle="toggle(g.item.id)"
-        @added="emit('added')"
-      />
-      <CollectionGroupCard
-        v-if="groups.without_parent && page >= groups.total_pages"
-        :key="NO_GROUP"
-        v-bind="$attrs"
-        :lots="groups.without_parent"
-        :params="{ ...query, parent: NO_GROUP, group_by: type.id }"
-        :load-lots="loadLots"
-        :version="version"
-        :open="open.includes(NO_GROUP)"
-        @toggle="toggle(NO_GROUP)"
-      />
+      <ul class="overflow-hidden rounded-2xl bg-surface shadow-card">
+        <CollectionGroupCard
+          v-for="g in groups.data"
+          :key="g.item.id"
+          v-bind="$attrs"
+          :parent="{ ...g.item, item_type: type }"
+          :group="g"
+          :params="{ ...query, parent: g.item.id }"
+          :load-lots="loadLots"
+          :version="version"
+          :open="open.includes(g.item.id)"
+          :collection="collection"
+          @toggle="toggle(g.item.id)"
+          @added="emit('added')"
+        />
+        <CollectionGroupCard
+          v-if="groups.without_parent && page >= groups.total_pages"
+          :key="NO_GROUP"
+          v-bind="$attrs"
+          :lots="groups.without_parent"
+          :params="{ ...query, parent: NO_GROUP, group_by: type.id }"
+          :load-lots="loadLots"
+          :version="version"
+          :open="open.includes(NO_GROUP)"
+          @toggle="toggle(NO_GROUP)"
+        />
+      </ul>
       <ElPagination
         class="justify-center md:justify-end"
         hide-on-single-page

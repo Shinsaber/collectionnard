@@ -348,6 +348,32 @@ html.dark .el-button--primary {
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
+/* Colonne d'actions fixe : opaque, sinon les colonnes qui défilent dessous se lisent au travers. */
+.el-table tr > .el-table__cell.el-table-fixed-column--right {
+  background-color: var(--c-surface);
+}
+/* Action d'une ligne (modifier, « ⋮ ») : un fond qui la détache de la carte (retour du mainteneur, 2026-12-23). */
+.row-action {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background-color: var(--c-soft);
+  color: var(--c-ink);
+  cursor: pointer;
+}
+.row-action:hover {
+  background-color: var(--c-tint);
+  color: var(--c-tint-ink);
+}
+@media (pointer: coarse) {
+  .row-action {
+    width: 44px;
+    height: 44px;
+  }
+}
 /* Vignettes (ItemCover) dans un tableau : la cellule d'Element Plus coupe ce qui
    dépasse, on lui laisse la place de l'ombre. */
 /* Case à cocher d'une ligne : la cible de 44 px remplit la cellule, sans la marge qui la rognait. */

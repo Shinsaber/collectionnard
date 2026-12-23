@@ -2,6 +2,7 @@ import { mount } from "@vue/test-utils";
 import ElementPlus from "element-plus";
 import { describe, expect, it } from "vitest";
 import { nextTick } from "vue";
+import { expectAccessible } from "../../../tests/a11y";
 import type { CollectionItem } from "@/api/types";
 import { useLotSelection } from "@/composables/useLotSelection";
 import CollectionItemList from "./CollectionItemList.vue";
@@ -43,6 +44,19 @@ describe("CollectionItemList (P7-1)", () => {
     const w = mountList([lot(1), lot(3)]);
     expect(columns(w)).toContain("Qté");
     expect(w.text()).toContain("3 exemplaires"); // pastille des cartes mobiles
+  });
+
+  // Retour du mainteneur du 2026-12-23 : dans un groupe, des lignes à toute largeur, sans tableau.
+  it("dans un groupe, des lignes au lieu du tableau, avec les mêmes actions", async () => {
+    const w = mountList([lot(1), lot(3)]);
+    await w.setProps({ nested: true });
+    expect(w.findComponent({ name: "ElTable" }).exists()).toBe(false);
+    expect(w.findAll('[data-test="lot-card"]')).toHaveLength(2);
+    await w.findAll('[data-test="lot-edit"]')[1]!.trigger("click");
+    expect(w.emitted("edit")).toEqual([[lot(3)]]);
+    document.body.appendChild(w.element); // axe ne lit que ce qui est dans la page
+    await expectAccessible(w, "CollectionItemList");
+    w.unmount();
   });
 
   it("en sélection, une case par lot à la place des actions, et une pour la page", async () => {

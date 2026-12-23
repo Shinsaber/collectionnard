@@ -89,6 +89,7 @@ setup(
     })) as { id: string };
     await shinsaber.call("POST", `/collections/${grouped.id}/items`, {
       item_id: BREAKING_BAD_S1,
+      attributes: { condition: "very_good", acquisition_date: "2024-05-02" },
     });
 
     // Une amie invitée réserve un cadeau sur la liste d'envies de shinsaber, puis le remet : la page de la liste
