@@ -206,8 +206,11 @@ choix du mainteneur). Modèle : [`docs/domaines/video.md`](domaines/video.md).
   une notice de coffret peut ne pas être typée vidéo (guide vide, « 21 DVD vidéo ») : reconnue à son support. La saison
   vient de 200 `$h` / `$i` / `$e` : « Intégrale de la saison 1 », « Saisons 1 à 4 », « Saison finale » (dernière saison),
   « L'intégrale de la série » (toutes).
-- **Diffusion** : un élément « AMC 2008-2013 » propre à la série, sans identifiant : rapproché par la relation
-  `broadcast_on` de la série déjà en base (même chaîne), jamais par son nom seul.
+- **Diffuseur** (depuis le 2026-12-23) : l'élément Wikidata de la chaîne, partagé entre les séries, rapproché par son QID puis
+  par son nom. Années de diffusion prises dans les qualificatifs `P580` / `P582` de `P449`, sinon celles de la série quand
+  elle n'a qu'un diffuseur.
+- **Genres et état** (2026-12-23) : `P136` de la série, table propre aux genres télévisuels (libellés vérifiés sur
+  Wikidata) puis celle des films ; état « terminée » dès que Wikidata donne une fin, sinon l'état de TVmaze.
 
 ## Jeux vidéo (P3-7, recherche du 2026-10-17)
 

@@ -11,10 +11,3 @@ music/Album.title : attendu un i18n-text | version 1.0, lot 4
 music/Release.status : valeur "official" hors de l'état de parution | version 1.0, lot 4
 music/Release.title : attendu un i18n-text | version 1.0, lot 4
 music/Track.title : attendu un i18n-text | version 1.0, lot 4
-tv/Episode.synopsis : remplacée par description | version 1.0, lot 3
-tv/Episode.title : attendu un i18n-text | version 1.0, lot 3
-tv/Series.synopsis : remplacée par description | version 1.0, lot 3
-tv/Series.title : attendu un i18n-text | version 1.0, lot 3
-video/VideoRelease.ean : remplacée par barcode | version 1.0, lot 3
-video/VideoRelease.publisher : remplacée par la relation published_by | version 1.0, lot 3
-video/VideoRelease.title : attendu un i18n-text | version 1.0, lot 3

@@ -2,7 +2,7 @@
   "format": "collectionnard.domain",
   "version": 1,
   "id": "common",
-  "package_version": 2,
+  "package_version": 3,
   "title": {
     "fr": "Socle commun",
     "en": "Common types"
@@ -562,7 +562,8 @@
           "en": "Person: author, writer, artist, translator, director, actor, composer…",
           "fr": "Personne : auteur, scénariste, dessinateur, traducteur, réalisateur, acteur, compositeur…"
         },
-        "additionalProperties": false
+        "additionalProperties": false,
+        "x-unlisted": true
       }
     },
     {

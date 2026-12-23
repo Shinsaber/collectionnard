@@ -28,7 +28,7 @@ leur emplacement par Claude Code). Un nouveau document va dans `docs/`, avec une
 | [api/openapi.yaml](api/openapi.yaml)                                   | Spécification OpenAPI 3.1 — **source de vérité de l'API**                                                                                                                                                                 |
 | [db/migrations/](db/migrations/)                                       | Migrations SQL (tern) ; `001_init.sql` = schéma complet commenté                                                                                                                                                          |
 | [server/internal/domains/packages/](server/internal/domains/packages/) | **Paquets de domaine** (types : `collections`, `common`, `tv`, `video`, `books`, `music`, `games` ; `requires` : paquets installés avant) — installés par la page « Domaines » ou `install-domain`, mis à jour par fusion |
-| [db/seed.sql](db/seed.sql)                                             | Données de démo « Breaking Bad » (multi-chemin Diffusion + DVD) ; les types viennent des paquets                                                                                                                          |
+| [db/seed.sql](db/seed.sql)                                             | Données de démo « Breaking Bad » (multi-chemin Saison + DVD) ; les types viennent des paquets                                                                                                                          |
 | [db/seed_bd_manga.sql](db/seed_bd_manga.sql)                           | Données de démo BD / Manga (lot 13), chargé après `seed.sql`                                                                                                                                                              |
 | [db/seed_music.sql](db/seed_music.sql)                                 | Données de démo Musique (P3-4, Discovery), chargé après `seed_bd_manga.sql`                                                                                                                                               |
 | [db/seed_video.sql](db/seed_video.sql)                                 | Données de démo Vidéo (P3-5, Amélie et son Blu-ray), chargé après `seed_music.sql`                                                                                                                                        |
@@ -352,5 +352,9 @@ puis **lot 1 le même jour** (socle : `x-label` en liste de gabarits, rang suiva
 par `useNextRank`, `removals` des paquets — champ retiré du type et des instances, compté dans le rapport —, garde G17
 du vocabulaire commun et ses 18 écarts à corriger par les lots 2 à 4), puis **lot 2 le 2026-12-23** (paquet `common` à la
 place de `people` : Universe, Saga, Person, Publisher, `contains_work`, `credited`, `published_by`, `adapted_as` ouvertes à
-tous les domaines ; livres : toujours un Volume, même pour un roman ; `anyOf` racine lu par `requiredOneOf`). La 1.0 part
-d'une base vide : perte de données acceptée.
+tous les domaines ; livres : toujours un Volume, même pour un roman ; `anyOf` racine lu par `requiredOneOf`), puis **lot 2b
+le même jour** (critères d'avis facultatifs ; types masqués par défaut dans le catalogue, `x-unlisted`), puis **lot 3 le même
+jour** (séries et vidéo : `Broadcaster` partagé entre les séries, saisons sous la série, numéro d'un épisode sur le lien
+seulement, autres ordres d'épisodes par `EpisodeOrder` et `arranges_episode` ; `VideoRelease` au vocabulaire commun ; tri d'un
+texte par langue dans la langue du lecteur, en-tête `Accept-Language` ; Person masquée par défaut). La 1.0 part d'une base
+vide : perte de données acceptée.

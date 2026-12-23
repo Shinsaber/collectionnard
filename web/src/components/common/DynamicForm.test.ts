@@ -45,12 +45,14 @@ describe("DynamicForm", () => {
 
     expect(labels(w)).toEqual([
       "Titre",
-      "Synopsis",
+      "Description",
       "Année de début",
       "Année de fin",
+      "État",
       "Titre original",
       "Pays d'origine",
       "Langue originale",
+      "Genres",
       "Saisons",
       "Épisodes",
       "Images",
@@ -61,8 +63,9 @@ describe("DynamicForm", () => {
     // titre est requis → astérisque
     const titre = w.findAll('label[id$="-label"]')[0]!;
     expect(titre.find('span[aria-hidden="true"]').text()).toBe("*");
-    // synopsis : widget i18n-text → deux zones de texte FR / EN ; pays, identifiants et sources : JSON
-    expect(w.findAll("textarea")).toHaveLength(5);
+    // titre et description : widget i18n-text → deux zones de texte FR / EN chacun ; pays, identifiants et
+    // sources : JSON
+    expect(w.findAll("textarea")).toHaveLength(7);
     // images : galerie avec les 3 catégories déclarées dans x-image-categories (dans l'ordre de
     // l'objet, celui que PostgreSQL rend : les clés d'un JSONB sont triées)
     const cats = w
@@ -78,9 +81,9 @@ describe("DynamicForm", () => {
 
   it("texte multilingue : un onglet par langue, ● si renseignée, une seule zone visible", async () => {
     const w = mountForm(serieSchema, {
-      synopsis: { fr: "Un professeur de chimie…" },
+      title: { fr: "Un professeur de chimie…" },
     });
-    const tabs = w.findAll('[role="tab"]');
+    const tabs = w.findAll('[role="tab"]').slice(0, 2);
     expect(tabs.map((b) => b.text())).toEqual(["● fr renseigné", "○ en vide"]);
     expect(tabs[0]!.attributes("aria-selected")).toBe("true");
     const panels = w.findAll('[role="tabpanel"]');

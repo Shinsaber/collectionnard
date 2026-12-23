@@ -8,8 +8,7 @@ françaises du dépôt légal), comme les romans.
 
 - **Film** = l'œuvre (Le Fabuleux Destin d'Amélie Poulain), indépendante de ses éditions.
 - **Édition vidéo** (`VideoRelease`) = l'objet qu'on possède : DVD TF1 Vidéo de 2010, Blu-ray de 2011, VHS de 2002…
-  (support, disques, zone, EAN, langues, sous-titres, contenu). C'est l'ancien type `DVD` du paquet `tv` (même UUID
-  `b…0005`, mêmes clés d'origine `title`, `publisher`, `release_year`, `disc_count`), enrichi et partagé : un coffret de
+  (support, disques, zone, code-barres, langues, sous-titres, contenu). Type `b…0005` partagé : un coffret de
   série et un film sont tous deux des éditions vidéo, rangées dans la même collection (choix du mainteneur).
 - **Personnes** (réalisateurs, scénaristes, acteurs, compositeurs…) et **éditeurs vidéo** : types `Person` et `Publisher`
   du paquet commun `common` (choix du mainteneur) — la même personne relie livres et films.
@@ -27,7 +26,7 @@ Série (tv) ──released_as ──▶ Édition vidéo ──includes_episode {
 | Type           | UUID     | Attributs |
 | -------------- | -------- | --------- |
 | `Film`         | `b…0030` | `title`* (texte par langue), `original_title`, `kind` (feature, animated, documentary, short, tv_film), `release_year`, `duration` (min), `countries` (ISO 3166-1), `original_language`, `genres` (29 genres, libellés Wikidata vérifiés), `description` (texte par langue), `images` (affiche 2/3) |
-| `VideoRelease` | `b…0005` | `title`*, `format` (dvd, blu_ray, uhd_blu_ray, vhs, hd_dvd, laserdisc, other), `disc_count`, `region`, `edition`, `collection`, `collection_number`, `publisher` (texte libre), `release_year`, `ean`, `runtime` (min), `audio_languages`, `subtitle_languages`, `aspect_ratio`, `notes` (contenu, bonus), `back_cover` (texte au dos, `x-third-party` : hors de la licence du catalogue, lu en photo, M6), `images` (recto, verso, disque) |
+| `VideoRelease` | `b…0005` | `title`* (texte par langue), `format` (dvd, blu_ray, uhd_blu_ray, vhs, hd_dvd, laserdisc, other), `disc_count`, `region`, `edition`, `collection`, `collection_number`, `packaging` (keep_case, steelbook, digipak, slipcase, box_set, cardboard, other), `release_date`, `release_year`, `barcode`, `duration` (min), `audio_languages`, `subtitle_languages`, `aspect_ratio`, `notes` (contenu, bonus), `back_cover` (texte au dos, `x-third-party` : hors de la licence du catalogue, lu en photo, M6), `images` (recto, verso, disque) |
 
 `external_ids` : `wikidata`, `bnf_ark` (notice d'œuvre BnF), `imdb` pour le film ; `bnf_ark` pour l'édition. `sources` :
 `[{ source: wikidata|bnf|manual, retrieved_at }]`.
@@ -36,12 +35,9 @@ Série (tv) ──released_as ──▶ Édition vidéo ──includes_episode {
 
 | Nom            | UUID     | Source → Cible               | Attributs |
 | -------------- | -------- | ---------------------------- | --------- |
-| `released_as`  | `c…0004` | Film / Série → Édition vidéo | `order` (rang dans un coffret) — ancienne relation du paquet `tv`, ouverte aux films |
+| `released_as`  | `c…0004` | Film / Série → Édition vidéo | `order` (rang dans un coffret) |
 | `credited`     | `c…0030` | Film → Personne              | `roles`* (director, writer, actor, composer, cinematographer, producer, film_editor), `character`, `order` |
-| `published_by` | `c…0031` | Édition vidéo → Éditeur      | `roles` (publisher, distributor) |
-
-Mise à jour d'une instance en `tv` v1 : la v2 requiert `video`, installé d'abord, qui reprend le type `DVD` (renommé
-`VideoRelease`, champs ajoutés, modifications locales gardées) et `released_as` ; `includes_episode` reste dans `tv`.
+| `published_by` | `c…0031` | Édition vidéo → Éditeur      | `roles` (publisher, distributor) — seule place de l'éditeur, le texte libre a disparu |
 
 ## Sources
 
@@ -78,25 +74,38 @@ Exemple : `db/seed_video.sql` (Amélie, son générique et le Blu-ray « éditio
 
 ## Séries en vidéo (P3-6)
 
-Les séries gardent le modèle du paquet `tv` (diffusion, saisons, épisodes) ; leurs coffrets sont des éditions vidéo du
-paquet `video`, liées aux épisodes qu'ils contiennent : un épisode est atteint par sa saison **et** par son coffret.
+Remises à plat au lot 3 de la version 1.0 (2026-12-23, [`docs/phases/version-1.md`](../phases/version-1.md)). Les coffrets
+d'une série sont des éditions vidéo du paquet `video`, liées aux épisodes qu'ils contiennent : un épisode est atteint par
+sa saison **et** par son coffret.
 
 ```
-Série ──broadcast_on {broadcast_start_year} ──▶ Diffusion (AMC) ──contains_season ──▶ Saison ──contains_episode {order} ──▶ Épisode
-  ├── credited {roles: creator, actor…} ──▶ Personne (common)                                            ▲
-  └── released_as ──▶ Édition vidéo (coffret « Intégrale de la saison 1 ») ──includes_episode ─────────────┘
+Série
+├── broadcast_on {start_year, end_year} ──▶ Diffuseur (AMC : le même pour toutes ses séries)
+├── contains_season {order} ──▶ Saison ──contains_episode {number, part, number_end} ──▶ Épisode     ordre de référence
+├── ordered_as ──▶ Ordre d'épisodes ──contains_season {order} ──▶ Saison ──arranges_episode {number…} ──▶ les mêmes épisodes
+│                                   └─arranges_episode {number…} ──▶ les mêmes épisodes (ordre absolu)
+├── credited {roles: creator, actor…} ──▶ Personne (common)
+└── released_as ──▶ Édition vidéo (« Intégrale de la saison 1 ») ──includes_episode {disc, track} ──▶ les mêmes épisodes
 ```
 
-Paquet `tv` **v3** (ajouts seulement, aucune clé retirée) : `Series` gagne `original_title`, `countries`,
-`original_language`, `season_count`, `episode_count`, `external_ids` (`wikidata`, `imdb`, `tvmaze`, `bnf_ark`) et `sources` ;
-`Season` gagne `episode_count`, `external_ids` (`wikidata`, `tvmaze`), `sources` ; `Episode` gagne `original_title`,
-`air_date`, `external_ids` (`wikidata`, `imdb`, `tvmaze`), `sources` ; `Broadcast` gagne `sources`. Sources possibles :
-`wikidata`, `tvmaze`, `bnf`, `manual`. Paquet `video` **v2** : `credited` s'ouvre aux séries, avec le rôle `creator`.
+| Type           | UUID     | Attributs |
+| -------------- | -------- | --------- |
+| `Series`       | `b…0001` | `title`*, `description` (textes par langue), `original_title`, `start_year`, `end_year`, `status` (ongoing, completed, on_hold, cancelled), `countries`, `original_language`, `genres`, `season_count`, `episode_count`, `images` |
+| `Broadcaster`  | `b…0002` | `name`*, `kind` (tv, cable, streaming, web), `country`, `images` (logo) |
+| `Season`       | `b…0003` | `number`* (0 : épisodes spéciaux), `title` (texte par langue), `release_year`, `description`, `episode_count`, `images` |
+| `Episode`      | `b…0004` | `title`* (texte par langue), `original_title`, `description`, `air_date`, `duration` (min) ; **pas de numéro** : il est sur le lien |
+| `EpisodeOrder` | `b…0006` | `title`* (texte par langue), `kind` (dvd, streaming, absolute, production, story_arc, regional, other), `description` |
+
+Le numéro d'un épisode dépend de la saison qui le contient : `contains_episode` et `arranges_episode` portent `number`,
+`part` (épisodes réunis : même numéro, parties 1 et 2) et `number_end` (épisode double). Seule `contains_episode` compte dans
+la complétude (`x-completeness`) : un épisode possédé ne compte pas une seconde fois dans un autre ordre. Tous ces types,
+sauf la série, sont masqués par défaut dans la liste du catalogue (`x-unlisted`). Un ordre alternatif se saisit à la main :
+aucun connecteur ne le remplit.
 
 | Élément            | Wikidata (CC0)                                                        | TVmaze (CC BY-SA), à défaut      | BnF (Licence Ouverte)                    |
 | ------------------ | --------------------------------------------------------------------- | -------------------------------- | ---------------------------------------- |
-| Série              | `P31` série télévisée, `P580` / `P582`, `P2437` saisons, `P1113` épisodes, `P495`, `P364`, `P345` | `lookup/shows?imdb=` | — |
-| Diffusion          | `P449` diffuseur d'origine (de la saison, sinon de la série)          | `network`, `webChannel`          | —                                        |
+| Série              | `P31` série télévisée, `P580` / `P582`, `P2437` saisons, `P1113` épisodes, `P495`, `P364`, `P345`, genres `P136` | `lookup/shows?imdb=` (état de parution) | — |
+| Diffuseurs         | `P449` diffuseur d'origine (de la série et de ses saisons), années en `P580` / `P582`, pays `P17` | — | —                                        |
 | Saisons            | `P527` de la série (ordre `P1545`)                                    | `shows/{id}/seasons`             | —                                        |
 | Épisodes           | `P527` de la saison (ordre `P1545`), libellés fr / en, `P577`, `P2047` | `shows/{id}/episodes` (titres anglais) | —                                  |
 | Générique          | `P170` création, `P161` interprétation                                | —                                | —                                        |
@@ -110,13 +119,13 @@ Page admin « Sources externes », sorte de collection « Séries » (`/external
    listés depuis la BnF (notices vidéo titrées comme la série : « Breaking bad — Intégrale de la saison 1 »), ou trouvés par
    titre ou **code-barres**.
 2. **Aperçu** : série (titre français, titre original, années, pays, langue, nombres de saisons et d'épisodes, IMDb,
-   TVmaze), diffusion (« AMC 2008-2013 », câble / streaming / télévision selon la classe du diffuseur), saisons et épisodes
-   (titre français, titre original, numéro, date de première diffusion, durée) ; créateurs et dix premiers interprètes ;
+   TVmaze), diffuseurs (AMC, 2008-2013 sur le lien ; câble, streaming ou télévision selon sa classe), saisons et épisodes
+   (titre français, titre original, numéro sur le lien, date de première diffusion, durée) ; créateurs et dix premiers interprètes ;
    coffret (support, disques, zone, EAN, langues, contenu), éditeur, et `includes_episode` vers chaque épisode des saisons
    du coffret (« Saison finale » = dernière saison ; « L'intégrale de la série » = toutes).
 3. **Épisodes manquants** : une saison sans épisodes sur Wikidata est complétée par TVmaze (titres anglais, source
    `tvmaze`, CC BY-SA) ; une saison inconnue de Wikidata est créée depuis TVmaze.
 4. **Coffret choisi seul** (code-barres) : la série est retrouvée sur Wikidata par le titre du coffret (libellé identique).
-5. **Rapprochement** : QID, IMDb ou identifiant TVmaze ; la diffusion (sans identifiant propre) par la relation
-   `broadcast_on` de la série existante, même chaîne. Le Breaking Bad de `db/seed.sql` porte ses QID : un import le
+5. **Rapprochement** : QID, IMDb ou identifiant TVmaze ; un diffuseur par son QID, sinon son nom : deux séries
+   d'AMC mènent au même. Le Breaking Bad de `db/seed.sql` porte ses QID : un import le
    complète au lieu de le doubler.

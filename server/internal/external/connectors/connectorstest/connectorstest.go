@@ -311,24 +311,6 @@ func (c *Catalog) FindItemsByAttribute(_ context.Context, typeID uuid.UUID, path
 	return out, nil
 }
 
-// ListItemRelations returns the relations of an item (source or target), with their target item.
-func (c *Catalog) ListItemRelations(_ context.Context, itemID uuid.UUID, relationTypeID *uuid.UUID) ([]model.ItemRelation, error) {
-	var out []model.ItemRelation
-	for _, r := range c.Relations {
-		if (r.SourceItemID != itemID && r.TargetItemID != itemID) || (relationTypeID != nil && r.RelationTypeID != *relationTypeID) {
-			continue
-		}
-		for i := range c.Items {
-			if c.Items[i].ID == r.TargetItemID {
-				it := c.Items[i]
-				r.TargetItem = &it
-			}
-		}
-		out = append(out, r)
-	}
-	return out, nil
-}
-
 func (c *Catalog) ListRelationsBetween(_ context.Context, ids []uuid.UUID) ([]model.ItemRelation, error) {
 	var out []model.ItemRelation
 	for _, r := range c.Relations {

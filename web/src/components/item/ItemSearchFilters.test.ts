@@ -27,11 +27,13 @@ describe("ItemSearchFilters", () => {
     const labels = w.findAll("label").map((l) => l.text());
     expect(labels).toEqual([
       "Titre",
-      "Synopsis",
+      "Description",
       "Année de début",
       "Année de fin",
+      "État",
       "Titre original",
       "Langue originale",
+      "Genres",
       "Saisons",
       "Épisodes",
     ]);
@@ -39,12 +41,12 @@ describe("ItemSearchFilters", () => {
   });
 
   it("traduit les valeurs d'enum et émet un filtre répétable", async () => {
-    const w = mountFilters(schemaOf("Broadcast"));
+    const w = mountFilters(schemaOf("Broadcaster"));
     const select = w.findComponent(ElSelect);
     expect(select.props("multiple")).toBe(true);
     await select.vm.$emit("update:modelValue", ["tv", "cable"]);
     expect(lastEmitted(w)).toEqual({
-      "attr.type": ["tv", "cable"],
+      "attr.kind": ["tv", "cable"],
     });
   });
 

@@ -331,7 +331,7 @@ collectionnard/
 │   └── openapi.yaml        # Spécification OpenAPI 3.1 (référence API)
 ├── db/
 │   ├── migrations/         # Migrations SQL tern (001_init.sql = schéma complet, puis une migration par évolution)
-│   ├── seed.sql            # Démo : comptes de dev, Breaking Bad (séries TV, multi-chemin Diffusion + DVD)
+│   ├── seed.sql            # Démo : comptes de dev, Breaking Bad (séries TV, épisodes atteints par la saison et par le DVD)
 │   ├── seed_bd_manga.sql   # Démo BD / Manga / Romans (Dragon Ball, Astérix, L'Étranger ; Wikidata / BnF)
 │   ├── seed_music.sql      # Démo Musique (Discovery de Daft Punk ; MusicBrainz)
 │   ├── seed_video.sql      # Démo Vidéo (Amélie, son Blu-ray ; Wikidata / BnF)
@@ -385,12 +385,12 @@ Le système repose sur un **pattern unique à 3 niveaux** : des méta-types déf
 
 | Méta-type          | Instances      | Exemple                                                       |
 | ------------------ | -------------- | ------------------------------------------------------------- |
-| **ItemType**       | Item           | "Series" → `{title, synopsis, start_year…}`                   |
+| **ItemType**       | Item           | "Series" → `{title, description, start_year…}`                |
 | **RelationType**   | ItemRelation   | "includes_episode" → `{disc, track}`                          |
 | **CollectionType** | CollectionItem | "Ownership" → `{condition, purchase_price, acquisition_date}` |
 | **ReviewType**     | Review         | "ComicReview" → `{story, art}` : critères notés de 0 à 10     |
 
-Les items forment un **graphe orienté libre** : un même épisode peut être atteint via une diffusion TV et un DVD. Voir l'endpoint `GET /items/{id}/graph`.
+Les items forment un **graphe orienté libre** : un même épisode peut être atteint par sa saison et par un DVD. Voir l'endpoint `GET /items/{id}/graph`.
 
 Les méta-types sont livrés par **paquets de domaine** (`collections`, `common`, `tv`, `books`, `music`, `video`, `games`),
 installés depuis la page « Domaines » et mis à jour par fusion ; les connecteurs de la page « Sources externes » remplissent le

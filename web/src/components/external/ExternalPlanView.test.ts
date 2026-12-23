@@ -100,6 +100,13 @@ describe("ExternalPlanView", () => {
     expect(rowOf(w, "Akira Toriyama").text()).toContain("Auteur, Dessin");
     expect(rowOf(w, "Glénat").text()).toContain("À compléter");
     expect(rowOf(w, "2. Dragon Ball").text()).toContain("Réimpression");
+    // Rang porté par le lien : le numéro d'un épisode n'est que là. Pas sur l'œuvre ni ses auteurs.
+    expect(rowOf(w, "1. Sangoku").find('[data-test="node-rank"]').text()).toBe(
+      "#1",
+    );
+    expect(
+      rowOf(w, "Akira Toriyama").find('[data-test="node-rank"]').exists(),
+    ).toBe(false);
     expect(w.find('[data-test="plan-count"]').text()).toBe(
       "Sélection : 6 / 7 (dont 5 à écrire)",
     );

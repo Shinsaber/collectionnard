@@ -7,12 +7,14 @@
       "x-label": "{title}",
       "x-order": [
         "title",
-        "synopsis",
+        "description",
         "start_year",
         "end_year",
+        "status",
         "original_title",
         "countries",
         "original_language",
+        "genres",
         "season_count",
         "episode_count",
         "images",
@@ -30,7 +32,7 @@
           "title": "Title",
           "images": "Images",
           "end_year": "End Year",
-          "synopsis": "Synopsis",
+          "description": "Description",
           "start_year": "Start Year",
           "original_title": "Original title",
           "countries": "Countries of origin",
@@ -39,13 +41,15 @@
           "episode_count": "Episodes",
           "external_ids": "External IDs",
           "sources": "Sources",
-          "links": "Links"
+          "links": "Links",
+          "status": "Status",
+          "genres": "Genres"
         },
         "fr": {
           "title": "Titre",
           "images": "Images",
           "end_year": "Année de fin",
-          "synopsis": "Synopsis",
+          "description": "Description",
           "start_year": "Année de début",
           "original_title": "Titre original",
           "countries": "Pays d'origine",
@@ -54,13 +58,29 @@
           "episode_count": "Épisodes",
           "external_ids": "Identifiants externes",
           "sources": "Sources",
-          "links": "Liens"
+          "links": "Liens",
+          "status": "État",
+          "genres": "Genres"
         }
       },
       "properties": {
         "title": {
-          "type": "string",
-          "minLength": 1
+          "type": "object",
+          "x-widget": "i18n-text",
+          "properties": {
+            "en": {
+              "type": "string"
+            },
+            "fr": {
+              "type": "string"
+            }
+          },
+          "propertyNames": {
+            "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$"
+          },
+          "additionalProperties": {
+            "type": "string"
+          }
         },
         "images": {
           "type": "object",
@@ -117,7 +137,7 @@
           "type": "integer",
           "minimum": 1900
         },
-        "synopsis": {
+        "description": {
           "type": "object",
           "x-widget": "i18n-text",
           "properties": {
@@ -225,6 +245,150 @@
               }
             }
           }
+        },
+        "status": {
+          "type": "string",
+          "enum": ["ongoing", "completed", "on_hold", "cancelled"],
+          "x-enum-labels": {
+            "fr": {
+              "ongoing": "En cours",
+              "completed": "Terminée",
+              "on_hold": "En pause",
+              "cancelled": "Annulée"
+            },
+            "en": {
+              "ongoing": "Ongoing",
+              "completed": "Completed",
+              "on_hold": "On hold",
+              "cancelled": "Cancelled"
+            }
+          }
+        },
+        "genres": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "enum": [
+              "drama",
+              "comedy",
+              "comedy_drama",
+              "sitcom",
+              "crime",
+              "mystery",
+              "thriller",
+              "action",
+              "adventure",
+              "science_fiction",
+              "fantasy",
+              "horror",
+              "superhero",
+              "romance",
+              "romantic_comedy",
+              "historical",
+              "biographical",
+              "war",
+              "western",
+              "spy",
+              "medical",
+              "legal",
+              "animation",
+              "children",
+              "teen",
+              "family",
+              "musical",
+              "martial_arts",
+              "sports",
+              "anthology",
+              "soap_opera",
+              "telenovela",
+              "documentary",
+              "reality",
+              "game_show",
+              "talk_show",
+              "variety"
+            ]
+          },
+          "x-enum-labels": {
+            "fr": {
+              "drama": "Drame",
+              "comedy": "Comédie",
+              "comedy_drama": "Comédie dramatique",
+              "sitcom": "Sitcom",
+              "crime": "Policier",
+              "mystery": "Mystère",
+              "thriller": "Thriller",
+              "action": "Action",
+              "adventure": "Aventure",
+              "science_fiction": "Science-fiction",
+              "fantasy": "Fantasy",
+              "horror": "Horreur",
+              "superhero": "Super-héros",
+              "romance": "Romance",
+              "romantic_comedy": "Comédie romantique",
+              "historical": "Historique",
+              "biographical": "Biographique",
+              "war": "Guerre",
+              "western": "Western",
+              "spy": "Espionnage",
+              "medical": "Médical",
+              "legal": "Judiciaire",
+              "animation": "Animation",
+              "children": "Jeunesse",
+              "teen": "Adolescents",
+              "family": "Familial",
+              "musical": "Musical",
+              "martial_arts": "Arts martiaux",
+              "sports": "Sport",
+              "anthology": "Anthologie",
+              "soap_opera": "Feuilleton",
+              "telenovela": "Telenovela",
+              "documentary": "Documentaire",
+              "reality": "Téléréalité",
+              "game_show": "Jeu télévisé",
+              "talk_show": "Talk-show",
+              "variety": "Variétés"
+            },
+            "en": {
+              "drama": "Drama",
+              "comedy": "Comedy",
+              "comedy_drama": "Comedy drama",
+              "sitcom": "Sitcom",
+              "crime": "Crime",
+              "mystery": "Mystery",
+              "thriller": "Thriller",
+              "action": "Action",
+              "adventure": "Adventure",
+              "science_fiction": "Science fiction",
+              "fantasy": "Fantasy",
+              "horror": "Horror",
+              "superhero": "Superhero",
+              "romance": "Romance",
+              "romantic_comedy": "Romantic comedy",
+              "historical": "Historical",
+              "biographical": "Biographical",
+              "war": "War",
+              "western": "Western",
+              "spy": "Spy",
+              "medical": "Medical",
+              "legal": "Legal",
+              "animation": "Animation",
+              "children": "Children",
+              "teen": "Teen",
+              "family": "Family",
+              "musical": "Musical",
+              "martial_arts": "Martial arts",
+              "sports": "Sports",
+              "anthology": "Anthology",
+              "soap_opera": "Soap opera",
+              "telenovela": "Telenovela",
+              "documentary": "Documentary",
+              "reality": "Reality",
+              "game_show": "Game show",
+              "talk_show": "Talk show",
+              "variety": "Variety show"
+            }
+          }
         }
       },
       "x-description": {
@@ -236,30 +400,46 @@
   },
   {
     "id": "b0000000-0000-0000-0000-000000000002",
-    "name": "Broadcast",
+    "name": "Broadcaster",
     "schema": {
       "type": "object",
       "x-label": "{name}",
-      "x-order": ["name", "type", "channel", "links", "sources"],
+      "x-order": [
+        "name",
+        "kind",
+        "country",
+        "images",
+        "links",
+        "external_ids",
+        "sources"
+      ],
       "x-title": {
-        "en": "Broadcast",
-        "fr": "Diffusion"
+        "fr": "Diffuseur",
+        "en": "Broadcaster"
+      },
+      "x-description": {
+        "fr": "Chaîne, plateforme de streaming ou site qui diffuse des séries (AMC, Netflix, Arte…)",
+        "en": "Channel, streaming platform or website showing series (AMC, Netflix, Arte…)"
       },
       "required": ["name"],
       "x-labels": {
-        "en": {
-          "name": "Name",
-          "type": "Type",
-          "channel": "Support",
-          "sources": "Sources",
-          "links": "Links"
-        },
         "fr": {
           "name": "Nom",
-          "type": "Type",
-          "channel": "Support",
-          "sources": "Sources",
-          "links": "Liens"
+          "kind": "Type",
+          "country": "Pays (code)",
+          "images": "Images",
+          "links": "Liens",
+          "external_ids": "Identifiants externes",
+          "sources": "Sources"
+        },
+        "en": {
+          "name": "Name",
+          "kind": "Kind",
+          "country": "Country (code)",
+          "images": "Images",
+          "links": "Links",
+          "external_ids": "External IDs",
+          "sources": "Sources"
         }
       },
       "properties": {
@@ -267,44 +447,53 @@
           "type": "string",
           "minLength": 1
         },
-        "type": {
-          "enum": ["tv", "streaming", "cable", "web"],
+        "kind": {
           "type": "string",
+          "enum": ["tv", "cable", "streaming", "web"],
           "x-enum-labels": {
-            "en": {
-              "tv": "TV",
-              "web": "Web",
-              "cable": "Cable",
-              "streaming": "Streaming"
-            },
             "fr": {
               "tv": "Télévision",
-              "web": "Web",
               "cable": "Câble",
-              "streaming": "Streaming"
+              "streaming": "Streaming",
+              "web": "Web"
+            },
+            "en": {
+              "tv": "TV",
+              "cable": "Cable",
+              "streaming": "Streaming",
+              "web": "Web"
             }
           }
         },
-        "channel": {
-          "type": "string"
+        "country": {
+          "type": "string",
+          "pattern": "^[A-Z]{2}$",
+          "description": "ISO 3166-1 alpha-2"
         },
-        "sources": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "required": ["source"],
-            "additionalProperties": false,
-            "properties": {
-              "source": {
-                "type": "string",
-                "enum": ["wikidata", "tvmaze", "bnf", "manual"]
-              },
-              "retrieved_at": {
-                "type": "string",
-                "format": "date"
+        "images": {
+          "type": "object",
+          "x-widget": "image-gallery",
+          "properties": {
+            "logo": {
+              "type": "array",
+              "items": {
+                "type": "string"
               }
+            },
+            "default_image": {
+              "type": "string"
             }
-          }
+          },
+          "x-image-categories": {
+            "logo": {
+              "label": {
+                "fr": "Logo",
+                "en": "Logo"
+              },
+              "ratio": "1/1"
+            }
+          },
+          "additionalProperties": false
         },
         "links": {
           "type": "array",
@@ -323,11 +512,36 @@
               }
             }
           }
+        },
+        "external_ids": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "wikidata": {
+              "type": "string",
+              "pattern": "^Q[1-9][0-9]*$",
+              "x-identifier": true
+            }
+          }
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["source"],
+            "additionalProperties": false,
+            "properties": {
+              "source": {
+                "type": "string",
+                "enum": ["wikidata", "tvmaze", "bnf", "manual"]
+              },
+              "retrieved_at": {
+                "type": "string",
+                "format": "date"
+              }
+            }
+          }
         }
-      },
-      "x-description": {
-        "en": "Broadcast medium (TV, streaming…)",
-        "fr": "Mode de diffusion (TV, streaming…)"
       },
       "additionalProperties": false,
       "x-unlisted": true
@@ -338,12 +552,14 @@
     "name": "Season",
     "schema": {
       "type": "object",
-      "x-label": "{name}",
+      "x-label": ["{title}", "#{number}"],
       "x-order": [
-        "name",
+        "title",
         "number",
-        "year",
+        "release_year",
         "episode_count",
+        "description",
+        "images",
         "links",
         "external_ids",
         "sources"
@@ -355,36 +571,55 @@
       "required": ["number"],
       "x-labels": {
         "en": {
-          "name": "Name",
-          "year": "Year",
+          "title": "Title",
+          "release_year": "Year",
           "number": "Number",
           "episode_count": "Episodes",
           "external_ids": "External IDs",
           "sources": "Sources",
-          "links": "Links"
+          "links": "Links",
+          "description": "Description",
+          "images": "Images"
         },
         "fr": {
-          "name": "Nom",
-          "year": "Année",
+          "title": "Titre",
+          "release_year": "Année",
           "number": "Numéro",
           "episode_count": "Épisodes",
           "external_ids": "Identifiants externes",
           "sources": "Sources",
-          "links": "Liens"
+          "links": "Liens",
+          "description": "Description",
+          "images": "Images"
         }
       },
       "properties": {
-        "name": {
-          "type": "string",
-          "minLength": 1
+        "title": {
+          "type": "object",
+          "x-widget": "i18n-text",
+          "properties": {
+            "en": {
+              "type": "string"
+            },
+            "fr": {
+              "type": "string"
+            }
+          },
+          "propertyNames": {
+            "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$"
+          },
+          "additionalProperties": {
+            "type": "string"
+          }
         },
-        "year": {
+        "release_year": {
           "type": "integer",
           "minimum": 1900
         },
         "number": {
           "type": "integer",
-          "minimum": 1
+          "minimum": 0,
+          "description": "0 : épisodes spéciaux"
         },
         "episode_count": {
           "type": "integer",
@@ -441,11 +676,54 @@
               }
             }
           }
+        },
+        "description": {
+          "type": "object",
+          "x-widget": "i18n-text",
+          "properties": {
+            "en": {
+              "type": "string"
+            },
+            "fr": {
+              "type": "string"
+            }
+          },
+          "propertyNames": {
+            "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$"
+          },
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "images": {
+          "type": "object",
+          "x-widget": "image-gallery",
+          "properties": {
+            "poster": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "default_image": {
+              "type": "string"
+            }
+          },
+          "x-image-categories": {
+            "poster": {
+              "label": {
+                "fr": "Affiche",
+                "en": "Poster"
+              },
+              "ratio": "2/3"
+            }
+          },
+          "additionalProperties": false
         }
       },
       "x-description": {
-        "en": "Season of a series",
-        "fr": "Saison d'une série"
+        "fr": "Saison d'une série, ou d'un autre ordre de ses épisodes",
+        "en": "Season of a series, or of another order of its episodes"
       },
       "additionalProperties": false,
       "x-unlisted": true
@@ -456,12 +734,11 @@
     "name": "Episode",
     "schema": {
       "type": "object",
-      "x-label": "{number}. {title}",
+      "x-label": "{title}",
       "x-order": [
-        "number",
         "title",
         "duration",
-        "synopsis",
+        "description",
         "original_title",
         "air_date",
         "links",
@@ -472,13 +749,12 @@
         "en": "Episode",
         "fr": "Épisode"
       },
-      "required": ["number", "title"],
+      "required": ["title"],
       "x-labels": {
         "en": {
           "title": "Title",
-          "number": "Number",
           "duration": "Duration (min)",
-          "synopsis": "Synopsis",
+          "description": "Description",
           "original_title": "Original title",
           "air_date": "First aired",
           "external_ids": "External IDs",
@@ -487,9 +763,8 @@
         },
         "fr": {
           "title": "Titre",
-          "number": "Numéro",
           "duration": "Durée (min)",
-          "synopsis": "Synopsis",
+          "description": "Description",
           "original_title": "Titre original",
           "air_date": "Première diffusion",
           "external_ids": "Identifiants externes",
@@ -499,19 +774,29 @@
       },
       "properties": {
         "title": {
-          "type": "string",
-          "minLength": 1
-        },
-        "number": {
-          "type": "integer",
-          "minimum": 1
+          "type": "object",
+          "x-widget": "i18n-text",
+          "properties": {
+            "en": {
+              "type": "string"
+            },
+            "fr": {
+              "type": "string"
+            }
+          },
+          "propertyNames": {
+            "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$"
+          },
+          "additionalProperties": {
+            "type": "string"
+          }
         },
         "duration": {
           "type": "integer",
           "minimum": 1,
           "description": "Durée en minutes"
         },
-        "synopsis": {
+        "description": {
           "type": "object",
           "x-widget": "i18n-text",
           "properties": {
@@ -625,10 +910,9 @@
           "edition": "Édition",
           "collection": "Collection",
           "collection_number": "N° dans la collection",
-          "publisher": "Éditeur",
           "release_year": "Année de sortie",
-          "ean": "EAN",
-          "runtime": "Durée (min)",
+          "barcode": "Code-barres",
+          "duration": "Durée (min)",
           "audio_languages": "Langues audio",
           "subtitle_languages": "Sous-titres",
           "aspect_ratio": "Format d'image",
@@ -637,7 +921,9 @@
           "sources": "Sources",
           "images": "Images",
           "links": "Liens",
-          "back_cover": "Texte au dos"
+          "back_cover": "Texte au dos",
+          "packaging": "Boîtier",
+          "release_date": "Date de sortie"
         },
         "en": {
           "title": "Title",
@@ -647,10 +933,9 @@
           "edition": "Edition",
           "collection": "Collection",
           "collection_number": "Number in collection",
-          "publisher": "Publisher",
           "release_year": "Release Year",
-          "ean": "EAN",
-          "runtime": "Runtime (min)",
+          "barcode": "Barcode",
+          "duration": "Duration (min)",
           "audio_languages": "Audio languages",
           "subtitle_languages": "Subtitles",
           "aspect_ratio": "Aspect ratio",
@@ -659,22 +944,25 @@
           "sources": "Sources",
           "images": "Images",
           "links": "Links",
-          "back_cover": "Back cover text"
+          "back_cover": "Back cover text",
+          "packaging": "Packaging",
+          "release_date": "Release date"
         }
       },
       "x-label": "{title}",
       "x-order": [
         "title",
         "format",
+        "packaging",
         "disc_count",
         "region",
         "edition",
         "collection",
         "collection_number",
-        "publisher",
         "release_year",
-        "ean",
-        "runtime",
+        "release_date",
+        "barcode",
+        "duration",
         "audio_languages",
         "subtitle_languages",
         "aspect_ratio",
@@ -688,8 +976,22 @@
       "required": ["title"],
       "properties": {
         "title": {
-          "type": "string",
-          "minLength": 1
+          "type": "object",
+          "x-widget": "i18n-text",
+          "properties": {
+            "en": {
+              "type": "string"
+            },
+            "fr": {
+              "type": "string"
+            }
+          },
+          "propertyNames": {
+            "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$"
+          },
+          "additionalProperties": {
+            "type": "string"
+          }
         },
         "format": {
           "type": "string",
@@ -742,20 +1044,16 @@
         "collection_number": {
           "type": "string"
         },
-        "publisher": {
-          "type": "string",
-          "description": "Éditeur en texte libre (l'éditeur lié passe par « Publiée par »)"
-        },
         "release_year": {
           "type": "integer",
           "minimum": 1900
         },
-        "ean": {
+        "barcode": {
           "type": "string",
           "pattern": "^[0-9]{8,14}$",
           "x-identifier": true
         },
-        "runtime": {
+        "duration": {
           "type": "integer",
           "minimum": 1,
           "description": "Durée totale en minutes"
@@ -901,8 +1199,186 @@
           "additionalProperties": {
             "type": "string"
           }
+        },
+        "packaging": {
+          "type": "string",
+          "enum": [
+            "keep_case",
+            "steelbook",
+            "digipak",
+            "slipcase",
+            "box_set",
+            "cardboard",
+            "other"
+          ],
+          "x-enum-labels": {
+            "fr": {
+              "keep_case": "Boîtier plastique",
+              "steelbook": "Steelbook",
+              "digipak": "Digipack",
+              "slipcase": "Fourreau",
+              "box_set": "Coffret",
+              "cardboard": "Pochette carton",
+              "other": "Autre"
+            },
+            "en": {
+              "keep_case": "Keep case",
+              "steelbook": "Steelbook",
+              "digipak": "Digipak",
+              "slipcase": "Slipcase",
+              "box_set": "Box set",
+              "cardboard": "Cardboard sleeve",
+              "other": "Other"
+            }
+          }
+        },
+        "release_date": {
+          "type": "string",
+          "format": "date"
         }
       },
+      "x-unlisted": true
+    }
+  },
+  {
+    "id": "b0000000-0000-0000-0000-000000000006",
+    "name": "EpisodeOrder",
+    "schema": {
+      "type": "object",
+      "x-label": "{title}",
+      "x-order": ["title", "kind", "description", "links", "sources"],
+      "x-title": {
+        "fr": "Ordre d'épisodes",
+        "en": "Episode order"
+      },
+      "x-description": {
+        "fr": "Autre ordre des épisodes d'une série (DVD, streaming, numérotation absolue…), avec ses propres saisons",
+        "en": "Another order of the episodes of a series (DVD, streaming, absolute numbering…), with its own seasons"
+      },
+      "required": ["title"],
+      "x-labels": {
+        "fr": {
+          "title": "Titre",
+          "kind": "Type",
+          "description": "Description",
+          "links": "Liens",
+          "sources": "Sources"
+        },
+        "en": {
+          "title": "Title",
+          "kind": "Kind",
+          "description": "Description",
+          "links": "Links",
+          "sources": "Sources"
+        }
+      },
+      "properties": {
+        "title": {
+          "type": "object",
+          "x-widget": "i18n-text",
+          "properties": {
+            "en": {
+              "type": "string"
+            },
+            "fr": {
+              "type": "string"
+            }
+          },
+          "propertyNames": {
+            "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$"
+          },
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "dvd",
+            "streaming",
+            "absolute",
+            "production",
+            "story_arc",
+            "regional",
+            "other"
+          ],
+          "x-enum-labels": {
+            "fr": {
+              "dvd": "DVD",
+              "streaming": "Streaming",
+              "absolute": "Numérotation absolue",
+              "production": "Production",
+              "story_arc": "Arc narratif",
+              "regional": "Régional",
+              "other": "Autre"
+            },
+            "en": {
+              "dvd": "DVD",
+              "streaming": "Streaming",
+              "absolute": "Absolute numbering",
+              "production": "Production",
+              "story_arc": "Story arc",
+              "regional": "Regional",
+              "other": "Other"
+            }
+          }
+        },
+        "description": {
+          "type": "object",
+          "x-widget": "i18n-text",
+          "properties": {
+            "en": {
+              "type": "string"
+            },
+            "fr": {
+              "type": "string"
+            }
+          },
+          "propertyNames": {
+            "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$"
+          },
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "links": {
+          "type": "array",
+          "x-widget": "links",
+          "items": {
+            "type": "object",
+            "required": ["url"],
+            "additionalProperties": false,
+            "properties": {
+              "label": {
+                "type": "string"
+              },
+              "url": {
+                "type": "string",
+                "format": "uri"
+              }
+            }
+          }
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["source"],
+            "additionalProperties": false,
+            "properties": {
+              "source": {
+                "type": "string",
+                "enum": ["wikidata", "tvmaze", "bnf", "manual"]
+              },
+              "retrieved_at": {
+                "type": "string",
+                "format": "date"
+              }
+            }
+          }
+        }
+      },
+      "additionalProperties": false,
       "x-unlisted": true
     }
   },
@@ -2648,7 +3124,8 @@
         "en": "Person: author, writer, artist, translator, director, actor, composer…",
         "fr": "Personne : auteur, scénariste, dessinateur, traducteur, réalisateur, acteur, compositeur…"
       },
-      "additionalProperties": false
+      "additionalProperties": false,
+      "x-unlisted": true
     }
   },
   {
@@ -5034,28 +5511,34 @@
     "name": "broadcast_on",
     "schema": {
       "type": "object",
-      "x-order": ["broadcast_start_year"],
+      "x-order": ["start_year", "end_year"],
       "x-title": {
         "en": "Broadcast on",
         "fr": "Diffusée sur"
       },
       "x-labels": {
-        "en": {
-          "broadcast_start_year": "Broadcast Start Year"
-        },
         "fr": {
-          "broadcast_start_year": "Année de début de diffusion"
+          "start_year": "Début de diffusion",
+          "end_year": "Fin de diffusion"
+        },
+        "en": {
+          "start_year": "First aired",
+          "end_year": "Last aired"
         }
       },
       "properties": {
-        "broadcast_start_year": {
+        "start_year": {
+          "type": "integer",
+          "minimum": 1900
+        },
+        "end_year": {
           "type": "integer",
           "minimum": 1900
         }
       },
       "x-description": {
-        "en": "Series broadcast through a medium",
-        "fr": "Série diffusée via un mode de diffusion"
+        "fr": "Chaîne ou plateforme qui diffuse la série",
+        "en": "Channel or platform showing the series"
       },
       "additionalProperties": false
     }
@@ -5065,16 +5548,32 @@
     "name": "contains_season",
     "schema": {
       "type": "object",
+      "x-order": ["order"],
+      "x-sort": ["order"],
       "x-title": {
-        "en": "Contains season",
-        "fr": "Contient la saison"
+        "fr": "Contient la saison",
+        "en": "Contains season"
       },
-      "properties": {},
+      "x-labels": {
+        "fr": {
+          "order": "Ordre"
+        },
+        "en": {
+          "order": "Order"
+        }
+      },
+      "properties": {
+        "order": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
       "x-description": {
-        "en": "Broadcast contains a season",
-        "fr": "Diffusion contient une saison"
+        "fr": "Une série, ou un autre ordre de ses épisodes, contient une saison",
+        "en": "A series, or another order of its episodes, contains a season"
       },
-      "additionalProperties": false
+      "additionalProperties": false,
+      "x-completeness": true
     }
   },
   {
@@ -5082,29 +5581,43 @@
     "name": "contains_episode",
     "schema": {
       "type": "object",
-      "x-order": ["order"],
-      "x-sort": ["order"],
+      "x-order": ["number", "part", "number_end"],
+      "x-sort": ["number", "part"],
       "x-title": {
-        "en": "Contains episode",
-        "fr": "Contient l'épisode"
+        "fr": "Contient l'épisode",
+        "en": "Contains episode"
       },
       "x-labels": {
-        "en": {
-          "order": "Order"
-        },
         "fr": {
-          "order": "Ordre"
+          "number": "Numéro",
+          "part": "Partie",
+          "number_end": "Dernier numéro"
+        },
+        "en": {
+          "number": "Number",
+          "part": "Part",
+          "number_end": "Last number"
         }
       },
       "properties": {
-        "order": {
+        "number": {
           "type": "integer",
-          "minimum": 1
+          "minimum": 0
+        },
+        "part": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Épisodes réunis en un seul : même numéro, parties 1 et 2"
+        },
+        "number_end": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Épisode double qui occupe plusieurs numéros : le dernier"
         }
       },
       "x-description": {
-        "en": "Season contains an episode",
-        "fr": "Saison contient un épisode"
+        "fr": "Une saison contient un épisode, dans l'ordre de première diffusion",
+        "en": "A season contains an episode, in first broadcast order"
       },
       "additionalProperties": false,
       "x-completeness": true
@@ -5174,11 +5687,74 @@
         }
       },
       "x-description": {
-        "en": "DVD includes an episode",
-        "fr": "DVD inclut un épisode"
+        "fr": "Une édition vidéo (coffret, DVD…) inclut un épisode",
+        "en": "A video release (box set, DVD…) includes an episode"
       },
       "additionalProperties": false,
       "x-completeness": true
+    }
+  },
+  {
+    "id": "c0000000-0000-0000-0000-000000000006",
+    "name": "ordered_as",
+    "schema": {
+      "type": "object",
+      "x-title": {
+        "fr": "Autre ordre",
+        "en": "Other order"
+      },
+      "x-description": {
+        "fr": "Une série a un autre ordre d'épisodes : DVD, streaming, numérotation absolue…",
+        "en": "A series has another episode order: DVD, streaming, absolute numbering…"
+      },
+      "properties": {},
+      "additionalProperties": false
+    }
+  },
+  {
+    "id": "c0000000-0000-0000-0000-000000000007",
+    "name": "arranges_episode",
+    "schema": {
+      "type": "object",
+      "x-order": ["number", "part", "number_end"],
+      "x-sort": ["number", "part"],
+      "x-title": {
+        "fr": "Range l'épisode",
+        "en": "Arranges episode"
+      },
+      "x-labels": {
+        "fr": {
+          "number": "Numéro",
+          "part": "Partie",
+          "number_end": "Dernier numéro"
+        },
+        "en": {
+          "number": "Number",
+          "part": "Part",
+          "number_end": "Last number"
+        }
+      },
+      "properties": {
+        "number": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "part": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Épisodes réunis en un seul : même numéro, parties 1 et 2"
+        },
+        "number_end": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Épisode double qui occupe plusieurs numéros : le dernier"
+        }
+      },
+      "x-description": {
+        "fr": "Un autre ordre, ou une de ses saisons, range un épisode déjà contenu dans sa saison de référence",
+        "en": "Another order, or one of its seasons, arranges an episode already contained in its reference season"
+      },
+      "additionalProperties": false
     }
   },
   {

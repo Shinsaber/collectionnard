@@ -98,7 +98,11 @@ func TestParseSort(t *testing.T) {
 	if _, ok, err := ParseSort("-created_at", p); ok || err != nil {
 		t.Fatal("created_at is not an attribute sort")
 	}
-	for _, bad := range []string{"attr.nope", "attr.synopsis", "attr.genres"} {
+	s, ok, err = ParseSort("attr.synopsis", p)
+	if err != nil || !ok || s != (Sort{Key: "synopsis", I18n: true}) {
+		t.Fatalf("i18n: got %+v %v %v", s, ok, err)
+	}
+	for _, bad := range []string{"attr.nope", "attr.genres"} {
 		if _, _, err := ParseSort(bad, p); err == nil {
 			t.Errorf("%s: error expected", bad)
 		}

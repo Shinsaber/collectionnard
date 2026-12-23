@@ -31,8 +31,6 @@ type Catalog interface {
 	ListRelationTypes(ctx context.Context, pg model.Pagination, sourceTypeID, targetTypeID *uuid.UUID) ([]model.RelationType, int, error)
 	FindItemsByAttribute(ctx context.Context, itemTypeID uuid.UUID, path, values []string, fold bool) ([]model.Item, error)
 	ListRelationsBetween(ctx context.Context, ids []uuid.UUID) ([]model.ItemRelation, error)
-	// ListItemRelations: the relations of an item, with their ends (matching through a relation).
-	ListItemRelations(ctx context.Context, itemID uuid.UUID, relationTypeID *uuid.UUID) ([]model.ItemRelation, error)
 }
 
 // profile: the kind of collection a connector imports. All share the planner
@@ -44,7 +42,7 @@ const (
 	profileNovels                 // novels: work → edition (the book, or a set of volumes)
 	profileMusic                  // music (domain « music »): album → releases → tracks
 	profileFilms                  // films (domain « video »): film → video releases (DVD, Blu-ray…)
-	profileSeries                 // TV series (domain « tv »): series → broadcast → seasons → episodes, box sets
+	profileSeries                 // TV series (domain « tv »): series → seasons → episodes, broadcasters, box sets
 	profileGames                  // video games (domain « games »): game → French releases, platforms and companies
 )
 
@@ -138,10 +136,10 @@ const (
 	relReleasedAs = "released_as"
 
 	// Package « tv ».
-	typeSeries    = "Series"
-	typeBroadcast = "Broadcast"
-	typeSeason    = "Season"
-	typeEpisode   = "Episode"
+	typeSeries      = "Series"
+	typeBroadcaster = "Broadcaster"
+	typeSeason      = "Season"
+	typeEpisode     = "Episode"
 
 	relBroadcastOn     = "broadcast_on"
 	relContainsSeason  = "contains_season"
@@ -164,7 +162,7 @@ var (
 		profileNovels:  {typeNovel, typeSaga, typeUniverse, typeEdition, typeVolume, typePerson, typePublisher},
 		profileMusic:   {typeAlbum, typeRelease, typeTrack, typeArtist, typeLabel},
 		profileFilms:   {typeFilm, typeVideoRelease, typePerson, typePublisher},
-		profileSeries:  {typeSeries, typeBroadcast, typeSeason, typeEpisode, typeVideoRelease, typePerson, typePublisher},
+		profileSeries:  {typeSeries, typeBroadcaster, typeSeason, typeEpisode, typeVideoRelease, typePerson, typePublisher},
 		profileGames:   {typeGame, typeGameRelease, typePlatform, typePublisher},
 	}
 	relationTypeNames = map[profile][]string{
@@ -207,7 +205,7 @@ var (
 		relCredited:        uuid.MustParse("c0000000-0000-0000-0000-000000000030"),
 		relPublishedBy:     uuid.MustParse("c0000000-0000-0000-0000-000000000031"),
 		typeSeries:         uuid.MustParse("b0000000-0000-0000-0000-000000000001"),
-		typeBroadcast:      uuid.MustParse("b0000000-0000-0000-0000-000000000002"),
+		typeBroadcaster:    uuid.MustParse("b0000000-0000-0000-0000-000000000002"),
 		typeSeason:         uuid.MustParse("b0000000-0000-0000-0000-000000000003"),
 		typeEpisode:        uuid.MustParse("b0000000-0000-0000-0000-000000000004"),
 		relBroadcastOn:     uuid.MustParse("c0000000-0000-0000-0000-000000000001"),

@@ -37,11 +37,11 @@ import {
 } from "./schema";
 
 const series = fixtures.find((f) => f.name === "Series")!.schema as Schema;
-const episode = fixtures.find((f) => f.name === "Episode")!.schema as Schema;
+const numbered: Schema = { "x-label": "{number}. {title}" };
 
 describe("renderLabel / itemLabel", () => {
   it("applique le gabarit x-label", () => {
-    expect(renderLabel(episode, { number: 1, title: "Pilot" })).toBe(
+    expect(renderLabel(numbered, { number: 1, title: "Pilot" })).toBe(
       "1. Pilot",
     );
     expect(
@@ -52,7 +52,7 @@ describe("renderLabel / itemLabel", () => {
     ).toBe("Toriyama Akira");
   });
   it("réduit les espaces quand un placeholder manque", () => {
-    expect(renderLabel(episode, { title: "Pilot" })).toBe(". Pilot");
+    expect(renderLabel(numbered, { title: "Pilot" })).toBe(". Pilot");
   });
   it("choisit la langue d'un objet i18n", () => {
     const schema = { "x-label": "{title}" };
@@ -109,12 +109,14 @@ describe("fieldLabel / displayValue / orderedKeys", () => {
       orderedKeys(series, { end_year: 2013, extra: 1, title: "BB" }),
     ).toEqual([
       "title",
-      "synopsis",
+      "description",
       "start_year",
       "end_year",
+      "status",
       "original_title",
       "countries",
       "original_language",
+      "genres",
       "season_count",
       "episode_count",
       "images",
@@ -512,10 +514,10 @@ describe("isUnlisted", () => {
   it("masque les parties et les objets, pas les œuvres", () => {
     const of = (name: string) =>
       isUnlisted(fixtures.find((f) => f.name === name)!.schema);
-    expect(["Season", "Episode", "Volume", "Track"].map(of)).toEqual(
+    expect(["Season", "Episode", "Volume", "Person"].map(of)).toEqual(
       Array(4).fill(true),
     );
-    expect(["Series", "Manga", "Saga", "Person"].map(of)).toEqual(
+    expect(["Series", "Manga", "Saga", "Artist"].map(of)).toEqual(
       Array(4).fill(false),
     );
     expect(isUnlisted(null)).toBe(false);

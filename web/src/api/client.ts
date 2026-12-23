@@ -158,7 +158,9 @@ const sessionless = (url: string) =>
 // Jeton d'accès de chaque appel. La page n'en a pas au chargement (il vit en mémoire, Phase 8 lot 5b) : si une
 // session est ouverte sur l'appareil, le cookie en redonne un avant l'appel. Une coupure de réseau laisse l'appel
 // partir sans jeton, et la session ouverte.
+// `Accept-Language` : langue de l'interface, dans laquelle le serveur trie les textes par langue.
 http.interceptors.request.use(async (config) => {
+  config.headers["Accept-Language"] = i18n.global.locale.value;
   if (config._anonymous) return config;
   if (!getAccessToken() && sessionAccount() && !sessionless(config.url ?? ""))
     await refreshOnce();

@@ -122,8 +122,8 @@ func TestFilmsPreview(t *testing.T) {
 
 	release := nodeByKey(t, plan, "bnf:cb42284132m")
 	a = attrs(t, release.Attributes)
-	if release.Role != model.NodeEdition || release.Parent != film.Key || a["format"] != "blu_ray" || a["ean"] != "3384442196406" ||
-		a["edition"] != "édition collector" || a["release_year"] != 2010.0 || a["publisher"] != "TF1 vidéo" || a["runtime"] != 120.0 {
+	if release.Role != model.NodeEdition || release.Parent != film.Key || a["format"] != "blu_ray" || a["barcode"] != "3384442196406" ||
+		a["edition"] != "édition collector" || a["release_year"] != 2010.0 || jsonPath(a, "title", "fr") != "Le fabuleux destin d'Amélie Poulain" || a["duration"] != 120.0 {
 		t.Errorf("release: %v", a)
 	}
 	if relation(plan, film.Key, release.Key) == nil {
@@ -161,7 +161,7 @@ func TestFilmsPreviewReleaseAlone(t *testing.T) {
 	release := nodeByKey(t, plan, "bnf:cb42284376s")
 	a := attrs(t, release.Attributes)
 	if release.Parent != "wikidata:"+amelie || a["format"] != "dvd" || a["region"] != "2" || a["disc_count"] != 1.0 ||
-		a["aspect_ratio"] != "16/9" || a["ean"] != "3384442032803" {
+		a["aspect_ratio"] != "16/9" || a["barcode"] != "3384442032803" {
 		t.Errorf("DVD: %+v %v", release, a)
 	}
 	if relation(plan, "wikidata:"+amelie, release.Key) == nil {

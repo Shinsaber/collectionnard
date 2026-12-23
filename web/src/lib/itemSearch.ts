@@ -4,7 +4,13 @@
 // quels dans l'URL du catalogue : une recherche se partage par lien.
 // Pendant Go : server/internal/itemquery (mêmes règles type → opérateurs).
 import type { LocationQuery } from "vue-router";
-import { isUnlisted, orderedKeys, widgetOf, type Schema } from "./schema";
+import {
+  isUnlisted,
+  labelTemplates,
+  orderedKeys,
+  widgetOf,
+  type Schema,
+} from "./schema";
 
 export const ATTR_PREFIX = "attr.";
 
@@ -91,12 +97,19 @@ export function filterFields(schema: Schema | null | undefined): FilterField[] {
     .filter((f): f is FilterField => f !== null);
 }
 
-/** Champs triables d'un schéma (scalaires), dans l'ordre `x-order`. */
+/** Champs triables d'un schéma : scalaires et textes par langue de son libellé (titre), dans l'ordre `x-order`. */
 export function sortFields(schema: Schema | null | undefined): SortField[] {
   const p = props(schema);
+  const inLabel = (k: string) =>
+    labelTemplates(schema).some((t) => t.includes(`{${k}}`));
   return orderedKeys(schema)
-    .filter((k) =>
-      ["string", "integer", "number", "boolean"].includes(p[k]!.type as string),
+    .filter(
+      (k) =>
+        ["string", "integer", "number", "boolean"].includes(
+          p[k]!.type as string,
+        ) ||
+        // Une description se trierait aussi : sans intérêt, non proposé.
+        (widgetOf(schema, k) === "i18n-text" && inLabel(k)),
     )
     .map((k) => ({
       key: k,

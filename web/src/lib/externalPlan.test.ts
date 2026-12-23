@@ -44,7 +44,7 @@ describe("externalPlan", () => {
       retrieved_at: "2026-10-17",
       nodes: [
         node("wikidata:Q1079", "work"),
-        node("broadcast:amc", "universe", "wikidata:Q1079"),
+        node("wikidata:Q294660", "universe", "wikidata:Q1079"),
         node("wikidata:S1", "season", "wikidata:Q1079"),
         node("wikidata:E1", "volume", "wikidata:S1"),
         node("wikidata:E2", "volume", "wikidata:S1"),
@@ -54,7 +54,7 @@ describe("externalPlan", () => {
     });
     expect(g.main.map((n) => n.key)).toEqual([
       "wikidata:Q1079",
-      "broadcast:amc",
+      "wikidata:Q294660",
     ]);
     expect(g.editions.map((e) => [e.edition.key, e.volumes.length])).toEqual([
       ["wikidata:S1", 2],

@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/shinsaber/colec/internal/itemquery"
+	"github.com/shinsaber/colec/internal/label"
 )
 
 // itemQuery accumulates the WHERE conditions and positional arguments of the
@@ -130,6 +131,8 @@ func (q *itemQuery) orderBy(f ItemFilters) string {
 		expr := fmt.Sprintf("(i.attributes ->> %s::text)", key)
 		if f.SortAttr.Numeric {
 			expr = numericAttr(key)
+		} else if f.SortAttr.I18n {
+			expr = q.i18nAttr(key, f.SortAttr.Lang)
 		}
 		dir := "ASC"
 		if f.SortAttr.Desc {
@@ -149,6 +152,16 @@ func (q *itemQuery) orderBy(f ItemFilters) string {
 		"created_at": "i.created_at",
 		"updated_at": "i.updated_at",
 	}) + ", i.id"
+}
+
+// i18nAttr is the text of an i18n attribute as a reader of lang sees it: that
+// language, else those of the interface (label.Stringify), else the raw value.
+func (q *itemQuery) i18nAttr(key, lang string) string {
+	texts := []string{}
+	for _, l := range append([]string{lang}, label.Langs...) {
+		texts = append(texts, fmt.Sprintf("NULLIF(i.attributes -> %s::text ->> %s::text, '')", key, q.arg(l)))
+	}
+	return fmt.Sprintf("COALESCE(%s, i.attributes ->> %s::text)", strings.Join(texts, ", "), key)
 }
 
 // lotOrderBy is the ORDER BY of the lots of a collection (P7-1): date added,

@@ -17,8 +17,8 @@ const schemaOf = (name: string) =>
 describe("champs filtrables et triables", () => {
   it("dérive les contrôles du schéma, dans l'ordre x-order, sans la galerie", () => {
     expect(filterFields(schemaOf("Series"))).toEqual([
-      { key: "title", control: "text" },
-      { key: "synopsis", control: "i18nText" },
+      { key: "title", control: "i18nText" },
+      { key: "description", control: "i18nText" },
       {
         key: "start_year",
         control: "numberRange",
@@ -33,8 +33,18 @@ describe("champs filtrables et triables", () => {
         minimum: 1900,
         maximum: undefined,
       },
+      {
+        key: "status",
+        control: "enum",
+        options: ["ongoing", "completed", "on_hold", "cancelled"],
+      },
       { key: "original_title", control: "text" },
       { key: "original_language", control: "text" },
+      {
+        key: "genres",
+        control: "enum",
+        options: expect.arrayContaining(["drama", "sitcom"]) as string[],
+      },
       {
         key: "season_count",
         control: "numberRange",
@@ -50,10 +60,10 @@ describe("champs filtrables et triables", () => {
         maximum: undefined,
       },
     ]);
-    expect(filterFields(schemaOf("Broadcast"))).toContainEqual({
-      key: "type",
+    expect(filterFields(schemaOf("Broadcaster"))).toContainEqual({
+      key: "kind",
       control: "enum",
-      options: ["tv", "streaming", "cable", "web"],
+      options: ["tv", "cable", "streaming", "web"],
     });
   });
 
@@ -80,6 +90,7 @@ describe("champs filtrables et triables", () => {
       { key: "title", numeric: false },
       { key: "start_year", numeric: true },
       { key: "end_year", numeric: true },
+      { key: "status", numeric: false },
       { key: "original_title", numeric: false },
       { key: "original_language", numeric: false },
       { key: "season_count", numeric: true },

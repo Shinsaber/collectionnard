@@ -61,6 +61,8 @@ type Sort struct {
 	Key     string
 	Numeric bool
 	Desc    bool
+	I18n    bool   // text by language ({fr, en}): sorted by Lang, else by the languages of the interface
+	Lang    string // language of the reader, set by the caller
 }
 
 // Property is the part of a schema property the parser needs.
@@ -126,7 +128,7 @@ func (k Kind) Ops() []Op {
 // Sortable reports whether ORDER BY on this kind is meaningful.
 func (k Kind) Sortable() bool {
 	switch k {
-	case KindString, KindDate, KindInteger, KindNumber, KindBoolean:
+	case KindString, KindDate, KindInteger, KindNumber, KindBoolean, KindI18n:
 		return true
 	}
 	return false
@@ -286,7 +288,7 @@ func ParseSort(raw string, props map[string]Property) (s Sort, ok bool, err erro
 		return Sort{}, true, fmt.Errorf("attribute %q cannot be sorted", key)
 	}
 	numeric := kind == KindInteger || kind == KindNumber
-	return Sort{Key: key, Numeric: numeric, Desc: desc}, true, nil
+	return Sort{Key: key, Numeric: numeric, Desc: desc, I18n: kind == KindI18n}, true, nil
 }
 
 // TSQuery turns free text into a prefix tsquery ("Breaking ba" →

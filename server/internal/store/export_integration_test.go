@@ -50,7 +50,7 @@ func counts(rep *model.ImportReport, entity string) model.ImportCounts {
 
 func TestExportCatalog_Seed(t *testing.T) {
 	cat := exportNow(t, seededStore(t, "colec_test_export"))
-	if cat.Format != model.CatalogFormat || len(cat.ItemTypes) != 10 || len(cat.RelationTypes) != 10 || // tv + video + common
+	if cat.Format != model.CatalogFormat || len(cat.ItemTypes) != 11 || len(cat.RelationTypes) != 12 || // tv + video + common
 		len(cat.CollectionTypes) != 3 || len(cat.Items) != 8 || len(cat.Relations) != 10 {
 		t.Fatalf("unexpected sizes: %d types, %d relation types, %d collection types, %d items, %d relations",
 			len(cat.ItemTypes), len(cat.RelationTypes), len(cat.CollectionTypes), len(cat.Items), len(cat.Relations))
@@ -128,7 +128,7 @@ func TestImportCatalog_ValidationErrors(t *testing.T) {
 	newItem := uuid.New()
 	cat.Items = append(cat.Items,
 		// valid new item: must not be written since the file has errors
-		model.ExportItem{ID: newItem, ItemTypeID: typeSerie, Attributes: json.RawMessage(`{"title": "Better Call Saul"}`)},
+		model.ExportItem{ID: newItem, ItemTypeID: typeSerie, Attributes: json.RawMessage(`{"title": {"en": "Better Call Saul"}}`)},
 		// Series without its required title
 		model.ExportItem{ID: uuid.New(), ItemTypeID: typeSerie, Attributes: json.RawMessage(`{"start_year": 2015}`)},
 		// unknown item type

@@ -574,6 +574,7 @@ func (h *Handler) applyDefaultSort(r *http.Request, f *store.CollectionItemFilte
 		return
 	}
 	if s, ok, err := itemquery.ParseSort(sort, props); ok && err == nil {
+		s.Lang = readerLang(r)
 		f.SortAttr = &s
 	}
 }

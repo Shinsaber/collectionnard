@@ -68,7 +68,7 @@ describe("formFields", () => {
     expect(byName.countries?.example).toBe('["…"]');
     expect(byName.images?.example).toBeUndefined();
     expect(byName.links?.example).toBeUndefined();
-    expect(byName.synopsis?.example).toBeUndefined();
+    expect(byName.description?.example).toBeUndefined();
     expect(byName.title?.example).toBeUndefined();
   });
 
@@ -100,7 +100,7 @@ describe("formFields", () => {
     expect(volume.back_cover?.publisherField).toBeUndefined();
     expect(volume.isbn?.publisherField).toBeUndefined();
     // Un type sans texte d'un tiers ne rappelle rien.
-    expect(fieldsOf("Series").synopsis?.publisherField).toBeUndefined();
+    expect(fieldsOf("Series").description?.publisherField).toBeUndefined();
   });
 });
 

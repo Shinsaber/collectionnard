@@ -138,12 +138,15 @@ INSERT INTO items (id, item_type_id, attributes) VALUES
 }'),
 
 -- Adaptation : l'anime Dragon Ball wd:Q239506 (1986-1989), réutilise l'ItemType Series de seed.sql
--- (son schéma, partagé avec Breaking Bad, n'a pas d'external_ids).
+-- (paquet « tv »).
 ('e0000000-0000-0000-0000-000000000111', 'b0000000-0000-0000-0000-000000000001', '{
-    "title": "Dragon Ball",
-    "synopsis": { "fr": "série télévisée d''animation japonaise", "en": "Japanese anime television series" },
+    "title": { "fr": "Dragon Ball", "en": "Dragon Ball" },
+    "description": { "fr": "série télévisée d''animation japonaise", "en": "Japanese anime television series" },
     "start_year": 1986,
-    "end_year": 1989
+    "end_year": 1989,
+    "status": "completed",
+    "genres": ["animation"],
+    "external_ids": { "wikidata": "Q239506" }
 }');
 
 -- =============================================================================

@@ -133,6 +133,7 @@ func (h *Handler) parseItemSearch(w http.ResponseWriter, r *http.Request, f *sto
 		respondError(w, http.StatusBadRequest, "bad_request", err.Error())
 		return false
 	case isAttr:
+		attrSort.Lang = readerLang(r)
 		f.SortAttr = &attrSort
 	case sort != "" && !fields[strings.TrimPrefix(sort, "-")]:
 		return invalidSort()

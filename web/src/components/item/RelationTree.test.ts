@@ -84,13 +84,13 @@ function rel(
 }
 
 const me = item(ME, "Breaking Bad", "Series", "Série");
-const contains = packagedType("contains_episode"); // x-sort ["order"]
+const contains = packagedType("contains_episode"); // x-sort ["number", "part"]
 const credited = relationType("credited", "Crédité"); // sans x-sort
 const pilot = rel("r-pilot", contains, me, item("ep-2", "Pilote"), {
-  order: 3,
+  number: 3,
 });
 const first = rel("r-first", contains, me, item("ep-1", "Cat's in the Bag"), {
-  order: 1,
+  number: 1,
 });
 const actor = rel(
   "r-actor",

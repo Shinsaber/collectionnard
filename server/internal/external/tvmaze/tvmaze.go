@@ -42,6 +42,7 @@ type Show struct {
 	Name      string `json:"name"`
 	Premiered string `json:"premiered"`
 	Ended     string `json:"ended"`
+	Status    string `json:"status"` // Running, Ended, To Be Determined, In Development
 	URL       string `json:"url"`
 	Network   *struct {
 		Name string `json:"name"`

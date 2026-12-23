@@ -126,8 +126,8 @@ Exemples : "Série", "Épisode", "Livre", "Personne", "Studio".
 Définit les liens possibles entre items, avec :
 
 - **Contraintes source→target** : **listes** d'ItemTypes autorisés de chaque côté (`source_item_type_ids`,
-  `target_item_type_ids`, tables de jonction `relation_type_sources` / `relation_type_targets`). Ex. `diffuse_en`
-  ne lie que Serie→Diffusion ; `contains_work` accepte Univers ou Saga → Manga ou BD. Permet de proposer les
+  `target_item_type_ids`, tables de jonction `relation_type_sources` / `relation_type_targets`). Ex. `broadcast_on`
+  ne lie que Série→Diffuseur ; `contains_work` accepte Univers ou Saga → Manga ou BD. Permet de proposer les
   types pertinents lors de la création de liens.
 - **Attributs dynamiques** : données portées par le lien (ex: disque, piste, rôle…)
 
@@ -213,23 +213,26 @@ types / champs / enums se complètent dans le SchemaBuilder.
 
 **ItemTypes :**
 
-| ItemType  | Attributs (clés JSON)                                | `x-label`           |
-| --------- | ---------------------------------------------------- | ------------------- |
-| Series    | title, synopsis (i18n), start_year, end_year, images | `{title}`           |
-| Broadcast | name, type (tv/streaming/cable/web), channel         | `{name}`            |
-| Season    | name, number, year                                   | `{name}`            |
-| Episode   | number, title, duration, synopsis (i18n)             | `{number}. {title}` |
-| DVD       | title, publisher, release_year, disc_count           | `{title}`           |
+| ItemType     | Attributs principaux (clés JSON)                                   | `x-label`                   |
+| ------------ | ------------------------------------------------------------------ | --------------------------- |
+| Series       | title, description (i18n), start_year, end_year, status, genres    | `{title}`                   |
+| Broadcaster  | name, kind (tv/cable/streaming/web), country                       | `{name}`                    |
+| Season       | title (i18n), number, release_year                                 | `["{title}", "#{number}"]`  |
+| EpisodeOrder | title (i18n), kind (dvd/streaming/absolute…)                       | `{title}`                   |
+| Episode      | title, description (i18n), duration, air_date                      | `{title}`                   |
+| VideoRelease | title (i18n), format, disc_count, release_year, barcode            | `{title}`                   |
 
 **RelationTypes :**
 
-| RelationType     | Source → Target    | Attributs du lien         |
-| ---------------- | ------------------ | ------------------------- |
-| broadcast_on     | Series → Broadcast | broadcast_start_year      |
-| contains_season  | Broadcast → Season | —                         |
-| contains_episode | Season → Episode   | order (rang : `x-sort`)   |
-| released_as      | Series → DVD       | order (rang dans un coffret) |
-| includes_episode | DVD → Episode      | disc, track (rang : `x-sort`) |
+| RelationType     | Source → Target                       | Attributs du lien                                |
+| ---------------- | ------------------------------------- | ------------------------------------------------ |
+| broadcast_on     | Series → Broadcaster                  | start_year, end_year                             |
+| contains_season  | Series, EpisodeOrder → Season         | order (rang : `x-sort`)                          |
+| contains_episode | Season → Episode                      | number, part, number_end (rang : number, part)   |
+| ordered_as       | Series → EpisodeOrder                 | —                                                |
+| arranges_episode | EpisodeOrder, Season → Episode        | number, part, number_end (rang : number, part)   |
+| released_as      | Series, Film → VideoRelease           | order (rang dans un coffret)                     |
+| includes_episode | VideoRelease → Episode                | disc, track (rang : `x-sort`)                    |
 
 **CollectionTypes :**
 
@@ -246,14 +249,14 @@ Les critères notés d'un avis vivent sur un `ReviewType` (`ComicReview` : `stor
 
 ```
 Breaking Bad (Series)
-├──broadcast_on──▶ "AMC 2008-2013" (Broadcast)
-│                 ├──contains_season──▶ Saison 1
-│                 │                     ├──contains_episode──▶ Ep1 "Pilot"
-│                 │                     └──contains_episode──▶ Ep2 "Cat's in the Bag"
-│                 └──contains_season──▶ Saison 2 ──...
-└──released_as──▶ "Coffret DVD Intégrale" (DVD)
-                  ├──includes_episode {disc:1, track:1}──▶ Ep1 "Pilot"     ← même item !
-                  └──includes_episode {disc:1, track:2}──▶ Ep2 "Cat's..."  ← même item !
+├──broadcast_on {2008-2013}──▶ AMC (Broadcaster, partagé avec d'autres séries)
+├──contains_season {order:1}──▶ Saison 1
+│                               ├──contains_episode {number:1}──▶ "Pilot"
+│                               └──contains_episode {number:2}──▶ "Cat's in the Bag"
+├──contains_season {order:2}──▶ Saison 2 ──...
+└──released_as──▶ "Coffret DVD Intégrale" (VideoRelease)
+                  ├──includes_episode {disc:1, track:1}──▶ "Pilot"             ← même item !
+                  └──includes_episode {disc:1, track:2}──▶ "Cat's in the Bag"  ← même item !
 ```
 
 Les épisodes sont les **mêmes nœuds**, accessibles par deux chemins. C'est la force du graphe.
@@ -755,7 +758,9 @@ assumée : la 1.0 part d'une base vide.
       (`anyOf`) géré par le formulaire
 - [x] **Lot 2b — Catalogue allégé** (2026-12-23) : types masqués par défaut dans la liste (`x-unlisted`), critères d'avis
       facultatifs
-- [ ] **Lot 3 — Séries et vidéo**
+- [x] **Lot 3 — Séries et vidéo** (2026-12-23) : diffuseur partagé entre les séries, saisons sous la série, numéro d'un
+      épisode sur le lien, autres ordres d'épisodes (`EpisodeOrder`), éditions vidéo alignées sur le vocabulaire commun,
+      tri d'un titre dans la langue du lecteur, personnes masquées par défaut dans le catalogue
 - [ ] **Lot 4 — Musique et jeux**
 - [ ] **Lot 5 — Ajout groupé**
 - [ ] **Lot 6 — Regroupement par parent**

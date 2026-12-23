@@ -2,6 +2,7 @@ package connectors_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"slices"
 	"testing"
@@ -23,7 +24,7 @@ const (
 	bbPilot       = "Q14625947"
 	bbS1DVD       = "ark:/12148/cb435115984" // « Intégrale de la saison 1 », 3 DVD
 	bbFinalDVD    = "ark:/12148/cb43745269n" // « Saison finale [Saison 5] », EAN 3333297204842
-	bbBroadcast   = "broadcast:wikidata:Q1079:Q294660"
+	amc           = "Q294660"
 	vinceGilligan = "Q4500"
 )
 
@@ -72,7 +73,7 @@ func TestSeriesPreview(t *testing.T) {
 	}
 	series := nodeByKey(t, plan, "wikidata:"+breakingBad)
 	a := attrs(t, series.Attributes)
-	if a["title"] != "Breaking Bad" || a["start_year"] != 2008.0 || a["end_year"] != 2013.0 || a["season_count"] != 5.0 ||
+	if jsonPath(a, "title", "fr") != "Breaking Bad" || a["status"] != "completed" || a["start_year"] != 2008.0 || a["end_year"] != 2013.0 || a["season_count"] != 5.0 ||
 		a["episode_count"] != 62.0 || jsonPath(a, "external_ids", "imdb") != "tt0903747" || jsonPath(a, "external_ids", "tvmaze") != "169" {
 		t.Errorf("series: %v", a)
 	}
@@ -80,10 +81,17 @@ func TestSeriesPreview(t *testing.T) {
 		t.Errorf("countries: %v", a["countries"])
 	}
 
-	// Diffusion AMC (chaîne câblée), rattachée à la série ; les saisons en dépendent.
-	b := nodeByKey(t, plan, bbBroadcast)
-	if ba := attrs(t, b.Attributes); ba["name"] != "AMC 2008-2013" || ba["type"] != "cable" || relation(plan, series.Key, b.Key) == nil {
-		t.Errorf("broadcast: %v", ba)
+	if g, _ := a["genres"].([]any); !slices.Equal(g, []any{"crime", "drama", "thriller", "comedy", "western"}) {
+		t.Errorf("genres: %v", a["genres"])
+	}
+
+	// AMC (chaîne câblée) : le diffuseur n'appartient pas à la série, ses années sont sur le lien.
+	b := nodeByKey(t, plan, "wikidata:"+amc)
+	if ba := attrs(t, b.Attributes); ba["name"] != "AMC" || ba["kind"] != "cable" || jsonPath(ba, "external_ids", "wikidata") != amc {
+		t.Errorf("broadcaster: %v", ba)
+	}
+	if r := relation(plan, series.Key, b.Key); r == nil || jsonValue(t, r.Attributes, "start_year") != 2008.0 || jsonValue(t, r.Attributes, "end_year") != 2013.0 {
+		t.Errorf("broadcast_on: %+v", r)
 	}
 	count := map[string]int{}
 	sources := map[string]int{}
@@ -102,16 +110,19 @@ func TestSeriesPreview(t *testing.T) {
 		t.Errorf("episode sources: %v", sources)
 	}
 	s1 := nodeByKey(t, plan, "wikidata:"+bbSeason1)
-	if s1.Role != model.NodeSeason || attrs(t, s1.Attributes)["number"] != 1.0 || relation(plan, bbBroadcast, s1.Key) == nil {
-		t.Errorf("season 1: %+v", s1)
+	if sa := attrs(t, s1.Attributes); s1.Role != model.NodeSeason || sa["number"] != 1.0 || jsonPath(sa, "title", "en") != "Season 1" || sa["release_year"] != 2008.0 {
+		t.Errorf("season 1: %v", sa)
+	}
+	if r := relation(plan, series.Key, s1.Key); r == nil || jsonValue(t, r.Attributes, "order") != 1.0 {
+		t.Errorf("contains_season: %+v", r)
 	}
 	pilot := nodeByKey(t, plan, "wikidata:"+bbPilot)
 	pa := attrs(t, pilot.Attributes)
-	if pilot.Parent != s1.Key || pa["title"] != "Chute libre" || pa["original_title"] != "Pilot" || pa["number"] != 1.0 ||
-		pa["air_date"] != "2008-01-20" || pa["duration"] != 58.0 || pa["synopsis"] != nil {
+	if pilot.Parent != s1.Key || jsonPath(pa, "title", "fr") != "Chute libre" || jsonPath(pa, "title", "en") != "Pilot" || pa["number"] != nil ||
+		pa["air_date"] != "2008-01-20" || pa["duration"] != 58.0 || pa["description"] != nil {
 		t.Errorf("pilot: %v", pa)
 	}
-	if r := relation(plan, s1.Key, pilot.Key); r == nil || jsonValue(t, r.Attributes, "order") != 1.0 {
+	if r := relation(plan, s1.Key, pilot.Key); r == nil || jsonValue(t, r.Attributes, "number") != 1.0 {
 		t.Errorf("contains_episode: %+v", r)
 	}
 	s5 := nodeByKey(t, plan, "wikidata:"+bbSeason5)
@@ -135,7 +146,7 @@ func TestSeriesPreview(t *testing.T) {
 		}
 	}
 	if ba := attrs(t, box.Attributes); included != 7 || ba["format"] != "dvd" || ba["disc_count"] != 3.0 ||
-		ba["title"] != "Breaking bad — Intégrale de la saison 1" || relation(plan, series.Key, box.Key) == nil {
+		jsonPath(ba, "title", "fr") != "Breaking bad — Intégrale de la saison 1" || relation(plan, series.Key, box.Key) == nil {
 		t.Errorf("box set: %d episodes, %v", included, ba)
 	}
 	if r := relation(plan, series.Key, "wikidata:"+vinceGilligan); r == nil || !slices.Contains(jsonValue(t, r.Attributes, "roles").([]any), any("creator")) {
@@ -180,26 +191,43 @@ func TestSeriesBoxSetAlone(t *testing.T) {
 	}
 }
 
-// The broadcast of an existing series is found through broadcast_on (same channel).
-func TestSeriesBroadcastMatchedThroughRelation(t *testing.T) {
-	src := connectorstest.NewSources(t)
-	cat := connectorstest.NewCatalog(t)
-	seriesID, broadcastID := uuid.New(), uuid.New()
-	cat.Items = []model.Item{
-		{ID: seriesID, ItemTypeID: connectorstest.TypeID(t, "Series"), Attributes: []byte(`{"title":"Breaking Bad","external_ids":{"wikidata":"Q1079"}}`)},
-		{ID: broadcastID, ItemTypeID: connectorstest.TypeID(t, "Broadcast"), Attributes: []byte(`{"name":"AMC 2008-2013","channel":"amc","type":"cable"}`)},
+// A broadcaster is shared by the series it shows: found by its Wikidata
+// identifier, else by its name, whatever the series.
+func TestSeriesBroadcasterShared(t *testing.T) {
+	for name, attributes := range map[string]string{
+		"identifier": `{"name":"AMC (US)","external_ids":{"wikidata":"Q294660"}}`,
+		"name":       `{"name":"amc"}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			src := connectorstest.NewSources(t)
+			cat := connectorstest.NewCatalog(t)
+			id := uuid.New()
+			cat.Items = []model.Item{{ID: id, ItemTypeID: connectorstest.TypeID(t, "Broadcaster"), Attributes: []byte(attributes)}}
+			plan, err := src.SeriesConnector(cat).Preview(context.Background(), model.ExternalImportRequest{Work: breakingBad})
+			if err != nil {
+				t.Fatal(err)
+			}
+			b := nodeByKey(t, plan, "wikidata:"+amc)
+			if b.ExistingItemID == nil || *b.ExistingItemID != id {
+				t.Errorf("broadcaster: %+v", b)
+			}
+		})
 	}
-	cat.Relations = []model.ItemRelation{{ID: uuid.New(), RelationTypeID: connectorstest.TypeID(t, "broadcast_on"), SourceItemID: seriesID, TargetItemID: broadcastID}}
-	conn := src.SeriesConnector(cat)
-	plan, err := conn.Preview(context.Background(), model.ExternalImportRequest{Work: breakingBad})
+}
+
+// The number of a season corrected in the preview is also its rank in the series.
+func TestSeriesSeasonNumberCorrected(t *testing.T) {
+	src := connectorstest.NewSources(t)
+	conn := src.SeriesConnector(connectorstest.NewCatalog(t))
+	seriesKey, seasonKey := "wikidata:"+breakingBad, "wikidata:"+bbSeason1
+	file, ids, err := conn.Build(context.Background(), model.ExternalImportRequest{
+		Work: breakingBad, Selected: []string{seriesKey, seasonKey},
+		Overrides: map[string]json.RawMessage{seasonKey: json.RawMessage(`{"number":7}`)},
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	b := nodeByKey(t, plan, bbBroadcast)
-	if b.ExistingItemID == nil || *b.ExistingItemID != broadcastID {
-		t.Errorf("broadcast: %+v", b)
-	}
-	if r := relation(plan, "wikidata:"+breakingBad, bbBroadcast); r == nil || r.ExistingID == nil {
-		t.Errorf("broadcast_on reused: %+v", r)
+	if len(file.Relations) != 1 || file.Relations[0].TargetItemID != ids[seasonKey] || jsonValue(t, file.Relations[0].Attributes, "order") != 7.0 {
+		t.Errorf("relations: %+v", file.Relations)
 	}
 }

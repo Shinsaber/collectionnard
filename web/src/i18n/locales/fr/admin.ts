@@ -248,7 +248,7 @@ export default {
       series: {
         title: "Séries",
         intro:
-          "Recherchez une série sur Wikidata : sa diffusion, ses saisons et ses épisodes sont proposés (TVmaze complète les saisons sans épisodes sur Wikidata). Ses coffrets DVD et Blu-ray sont listés depuis la BnF, ou trouvés par leur code-barres, puis reliés aux épisodes qu'ils contiennent. Simulez puis validez. Les éléments déjà présents gardent leurs valeurs : seuls leurs champs vides sont complétés.",
+          "Recherchez une série sur Wikidata : ses diffuseurs, ses saisons et ses épisodes sont proposés (TVmaze complète les saisons sans épisodes sur Wikidata). Ses coffrets DVD et Blu-ray sont listés depuis la BnF, ou trouvés par leur code-barres, puis reliés aux épisodes qu'ils contiennent. Simulez puis validez. Les éléments déjà présents gardent leurs valeurs : seuls leurs champs vides sont complétés.",
         workTitle: "Série (Wikidata)",
         workPlaceholder: "Titre de la série, ex. Breaking Bad",
         editionTitle: "Coffrets (BnF)",
@@ -258,7 +258,7 @@ export default {
         publishers: "Éditeur(s)",
         attribution:
           "Données Wikidata (CC0), TVmaze (CC BY-SA, tvmaze.com) et BnF, catalogue général (Licence Ouverte), récupérées le {date}.",
-        groupMain: "Série, diffusion et générique",
+        groupMain: "Série, diffuseurs et générique",
         groupVolumes: "Épisodes",
       },
       games: {

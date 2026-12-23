@@ -215,7 +215,7 @@ func TestInstallDomain_TVv1ToVideo(t *testing.T) {
 	var schema map[string]any
 	_ = json.Unmarshal(got.AttributesSchema, &schema)
 	props := schema["properties"].(map[string]any)
-	if props["publisher"] == nil || props["ean"] == nil {
+	if props["barcode"] == nil || props["disc_count"] == nil {
 		t.Errorf("VideoRelease properties: %v", props)
 	}
 	rt, err := st.GetRelationType(ctx, uuid.MustParse("c0000000-0000-0000-0000-000000000004"))

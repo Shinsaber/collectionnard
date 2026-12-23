@@ -182,10 +182,23 @@ correction demanderait de rouvrir chaque épisode.
 | --- | --- |
 | `Series` | Gagne `genres` et `status`. |
 | `Broadcast` | Devient `Broadcaster` : `name`, `kind` (tv, cable, streaming, web), `country`. Les années passent sur le lien. |
-| `Season` | Garde `number` (0 permis), gagne `images`, `description`. `x-label` : `["{name}", "#{number}"]`. |
+| `Season` | Garde `number` (0 permis), gagne `images`, `description`. `name` devient `title`, `year` devient `release_year`. `x-label` : `["{title}", "#{number}"]`. |
 | `contains_season` | Sources : `Series` et `EpisodeOrder`. Gagne `order`, `x-sort: ["order"]` et `x-completeness`. |
 | `contains_episode` | `order` devient `number` ; gagne `part` et `number_end`. |
 | `Episode` | Perd `number`, porté par le lien. |
+
+**Livré par le lot 3** (2026-12-23), avec ces choix faits en codant :
+
+- Le nom d'une saison est un `title` par langue, comme tout titre, et son année `release_year` : le vocabulaire commun
+  l'emporte sur le `name` prévu ici.
+- Un diffuseur porte aussi son logo, ses liens et son QID : c'est lui qui le rapproche d'une série à l'autre. Les années
+  viennent de Wikidata quand la déclaration les donne, sinon de la série si elle n'a qu'un diffuseur.
+- `VideoRelease` : `runtime` devient `duration`, comme partout ; `packaging` (boîtier, steelbook, digipack…) et
+  `release_date` ajoutés.
+- L'aperçu d'un import montre le rang porté par le lien (« #5 »), seul endroit où se lit le numéro d'un épisode.
+- **Tri d'un titre par langue** : un champ `i18n-text` ne se triait pas, et les titres l'étant tous devenus, le tri par titre
+  disparaissait. Il se fait dans la langue de l'interface (en-tête `Accept-Language`), avec repli sur les autres langues.
+- Aucun connecteur ne remplit encore un `EpisodeOrder` : il se saisit à la main.
 
 ## Films, musique, jeux
 
@@ -206,14 +219,14 @@ Décision du mainteneur du 2026-12-23 : la liste du catalogue montre les œuvres
 - **Réglage par type d'item**, `x-unlisted`, prérempli par les paquets et modifiable par un admin.
 - **Seule la liste sans recherche ni filtre masque** : une recherche, un type choisi, une étiquette ou « liés à » montrent tout.
   Les derniers ajouts du tableau de bord suivent la même règle. Fiches, relations, collections et scanner ne changent pas.
-- La case « Afficher aussi : Édition vidéo, Édition de jeu et 10 autres types » dit ce qui manque ; son état est dans l'URL (`all=1`).
+- La case « Afficher aussi : Édition vidéo, Édition de jeu et 12 autres types » dit ce qui manque ; son état est dans l'URL (`all=1`).
 - L'API montre tout par défaut ; le front demande `listed=true`.
 
 | Visibles | Masqués par défaut |
 | --- | --- |
-| Série, Film, Manga, BD, Roman, Album, Jeu | Saison, Épisode, Piste (et `EpisodeOrder` au lot 3) |
+| Série, Film, Manga, BD, Roman, Album, Jeu | Saison, Épisode, Piste et Ordre d'épisodes |
 | Univers, Saga | Édition, Tome, Édition vidéo, Édition musicale, Édition de jeu |
-| Personne, Artiste | Société, Label, Diffusion, Plateforme |
+| Artiste | Personne (lot 3), Société, Label, Diffuseur, Plateforme |
 
 ## Regrouper une collection par parent (lot 6)
 
@@ -252,7 +265,7 @@ Réservée aux admins, avec un aperçu avant validation.
 | **1 — Socle** (livré le 2026-12-22) | `x-label` en liste, rang suivant proposé (`composables/useNextRank.ts`), déclaration de retrait, garde G17 du vocabulaire. |
 | **2 — Commun et livres** (livré le 2026-12-23) | Paquets `common` et `books`, connecteurs `bd-manga` et `novels`, données de démonstration. |
 | **2b — Catalogue allégé** (livré le 2026-12-23) | Types masqués par défaut (`x-unlisted`, ci-dessous). |
-| **3 — Séries et vidéo** | Paquets `tv` et `video`, connecteurs `series` et `films`. |
+| **3 — Séries et vidéo** (livré le 2026-12-23) | Paquets `tv` et `video`, connecteurs `series` et `films`, tri d'un titre dans la langue du lecteur. |
 | **4 — Musique et jeux** | Paquets `music` et `games`, leurs connecteurs. |
 | **5 — Ajout groupé** | Route, sélection multiple, entrées ci-dessus. |
 | **6 — Regroupement** | Route, affichage, choix par collection. |

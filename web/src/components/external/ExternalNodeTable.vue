@@ -13,6 +13,13 @@
     </ElTableColumn>
     <ElTableColumn :label="t('admin.external.item')" min-width="220">
       <template #default="{ row }">
+        <!-- Rang porté par le lien au parent (numéro d'un épisode, piste d'un disque). -->
+        <span
+          v-if="rank(row as ExternalNode)"
+          class="mr-2 font-mono text-xs text-muted"
+          data-test="node-rank"
+          >#{{ rank(row as ExternalNode) }}</span
+        >
         <span class="font-medium">{{ label(row as ExternalNode) }}</span>
         <span
           v-if="relationText(row as ExternalNode)"
@@ -84,7 +91,13 @@
 import { useI18n } from "vue-i18n";
 import { useLang } from "@/composables/useLang";
 import { useMetaTypes } from "@/stores/metaTypes";
-import { fieldValue, itemLabel, orderedKeys, typeTitle } from "@/lib/schema";
+import {
+  fieldValue,
+  itemLabel,
+  orderedKeys,
+  sortRank,
+  typeTitle,
+} from "@/lib/schema";
 import type { Schema } from "@/lib/schema";
 import {
   effectiveAttributes,
@@ -95,6 +108,7 @@ import type {
   ExternalNode,
   ExternalNodeStatus,
   ExternalPlan,
+  ExternalRelation,
 } from "@/api/types";
 
 const props = defineProps<{
@@ -140,12 +154,21 @@ function label(node: ExternalNode): string {
   );
 }
 
+function relationSchema(rel: ExternalRelation): Schema | undefined {
+  const rt = metaTypes.relationTypes.find((r) => r.id === rel.relation_type_id);
+  return rt?.attributes_schema as Schema | undefined;
+}
+
+function rank(node: ExternalNode): string {
+  const rel = props.showRelation ? undefined : parentRelation(props.plan, node);
+  return rel ? sortRank(relationSchema(rel), rel.attributes) : "";
+}
+
 function relationText(node: ExternalNode): string {
   if (!props.showRelation) return "";
   const rel = parentRelation(props.plan, node);
   if (!rel) return "";
-  const rt = metaTypes.relationTypes.find((r) => r.id === rel.relation_type_id);
-  const schema = rt?.attributes_schema as Schema | undefined;
+  const schema = relationSchema(rel);
   return orderedKeys(schema, rel.attributes)
     .map((k) => fieldValue(schema, k, rel.attributes[k], lang.value))
     .filter((s) => s !== "")

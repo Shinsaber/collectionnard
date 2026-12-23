@@ -464,7 +464,7 @@ func (p *planner) videoRecord(ctx context.Context, ark string) (*bnf.Record, err
 func (p *planner) addVideoReleaseNode(rec *bnf.Record, ark, title, workKey string) *node {
 	v := parseVideo(rec)
 	attrs := map[string]any{
-		"title":        title,
+		"title":        map[string]any{"fr": title}, // French legal deposit
 		"external_ids": map[string]any{"bnf_ark": ark},
 		"sources":      p.sources("bnf"),
 	}
@@ -476,9 +476,9 @@ func (p *planner) addVideoReleaseNode(rec *bnf.Record, ark, title, workKey strin
 	set("format", v.format, v.format != "")
 	set("disc_count", v.discs, v.discs > 0 && v.format != "vhs")
 	set("region", v.region, v.region != "")
-	set("runtime", v.runtime, v.runtime > 0)
+	set("duration", v.runtime, v.runtime > 0)
 	set("aspect_ratio", v.aspectRatio, v.aspectRatio != "")
-	set("ean", v.ean, v.ean != "")
+	set("barcode", v.ean, v.ean != "")
 	set("release_year", v.year, v.year > 0)
 	set("audio_languages", v.audio, len(v.audio) > 0)
 	set("subtitle_languages", v.subtitles, len(v.subtitles) > 0)
@@ -501,10 +501,6 @@ func (p *planner) addVideoReleaseNode(rec *bnf.Record, ark, title, workKey strin
 		notes = append(notes, "Avec : "+strings.Join(extra, ", "))
 	}
 	set("notes", strings.Join(notes, "\n"), len(notes) > 0)
-	pubs := videoPublishers(rec)
-	if len(pubs) > 0 {
-		attrs["publisher"] = pubs[0].name
-	}
 
 	release := p.add(&node{
 		key: bnfKey(ark), role: model.NodeEdition, typeID: p.d.typeID(typeVideoRelease),
@@ -513,7 +509,7 @@ func (p *planner) addVideoReleaseNode(rec *bnf.Record, ark, title, workKey strin
 	if workKey != "" {
 		p.link(relReleasedAs, workKey, release.key, nil)
 	}
-	for _, pub := range pubs {
+	for _, pub := range videoPublishers(rec) {
 		pa := map[string]any{"name": pub.name, "sources": p.sources("bnf")}
 		keys := []matchKey{{path: []string{"name"}, value: pub.name, fold: true}}
 		if pub.ark != "" {

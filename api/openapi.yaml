@@ -86,7 +86,7 @@ tags:
       **Admin uniquement.** Gestion des types de relations entre items.
       Un RelationType définit :
       - Les **contraintes source→target** : quels ItemTypes peuvent être liés
-        (ex: `broadcast_on` ne peut lier que Series→Broadcast)
+        (ex: `broadcast_on` ne peut lier que Series→Broadcaster)
       - Un **JSON Schema** pour les attributs portés par le lien
         (ex: disc, track pour un lien DVD→Épisode)
 
@@ -820,7 +820,7 @@ components:
             required: [title]
             properties:
               title: { type: string, minLength: 1 }
-              synopsis: { type: string }
+              description: { type: object, x-widget: i18n-text }
               start_year: { type: integer, minimum: 1900 }
               end_year: { type: integer, minimum: 1900 }
               poster: { type: string, format: uri }
@@ -1661,10 +1661,10 @@ components:
           type: object
           description: |
             Attributs métier de l'item au format JSONB. La structure dépend du ItemType.
-            Exemple pour une Série : `{"title": "Breaking Bad", "start_year": 2008, "end_year": 2013}`
+            Exemple pour une Série : `{"title": {"fr": "Breaking Bad"}, "start_year": 2008, "end_year": 2013}`
           example:
-            title: Breaking Bad
-            synopsis: Un professeur de chimie se tourne vers la fabrication de méthamphétamine.
+            title: { fr: Breaking Bad }
+            description: { fr: Un professeur de chimie se tourne vers la fabrication de méthamphétamine. }
             start_year: 2008
             end_year: 2013
         tags:
@@ -5050,7 +5050,7 @@ paths:
                 required: [title]
                 properties:
                   title: { type: string, minLength: 1 }
-                  synopsis: { type: string }
+                  description: { type: object, x-widget: i18n-text }
                   start_year: { type: integer, minimum: 1900 }
                   end_year: { type: integer, minimum: 1900 }
                   poster: { type: string, format: uri }
@@ -7366,8 +7366,8 @@ paths:
         l'autre), éventuellement via `relation_type_id` seulement.
 
         **Tri** (`sort`, préfixe `-` pour descendant) : `created_at`, `updated_at`, `relevance`
-        (pertinence de `search`), ou `attr.<clé>` (exige `item_type_id` ; propriétés scalaires
-        uniquement, ordre numérique pour `integer` / `number`, valeurs absentes en dernier).
+        (pertinence de `search`), ou `attr.<clé>` (exige `item_type_id` ; propriétés scalaires et textes
+        par langue, ceux-ci dans la langue de l'en-tête `Accept-Language` puis celles de l'interface ; ordre numérique pour `integer` / `number`, valeurs absentes en dernier).
         Défaut : `-relevance` si `search` est fourni, sinon `-created_at`.
       operationId: listItems
       parameters:
@@ -7479,8 +7479,8 @@ paths:
             example:
               item_type_id: b0000000-0000-0000-0000-000000000001
               attributes:
-                title: Breaking Bad
-                synopsis: Un professeur de chimie se tourne vers la fabrication de méthamphétamine.
+                title: { fr: Breaking Bad }
+                description: { fr: Un professeur de chimie se tourne vers la fabrication de méthamphétamine. }
                 start_year: 2008
                 end_year: 2013
               tags: [drame, thriller, crime]
@@ -7993,47 +7993,46 @@ paths:
                   type: Series
                   label: Breaking Bad
                   attributes:
-                    { title: Breaking Bad, start_year: 2008, end_year: 2013 }
+                    { title: { fr: Breaking Bad }, start_year: 2008, end_year: 2013 }
                   depth: 0
                 nodes:
                   - id: e0000000-0000-0000-0000-000000000050
-                    type: Personne
+                    type: Person
                     label: Vince Gilligan
-                    attributes: { name: Vince Gilligan, role: creator }
-                    depth: -1
+                    attributes: { first_name: Vince, last_name: Gilligan }
+                    depth: 1
                   - id: e0000000-0000-0000-0000-000000000002
-                    type: Broadcast
-                    label: AMC 2008-2013
-                    attributes:
-                      { name: AMC 2008-2013, type: cable, channel: AMC }
+                    type: Broadcaster
+                    label: AMC
+                    attributes: { name: AMC, kind: cable, country: US }
                     depth: 1
                   - id: e0000000-0000-0000-0000-000000000003
                     type: Season
-                    label: S1
-                    attributes: { name: Saison 1, number: 1, year: 2008 }
-                    depth: 2
+                    label: Saison 1
+                    attributes: { title: { fr: Saison 1 }, number: 1, release_year: 2008 }
+                    depth: 1
                   - id: e0000000-0000-0000-0000-000000000010
                     type: Episode
                     label: Pilot
-                    attributes: { number: 1, title: Pilot, duration: 58 }
-                    depth: 3
+                    attributes: { title: { fr: Pilot }, duration: 58 }
+                    depth: 2
                 edges:
-                  - source_id: e0000000-0000-0000-0000-000000000050
-                    target_id: e0000000-0000-0000-0000-000000000001
-                    relation_type: cree_par
-                    attributes: {}
+                  - source_id: e0000000-0000-0000-0000-000000000001
+                    target_id: e0000000-0000-0000-0000-000000000050
+                    relation_type: credited
+                    attributes: { roles: [creator] }
                   - source_id: e0000000-0000-0000-0000-000000000001
                     target_id: e0000000-0000-0000-0000-000000000002
                     relation_type: broadcast_on
-                    attributes: { broadcast_start_year: 2008 }
-                  - source_id: e0000000-0000-0000-0000-000000000002
+                    attributes: { start_year: 2008, end_year: 2013 }
+                  - source_id: e0000000-0000-0000-0000-000000000001
                     target_id: e0000000-0000-0000-0000-000000000003
                     relation_type: contains_season
-                    attributes: {}
+                    attributes: { order: 1 }
                   - source_id: e0000000-0000-0000-0000-000000000003
                     target_id: e0000000-0000-0000-0000-000000000010
                     relation_type: contains_episode
-                    attributes: { order: 1 }
+                    attributes: { number: 1 }
         "404":
           $ref: "#/components/responses/NotFound"
 
@@ -9523,7 +9522,7 @@ paths:
 
         Colonnes : `id`, `label` (libellé `x-label` dans la langue `lang`), `tags` (séparés par
         `; `), puis une colonne par propriété du schéma dans l'ordre `x-order`, d'en-tête = la clé.
-        Un objet i18n-text donne une colonne par langue (`synopsis.fr`, `synopsis.en`) ; un tableau
+        Un objet i18n-text donne une colonne par langue (`description.fr`, `description.en`) ; un tableau
         de scalaires est joint par `; ` ; tout autre objet (galerie d'images) est écrit en JSON.
       operationId: exportItemsCsv
       parameters:
