@@ -279,6 +279,13 @@ par `colec-server migrate`, qui ouvre au serveur le rôle `colec_app` (« Rôle 
   départ vers un type non `x-lendable` (`ErrLotLent` → 409 `lot_lent`) ; un lot qui quitte une liste `x-reservable` laisse
   ses réservations (offrant prévenu) et vaut réception de ses remises. `POST /items/collections` : lots du lecteur pour
   une liste d'items.
+- Regroupement par parent (`handler/collection_groups.go`, `store/collection_groups.go`, version 1.0 lot 6, migration 044) :
+  un parent est la source d'une relation `x-completeness`, le regroupement est le **type** des parents (`group_by`, réglage de
+  la collection ou paramètre, `none` pour la liste simple), jamais un nom. `…/groups` liste les groupes (`respondGroups`,
+  rangés par libellé dans la langue du lecteur), la liste des lots prend `parent=<id>` ou `parent=none&group_by=<type>`
+  (`store.LotGroup`, jointe par `lotQuery` : rang `x-sort` du lien, sauf `sort` donné). La recherche choisit les groupes, pas
+  leur complétude. Un regroupement sans objet répond `group_by: null`. Les trois lectures (`/collections/{id}`,
+  `/public/collections/{id}`, `/share`) partagent ce code : une option ajoutée à l'une l'est aux trois.
 - Amis (`handler/friend.go`, `store/friend.go`, P7-2, migrations 022–023) : une ligne par paire (`friendships_pair`), demande par
   nom réservée aux profils visibles du demandeur (sinon 404, comme un nom inconnu : rien à deviner), liens d'ami à usage
   unique pour les autres (`friend_links`, hash seul, `UseFriendLink` en transaction ; jeton dans l'en-tête `X-Token` de

@@ -3,6 +3,7 @@
     :key="id"
     :load-collection="loadCollection"
     :load-items="loadItems"
+    :load-groups="loadGroups"
     :load-stats="loadStats"
   />
 </template>
@@ -16,5 +17,7 @@ const props = defineProps<{ id: string }>();
 const loadCollection = () => publicApi.collection(props.id);
 const loadItems = (params: Record<string, unknown>) =>
   publicApi.items(props.id, params);
+const loadGroups = (params: Record<string, unknown>) =>
+  publicApi.groups(props.id, params);
 const loadStats = () => publicApi.stats(props.id);
 </script>

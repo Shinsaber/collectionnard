@@ -11,6 +11,7 @@ import {
 import { AUTH_DIR, CLIENT, DATA_FILE, session, type Donnees } from "./donnees";
 
 const BREAKING_BAD = "e0000000-0000-0000-0000-000000000001";
+const BREAKING_BAD_S1 = "e0000000-0000-0000-0000-000000000003";
 const OWNERSHIP = "d0000000-0000-0000-0000-000000000001";
 const WISHLIST = "d0000000-0000-0000-0000-000000000003";
 
@@ -79,6 +80,15 @@ setup(
       name: "Bibliothèque de contrôle",
       description: "Créée par les contrôles de mise en page (web/e2e).",
       visibility: "public",
+    });
+
+    // Une seule des saisons de Breaking Bad : la série forme un groupe à compléter (version 1.0, lot 6).
+    const grouped = (await shinsaber.call("POST", "/collections", {
+      collection_type_id: OWNERSHIP,
+      name: "Saisons de contrôle",
+    })) as { id: string };
+    await shinsaber.call("POST", `/collections/${grouped.id}/items`, {
+      item_id: BREAKING_BAD_S1,
     });
 
     // Une amie invitée réserve un cadeau sur la liste d'envies de shinsaber, puis le remet : la page de la liste
@@ -176,6 +186,7 @@ setup(
     mkdirSync(AUTH_DIR, { recursive: true });
     const data: Donnees = {
       collectionId: collection.id,
+      groupedCollectionId: grouped.id,
       itemId: BREAKING_BAD,
       wishlistId: wishlist.id,
       hiddenReviewId,

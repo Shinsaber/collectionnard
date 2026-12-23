@@ -4,6 +4,7 @@
     shared
     :load-collection="loadCollection"
     :load-items="loadItems"
+    :load-groups="loadGroups"
     :load-stats="loadStats"
   />
 </template>
@@ -22,5 +23,7 @@ const token = computed(() =>
 const loadCollection = () => sharedApi.collection(token.value);
 const loadItems = (params: Record<string, unknown>) =>
   sharedApi.items(token.value, params);
+const loadGroups = (params: Record<string, unknown>) =>
+  sharedApi.groups(token.value, params);
 const loadStats = () => sharedApi.stats(token.value);
 </script>

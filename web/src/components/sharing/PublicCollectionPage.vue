@@ -48,16 +48,28 @@
 
     <ElTabs v-model="tab">
       <ElTabPane :label="t('stats.itemsTab')" name="items">
+        <GroupBySelect
+          v-model="grouping.selected.value"
+          class="mb-4"
+          :options="grouping.options.value"
+          @update:model-value="reload"
+        />
+        <CollectionGroups
+          v-if="grouping.current.value"
+          v-bind="listProps"
+          :type="grouping.current.value"
+          :load-groups="loadGroups"
+          :load-lots="loadItems"
+          :version="version"
+        />
         <CollectionItemList
+          v-else
+          v-bind="listProps"
           :items="items.data.value"
-          :schema="schema"
           :loading="items.loading.value"
-          readonly
-          :link-items="auth.isAuthenticated"
-          :reservable="!!collection.can_reserve"
-          @reserve="openReserve"
         />
         <ElPagination
+          v-if="!grouping.current.value"
           class="mt-4 justify-end"
           hide-on-single-page
           layout="prev, pager, next"
@@ -82,7 +94,7 @@
       :collection-id="collection.id"
       :lot="reserveLot"
       :label="reserveLot ? itemLabel(reserveLot.item, lang) : ''"
-      @done="items.load().catch((e) => notifyError(e))"
+      @done="reload"
     />
   </div>
 </template>
@@ -95,6 +107,7 @@ import { computed, defineAsyncComponent, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useLang } from "@/composables/useLang";
 import { usePageTitle } from "@/composables/usePageTitle";
+import { useGrouping } from "@/composables/useGrouping";
 import { useNotify } from "@/composables/useNotify";
 import { usePagination } from "@/composables/usePagination";
 import { useAuthStore } from "@/stores/auth";
@@ -102,7 +115,10 @@ import { itemLabel, typeTitle, type Schema } from "@/lib/schema";
 import AppSpinner from "@/components/common/AppSpinner.vue";
 import LoadError from "@/components/common/LoadError.vue";
 import PageHeader from "@/components/common/PageHeader.vue";
+import type { GroupLoader } from "@/lib/grouping";
+import CollectionGroups from "@/components/collection/CollectionGroups.vue";
 import CollectionItemList from "@/components/collection/CollectionItemList.vue";
+import GroupBySelect from "@/components/collection/GroupBySelect.vue";
 import UserAvatar from "@/components/account/UserAvatar.vue";
 import ReserveDialog from "@/components/gifts/ReserveDialog.vue";
 import type {
@@ -122,6 +138,7 @@ const props = defineProps<{
   loadItems: (
     params: Record<string, unknown>,
   ) => Promise<PaginatedResponse<CollectionItem>>;
+  loadGroups: GroupLoader;
   loadStats: () => Promise<CollectionStats>;
   /** Ouverte par un lien de partage (bandeau d'information). */
   shared?: boolean;
@@ -140,6 +157,9 @@ const tab = ref<"items" | "stats">("items");
 const items = usePagination((params: Record<string, unknown>) =>
   props.loadItems(params),
 );
+// Regroupement par parent (version 1.0, lot 6) : celui de la collection, ou celui du lecteur.
+const grouping = useGrouping((p) => props.loadGroups(p), ref(""));
+const version = ref(0);
 const schema = computed(
   () =>
     collection.value?.collection_type?.attributes_schema as Schema | undefined,
@@ -156,7 +176,9 @@ async function load() {
   loadError.value = null;
   try {
     collection.value = await props.loadCollection();
-    await items.load();
+    // Sans les choix de regroupement, la liste simple reste lisible.
+    await grouping.refresh().catch((e) => notifyError(e));
+    if (!grouping.current.value) await items.load();
   } catch (e) {
     collection.value = null;
     if (!isNotFound(e)) loadError.value = e;
@@ -172,6 +194,21 @@ const reserveLot = ref<CollectionItem | null>(null);
 function openReserve(lot: CollectionItem) {
   reserveLot.value = lot;
   reserveVisible.value = true;
+}
+
+/** Liste des lots, simple ou d'un groupe. */
+const listProps = computed(() => ({
+  schema: schema.value,
+  readonly: true,
+  linkItems: auth.isAuthenticated,
+  reservable: !!collection.value?.can_reserve,
+  onReserve: openReserve,
+}));
+
+/** Regroupement changé, réservation faite : les groupes se relisent, ou la liste. */
+function reload() {
+  version.value++;
+  if (!grouping.current.value) items.load().catch((e) => notifyError(e));
 }
 
 function onPage(p: number) {

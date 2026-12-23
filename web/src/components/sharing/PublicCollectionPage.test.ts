@@ -5,10 +5,13 @@ import { AxiosError, type AxiosResponse } from "axios";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createMemoryHistory, createRouter } from "vue-router";
 import type {
+  CollectionGroups,
   CollectionItem,
+  ItemType,
   PaginatedResponse,
   PublicCollection,
 } from "@/api/types";
+import GroupBySelect from "@/components/collection/GroupBySelect.vue";
 import PublicCollectionPage from "./PublicCollectionPage.vue";
 
 vi.mock("@/api/client", () => ({ extractApiError: () => ({ message: "" }) }));
@@ -53,7 +56,27 @@ const page = {
   total_pages: 1,
 } as unknown as PaginatedResponse<CollectionItem>;
 
-async function mountPage(loadCollection: () => Promise<PublicCollection>) {
+const edition = {
+  id: "edition",
+  name: "Edition",
+  attributes_schema: { "x-label": "{title}", "x-title": { fr: "Édition" } },
+} as unknown as ItemType;
+const groups = (over = {}): CollectionGroups => ({
+  data: [],
+  total: 0,
+  page: 1,
+  per_page: 20,
+  total_pages: 0,
+  options: [],
+  group_by: null,
+  without_parent: 0,
+  ...over,
+});
+
+async function mountPage(
+  loadCollection: () => Promise<PublicCollection>,
+  loadGroups = () => Promise.resolve(groups()),
+) {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [{ path: "/:any(.*)*", component: { template: "<div />" } }],
@@ -62,6 +85,7 @@ async function mountPage(loadCollection: () => Promise<PublicCollection>) {
     props: {
       loadCollection,
       loadItems: () => Promise.resolve(page),
+      loadGroups,
       loadStats: vi.fn(),
     },
     global: { plugins: [ElementPlus, router] },
@@ -88,6 +112,45 @@ describe("PublicCollectionPage", () => {
     expect(w.find('[aria-label="Modifier les attributs"]').exists()).toBe(
       false,
     );
+  });
+
+  it("s'ouvre regroupée comme son propriétaire l'a choisi, sans rien proposer de compléter", async () => {
+    const w = await mountPage(
+      () => Promise.resolve(col),
+      () =>
+        Promise.resolve(
+          groups({
+            data: [
+              {
+                item: {
+                  id: "e1",
+                  item_type_id: "edition",
+                  attributes: { title: "Dragon Ball" },
+                },
+                owned: 30,
+                total: 42,
+                lots: 30,
+              },
+            ],
+            total: 1,
+            total_pages: 1,
+            options: [edition],
+            group_by: "edition",
+          }),
+        ),
+    );
+    expect(w.find('[data-test="group-toggle"]').text()).toContain("30 sur 42");
+    expect(w.text()).not.toContain("Amélie"); // lue à l'ouverture du groupe
+    await w.get('[data-test="group-toggle"]').trigger("click");
+    await flushPromises();
+    expect(w.text()).toContain("Amélie");
+    expect(w.find('a[href="/items/e1"]').exists()).toBe(false); // anonyme
+    expect(w.find('[data-test="group-missing"]').exists()).toBe(false);
+    // Le lecteur préfère la liste simple.
+    w.findComponent(GroupBySelect).vm.$emit("update:modelValue", "none");
+    await flushPromises();
+    expect(w.find('[data-test="collection-groups"]').exists()).toBe(false);
+    expect(w.text()).toContain("Amélie");
   });
 
   it("une collection invisible ou inconnue affiche un message, sans erreur", async () => {

@@ -86,6 +86,7 @@ import type {
   CollectionCreate,
   CollectionUpdate,
   CollectionItem,
+  CollectionGroups,
   CollectionItemAdd,
   BatchResult,
   CollectionItemUpdate,
@@ -813,6 +814,11 @@ export const collectionApi = {
         { params },
       )
       .then((r) => r.data),
+  /** Groupes par parent (version 1.0, lot 6) ; les lots d'un groupe : `listItems` avec `parent`. */
+  groups: (collectionId: string, params?: Record<string, unknown>) =>
+    http
+      .get<CollectionGroups>(`/collections/${collectionId}/groups`, { params })
+      .then((r) => r.data),
   addItem: (collectionId: string, data: CollectionItemAdd) =>
     http
       .post<CollectionItem>(`/collections/${collectionId}/items`, data)
@@ -927,6 +933,13 @@ export const publicApi = {
         },
       )
       .then((r) => r.data),
+  groups: (id: string, params?: Record<string, unknown>) =>
+    http
+      .get<CollectionGroups>(`/public/collections/${id}/groups`, {
+        ...publicRead,
+        params,
+      })
+      .then((r) => r.data),
   stats: (id: string) =>
     http
       .get<CollectionStats>(`/public/collections/${id}/stats`, publicRead)
@@ -942,6 +955,14 @@ export const sharedApi = {
   items: (token: string, params?: PaginationParams) =>
     http
       .get<PaginatedResponse<CollectionItem>>("/share/items", {
+        ...publicRead,
+        params,
+        ...linkToken(token),
+      })
+      .then((r) => r.data),
+  groups: (token: string, params?: Record<string, unknown>) =>
+    http
+      .get<CollectionGroups>("/share/groups", {
         ...publicRead,
         params,
         ...linkToken(token),

@@ -18,6 +18,8 @@ export const session = (username: "admin" | "shinsaber") =>
 export interface Donnees {
   /** Collection publique de shinsaber : 25 lots, au-delà d'une page de 20. */
   collectionId: string;
+  /** Collection de shinsaber où il manque des saisons à une série : regroupement par parent (version 1.0, lot 6). */
+  groupedCollectionId: string;
   /** Fiche riche du seed : Breaking Bad (relations, collections). */
   itemId: string;
   /** Liste d'envies de shinsaber : un cadeau remis par une amie, à confirmer (dialogue « Bien reçu », U-011). */

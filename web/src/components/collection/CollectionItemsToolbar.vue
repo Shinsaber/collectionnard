@@ -41,7 +41,14 @@
         :value="it.id"
       />
     </ElSelect>
+    <GroupBySelect
+      v-model="groupBy"
+      :options="groupings"
+      @update:model-value="emitChange"
+    />
+    <!-- Regroupés, les lots suivent leur rang chez le parent (tome 1, tome 2…). -->
     <ElSelect
+      v-if="groupBy === NO_GROUP"
       v-model="model.sort"
       class="w-52!"
       :aria-label="t('collections.toolbar.sort')"
@@ -81,6 +88,8 @@ import { ATTR_PREFIX } from "@/lib/itemSearch";
 import { lotSortOptions } from "@/lib/collections";
 import { typeTitle, type Schema } from "@/lib/schema";
 import { DEFAULT_LOT_SORT, type LotQuery } from "@/lib/lots";
+import { NO_GROUP } from "@/lib/grouping";
+import GroupBySelect from "./GroupBySelect.vue";
 import type { ItemType } from "@/api/types";
 
 const props = defineProps<{
@@ -88,10 +97,14 @@ const props = defineProps<{
   types: ItemType[];
   /** Collection spécialisée (P7-1b) : ses attributs trient sans qu'un type soit choisi. */
   specializedTypeId?: string;
+  /** Types par lesquels la collection peut se regrouper (version 1.0, lot 6). */
+  groupings: ItemType[];
 }>();
 const model = defineModel<LotQuery>({ required: true });
 /** Plusieurs lots se choisissent (version 1.0, lot 5). */
 const selecting = defineModel<boolean>("selecting", { default: false });
+/** Regroupement choisi, ou `NO_GROUP`. */
+const groupBy = defineModel<string>("groupBy", { required: true });
 const emit = defineEmits<{ change: [] }>();
 
 const { t } = useI18n();

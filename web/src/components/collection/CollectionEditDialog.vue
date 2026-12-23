@@ -30,6 +30,7 @@
       <CollectionSettingsFields
         v-model:item-type-ids="form.item_type_ids"
         v-model:default-sort="form.default_sort"
+        v-model:group-by="form.group_by"
         :collection-type="collection.collection_type"
       />
     </div>
@@ -71,6 +72,7 @@ const form = ref({
   description: "",
   item_type_ids: [] as string[],
   default_sort: "",
+  group_by: null as string | null,
 });
 const saving = ref(false);
 // « Enregistrer » reste grisé tant que rien n'a changé.
@@ -82,6 +84,7 @@ function reset() {
     description: props.collection.description ?? "",
     item_type_ids: [...(props.collection.item_type_ids ?? [])],
     default_sort: props.collection.default_sort ?? "",
+    group_by: props.collection.group_by ?? null,
   };
   markClean();
 }
@@ -97,6 +100,7 @@ async function save() {
       description: form.value.description,
       item_type_ids: form.value.item_type_ids,
       default_sort: form.value.default_sort,
+      group_by: form.value.group_by,
     });
     notifySuccess(t("collections.detail.updated"));
     visible.value = false;

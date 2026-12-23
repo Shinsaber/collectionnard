@@ -33,6 +33,18 @@ const SCENES: Scene[] = [
     chemin: (d) => `/collections/${d.collectionId}`,
   },
   {
+    // Regroupement par parent, un groupe ouvert (version 1.0, lot 6).
+    nom: "collection-regroupee",
+    compte: "shinsaber",
+    chemin: (d) => `/collections/${d.groupedCollectionId}`,
+    ouvrir: async (page) => {
+      await page.locator('[data-test="group-by"]').click();
+      await page.getByRole("option", { name: /^Par / }).first().click();
+      await page.locator('[data-test="group-toggle"]').first().click();
+      await page.locator('[data-test="group-missing"]').waitFor();
+    },
+  },
+  {
     nom: "ajouter-un-item",
     compte: "shinsaber",
     chemin: (d) => `/collections/${d.collectionId}`,

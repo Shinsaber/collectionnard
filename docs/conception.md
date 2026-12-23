@@ -767,7 +767,8 @@ assumée : la 1.0 part d'une base vide.
 - [x] **Lot 5 — Ajout groupé** (2026-12-23) : plusieurs items ajoutés d'un coup à une collection depuis la fiche d'un parent
       (cases ou numéros « 1-12, 15 »), la page « Scanner » et la fin d'un import ; plusieurs lots modifiés, déplacés ou
       retirés ensemble
-- [ ] **Lot 6 — Regroupement par parent**
+- [x] **Lot 6 — Regroupement par parent** (2026-12-23) : une collection regroupée par édition, série, album… avec la progression de
+      chaque groupe, ses manquants à ajouter ou à souhaiter ; choix gardé par collection, valable aussi en lecture publique
 - [ ] **Lot 7 — Fusion de doublons**
 - [ ] **Lot 8 — Ergonomie**
 - [ ] **Lot 9 — Nettoyage** (migrations, documentation)

@@ -41,6 +41,7 @@ function membership(
       hidden_fields: null,
       item_type_ids: [],
       default_sort: "",
+      group_by: null,
       created_at: "",
       updated_at: "",
       ...collection,

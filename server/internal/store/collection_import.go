@@ -73,20 +73,26 @@ func (s *PgStore) ImportCollection(ctx context.Context, userID uuid.UUID, exp *m
 		return nil, err
 	}
 
+	// An item type unknown to this instance does not group: the list stays plain.
+	var groupBy *uuid.UUID
+	if err := tx.QueryRow(ctx, `SELECT (SELECT id FROM item_types WHERE id = $1)`, head.GroupBy).Scan(&groupBy); err != nil {
+		return nil, err
+	}
+
 	colCounts := rep.Counts[model.EntityCollection]
 	if exists {
 		o, err := upsert(ctx, tx, `
-			UPDATE collections SET name = $2, description = $3, collection_type_id = $4, default_sort = $5
-			WHERE id = $1 AND (name, description, collection_type_id, default_sort) IS DISTINCT FROM ($2, $3, $4, $5)
-			RETURNING false`, target, name, head.Description, ctID, head.DefaultSort)
+			UPDATE collections SET name = $2, description = $3, collection_type_id = $4, default_sort = $5, group_by = $6
+			WHERE id = $1 AND (name, description, collection_type_id, default_sort, group_by) IS DISTINCT FROM ($2, $3, $4, $5, $6)
+			RETURNING false`, target, name, head.Description, ctID, head.DefaultSort, groupBy)
 		if err != nil {
 			return nil, err
 		}
 		o.count(colCounts)
 	} else {
 		if _, err := tx.Exec(ctx, `
-			INSERT INTO collections (id, user_id, collection_type_id, name, description, default_sort)
-			VALUES ($1, $2, $3, $4, $5, $6)`, target, userID, ctID, name, head.Description, head.DefaultSort); err != nil {
+			INSERT INTO collections (id, user_id, collection_type_id, name, description, default_sort, group_by)
+			VALUES ($1, $2, $3, $4, $5, $6, $7)`, target, userID, ctID, name, head.Description, head.DefaultSort, groupBy); err != nil {
 			return nil, err
 		}
 		colCounts.Created++

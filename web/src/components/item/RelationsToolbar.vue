@@ -27,11 +27,10 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
-import { itemApi } from "@/api/client";
 import { useLang } from "@/composables/useLang";
 import { useNotify } from "@/composables/useNotify";
+import { useParts } from "@/composables/useParts";
 import { partRelationTypes, partsOf, type BatchCandidate } from "@/lib/batch";
-import { byId, withTypes } from "@/lib/relations";
 import { useMetaTypes } from "@/stores/metaTypes";
 import BatchAddDialog from "@/components/collection/BatchAddDialog.vue";
 import type { Item, ItemRelation } from "@/api/types";
@@ -49,6 +48,7 @@ const emit = defineEmits<{ create: []; added: [] }>();
 const { t } = useI18n();
 const { lang } = useLang();
 const { notifyError } = useNotify();
+const { loadParts } = useParts();
 const metaTypes = useMetaTypes();
 const visible = ref(false);
 const loading = ref(false);
@@ -65,29 +65,10 @@ const hasParts = computed(
       partsOf(props.relations, props.item.id, lang.value).length > 0),
 );
 
-/** Toutes les parties, au-delà de la page affichée. */
 async function open() {
   loading.value = true;
   try {
-    const itemTypes = byId(metaTypes.itemTypes);
-    const relationTypes = byId(metaTypes.relationTypes);
-    const all: ItemRelation[] = [];
-    for (const type of types.value) {
-      for (let page = 1, pages = 1; page <= pages; page++) {
-        const res = await itemApi.relations(props.item.id, {
-          relation_type_id: type.id,
-          page,
-          per_page: 100,
-        });
-        pages = res.total_pages ?? 1;
-        all.push(...(res.data ?? []));
-      }
-    }
-    parts.value = partsOf(
-      all.map((r) => withTypes(r, itemTypes, relationTypes)),
-      props.item.id,
-      lang.value,
-    );
+    parts.value = await loadParts(props.item);
     visible.value = true;
   } catch (e) {
     notifyError(e, t("items.detail.relationsUnavailable"));

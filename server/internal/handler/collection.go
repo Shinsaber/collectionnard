@@ -62,6 +62,9 @@ func (h *Handler) CreateCollection(w http.ResponseWriter, r *http.Request) {
 		respondValidationError(w, "name is required", nil)
 		return
 	}
+	if !h.checkGroupBy(w, r, in.GroupBy) {
+		return
+	}
 	if len(in.ItemTypeIDs) > 0 || in.DefaultSort != "" {
 		ct, err := h.Store.GetCollectionType(r.Context(), in.CollectionTypeID)
 		if err != nil {
@@ -120,6 +123,9 @@ func (h *Handler) UpdateCollection(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		in.HiddenFields.Value = slices.Compact(slices.Sorted(slices.Values(in.HiddenFields.Value)))
+	}
+	if !h.checkGroupBy(w, r, in.GroupBy.Value) {
+		return
 	}
 	if in.ItemTypeIDs != nil || in.DefaultSort != nil {
 		draft := *col
@@ -483,6 +489,9 @@ func (h *Handler) parseCollectionItemFilters(w http.ResponseWriter, r *http.Requ
 	if !h.parseItemSearch(w, r, &f.ItemFilters, lotSortFields, col.SpecializedType()) {
 		return f, false
 	}
+	if !parseLotGroup(w, r, &f) {
+		return f, false
+	}
 	if q.Get("sort") == "" {
 		h.applyDefaultSort(r, &f, col)
 	}
@@ -561,7 +570,7 @@ func (h *Handler) checkCollectionSettings(w http.ResponseWriter, r *http.Request
 // types changed) is ignored: the latest added come first.
 func (h *Handler) applyDefaultSort(r *http.Request, f *store.CollectionItemFilters, col *model.Collection) {
 	sort := col.DefaultSort
-	if sort == "" {
+	if sort == "" || (f.Group != nil && f.Group.Parent != nil) { // the lots of a parent follow their rank
 		return
 	}
 	if !strings.Contains(sort, itemquery.Prefix) {

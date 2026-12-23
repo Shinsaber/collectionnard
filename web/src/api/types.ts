@@ -559,6 +559,8 @@ export interface Collection {
   item_type_ids: string[];
   /** Tri des lots à l'ouverture (`sort` de la liste) ; vide = ajout le plus récent. */
   default_sort: string;
+  /** Type d'item des parents qui regroupent la collection à l'ouverture (version 1.0, lot 6) ; `null` = liste simple. */
+  group_by: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -569,6 +571,7 @@ export interface CollectionCreate {
   description?: string;
   item_type_ids?: string[];
   default_sort?: string;
+  group_by?: string | null;
 }
 
 export interface CollectionUpdate {
@@ -580,6 +583,8 @@ export interface CollectionUpdate {
   /** Absent : inchangé ; `[]` : tous ceux du type de collection. */
   item_type_ids?: string[];
   default_sort?: string;
+  /** Absent : inchangé ; `null` : liste simple. */
+  group_by?: string | null;
 }
 
 // ---------- Visibilité et partage (P4-2) : miroir de server/internal/model/sharing.go ----------
@@ -862,6 +867,21 @@ export interface Completeness {
   item: StatsItem;
   owned: number;
   total: number;
+}
+
+/** Groupe d'une collection : un parent et ce qu'elle en contient (version 1.0, lot 6). */
+export interface CollectionGroup extends Completeness {
+  /** Lots que la recherche retient. */
+  lots: number;
+}
+
+export interface CollectionGroups extends PaginatedResponse<CollectionGroup> {
+  /** Types d'item qui peuvent regrouper la collection. */
+  options: ItemType[];
+  /** Type des groupes renvoyés ; `null` = liste simple. */
+  group_by: string | null;
+  /** Lots sans parent de ce type. */
+  without_parent: number;
 }
 
 export interface CollectionStats {

@@ -68,7 +68,11 @@ const checked = () =>
 
 async function open(
   candidates: BatchCandidate[] = tomes,
-  props: { preselect?: boolean } = {},
+  props: {
+    preselect?: boolean;
+    into?: Collection;
+    wishlists?: boolean;
+  } = {},
 ) {
   const w = mount(BatchAddDialog, {
     props: {
@@ -262,5 +266,36 @@ describe("BatchAddDialog", () => {
     await click(cancel);
     await answerConfirm(true);
     await vi.waitFor(() => expect(w.props("visible")).toBe(false));
+  });
+
+  it("complète une collection déjà choisie : l'étape de la collection est passée (lot 6)", async () => {
+    const w = await open(tomes, { into: collection("c1", "Mes mangas") });
+    expect(api.list).not.toHaveBeenCalled();
+    expect(el("batch-step").textContent).toContain("Étape 1 sur 2");
+    expect(el("batch-back")).toBeNull();
+    expect(checked()).toHaveLength(14);
+    await click(el("batch-next"));
+    await click(el("batch-next"));
+    expect(api.addItems).toHaveBeenCalledWith(
+      "c1",
+      expect.objectContaining({ quantity: 1 }),
+    );
+    expect(w.emitted("added")).toHaveLength(1);
+  });
+
+  it("ne propose que mes listes de souhaits quand il s'agit de souhaiter (lot 6)", async () => {
+    await open(tomes, { wishlists: true });
+    expect(el("batch-no-collection").textContent).toContain(
+      "Aucune de vos listes de souhaits",
+    );
+    body().innerHTML = "";
+    const wishes = collection("c3", "Envies");
+    wishes.collection_type!.attributes_schema = { "x-reservable": true };
+    api.list.mockResolvedValue({
+      data: [collection("c1", "Mes mangas"), wishes],
+    });
+    await open(tomes, { wishlists: true });
+    const radios = [...body().querySelectorAll('input[type="radio"]')];
+    expect(radios.map((r) => (r as HTMLInputElement).value)).toEqual(["c3"]);
   });
 });

@@ -229,6 +229,8 @@ type Collection struct {
 	ItemTypeIDs []uuid.UUID `json:"item_type_ids"`
 	// DefaultSort: order of the lots when the list is read without `sort`; "" = latest added.
 	DefaultSort string `json:"default_sort"`
+	// GroupBy: item type of the parents that group the lots when the collection opens (version 1.0, lot 6); nil = plain list.
+	GroupBy *uuid.UUID `json:"group_by"`
 	// HiddenFields: nil = the x-private properties of the CollectionType (JSON null).
 	HiddenFields []string  `json:"hidden_fields"`
 	CreatedAt    time.Time `json:"created_at"`
@@ -241,6 +243,7 @@ type CollectionCreate struct {
 	Description      *string     `json:"description,omitempty"`
 	ItemTypeIDs      []uuid.UUID `json:"item_type_ids,omitempty"`
 	DefaultSort      string      `json:"default_sort,omitempty"`
+	GroupBy          *uuid.UUID  `json:"group_by,omitempty"`
 }
 
 type CollectionUpdate struct {
@@ -250,6 +253,7 @@ type CollectionUpdate struct {
 	HiddenFields OptionalStrings `json:"hidden_fields"`
 	ItemTypeIDs  *[]uuid.UUID    `json:"item_type_ids,omitempty"` // absent: unchanged; [] = all those of the type
 	DefaultSort  *string         `json:"default_sort,omitempty"`
+	GroupBy      OptionalUUID    `json:"group_by"`
 }
 
 // AcceptedItemTypes lists the item types the collection accepts: its own list

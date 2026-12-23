@@ -1865,6 +1865,13 @@ components:
             descendant ; vide = ajout le plus récent. Sinon 422 `invalid_sort`. Un tri devenu sans objet (attribut
             retiré, types acceptés changés) est ignoré à la lecture.
           example: attr.number
+        group_by:
+          type: [string, "null"]
+          format: uuid
+          description: |
+            Regroupement à l'ouverture (version 1.0, lot 6), pages publiques et liens de partage compris : type d'item des
+            parents (édition, saison, univers…), source d'une relation `x-completeness` (sinon 422 `validation_error`) ;
+            `null` = liste simple. Sans effet tant qu'aucun item de la collection n'a de tel parent.
         item_count:
           type: integer
           description: Nombre d'items différents de la collection (calculé automatiquement ; un item formant plusieurs lots compte une fois).
@@ -1919,6 +1926,13 @@ components:
             descendant ; vide = ajout le plus récent. Sinon 422 `invalid_sort`. Un tri devenu sans objet (attribut
             retiré, types acceptés changés) est ignoré à la lecture.
           example: attr.number
+        group_by:
+          type: [string, "null"]
+          format: uuid
+          description: |
+            Regroupement à l'ouverture (version 1.0, lot 6), pages publiques et liens de partage compris : type d'item des
+            parents (édition, saison, univers…), source d'une relation `x-completeness` (sinon 422 `validation_error`) ;
+            `null` = liste simple. Sans effet tant qu'aucun item de la collection n'a de tel parent.
 
     CollectionUpdate:
       type: object
@@ -1954,6 +1968,13 @@ components:
             descendant ; vide = ajout le plus récent. Sinon 422 `invalid_sort`. Un tri devenu sans objet (attribut
             retiré, types acceptés changés) est ignoré à la lecture.
           example: attr.number
+        group_by:
+          type: [string, "null"]
+          format: uuid
+          description: |
+            Regroupement à l'ouverture (version 1.0, lot 6), pages publiques et liens de partage compris : type d'item des
+            parents (édition, saison, univers…), source d'une relation `x-completeness` (sinon 422 `validation_error`) ;
+            `null` = liste simple ; absent = inchangé. Sans effet tant qu'aucun item de la collection n'a de tel parent.
 
     # -------------------------------------------------------------------------
     # CollectionItem
@@ -2621,6 +2642,43 @@ components:
         total:
           type: integer
           example: 42
+
+    CollectionGroup:
+      description: |
+        Parent (édition, saison, univers…) et ce que la collection contient de lui (version 1.0, lot 6). `owned` et
+        `total` portent sur toute la collection et tout le catalogue, quelle que soit la recherche.
+      allOf:
+        - $ref: "#/components/schemas/Completeness"
+        - type: object
+          required: [lots]
+          properties:
+            lots:
+              type: integer
+              description: Lots du groupe que la recherche retient (`GET /collections/{id}/items?parent=…`).
+              example: 31
+    CollectionGroups:
+      description: Page des groupes d'une collection, par ordre alphabétique de leur libellé dans la langue du lecteur.
+      allOf:
+        - $ref: "#/components/schemas/PaginatedResponse"
+        - type: object
+          required: [data, options, group_by, without_parent]
+          properties:
+            data:
+              type: array
+              items:
+                $ref: "#/components/schemas/CollectionGroup"
+            options:
+              type: array
+              description: Types d'item qui peuvent regrouper cette collection (parents d'au moins un de ses items).
+              items:
+                $ref: "#/components/schemas/ItemType"
+            group_by:
+              type: [string, "null"]
+              format: uuid
+              description: Type d'item des groupes renvoyés ; `null` = liste simple, aucun groupe.
+            without_parent:
+              type: integer
+              description: Lots sans parent de ce type (`GET /collections/{id}/items?parent=none&group_by=…`).
 
     CollectionStats:
       type: object
@@ -3470,6 +3528,10 @@ components:
               items: { type: string, format: uuid }
               description: Types d'item acceptés (P7-1b) ; à l'import, un type inconnu de l'instance est ignoré.
             default_sort: { type: string, description: Tri par défaut (P7-1b). }
+            group_by:
+              type: string
+              format: uuid
+              description: Regroupement par défaut (version 1.0, lot 6) ; à l'import, un type inconnu de l'instance est ignoré.
         items:
           type: array
           items:
@@ -3700,6 +3762,24 @@ components:
   # Paramètres réutilisables
   # ===========================================================================
   parameters:
+    lotParent:
+      name: parent
+      in: query
+      description: |
+        Un groupe seulement (version 1.0, lot 6) : identifiant d'un item parent (ses lots suivent le rang `x-sort` de leur
+        relation, sauf si `sort` est donné), ou `none` avec `group_by` pour les lots sans parent de ce type.
+      schema:
+        type: string
+      example: e0000000-0000-0000-0000-000000000001
+    lotGroupBy:
+      name: group_by
+      in: query
+      description: |
+        Type d'item des parents (version 1.0, lot 6), ou `none` pour la liste simple. Absent : le `group_by` de la
+        collection. Un type qui ne regroupe aucun de ses items donne la liste simple.
+      schema:
+        type: string
+      example: b0000000-0000-0000-0000-000000000002
     loanStatus:
       name: status
       in: query
@@ -3800,6 +3880,12 @@ components:
                   data:
                     items:
                       $ref: "#/components/schemas/CollectionItem"
+    CollectionGroupPage:
+      description: Groupes paginés de la collection.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/CollectionGroups"
     NotFound:
       description: |
         Ressource non trouvée. L'ID spécifié ne correspond à aucun élément existant,
@@ -8329,6 +8415,59 @@ paths:
   # ===========================================================================
   # Collection Items (user)
   # ===========================================================================
+  /collections/{id}/groups:
+    get:
+      tags: [Collections]
+      summary: Regrouper une collection par parent
+      description: |
+        Groupes d'une de mes collections (version 1.0, lot 6) : un par item parent, source d'une relation `x-completeness`
+        vers un de ses items, avec ce que la collection en contient (« 30 sur 42 »). Un item à plusieurs parents figure
+        dans chacun de leurs groupes. Même recherche que `GET /collections/{id}/items`, qui choisit les groupes montrés
+        sans changer leur complétude.
+      operationId: listCollectionGroups
+      parameters:
+        - $ref: "#/components/parameters/id"
+        - $ref: "#/components/parameters/lotGroupBy"
+        - $ref: "#/components/parameters/page"
+        - $ref: "#/components/parameters/per_page"
+        - name: item_type_id
+          in: query
+          description: Filtrer par type d'item dans la collection. Requis par `attr.*` et `sort=attr.*`.
+          schema:
+            type: string
+            format: uuid
+        - name: search
+          in: query
+          description: Recherche plein texte dans les attributs de l'item (comme `GET /items`), 200 caractères au plus.
+          schema:
+            type: string
+        - name: multiple
+          in: query
+          description: "`true` : seulement les lots de plusieurs exemplaires (doubles à échanger…)."
+          schema:
+            type: boolean
+        - name: attr
+          in: query
+          description: |
+            Filtres par attribut de l'item, un paramètre par condition (voir `GET /items`). Exigent `item_type_id`.
+          style: form
+          explode: true
+          schema:
+            type: object
+            additionalProperties:
+              type: string
+      responses:
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "200":
+          $ref: "#/components/responses/CollectionGroupPage"
+
   /collections/{id}/items:
     parameters:
       - name: id
@@ -8350,6 +8489,8 @@ paths:
         mêmes règles que `GET /items`). À valeur de tri égale, les lots d'un même item se suivent.
       operationId: listCollectionItems
       parameters:
+        - $ref: "#/components/parameters/lotParent"
+        - $ref: "#/components/parameters/lotGroupBy"
         - $ref: "#/components/parameters/page"
         - $ref: "#/components/parameters/per_page"
         - name: sort
@@ -10396,6 +10537,8 @@ paths:
         - $ref: "#/components/parameters/id"
         - $ref: "#/components/parameters/page"
         - $ref: "#/components/parameters/per_page"
+        - $ref: "#/components/parameters/lotParent"
+        - $ref: "#/components/parameters/lotGroupBy"
       responses:
         "400":
           $ref: "#/components/responses/BadRequest"
@@ -10407,6 +10550,30 @@ paths:
           $ref: "#/components/responses/InternalError"
         "200":
           $ref: "#/components/responses/CollectionItemPage"
+
+  /public/collections/{id}/groups:
+    get:
+      tags: [Public]
+      summary: Groupes d'une collection visible
+      description: Mêmes règles que `GET /public/collections/{id}` (version 1.0, lot 6).
+      operationId: listPublicCollectionGroups
+      security: [{}, { bearerAuth: [] }]
+      parameters:
+        - $ref: "#/components/parameters/id"
+        - $ref: "#/components/parameters/lotGroupBy"
+        - $ref: "#/components/parameters/page"
+        - $ref: "#/components/parameters/per_page"
+      responses:
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "200":
+          $ref: "#/components/responses/CollectionGroupPage"
 
   /public/collections/{id}/stats:
     get:
@@ -10470,6 +10637,8 @@ paths:
         - $ref: "#/components/parameters/linkToken"
         - $ref: "#/components/parameters/page"
         - $ref: "#/components/parameters/per_page"
+        - $ref: "#/components/parameters/lotParent"
+        - $ref: "#/components/parameters/lotGroupBy"
       responses:
         "400":
           $ref: "#/components/responses/BadRequest"
@@ -10481,6 +10650,29 @@ paths:
           $ref: "#/components/responses/InternalError"
         "200":
           $ref: "#/components/responses/CollectionItemPage"
+
+  /share/groups:
+    get:
+      tags: [Public]
+      summary: Groupes d'une collection partagée
+      operationId: listSharedCollectionGroups
+      security: [{}, { bearerAuth: [] }]
+      parameters:
+        - $ref: "#/components/parameters/linkToken"
+        - $ref: "#/components/parameters/lotGroupBy"
+        - $ref: "#/components/parameters/page"
+        - $ref: "#/components/parameters/per_page"
+      responses:
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "200":
+          $ref: "#/components/responses/CollectionGroupPage"
 
   /share/stats:
     get:

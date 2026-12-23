@@ -106,6 +106,8 @@ type MockStore struct {
 	CreateCollectionFn           func(ctx context.Context, userID uuid.UUID, in model.CollectionCreate) (*model.Collection, error)
 	UpdateCollectionFn           func(ctx context.Context, id uuid.UUID, in model.CollectionUpdate) (*model.Collection, error)
 	DeleteCollectionFn           func(ctx context.Context, id uuid.UUID) error
+	ListCollectionGroupingsFn    func(ctx context.Context, colID uuid.UUID) ([]model.ItemType, error)
+	ListCollectionGroupsFn       func(ctx context.Context, colID, parentType uuid.UUID, f store.CollectionItemFilters) ([]model.CollectionGroup, int, error)
 	ListCollectionItemsFn        func(ctx context.Context, colID uuid.UUID, pg model.Pagination, f store.CollectionItemFilters) ([]model.CollectionItem, int, error)
 	AddCollectionItemFn          func(ctx context.Context, colID uuid.UUID, in model.CollectionItemAdd) (*model.CollectionItem, error)
 	UpdateCollectionItemFn       func(ctx context.Context, colID, itemID uuid.UUID, in model.CollectionItemUpdate) (*model.CollectionItem, error)
@@ -761,6 +763,18 @@ func (m *MockStore) DeleteCollection(ctx context.Context, id uuid.UUID) error {
 		return m.DeleteCollectionFn(ctx, id)
 	}
 	return store.ErrNotFound
+}
+func (m *MockStore) ListCollectionGroupings(ctx context.Context, colID uuid.UUID) ([]model.ItemType, error) {
+	if m.ListCollectionGroupingsFn != nil {
+		return m.ListCollectionGroupingsFn(ctx, colID)
+	}
+	return nil, store.ErrNotFound
+}
+func (m *MockStore) ListCollectionGroups(ctx context.Context, colID, parentType uuid.UUID, f store.CollectionItemFilters) ([]model.CollectionGroup, int, error) {
+	if m.ListCollectionGroupsFn != nil {
+		return m.ListCollectionGroupsFn(ctx, colID, parentType, f)
+	}
+	return nil, 0, store.ErrNotFound
 }
 func (m *MockStore) ListCollectionItems(ctx context.Context, colID uuid.UUID, pg model.Pagination, f store.CollectionItemFilters) ([]model.CollectionItem, int, error) {
 	if m.ListCollectionItemsFn != nil {

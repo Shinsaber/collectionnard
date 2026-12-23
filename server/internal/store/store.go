@@ -42,7 +42,8 @@ type ItemFilters struct {
 // accepts quantity.
 type CollectionItemFilters struct {
 	ItemFilters
-	Multiple bool // lots of more than one copy only
+	Multiple bool      // lots of more than one copy only
+	Group    *LotGroup // one group of the collection (version 1.0, lot 6)
 }
 
 // Store defines all data operations.
@@ -271,6 +272,9 @@ type Store interface {
 	DeleteCollection(ctx context.Context, id uuid.UUID) error
 
 	// CollectionItem
+	// Grouping by parent (version 1.0, lot 6, store/collection_groups.go).
+	ListCollectionGroupings(ctx context.Context, collectionID uuid.UUID) ([]model.ItemType, error)
+	ListCollectionGroups(ctx context.Context, collectionID, parentType uuid.UUID, f CollectionItemFilters) ([]model.CollectionGroup, int, error)
 	ListCollectionItems(ctx context.Context, collectionID uuid.UUID, pg model.Pagination, f CollectionItemFilters) ([]model.CollectionItem, int, error)
 	AddCollectionItem(ctx context.Context, collectionID uuid.UUID, in model.CollectionItemAdd) (*model.CollectionItem, error)
 	UpdateCollectionItem(ctx context.Context, collectionID, lotID uuid.UUID, in model.CollectionItemUpdate) (*model.CollectionItem, error)

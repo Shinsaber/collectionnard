@@ -263,6 +263,19 @@ Décision du mainteneur du 2026-12-23 : la liste du catalogue montre les œuvres
 - Groupes repliables, avec couverture, progression et éléments manquants. Le choix est gardé par collection, comme
   `default_sort`. Mêmes règles de visibilité en lecture publique et par lien de partage.
 
+Livré le 2026-12-23, avec ces choix :
+
+- On regroupe par **type de parent** (« Par : Édition »), toutes relations de composition confondues. Le choix par défaut d'une
+  collection (`group_by`, migration 044) se règle avec son tri ; le lecteur peut en changer, l'adresse de la page le retient.
+- Les groupes sont rangés par ordre alphabétique de leur libellé, dans la langue du lecteur ; les lots d'un groupe suivent le
+  rang du lien (`x-sort`), et les lots sans parent, à la fin, le tri de la collection.
+- Une recherche choisit les groupes et les lots montrés, jamais la complétude : « 30 sur 42 » reste vrai pendant qu'on filtre.
+- Un regroupement qui ne s'applique plus (type supprimé, plus aucun parent) rend la liste simple, sans erreur.
+- **Les manquants ne se voient que dans sa propre collection** : une page publique ou un lien de partage ne montre que la
+  progression.
+- « Compléter » ouvre l'ajout groupé sur la collection même, avec les seuls items qu'elle accepte ; « Mettre les manquants en
+  liste de souhaits » propose les collections `x-reservable`.
+
 ## Ajouter plusieurs éléments (lot 5)
 
 - `POST /collections/{id}/items/batch` : liste d'items, attributs et quantité communs, tout ou rien, taille bornée.
@@ -309,7 +322,7 @@ Réservée aux admins, avec un aperçu avant validation.
 | **3 — Séries et vidéo** (livré le 2026-12-23) | Paquets `tv` et `video`, connecteurs `series` et `films`, tri d'un titre dans la langue du lecteur. |
 | **4 — Musique et jeux** (livré le 2026-12-23) | Paquets `music` et `games`, leurs connecteurs, supports multiples (vidéo comprise). |
 | **5 — Ajout groupé** (livré le 2026-12-23) | Routes, sélection multiple, entrées ci-dessus. |
-| **6 — Regroupement** | Route, affichage, choix par collection, « Compléter » et « Mettre les manquants en liste de souhaits ». |
+| **6 — Regroupement** (livré le 2026-12-23) | Route, affichage, choix par collection, « Compléter » et « Mettre les manquants en liste de souhaits ». |
 | **7 — Doublons** | Fusion de deux items. |
 | **8 — Ergonomie** | U-007, U-060 à U-063, puis nouvelle passe sur l'ensemble, écrans des lots 5 à 7 compris. |
 | **9 — Nettoyage** | Migrations réunies en une seule, documents de phases condensés, historique de `CLAUDE.md` sorti vers un journal des versions. |

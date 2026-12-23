@@ -58,41 +58,48 @@
     <ElTabs v-model="tab">
       <ElTabPane :label="t('stats.itemsTab')" name="items">
         <CollectionItemsToolbar
-          v-model="lotQuery"
+          v-model="lots.query.value"
+          v-model:group-by="lots.grouping.selected.value"
           :selecting="selection.active"
           :types="filterTypes"
-          :specialized-type-id="
-            collection ? specializedTypeId(collection) : undefined
-          "
-          @change="onFilter"
+          :specialized-type-id="specializedTypeId(collection)"
+          :groupings="lots.grouping.options.value"
+          @change="lots.onFilter"
           @update:selecting="selection.setActive"
         />
-        <CollectionItemList
-          :items="items.data.value"
-          :empty-text="filtered ? t('collections.toolbar.noMatch') : undefined"
-          :schema="schema"
-          :loading="items.loading.value"
-          :lendable="lendable"
-          :selection="selection"
-          @edit="(ci) => lotDialogs?.open('edit', ci)"
-          @split="(ci) => lotDialogs?.open('split', ci)"
-          @merge="(ci) => lotDialogs?.open('merge', ci)"
-          @lend="(ci) => lotDialogs?.open('lend', ci)"
-          @loans="(ci) => lotDialogs?.open('loans', ci)"
-          @remove="confirmRemove"
-          @receive-gift="(ci, g) => lotDialogs?.open('receive', ci, g)"
-          @decline-gift="(ci, g) => lotDialogs?.decline(ci, g)"
+        <CollectionGroups
+          v-if="lots.grouping.current.value"
+          v-bind="listProps"
+          :type="lots.grouping.current.value"
+          :load-groups="lots.loadGroups"
+          :load-lots="lots.loadLots"
+          :query="lots.search.value"
+          :version="lots.version.value"
+          :collection="collection"
+          @added="afterChange"
         />
-        <ElPagination
-          class="mt-4 justify-center md:justify-end"
-          hide-on-single-page
-          :layout="isMobile ? 'prev, pager, next' : 'total, prev, pager, next'"
-          :pager-count="isMobile ? 5 : 7"
-          :total="items.total.value"
-          :page-size="items.perPage.value"
-          :current-page="items.page.value"
-          @current-change="onPageChange"
-        />
+        <template v-else>
+          <CollectionItemList
+            v-bind="listProps"
+            :items="items.data.value"
+            :empty-text="
+              lots.filtered.value ? t('collections.toolbar.noMatch') : undefined
+            "
+            :loading="items.loading.value"
+          />
+          <ElPagination
+            class="mt-4 justify-center md:justify-end"
+            hide-on-single-page
+            :layout="
+              isMobile ? 'prev, pager, next' : 'total, prev, pager, next'
+            "
+            :pager-count="isMobile ? 5 : 7"
+            :total="items.total.value"
+            :page-size="items.perPage.value"
+            :current-page="items.page.value"
+            @current-change="lots.onPageChange"
+          />
+        </template>
       </ElTabPane>
       <ElTabPane :label="t('stats.tab')" name="stats" lazy>
         <CollectionStatsPanel
@@ -165,18 +172,15 @@ import { ref, computed, defineAsyncComponent, onMounted } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
 import { collectionApi, importExportApi, statsApi } from "@/api/client";
-import { usePagination } from "@/composables/usePagination";
 import { useLang } from "@/composables/useLang";
 import { usePageTitle } from "@/composables/usePageTitle";
-import { useAnnounce } from "@/composables/useAnnounce";
 import { useNotify } from "@/composables/useNotify";
 import { useConfirmDialog } from "@/composables/useConfirmDialog";
 import { useQueryState } from "@/composables/useQueryState";
 import { useLotSelection } from "@/composables/useLotSelection";
-import { useLotQueryUrl } from "@/composables/useLotQueryUrl";
+import { useCollectionLots } from "@/composables/useCollectionLots";
 import { MOBILE_QUERY, useMediaQuery } from "@/composables/useMediaQuery";
 import { isLendable, itemLabel, typeTitle, type Schema } from "@/lib/schema";
-import { DEFAULT_LOT_SORT, emptyLotQuery, lotQueryParams } from "@/lib/lots";
 import { acceptedTypeIds, specializedTypeId } from "@/lib/collections";
 import { useMetaTypes } from "@/stores/metaTypes";
 import AppSpinner from "@/components/common/AppSpinner.vue";
@@ -186,13 +190,14 @@ import type { ExportFormat } from "@/components/common/ExportButton.vue";
 import CollectionMoreMenu from "@/components/collection/CollectionMoreMenu.vue";
 import CollectionAddItemDialog from "@/components/collection/CollectionAddItemDialog.vue";
 import CollectionItemList from "@/components/collection/CollectionItemList.vue";
+import CollectionGroups from "@/components/collection/CollectionGroups.vue";
 import CollectionItemsToolbar from "@/components/collection/CollectionItemsToolbar.vue";
 import CollectionEditDialog from "@/components/collection/CollectionEditDialog.vue";
 import LotSelectionBar from "@/components/collection/LotSelectionBar.vue";
 import LotDialogs from "@/components/collection/LotDialogs.vue";
 import CollectionShareDialog from "@/components/sharing/CollectionShareDialog.vue";
 import { defaultDelimiter } from "@/lib/csv";
-import type { Collection, CollectionItem } from "@/api/types";
+import type { Collection, CollectionItem, GiftReservation } from "@/api/types";
 
 // Onglet Statistiques : ECharts n'est téléchargé qu'à sa première ouverture.
 const CollectionStatsPanel = defineAsyncComponent(
@@ -204,7 +209,6 @@ const { t } = useI18n();
 const router = useRouter();
 const { lang } = useLang();
 const { notifyError, notifySuccess } = useNotify();
-const { announce } = useAnnounce();
 const { confirm } = useConfirmDialog();
 const isMobile = useMediaQuery(MOBILE_QUERY);
 
@@ -214,18 +218,10 @@ usePageTitle(() => collection.value?.name);
 /** Échec du chargement, montré à la place de la page (audit U-027). */
 const loadError = ref<unknown>(null);
 
-// Recherche et tri des lots (P7-1) : type d'item, texte, lots de plusieurs exemplaires.
-const lotQuery = ref(emptyLotQuery());
-const filtered = computed(() =>
-  Object.keys(lotQueryParams(lotQuery.value)).some((k) => k !== "sort"),
-);
-
-// Onglet, page et recherche des lots dans l'URL : le retour depuis une fiche les retrouve (audit U-029).
+// Onglet dans l'URL, comme la page, la recherche et le regroupement des lots (audit U-029).
 const tab = useQueryState<"items" | "stats">("tab", "items");
-const lotUrl = useLotQueryUrl(
-  lotQuery,
-  () => collection.value?.default_sort || DEFAULT_LOT_SORT,
-);
+const lots = useCollectionLots(() => props.id, collection);
+const items = lots.list;
 const metaTypes = useMetaTypes();
 /** Types d'item proposés : ceux que la collection accepte (tous si rien ne les limite). */
 const accepted = computed(() =>
@@ -237,23 +233,6 @@ const filterTypes = computed(() => {
     ? metaTypes.itemTypes.filter((it) => allowed.includes(it.id))
     : metaTypes.itemTypes;
 });
-
-/** Le compte de l'en-tête reste le total : celui des lots trouvés est annoncé (audit U-028). */
-function onFilter() {
-  lotUrl.write();
-  items.goToPage(1);
-  items
-    .load()
-    .then(() => announce(t("collections.toolbar.results", items.total.value)))
-    .catch((e) => notifyError(e, t("collections.loadFailed")));
-}
-
-const items = usePagination((params: Record<string, unknown>) =>
-  collectionApi.listItems(props.id, {
-    ...params,
-    ...lotQueryParams(lotQuery.value),
-  }),
-);
 
 const schema = computed(
   () =>
@@ -276,8 +255,23 @@ const selection = useLotSelection();
 
 // Dialogues d'un lot (P7-1, P7-3, P7-4b).
 const lotDialogs = ref<InstanceType<typeof LotDialogs> | null>(null);
-/** Le type de la collection ouvre les prêts (`x-lendable`). */
-const lendable = computed(() => isLendable(schema.value));
+
+/** Liste des lots, simple ou d'un groupe : mêmes réglages, mêmes actions. */
+const listProps = computed(() => ({
+  schema: schema.value,
+  lendable: isLendable(schema.value),
+  selection,
+  onEdit: (ci: CollectionItem) => lotDialogs.value?.open("edit", ci),
+  onSplit: (ci: CollectionItem) => lotDialogs.value?.open("split", ci),
+  onMerge: (ci: CollectionItem) => lotDialogs.value?.open("merge", ci),
+  onLend: (ci: CollectionItem) => lotDialogs.value?.open("lend", ci),
+  onLoans: (ci: CollectionItem) => lotDialogs.value?.open("loans", ci),
+  onRemove: confirmRemove,
+  onReceiveGift: (ci: CollectionItem, g: GiftReservation) =>
+    lotDialogs.value?.open("receive", ci, g),
+  onDeclineGift: (ci: CollectionItem, g: GiftReservation) =>
+    lotDialogs.value?.decline(ci, g),
+}));
 
 /** « 12 items », ou « 12 items · 45 exemplaires » quand des lots en comptent plusieurs. */
 const countLabel = computed(() => {
@@ -296,14 +290,9 @@ function openEditCollection() {
   colDialogVisible.value = true;
 }
 
-/** Collection modifiée : son tri par défaut et ses types acceptés s'appliquent à la liste. */
 function onCollectionSaved(c: Collection) {
   collection.value = c;
-  lotQuery.value = {
-    ...emptyLotQuery(),
-    sort: c.default_sort || DEFAULT_LOT_SORT,
-  };
-  onFilter();
+  void lots.restart();
 }
 
 async function confirmDeleteCollection() {
@@ -330,10 +319,8 @@ async function loadCollection() {
   loadError.value = null;
   try {
     collection.value = await collectionApi.get(props.id); // collection_type est toujours joint par l'API
-    lotQuery.value = lotUrl.read();
-    items.goToPage(lotUrl.page.value);
     metaTypes.loadItemTypes().catch((e) => notifyError(e));
-    await items.load();
+    await lots.start();
   } catch (e) {
     loadError.value = e;
   } finally {
@@ -341,12 +328,6 @@ async function loadCollection() {
   }
 }
 onMounted(loadCollection);
-
-function onPageChange(p: number) {
-  lotUrl.page.value = p;
-  items.goToPage(p);
-  items.load().catch((e) => notifyError(e, t("collections.loadFailed")));
-}
 
 async function refreshCollection() {
   try {
@@ -359,7 +340,7 @@ async function refreshCollection() {
 /** Après un ajout ou un retrait : liste et compteur de la collection. */
 async function afterChange() {
   statsVersion.value++;
-  await items.load().catch((e) => notifyError(e, t("collections.loadFailed")));
+  await lots.reload();
   await refreshCollection();
 }
 

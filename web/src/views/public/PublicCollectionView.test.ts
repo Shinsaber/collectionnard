@@ -17,6 +17,7 @@ import PublicCollectionView from "./PublicCollectionView.vue";
 const api = vi.hoisted(() => ({
   collection: vi.fn(),
   items: vi.fn(),
+  groups: vi.fn(),
   stats: vi.fn(),
 }));
 vi.mock("@/api/client", () => ({
@@ -130,6 +131,18 @@ async function open(path: string) {
   return { w, router };
 }
 
+/** Aucun regroupement possible : la liste simple. */
+const noGroups = {
+  data: [],
+  total: 0,
+  page: 1,
+  per_page: 1,
+  total_pages: 0,
+  options: [],
+  group_by: null,
+  without_parent: 0,
+};
+
 const httpError = (status: number) =>
   Object.assign(new Error(String(status)), { response: { status } });
 const errorToast = () => document.body.querySelector(".el-message--error");
@@ -143,6 +156,7 @@ describe("PublicCollectionView", () => {
     localStorage.removeItem("colec-session");
     Object.values(api).forEach((m) => m.mockReset());
     document.body.innerHTML = "";
+    api.groups.mockResolvedValue(noGroups);
   });
   afterEach(() => ElMessage.closeAll());
 
@@ -211,6 +225,40 @@ describe("PublicCollectionView", () => {
     expect(api.items).toHaveBeenLastCalledWith("c1", { page: 2, per_page: 20 });
     expect(w.text()).toContain("Le Fabuleux Destin");
     expect(w.text()).not.toContain("Amélie");
+  });
+
+  // Version 1.0, lot 6 : le regroupement choisi par le propriétaire s'applique à la page publique.
+  it("montre les groupes de la collection quand elle est regroupée", async () => {
+    api.collection.mockResolvedValue(collection(servedToOthers));
+    api.groups.mockResolvedValue({
+      ...noGroups,
+      data: [
+        {
+          item: {
+            id: "p1",
+            item_type_id: filmType.id,
+            attributes: { title: "Trilogie" },
+          },
+          owned: 2,
+          total: 3,
+          lots: 2,
+        },
+      ],
+      total: 1,
+      total_pages: 1,
+      options: [filmType],
+      group_by: filmType.id,
+    });
+    const { w } = await open("/c/c1");
+    expect(api.groups).toHaveBeenLastCalledWith("c1", {
+      group_by: filmType.id,
+      page: 1,
+      per_page: 20,
+    });
+    expect(api.items).not.toHaveBeenCalled();
+    expect(w.get('[data-test="group-toggle"]').text()).toContain("Trilogie");
+    expect(w.get('[data-test="group-toggle"]').text()).toContain("2 sur 3");
+    expect(w.find('[data-test="group-missing"]').exists()).toBe(false);
   });
 
   it("lit les statistiques de la collection à l'ouverture de leur onglet", async () => {

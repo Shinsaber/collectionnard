@@ -45,6 +45,25 @@
         />
       </ElSelect>
     </div>
+    <div v-if="groupOptions.length" class="flex flex-col gap-1">
+      <label :for="`${uid}-group`" class="text-sm font-medium">{{
+        t("groups.defaultLabel")
+      }}</label>
+      <ElSelect
+        :id="`${uid}-group`"
+        v-model="groupValue"
+        data-test="settings-group"
+      >
+        <ElOption :label="t('groups.none')" :value="NO_GROUP" />
+        <ElOption
+          v-for="it in groupOptions"
+          :key="it.id"
+          :label="t('groups.byType', { type: typeTitle(it, lang) })"
+          :value="it.id"
+        />
+      </ElSelect>
+      <p class="text-xs text-muted">{{ t("groups.defaultHelp") }}</p>
+    </div>
   </div>
 </template>
 
@@ -54,7 +73,12 @@ import { useI18n } from "vue-i18n";
 import { useLang } from "@/composables/useLang";
 import { useNotify } from "@/composables/useNotify";
 import { useMetaTypes } from "@/stores/metaTypes";
-import { lotSortOptions, specializedTypeId } from "@/lib/collections";
+import {
+  acceptedTypeIds,
+  lotSortOptions,
+  specializedTypeId,
+} from "@/lib/collections";
+import { NO_GROUP, parentTypes } from "@/lib/grouping";
 import { DEFAULT_LOT_SORT } from "@/lib/lots";
 import { typeTitle, type Schema } from "@/lib/schema";
 import type { CollectionType } from "@/api/types";
@@ -68,13 +92,20 @@ const itemTypeIds = defineModel<string[]>("itemTypeIds", { required: true });
 /** Tri par défaut ; vide = ajout le plus récent. */
 const defaultSort = defineModel<string>("defaultSort", { required: true });
 
+/** Regroupement à l'ouverture (version 1.0, lot 6) ; `null` = liste simple. */
+const groupBy = defineModel<string | null>("groupBy", { required: true });
+
 const { t } = useI18n();
 const { lang } = useLang();
 const { notifyError } = useNotify();
 const metaTypes = useMetaTypes();
 const uid = useId();
 
-onMounted(() => metaTypes.loadItemTypes().catch((e) => notifyError(e)));
+onMounted(() =>
+  Promise.all([metaTypes.loadItemTypes(), metaTypes.loadRelationTypes()]).catch(
+    (e) => notifyError(e),
+  ),
+);
 
 /** Types d'item que le type de collection permet (tous s'il ne limite rien). */
 const typeOptions = computed(() => {
@@ -107,6 +138,28 @@ const sortValue = computed({
   set: (v: string) => {
     defaultSort.value = v === DEFAULT_LOT_SORT ? "" : v;
   },
+});
+
+const groupOptions = computed(() =>
+  parentTypes(
+    metaTypes.relationTypes,
+    metaTypes.itemTypes,
+    acceptedTypeIds({
+      item_type_ids: itemTypeIds.value,
+      collection_type: props.collectionType,
+    }),
+  ),
+);
+const groupValue = computed({
+  get: () => groupBy.value ?? NO_GROUP,
+  set: (v: string) => {
+    groupBy.value = v === NO_GROUP ? null : v;
+  },
+});
+// Les types acceptés changent : un regroupement qui ne les contient plus s'efface.
+watch(groupOptions, (options, before) => {
+  if (before.length && !options.some((o) => o.id === groupBy.value))
+    groupBy.value = null;
 });
 
 // Les types changent : un tri par un attribut qui n'est plus proposé revient au défaut.

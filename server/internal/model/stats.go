@@ -56,6 +56,25 @@ type Completeness struct {
 	Total int       `json:"total"`
 }
 
+// CollectionGroup is a parent item and the lots of the collection that belong
+// to it (version 1.0, lot 6). Owned and Total are those of its Completeness;
+// Lots counts the lots the search retains.
+type CollectionGroup struct {
+	Completeness
+	Lots int `json:"lots"`
+}
+
+// CollectionGroups is a page of the groups of a collection, sorted by label.
+type CollectionGroups struct {
+	PaginatedResponse
+	// Options: item types that can group this collection.
+	Options []ItemType `json:"options"`
+	// GroupBy: item type of the groups below; nil = plain list (no group).
+	GroupBy *uuid.UUID `json:"group_by"`
+	// WithoutParent: lots that belong to no group.
+	WithoutParent int `json:"without_parent"`
+}
+
 // MaxCompleteness caps CollectionStats.Completeness.
 const MaxCompleteness = 200
 

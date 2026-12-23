@@ -27,6 +27,20 @@ interface Page {
   rangees?: string[];
 }
 
+/** Regroupe la collection par le premier type proposé et ouvre le premier groupe à qui il manque des items. */
+async function ouvrirGroupe(onglet: Onglet) {
+  await onglet.locator('[data-test="group-by"]').click();
+  await onglet
+    .getByRole("option", { name: /^Par / })
+    .filter({ visible: true })
+    .first()
+    .click();
+  await onglet.locator('[data-test="group-toggle"]').first().click();
+  await expect(
+    onglet.locator('[data-test="group-missing"]').first(),
+  ).toBeVisible();
+}
+
 const PAGES: Page[] = [
   {
     nom: "collection",
@@ -106,6 +120,31 @@ const PAGES: Page[] = [
       ).toBeEnabled();
     },
     rangees: ['[data-test="collection-toolbar"]', "[data-selection-bar]"],
+  },
+  {
+    // Collection regroupée par parent, un groupe ouvert et ce qui lui manque (version 1.0, lot 6).
+    nom: "collection regroupée",
+    chemin: (d) => `/collections/${d.groupedCollectionId}`,
+    compte: "shinsaber",
+    ouvrir: ouvrirGroupe,
+    rangees: ['[data-test="collection-toolbar"]'],
+  },
+  {
+    // « Compléter » un groupe : le dialogue part de la collection, à l'étape des items (version 1.0, lot 6).
+    nom: "compléter un groupe",
+    chemin: (d) => `/collections/${d.groupedCollectionId}`,
+    compte: "shinsaber",
+    ouvrir: async (onglet) => {
+      await ouvrirGroupe(onglet);
+      await onglet.locator('[data-test="group-complete"]').first().click();
+      await expect(
+        onglet
+          .locator('.el-dialog [data-test="batch-item"]')
+          .filter({ visible: true })
+          .first(),
+      ).toBeVisible();
+    },
+    racine: ".el-dialog",
   },
   {
     // Dialogue ouvert depuis la barre collante : enfermé dans son plan, il passait sous la barre d'onglets.

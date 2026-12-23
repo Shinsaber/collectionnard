@@ -17,7 +17,9 @@ vi.mock("@/api/client", () => ({
   collectionApi: { list: api.list, create: api.create },
   collectionTypeApi: { list: api.collectionTypes },
   itemTypeApi: { list: api.itemTypes },
-  relationTypeApi: { list: vi.fn() },
+  relationTypeApi: {
+    list: vi.fn().mockResolvedValue({ data: [], total: 0, total_pages: 1 }),
+  },
   reviewTypeApi: { list: vi.fn() },
   importExportApi: { importCollection: vi.fn() },
   extractApiError: () => ({ message: "" }),
@@ -57,6 +59,7 @@ function collection(
     hidden_fields: null,
     item_type_ids: [],
     default_sort: "",
+    group_by: null,
     created_at: "",
     updated_at: "",
   };
@@ -226,6 +229,7 @@ describe("CollectionsView", () => {
       description: "Albums franco-belges",
       item_type_ids: [],
       default_sort: "",
+      group_by: null,
     });
     expect(message()).toContain("Collection créée");
     expect(api.list).toHaveBeenCalledTimes(2);

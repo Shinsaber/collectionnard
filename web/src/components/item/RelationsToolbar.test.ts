@@ -12,6 +12,8 @@ vi.mock("@/api/client", () => ({
 }));
 vi.mock("@/stores/metaTypes", () => ({
   useMetaTypes: () => ({
+    loadItemTypes: () => Promise.resolve(),
+    loadRelationTypes: () => Promise.resolve(),
     itemTypes: [
       { id: "volume", attributes_schema: { "x-label": "Tome {number}" } },
     ],

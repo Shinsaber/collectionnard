@@ -3,7 +3,7 @@
        cocher, puis la quantité et les détails communs. Tout ou rien côté serveur. -->
   <ElDialog
     v-model="visible"
-    :title="t('batch.addTitle')"
+    :title="title || t('batch.addTitle')"
     width="38rem"
     append-to-body
     :before-close="guard.beforeClose"
@@ -16,8 +16,13 @@
         class="font-mono text-xs uppercase tracking-wider text-muted outline-none"
         data-test="batch-step"
       >
-        {{ t("collections.add.step", { n: step, total: STEPS.length }) }} ·
-        {{ t(`batch.steps.${STEPS[step - 1]}`) }}
+        {{
+          t("collections.add.step", {
+            n: shownStep - first + 1,
+            total: STEPS.length - first + 1,
+          })
+        }}
+        · {{ t(`batch.steps.${STEPS[shownStep - 1]}`) }}
       </h3>
 
       <template v-if="step === 1">
@@ -28,7 +33,7 @@
           class="text-sm italic text-muted"
           data-test="batch-no-collection"
         >
-          {{ t("batch.noCollection") }}
+          {{ wishlists ? t("groups.noWishlist") : t("batch.noCollection") }}
         </p>
         <CollectionRadioList
           v-else
@@ -91,7 +96,7 @@
       </p>
       <ElButton text @click="guard.close()">{{ t("common.cancel") }}</ElButton>
       <ElButton
-        v-if="step > 1"
+        v-if="step > first"
         data-test="batch-back"
         @click="goTo(step - 1)"
         >{{ t("common.back") }}</ElButton
@@ -121,12 +126,13 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, useId, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import { collectionApi, itemApi } from "@/api/client";
+import { collectionApi } from "@/api/client";
 import { useCloseGuard } from "@/composables/useCloseGuard";
 import { useNotify } from "@/composables/useNotify";
+import { ownedAmong } from "@/composables/useParts";
 import { commonSchema, type BatchCandidate } from "@/lib/batch";
 import { acceptedTypeIds, acceptsType } from "@/lib/collections";
-import type { Schema } from "@/lib/schema";
+import { isReservable, type Schema } from "@/lib/schema";
 import AppSpinner from "@/components/common/AppSpinner.vue";
 import DynamicForm from "@/components/common/DynamicForm.vue";
 import LoadError from "@/components/common/LoadError.vue";
@@ -149,8 +155,13 @@ const props = withDefaults(
      * ne le sont alors que dans une collection qui choisit ses types.
      */
     preselect?: boolean;
+    /** Collection déjà choisie (groupe à compléter) : la première étape est passée. */
+    into?: Collection;
+    /** Seulement mes listes de souhaits (`x-reservable`). */
+    wishlists?: boolean;
+    title?: string;
   }>(),
-  { preselect: true },
+  { preselect: true, into: undefined, wishlists: false, title: "" },
 );
 const emit = defineEmits<{ added: [] }>();
 const visible = defineModel<boolean>("visible", { required: true });
@@ -158,7 +169,7 @@ const visible = defineModel<boolean>("visible", { required: true });
 const { t } = useI18n();
 const { notifyError, notifySuccess } = useNotify();
 const guard = useCloseGuard(
-  () => step.value > 1,
+  () => step.value > first.value,
   () => (visible.value = false),
 );
 
@@ -166,6 +177,9 @@ const qtyId = useId();
 const stepHeading = ref<HTMLElement | null>(null);
 const formRef = ref<InstanceType<typeof DynamicForm> | null>(null);
 const step = ref(1);
+/** Première étape montrée. */
+const first = computed(() => (props.into ? 2 : 1));
+const shownStep = computed(() => Math.max(step.value, first.value));
 const loading = ref(false);
 const loadError = ref<unknown>(null);
 const saving = ref(false);
@@ -178,8 +192,10 @@ const attributes = ref<Record<string, unknown>>({});
 
 /** Mes collections qui acceptent au moins un des items. */
 const available = computed(() =>
-  collections.value.filter((c) =>
-    props.candidates.some((i) => acceptsType(c, i.typeId)),
+  collections.value.filter(
+    (c) =>
+      props.candidates.some((i) => acceptsType(c, i.typeId)) &&
+      (!props.wishlists || isReservable(c.collection_type?.attributes_schema)),
   ),
 );
 const collection = computed(() =>
@@ -220,24 +236,22 @@ async function reset() {
   loadError.value = null;
   try {
     const [mine, rows] = await Promise.all([
-      collectionApi.list({ per_page: 100 }),
+      props.into
+        ? { data: [props.into] }
+        : collectionApi.list({ per_page: 100 }),
       ownedAmong(props.candidates.map((c) => c.id)),
     ]);
     collections.value = mine.data;
     owned.value = new Map(rows.map((r) => [r.item_id, r.collections]));
+    if (props.into) {
+      collectionId.value = props.into.id;
+      step.value = 2;
+    }
   } catch (e) {
     loadError.value = e;
   } finally {
     loading.value = false;
   }
-}
-
-/** Par paquets : l'API borne la liste. */
-async function ownedAmong(ids: string[]) {
-  const parts: string[][] = [];
-  for (let i = 0; i < ids.length; i += MAX_BATCH)
-    parts.push(ids.slice(i, i + MAX_BATCH));
-  return (await Promise.all(parts.map((p) => itemApi.ownedAmong(p)))).flat();
 }
 
 /** Change d'étape et place le focus sur son titre : le lecteur d'écran l'annonce. */

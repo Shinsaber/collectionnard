@@ -160,6 +160,7 @@
           v-if="selectedType"
           v-model:item-type-ids="form.item_type_ids"
           v-model:default-sort="form.default_sort"
+          v-model:group-by="form.group_by"
           :collection-type="selectedType"
         />
       </div>
@@ -224,6 +225,7 @@ function emptyForm(): Required<CollectionCreate> {
     description: "",
     item_type_ids: [],
     default_sort: "",
+    group_by: null,
   };
 }
 
