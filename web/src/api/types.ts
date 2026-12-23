@@ -1103,6 +1103,8 @@ export type ItemListParams = PaginationParams & {
   sort?: string;
   related_to?: string;
   relation_type_id?: string;
+  /** Sans les types marqués `x-unlisted`. */
+  listed?: boolean;
   /** Filtres d'attributs : `attr.<clé>`, `attr.<clé>.gte|lte|contains`. */
   [attr: `attr.${string}`]: string | string[] | undefined;
 };

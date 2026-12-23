@@ -7415,6 +7415,14 @@ paths:
           schema:
             type: string
             format: uuid
+        - name: listed
+          in: query
+          description: |
+            `true` : sans les types marqués `x-unlisted` (saisons, tomes, éditions… : ce qu'on atteint par la fiche de
+            l'œuvre). C'est la liste du catalogue sans recherche ni filtre. Par défaut, tous les types.
+          schema:
+            type: boolean
+            default: false
         - name: attr
           in: query
           description: |

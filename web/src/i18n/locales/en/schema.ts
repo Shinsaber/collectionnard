@@ -143,6 +143,9 @@ const en: typeof fr = {
     reservable: "Gifts can be reserved",
     reservableHelp:
       "Wish list: the owner's friends reserve gifts on it, without the owner knowing (Wishlist).",
+    unlisted: "Hidden by default in the catalog",
+    unlistedHelp:
+      "The list without search or filter leaves these items out (seasons, volumes…); search, the type filter and item pages always show them.",
     lendable: "Loans allowed",
     lendableHelp:
       "Lots of collections of this type can be lent, to a friend or to a mere name (Ownership).",

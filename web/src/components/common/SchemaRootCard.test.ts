@@ -28,6 +28,7 @@ function propsOf(root: Root, over: Partial<Props> = {}) {
     completeness: root["x-completeness"] === true,
     lendable: root["x-lendable"] === true,
     reservable: root["x-reservable"] === true,
+    unlisted: root["x-unlisted"] === true,
     ...over,
   };
 }
@@ -117,6 +118,16 @@ describe("SchemaRootCard", () => {
       [{ fr: "Items souhaités" }],
     ]);
     expect(w.emitted("update:title")).toBeUndefined();
+  });
+
+  it("type d'item : la case « masqué par défaut » (x-unlisted), à cocher ou décocher", async () => {
+    const w = await mountCard(propsOf(volume, { showUnlisted: true }));
+    const box = checkbox(w, "x-unlisted");
+    expect((box.element as HTMLInputElement).checked).toBe(true);
+    await box.setValue(false);
+    expect(w.emitted("update:unlisted")).toEqual([[false]]);
+    const other = await mountCard(propsOf(ownership, { showLendable: true }));
+    expect(other.find('[data-test="x-unlisted"]').exists()).toBe(false);
   });
 
   it("émet chaque case cochée ou décochée", async () => {

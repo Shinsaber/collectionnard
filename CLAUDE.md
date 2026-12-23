@@ -87,6 +87,8 @@ la fiche — TS `isThirdParty`, garde G4 ; lot M6),
 `x-completeness` (racine d'un RelationType : relation de composition, compte « 30 tomes
 sur 42 » dans les statistiques — Go `internal/collstats` et `store/stats.go`, TS `isCompleteness`),
 `x-sort` (racine d'un RelationType : une à trois propriétés numériques qui rangent ses relations, `["disc", "track"]`, badge « #2.3 » — Go `model.SortKeys` / `CheckSortKeys` et `store/relation.go`, TS `sortKeys` / `sortRank` ; le socle ne connaît plus de clé `order`),
+`x-unlisted` (racine d'un ItemType : masqué dans la liste du catalogue sans recherche ni filtre — paramètre `listed` de `GET /items`,
+`store/item_search.go`, TS `isUnlisted`),
 `x-lendable` (racine d'un CollectionType : ses lots se prêtent, P7-3 — Go `model.IsLendable`, TS `isLendable`),
 `x-reservable` (racine d'un CollectionType : liste de souhaits où les amis réservent des cadeaux, jamais montrés au
 propriétaire, P7-4 — Go `model.IsReservable`, TS `isReservable`). Pas de widget

@@ -24,6 +24,7 @@ import {
   parseRatio,
   renderLabel,
   safeURL,
+  isUnlisted,
   requiredOneOf,
   sortKeys,
   sortRank,
@@ -504,6 +505,20 @@ describe("nextRank", () => {
     });
     expect(nextRank(disc, {})).toEqual({});
     expect(nextRank({}, { order: 1 })).toEqual({});
+  });
+});
+
+describe("isUnlisted", () => {
+  it("masque les parties et les objets, pas les œuvres", () => {
+    const of = (name: string) =>
+      isUnlisted(fixtures.find((f) => f.name === name)!.schema);
+    expect(["Season", "Episode", "Volume", "Track"].map(of)).toEqual(
+      Array(4).fill(true),
+    );
+    expect(["Series", "Manga", "Saga", "Person"].map(of)).toEqual(
+      Array(4).fill(false),
+    );
+    expect(isUnlisted(null)).toBe(false);
   });
 });
 

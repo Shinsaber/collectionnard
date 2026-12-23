@@ -2,7 +2,7 @@
   "format": "collectionnard.domain",
   "version": 1,
   "id": "common",
-  "package_version": 1,
+  "package_version": 2,
   "title": {
     "fr": "Socle commun",
     "en": "Common types"
@@ -734,7 +734,8 @@
           "en": "Company: publishing house, video or game publisher, studio, manufacturer",
           "fr": "Maison d'édition, éditeur vidéo ou de jeux, studio, constructeur (Glénat, TF1 Vidéo, Nintendo…)"
         },
-        "additionalProperties": false
+        "additionalProperties": false,
+        "x-unlisted": true
       }
     }
   ],

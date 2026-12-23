@@ -60,6 +60,7 @@
         v-model:title="xTitle"
         v-model:description="xDescription"
         v-model:completeness="xCompleteness"
+        v-model:unlisted="xUnlisted"
         v-model:lendable="xLendable"
         v-model:reservable="xReservable"
         :labels="ft.labels"
@@ -67,6 +68,7 @@
         :sort="keptSort"
         :sort-options="sortOptions"
         :show-sort="ft.completeness"
+        :show-unlisted="ft.unlisted"
         :show-lendable="ft.lendable"
         @update:sort="xSort = $event"
       />
@@ -113,6 +115,7 @@ import {
   isCompleteness,
   isLendable,
   isReservable,
+  isUnlisted,
   labelTemplates,
   sortKeys,
 } from "@/lib/schema";
@@ -190,6 +193,8 @@ const xTitle = ref<Record<string, string>>({});
 const xDescription = ref<Record<string, string>>({});
 // Relation de composition (x-completeness) : compte des cibles possédées dans les statistiques.
 const xCompleteness = ref(false);
+// Masqué par défaut dans le catalogue (x-unlisted, types d'item).
+const xUnlisted = ref(false);
 // Prêts possibles (x-lendable, types de collection, P7-3).
 const xLendable = ref(false);
 // Cadeaux réservables (x-reservable, listes de souhaits, P7-4).
@@ -248,6 +253,7 @@ const schema = computed<Record<string, unknown>>(() => {
     result["x-description"] = xDescription.value;
   if (xCompleteness.value) result["x-completeness"] = true;
   if (keptSort.value.length > 0) result["x-sort"] = keptSort.value;
+  if (xUnlisted.value) result["x-unlisted"] = true;
   if (xLendable.value) result["x-lendable"] = true;
   if (xReservable.value) result["x-reservable"] = true;
   return result;
@@ -297,6 +303,7 @@ function loadFrom(value: Record<string, unknown>) {
   xDescription.value = stringMap(value["x-description"]);
   xCompleteness.value = isCompleteness(value);
   xSort.value = sortKeys(value);
+  xUnlisted.value = isUnlisted(value);
   xLendable.value = isLendable(value);
   xReservable.value = isReservable(value);
   rootExtra.value = Object.fromEntries(

@@ -290,7 +290,7 @@ onMounted(async () => {
   metaTypes.loadItemTypes().catch((e) => notifyError(e));
   const [s, r, c] = await Promise.allSettled([
     statsApi.get(),
-    itemApi.list({ per_page: 5, sort: "-created_at" }),
+    itemApi.list({ per_page: 5, sort: "-created_at", listed: true }),
     collectionApi.list({ per_page: 5 }),
   ]);
   if (s.status === "fulfilled") stats.value = s.value;

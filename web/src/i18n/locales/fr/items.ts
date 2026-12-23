@@ -18,6 +18,10 @@ export default {
     count: "aucun résultat | {n} résultat | {n} résultats",
     empty: "Aucun item ne correspond à ces critères.",
     emptyCatalog: "Le catalogue est vide.",
+    emptyListed:
+      "Aucune œuvre pour le moment. Les autres types s'affichent avec la case ci-dessus.",
+    showUnlisted: "Afficher aussi : {types}",
+    showUnlistedMore: "Afficher aussi : {types} et {count} autres types",
   },
   // Export CSV du catalogue (ItemsView)
   export: {

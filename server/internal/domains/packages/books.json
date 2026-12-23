@@ -2,7 +2,7 @@
   "format": "collectionnard.domain",
   "version": 1,
   "id": "books",
-  "package_version": 11,
+  "package_version": 12,
   "title": {
     "fr": "Livres",
     "en": "Books"
@@ -1148,7 +1148,8 @@
           "fr": "Publication d'une œuvre par un éditeur ; elle contient toujours au moins un tome, même pour un roman",
           "en": "Publication of a work by a publisher; it always contains at least one volume, even for a novel"
         },
-        "additionalProperties": false
+        "additionalProperties": false,
+        "x-unlisted": true
       }
     },
     {
@@ -1425,7 +1426,8 @@
               "title"
             ]
           }
-        ]
+        ],
+        "x-unlisted": true
       }
     },
     {

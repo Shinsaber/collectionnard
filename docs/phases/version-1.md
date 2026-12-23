@@ -199,6 +199,22 @@ correction demanderait de rouvrir chaque épisode.
 Sources de comparaison : TMDB, MusicBrainz, schema.org et ComicInfo lus ; TVmaze et IGDB en partie ; AniList, Metron et
 Discogs refusent la lecture automatique et restent à consulter à la main.
 
+## Un catalogue d'œuvres (lot 2b)
+
+Décision du mainteneur du 2026-12-23 : la liste du catalogue montre les œuvres, on descend vers le reste depuis leur fiche.
+
+- **Réglage par type d'item**, `x-unlisted`, prérempli par les paquets et modifiable par un admin.
+- **Seule la liste sans recherche ni filtre masque** : une recherche, un type choisi, une étiquette ou « liés à » montrent tout.
+  Les derniers ajouts du tableau de bord suivent la même règle. Fiches, relations, collections et scanner ne changent pas.
+- La case « Afficher aussi : Édition vidéo, Édition de jeu et 10 autres types » dit ce qui manque ; son état est dans l'URL (`all=1`).
+- L'API montre tout par défaut ; le front demande `listed=true`.
+
+| Visibles | Masqués par défaut |
+| --- | --- |
+| Série, Film, Manga, BD, Roman, Album, Jeu | Saison, Épisode, Piste (et `EpisodeOrder` au lot 3) |
+| Univers, Saga | Édition, Tome, Édition vidéo, Édition musicale, Édition de jeu |
+| Personne, Artiste | Société, Label, Diffusion, Plateforme |
+
 ## Regrouper une collection par parent (lot 6)
 
 - `GET /collections/{id}/groups` : groupes paginés (parent, possédés, total), puis les lots d'un groupe.
@@ -235,6 +251,7 @@ Réservée aux admins, avec un aperçu avant validation.
 | **0 — Conception** | Ce document ; validation du modèle des livres et des séries. |
 | **1 — Socle** (livré le 2026-12-22) | `x-label` en liste, rang suivant proposé (`composables/useNextRank.ts`), déclaration de retrait, garde G17 du vocabulaire. |
 | **2 — Commun et livres** (livré le 2026-12-23) | Paquets `common` et `books`, connecteurs `bd-manga` et `novels`, données de démonstration. |
+| **2b — Catalogue allégé** (livré le 2026-12-23) | Types masqués par défaut (`x-unlisted`, ci-dessous). |
 | **3 — Séries et vidéo** | Paquets `tv` et `video`, connecteurs `series` et `films`. |
 | **4 — Musique et jeux** | Paquets `music` et `games`, leurs connecteurs. |
 | **5 — Ajout groupé** | Route, sélection multiple, entrées ci-dessus. |

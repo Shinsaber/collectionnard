@@ -2,7 +2,7 @@
   "format": "collectionnard.domain",
   "version": 1,
   "id": "music",
-  "package_version": 7,
+  "package_version": 8,
   "title": {
     "fr": "Musique",
     "en": "Music"
@@ -765,7 +765,8 @@
               }
             }
           }
-        }
+        },
+        "x-unlisted": true
       }
     },
     {
@@ -882,7 +883,8 @@
               }
             }
           }
-        }
+        },
+        "x-unlisted": true
       }
     },
     {
@@ -998,7 +1000,8 @@
               }
             }
           }
-        }
+        },
+        "x-unlisted": true
       }
     }
   ],

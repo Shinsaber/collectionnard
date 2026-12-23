@@ -33,6 +33,8 @@ type ItemFilters struct {
 	// optionally through RelationTypeID only.
 	RelatedTo      *uuid.UUID
 	RelationTypeID *uuid.UUID
+	// Listed leaves out the types marked `x-unlisted` (seasons, volumes…).
+	Listed bool
 }
 
 // CollectionItemFilters searches the lots of a collection (P7-1): the item part

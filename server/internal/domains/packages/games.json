@@ -2,7 +2,7 @@
   "format": "collectionnard.domain",
   "version": 1,
   "id": "games",
-  "package_version": 8,
+  "package_version": 9,
   "title": {
     "fr": "Jeux vidéo",
     "en": "Video games"
@@ -715,7 +715,8 @@
               "type": "string"
             }
           }
-        }
+        },
+        "x-unlisted": true
       }
     },
     {
@@ -895,7 +896,8 @@
               }
             }
           }
-        }
+        },
+        "x-unlisted": true
       }
     }
   ],

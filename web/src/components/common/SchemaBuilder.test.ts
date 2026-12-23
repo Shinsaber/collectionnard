@@ -29,6 +29,7 @@ async function roundTrip(
 function featuresOf(id: string): Record<string, boolean> {
   return {
     completeness: id.startsWith("c"),
+    unlisted: id.startsWith("b"),
     lendable: id.startsWith("d"),
     private: id.startsWith("d"),
     identifier: id.startsWith("b"),

@@ -7,6 +7,7 @@ import (
 	"maps"
 	"net/http"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/google/uuid"
@@ -56,7 +57,16 @@ func (h *Handler) parseItemFilters(w http.ResponseWriter, r *http.Request) (stor
 			fmt.Sprintf("search and tag are limited to %d characters", maxSearchLength))
 		return store.ItemFilters{}, false
 	}
+	listed := false
+	if v := q.Get("listed"); v != "" {
+		var err error
+		if listed, err = strconv.ParseBool(v); err != nil {
+			respondError(w, http.StatusBadRequest, "bad_request", "listed must be true or false")
+			return store.ItemFilters{}, false
+		}
+	}
 	filters := store.ItemFilters{
+		Listed:         listed,
 		ItemTypeID:     itemTypeID,
 		Search:         q.Get("search"),
 		Tag:            q.Get("tag"),

@@ -2,7 +2,7 @@
   "format": "collectionnard.domain",
   "version": 1,
   "id": "video",
-  "package_version": 9,
+  "package_version": 10,
   "title": {
     "fr": "Vidéo : films",
     "en": "Video: films"
@@ -739,7 +739,8 @@
               "type": "string"
             }
           }
-        }
+        },
+        "x-unlisted": true
       }
     }
   ],

@@ -127,6 +127,36 @@ describe("ItemsView", () => {
     expect(last).not.toHaveProperty("item_type_id");
   });
 
+  it("masque par défaut les types x-unlisted, et la case les montre ; une recherche trouve tout", async () => {
+    const schema = volumeType.attributes_schema as Record<string, unknown>;
+    schema["x-unlisted"] = true;
+    try {
+      const { w, router } = await mountCatalog("/items");
+      expect(api.list).toHaveBeenLastCalledWith(
+        expect.objectContaining({ listed: "true" }),
+      );
+      const box = w.find('[data-test="show-unlisted"] input');
+      await box.setValue(true);
+      await flushPromises();
+      expect(router.currentRoute.value.query).toEqual({ all: "1" });
+      const last = () => api.list.mock.calls.slice(-1)[0]![0];
+      expect(last()).not.toHaveProperty("listed");
+      expect(last()).not.toHaveProperty("all");
+
+      api.list.mockResolvedValue({ ...page(0), data: [] });
+      await router.push("/items");
+      await flushPromises();
+      expect(w.text()).toContain(t("items.list.emptyListed"));
+
+      await router.push("/items?search=ozymandias");
+      await flushPromises();
+      expect(last()).not.toHaveProperty("listed");
+      expect(w.find('[data-test="show-unlisted"]').exists()).toBe(false);
+    } finally {
+      delete schema["x-unlisted"];
+    }
+  });
+
   it("retirer la puce du type enlève le type et ses filtres d'attributs de l'URL", async () => {
     const { w, router } = await mountCatalog(
       "/items?item_type_id=t1&attr.year=2008&tag=drame",

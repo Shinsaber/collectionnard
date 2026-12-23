@@ -2,7 +2,7 @@
   "format": "collectionnard.domain",
   "version": 1,
   "id": "tv",
-  "package_version": 9,
+  "package_version": 10,
   "title": {
     "fr": "Séries TV",
     "en": "TV series"
@@ -443,7 +443,8 @@
           "en": "Broadcast medium (TV, streaming…)",
           "fr": "Mode de diffusion (TV, streaming…)"
         },
-        "additionalProperties": false
+        "additionalProperties": false,
+        "x-unlisted": true
       }
     },
     {
@@ -574,7 +575,8 @@
           "en": "Season of a series",
           "fr": "Saison d'une série"
         },
-        "additionalProperties": false
+        "additionalProperties": false,
+        "x-unlisted": true
       }
     },
     {
@@ -739,7 +741,8 @@
           "en": "Episode of a series",
           "fr": "Épisode d'une série"
         },
-        "additionalProperties": false
+        "additionalProperties": false,
+        "x-unlisted": true
       }
     }
   ],

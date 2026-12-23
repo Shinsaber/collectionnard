@@ -4,7 +4,9 @@ import {
   activeAttrCount,
   filterFields,
   fromQuery,
+  isPlainList,
   sortFields,
+  toParams,
   toQuery,
 } from "./itemSearch";
 import type { Schema } from "./schema";
@@ -120,6 +122,25 @@ describe("état ↔ query", () => {
       attrs: { "attr.type": ["tv", "cable"], "attr.start_year.gte": ["2008"] },
     });
     expect(activeAttrCount(back)).toBe(2);
+  });
+
+  it("masque des types dans la seule liste sans recherche ni filtre", () => {
+    expect(toParams({ attrs: {}, page: 3, sort: "created_at" })).toEqual({
+      sort: "created_at",
+      listed: "true",
+    });
+    const shown = fromQuery({ all: "1" });
+    expect(toQuery(shown)).toEqual({ all: "1" });
+    expect(toParams(shown)).toEqual({});
+    for (const s of [
+      { search: "ozymandias" },
+      { item_type_id: "b1" },
+      { tag: "drame" },
+      { related_to: "e1" },
+    ]) {
+      expect(isPlainList({ attrs: {}, ...s })).toBe(false);
+      expect(toParams({ attrs: {}, ...s })).toEqual(s);
+    }
   });
 
   it("ignore une page invalide et les paramètres inconnus", () => {

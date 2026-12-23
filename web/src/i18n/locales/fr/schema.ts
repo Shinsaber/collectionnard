@@ -145,6 +145,9 @@ export default {
     reservable: "Cadeaux réservables",
     reservableHelp:
       "Liste de souhaits : les amis du propriétaire y réservent des cadeaux, sans qu'il le sache (Liste d'envies).",
+    unlisted: "Masqué par défaut dans le catalogue",
+    unlistedHelp:
+      "La liste sans recherche ni filtre laisse ces items de côté (saisons, tomes…) ; la recherche, le filtre par type et les fiches les montrent toujours.",
     lendable: "Prêts possibles",
     lendableHelp:
       "Les lots des collections de ce type peuvent être prêtés, à un ami ou à un simple nom (Possession).",

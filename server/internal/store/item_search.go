@@ -58,6 +58,9 @@ func buildItemQuery(f ItemFilters) (*itemQuery, error) {
 		}
 		q.add("EXISTS (SELECT 1 FROM item_relations r WHERE " + cond + ")")
 	}
+	if f.Listed {
+		q.add(`NOT EXISTS (SELECT 1 FROM item_types ut WHERE ut.id = i.item_type_id AND ut.attributes_schema -> 'x-unlisted' = 'true'::jsonb)`)
+	}
 	for _, af := range f.Attrs {
 		cond, err := q.attrCondition(af)
 		if err != nil {

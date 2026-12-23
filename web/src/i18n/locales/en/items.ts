@@ -18,6 +18,9 @@ const en: typeof fr = {
     count: "no results | {n} result | {n} results",
     empty: "No item matches these criteria.",
     emptyCatalog: "The catalog is empty.",
+    emptyListed: "No work yet. Tick the box above to show the other types.",
+    showUnlisted: "Also show: {types}",
+    showUnlistedMore: "Also show: {types} and {count} other types",
   },
   export: {
     csv: "Export as CSV",

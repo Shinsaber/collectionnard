@@ -30,6 +30,7 @@ export interface SchemaBuilderFeatures {
   // racine
   completeness: boolean; // x-completeness et x-sort (types de relation : composition, rang)
   lendable: boolean; // x-lendable et x-reservable (types de collection : prêts P7-3, cadeaux P7-4)
+  unlisted: boolean; // x-unlisted (types d'item : masqué par défaut dans le catalogue)
   private: boolean; // x-private par champ (types de collection : caché aux autres lecteurs)
   identifier: boolean; // x-identifier par champ (types d'item : ISBN, EAN… pour les doublons)
   thirdParty: boolean; // x-third-party par champ (types d'item : texte d'un éditeur, hors licence, lot M6)
@@ -59,6 +60,7 @@ export const defaultFeatures: SchemaBuilderFeatures = {
   links: true,
   completeness: false,
   lendable: false,
+  unlisted: false,
   private: false,
   identifier: false,
   thirdParty: false,
@@ -228,6 +230,7 @@ export const MANAGED_ROOT_KEYS = new Set([
   "x-sort",
   "x-lendable",
   "x-reservable",
+  "x-unlisted",
 ]);
 
 /** Parse « neuf, bon, mauvais » en tableau d'enum (null si vide). */

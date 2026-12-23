@@ -87,6 +87,21 @@
       <span class="text-xs text-muted">{{ t("schema.root.sortHelp") }}</span>
     </div>
 
+    <!-- Masqué par défaut dans le catalogue (x-unlisted), types d'item seulement -->
+    <div v-if="showUnlisted" class="flex flex-col gap-1">
+      <ElCheckbox
+        :model-value="unlisted"
+        data-test="x-unlisted"
+        class="h-auto! whitespace-normal!"
+        @update:model-value="emit('update:unlisted', Boolean($event))"
+      >
+        {{ t("schema.root.unlisted") }} (<code>x-unlisted</code>)
+      </ElCheckbox>
+      <span class="text-xs text-muted">{{
+        t("schema.root.unlistedHelp")
+      }}</span>
+    </div>
+
     <!-- Prêts possibles (x-lendable, P7-3), types de collection seulement -->
     <div v-if="showLendable" class="flex flex-col gap-1">
       <ElCheckbox
@@ -141,6 +156,9 @@ const props = defineProps<{
   sortOptions?: { value: string; label: string }[];
   /** Affiche la saisie de x-sort (feature `completeness` : types de relation). */
   showSort?: boolean;
+  unlisted?: boolean;
+  /** Affiche la case x-unlisted (feature `unlisted` : types d'item). */
+  showUnlisted?: boolean;
   lendable?: boolean;
   reservable?: boolean;
   /** Affiche les cases x-lendable et x-reservable (feature `lendable` : types de collection, P7-3 / P7-4). */
@@ -153,6 +171,7 @@ const emit = defineEmits<{
   "update:description": [value: Record<string, string>];
   "update:completeness": [value: boolean];
   "update:sort": [value: string[]];
+  "update:unlisted": [value: boolean];
   "update:lendable": [value: boolean];
   "update:reservable": [value: boolean];
 }>();

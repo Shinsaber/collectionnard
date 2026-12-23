@@ -83,6 +83,23 @@ func TestListItems_AttributeFiltersAndSort(t *testing.T) {
 	}
 }
 
+// The catalogue without search leaves out the types marked x-unlisted; the API
+// answers every type unless asked.
+func TestListItems_Listed(t *testing.T) {
+	for value, want := range map[string]bool{"": false, "true": true, "false": false} {
+		q := url.Values{}
+		if value != "" {
+			q.Set("listed", value)
+		}
+		if status, f := listItems(t, q); status != http.StatusOK || f.Listed != want {
+			t.Errorf("listed=%q: %d %v", value, status, f.Listed)
+		}
+	}
+	if status, _ := listItems(t, url.Values{"listed": {"maybe"}}); status != http.StatusBadRequest {
+		t.Errorf("listed=maybe: %d, want 400", status)
+	}
+}
+
 func TestListItems_RelevanceSortWithoutType(t *testing.T) {
 	status, f := listItems(t, url.Values{"search": {"breaking"}, "sort": {"-relevance"}})
 	if status != http.StatusOK || f.Sort != "-relevance" || f.Search != "breaking" {

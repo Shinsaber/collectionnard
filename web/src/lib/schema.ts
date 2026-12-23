@@ -133,6 +133,15 @@ export function isReservable(schema: unknown): boolean {
   );
 }
 
+/** Type d'item masqué par défaut dans le catalogue (extension racine `x-unlisted`) : saison, tome, édition… */
+export function isUnlisted(schema: unknown): boolean {
+  return (
+    !!schema &&
+    typeof schema === "object" &&
+    (schema as Record<string, unknown>)["x-unlisted"] === true
+  );
+}
+
 /** Type de collection qui ouvre les prêts (extension racine `x-lendable`, P7-3). */
 export function isLendable(schema: unknown): boolean {
   return (
