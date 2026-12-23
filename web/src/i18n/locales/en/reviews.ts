@@ -112,6 +112,9 @@ const en: typeof fr = {
     overall: "Overall rating",
     byCriteria: "By criterion",
     rating: "Rating out of 10",
+    criteriaHelp:
+      "Rate what you like: a criterion left empty does not count in the average.",
+    noCriterion: "Rate at least one criterion, or switch to an overall rating.",
     average: "Rating of the review (average):",
     body: "Your review (optional)",
     bodyHelp:

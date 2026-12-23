@@ -33,10 +33,22 @@
       </div>
     </div>
     <div v-else class="flex flex-col gap-2" data-test="review-criteria-form">
+      <p class="text-xs text-muted">{{ t("reviews.form.criteriaHelp") }}</p>
       <DynamicForm v-model="criteria" :schema="schema" />
-      <p class="flex items-center gap-2 text-[13px] text-muted">
+      <p
+        v-if="average !== null"
+        class="flex items-center gap-2 text-[13px] text-muted"
+      >
         {{ t("reviews.form.average") }}
         <ReviewStars :rating="average" />
+      </p>
+      <p
+        v-else-if="noCriterion"
+        role="alert"
+        class="text-xs text-danger"
+        data-test="review-no-criterion"
+      >
+        {{ t("reviews.form.noCriterion") }}
       </p>
     </div>
 
@@ -166,6 +178,7 @@ import {
   criteriaAverage,
   criteriaKeys,
   defaultReviewVisibility,
+  ratedCriteria,
 } from "@/lib/reviews";
 import DynamicForm from "@/components/common/DynamicForm.vue";
 import ReviewStars from "./ReviewStars.vue";
@@ -174,7 +187,7 @@ import type { Item, Review, ReviewPut, ReviewVisibility } from "@/api/types";
 
 /** Limite du serveur (`internal/review.MaxBody`). */
 const MAX_BODY = 10000;
-/** Point de départ d'un curseur encore jamais touché. */
+/** Point de départ du curseur de la note globale. */
 const START = 5;
 
 const props = defineProps<{
@@ -206,11 +219,12 @@ const mode = ref<"overall" | "criteria">(
 );
 /** Note saisie, préremplie avec l'ancienne moyenne en repassant en note globale. */
 const rating = ref(Math.round(props.existing?.rating ?? START));
+// Un critère part vide : laissé tel quel, il ne compte pas (décision du 2026-12-23).
 const criteria = ref<Record<string, unknown>>(
-  Object.fromEntries(
-    keys.value.map((k) => [k, existingCriteria?.[k] ?? START]),
-  ),
+  ratedCriteria(existingCriteria ?? {}, keys.value),
 );
+/** Envoi refusé : aucun critère noté. */
+const noCriterion = ref(false);
 const average = computed(() => criteriaAverage(criteria.value, keys.value));
 const body = ref(props.existing?.body ?? "");
 const spoiler = ref(props.existing?.spoiler ?? false);
@@ -229,6 +243,10 @@ const contextItemId = ref<string | null>(
 const saving = ref(false);
 
 async function save() {
+  if (mode.value === "criteria" && average.value === null) {
+    noCriterion.value = true;
+    return;
+  }
   const payload: ReviewPut = {
     body: body.value,
     spoiler: spoiler.value,
@@ -237,9 +255,7 @@ async function save() {
   };
   if (contextItemId.value) payload.context_item_id = contextItemId.value;
   if (mode.value === "criteria") {
-    payload.criteria = Object.fromEntries(
-      keys.value.map((k) => [k, Number(criteria.value[k] ?? START)]),
-    );
+    payload.criteria = ratedCriteria(criteria.value, keys.value);
   } else {
     payload.rating = rating.value;
   }

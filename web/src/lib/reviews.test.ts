@@ -30,7 +30,10 @@ describe("reviews", () => {
   it("calcule la moyenne à une décimale, comme le serveur", () => {
     expect(criteriaAverage({ a: 8, b: 7 }, ["a", "b"])).toBe(7.5);
     expect(criteriaAverage({ a: 10, b: 10, c: 9 }, ["a", "b", "c"])).toBe(9.7);
-    expect(criteriaAverage({}, [])).toBe(0);
+    expect(criteriaAverage({ a: 8, b: undefined }, ["a", "b"])).toBe(8);
+    expect(criteriaAverage({ a: 8, b: 0 }, ["a", "b"])).toBe(4);
+    expect(criteriaAverage({ a: 8, old: 2 }, ["a"])).toBe(8);
+    expect(criteriaAverage({}, ["a"])).toBeNull();
   });
 
   it("remplit les étoiles par demi-étoile, dans l'échelle", () => {

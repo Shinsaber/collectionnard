@@ -110,7 +110,7 @@ tags:
   - name: Reviews
     description: |
       Avis (I-0) : un par utilisateur et par item, sur l'œuvre et non sur un exemplaire. Note globale **ou** note par
-      critère (tous obligatoires, la note est alors leur moyenne), texte facultatif.
+      critère (un au moins, la note est alors la moyenne des critères notés), texte facultatif.
 
       Une note compte toujours dans la moyenne de la fiche, affichée à partir de 5 notes. La visibilité décide de ce que
       voit le lecteur :
@@ -1275,7 +1275,7 @@ components:
         criteria:
           type: object
           additionalProperties: { type: integer, minimum: 0, maximum: 10 }
-          description: Tous les critères du type d'avis sont obligatoires.
+          description: Critères notés, un au moins ; un critère absent ne compte pas dans la moyenne.
         context_item_id:
           type: string
           format: uuid

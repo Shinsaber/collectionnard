@@ -78,10 +78,11 @@ L'auteur choisit, avis par avis (`criteria` dit lequel) :
 | Mode             | Saisie                                 | `criteria` | `rating`                                      |
 | ---------------- | -------------------------------------- | ---------- | --------------------------------------------- |
 | Note globale     | Une note de 0 à 10 (mode par défaut)   | `NULL`     | La note saisie                                |
-| Note par critère | Une note de 0 à 10 pour chaque critère | Renseigné  | Moyenne des critères, calculée par le serveur |
+| Note par critère | Une note de 0 à 10 par critère, un au moins | Renseigné  | Moyenne des critères notés, calculée par le serveur |
 
-- **En mode « par critère », tous les critères sont obligatoires.** Celui qui ne veut pas tout noter passe
-  en note globale. Il n'y a donc pas de critère facultatif, et les moyennes par critère restent comparables.
+- **En mode « par critère », on ne note que ce qu'on veut**, un critère au moins (décision du mainteneur du 2026-12-23, qui
+  remplace l'obligation de tout noter) : le tome d'un roman n'a pas de dessin à juger. Un critère non noté part vide et
+  n'entre ni dans la note de l'avis, ni dans la moyenne du critère. 0 est une note.
 - **Changer de mode** : `PUT` remplace l'avis ; repasser en note globale efface les critères (le formulaire prévient) et
   préremplit la note avec l'ancienne moyenne.
 - **Pas d'avis sans aucune note** : l'avis porte toujours une note, avec ou sans texte.
@@ -96,7 +97,7 @@ L'auteur choisit, avis par avis (`criteria` dit lequel) :
   `visibility`, `created_at`, `updated_at`, `hidden_at` / `hidden_by` / `hidden_reason` (modération). Contrainte
   `UNIQUE (user_id, item_id)`.
 - **Schéma modifié après coup** (critère ajouté ou retiré) : un avis garde ses valeurs et sa note jusqu'à sa prochaine
-  modification, où le formulaire demande les critères manquants. Un critère retiré n'est plus affiché.
+  modification, où le formulaire propose les nouveaux critères, vides. Un critère retiré n'est plus affiché.
 - **Agrégat sur la fiche** : note moyenne et nombre d'avis, tous modes confondus et à poids égal ; moyenne par critère
   sur les seuls avis détaillés, avec leur nombre (« sur 12 avis détaillés »). Tous les avis non masqués comptent, quelle
   que soit leur visibilité : le chiffre est le même pour tous les lecteurs. **Seuil** : sous 5 notes, le serveur ne

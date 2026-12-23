@@ -111,8 +111,10 @@ Manga / BD / Roman
   suit les champs retirés. Une langue vidée d'un texte est retirée de la valeur. Un nombre s'affiche tel qu'il est écrit.
 - Aucun `removals` déclaré par les lots 2 à 4 : la 1.0 part d'une base vide, il n'y a rien à retirer.
 
-Reste ouvert : le Tome garde l'avis de BD (histoire **et** dessin), qui ne va pas au tome d'un roman ; l'avis d'un roman se
-donne sur le Roman. Les descriptions de champs (« le rang dans l'édition est sur le lien ») ne sont pas montrées par le
+**Critères d'avis facultatifs** (décision du mainteneur, 2026-12-23) : un avis détaillé ne note que les critères voulus, la
+moyenne ne compte qu'eux. Le Tome garde ainsi l'avis de BD : celui d'un roman laisse « Dessin » vide.
+
+Reste ouvert : les descriptions de champs (« le rang dans l'édition est sur le lien ») ne sont pas montrées par le
 formulaire : à revoir au lot 8.
 
 **Conséquences**

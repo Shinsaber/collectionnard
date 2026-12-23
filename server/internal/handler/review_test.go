@@ -88,6 +88,13 @@ func TestPutReview_Rating(t *testing.T) {
 	if got.Rating != 7.5 || got.ReviewTypeID == nil || got.Lang != "en" {
 		t.Errorf("la note est la moyenne calculée par le serveur : %+v", got)
 	}
+
+	// Un critère laissé de côté n'entre pas dans la moyenne.
+	resp, body = callReview(t, mock, "PUT", path, testutil.UserToken(),
+		`{"criteria":{"story":8},"lang":"fr","visibility":"public"}`)
+	if resp.StatusCode != http.StatusOK || got.Rating != 8 || string(got.Criteria) != `{"story":8}` {
+		t.Errorf("un seul critère : %d %s %+v", resp.StatusCode, body, got)
+	}
 }
 
 func TestPutReview_Invalid(t *testing.T) {
@@ -100,14 +107,14 @@ func TestPutReview_Invalid(t *testing.T) {
 	path := "/items/" + reviewItemID.String() + "/reviews/mine"
 	long := strings.Repeat("a", 10001)
 	for name, body := range map[string]string{
-		"sans note":        `{"body":"texte","lang":"fr","visibility":"public"}`,
-		"les deux modes":   `{"rating":8,"criteria":{"story":8,"art":7},"lang":"fr","visibility":"public"}`,
-		"hors échelle":     `{"rating":11,"lang":"fr","visibility":"public"}`,
-		"critère manquant": `{"criteria":{"story":8},"lang":"fr","visibility":"public"}`,
-		"critère inconnu":  `{"criteria":{"story":8,"art":7,"son":1},"lang":"fr","visibility":"public"}`,
-		"langue inconnue":  `{"rating":8,"lang":"es","visibility":"public"}`,
-		"visibilité":       `{"rating":8,"lang":"fr","visibility":"rating_only"}`,
-		"texte trop long":  `{"rating":8,"lang":"fr","visibility":"public","body":"` + long + `"}`,
+		"sans note":       `{"body":"texte","lang":"fr","visibility":"public"}`,
+		"les deux modes":  `{"rating":8,"criteria":{"story":8,"art":7},"lang":"fr","visibility":"public"}`,
+		"hors échelle":    `{"rating":11,"lang":"fr","visibility":"public"}`,
+		"aucun critère":   `{"criteria":{},"lang":"fr","visibility":"public"}`,
+		"critère inconnu": `{"criteria":{"story":8,"art":7,"son":1},"lang":"fr","visibility":"public"}`,
+		"langue inconnue": `{"rating":8,"lang":"es","visibility":"public"}`,
+		"visibilité":      `{"rating":8,"lang":"fr","visibility":"rating_only"}`,
+		"texte trop long": `{"rating":8,"lang":"fr","visibility":"public","body":"` + long + `"}`,
 	} {
 		if resp, raw := callReview(t, mock, "PUT", path, testutil.UserToken(), body); resp.StatusCode != http.StatusUnprocessableEntity {
 			t.Errorf("%s : %d %s", name, resp.StatusCode, raw)

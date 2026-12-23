@@ -1,6 +1,6 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
-import ElementPlus from "element-plus";
+import ElementPlus, { ElSlider } from "element-plus";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createMemoryHistory, createRouter } from "vue-router";
 import { defineComponent } from "vue";
@@ -186,16 +186,20 @@ describe("ReviewSection", () => {
     expect(api.put.mock.calls[0]![1].visibility).toBe("public");
   });
 
-  it("envoie tous les critères en mode détaillé, sans note globale", async () => {
+  it("envoie les critères notés en mode détaillé, sans note globale", async () => {
     api.put.mockResolvedValue(review());
     const w = await mountSection();
     await w.find('[data-test="review-write"]').trigger("click");
     const radios = w.findAll('[data-test="review-mode"] input');
     await radios[1]!.setValue(true);
+    await w
+      .find('[data-test="review-criteria-form"]')
+      .findAllComponents(ElSlider)[0]!
+      .vm.$emit("update:modelValue", 8);
     await w.find('[data-test="review-form"]').trigger("submit");
     await flushPromises();
     const payload = api.put.mock.calls[0]![1];
-    expect(payload.criteria).toEqual({ story: 5, art: 5 });
+    expect(payload.criteria).toEqual({ story: 8 });
     expect(payload).not.toHaveProperty("rating");
   });
 

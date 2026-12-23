@@ -249,7 +249,7 @@ export interface Review {
   updated_at: string;
 }
 
-/** Une note globale (`rating`) ou la note de chaque critère (`criteria`), jamais les deux. */
+/** Une note globale (`rating`) ou celle des critères notés, un au moins (`criteria`), jamais les deux. */
 export interface ReviewPut {
   rating?: number;
   criteria?: Record<string, number>;

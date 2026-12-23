@@ -451,6 +451,32 @@ describe("DynamicForm — tableau d'enum (rôles)", () => {
   });
 });
 
+// Un avis se note à 0 sans bouger le curseur, déjà à sa borne basse quand il est vide.
+describe("DynamicForm — curseur vide", () => {
+  const schema = {
+    type: "object",
+    properties: { art: { type: "integer", minimum: 0, maximum: 10 } },
+  };
+  it("un clic ou la touche Début sur un curseur vide donne la borne basse", async () => {
+    for (const event of ["click", "keydown"]) {
+      const w = mountForm(schema);
+      await w
+        .findComponent(ElSlider)
+        .trigger(event, event === "keydown" ? { key: "Home" } : {});
+      await flushPromises();
+      expect(lastEmitted(w), event).toEqual({ art: 0 });
+    }
+  });
+  it("ne touche pas à une valeur déjà donnée", async () => {
+    const w = mountForm(schema, { art: 7 });
+    await w.findComponent(ElSlider).trigger("click");
+    await flushPromises();
+    expect(w.emitted("update:modelValue") ?? []).not.toContainEqual([
+      { art: 0 },
+    ]);
+  });
+});
+
 // Version 1.0, lot 2 : un tome porte un numéro ou un titre (anyOf racine de Volume).
 describe("DynamicForm — au moins un de ces champs", () => {
   const volume = fixtures.find((f) => f.name === "Volume")!.schema as Schema;

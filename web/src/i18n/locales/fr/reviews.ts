@@ -112,6 +112,9 @@ export default {
     overall: "Note globale",
     byCriteria: "Par critère",
     rating: "Note sur 10",
+    criteriaHelp:
+      "Notez ce que vous voulez : un critère laissé vide ne compte pas dans la moyenne.",
+    noCriterion: "Notez au moins un critère, ou passez en note globale.",
     average: "Note de l'avis (moyenne) :",
     body: "Votre avis (facultatif)",
     bodyHelp:

@@ -81,6 +81,8 @@
             :aria-label="field.label"
             :format-value-text="(v: number) => sliderText(field.name, v)"
             @update:model-value="update(field.name, $event)"
+            @click="rateMinimum(field)"
+            @keydown.home="rateMinimum(field)"
           />
           <output
             :id="`${uid}-${field.name}`"
@@ -276,6 +278,12 @@ function inputType(field: SchemaField): string {
 function getNumber(name: string): number | undefined {
   const v = model.value[name];
   return typeof v === "number" ? v : undefined;
+}
+
+/** Curseur vide choisi à sa borne basse : il y est déjà et n'émet rien, or 0 est une note. */
+async function rateMinimum(field: SchemaField) {
+  await nextTick();
+  if (getNumber(field.name) === undefined) update(field.name, field.minimum);
 }
 
 /** Valeur lue par un lecteur d'écran : « Non renseigné » plutôt que la borne basse. */
