@@ -1,6 +1,7 @@
 <template>
   <!-- Barre du haut (mobile) : logo et accès au compte ; la navigation est dans la barre d'onglets. -->
   <header
+    data-top-bar
     class="sticky top-0 z-20 flex items-center justify-between bg-bar px-4 pt-[env(safe-area-inset-top)] shadow-bar"
   >
     <div class="flex h-15 items-center">

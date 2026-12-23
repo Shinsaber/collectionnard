@@ -243,6 +243,20 @@ html.dark .el-button--primary {
     }
   }
 
+  /* Haut libre de l'écran, sous la barre du haut (`data-top-bar`, mobile et tablette) : là où colle un en-tête de groupe. */
+  html {
+    --sticky-top: 0px;
+  }
+  @media (max-width: 1023.98px) {
+    html:has([data-top-bar]) {
+      --sticky-top: calc(3.75rem + env(safe-area-inset-top));
+    }
+  }
+  /* En-tête collé d'un groupe déplié : ce que le clavier amène à l'écran s'arrête dessous. */
+  html:has([data-sticky-group]) {
+    scroll-padding-top: calc(var(--sticky-top) + 6.5rem);
+  }
+
   /* Barre de la sélection de lots (`data-selection-bar`), deux lignes au plus sur téléphone. */
   html:has([data-selection-bar]) {
     scroll-padding-bottom: 6rem;
@@ -347,6 +361,10 @@ html.dark .el-button--primary {
   font-weight: 500;
   letter-spacing: 0.08em;
   text-transform: uppercase;
+}
+/* Contenu d'un onglet rogné sans devenir un conteneur de défilement : un en-tête `sticky` y colle à l'écran. */
+.el-tabs .el-tabs__content {
+  overflow: clip;
 }
 /* Colonne d'actions fixe : opaque, sinon les colonnes qui défilent dessous se lisent au travers. */
 .el-table tr > .el-table__cell.el-table-fixed-column--right {

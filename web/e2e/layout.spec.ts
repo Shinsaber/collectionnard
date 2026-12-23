@@ -274,6 +274,53 @@ const PAGES: Page[] = [
   },
 ];
 
+// Demande du mainteneur du 2026-12-23 : l'en-tête d'un groupe déplié suit le défilement de ses lots.
+test.describe("en-tête d'un groupe déplié", () => {
+  test.use({ storageState: session("shinsaber") });
+
+  test("reste en haut de l'écran ; le replier ramène au groupe", async ({
+    page,
+  }) => {
+    await connecter(page, "shinsaber");
+    await page.goto(`/collections/${donnees().groupedCollectionId}`);
+    await expect(page.locator("h1").first()).toBeVisible({ timeout: 15_000 });
+    await ouvrirGroupe(page);
+    // Écran bas : le groupe de contrôle, court, a de quoi défiler.
+    await page.setViewportSize({
+      width: page.viewportSize()!.width,
+      height: 420,
+    });
+    const groupe = page.locator('[data-test="group"]').first();
+    const bouton = groupe.locator('[data-test="group-toggle"]');
+    const mesure = () =>
+      groupe.evaluate((g) => {
+        const barre = document.querySelector("[data-top-bar]");
+        return {
+          groupe: g.getBoundingClientRect().top,
+          bouton: g
+            .querySelector('[data-test="group-toggle"]')!
+            .getBoundingClientRect().top,
+          libre: barre?.getBoundingClientRect().bottom ?? 0,
+        };
+      });
+    await groupe.evaluate((g) =>
+      window.scrollBy({
+        top: g.getBoundingClientRect().top + 60,
+        behavior: "instant",
+      }),
+    );
+    const colle = await mesure();
+    expect(colle.groupe).toBeLessThan(colle.libre - 20);
+    expect(Math.abs(colle.bouton - colle.libre)).toBeLessThanOrEqual(1);
+
+    await bouton.click();
+    await expect(bouton).toHaveAttribute("aria-expanded", "false");
+    const replie = await mesure();
+    expect(replie.bouton).toBeGreaterThanOrEqual(replie.libre - 1);
+    await expect(bouton).toBeInViewport();
+  });
+});
+
 for (const p of PAGES) {
   test.describe(p.nom, () => {
     if (p.compte) test.use({ storageState: session(p.compte) });

@@ -1,15 +1,21 @@
 <template>
   <!-- Un groupe : son parent, ce que la collection en contient, et ses lots une fois ouvert (version 1.0, lot 6) :
        une ligne de la carte des groupes, dépliée sur place comme les relations d'une fiche. -->
-  <li class="border-b border-line last:border-b-0" data-test="group">
-    <h2>
+  <li ref="root" class="border-b border-line last:border-b-0" data-test="group">
+    <!-- Déplié, l'en-tête reste en haut de l'écran tant que ses lots défilent ; le groupe suivant le pousse. -->
+    <h2
+      :class="{
+        'sticky top-(--sticky-top) z-10 border-b border-line bg-surface': open,
+      }"
+      :data-sticky-group="open || undefined"
+    >
       <button
         type="button"
         class="flex min-h-14 w-full cursor-pointer items-center gap-3 px-3.5 py-3 text-left -outline-offset-2 hover:bg-bar"
         :aria-expanded="open"
         :aria-controls="open ? bodyId : undefined"
         data-test="group-toggle"
-        @click="emit('toggle')"
+        @click="onToggle"
       >
         <ItemCover
           v-if="parent"
@@ -92,7 +98,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, useId, watch } from "vue";
+import { computed, nextTick, ref, useId, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useLang } from "@/composables/useLang";
 import { usePagination } from "@/composables/usePagination";
@@ -160,6 +166,21 @@ const count = computed(() => {
   const n = t("stats.completeness.count", { owned: g.owned, total: g.total });
   return complete.value ? `${t("stats.completeness.complete")} · ${n}` : n;
 });
+
+/** Replié depuis son en-tête collé, le groupe revient à l'écran : la page resterait sinon bien plus bas. */
+const root = ref<HTMLElement | null>(null);
+async function onToggle(e: MouseEvent) {
+  const button = e.currentTarget as HTMLElement;
+  const stuck =
+    props.open &&
+    !!root.value &&
+    root.value.getBoundingClientRect().top <
+      button.getBoundingClientRect().top - 1;
+  emit("toggle");
+  if (!stuck) return;
+  await nextTick();
+  root.value?.scrollIntoView({ block: "start", behavior: "instant" });
+}
 
 const lotPages = usePagination((params: Record<string, unknown>) =>
   props.loadLots({ ...params, ...props.params }),

@@ -12,7 +12,8 @@
       {{ t("groups.empty") }}
     </p>
     <div v-else class="flex flex-col gap-3" :aria-busy="loading">
-      <ul class="overflow-hidden rounded-2xl bg-surface shadow-card">
+      <!-- `clip`, pas `hidden` : l'en-tête d'un groupe déplié colle au haut de l'écran. -->
+      <ul class="overflow-clip rounded-2xl bg-surface shadow-card">
         <CollectionGroupCard
           v-for="g in groups.data"
           :key="g.item.id"

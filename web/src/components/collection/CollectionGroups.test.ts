@@ -137,6 +137,22 @@ describe("CollectionGroups", () => {
     expect(loadLots).toHaveBeenCalledTimes(2);
   });
 
+  it("replié depuis son en-tête collé en haut de l'écran, le groupe revient à l'écran", async () => {
+    const { w } = await mountGroups({}, "/collections/c1?open=e1");
+    const groupe = w.get('[data-test="group"]').element as HTMLElement;
+    const bouton = w.get('[data-test="group-toggle"]');
+    const scroll = (groupe.scrollIntoView = vi.fn());
+    groupe.getBoundingClientRect = () => ({ top: -400 }) as DOMRect;
+    bouton.element.getBoundingClientRect = () => ({ top: 0 }) as DOMRect;
+    await bouton.trigger("click");
+    await flushPromises();
+    expect(scroll).toHaveBeenCalledTimes(1);
+    // L'ouvrir ne déplace rien.
+    await bouton.trigger("click");
+    await flushPromises();
+    expect(scroll).toHaveBeenCalledTimes(1);
+  });
+
   it("rouvre ce que dit l'URL ; ni manquants ni achèvement hors de ma collection", async () => {
     const { w } = await mountGroups({}, "/collections/c1?open=none,e1");
     expect(loadLots).toHaveBeenCalledWith(
