@@ -27,7 +27,7 @@ leur emplacement par Claude Code). Un nouveau document va dans `docs/`, avec une
 | [docs/domaines/jeux-video.md](docs/domaines/jeux-video.md)             | Modèle de données jeux vidéo : jeux, éditions, plateformes rattachées à leur constructeur                                                                                                                                 |
 | [api/openapi.yaml](api/openapi.yaml)                                   | Spécification OpenAPI 3.1 — **source de vérité de l'API**                                                                                                                                                                 |
 | [db/migrations/](db/migrations/)                                       | Migrations SQL (tern) ; `001_init.sql` = schéma complet commenté                                                                                                                                                          |
-| [server/internal/domains/packages/](server/internal/domains/packages/) | **Paquets de domaine** (types : `collections`, `tv`, `people`, `video`, `books`, `music`, `games` ; `requires` : paquets installés avant) — installés par la page « Domaines » ou `install-domain`, mis à jour par fusion |
+| [server/internal/domains/packages/](server/internal/domains/packages/) | **Paquets de domaine** (types : `collections`, `common`, `tv`, `video`, `books`, `music`, `games` ; `requires` : paquets installés avant) — installés par la page « Domaines » ou `install-domain`, mis à jour par fusion |
 | [db/seed.sql](db/seed.sql)                                             | Données de démo « Breaking Bad » (multi-chemin Diffusion + DVD) ; les types viennent des paquets                                                                                                                          |
 | [db/seed_bd_manga.sql](db/seed_bd_manga.sql)                           | Données de démo BD / Manga (lot 13), chargé après `seed.sql`                                                                                                                                                              |
 | [db/seed_music.sql](db/seed_music.sql)                                 | Données de démo Musique (P3-4, Discovery), chargé après `seed_bd_manga.sql`                                                                                                                                               |
@@ -348,4 +348,7 @@ l'audit sont corrigés, la branche est complète.
 Version 1.0 (`docs/phases/version-1.md`), branche `version-1` ouverte le 2026-12-22 : plan et vocabulaire commun (lot 0),
 puis **lot 1 le même jour** (socle : `x-label` en liste de gabarits, rang suivant proposé à la création d'une relation
 par `useNextRank`, `removals` des paquets — champ retiré du type et des instances, compté dans le rapport —, garde G17
-du vocabulaire commun et ses 18 écarts à corriger par les lots 2 à 4). La 1.0 part d'une base vide : perte de données acceptée.
+du vocabulaire commun et ses 18 écarts à corriger par les lots 2 à 4), puis **lot 2 le 2026-12-23** (paquet `common` à la
+place de `people` : Universe, Saga, Person, Publisher, `contains_work`, `credited`, `published_by`, `adapted_as` ouvertes à
+tous les domaines ; livres : toujours un Volume, même pour un roman ; `anyOf` racine lu par `requiredOneOf`). La 1.0 part
+d'une base vide : perte de données acceptée.

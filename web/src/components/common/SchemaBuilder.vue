@@ -118,7 +118,11 @@ import {
 } from "@/lib/schema";
 import SchemaFieldCard from "./SchemaFieldCard.vue";
 import SchemaRootCard from "./SchemaRootCard.vue";
-import { buildProperty, parseSchema } from "./schemaBuilderConvert";
+import {
+  buildProperty,
+  parseSchema,
+  rootKeywords,
+} from "./schemaBuilderConvert";
 import {
   MANAGED_ROOT_KEYS,
   arrayTypeOption,
@@ -226,7 +230,7 @@ const schema = computed<Record<string, unknown>>(() => {
   }
 
   const result: Record<string, unknown> = {
-    ...rootExtra.value,
+    ...rootKeywords(rootExtra.value, fields.value),
     type: "object",
     properties,
     additionalProperties: false,

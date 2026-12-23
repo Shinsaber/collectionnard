@@ -113,7 +113,7 @@ func (p *planner) addGame(ctx context.Context, qid string) (string, error) {
 			return "", err
 		}
 		if key != "" {
-			p.link(relProducedBy, game.key, key, map[string]any{"roles": roles[id]})
+			p.link(relPublishedBy, game.key, key, map[string]any{"roles": roles[id]})
 		}
 	}
 	for _, id := range platforms {
@@ -165,7 +165,7 @@ func (p *planner) gameAttrs(e *wikidata.Entity) map[string]any {
 	return dropEmpty(a)
 }
 
-// company adds a Wikidata company (type Publisher of the « people » package).
+// company adds a Wikidata company (type Publisher of the « common » package).
 func (p *planner) company(ctx context.Context, e *wikidata.Entity, parent string) (string, error) {
 	if e == nil {
 		return "", nil
@@ -201,7 +201,7 @@ func (p *planner) company(ctx context.Context, e *wikidata.Entity, parent string
 	return key, nil
 }
 
-// platform adds a Wikidata platform and its manufacturer (produced_by {manufacturer}).
+// platform adds a Wikidata platform and its manufacturer (published_by {manufacturer}).
 func (p *planner) platform(ctx context.Context, e *wikidata.Entity, parent string) (string, error) {
 	if e == nil {
 		return "", nil
@@ -247,7 +247,7 @@ func (p *planner) platform(ctx context.Context, e *wikidata.Entity, parent strin
 				return "", err
 			}
 			if mk != "" {
-				p.link(relProducedBy, key, mk, map[string]any{"roles": []any{"manufacturer"}})
+				p.link(relPublishedBy, key, mk, map[string]any{"roles": []any{"manufacturer"}})
 			}
 		}
 	}
@@ -504,7 +504,7 @@ func (p *planner) addGameRelease(ctx context.Context, ark, workKey string) error
 	for _, c := range gameCompanies(rec) {
 		// The same company already proposed (« Nintendo co. » of the BnF, « Nintendo » of Wikidata).
 		if same := p.sameCompany(c.name); same != "" {
-			p.link(relProducedBy, release.key, same, map[string]any{"roles": c.roles})
+			p.link(relPublishedBy, release.key, same, map[string]any{"roles": c.roles})
 			continue
 		}
 		pa := map[string]any{"name": c.name, "sources": p.sources("bnf")}
@@ -517,7 +517,7 @@ func (p *planner) addGameRelease(ctx context.Context, ark, workKey string) error
 			key: publisherKey(c.name), role: model.NodePublisher, typeID: p.d.typeID(typePublisher),
 			attrs: pa, keys: keys, selected: true, parent: release.key, sourceURL: release.sourceURL,
 		})
-		p.link(relProducedBy, release.key, n.key, map[string]any{"roles": c.roles})
+		p.link(relPublishedBy, release.key, n.key, map[string]any{"roles": c.roles})
 	}
 	return nil
 }

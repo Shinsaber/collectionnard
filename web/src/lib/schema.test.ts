@@ -24,6 +24,7 @@ import {
   parseRatio,
   renderLabel,
   safeURL,
+  requiredOneOf,
   sortKeys,
   sortRank,
   thirdPartyKeys,
@@ -503,5 +504,19 @@ describe("nextRank", () => {
     });
     expect(nextRank(disc, {})).toEqual({});
     expect(nextRank({}, { order: 1 })).toEqual({});
+  });
+});
+
+describe("requiredOneOf", () => {
+  it("lit un anyOf de champs requis, et laisse toute autre forme au serveur", () => {
+    const volume = fixtures.find((f) => f.name === "Volume")!.schema;
+    expect(requiredOneOf(volume)).toEqual(["number", "title"]);
+    expect(requiredOneOf({ type: "object" })).toEqual([]);
+    expect(requiredOneOf(null)).toEqual([]);
+    const a = { required: ["a"] };
+    expect(requiredOneOf({ anyOf: [a, { required: ["b", "c"] }] })).toEqual([]);
+    expect(
+      requiredOneOf({ anyOf: [a, { required: ["b"], properties: {} }] }),
+    ).toEqual([]);
   });
 });

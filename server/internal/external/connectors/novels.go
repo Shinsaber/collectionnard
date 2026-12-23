@@ -14,8 +14,8 @@ import (
 
 // Novels profile (P3-3): a novel on Wikidata, its cycle and authors; its
 // editions at the BnF, listed from the BnF work record (bib.work2bib) when
-// Wikidata knows it (P268). An edition is the book itself (single volume), or
-// a set of volumes when its volumes link (461) to a set titled like them.
+// Wikidata knows it (P268). An edition always holds its volumes: the only one
+// of a book, or those of a set when its volumes link (461) to a set titled like them.
 
 // Wikidata classes and properties of the novels profile (labels checked on
 // Wikidata on 2026-10-17).
@@ -147,7 +147,7 @@ func (p *planner) addNovelWork(ctx context.Context, qid string) (string, error) 
 			attrs: attrs, keys: wikidataKeys(person), selected: true, parent: work.key,
 			sourceURL: wikidata.EntityURL(id),
 		})
-		p.link(relCreatedBy, work.key, wikidataKey(id), map[string]any{"roles": []any{"author"}})
+		p.link(relCredited, work.key, wikidataKey(id), map[string]any{"roles": []any{"author"}})
 	}
 	return work.key, nil
 }
@@ -163,7 +163,7 @@ func (p *planner) novelAttrs(ctx context.Context, e *wikidata.Entity) (map[strin
 		a["original_title"] = t
 	}
 	if y, ok := e.Year(pPublication, pInception); ok {
-		a["first_publication_year"] = y
+		a["release_year"] = y
 	}
 	for _, id := range e.IDs(pForm) {
 		if f := novelForms[id]; f != "" {
@@ -174,27 +174,37 @@ func (p *planner) novelAttrs(ctx context.Context, e *wikidata.Entity) (map[strin
 	if _, ok := a["form"]; !ok && e.HasID(pInstanceOf, map[string]bool{qNovel: true}) {
 		a["form"] = "novel"
 	}
-	var genres []any
-	seen := map[string]bool{}
+	a["genres"] = genresOf(e, novelGenres)
+	lang, err := p.originalLanguage(ctx, e)
+	if err != nil {
+		return nil, err
+	}
+	a["original_language"] = lang
+	return dropEmpty(a), nil
+}
+
+// genresOf maps the genres of a work (P136) to the values of its type, once each.
+func genresOf(e *wikidata.Entity, values map[string]string) []any {
+	genres := []any{}
 	for _, id := range e.IDs(pGenre) {
-		if g := novelGenres[id]; g != "" && !seen[g] {
-			seen[g] = true
+		if g := values[id]; g != "" && !slicesContainsAny(genres, g) {
 			genres = append(genres, g)
 		}
 	}
-	if len(genres) > 0 {
-		a["genres"] = genres
+	return genres
+}
+
+// originalLanguage is the ISO 639-1 code of the language of a work (P407), "" when unknown.
+func (p *planner) originalLanguage(ctx context.Context, e *wikidata.Entity) (string, error) {
+	lang := firstID(e, pLanguage)
+	if lang == "" {
+		return "", nil
 	}
-	if lang := firstID(e, pLanguage); lang != "" {
-		codes, err := p.c.WD.StringClaims(ctx, lang, pISO6391)
-		if err != nil {
-			return nil, err
-		}
-		if len(codes) > 0 && len(codes[0]) == 2 {
-			a["original_language"] = strings.ToLower(codes[0])
-		}
+	codes, err := p.c.WD.StringClaims(ctx, lang, pISO6391)
+	if err != nil || len(codes) == 0 || len(codes[0]) != 2 {
+		return "", err
 	}
-	return dropEmpty(a), nil
+	return strings.ToLower(codes[0]), nil
 }
 
 // ── Editions ────────────────────────────────────────────────────────
@@ -423,7 +433,7 @@ func slicesContains(s []string, v string) bool {
 }
 
 // addNovelEdition adds an edition: the set and its volumes when the record has
-// volumes (bib.ens2bib), otherwise the book itself; plus its publishers and the
+// volumes (bib.ens2bib), otherwise an edition of one volume, the book; plus its publishers and the
 // translators, illustrators and preface writers of the record.
 func (p *planner) addNovelEdition(ctx context.Context, ark, workKey string) error {
 	number, _ := bnf.RecordNumber(ark)
@@ -441,7 +451,7 @@ func (p *planner) addNovelEdition(ctx context.Context, ark, workKey string) erro
 	}
 	attrs := map[string]any{
 		"title":        map[string]any{lang: novelTitle(rec)},
-		"language":     lang, // hors de la liste du schéma (traduction en breton…) : écarté par fit
+		"language":     lang,
 		"external_ids": map[string]any{"bnf_ark": ark},
 		"sources":      p.sources("bnf"),
 	}
@@ -453,30 +463,13 @@ func (p *planner) addNovelEdition(ctx context.Context, ark, workKey string) erro
 	}
 	if c := rec.Get("225", "a"); c != "" {
 		attrs["collection"] = c
-		if n := rec.Get("225", "v"); n != "" {
-			attrs["collection_number"] = n
-		}
 	}
-	keys := bnfKeys(ark)
-	if len(vols) == 0 {
-		// A single volume: the edition is the book.
-		if isbn := recordISBN(rec); isbn != "" {
-			attrs["isbn"] = isbn
-			keys = append(keys, matchKey{path: []string{"isbn"}, value: isbn})
-		}
-		if n, ok := bnf.PageCount(rec.Get("215", "a")); ok {
-			attrs["page_count"] = n
-		}
-		if price, ok := bnf.PriceEUR(rec.Get("010", "d")); ok {
-			attrs["retail_price"] = price
-		}
-		if f := bindingFormat(rec.Get("010", "b")); f != "" {
-			attrs["format"] = f
-		}
+	if f := bindingFormat(rec.Get("010", "b")); f != "" && len(vols) == 0 {
+		attrs["format"] = f
 	}
 	edition := p.add(&node{
 		key: bnfKey(ark), role: model.NodeEdition, typeID: p.d.typeID(typeEdition),
-		attrs: attrs, keys: keys, selected: true, parent: workKey, sourceURL: bnf.RecordURL(ark),
+		attrs: attrs, keys: bnfKeys(ark), selected: true, parent: workKey, sourceURL: bnf.RecordURL(ark),
 	})
 	if workKey != "" {
 		p.link(relPublishedAs, workKey, edition.key, nil)
@@ -488,15 +481,15 @@ func (p *planner) addNovelEdition(ctx context.Context, ark, workKey string) erro
 			keys:  []matchKey{{path: []string{"name"}, value: name, fold: true}}, selected: true,
 			parent: edition.key, sourceURL: bnf.RecordURL(ark),
 		})
-		p.link(relEditedBy, edition.key, pub.key, nil)
+		p.link(relPublishedBy, edition.key, pub.key, map[string]any{"roles": []any{"publisher"}})
 	}
 	p.addContributors(rec, edition)
-	if len(vols) > 0 {
-		p.addVolumes(vols, number, lang, edition)
-		if len(vols) > 0 {
-			edition.attrs["volume_count"] = len(p.childrenOf(edition.key, model.NodeVolume))
-		}
+	if len(vols) == 0 {
+		p.addOnlyVolume(rec, lang, novelTitle(rec), edition)
+		return nil
 	}
+	p.addVolumes(vols, number, lang, edition)
+	edition.attrs["volume_count"] = len(p.childrenOf(edition.key, model.NodeVolume))
 	return nil
 }
 
@@ -572,7 +565,7 @@ func (p *planner) addContributors(rec *bnf.Record, edition *node) {
 			key: key, role: model.NodePerson, typeID: p.d.typeID(typePerson),
 			attrs: attrs, keys: keys, selected: true, parent: edition.key, sourceURL: edition.sourceURL,
 		})
-		p.link(relCreatedBy, edition.key, person.key, map[string]any{"roles": roles[key]})
+		p.link(relCredited, edition.key, person.key, map[string]any{"roles": roles[key]})
 	}
 }
 

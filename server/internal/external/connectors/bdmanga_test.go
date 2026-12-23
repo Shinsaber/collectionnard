@@ -69,7 +69,7 @@ func TestPreview_NewCatalogue(t *testing.T) {
 	}
 	w := attrs(t, work.Attributes)
 	for k, want := range map[string]any{
-		"start_year": 1984.0, "end_year": 1995.0, "status": "completed", "volumes_vo": 42.0,
+		"start_year": 1984.0, "end_year": 1995.0, "status": "completed", "original_volume_count": 42.0, "original_language": "ja",
 		"demographic": "shonen", "sub_type": "manga", "original_title": "ドラゴンボール",
 	} {
 		if w[k] != want {
@@ -96,7 +96,7 @@ func TestPreview_NewCatalogue(t *testing.T) {
 	}
 	created := relation(plan, "wikidata:"+dragonBall, "wikidata:Q208582")
 	if created == nil || string(created.Attributes) != `{"roles":["author","artist"]}` {
-		t.Errorf("created_by = %+v", created)
+		t.Errorf("credited = %+v", created)
 	}
 	if relation(plan, "wikidata:Q2020", "wikidata:"+dragonBall) == nil {
 		t.Error("missing contains_work universe → work")
@@ -109,7 +109,7 @@ func TestPreview_NewCatalogue(t *testing.T) {
 	}
 	if relation(plan, "wikidata:"+dragonBall, "bnf:cb343384394") == nil ||
 		relation(plan, "bnf:cb343384394", "publisher:glénat") == nil {
-		t.Error("missing published_as / edited_by")
+		t.Error("missing published_as / published_by")
 	}
 
 	v1 := nodeByKey(t, plan, "bnf:cb356004006")
@@ -152,7 +152,7 @@ func TestPreview_ExistingItemsKeepTheirValues(t *testing.T) {
 		{ID: personID, ItemTypeID: connectorstest.TypeID(t, "Person"),
 			Attributes: json.RawMessage(`{"last_name":"Toriyama","external_ids":{"wikidata":"Q208582"}}`)},
 	}
-	cat.Relations = []model.ItemRelation{{ID: relID, RelationTypeID: connectorstest.TypeID(t, "created_by"),
+	cat.Relations = []model.ItemRelation{{ID: relID, RelationTypeID: connectorstest.TypeID(t, "credited"),
 		SourceItemID: workID, TargetItemID: personID, Attributes: json.RawMessage(`{"roles":["author"]}`)}}
 
 	plan, err := src.Connector(cat).Preview(context.Background(), model.ExternalImportRequest{Work: dragonBall})
@@ -176,7 +176,7 @@ func TestPreview_ExistingItemsKeepTheirValues(t *testing.T) {
 	}
 	r := relation(plan, "wikidata:"+dragonBall, "wikidata:Q208582")
 	if r == nil || r.ExistingID == nil || *r.ExistingID != relID || string(r.Attributes) != `{"roles":["author"]}` {
-		t.Errorf("created_by = %+v: existing relation reused, existing roles kept", r)
+		t.Errorf("credited = %+v: existing relation reused, existing roles kept", r)
 	}
 
 	// The import keeps the tags of the existing item and reuses the ids.
@@ -290,7 +290,7 @@ func TestDomainMissing(t *testing.T) {
 	}
 }
 
-// Types renamed on the instance (Comic → bd, created_by → par) are still found by their package id.
+// Types renamed on the instance (Comic → bd, credited → par) are still found by their package id.
 func TestDomainRenamedTypes(t *testing.T) {
 	src := connectorstest.NewSources(t)
 	cat := connectorstest.NewCatalog(t)
@@ -300,7 +300,7 @@ func TestDomainRenamedTypes(t *testing.T) {
 		}
 	}
 	for i := range cat.RelationTypes {
-		if cat.RelationTypes[i].Name == "created_by" {
+		if cat.RelationTypes[i].Name == "credited" {
 			cat.RelationTypes[i].Name = "par"
 		}
 	}

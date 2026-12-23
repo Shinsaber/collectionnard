@@ -97,22 +97,26 @@ func NewMusic(cat Catalog, fetch *external.Client) *Connector {
 	return &Connector{Catalog: cat, MB: musicbrainz.New(fetch), Now: time.Now, profile: profileMusic}
 }
 
-// Technical names of the domain (package « books », server/internal/domains/packages).
+// Technical names of the types (server/internal/domains/packages).
 const (
-	typeManga     = "Manga"
-	typeNovel     = "Novel"
-	typeSaga      = "Saga"
-	typeComic     = "Comic"
+	// Package « common »: shared by every domain but music.
 	typeUniverse  = "Universe"
-	typeEdition   = "Edition"
-	typeVolume    = "Volume"
+	typeSaga      = "Saga"
 	typePerson    = "Person"
 	typePublisher = "Publisher"
 
-	relContainsWork   = "contains_work"
-	relCreatedBy      = "created_by"
+	relContainsWork = "contains_work"
+	relCredited     = "credited"
+	relPublishedBy  = "published_by"
+
+	// Package « books » (docs/domaines/livres.md).
+	typeManga   = "Manga"
+	typeNovel   = "Novel"
+	typeComic   = "Comic"
+	typeEdition = "Edition"
+	typeVolume  = "Volume"
+
 	relPublishedAs    = "published_as"
-	relEditedBy       = "edited_by"
 	relContainsVolume = "contains_volume"
 
 	// Package « music » (docs/domaines/musique.md).
@@ -127,13 +131,11 @@ const (
 	relContainsTrack = "contains_track"
 	relReleasedBy    = "released_by"
 
-	// Package « video » (docs/domaines/video.md) ; people and publishers: package « people ».
+	// Package « video » (docs/domaines/video.md).
 	typeFilm         = "Film"
 	typeVideoRelease = "VideoRelease"
 
-	relReleasedAs       = "released_as"
-	relCredited         = "credited"
-	relVideoPublishedBy = "published_by"
+	relReleasedAs = "released_as"
 
 	// Package « tv ».
 	typeSeries    = "Series"
@@ -146,14 +148,13 @@ const (
 	relContainsEpisode = "contains_episode"
 	relIncludesEpisode = "includes_episode"
 
-	// Package « games » (docs/domaines/jeux-video.md) ; companies: Publisher of « people ».
+	// Package « games » (docs/domaines/jeux-video.md).
 	typeGame        = "Game"
 	typeGameRelease = "GameRelease"
 	typePlatform    = "Platform"
 
 	relGameReleasedAs = "game_released_as"
 	relOnPlatform     = "on_platform"
-	relProducedBy     = "produced_by"
 )
 
 var (
@@ -167,60 +168,57 @@ var (
 		profileGames:   {typeGame, typeGameRelease, typePlatform, typePublisher},
 	}
 	relationTypeNames = map[profile][]string{
-		profileBDManga: {relContainsWork, relCreatedBy, relPublishedAs, relEditedBy, relContainsVolume},
-		profileNovels:  {relContainsWork, relCreatedBy, relPublishedAs, relEditedBy, relContainsVolume},
+		profileBDManga: {relContainsWork, relCredited, relPublishedAs, relPublishedBy, relContainsVolume},
+		profileNovels:  {relContainsWork, relCredited, relPublishedAs, relPublishedBy, relContainsVolume},
 		profileMusic:   {relPerformedBy, relIssuedAs, relContainsTrack, relReleasedBy},
-		profileFilms:   {relReleasedAs, relCredited, relVideoPublishedBy},
-		profileSeries:  {relBroadcastOn, relContainsSeason, relContainsEpisode, relReleasedAs, relIncludesEpisode, relCredited, relVideoPublishedBy},
-		profileGames:   {relGameReleasedAs, relOnPlatform, relProducedBy},
+		profileFilms:   {relReleasedAs, relCredited, relPublishedBy},
+		profileSeries:  {relBroadcastOn, relContainsSeason, relContainsEpisode, relReleasedAs, relIncludesEpisode, relCredited, relPublishedBy},
+		profileGames:   {relGameReleasedAs, relOnPlatform, relPublishedBy},
 	}
 
 	// packageIDs: fixed ids of the types in the domain packages. A type is found by this id
 	// first (it may have been renamed on the instance), then by its technical name (type
 	// created by hand, outside the package).
 	packageIDs = map[string]uuid.UUID{
-		typeUniverse:        uuid.MustParse("b0000000-0000-0000-0000-000000000010"),
-		typeSaga:            uuid.MustParse("b0000000-0000-0000-0000-000000000011"),
-		typeManga:           uuid.MustParse("b0000000-0000-0000-0000-000000000012"),
-		typeComic:           uuid.MustParse("b0000000-0000-0000-0000-000000000013"),
-		typeEdition:         uuid.MustParse("b0000000-0000-0000-0000-000000000014"),
-		typeVolume:          uuid.MustParse("b0000000-0000-0000-0000-000000000015"),
-		typePerson:          uuid.MustParse("b0000000-0000-0000-0000-000000000016"),
-		typePublisher:       uuid.MustParse("b0000000-0000-0000-0000-000000000017"),
-		typeNovel:           uuid.MustParse("b0000000-0000-0000-0000-000000000018"),
-		relContainsWork:     uuid.MustParse("c0000000-0000-0000-0000-000000000011"),
-		relCreatedBy:        uuid.MustParse("c0000000-0000-0000-0000-000000000012"),
-		relPublishedAs:      uuid.MustParse("c0000000-0000-0000-0000-000000000013"),
-		relEditedBy:         uuid.MustParse("c0000000-0000-0000-0000-000000000014"),
-		relContainsVolume:   uuid.MustParse("c0000000-0000-0000-0000-000000000015"),
-		typeArtist:          uuid.MustParse("b0000000-0000-0000-0000-000000000020"),
-		typeAlbum:           uuid.MustParse("b0000000-0000-0000-0000-000000000021"),
-		typeRelease:         uuid.MustParse("b0000000-0000-0000-0000-000000000022"),
-		typeTrack:           uuid.MustParse("b0000000-0000-0000-0000-000000000023"),
-		typeLabel:           uuid.MustParse("b0000000-0000-0000-0000-000000000024"),
-		relPerformedBy:      uuid.MustParse("c0000000-0000-0000-0000-000000000020"),
-		relIssuedAs:         uuid.MustParse("c0000000-0000-0000-0000-000000000021"),
-		relContainsTrack:    uuid.MustParse("c0000000-0000-0000-0000-000000000022"),
-		relReleasedBy:       uuid.MustParse("c0000000-0000-0000-0000-000000000023"),
-		typeFilm:            uuid.MustParse("b0000000-0000-0000-0000-000000000030"),
-		typeVideoRelease:    uuid.MustParse("b0000000-0000-0000-0000-000000000005"),
-		relReleasedAs:       uuid.MustParse("c0000000-0000-0000-0000-000000000004"),
-		relCredited:         uuid.MustParse("c0000000-0000-0000-0000-000000000030"),
-		relVideoPublishedBy: uuid.MustParse("c0000000-0000-0000-0000-000000000031"),
-		typeSeries:          uuid.MustParse("b0000000-0000-0000-0000-000000000001"),
-		typeBroadcast:       uuid.MustParse("b0000000-0000-0000-0000-000000000002"),
-		typeSeason:          uuid.MustParse("b0000000-0000-0000-0000-000000000003"),
-		typeEpisode:         uuid.MustParse("b0000000-0000-0000-0000-000000000004"),
-		relBroadcastOn:      uuid.MustParse("c0000000-0000-0000-0000-000000000001"),
-		relContainsSeason:   uuid.MustParse("c0000000-0000-0000-0000-000000000002"),
-		relContainsEpisode:  uuid.MustParse("c0000000-0000-0000-0000-000000000003"),
-		relIncludesEpisode:  uuid.MustParse("c0000000-0000-0000-0000-000000000005"),
-		typeGame:            uuid.MustParse("b0000000-0000-0000-0000-000000000040"),
-		typeGameRelease:     uuid.MustParse("b0000000-0000-0000-0000-000000000041"),
-		typePlatform:        uuid.MustParse("b0000000-0000-0000-0000-000000000042"),
-		relGameReleasedAs:   uuid.MustParse("c0000000-0000-0000-0000-000000000040"),
-		relOnPlatform:       uuid.MustParse("c0000000-0000-0000-0000-000000000041"),
-		relProducedBy:       uuid.MustParse("c0000000-0000-0000-0000-000000000042"),
+		typeUniverse:       uuid.MustParse("b0000000-0000-0000-0000-000000000010"),
+		typeSaga:           uuid.MustParse("b0000000-0000-0000-0000-000000000011"),
+		typeManga:          uuid.MustParse("b0000000-0000-0000-0000-000000000012"),
+		typeComic:          uuid.MustParse("b0000000-0000-0000-0000-000000000013"),
+		typeEdition:        uuid.MustParse("b0000000-0000-0000-0000-000000000014"),
+		typeVolume:         uuid.MustParse("b0000000-0000-0000-0000-000000000015"),
+		typePerson:         uuid.MustParse("b0000000-0000-0000-0000-000000000016"),
+		typePublisher:      uuid.MustParse("b0000000-0000-0000-0000-000000000017"),
+		typeNovel:          uuid.MustParse("b0000000-0000-0000-0000-000000000018"),
+		relContainsWork:    uuid.MustParse("c0000000-0000-0000-0000-000000000011"),
+		relPublishedAs:     uuid.MustParse("c0000000-0000-0000-0000-000000000013"),
+		relContainsVolume:  uuid.MustParse("c0000000-0000-0000-0000-000000000015"),
+		typeArtist:         uuid.MustParse("b0000000-0000-0000-0000-000000000020"),
+		typeAlbum:          uuid.MustParse("b0000000-0000-0000-0000-000000000021"),
+		typeRelease:        uuid.MustParse("b0000000-0000-0000-0000-000000000022"),
+		typeTrack:          uuid.MustParse("b0000000-0000-0000-0000-000000000023"),
+		typeLabel:          uuid.MustParse("b0000000-0000-0000-0000-000000000024"),
+		relPerformedBy:     uuid.MustParse("c0000000-0000-0000-0000-000000000020"),
+		relIssuedAs:        uuid.MustParse("c0000000-0000-0000-0000-000000000021"),
+		relContainsTrack:   uuid.MustParse("c0000000-0000-0000-0000-000000000022"),
+		relReleasedBy:      uuid.MustParse("c0000000-0000-0000-0000-000000000023"),
+		typeFilm:           uuid.MustParse("b0000000-0000-0000-0000-000000000030"),
+		typeVideoRelease:   uuid.MustParse("b0000000-0000-0000-0000-000000000005"),
+		relReleasedAs:      uuid.MustParse("c0000000-0000-0000-0000-000000000004"),
+		relCredited:        uuid.MustParse("c0000000-0000-0000-0000-000000000030"),
+		relPublishedBy:     uuid.MustParse("c0000000-0000-0000-0000-000000000031"),
+		typeSeries:         uuid.MustParse("b0000000-0000-0000-0000-000000000001"),
+		typeBroadcast:      uuid.MustParse("b0000000-0000-0000-0000-000000000002"),
+		typeSeason:         uuid.MustParse("b0000000-0000-0000-0000-000000000003"),
+		typeEpisode:        uuid.MustParse("b0000000-0000-0000-0000-000000000004"),
+		relBroadcastOn:     uuid.MustParse("c0000000-0000-0000-0000-000000000001"),
+		relContainsSeason:  uuid.MustParse("c0000000-0000-0000-0000-000000000002"),
+		relContainsEpisode: uuid.MustParse("c0000000-0000-0000-0000-000000000003"),
+		relIncludesEpisode: uuid.MustParse("c0000000-0000-0000-0000-000000000005"),
+		typeGame:           uuid.MustParse("b0000000-0000-0000-0000-000000000040"),
+		typeGameRelease:    uuid.MustParse("b0000000-0000-0000-0000-000000000041"),
+		typePlatform:       uuid.MustParse("b0000000-0000-0000-0000-000000000042"),
+		relGameReleasedAs:  uuid.MustParse("c0000000-0000-0000-0000-000000000040"),
+		relOnPlatform:      uuid.MustParse("c0000000-0000-0000-0000-000000000041"),
 	}
 )
 

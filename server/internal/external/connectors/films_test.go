@@ -99,7 +99,7 @@ func TestFilmsPreview(t *testing.T) {
 
 	// Jeunet : réalisateur et scénariste, une seule relation ; Tautou en tête d'affiche.
 	r := relation(plan, film.Key, "wikidata:"+jeunet)
-	if r == nil || !slices.Equal(jsonValue(t, r.Attributes, "roles").([]any), []any{"director", "screenwriter"}) {
+	if r == nil || !slices.Equal(jsonValue(t, r.Attributes, "roles").([]any), []any{"director", "writer"}) {
 		t.Errorf("Jeunet: %+v", r)
 	}
 	r = relation(plan, film.Key, "wikidata:"+tautou)

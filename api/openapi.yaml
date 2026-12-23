@@ -273,12 +273,12 @@ tags:
       **MusicBrainz**, données de base CC0 ; ni genres ni tags, sous licence non commerciale ; une requête par
       seconde ; types du paquet `music`, rapprochés par MBID, labels aussi par nom) et `films` (film, générique et cinq premiers
       interprètes sur **Wikidata**, éditions vidéo DVD / Blu-ray / VHS du dépôt légal à la **BnF** par sa notice d'œuvre ou par
-      EAN ; une édition seule retrouve son film ; types des paquets `video` et `people`) et `series` (série, diffusion, saisons et
+      EAN ; une édition seule retrouve son film ; types des paquets `video` et `common`) et `series` (série, diffusion, saisons et
       épisodes sur **Wikidata**, complétés par **TVmaze** — CC BY-SA, sans clé — pour les saisons sans épisodes ; coffrets à la
-      **BnF** par titre ou EAN, reliés aux épisodes des saisons qu'ils contiennent ; types des paquets `tv`, `video`, `people`).
+      **BnF** par titre ou EAN, reliés aux épisodes des saisons qu'ils contiennent ; types des paquets `tv`, `video`, `common`).
       Connecteur `games` : jeu, sociétés et plateformes (rattachées à leur constructeur) sur **Wikidata**, éditions
       françaises du dépôt légal à la **BnF** par titre ou EAN, une édition seule retrouve son jeu ; types des paquets `games` et
-      `people`.
+      `common`.
       Connecteur `bd-manga` :
       œuvres, univers et auteurs sur **Wikidata** (CC0), éditions françaises et tomes sur la **BnF**
       (Licence Ouverte : source et date de récupération écrites dans `sources`). Parcours :
@@ -287,7 +287,7 @@ tags:
 
       Le connecteur écrit dans les types du domaine BD / Manga, trouvés par nom technique (`Manga`,
       `Comic`, `Universe`, `Edition`, `Volume`, `Person`, `Publisher` ; relations `contains_work`,
-      `created_by`, `published_as`, `edited_by`, `contains_volume`) : s'il en manque, 409
+      `credited`, `published_as`, `published_by`, `contains_volume`) : s'il en manque, 409
       `connector_unavailable`. Les items déjà présents (même QID Wikidata, ARK BnF, ISBN, ou nom
       d'éditeur sans casse ni accents) gardent leurs valeurs : la source ne remplit que les champs
       vides. Source injoignable : 502 `external_unavailable`.
@@ -296,7 +296,7 @@ tags:
       **Admin uniquement.** Paquets de domaine (types d'une sorte de collection : séries TV, livres…)
       embarqués dans le serveur, à installer ou mettre à jour sur l'instance. La mise à jour fusionne :
       les modifications faites sur l'instance sont gardées. Un paquet peut en requérir d'autres (`requires` : `books` →
-      `people`, qui porte `Person` et `Publisher`), installés avec lui. Aussi en ligne de commande :
+      `common`, qui porte `Person`, `Publisher`, `Universe` et `Saga`), installés avec lui. Aussi en ligne de commande :
       `colec-server install-domain`.
   - name: Health
     description: |
@@ -3111,7 +3111,7 @@ components:
         requires:
           type: array
           items: { type: string }
-          description: Paquets requis (types utilisés par ses relations, ex. `people` pour `books`), installés avant lui.
+          description: Paquets requis (types utilisés par ses relations, ex. `common` pour `books`), installés avant lui.
         installed_version: { type: integer, description: Version installée (absente si jamais installé). }
         status:
           type: string
@@ -9222,7 +9222,7 @@ paths:
         permis) ; une valeur modifiée des deux côtés garde la version locale (`conflicts`). Un type
         supprimé localement n'est pas recréé ; une relation dont les types d'une extrémité manquent
         (domaine lié non installé) est laissée de côté et ajoutée quand ils existent. Les paquets requis (`requires`,
-        ex. `people` pour `books`) non installés sont installés d'abord, dans la même transaction (rapports dans
+        ex. `common` pour `books`) non installés sont installés d'abord, dans la même transaction (rapports dans
         `required`). Tout ou rien, via
         l'import du catalogue ; `dry_run=true` simule. Après une installation, les autres domaines
         installés sont fusionnés à nouveau.

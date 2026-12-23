@@ -1,7 +1,7 @@
 -- =============================================================================
 -- Collectionnard — Jeu de données BD / Manga (lot 13, modèle : docs/domaines/livres.md)
 -- =============================================================================
--- Prérequis : migrations appliquées, paquets de domaine installés (books, tv, collections) et
+-- Prérequis : migrations appliquées, paquets de domaine installés (common, books, tv, collections) et
 -- db/seed.sql chargé (utilisateur shinsaber a…02).
 --
 -- Données réelles, reprises de sources ouvertes (voir docs/sources-externes.md) :
@@ -21,9 +21,8 @@
 -- =============================================================================
 -- 1. TYPES
 -- =============================================================================
--- Les types du domaine (ItemTypes b…0010-0017, RelationTypes c…0010-0016) sont le paquet de domaine
--- « books » (server/internal/domains/packages/books.json), installé avant ce seed avec « tv » et
--- « collections ». Attributs communs (docs/domaines/livres.md § « Sources de référence ») :
+-- Les types viennent des paquets de domaine « books » (œuvres, éditions, tomes) et « common » (univers, sagas,
+-- personnes, sociétés et leurs relations), installés avant ce seed avec « tv » et « collections ». Attributs communs (docs/domaines/livres.md § « Sources de référence ») :
 --   external_ids : { wikidata: "Q…", bnf_ark: "ark:/12148/…" }
 --   sources      : [{ source: wikidata|bnf|manual, retrieved_at: date }]
 
@@ -44,12 +43,10 @@ INSERT INTO items (id, item_type_id, attributes) VALUES
 -- Sagas (découpage éditorial du document de modèle, sans équivalent Wikidata)
 ('e0000000-0000-0000-0000-000000000101', 'b0000000-0000-0000-0000-000000000011', '{
     "title": { "fr": "Saga de l''Enfance", "en": "Childhood saga" },
-    "order": 1,
     "sources": [{ "source": "manual" }]
 }'),
 ('e0000000-0000-0000-0000-000000000102', 'b0000000-0000-0000-0000-000000000011', '{
     "title": { "fr": "Dragon Ball Super", "en": "Dragon Ball Super" },
-    "order": 2,
     "sources": [{ "source": "manual" }]
 }'),
 
@@ -57,13 +54,14 @@ INSERT INTO items (id, item_type_id, attributes) VALUES
 ('e0000000-0000-0000-0000-000000000103', 'b0000000-0000-0000-0000-000000000012', '{
     "title": { "fr": "Dragon Ball", "en": "Dragon Ball" },
     "original_title": "ドラゴンボール",
+    "original_language": "ja",
     "description": { "fr": "série de manga", "en": "Japanese manga series" },
     "sub_type": "manga",
     "demographic": "shonen",
     "status": "completed",
     "start_year": 1984,
     "end_year": 1995,
-    "volumes_vo": 42,
+    "original_volume_count": 42,
     "external_ids": { "wikidata": "Q15051307" },
     "sources": [{ "source": "wikidata", "retrieved_at": "2026-10-11" }]
 }'),
@@ -72,11 +70,12 @@ INSERT INTO items (id, item_type_id, attributes) VALUES
 ('e0000000-0000-0000-0000-000000000104', 'b0000000-0000-0000-0000-000000000012', '{
     "title": { "fr": "Dragon Ball Super", "en": "Dragon Ball Super" },
     "original_title": "ドラゴンボール超",
+    "original_language": "ja",
     "description": { "fr": "série de manga adaptée de la série animée éponyme", "en": "manga series within the larger Dragon Ball manga series" },
     "sub_type": "manga",
     "demographic": "shonen",
     "start_year": 2015,
-    "volumes_vo": 24,
+    "original_volume_count": 24,
     "external_ids": { "wikidata": "Q64230248" },
     "sources": [{ "source": "wikidata", "retrieved_at": "2026-10-11" }]
 }'),
@@ -165,7 +164,9 @@ INSERT INTO items (id, item_type_id, attributes) VALUES
 ('e0000000-0000-0000-0000-000000000121', 'b0000000-0000-0000-0000-000000000013', '{
     "title": { "fr": "Astérix", "en": "Asterix" },
     "description": { "fr": "série française de bandes dessinées", "en": "series of French comic books" },
+    "original_language": "fr",
     "sub_type": "franco_belge",
+    "genres": ["comedy", "historical"],
     "status": "ongoing",
     "start_year": 1959,
     "external_ids": { "wikidata": "Q42490", "bnf_ark": "ark:/12148/cb44353554m" },
@@ -249,12 +250,12 @@ INSERT INTO item_relations (relation_type_id, source_item_id, target_item_id, at
 ('c0000000-0000-0000-0000-000000000011', 'e0000000-0000-0000-0000-000000000102', 'e0000000-0000-0000-0000-000000000104', '{"order": 1}'),
 -- Créateurs : Toriyama auteur complet de Dragon Ball ; sur Super, la MÊME personne
 -- est scénariste et Toyotarō dessinateur (Wikidata P50 sur les deux œuvres)
-('c0000000-0000-0000-0000-000000000012', 'e0000000-0000-0000-0000-000000000103', 'e0000000-0000-0000-0000-000000000105', '{"roles": ["author"]}'),
-('c0000000-0000-0000-0000-000000000012', 'e0000000-0000-0000-0000-000000000104', 'e0000000-0000-0000-0000-000000000105', '{"roles": ["writer"]}'),
-('c0000000-0000-0000-0000-000000000012', 'e0000000-0000-0000-0000-000000000104', 'e0000000-0000-0000-0000-000000000106', '{"roles": ["artist"]}'),
+('c0000000-0000-0000-0000-000000000030', 'e0000000-0000-0000-0000-000000000103', 'e0000000-0000-0000-0000-000000000105', '{"roles": ["author"]}'),
+('c0000000-0000-0000-0000-000000000030', 'e0000000-0000-0000-0000-000000000104', 'e0000000-0000-0000-0000-000000000105', '{"roles": ["writer"]}'),
+('c0000000-0000-0000-0000-000000000030', 'e0000000-0000-0000-0000-000000000104', 'e0000000-0000-0000-0000-000000000106', '{"roles": ["artist"]}'),
 -- Édition française, éditeur, tomes
 ('c0000000-0000-0000-0000-000000000013', 'e0000000-0000-0000-0000-000000000103', 'e0000000-0000-0000-0000-000000000108', '{}'),
-('c0000000-0000-0000-0000-000000000014', 'e0000000-0000-0000-0000-000000000108', 'e0000000-0000-0000-0000-000000000107', '{}'),
+('c0000000-0000-0000-0000-000000000031', 'e0000000-0000-0000-0000-000000000108', 'e0000000-0000-0000-0000-000000000107', '{"roles": ["publisher"]}'),
 ('c0000000-0000-0000-0000-000000000015', 'e0000000-0000-0000-0000-000000000108', 'e0000000-0000-0000-0000-000000000109', '{"order": 1}'),
 ('c0000000-0000-0000-0000-000000000015', 'e0000000-0000-0000-0000-000000000108', 'e0000000-0000-0000-0000-000000000110', '{"order": 2}'),
 -- Adaptation anime (wd:Q239506 « basé sur » wd:Q15051307)
@@ -263,12 +264,12 @@ INSERT INTO item_relations (relation_type_id, source_item_id, target_item_id, at
 -- Astérix : univers → œuvre directement (sans saga)
 ('c0000000-0000-0000-0000-000000000011', 'e0000000-0000-0000-0000-000000000120', 'e0000000-0000-0000-0000-000000000121', '{"order": 1}'),
 -- Rôles multiples : Uderzo dessinateur puis aussi scénariste après 1977 (une seule relation)
-('c0000000-0000-0000-0000-000000000012', 'e0000000-0000-0000-0000-000000000121', 'e0000000-0000-0000-0000-000000000122', '{"roles": ["writer"]}'),
-('c0000000-0000-0000-0000-000000000012', 'e0000000-0000-0000-0000-000000000121', 'e0000000-0000-0000-0000-000000000123', '{"roles": ["writer", "artist"]}'),
+('c0000000-0000-0000-0000-000000000030', 'e0000000-0000-0000-0000-000000000121', 'e0000000-0000-0000-0000-000000000122', '{"roles": ["writer"]}'),
+('c0000000-0000-0000-0000-000000000030', 'e0000000-0000-0000-0000-000000000121', 'e0000000-0000-0000-0000-000000000123', '{"roles": ["writer", "artist"]}'),
 -- Édition, éditeurs successifs, albums
 ('c0000000-0000-0000-0000-000000000013', 'e0000000-0000-0000-0000-000000000121', 'e0000000-0000-0000-0000-000000000126', '{}'),
-('c0000000-0000-0000-0000-000000000014', 'e0000000-0000-0000-0000-000000000126', 'e0000000-0000-0000-0000-000000000124', '{}'),
-('c0000000-0000-0000-0000-000000000014', 'e0000000-0000-0000-0000-000000000126', 'e0000000-0000-0000-0000-000000000125', '{}'),
+('c0000000-0000-0000-0000-000000000031', 'e0000000-0000-0000-0000-000000000126', 'e0000000-0000-0000-0000-000000000124', '{"roles": ["publisher"]}'),
+('c0000000-0000-0000-0000-000000000031', 'e0000000-0000-0000-0000-000000000126', 'e0000000-0000-0000-0000-000000000125', '{"roles": ["publisher"]}'),
 ('c0000000-0000-0000-0000-000000000015', 'e0000000-0000-0000-0000-000000000126', 'e0000000-0000-0000-0000-000000000127', '{"order": 24}'),
 ('c0000000-0000-0000-0000-000000000015', 'e0000000-0000-0000-0000-000000000126', 'e0000000-0000-0000-0000-000000000128', '{"order": 26}');
 
@@ -290,23 +291,25 @@ INSERT INTO collection_items (collection_id, item_id, attributes) VALUES
 
 -- =============================================================================
 -- 8. ROMANS (P3-3) — générés par le connecteur « novels » (Wikidata CC0 + BnF Licence Ouverte,
---    récupérés le 2026-10-17) : L'Étranger (une édition Folio = le livre, cycle de l'absurde)
---    et Les Misérables (édition Pocket 2019 en trois tomes). UUID e…0200-0211.
+--    récupérés le 2026-10-17) : L'Étranger (une édition Folio et son seul tome, cycle de l'absurde)
+--    et Les Misérables (édition Pocket 2019 en trois tomes). UUID e…0200-0212.
 -- =============================================================================
 
 INSERT INTO items (id, item_type_id, attributes) VALUES
 -- work : wikidata:Q163297
-('e0000000-0000-0000-0000-000000000200', 'b0000000-0000-0000-0000-000000000018', '{"description":{"en":"1942 novel by Albert Camus","fr":"roman d’Albert Camus"},"external_ids":{"bnf_ark":"ark:/12148/cb11958514w","wikidata":"Q163297"},"first_publication_year":1942,"form":"novel","original_language":"fr","sources":[{"retrieved_at":"2026-10-17","source":"wikidata"}],"title":{"en":"The Stranger","fr":"L''Étranger"}}'),
+('e0000000-0000-0000-0000-000000000200', 'b0000000-0000-0000-0000-000000000018', '{"description":{"en":"1942 novel by Albert Camus","fr":"roman d’Albert Camus"},"external_ids":{"bnf_ark":"ark:/12148/cb11958514w","wikidata":"Q163297"},"release_year":1942,"form":"novel","original_language":"fr","sources":[{"retrieved_at":"2026-10-17","source":"wikidata"}],"title":{"en":"The Stranger","fr":"L''Étranger"}}'),
 -- universe : wikidata:Q3008298
 ('e0000000-0000-0000-0000-000000000201', 'b0000000-0000-0000-0000-000000000011', '{"description":{"en":"literary tetralogy by Albert Camus","fr":"absurde camusien"},"external_ids":{"wikidata":"Q3008298"},"sources":[{"retrieved_at":"2026-10-17","source":"wikidata"}],"title":{"en":"The strange writer","fr":"philosophie d''Albert Camus"}}'),
 -- person : wikidata:Q34670
 ('e0000000-0000-0000-0000-000000000202', 'b0000000-0000-0000-0000-000000000016', '{"biography":{"en":"French philosopher, author, and journalist (1913–1960)","fr":"écrivain, philosophe et journaliste français"},"birth_date":"1913-11-07","external_ids":{"bnf_ark":"ark:/12148/cb118949856","wikidata":"Q34670"},"first_name":"Albert","last_name":"Camus","nationality":"FR","sources":[{"retrieved_at":"2026-10-17","source":"wikidata"}]}'),
 -- edition : bnf:cb436623939
-('e0000000-0000-0000-0000-000000000203', 'b0000000-0000-0000-0000-000000000014', '{"collection":"Collection Folio","external_ids":{"bnf_ark":"ark:/12148/cb436623939"},"isbn":"9782070453177","language":"fr","retail_price":8.7,"sources":[{"retrieved_at":"2026-10-17","source":"bnf"}],"start_year":2013,"title":{"fr":"L''étranger"}}'),
+('e0000000-0000-0000-0000-000000000203', 'b0000000-0000-0000-0000-000000000014', '{"collection":"Collection Folio","external_ids":{"bnf_ark":"ark:/12148/cb436623939"},"language":"fr","sources":[{"retrieved_at":"2026-10-17","source":"bnf"}],"start_year":2013,"title":{"fr":"L''étranger"},"volume_count":1}'),
+-- volume : bnf:cb436623939#volume (le livre lui-même, seul tome de son édition)
+('e0000000-0000-0000-0000-000000000212', 'b0000000-0000-0000-0000-000000000015', '{"external_ids":{"bnf_ark":"ark:/12148/cb436623939"},"isbn":"9782070453177","release_year":2013,"retail_price":8.7,"sources":[{"retrieved_at":"2026-10-17","source":"bnf"}],"title":{"fr":"L''étranger"}}'),
 -- publisher : publisher:gallimard
 ('e0000000-0000-0000-0000-000000000204', 'b0000000-0000-0000-0000-000000000017', '{"name":"Gallimard","sources":[{"retrieved_at":"2026-10-17","source":"bnf"}]}'),
 -- work : wikidata:Q180736
-('e0000000-0000-0000-0000-000000000205', 'b0000000-0000-0000-0000-000000000018', '{"description":{"en":"1862 novel by Victor Hugo","fr":"roman de Victor Hugo"},"external_ids":{"bnf_ark":"ark:/12148/cb13516296h","wikidata":"Q180736"},"first_publication_year":1862,"form":"novel","genres":["historical"],"original_language":"fr","sources":[{"retrieved_at":"2026-10-17","source":"wikidata"}],"title":{"en":"Les Misérables","fr":"Les Misérables"}}'),
+('e0000000-0000-0000-0000-000000000205', 'b0000000-0000-0000-0000-000000000018', '{"description":{"en":"1862 novel by Victor Hugo","fr":"roman de Victor Hugo"},"external_ids":{"bnf_ark":"ark:/12148/cb13516296h","wikidata":"Q180736"},"release_year":1862,"form":"novel","genres":["historical"],"original_language":"fr","sources":[{"retrieved_at":"2026-10-17","source":"wikidata"}],"title":{"en":"Les Misérables","fr":"Les Misérables"}}'),
 -- person : wikidata:Q535
 ('e0000000-0000-0000-0000-000000000206', 'b0000000-0000-0000-0000-000000000016', '{"biography":{"en":"French novelist, poet, dramatist and politician (1802–1885)","fr":"romancier, poète, dramaturge, dessinateur et politicien français (1802–1885)"},"birth_date":"1802-02-26","external_ids":{"bnf_ark":"ark:/12148/cb11907966z","wikidata":"Q535"},"first_name":"Victor","last_name":"Hugo","nationality":"FR","sources":[{"retrieved_at":"2026-10-17","source":"wikidata"}]}'),
 -- edition : bnf:cb45767941c
@@ -322,12 +325,13 @@ INSERT INTO items (id, item_type_id, attributes) VALUES
 
 INSERT INTO item_relations (relation_type_id, source_item_id, target_item_id, attributes) VALUES
 ('c0000000-0000-0000-0000-000000000011', 'e0000000-0000-0000-0000-000000000201', 'e0000000-0000-0000-0000-000000000200', '{"order":1}'),
-('c0000000-0000-0000-0000-000000000012', 'e0000000-0000-0000-0000-000000000200', 'e0000000-0000-0000-0000-000000000202', '{"roles":["author"]}'),
-('c0000000-0000-0000-0000-000000000012', 'e0000000-0000-0000-0000-000000000205', 'e0000000-0000-0000-0000-000000000206', '{"roles":["author"]}'),
+('c0000000-0000-0000-0000-000000000030', 'e0000000-0000-0000-0000-000000000200', 'e0000000-0000-0000-0000-000000000202', '{"roles":["author"]}'),
+('c0000000-0000-0000-0000-000000000030', 'e0000000-0000-0000-0000-000000000205', 'e0000000-0000-0000-0000-000000000206', '{"roles":["author"]}'),
 ('c0000000-0000-0000-0000-000000000013', 'e0000000-0000-0000-0000-000000000200', 'e0000000-0000-0000-0000-000000000203', '{}'),
 ('c0000000-0000-0000-0000-000000000013', 'e0000000-0000-0000-0000-000000000205', 'e0000000-0000-0000-0000-000000000207', '{}'),
-('c0000000-0000-0000-0000-000000000014', 'e0000000-0000-0000-0000-000000000203', 'e0000000-0000-0000-0000-000000000204', '{}'),
-('c0000000-0000-0000-0000-000000000014', 'e0000000-0000-0000-0000-000000000207', 'e0000000-0000-0000-0000-000000000208', '{}'),
+('c0000000-0000-0000-0000-000000000031', 'e0000000-0000-0000-0000-000000000203', 'e0000000-0000-0000-0000-000000000204', '{"roles": ["publisher"]}'),
+('c0000000-0000-0000-0000-000000000031', 'e0000000-0000-0000-0000-000000000207', 'e0000000-0000-0000-0000-000000000208', '{"roles": ["publisher"]}'),
+('c0000000-0000-0000-0000-000000000015', 'e0000000-0000-0000-0000-000000000203', 'e0000000-0000-0000-0000-000000000212', '{}'),
 ('c0000000-0000-0000-0000-000000000015', 'e0000000-0000-0000-0000-000000000207', 'e0000000-0000-0000-0000-000000000209', '{"order":1}'),
 ('c0000000-0000-0000-0000-000000000015', 'e0000000-0000-0000-0000-000000000207', 'e0000000-0000-0000-0000-000000000211', '{"order":3}'),
 ('c0000000-0000-0000-0000-000000000015', 'e0000000-0000-0000-0000-000000000207', 'e0000000-0000-0000-0000-000000000210', '{"order":2}');

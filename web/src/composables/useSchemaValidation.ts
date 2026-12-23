@@ -3,6 +3,8 @@
 // les champs à l'envoi (`validate`). Les erreurs renvoyées par l'API passent par `setErrors`.
 import { reactive, type ComputedRef } from "vue";
 import { useI18n } from "vue-i18n";
+import { fieldLabel, requiredOneOf } from "@/lib/schema";
+import { useLang } from "./useLang";
 import {
   checkValue,
   jsonErrorPosition,
@@ -10,11 +12,21 @@ import {
   type Schema,
 } from "@/lib/validateValue";
 
+function isAbsent(value: unknown): boolean {
+  return (
+    value === undefined ||
+    value === null ||
+    value === "" ||
+    (Array.isArray(value) && value.length === 0)
+  );
+}
+
 export function useSchemaValidation(
   schema: ComputedRef<Schema>,
   model: ComputedRef<Record<string, unknown>>,
 ) {
   const { t } = useI18n();
+  const { lang } = useLang();
   const errors = reactive<Record<string, string>>({});
   const touched = reactive<Record<string, boolean>>({});
   /** Saisie JSON en cours (champs objet / liste sans widget) : gardée telle quelle si invalide. */
@@ -51,12 +63,7 @@ export function useSchemaValidation(
         return at ? t("errors.check.jsonAt", at) : t("errors.check.json");
       }
     }
-    const empty =
-      value === undefined ||
-      value === null ||
-      value === "" ||
-      (Array.isArray(value) && value.length === 0);
-    if (empty) return isRequired(name) ? t("errors.required") : "";
+    if (isAbsent(value)) return isRequired(name) ? t("errors.required") : "";
     const issue = checkValue(propOf(name), value);
     return issue ? message(issue) : "";
   }
@@ -76,6 +83,11 @@ export function useSchemaValidation(
   /** Après une saisie : revérifie un champ déjà visité ou en erreur. */
   function changed(name: string, value: unknown) {
     if (touched[name] || errors[name]) check(name, value);
+    // « Au moins un de ces champs » : saisir l'un efface l'erreur portée par le premier.
+    const oneOf = requiredOneOf(schema.value);
+    const first = oneOf[0];
+    if (first && first !== name && errors[first] && oneOf.includes(name))
+      check(first, model.value[first]);
   }
 
   function clearErrors() {
@@ -89,6 +101,14 @@ export function useSchemaValidation(
       touched[name] = true;
       check(name, model.value[name]);
     }
+    const oneOf = requiredOneOf(schema.value);
+    const first = oneOf[0];
+    if (first && oneOf.every((k) => isAbsent(model.value[k]) && !errors[k]))
+      errors[first] = t("errors.requiredOneOf", {
+        fields: oneOf
+          .map((k) => fieldLabel(schema.value, k, lang.value))
+          .join(", "),
+      });
     return Object.keys(errors).length === 0;
   }
 

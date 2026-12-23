@@ -169,7 +169,7 @@ describe("ExternalImportView", () => {
     // 2. Sélection : libellés x-label, rôles traduits, états, réimpression décochée.
     const plan = w.find('[data-test="external-plan"]').text();
     expect(plan).toContain("Akira Toriyama");
-    expect(plan).toContain("Auteur, Dessinateur");
+    expect(plan).toContain("Auteur, Dessin");
     expect(plan).toContain("Édition : Dragon Ball");
     expect(plan).toContain("1. Sangoku");
     expect(plan).toContain("Réimpression");

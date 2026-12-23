@@ -1,7 +1,7 @@
 # Collections de jeux vidéo — Modèle de données
 
 Phase 3, lot P3-7 (2026-10-17). Paquet de domaine `games` (`server/internal/domains/packages/games.json`), requiert
-`people` (personnes et sociétés). Sources de la V1 : **Wikidata** (le jeu, ses plateformes, ses sociétés) et **BnF** (les
+`common` (personnes et sociétés). Sources de la V1 : **Wikidata** (le jeu, ses plateformes, ses sociétés) et **BnF** (les
 éditions françaises du dépôt légal). La V1 se concentre sur les éditions françaises (choix du mainteneur) ;
 libretro-database (CC BY-SA, éditions par plateforme et région, numéros de série) est une piste pour la suite.
 
@@ -11,15 +11,15 @@ libretro-database (CC BY-SA, éditions par plateforme et région, numéros de s�
 - **Édition de jeu** (`GameRelease`) = l'objet possédé : la cartouche Switch « Mario Kart 8 Deluxe », le disque Wii U, un
   code de téléchargement… (support, EAN, mention d'édition, PEGI, langues). C'est elle qu'on met en collection.
 - **Plateforme** (`Platform`) = un item, **rattaché à la société qui la fabrique** (choix du mainteneur) : Nintendo
-  Switch `produced_by` Nintendo {manufacturer}. Une collection « mes jeux Switch » se lit dans le graphe.
-- **Sociétés** (développeur, éditeur, distributeur, constructeur) : type `Publisher` du paquet `people` (affiché
-  « Société » depuis people v2), partagé avec les livres et la vidéo — le même Nintendo édite le jeu et fabrique la console.
+  Switch `published_by` Nintendo {manufacturer}. Une collection « mes jeux Switch » se lit dans le graphe.
+- **Sociétés** (développeur, éditeur, distributeur, constructeur) : type `Publisher` du paquet `common` (affiché
+  « Société » depuis la phase 3), partagé avec les livres et la vidéo — le même Nintendo édite le jeu et fabrique la console.
 - Pas d'images reprises (jaquettes et photos non libres) : les images restent des envois.
 
 ```
-Jeu ──game_released_as ──▶ Édition de jeu ──on_platform ──▶ Plateforme ──produced_by {manufacturer} ──▶ Société
- ├── on_platform ──▶ Plateforme                     └── produced_by {publisher, distributor} ──▶ Société
- └── produced_by {developer, publisher} ──▶ Société
+Jeu ──game_released_as ──▶ Édition de jeu ──on_platform ──▶ Plateforme ──published_by {manufacturer} ──▶ Société
+ ├── on_platform ──▶ Plateforme                     └── published_by {publisher, distributor} ──▶ Société
+ └── published_by {developer, publisher} ──▶ Société
 ```
 
 ## ItemTypes
@@ -39,7 +39,7 @@ Jeu ──game_released_as ──▶ Édition de jeu ──on_platform ──▶
 | ------------------ | -------- | ------------------------------------ | --------- |
 | `game_released_as` | `c…0040` | Jeu → Édition de jeu                 | — |
 | `on_platform`      | `c…0041` | Jeu / Édition de jeu → Plateforme    | — |
-| `produced_by`      | `c…0042` | Jeu / Édition / Plateforme → Société | `roles`* (developer, publisher, distributor, manufacturer) |
+| `published_by`      | `c…0031` | Jeu / Édition / Plateforme → Société | `roles`* (developer, publisher, distributor, manufacturer) |
 
 ## Sources
 
@@ -60,8 +60,8 @@ Page admin « Sources externes », sorte de collection « Jeux vidéo » (`/exte
    BnF (notices titrées comme lui : « Mario kart 8 : deluxe » pour Mario Kart 8 Deluxe, pas le Mario Kart 8 de la Wii U),
    les plus récentes d'abord. Une édition se trouve aussi par **code-barres** (EAN ; la BnF a parfois perdu le zéro
    initial d'un UPC : les deux formes sont cherchées).
-2. **Aperçu** : jeu (titres, année, genres, modes, PEGI), sociétés (`produced_by` : développeur, éditeur), plateformes
-   (`on_platform`) chacune **rattachée à son constructeur** (`produced_by` {manufacturer}), éditions (support, EAN, année,
+2. **Aperçu** : jeu (titres, année, genres, modes, PEGI), sociétés (`published_by` : développeur, éditeur), plateformes
+   (`on_platform`) chacune **rattachée à son constructeur** (`published_by` {manufacturer}), éditions (support, EAN, année,
    langues, contenu), leur plateforme (lue dans la notice : « 1 cartouche (Nintendo Switch) » ; pour une notice brève sans
    plateforme, celle du jeu s'il n'en a qu'une) et leurs sociétés (712 : éditeur, distributeur, développeur).
 3. **Une même société** n'est proposée qu'une fois : « Nintendo co. » de la BnF rejoint le « Nintendo » de Wikidata (nom

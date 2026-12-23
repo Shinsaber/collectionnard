@@ -99,7 +99,7 @@ func (p *planner) addEdition(ctx context.Context, ark, workKey string) error {
 			keys:  []matchKey{{path: []string{"name"}, value: name, fold: true}}, selected: true,
 			parent: edition.key, sourceURL: bnf.RecordURL(ark),
 		})
-		p.link(relEditedBy, edition.key, pub.key, nil)
+		p.link(relPublishedBy, edition.key, pub.key, map[string]any{"roles": []any{"publisher"}})
 	}
 
 	// A multi-volume set (461 links) or an editorial collection (410 links).
@@ -107,8 +107,52 @@ func (p *planner) addEdition(ctx context.Context, ark, workKey string) error {
 	if err != nil {
 		return err
 	}
+	if len(vols) == 0 && recordISBN(set) != "" {
+		p.addOnlyVolume(set, lang, editionTitle(set), edition) // a book of its own, not a set
+		return nil
+	}
 	p.addVolumes(vols, number, lang, edition)
 	return nil
+}
+
+// volumeAttrs reads the attributes of a book in its record, with the keys it is matched by.
+func (p *planner) volumeAttrs(r *bnf.Record, lang, title string) (map[string]any, []matchKey) {
+	attrs := map[string]any{
+		"title":        map[string]any{lang: title},
+		"external_ids": map[string]any{"bnf_ark": r.ARK},
+		"sources":      p.sources("bnf"),
+	}
+	keys := bnfKeys(r.ARK)
+	if isbn := recordISBN(r); isbn != "" {
+		attrs["isbn"] = isbn
+		keys = append(keys, matchKey{path: []string{"isbn"}, value: isbn})
+	}
+	if y, _ := bnf.Years(r.Get("100", "a")); y > 0 {
+		attrs["release_year"] = y
+	}
+	if n, ok := bnf.PageCount(r.Get("215", "a")); ok {
+		attrs["page_count"] = n
+	}
+	if price, ok := bnf.PriceEUR(r.Get("010", "d")); ok {
+		attrs["retail_price"] = price
+	}
+	return attrs, keys
+}
+
+// addOnlyVolume adds the single volume of an edition described by the same
+// record: the book itself (ISBN, pages, price), without a number. It bears the
+// title of the edition, so that a collection of volumes reads by itself.
+func (p *planner) addOnlyVolume(rec *bnf.Record, lang, title string, edition *node) {
+	attrs, keys := p.volumeAttrs(rec, lang, title)
+	if n := rec.Get("225", "v"); n != "" {
+		attrs["collection_number"] = n
+	}
+	n := p.add(&node{
+		key: bnfKey(rec.ARK) + "#volume", role: model.NodeVolume, typeID: p.d.typeID(typeVolume),
+		attrs: attrs, keys: keys, selected: true, parent: edition.key, sourceURL: bnf.RecordURL(rec.ARK),
+	})
+	p.link(relContainsVolume, edition.key, n.key, nil).orderOfTarget = true
+	edition.attrs["volume_count"] = 1
 }
 
 type volume struct {
@@ -146,31 +190,14 @@ func (p *planner) addVolumes(recs []bnf.Record, setNumber, lang string, edition 
 	seen := map[int]bool{}
 	for _, v := range vols {
 		r := v.rec
-		attrs := map[string]any{
-			"number":       v.number,
-			"title":        map[string]any{lang: volumeTitle(r, edition, v)},
-			"external_ids": map[string]any{"bnf_ark": r.ARK},
-			"sources":      p.sources("bnf"),
+		attrs, keys := p.volumeAttrs(&r, lang, volumeTitle(r, edition, v))
+		var rel map[string]any
+		if v.ok {
+			attrs["number"] = v.number
+			rel = map[string]any{"order": v.number}
 		}
 		if s := r.Get("200", "e"); s != "" {
 			attrs["subtitle"] = s
-		}
-		isbn := bnf.NormalizeISBN(r.Get("073", "a"))
-		if isbn == "" {
-			isbn = bnf.NormalizeISBN(r.Get("010", "a"))
-		}
-		if isbn != "" {
-			attrs["isbn"] = isbn
-		}
-		if n, ok := bnf.PageCount(r.Get("215", "a")); ok {
-			attrs["page_count"] = n
-		}
-		if price, ok := bnf.PriceEUR(r.Get("010", "d")); ok {
-			attrs["retail_price"] = price
-		}
-		keys := bnfKeys(r.ARK)
-		if isbn != "" {
-			keys = append(keys, matchKey{path: []string{"isbn"}, value: isbn})
 		}
 		n := &node{
 			key: bnfKey(r.ARK), role: model.NodeVolume, typeID: p.d.typeID(typeVolume),
@@ -184,7 +211,7 @@ func (p *planner) addVolumes(recs []bnf.Record, setNumber, lang string, edition 
 		}
 		seen[v.number] = true
 		n = p.add(n)
-		p.link(relContainsVolume, edition.key, n.key, map[string]any{"order": v.number}).orderOfTarget = true
+		p.link(relContainsVolume, edition.key, n.key, rel).orderOfTarget = true
 	}
 }
 

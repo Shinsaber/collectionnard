@@ -57,10 +57,10 @@ var (
 	}
 	// filmCrew: Wikidata properties of the credits, in the order of the credits.
 	filmCrew = []struct{ prop, role string }{
-		{pDirector, "director"}, {pScreenwriter, "screenwriter"}, {pComposer, "composer"}, {pCinematographer, "cinematographer"},
+		{pDirector, "director"}, {pScreenwriter, "writer"}, {pComposer, "composer"}, {pCinematographer, "cinematographer"},
 	}
 	// videoRoles: UNIMARC relator codes (7XX $4) of the credits of a video record.
-	videoRoles = map[string]string{"300": "director", "690": "screenwriter", "230": "composer", "005": "actor", "160": "producer"}
+	videoRoles = map[string]string{"300": "director", "690": "writer", "230": "composer", "005": "actor", "160": "producer"}
 )
 
 // Limits of the credits: the first actors are selected, the next ones proposed unchecked.
@@ -524,7 +524,7 @@ func (p *planner) addVideoReleaseNode(rec *bnf.Record, ark, title, workKey strin
 			key: publisherKey(pub.name), role: model.NodePublisher, typeID: p.d.typeID(typePublisher),
 			attrs: pa, keys: keys, selected: true, parent: release.key, sourceURL: release.sourceURL,
 		})
-		p.link(relVideoPublishedBy, release.key, node.key, map[string]any{"roles": pub.roles})
+		p.link(relPublishedBy, release.key, node.key, map[string]any{"roles": pub.roles})
 	}
 	return release
 }

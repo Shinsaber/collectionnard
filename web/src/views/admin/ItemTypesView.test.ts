@@ -97,9 +97,9 @@ describe("ItemTypesView", () => {
     expect(text).toContain("Édition");
     expect(text).toContain("Tome");
     // x-description du schéma l'emporte sur la description technique.
-    expect(text).toContain("Volume physique individuel (tome, album)");
+    expect(text).toContain("Livre qu'on possède : tome, album");
     expect(text).not.toContain("Description de Volume");
-    expect(text).toMatch(/12 champs : Numéro, Titre, Sous-titre/);
+    expect(text).toMatch(/15 champs : Numéro, Titre, Sous-titre/);
     expect(w.find("ul").text()).toContain("#30");
   });
 

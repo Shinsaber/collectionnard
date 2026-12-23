@@ -436,7 +436,7 @@ describe("DynamicForm", () => {
 });
 
 describe("DynamicForm — tableau d'enum (rôles)", () => {
-  const rolesSchema = fixtures.find((f) => f.name === "created_by")!
+  const rolesSchema = fixtures.find((f) => f.name === "credited")!
     .schema as Schema;
 
   it("rend une sélection multiple ; la vider rend le champ absent", async () => {
@@ -448,5 +448,46 @@ describe("DynamicForm — tableau d'enum (rôles)", () => {
     await select.vm.$emit("update:modelValue", []);
     const emitted = w.emitted("update:modelValue")!;
     expect(emitted[emitted.length - 1]![0]).toEqual({ roles: undefined });
+  });
+});
+
+// Version 1.0, lot 2 : un tome porte un numéro ou un titre (anyOf racine de Volume).
+describe("DynamicForm — au moins un de ces champs", () => {
+  const volume = fixtures.find((f) => f.name === "Volume")!.schema as Schema;
+  const message = "Renseignez au moins un de ces champs : Numéro, Titre";
+  const valid = (w: ReturnType<typeof mountForm>) =>
+    (w.vm as unknown as { validate: () => boolean }).validate();
+
+  it("refuse le formulaire vide, l'erreur sur le premier champ, et l'accepte avec l'un ou l'autre", async () => {
+    const w = mountForm(volume);
+    expect(valid(w)).toBe(false);
+    await flushPromises();
+    const alert = w.find('[data-field="number"] [role="alert"]');
+    expect(alert.text()).toBe(message);
+    expect(w.findAll('[role="alert"]')).toHaveLength(1);
+
+    await w.setProps({ modelValue: { title: { fr: "Akira" } } });
+    w.findComponent(I18nTextField).vm.$emit("update:modelValue", {
+      fr: "Akira",
+    });
+    await flushPromises();
+    expect(w.find('[role="alert"]').exists()).toBe(false);
+    expect(valid(w)).toBe(true);
+    await w.setProps({ modelValue: { number: 3 } });
+    expect(valid(w)).toBe(true);
+  });
+
+  it("montre un nombre tel qu'il est écrit, sans décimales ajoutées", async () => {
+    const shown = (w: ReturnType<typeof mountForm>, key: string) =>
+      (w.find(`[data-field="${key}"] input`).element as HTMLInputElement).value;
+    const w = mountForm(volume, { number: 1, retail_price: 8.7 });
+    await flushPromises();
+    expect([shown(w, "number"), shown(w, "retail_price")]).toEqual([
+      "1",
+      "8.7",
+    ]);
+    const half = mountForm(volume, { number: 12.5 });
+    await flushPromises();
+    expect(shown(half, "number")).toBe("12.5");
   });
 });

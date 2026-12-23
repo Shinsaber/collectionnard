@@ -50,8 +50,8 @@ const patches = (w: Card) =>
   (w.emitted("update:field") ?? []).map(([p]) => p as Partial<SchemaField>);
 
 describe("SchemaFieldConstraints", () => {
-  it("chaîne avec motif (ISBN d'une édition) : libellés, description et contraintes de texte", async () => {
-    const w = await mountConstraints(fieldOf("Edition", "isbn"));
+  it("chaîne avec motif (ISBN d'un tome) : libellés, description et contraintes de texte", async () => {
+    const w = await mountConstraints(fieldOf("Volume", "isbn"));
     expect(valueOf(w, "Libellé FR")).toBe("ISBN");
     expect(valueOf(w, "Description")).toBe("ISBN-13, chiffres seuls");
     expect(valueOf(w, "Motif (regex)")).toBe("^97[89][0-9]{10}$");
@@ -64,7 +64,7 @@ describe("SchemaFieldConstraints", () => {
   });
 
   it("cache ce que les options du builder désactivent", async () => {
-    const w = await mountConstraints(fieldOf("Edition", "isbn"), {
+    const w = await mountConstraints(fieldOf("Volume", "isbn"), {
       labels: false,
       description: false,
       pattern: false,
@@ -99,7 +99,7 @@ describe("SchemaFieldConstraints", () => {
   });
 
   it("une description vidée est émise comme null", async () => {
-    const w = await mountConstraints(fieldOf("Edition", "isbn"));
+    const w = await mountConstraints(fieldOf("Volume", "isbn"));
     await input(w, "Description").setValue("");
     expect(patches(w)).toEqual([{ description: null }]);
   });

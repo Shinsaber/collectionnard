@@ -158,7 +158,7 @@ colonne `attributes_schema` (JSONB). Les instances (Item, ItemRelation, Collecti
 de racine `"type": "object"`, compilable, sans `$ref` externe.
 
 Les mots-clés standards couvrent les besoins du catalogue : `type` (string, integer, number, boolean, object,
-array), `required`, `enum`, `format` (`date`, `uri`…), `minimum` / `maximum`, `minLength`, `pattern`,
+array), `required`, `anyOf` à la racine (« au moins un de ces champs », branches d'un seul `required`), `enum`, `format` (`date`, `uri`…), `minimum` / `maximum`, `minLength`, `pattern`,
 `items`, `description`, `default`. L'« `AttributeDefinition` » des premières versions de ce document était
 une abstraction de ce schéma ; elle n'existe pas dans l'implémentation.
 
@@ -749,7 +749,9 @@ assumée : la 1.0 part d'une base vide.
 - [x] **Lot 0 — Conception** (2026-12-22)
 - [x] **Lot 1 — Socle** (2026-12-22) : `x-label` en liste de gabarits, rang suivant proposé à la création d'une relation,
       retrait d'un champ déclaré par un paquet (`removals`, C-018), garde G17 du vocabulaire commun
-- [ ] **Lot 2 — Commun et livres**
+- [x] **Lot 2 — Commun et livres** (2026-12-23) : paquet `common` (Univers, Saga, Personne, Société et leurs relations, à la
+      place de `people`), livres remis à plat (toujours un Tome, `credited`, `published_by`), « un numéro ou un titre »
+      (`anyOf`) géré par le formulaire
 - [ ] **Lot 3 — Séries et vidéo**
 - [ ] **Lot 4 — Musique et jeux**
 - [ ] **Lot 5 — Ajout groupé**

@@ -154,6 +154,22 @@ export function isCompleteness(schema: unknown): boolean {
   );
 }
 
+/**
+ * Champs dont un au moins est requis (« un numéro ou un titre ») : un `anyOf` à la racine dont chaque
+ * branche ne demande qu'une propriété. [] pour toute autre forme, laissée au serveur.
+ */
+export function requiredOneOf(schema: Schema | null | undefined): string[] {
+  const branches = schema?.anyOf;
+  if (!Array.isArray(branches)) return [];
+  const keys = (branches as Schema[]).map((b) => {
+    const required = b?.required as string[] | undefined;
+    return Object.keys(b ?? {}).length === 1 && required?.length === 1
+      ? required[0]!
+      : null;
+  });
+  return keys.every((k) => k !== null) ? keys : [];
+}
+
 /** Nombre maximal de clés de `x-sort` (`model.MaxSortKeys` côté Go). */
 export const MAX_SORT_KEYS = 3;
 

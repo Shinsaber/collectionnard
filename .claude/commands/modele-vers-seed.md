@@ -10,7 +10,7 @@ migration `db/migrations/NNN_*.sql`, jamais une édition de `001_init.sql`.
 Produis :
 
 1. Un **paquet de domaine** `server/internal/domains/packages/<domaine>.json` (format de l'import, `package_version: 1`,
-   `requires` si le modèle réutilise `people` ou un autre paquet) : `item_types` avec leur `attributes_schema` JSON Schema
+   `requires` si le modèle réutilise `common` ou un autre paquet) : `item_types` avec leur `attributes_schema` JSON Schema
    complet (`required`, `properties`, `enum`, `x-order`, `x-labels` fr + en, `x-title` / `x-description`, `x-enum-labels`,
    `x-widget` (`i18n-text`, `image-gallery`, `links`), `x-image-categories`, `x-identifier` sur les identifiants,
    `external_ids` et `sources`) ; `relation_types` avec `source_item_type_ids` / `target_item_type_ids` (plusieurs permis)

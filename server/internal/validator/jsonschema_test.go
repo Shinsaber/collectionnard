@@ -70,6 +70,20 @@ func TestValidateAttributes(t *testing.T) {
 	}
 }
 
+func TestFormatValidationError_AnyOf(t *testing.T) {
+	schema := json.RawMessage(`{"type":"object","properties":{"number":{"type":"number"},"title":{"type":"string"}},"anyOf":[{"required":["number"]},{"required":["title"]}]}`)
+	if err := ValidateAttributes(schema, json.RawMessage(`{"title":"Akira"}`)); err != nil {
+		t.Fatal(err)
+	}
+	err := ValidateAttributes(schema, json.RawMessage(`{}`))
+	if err == nil {
+		t.Fatal("neither number nor title: accepted")
+	}
+	if got, want := FormatValidationError(err)["/"], "missing properties: 'number' or missing properties: 'title'"; got != want {
+		t.Errorf("message = %q, want %q", got, want)
+	}
+}
+
 func TestCompileCache(t *testing.T) {
 	schema := json.RawMessage(`{"type":"object","properties":{"n":{"type":"integer"}}}`)
 	first, err := compile(schema)

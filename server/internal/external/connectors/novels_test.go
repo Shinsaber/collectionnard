@@ -8,6 +8,7 @@ import (
 
 	"github.com/shinsaber/colec/internal/external/connectors/connectorstest"
 	"github.com/shinsaber/colec/internal/model"
+	"github.com/shinsaber/colec/internal/validator"
 )
 
 // Réponses réelles enregistrées le 2026-10-17 (testdata/novel_*, wikidata_*_novels.json).
@@ -106,7 +107,7 @@ func TestNovelsPreview(t *testing.T) {
 	if work.ItemTypeID != connectorstest.TypeID(t, "Novel") {
 		t.Fatalf("work: %+v", work)
 	}
-	for k, want := range map[string]any{"form": "novel", "original_language": "fr", "first_publication_year": float64(1942)} {
+	for k, want := range map[string]any{"form": "novel", "original_language": "fr", "release_year": float64(1942)} {
 		if got := jsonValue(t, work.Attributes, k); got != want {
 			t.Errorf("work %s = %v, want %v", k, got, want)
 		}
@@ -115,9 +116,26 @@ func TestNovelsPreview(t *testing.T) {
 		t.Errorf("cycle → Saga: %+v", s)
 	}
 	folio := nodes["bnf:cb436623939"]
-	for k, want := range map[string]any{"isbn": "9782070453177", "collection": "Collection Folio", "language": "fr", "retail_price": 8.7} {
+	for k, want := range map[string]any{"collection": "Collection Folio", "language": "fr", "volume_count": float64(1), "isbn": nil, "retail_price": nil} {
 		if got := jsonValue(t, folio.Attributes, k); got != want {
 			t.Errorf("Folio %s = %v, want %v", k, got, want)
+		}
+	}
+	// Le livre lui-même est le seul tome de son édition, sans numéro.
+	book := nodes["bnf:cb436623939#volume"]
+	if book.Role != model.NodeVolume || book.Parent != "bnf:cb436623939" || !book.Selected {
+		t.Errorf("only volume: %+v", book)
+	}
+	for k, want := range map[string]any{"isbn": "9782070453177", "retail_price": 8.7, "release_year": float64(2013), "number": nil} {
+		if got := jsonValue(t, book.Attributes, k); got != want {
+			t.Errorf("volume %s = %v, want %v", k, got, want)
+		}
+	}
+	its, _ := connectorstest.Domain(t)
+	for _, n := range plan.Nodes {
+		i := slices.IndexFunc(its, func(it model.ItemType) bool { return it.ID == n.ItemTypeID })
+		if err := validator.ValidateAttributes(its[i].AttributesSchema, n.Attributes); err != nil {
+			t.Errorf("node %s invalid: %v", n.Key, err)
 		}
 	}
 	if jsonValue(t, nodes["bnf:cb35215528k"].Attributes, "language") != "en" {
@@ -125,13 +143,13 @@ func TestNovelsPreview(t *testing.T) {
 	}
 
 	// Relations : cycle (ordre 1), auteur, traducteur et préfacier de la traduction.
-	createdBy := connectorstest.TypeID(t, "created_by")
+	credited := connectorstest.TypeID(t, "credited")
 	containsWork := connectorstest.TypeID(t, "contains_work")
 	roles := map[string]string{}
 	order := ""
 	for _, r := range plan.Relations {
 		switch r.RelationTypeID {
-		case createdBy:
+		case credited:
 			roles[r.From+" → "+r.To] = string(r.Attributes)
 		case containsWork:
 			if r.From == "wikidata:"+cycleAbsurd {

@@ -1,7 +1,7 @@
 // Régénère tests/fixtures/seed-schemas.json depuis les paquets de domaine (méta-types b…, c…, d…,
 // types d'avis f1…).
 // Usage (depuis web/) :
-//   node scripts/seed-fixtures.mjs tests/fixtures/seed-schemas.json ../server/internal/domains/packages/{collections,tv,people,video,books,music,games}.json
+//   node scripts/seed-fixtures.mjs tests/fixtures/seed-schemas.json ../server/internal/domains/packages/{collections,common,tv,video,books,music,games}.json
 //   npx prettier --write tests/fixtures/seed-schemas.json
 import { readFileSync, writeFileSync } from "node:fs";
 import process from "node:process";

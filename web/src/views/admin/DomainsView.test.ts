@@ -73,16 +73,16 @@ describe("DomainsView", () => {
 
   it("affiche les paquets requis et leur rapport dans la simulation", async () => {
     api.list.mockResolvedValue([
-      info("books", "Livres", ["people"]),
-      info("people", "Personnes et éditeurs"),
+      info("books", "Livres", ["common"]),
+      info("common", "Socle commun"),
     ]);
     api.install.mockResolvedValue(
-      report("books", ["Manga"], [report("people", ["Person", "Publisher"])]),
+      report("books", ["Manga"], [report("common", ["Person", "Publisher"])]),
     );
     const w = mount(DomainsView, { global: { plugins: [ElementPlus] } });
     await flushPromises();
     expect(w.find('[data-test="requires"]').text()).toBe(
-      "Requiert : Personnes et éditeurs (installé avec)",
+      "Requiert : Socle commun (installé avec)",
     );
     // Audit U-048 : « Simuler » et « Installer », répétés pour chaque domaine, nomment le leur.
     expect(
@@ -90,7 +90,7 @@ describe("DomainsView", () => {
         .findAll("button")
         .filter((b) => b.text() === "Simuler")
         .map((b) => b.attributes("aria-label")),
-    ).toEqual(["Simuler : Livres", "Simuler : Personnes et éditeurs"]);
+    ).toEqual(["Simuler : Livres", "Simuler : Socle commun"]);
     expect(
       w
         .findAll("button")
@@ -109,7 +109,7 @@ describe("DomainsView", () => {
     );
     const req = w.find('[data-test="required-report"]');
     expect(req.text()).toContain(
-      "Paquet requis, installé d'abord : Personnes et éditeurs",
+      "Paquet requis, installé d'abord : Socle commun",
     );
     expect(req.text()).toContain("Publisher");
     expect(w.text()).toContain("Manga");
@@ -119,7 +119,7 @@ describe("DomainsView", () => {
   it("pendant une installation, aucune autre action de la page", async () => {
     api.list.mockResolvedValue([
       info("books", "Livres"),
-      info("people", "Personnes et éditeurs"),
+      info("common", "Socle commun"),
     ]);
     let installed!: (r: DomainInstallReport) => void;
     api.install.mockReturnValueOnce(new Promise((r) => (installed = r)));

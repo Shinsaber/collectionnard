@@ -392,7 +392,7 @@ Le système repose sur un **pattern unique à 3 niveaux** : des méta-types déf
 
 Les items forment un **graphe orienté libre** : un même épisode peut être atteint via une diffusion TV et un DVD. Voir l'endpoint `GET /items/{id}/graph`.
 
-Les méta-types sont livrés par **paquets de domaine** (`collections`, `tv`, `people`, `books`, `music`, `video`, `games`),
+Les méta-types sont livrés par **paquets de domaine** (`collections`, `common`, `tv`, `books`, `music`, `video`, `games`),
 installés depuis la page « Domaines » et mis à jour par fusion ; les connecteurs de la page « Sources externes » remplissent le
 catalogue depuis des bases ouvertes (Wikidata, BnF, MusicBrainz, TVmaze).
 

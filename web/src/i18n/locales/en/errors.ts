@@ -4,6 +4,7 @@ const en: typeof fr = {
   unknown: "Unknown error",
   network: "Server unreachable",
   required: "This field is required",
+  requiredOneOf: "Fill in at least one of these fields: {fields}",
   check: {
     type: "Expected type: {type}",
     enum: "Value not allowed",

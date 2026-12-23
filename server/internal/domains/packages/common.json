@@ -1,0 +1,1147 @@
+{
+  "format": "collectionnard.domain",
+  "version": 1,
+  "id": "common",
+  "package_version": 1,
+  "title": {
+    "fr": "Socle commun",
+    "en": "Common types"
+  },
+  "description": {
+    "fr": "Types partagés par les domaines : univers et sagas, personnes, sociétés, et les relations qui les lient aux œuvres. Requis par les livres, la vidéo, les séries et les jeux.",
+    "en": "Types shared by the domains: universes and sagas, people, companies, and the relations linking them to works. Required by books, video, series and games."
+  },
+  "item_types": [
+    {
+      "id": "b0000000-0000-0000-0000-000000000010",
+      "name": "Universe",
+      "description": "Univers / franchise regroupant des œuvres",
+      "display_order": 40,
+      "attributes_schema": {
+        "type": "object",
+        "x-label": "{title}",
+        "x-order": [
+          "title",
+          "description",
+          "images",
+          "links",
+          "external_ids",
+          "sources"
+        ],
+        "x-title": {
+          "en": "Universe",
+          "fr": "Univers"
+        },
+        "required": [
+          "title"
+        ],
+        "x-labels": {
+          "en": {
+            "title": "Title",
+            "images": "Images",
+            "sources": "Sources",
+            "description": "Description",
+            "external_ids": "External IDs",
+            "links": "Links"
+          },
+          "fr": {
+            "title": "Titre",
+            "images": "Images",
+            "sources": "Sources",
+            "description": "Description",
+            "external_ids": "Identifiants externes",
+            "links": "Liens"
+          }
+        },
+        "properties": {
+          "title": {
+            "type": "object",
+            "x-widget": "i18n-text",
+            "properties": {
+              "en": {
+                "type": "string"
+              },
+              "fr": {
+                "type": "string"
+              }
+            },
+            "propertyNames": {
+              "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$"
+            },
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "images": {
+            "type": "object",
+            "x-widget": "image-gallery",
+            "properties": {
+              "logo": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "banner": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "poster": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "default_image": {
+                "type": "string"
+              }
+            },
+            "x-image-categories": {
+              "logo": {
+                "label": {
+                  "fr": "Logo",
+                  "en": "Logo"
+                },
+                "ratio": "1/1"
+              },
+              "banner": {
+                "label": {
+                  "fr": "Bannière",
+                  "en": "Banner"
+                },
+                "ratio": "3/1"
+              },
+              "poster": {
+                "label": {
+                  "fr": "Affiche",
+                  "en": "Poster"
+                },
+                "ratio": "2/3"
+              }
+            },
+            "additionalProperties": false
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "source"
+              ],
+              "properties": {
+                "source": {
+                  "enum": [
+                    "wikidata",
+                    "bnf",
+                    "manual"
+                  ],
+                  "type": "string"
+                },
+                "retrieved_at": {
+                  "type": "string",
+                  "format": "date"
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "description": {
+            "type": "object",
+            "x-widget": "i18n-text",
+            "properties": {
+              "en": {
+                "type": "string"
+              },
+              "fr": {
+                "type": "string"
+              }
+            },
+            "propertyNames": {
+              "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$"
+            },
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "external_ids": {
+            "type": "object",
+            "properties": {
+              "bnf_ark": {
+                "type": "string",
+                "pattern": "^ark:/12148/[a-z0-9]+$",
+                "x-identifier": true
+              },
+              "wikidata": {
+                "type": "string",
+                "pattern": "^Q[1-9][0-9]*$",
+                "x-identifier": true
+              }
+            },
+            "additionalProperties": false
+          },
+          "links": {
+            "type": "array",
+            "x-widget": "links",
+            "items": {
+              "type": "object",
+              "required": [
+                "url"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "label": {
+                  "type": "string"
+                },
+                "url": {
+                  "type": "string",
+                  "format": "uri"
+                }
+              }
+            }
+          }
+        },
+        "x-description": {
+          "en": "Franchise grouping works and sagas",
+          "fr": "Franchise regroupant des œuvres et des sagas"
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "b0000000-0000-0000-0000-000000000011",
+      "review_type_id": "f1000000-0000-0000-0000-000000000008",
+      "name": "Saga",
+      "description": "Suite d'œuvres ou arc narratif : trilogie, cycle, série de jeux…",
+      "display_order": 50,
+      "attributes_schema": {
+        "type": "object",
+        "x-label": "{title}",
+        "x-order": [
+          "title",
+          "description",
+          "images",
+          "links",
+          "external_ids",
+          "sources"
+        ],
+        "x-title": {
+          "en": "Saga",
+          "fr": "Saga"
+        },
+        "required": [
+          "title"
+        ],
+        "x-labels": {
+          "en": {
+            "title": "Title",
+            "images": "Images",
+            "sources": "Sources",
+            "description": "Description",
+            "external_ids": "External IDs",
+            "links": "Links"
+          },
+          "fr": {
+            "title": "Titre",
+            "images": "Images",
+            "sources": "Sources",
+            "description": "Description",
+            "external_ids": "Identifiants externes",
+            "links": "Liens"
+          }
+        },
+        "properties": {
+          "title": {
+            "type": "object",
+            "x-widget": "i18n-text",
+            "properties": {
+              "en": {
+                "type": "string"
+              },
+              "fr": {
+                "type": "string"
+              }
+            },
+            "propertyNames": {
+              "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$"
+            },
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "images": {
+            "type": "object",
+            "x-widget": "image-gallery",
+            "properties": {
+              "illustration": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "default_image": {
+                "type": "string"
+              }
+            },
+            "x-image-categories": {
+              "illustration": {
+                "label": {
+                  "fr": "Illustration",
+                  "en": "Illustration"
+                },
+                "ratio": "16/9"
+              }
+            },
+            "additionalProperties": false
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "source"
+              ],
+              "properties": {
+                "source": {
+                  "enum": [
+                    "wikidata",
+                    "bnf",
+                    "manual"
+                  ],
+                  "type": "string"
+                },
+                "retrieved_at": {
+                  "type": "string",
+                  "format": "date"
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "description": {
+            "type": "object",
+            "x-widget": "i18n-text",
+            "properties": {
+              "en": {
+                "type": "string"
+              },
+              "fr": {
+                "type": "string"
+              }
+            },
+            "propertyNames": {
+              "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$"
+            },
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "external_ids": {
+            "type": "object",
+            "properties": {
+              "bnf_ark": {
+                "type": "string",
+                "pattern": "^ark:/12148/[a-z0-9]+$",
+                "x-identifier": true
+              },
+              "wikidata": {
+                "type": "string",
+                "pattern": "^Q[1-9][0-9]*$",
+                "x-identifier": true
+              }
+            },
+            "additionalProperties": false
+          },
+          "links": {
+            "type": "array",
+            "x-widget": "links",
+            "items": {
+              "type": "object",
+              "required": [
+                "url"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "label": {
+                  "type": "string"
+                },
+                "url": {
+                  "type": "string",
+                  "format": "uri"
+                }
+              }
+            }
+          }
+        },
+        "x-description": {
+          "fr": "Suite d'œuvres ou arc narratif : trilogie de films, cycle de romans, série de jeux…",
+          "en": "Series of works or story arc: film trilogy, novel cycle, game series…"
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "b0000000-0000-0000-0000-000000000016",
+      "name": "Person",
+      "description": "Personne : auteur, scénariste, dessinateur, traducteur, réalisateur, acteur, compositeur…",
+      "display_order": 130,
+      "attributes_schema": {
+        "type": "object",
+        "x-label": "{first_name} {last_name}",
+        "x-order": [
+          "last_name",
+          "first_name",
+          "native_name",
+          "nationality",
+          "birth_date",
+          "biography",
+          "images",
+          "links",
+          "external_ids",
+          "sources"
+        ],
+        "x-title": {
+          "en": "Person",
+          "fr": "Personne"
+        },
+        "required": [
+          "last_name"
+        ],
+        "x-labels": {
+          "en": {
+            "images": "Images",
+            "sources": "Sources",
+            "biography": "Biography",
+            "last_name": "Last name",
+            "birth_date": "Birth date",
+            "first_name": "First name",
+            "nationality": "Nationality (country code)",
+            "native_name": "Native name",
+            "external_ids": "External IDs",
+            "links": "Links"
+          },
+          "fr": {
+            "images": "Images",
+            "sources": "Sources",
+            "biography": "Biographie",
+            "last_name": "Nom",
+            "birth_date": "Date de naissance",
+            "first_name": "Prénom",
+            "nationality": "Nationalité (code pays)",
+            "native_name": "Nom natif",
+            "external_ids": "Identifiants externes",
+            "links": "Liens"
+          }
+        },
+        "properties": {
+          "images": {
+            "type": "object",
+            "x-widget": "image-gallery",
+            "properties": {
+              "portrait": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "default_image": {
+                "type": "string"
+              }
+            },
+            "x-image-categories": {
+              "portrait": {
+                "label": {
+                  "fr": "Portrait",
+                  "en": "Portrait"
+                },
+                "ratio": "3/4"
+              }
+            },
+            "additionalProperties": false
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "source"
+              ],
+              "properties": {
+                "source": {
+                  "enum": [
+                    "wikidata",
+                    "bnf",
+                    "manual"
+                  ],
+                  "type": "string"
+                },
+                "retrieved_at": {
+                  "type": "string",
+                  "format": "date"
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "biography": {
+            "type": "object",
+            "x-widget": "i18n-text",
+            "properties": {
+              "en": {
+                "type": "string"
+              },
+              "fr": {
+                "type": "string"
+              }
+            },
+            "propertyNames": {
+              "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$"
+            },
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "last_name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "birth_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "first_name": {
+            "type": "string"
+          },
+          "nationality": {
+            "type": "string",
+            "pattern": "^[A-Z]{2}$",
+            "description": "ISO 3166-1 alpha-2"
+          },
+          "native_name": {
+            "type": "string"
+          },
+          "external_ids": {
+            "type": "object",
+            "properties": {
+              "bnf_ark": {
+                "type": "string",
+                "pattern": "^ark:/12148/[a-z0-9]+$",
+                "x-identifier": true
+              },
+              "wikidata": {
+                "type": "string",
+                "pattern": "^Q[1-9][0-9]*$",
+                "x-identifier": true
+              }
+            },
+            "additionalProperties": false
+          },
+          "links": {
+            "type": "array",
+            "x-widget": "links",
+            "items": {
+              "type": "object",
+              "required": [
+                "url"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "label": {
+                  "type": "string"
+                },
+                "url": {
+                  "type": "string",
+                  "format": "uri"
+                }
+              }
+            }
+          }
+        },
+        "x-description": {
+          "en": "Person: author, writer, artist, translator, director, actor, composer…",
+          "fr": "Personne : auteur, scénariste, dessinateur, traducteur, réalisateur, acteur, compositeur…"
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "b0000000-0000-0000-0000-000000000017",
+      "name": "Publisher",
+      "description": "Société : maison d'édition, éditeur vidéo ou de jeux, studio, constructeur",
+      "display_order": 140,
+      "attributes_schema": {
+        "type": "object",
+        "x-label": "{name}",
+        "x-order": [
+          "name",
+          "country",
+          "website",
+          "description",
+          "images",
+          "links",
+          "external_ids",
+          "sources"
+        ],
+        "x-title": {
+          "en": "Company",
+          "fr": "Société"
+        },
+        "required": [
+          "name"
+        ],
+        "x-labels": {
+          "en": {
+            "name": "Name",
+            "images": "Images",
+            "country": "Country (code)",
+            "sources": "Sources",
+            "website": "Website",
+            "description": "Description",
+            "external_ids": "External IDs",
+            "links": "Links"
+          },
+          "fr": {
+            "name": "Nom",
+            "images": "Images",
+            "country": "Pays (code)",
+            "sources": "Sources",
+            "website": "Site web",
+            "description": "Description",
+            "external_ids": "Identifiants externes",
+            "links": "Liens"
+          }
+        },
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "images": {
+            "type": "object",
+            "x-widget": "image-gallery",
+            "properties": {
+              "logo": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "default_image": {
+                "type": "string"
+              }
+            },
+            "x-image-categories": {
+              "logo": {
+                "label": {
+                  "fr": "Logo",
+                  "en": "Logo"
+                },
+                "ratio": "1/1"
+              }
+            },
+            "additionalProperties": false
+          },
+          "country": {
+            "type": "string",
+            "pattern": "^[A-Z]{2}$",
+            "description": "ISO 3166-1 alpha-2"
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "source"
+              ],
+              "properties": {
+                "source": {
+                  "enum": [
+                    "wikidata",
+                    "bnf",
+                    "manual"
+                  ],
+                  "type": "string"
+                },
+                "retrieved_at": {
+                  "type": "string",
+                  "format": "date"
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "website": {
+            "type": "string",
+            "format": "uri"
+          },
+          "description": {
+            "type": "object",
+            "x-widget": "i18n-text",
+            "properties": {
+              "en": {
+                "type": "string"
+              },
+              "fr": {
+                "type": "string"
+              }
+            },
+            "propertyNames": {
+              "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$"
+            },
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "external_ids": {
+            "type": "object",
+            "properties": {
+              "bnf_ark": {
+                "type": "string",
+                "pattern": "^ark:/12148/[a-z0-9]+$",
+                "x-identifier": true
+              },
+              "wikidata": {
+                "type": "string",
+                "pattern": "^Q[1-9][0-9]*$",
+                "x-identifier": true
+              }
+            },
+            "additionalProperties": false
+          },
+          "links": {
+            "type": "array",
+            "x-widget": "links",
+            "items": {
+              "type": "object",
+              "required": [
+                "url"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "label": {
+                  "type": "string"
+                },
+                "url": {
+                  "type": "string",
+                  "format": "uri"
+                }
+              }
+            }
+          }
+        },
+        "x-description": {
+          "en": "Company: publishing house, video or game publisher, studio, manufacturer",
+          "fr": "Maison d'édition, éditeur vidéo ou de jeux, studio, constructeur (Glénat, TF1 Vidéo, Nintendo…)"
+        },
+        "additionalProperties": false
+      }
+    }
+  ],
+  "collection_types": [],
+  "relation_types": [
+    {
+      "id": "c0000000-0000-0000-0000-000000000010",
+      "name": "contains_saga",
+      "description": "Univers contient une saga",
+      "attributes_schema": {
+        "type": "object",
+        "x-order": [
+          "order"
+        ],
+        "x-sort": [
+          "order"
+        ],
+        "x-title": {
+          "en": "Contains saga",
+          "fr": "Contient la saga"
+        },
+        "x-description": {
+          "fr": "Un univers contient une saga",
+          "en": "A universe contains a saga"
+        },
+        "x-labels": {
+          "en": {
+            "order": "Order"
+          },
+          "fr": {
+            "order": "Ordre"
+          }
+        },
+        "properties": {
+          "order": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "additionalProperties": false
+      },
+      "source_item_type_ids": [
+        "b0000000-0000-0000-0000-000000000010"
+      ],
+      "target_item_type_ids": [
+        "b0000000-0000-0000-0000-000000000011"
+      ]
+    },
+    {
+      "id": "c0000000-0000-0000-0000-000000000011",
+      "name": "contains_work",
+      "description": "Univers ou saga contient une œuvre",
+      "attributes_schema": {
+        "type": "object",
+        "x-order": [
+          "order"
+        ],
+        "x-sort": [
+          "order"
+        ],
+        "x-title": {
+          "en": "Contains work",
+          "fr": "Contient l'œuvre"
+        },
+        "x-description": {
+          "fr": "Un univers ou une saga contient une œuvre",
+          "en": "A universe or a saga contains a work"
+        },
+        "x-labels": {
+          "en": {
+            "order": "Order"
+          },
+          "fr": {
+            "order": "Ordre"
+          }
+        },
+        "properties": {
+          "order": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "additionalProperties": false,
+        "x-completeness": true
+      },
+      "source_item_type_ids": [
+        "b0000000-0000-0000-0000-000000000010",
+        "b0000000-0000-0000-0000-000000000011"
+      ],
+      "target_item_type_ids": [
+        "b0000000-0000-0000-0000-000000000001",
+        "b0000000-0000-0000-0000-000000000012",
+        "b0000000-0000-0000-0000-000000000013",
+        "b0000000-0000-0000-0000-000000000018",
+        "b0000000-0000-0000-0000-000000000030",
+        "b0000000-0000-0000-0000-000000000040"
+      ]
+    },
+    {
+      "id": "c0000000-0000-0000-0000-000000000030",
+      "name": "credited",
+      "description": "Personne créditée d'une œuvre, d'une édition ou d'un tome (rôles)",
+      "attributes_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "x-title": {
+          "fr": "Crédits",
+          "en": "Credits"
+        },
+        "x-description": {
+          "fr": "Auteur, scénariste, dessinateur, traducteur, réalisateur, acteur… d'une œuvre, d'une édition ou d'un tome",
+          "en": "Author, writer, artist, translator, director, actor… of a work, an edition or a volume"
+        },
+        "x-order": [
+          "roles",
+          "character",
+          "order"
+        ],
+        "x-sort": [
+          "order"
+        ],
+        "required": [
+          "roles"
+        ],
+        "properties": {
+          "roles": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "enum": [
+                "author",
+                "writer",
+                "artist",
+                "inker",
+                "colorist",
+                "letterer",
+                "cover_artist",
+                "illustrator",
+                "translator",
+                "preface",
+                "creator",
+                "director",
+                "actor",
+                "composer",
+                "cinematographer",
+                "film_editor",
+                "producer"
+              ]
+            },
+            "x-enum-labels": {
+              "fr": {
+                "author": "Auteur",
+                "writer": "Scénario",
+                "artist": "Dessin",
+                "inker": "Encrage",
+                "colorist": "Couleurs",
+                "letterer": "Lettrage",
+                "cover_artist": "Couverture",
+                "illustrator": "Illustration",
+                "translator": "Traduction",
+                "preface": "Préface",
+                "creator": "Création",
+                "director": "Réalisation",
+                "actor": "Interprétation",
+                "composer": "Musique",
+                "cinematographer": "Image",
+                "film_editor": "Montage",
+                "producer": "Production"
+              },
+              "en": {
+                "author": "Author",
+                "writer": "Writer",
+                "artist": "Artist",
+                "inker": "Inker",
+                "colorist": "Colorist",
+                "letterer": "Letterer",
+                "cover_artist": "Cover artist",
+                "illustrator": "Illustrator",
+                "translator": "Translator",
+                "preface": "Preface",
+                "creator": "Creator",
+                "director": "Director",
+                "actor": "Actor",
+                "composer": "Composer",
+                "cinematographer": "Cinematographer",
+                "film_editor": "Film editor",
+                "producer": "Producer"
+              }
+            },
+            "minItems": 1
+          },
+          "character": {
+            "type": "string"
+          },
+          "order": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "x-labels": {
+          "fr": {
+            "roles": "Rôles",
+            "character": "Personnage",
+            "order": "Ordre dans les crédits"
+          },
+          "en": {
+            "roles": "Roles",
+            "character": "Character",
+            "order": "Billing order"
+          }
+        }
+      },
+      "source_item_type_ids": [
+        "b0000000-0000-0000-0000-000000000001",
+        "b0000000-0000-0000-0000-000000000012",
+        "b0000000-0000-0000-0000-000000000013",
+        "b0000000-0000-0000-0000-000000000014",
+        "b0000000-0000-0000-0000-000000000015",
+        "b0000000-0000-0000-0000-000000000018",
+        "b0000000-0000-0000-0000-000000000030"
+      ],
+      "target_item_type_ids": [
+        "b0000000-0000-0000-0000-000000000016"
+      ]
+    },
+    {
+      "id": "c0000000-0000-0000-0000-000000000031",
+      "name": "published_by",
+      "description": "Société d'une édition, d'un jeu ou d'une plateforme (rôles)",
+      "attributes_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "x-title": {
+          "fr": "Publié par",
+          "en": "Published by"
+        },
+        "x-description": {
+          "fr": "Éditeur, distributeur, développeur ou constructeur d'une édition, d'un jeu ou d'une plateforme",
+          "en": "Publisher, distributor, developer or manufacturer of an edition, a game or a platform"
+        },
+        "x-order": [
+          "roles"
+        ],
+        "properties": {
+          "roles": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "enum": [
+                "publisher",
+                "distributor",
+                "developer",
+                "manufacturer"
+              ]
+            },
+            "x-enum-labels": {
+              "fr": {
+                "publisher": "Édition",
+                "distributor": "Distribution",
+                "developer": "Développement",
+                "manufacturer": "Fabrication"
+              },
+              "en": {
+                "publisher": "Publisher",
+                "distributor": "Distributor",
+                "developer": "Developer",
+                "manufacturer": "Manufacturer"
+              }
+            },
+            "minItems": 1
+          }
+        },
+        "x-labels": {
+          "fr": {
+            "roles": "Rôles"
+          },
+          "en": {
+            "roles": "Roles"
+          }
+        },
+        "required": [
+          "roles"
+        ]
+      },
+      "source_item_type_ids": [
+        "b0000000-0000-0000-0000-000000000005",
+        "b0000000-0000-0000-0000-000000000014",
+        "b0000000-0000-0000-0000-000000000040",
+        "b0000000-0000-0000-0000-000000000041",
+        "b0000000-0000-0000-0000-000000000042"
+      ],
+      "target_item_type_ids": [
+        "b0000000-0000-0000-0000-000000000017"
+      ]
+    },
+    {
+      "id": "c0000000-0000-0000-0000-000000000016",
+      "name": "adapted_as",
+      "description": "Œuvre adaptée en une autre œuvre (anime, film, jeu…)",
+      "attributes_schema": {
+        "type": "object",
+        "x-order": [
+          "adaptation_type"
+        ],
+        "x-title": {
+          "en": "Adapted as",
+          "fr": "Adaptée en"
+        },
+        "x-description": {
+          "fr": "Œuvre adaptée en une autre : roman en film, manga en série, série en jeu…",
+          "en": "Work adapted as another one: novel as a film, manga as a series, series as a game…"
+        },
+        "x-labels": {
+          "en": {
+            "adaptation_type": "Adaptation type"
+          },
+          "fr": {
+            "adaptation_type": "Type d'adaptation"
+          }
+        },
+        "properties": {
+          "adaptation_type": {
+            "enum": [
+              "anime",
+              "live_action",
+              "ova"
+            ],
+            "type": "string",
+            "x-enum-labels": {
+              "en": {
+                "ova": "OVA",
+                "anime": "Anime",
+                "live_action": "Live action"
+              },
+              "fr": {
+                "ova": "OAV",
+                "anime": "Anime",
+                "live_action": "Prises de vues réelles"
+              }
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "source_item_type_ids": [
+        "b0000000-0000-0000-0000-000000000001",
+        "b0000000-0000-0000-0000-000000000012",
+        "b0000000-0000-0000-0000-000000000013",
+        "b0000000-0000-0000-0000-000000000018",
+        "b0000000-0000-0000-0000-000000000030",
+        "b0000000-0000-0000-0000-000000000040"
+      ],
+      "target_item_type_ids": [
+        "b0000000-0000-0000-0000-000000000001",
+        "b0000000-0000-0000-0000-000000000012",
+        "b0000000-0000-0000-0000-000000000013",
+        "b0000000-0000-0000-0000-000000000018",
+        "b0000000-0000-0000-0000-000000000030",
+        "b0000000-0000-0000-0000-000000000040"
+      ]
+    }
+  ],
+  "review_types": [
+    {
+      "id": "f1000000-0000-0000-0000-000000000008",
+      "name": "SagaReview",
+      "description": "Critères d'une saga",
+      "attributes_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "story": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10
+          },
+          "coherence": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10
+          }
+        },
+        "x-order": [
+          "story",
+          "coherence"
+        ],
+        "x-labels": {
+          "fr": {
+            "story": "Histoire",
+            "coherence": "Cohérence"
+          },
+          "en": {
+            "story": "Story",
+            "coherence": "Consistency"
+          }
+        },
+        "x-title": {
+          "fr": "Avis de saga",
+          "en": "Saga review"
+        },
+        "x-description": {
+          "fr": "Critères d'une saga, tous domaines confondus",
+          "en": "Criteria of a saga, whatever its domain"
+        }
+      }
+    }
+  ]
+}

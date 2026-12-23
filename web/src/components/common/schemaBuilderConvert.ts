@@ -2,7 +2,12 @@
 // pures, sorties du composant (audit Q-008). Les mots-clés que l'éditeur ne pilote pas sont
 // conservés (`extra`, `itemsExtra`) et restitués à l'identique.
 import { LANGS } from "@/i18n/langs";
-import { isIdentifier, isThirdParty, linksProperty } from "@/lib/schema";
+import {
+  isIdentifier,
+  isThirdParty,
+  linksProperty,
+  requiredOneOf,
+} from "@/lib/schema";
 import {
   LANG_CODE_PATTERN,
   MANAGED_PROPERTY_KEYS,
@@ -114,6 +119,25 @@ function preservedKeys(
     (type === "object" &&
       ["properties", "additionalProperties", "propertyNames"].includes(k));
   return Object.fromEntries(Object.entries(prop).filter(([k]) => keep(k)));
+}
+
+/**
+ * Mots-clés racine conservés, où un `anyOf` de champs requis (« un numéro ou un titre ») perd les branches des champs
+ * retirés ou renommés : une branche morte rendrait l'autre obligatoire sans le dire.
+ */
+export function rootKeywords(
+  extra: Record<string, unknown>,
+  fields: SchemaField[],
+): Record<string, unknown> {
+  const oneOf = requiredOneOf(extra);
+  if (oneOf.length === 0) return extra;
+  const keys = new Set(fields.map((f) => f.key.trim()));
+  const kept = oneOf.filter((k) => keys.has(k));
+  if (kept.length === oneOf.length) return extra;
+  const pruned = { ...extra };
+  if (kept.length > 1) pruned.anyOf = kept.map((k) => ({ required: [k] }));
+  else delete pruned.anyOf;
+  return pruned;
 }
 
 // ── Fields → schema ─────────────────────────────────────────────────

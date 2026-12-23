@@ -2,7 +2,7 @@
   "format": "collectionnard.domain",
   "version": 1,
   "id": "video",
-  "package_version": 8,
+  "package_version": 9,
   "title": {
     "fr": "Vidéo : films",
     "en": "Video: films"
@@ -12,7 +12,7 @@
     "en": "Films and video releases (DVD, Blu-ray, VHS), also used by series box sets; Wikidata and BnF sources."
   },
   "requires": [
-    "people"
+    "common"
   ],
   "review_types": [
     {
@@ -787,159 +787,6 @@
       ],
       "target_item_type_ids": [
         "b0000000-0000-0000-0000-000000000005"
-      ]
-    },
-    {
-      "id": "c0000000-0000-0000-0000-000000000030",
-      "name": "credited",
-      "description": "Personne au générique d'un film ou d'une série",
-      "attributes_schema": {
-        "type": "object",
-        "additionalProperties": false,
-        "x-title": {
-          "fr": "Au générique",
-          "en": "Credited"
-        },
-        "x-description": {
-          "fr": "Créateur, réalisateur, scénariste, acteur, compositeur… d'un film ou d'une série",
-          "en": "Creator, director, screenwriter, actor, composer… of a film or a series"
-        },
-        "x-order": [
-          "roles",
-          "character",
-          "order"
-        ],
-        "x-sort": [
-          "order"
-        ],
-        "required": [
-          "roles"
-        ],
-        "properties": {
-          "roles": {
-            "type": "array",
-            "uniqueItems": true,
-            "items": {
-              "type": "string",
-              "enum": [
-                "creator",
-                "director",
-                "screenwriter",
-                "actor",
-                "composer",
-                "cinematographer",
-                "producer",
-                "editor"
-              ]
-            },
-            "x-enum-labels": {
-              "fr": {
-                "creator": "Création",
-                "director": "Réalisation",
-                "screenwriter": "Scénario",
-                "actor": "Interprétation",
-                "composer": "Musique",
-                "cinematographer": "Image",
-                "producer": "Production",
-                "editor": "Montage"
-              },
-              "en": {
-                "creator": "Creator",
-                "director": "Director",
-                "screenwriter": "Screenwriter",
-                "actor": "Actor",
-                "composer": "Composer",
-                "cinematographer": "Cinematographer",
-                "producer": "Producer",
-                "editor": "Editor"
-              }
-            },
-            "minItems": 1
-          },
-          "character": {
-            "type": "string"
-          },
-          "order": {
-            "type": "integer",
-            "minimum": 1
-          }
-        },
-        "x-labels": {
-          "fr": {
-            "roles": "Rôles",
-            "character": "Personnage",
-            "order": "Ordre au générique"
-          },
-          "en": {
-            "roles": "Roles",
-            "character": "Character",
-            "order": "Billing order"
-          }
-        }
-      },
-      "source_item_type_ids": [
-        "b0000000-0000-0000-0000-000000000001",
-        "b0000000-0000-0000-0000-000000000030"
-      ],
-      "target_item_type_ids": [
-        "b0000000-0000-0000-0000-000000000016"
-      ]
-    },
-    {
-      "id": "c0000000-0000-0000-0000-000000000031",
-      "name": "published_by",
-      "description": "Édition vidéo publiée ou distribuée par un éditeur",
-      "attributes_schema": {
-        "type": "object",
-        "additionalProperties": false,
-        "x-title": {
-          "fr": "Publiée par",
-          "en": "Published by"
-        },
-        "x-description": {
-          "fr": "Éditeur ou distributeur d'une édition vidéo",
-          "en": "Publisher or distributor of a video release"
-        },
-        "x-order": [
-          "roles"
-        ],
-        "properties": {
-          "roles": {
-            "type": "array",
-            "uniqueItems": true,
-            "items": {
-              "type": "string",
-              "enum": [
-                "publisher",
-                "distributor"
-              ]
-            },
-            "x-enum-labels": {
-              "fr": {
-                "publisher": "Éditeur",
-                "distributor": "Distributeur"
-              },
-              "en": {
-                "publisher": "Publisher",
-                "distributor": "Distributor"
-              }
-            }
-          }
-        },
-        "x-labels": {
-          "fr": {
-            "roles": "Rôles"
-          },
-          "en": {
-            "roles": "Roles"
-          }
-        }
-      },
-      "source_item_type_ids": [
-        "b0000000-0000-0000-0000-000000000005"
-      ],
-      "target_item_type_ids": [
-        "b0000000-0000-0000-0000-000000000017"
       ]
     }
   ]

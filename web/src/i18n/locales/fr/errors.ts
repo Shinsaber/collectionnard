@@ -4,6 +4,7 @@ export default {
   unknown: "Erreur inconnue",
   network: "Serveur injoignable",
   required: "Ce champ est requis",
+  requiredOneOf: "Renseignez au moins un de ces champs : {fields}",
   // Vérification d'un champ contre son schéma avant l'envoi (lib/validateValue.ts).
   check: {
     type: "Type attendu : {type}",

@@ -4,10 +4,6 @@
 # Une ligne par écart connu : « paquet/type.clé : écart | lot qui le corrige ». La liste ne fait que diminuer :
 # corriger un écart oblige à retirer sa ligne, en ajouter une est une décision du mainteneur.
 # À la pose du garde (lot 1 de la version 1.0, 2026-12-22) : les types d'avant la remise à plat. Vide au lot 4.
-books/Edition.language : attendu un code de langue ^[a-z]{2,3}$ | version 1.0, lot 2
-books/Edition.publication_date : remplacée par release_date | version 1.0, lot 2
-books/Novel.first_publication_year : remplacée par release_year | version 1.0, lot 2
-books/Volume.publication_date : remplacée par release_date | version 1.0, lot 2
 games/GameRelease.ean : remplacée par barcode | version 1.0, lot 4
 games/GameRelease.title : attendu un i18n-text | version 1.0, lot 4
 music/Album.first_release_year : remplacée par release_year | version 1.0, lot 4

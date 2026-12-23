@@ -180,7 +180,7 @@ func TestExternal_PreviewAndImport(t *testing.T) {
 	if !slices.ContainsFunc(got.Relations, func(r model.ExportRelation) bool {
 		return r.SourceItemID == rep.ItemIDs["wikidata:Q15051307"] && r.TargetItemID == rep.ItemIDs["wikidata:Q208582"]
 	}) {
-		t.Error("created_by relation missing from the import file")
+		t.Error("credited relation missing from the import file")
 	}
 
 	resp, body = callExternal(t, mock, src, "POST", "/api/v1/external/bd-manga/import", admin, importBody)

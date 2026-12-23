@@ -50,7 +50,7 @@ func counts(rep *model.ImportReport, entity string) model.ImportCounts {
 
 func TestExportCatalog_Seed(t *testing.T) {
 	cat := exportNow(t, seededStore(t, "colec_test_export"))
-	if cat.Format != model.CatalogFormat || len(cat.ItemTypes) != 8 || len(cat.RelationTypes) != 7 || // tv + video + people
+	if cat.Format != model.CatalogFormat || len(cat.ItemTypes) != 10 || len(cat.RelationTypes) != 10 || // tv + video + common
 		len(cat.CollectionTypes) != 3 || len(cat.Items) != 8 || len(cat.Relations) != 10 {
 		t.Fatalf("unexpected sizes: %d types, %d relation types, %d collection types, %d items, %d relations",
 			len(cat.ItemTypes), len(cat.RelationTypes), len(cat.CollectionTypes), len(cat.Items), len(cat.Relations))
@@ -412,7 +412,7 @@ func TestSeedBDManga_Valid(t *testing.T) {
 	if err != nil || len(rep.Errors) != 0 {
 		t.Fatalf("seed BD invalid: %v %+v", err, rep.Errors)
 	}
-	if c := counts(rep, model.EntityItems); c.Unchanged != 8+21+12 { // TV, BD / Manga, romans
+	if c := counts(rep, model.EntityItems); c.Unchanged != 8+21+13 { // TV, BD / Manga, romans
 		t.Errorf("items: %+v", c)
 	}
 
@@ -420,6 +420,6 @@ func TestSeedBDManga_Valid(t *testing.T) {
 	uderzo := uuid.MustParse("e0000000-0000-0000-0000-000000000123")
 	rels, err := bd.ListItemRelations(ctx, uderzo, nil)
 	if err != nil || len(rels) != 1 || string(rels[0].Attributes) != `{"roles": ["writer", "artist"]}` {
-		t.Errorf("created_by roles: %v %+v", err, rels)
+		t.Errorf("credited roles: %v %+v", err, rels)
 	}
 }

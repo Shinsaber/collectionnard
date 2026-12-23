@@ -3,6 +3,7 @@ import ElementPlus from "element-plus";
 import { describe, expect, it } from "vitest";
 import { nextTick } from "vue";
 import fixtures from "../../../tests/fixtures/seed-schemas.json";
+import { labelTemplates } from "@/lib/schema";
 import SchemaRootCard from "./SchemaRootCard.vue";
 
 type Root = Record<string, unknown>;
@@ -12,14 +13,14 @@ const schema = (name: string) =>
 const ownership = schema("Ownership"); // x-lendable
 const wishlist = schema("Wishlist"); // x-reservable
 const containsVolume = schema("contains_volume"); // x-completeness
-const volume = schema("Volume"); // x-label « {number}. {title} »
+const volume = schema("Volume"); // x-label : trois gabarits
 
 type Props = InstanceType<typeof SchemaRootCard>["$props"];
 
 /** Props tirées d'un schéma réel, comme SchemaBuilder les passe. */
 function propsOf(root: Root, over: Partial<Props> = {}) {
   return {
-    xLabel: (root["x-label"] as string | undefined) ?? "",
+    xLabel: labelTemplates(root).join("\n"),
     title: (root["x-title"] as Record<string, string> | undefined) ?? {},
     description:
       (root["x-description"] as Record<string, string> | undefined) ?? {},
@@ -86,7 +87,9 @@ describe("SchemaRootCard", () => {
     expect(
       w.findAll("label").some((l) => l.text().startsWith("Nom affiché")),
     ).toBe(false);
-    expect(inputValue(w, "Libellé des instances")).toBe("{number}. {title}");
+    expect(inputValue(w, "Libellé des instances")).toBe(
+      "{number}. {title}\n{title}\n#{number}",
+    );
     expect(w.find('[data-test="x-completeness"]').exists()).toBe(false);
     expect(w.find('[data-test="x-lendable"]').exists()).toBe(false);
   });

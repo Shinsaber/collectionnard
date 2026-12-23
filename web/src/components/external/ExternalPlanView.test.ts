@@ -96,8 +96,8 @@ describe("ExternalPlanView", () => {
     expect(text).toContain("Édition : Dragon Ball");
     expect(text).toContain("Tomes (3)");
     expect(w.findAll('[data-test="plan-edition"]')).toHaveLength(1);
-    // Rôles de la relation au parent, traduits (x-enum-labels de created_by).
-    expect(rowOf(w, "Akira Toriyama").text()).toContain("Auteur, Dessinateur");
+    // Rôles de la relation au parent, traduits (x-enum-labels de credited).
+    expect(rowOf(w, "Akira Toriyama").text()).toContain("Auteur, Dessin");
     expect(rowOf(w, "Glénat").text()).toContain("À compléter");
     expect(rowOf(w, "2. Dragon Ball").text()).toContain("Réimpression");
     expect(w.find('[data-test="plan-count"]').text()).toBe(

@@ -156,17 +156,23 @@ describe("ProposalChanges", () => {
     w.unmount();
   });
 
-  it("refuse une correction qui vide un champ requis", async () => {
+  it("refuse une correction qui vide le numéro et le titre du tome (un des deux est requis)", async () => {
     const w = mountChanges({ editable: true });
     await w.find('[data-test="edit-entry-1"]').trigger("click");
     await flushPromises();
     await setNumber("");
+    const title = document.body.querySelector<HTMLInputElement>(
+      '.el-dialog [data-field="title"] input, .el-dialog [data-field="title"] textarea',
+    )!;
+    title.value = "";
+    title.dispatchEvent(new Event("input"));
+    await flushPromises();
     dialogButton("Enregistrer").click();
     await flushPromises();
     expect(w.emitted("update:payload")).toBeUndefined();
     expect(
       document.body.querySelector('.el-dialog [role="alert"]')?.textContent,
-    ).toBe("Ce champ est requis");
+    ).toBe("Renseignez au moins un de ces champs : Numéro, Titre");
     w.unmount();
   });
 });

@@ -90,7 +90,7 @@ const props = defineProps<{
   publisherField?: string | null;
 }>();
 const emit = defineEmits<{
-  "update:modelValue": [value: Record<string, string>];
+  "update:modelValue": [value: Record<string, string> | undefined];
   blur: [];
   /** Texte lu à mettre dans le champ réservé au texte d'un éditeur, dans la langue de l'onglet. */
   "to-publisher": [lang: Lang, text: string];
@@ -115,7 +115,12 @@ function text(l: string): string {
   return value()[l] ?? "";
 }
 
+// Une langue vidée est retirée, un texte sans aucune langue redevient absent : `required` et « au moins un de ces
+// champs » les voient vides, comme le serveur.
 function set(l: string, v: string) {
-  emit("update:modelValue", { ...value(), [l]: v });
+  const next = Object.fromEntries(
+    Object.entries({ ...value(), [l]: v }).filter(([, text]) => text),
+  );
+  emit("update:modelValue", Object.keys(next).length ? next : undefined);
 }
 </script>

@@ -58,8 +58,8 @@ const publishedAs = relationType(
   [B("12"), B("13"), B("18")],
   [B("14")],
 );
-const createdBy = relationType(
-  "created_by",
+const credited = relationType(
+  "credited",
   [B("12"), B("13"), B("14"), B("18")],
   [B("16")],
 );
@@ -151,7 +151,7 @@ describe("RelationCreateDialog", () => {
     setActivePinia(createPinia());
     Object.values(api).forEach((m) => m.mockReset());
     api.relationTypes.mockResolvedValue(
-      page([publishedAs, createdBy, containsVolume, containsTrack]),
+      page([publishedAs, credited, containsVolume, containsTrack]),
     );
     api.items.mockImplementation(({ item_type_id }: { item_type_id: string }) =>
       Promise.resolve(
@@ -176,7 +176,7 @@ describe("RelationCreateDialog", () => {
     expect(api.relationTypes).toHaveBeenCalled();
     expect(optionTexts()).toEqual([
       "Publiée en",
-      "Créée par",
+      "Crédits",
       "Contient le tome",
     ]);
     expect(optionTexts()).not.toContain("Contient la piste");
@@ -283,7 +283,7 @@ describe("RelationCreateDialog", () => {
 
   it("refuse une relation dont un attribut requis manque", async () => {
     const w = await openDialog();
-    await pick("Créée par");
+    await pick("Crédits");
     await pick("René Goscinny");
     expect(createButton().disabled).toBe(false);
     createButton().click();

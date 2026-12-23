@@ -2,7 +2,7 @@
   "format": "collectionnard.domain",
   "version": 1,
   "id": "games",
-  "package_version": 7,
+  "package_version": 8,
   "title": {
     "fr": "Jeux vidéo",
     "en": "Video games"
@@ -12,7 +12,7 @@
     "en": "Games, releases (cartridges, discs, codes) and platforms linked to their manufacturer; Wikidata and BnF sources."
   },
   "requires": [
-    "people"
+    "common"
   ],
   "review_types": [
     {
@@ -948,75 +948,6 @@
       ],
       "target_item_type_ids": [
         "b0000000-0000-0000-0000-000000000042"
-      ]
-    },
-    {
-      "id": "c0000000-0000-0000-0000-000000000042",
-      "name": "produced_by",
-      "description": "Jeu, édition ou plateforme d'une société",
-      "attributes_schema": {
-        "type": "object",
-        "additionalProperties": false,
-        "x-title": {
-          "fr": "Produit par",
-          "en": "Produced by"
-        },
-        "x-description": {
-          "fr": "Développeur, éditeur, distributeur ou constructeur",
-          "en": "Developer, publisher, distributor or manufacturer"
-        },
-        "x-order": [
-          "roles"
-        ],
-        "required": [
-          "roles"
-        ],
-        "properties": {
-          "roles": {
-            "type": "array",
-            "uniqueItems": true,
-            "items": {
-              "type": "string",
-              "enum": [
-                "developer",
-                "publisher",
-                "distributor",
-                "manufacturer"
-              ]
-            },
-            "x-enum-labels": {
-              "fr": {
-                "developer": "Développement",
-                "publisher": "Édition",
-                "distributor": "Distribution",
-                "manufacturer": "Fabrication"
-              },
-              "en": {
-                "developer": "Developer",
-                "publisher": "Publisher",
-                "distributor": "Distributor",
-                "manufacturer": "Manufacturer"
-              }
-            },
-            "minItems": 1
-          }
-        },
-        "x-labels": {
-          "fr": {
-            "roles": "Rôles"
-          },
-          "en": {
-            "roles": "Roles"
-          }
-        }
-      },
-      "source_item_type_ids": [
-        "b0000000-0000-0000-0000-000000000040",
-        "b0000000-0000-0000-0000-000000000041",
-        "b0000000-0000-0000-0000-000000000042"
-      ],
-      "target_item_type_ids": [
-        "b0000000-0000-0000-0000-000000000017"
       ]
     }
   ]

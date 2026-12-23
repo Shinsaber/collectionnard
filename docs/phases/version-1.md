@@ -98,6 +98,23 @@ Manga / BD / Roman
 | `Volume` | `number` et `title` facultatifs, **l'un des deux au moins** (`anyOf`). `number` devient décimal (tome 10,5). Gagne `collection_number`, `release_year` et `variant` (texte : couverture alternative). |
 | `contains_volume` | Garde `order` (`x-sort`), qui devient décimal comme `number` ; `x-completeness` inchangé. |
 
+**Livré par le lot 2** (2026-12-23), avec ces choix faits en codant :
+
+- `produced_by` (jeux) rejoint `published_by` dès ce lot : la cible est la même, et le rôle y est toujours requis.
+- Une seule clé pour l'écriture d'un scénario, `writer` : `screenwriter` (films) disparaît. Le monteur d'un film devient
+  `film_editor`, pour ne pas se lire « éditeur ».
+- `credited` accepte aussi un Tome : le dessinateur d'une couverture alternative.
+- Formats d'édition en anglais comme le reste : `pocket`, `large_format`. L'état d'une édition accepte `cancelled`.
+- `Saga` a son type d'avis (« Avis de saga » : histoire, cohérence), les critères d'une BD ou d'un roman n'allant pas à une
+  trilogie de films.
+- Le formulaire dit « Renseignez au moins un de ces champs : Numéro, Titre » ; l'éditeur de schéma garde cette règle et y
+  suit les champs retirés. Une langue vidée d'un texte est retirée de la valeur. Un nombre s'affiche tel qu'il est écrit.
+- Aucun `removals` déclaré par les lots 2 à 4 : la 1.0 part d'une base vide, il n'y a rien à retirer.
+
+Reste ouvert : le Tome garde l'avis de BD (histoire **et** dessin), qui ne va pas au tome d'un roman ; l'avis d'un roman se
+donne sur le Roman. Les descriptions de champs (« le rang dans l'édition est sur le lien ») ne sont pas montrées par le
+formulaire : à revoir au lot 8.
+
 **Conséquences**
 
 - C'est toujours un tome qu'on met en collection : un seul type pour l'ajout groupé, le scanner et le regroupement.
@@ -107,7 +124,6 @@ Manga / BD / Roman
 - `Volume.number` s'affiche, `contains_volume.order` trie. Les connecteurs remplissent déjà le second depuis le premier ;
   à la main, le dialogue de relation proposera le rang suivant. Corriger l'un ne corrige pas l'autre : à dire dans l'aide du
   champ.
-- Le formulaire doit rendre lisible le refus d'un tome sans numéro ni titre (`anyOf` n'est pas encore géré).
 
 ## Séries — modèle cible et ordres d'épisodes
 
@@ -216,7 +232,7 @@ Réservée aux admins, avec un aperçu avant validation.
 | --- | --- |
 | **0 — Conception** | Ce document ; validation du modèle des livres et des séries. |
 | **1 — Socle** (livré le 2026-12-22) | `x-label` en liste, rang suivant proposé (`composables/useNextRank.ts`), déclaration de retrait, garde G17 du vocabulaire. |
-| **2 — Commun et livres** | Paquets `common` et `books`, connecteurs `bd-manga` et `novels`, données de démonstration. |
+| **2 — Commun et livres** (livré le 2026-12-23) | Paquets `common` et `books`, connecteurs `bd-manga` et `novels`, données de démonstration. |
 | **3 — Séries et vidéo** | Paquets `tv` et `video`, connecteurs `series` et `films`. |
 | **4 — Musique et jeux** | Paquets `music` et `games`, leurs connecteurs. |
 | **5 — Ajout groupé** | Route, sélection multiple, entrées ci-dessus. |

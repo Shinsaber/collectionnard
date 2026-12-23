@@ -1,7 +1,7 @@
 # Collections vidéo (films en DVD, Blu-ray…) — Modèle de données
 
 Phase 3, lot P3-5 (2026-10-17). Paquet de domaine `video` (`server/internal/domains/packages/video.json`), requis par
-`tv` ; personnes et éditeurs : paquet commun `people`. Sources : **Wikidata** (le film) et **BnF** (les éditions vidéo
+`tv` ; personnes et éditeurs : paquet commun `common`. Sources : **Wikidata** (le film) et **BnF** (les éditions vidéo
 françaises du dépôt légal), comme les romans.
 
 ## Décisions de conception
@@ -12,13 +12,13 @@ françaises du dépôt légal), comme les romans.
   `b…0005`, mêmes clés d'origine `title`, `publisher`, `release_year`, `disc_count`), enrichi et partagé : un coffret de
   série et un film sont tous deux des éditions vidéo, rangées dans la même collection (choix du mainteneur).
 - **Personnes** (réalisateurs, scénaristes, acteurs, compositeurs…) et **éditeurs vidéo** : types `Person` et `Publisher`
-  du paquet commun `people` (choix du mainteneur) — la même personne relie livres et films.
+  du paquet commun `common` (choix du mainteneur) — la même personne relie livres et films.
 - Un coffret contenant plusieurs films : plusieurs films `released_as` la même édition (`order` = rang dans le coffret).
 - Pas d'images reprises (jaquettes non libres) : les images restent des envois.
 
 ```
-Film ──released_as {order} ──▶ Édition vidéo ──published_by {roles} ──▶ Éditeur (people)
-  └── credited {roles, character, order} ──▶ Personne (people)
+Film ──released_as {order} ──▶ Édition vidéo ──published_by {roles} ──▶ Éditeur (common)
+  └── credited {roles, character, order} ──▶ Personne (common)
 Série (tv) ──released_as ──▶ Édition vidéo ──includes_episode {disc, track} ──▶ Épisode (tv)
 ```
 
@@ -37,7 +37,7 @@ Série (tv) ──released_as ──▶ Édition vidéo ──includes_episode {
 | Nom            | UUID     | Source → Cible               | Attributs |
 | -------------- | -------- | ---------------------------- | --------- |
 | `released_as`  | `c…0004` | Film / Série → Édition vidéo | `order` (rang dans un coffret) — ancienne relation du paquet `tv`, ouverte aux films |
-| `credited`     | `c…0030` | Film → Personne              | `roles`* (director, screenwriter, actor, composer, cinematographer, producer, editor), `character`, `order` |
+| `credited`     | `c…0030` | Film → Personne              | `roles`* (director, writer, actor, composer, cinematographer, producer, film_editor), `character`, `order` |
 | `published_by` | `c…0031` | Édition vidéo → Éditeur      | `roles` (publisher, distributor) |
 
 Mise à jour d'une instance en `tv` v1 : la v2 requiert `video`, installé d'abord, qui reprend le type `DVD` (renommé
@@ -83,7 +83,7 @@ paquet `video`, liées aux épisodes qu'ils contiennent : un épisode est attein
 
 ```
 Série ──broadcast_on {broadcast_start_year} ──▶ Diffusion (AMC) ──contains_season ──▶ Saison ──contains_episode {order} ──▶ Épisode
-  ├── credited {roles: creator, actor…} ──▶ Personne (people)                                            ▲
+  ├── credited {roles: creator, actor…} ──▶ Personne (common)                                            ▲
   └── released_as ──▶ Édition vidéo (coffret « Intégrale de la saison 1 ») ──includes_episode ─────────────┘
 ```
 

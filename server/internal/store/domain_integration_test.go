@@ -55,27 +55,31 @@ func TestInstallDomain(t *testing.T) {
 		t.Fatal("dry run wrote the types")
 	}
 
-	// Première installation, précédée du paquet requis « people » (tv absent : adapted_as laissée de côté).
+	// Première installation, précédée du paquet requis « common », dont les relations vers les œuvres attendent les types de books.
 	rep, err = st.InstallDomain(ctx, books, false)
 	if err != nil || !rep.Applied || len(rep.Errors) != 0 {
 		t.Fatalf("install: %v %+v", err, rep)
 	}
-	if o := outcomes(rep); o[model.DomainCreated] != 15 || o[model.DomainSkipped] != 1 {
+	created := len(books.ItemTypes) + len(books.RelationTypes) + len(books.ReviewTypes)
+	if o := outcomes(rep); o[model.DomainCreated] != created || o[model.DomainSkipped] != 0 {
 		t.Errorf("first install: %v", o)
 	}
-	if len(rep.Required) != 1 || rep.Required[0].Domain != "people" || !rep.Required[0].Applied || outcomes(rep.Required[0])[model.DomainCreated] != 2 {
+	if len(rep.Required) != 1 || rep.Required[0].Domain != "common" || !rep.Required[0].Applied || outcomes(rep.Required[0])[model.DomainSkipped] != 4 {
 		t.Errorf("required: %+v", rep.Required)
 	}
-	// Réinstallation : rien à changer, people déjà là.
-	if rep, _ = st.InstallDomain(ctx, books, false); outcomes(rep)[model.DomainUnchanged] != 15 || len(rep.Required) != 0 {
+	// Réinstallation : rien à changer, common déjà là.
+	if rep, _ = st.InstallDomain(ctx, books, false); outcomes(rep)[model.DomainUnchanged] != created || len(rep.Required) != 0 {
 		t.Errorf("reinstall: %v", outcomes(rep))
 	}
-	// tv installé ensuite : adapted_as est ajoutée au domaine books.
+	// tv installé ensuite : les relations communes laissées de côté sont ajoutées, work → Series compris.
 	if _, err := st.InstallDomains(ctx, "tv"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := st.GetRelationType(ctx, uuid.MustParse("c0000000-0000-0000-0000-000000000016")); err != nil {
-		t.Errorf("adapted_as after tv: %v", err)
+	common, _ := domains.Get("common")
+	for _, rt := range common.RelationTypes {
+		if _, err := st.GetRelationType(ctx, rt.ID); err != nil {
+			t.Errorf("%s after tv: %v", rt.Name, err)
+		}
 	}
 
 	// Modifications locales : renommage et champ ajouté.
@@ -133,17 +137,18 @@ func TestInstallDomain(t *testing.T) {
 	}
 }
 
-// An instance installed with books v2 (Person and Publisher inside) updates to
-// v3: people is installed first and takes over the two types, unchanged.
-func TestInstallDomain_TypesMovedToPeople(t *testing.T) {
-	st := freshStore(t, "colec_test_domains_people")
+// An instance installed with books v2 (the shared types inside) updates to
+// v3: common is installed first and takes over the types, unchanged.
+func TestInstallDomain_TypesMovedToCommon(t *testing.T) {
+	st := freshStore(t, "colec_test_domains_common")
 	books, _ := domains.Get("books")
-	people, _ := domains.Get("people")
+	common, _ := domains.Get("common")
 	person := uuid.MustParse("b0000000-0000-0000-0000-000000000016")
 
 	v2 := *books
 	v2.PackageVersion, v2.Requires = 2, nil
-	v2.ItemTypes = append(slices.Clone(books.ItemTypes), people.ItemTypes...)
+	v2.ItemTypes = append(slices.Clone(books.ItemTypes), common.ItemTypes...)
+	v2.ReviewTypes = append(slices.Clone(books.ReviewTypes), common.ReviewTypes...)
 	if rep, err := st.InstallDomain(ctx, &v2, false); err != nil || !rep.Applied || len(rep.Required) != 0 {
 		t.Fatalf("v2: %v %+v", err, rep)
 	}
@@ -169,12 +174,12 @@ func TestInstallDomain_TypesMovedToPeople(t *testing.T) {
 	list, _ := st.ListDomains(ctx)
 	for _, d := range list {
 		switch d.ID {
-		case "people":
+		case "common":
 			if d.Status != model.DomainUpToDate || !d.ModifiedLocally {
-				t.Errorf("people: %+v", d)
+				t.Errorf("common: %+v", d)
 			}
 		case "books":
-			if d.Status != model.DomainUpToDate || d.InstalledVersion == nil || *d.InstalledVersion != books.PackageVersion || !slices.Equal(d.Requires, []string{"people"}) {
+			if d.Status != model.DomainUpToDate || d.InstalledVersion == nil || *d.InstalledVersion != books.PackageVersion || !slices.Equal(d.Requires, []string{"common"}) {
 				t.Errorf("books: %+v", d)
 			}
 		}
@@ -222,7 +227,7 @@ func TestInstallDomain_TVv1ToVideo(t *testing.T) {
 	}
 	list, _ := st.ListDomains(ctx)
 	for _, d := range list {
-		if (d.ID == "tv" || d.ID == "video" || d.ID == "people") && d.Status != model.DomainUpToDate {
+		if (d.ID == "tv" || d.ID == "video" || d.ID == "common") && d.Status != model.DomainUpToDate {
 			t.Errorf("%s: %+v", d.ID, d)
 		}
 	}
