@@ -356,5 +356,8 @@ tous les domaines ; livres : toujours un Volume, même pour un roman ; `anyOf` r
 le même jour** (critères d'avis facultatifs ; types masqués par défaut dans le catalogue, `x-unlisted`), puis **lot 3 le même
 jour** (séries et vidéo : `Broadcaster` partagé entre les séries, saisons sous la série, numéro d'un épisode sur le lien
 seulement, autres ordres d'épisodes par `EpisodeOrder` et `arranges_episode` ; `VideoRelease` au vocabulaire commun ; tri d'un
-texte par langue dans la langue du lecteur, en-tête `Accept-Language` ; Person masquée par défaut). La 1.0 part d'une base
+texte par langue dans la langue du lecteur, en-tête `Accept-Language` ; Person masquée par défaut), puis **lot 4 le même
+jour** (musique et jeux : `formats` multiples pour l'édition musicale et l'édition vidéo, `performed_by` et `credited` vers
+Person ou Artist, rapprochés par identifiant dans les deux types, `soundtrack_of`, vinyles ; `Game.kind`, `extended_by`,
+`reworked_as`, saga et équipe d'un jeu ; liste des écarts de G17 vide). La 1.0 part d'une base
 vide : perte de données acceptée.

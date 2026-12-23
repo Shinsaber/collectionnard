@@ -17,7 +17,7 @@ import (
 
 // musicbrainzKinds: path of a MusicBrainz page by item type.
 var musicbrainzKinds = map[string]string{
-	typeAlbum: "release-group", typeRelease: "release", typeTrack: "recording", typeArtist: "artist", typeLabel: "label",
+	typeAlbum: "release-group", typeRelease: "release", typeTrack: "recording", typeArtist: "artist", typePerson: "artist", typeLabel: "label",
 }
 
 // tvmazeKinds: path of a TVmaze page by item type.

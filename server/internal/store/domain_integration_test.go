@@ -64,7 +64,7 @@ func TestInstallDomain(t *testing.T) {
 	if o := outcomes(rep); o[model.DomainCreated] != created || o[model.DomainSkipped] != 0 {
 		t.Errorf("first install: %v", o)
 	}
-	if len(rep.Required) != 1 || rep.Required[0].Domain != "common" || !rep.Required[0].Applied || outcomes(rep.Required[0])[model.DomainSkipped] != 4 {
+	if len(rep.Required) != 1 || rep.Required[0].Domain != "common" || !rep.Required[0].Applied || outcomes(rep.Required[0])[model.DomainSkipped] != 5 {
 		t.Errorf("required: %+v", rep.Required)
 	}
 	// Réinstallation : rien à changer, common déjà là.
@@ -76,9 +76,22 @@ func TestInstallDomain(t *testing.T) {
 		t.Fatal(err)
 	}
 	common, _ := domains.Get("common")
+	soundtrackOf := uuid.MustParse("c0000000-0000-0000-0000-000000000017")
 	for _, rt := range common.RelationTypes {
-		if _, err := st.GetRelationType(ctx, rt.ID); err != nil {
+		if _, err := st.GetRelationType(ctx, rt.ID); (err != nil) != (rt.ID == soundtrackOf) {
 			t.Errorf("%s after tv: %v", rt.Name, err)
+		}
+	}
+	// La bande originale attend l'album ; les crédits et les interprètes s'ouvrent alors aux deux types.
+	if _, err := st.InstallDomains(ctx, "music"); err != nil {
+		t.Fatal(err)
+	}
+	if rt, err := st.GetRelationType(ctx, soundtrackOf); err != nil || len(rt.SourceItemTypeIDs) != 1 || len(rt.TargetItemTypeIDs) != 2 {
+		t.Errorf("soundtrack_of after music: %+v %v", rt, err)
+	}
+	for _, id := range []string{"c0000000-0000-0000-0000-000000000030", "c0000000-0000-0000-0000-000000000020"} {
+		if rt, err := st.GetRelationType(ctx, uuid.MustParse(id)); err != nil || len(rt.TargetItemTypeIDs) != 2 {
+			t.Errorf("%s vers Personne et Artiste : %+v %v", id, rt, err)
 		}
 	}
 

@@ -264,7 +264,7 @@ export default {
       games: {
         title: "Jeux vidéo",
         intro:
-          "Recherchez un jeu sur Wikidata : ses plateformes (rattachées à leur constructeur) et ses sociétés sont proposées, et ses éditions françaises du dépôt légal (cartouches, disques, codes) sont listées depuis la BnF. Une édition se trouve aussi par son code-barres : son jeu est alors retrouvé. Simulez puis validez. Les éléments déjà présents gardent leurs valeurs : seuls leurs champs vides sont complétés.",
+          "Recherchez un jeu sur Wikidata : ses plateformes (rattachées à leur constructeur), ses sociétés, son équipe, sa saga et le jeu d'origine d'une extension ou d'un remaster sont proposés, et ses éditions françaises du dépôt légal (cartouches, disques, codes) sont listées depuis la BnF. Une édition se trouve aussi par son code-barres : son jeu est alors retrouvé. Simulez puis validez. Les éléments déjà présents gardent leurs valeurs : seuls leurs champs vides sont complétés.",
         workTitle: "Jeu (Wikidata)",
         workPlaceholder: "Titre du jeu, ex. Mario Kart 8 Deluxe",
         editionTitle: "Éditions françaises (BnF)",
@@ -274,7 +274,7 @@ export default {
         publishers: "Société(s)",
         attribution:
           "Données Wikidata (CC0) et BnF, catalogue général (Licence Ouverte), récupérées le {date}.",
-        groupMain: "Jeu, plateformes et sociétés",
+        groupMain: "Jeu, saga, équipe, plateformes et sociétés",
         groupVolumes: "Contenu",
       },
     },

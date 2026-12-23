@@ -6,6 +6,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/google/uuid"
 	"github.com/shinsaber/colec/internal/external"
 	"github.com/shinsaber/colec/internal/external/connectors/connectorstest"
 	"github.com/shinsaber/colec/internal/model"
@@ -104,7 +105,7 @@ func TestGamesPreview(t *testing.T) {
 	}
 	// Notice brève sans plateforme : celle, unique, du jeu ; son EAN.
 	brief := nodeByKey(t, plan, "bnf:cb488158895")
-	if ba := attrs(t, brief.Attributes); ba["ean"] != "045496420246" || relation(plan, brief.Key, sw.Key) == nil {
+	if ba := attrs(t, brief.Attributes); ba["barcode"] != "045496420246" || relation(plan, brief.Key, sw.Key) == nil {
 		t.Errorf("brief record: %v", ba)
 	}
 
@@ -132,10 +133,90 @@ func TestGamesReleaseAlone(t *testing.T) {
 		t.Fatal(err)
 	}
 	disc := nodeByKey(t, plan, "bnf:cb43877942t")
-	if disc.Parent != "wikidata:"+mk8 || attrs(t, disc.Attributes)["ean"] != mk8WiiUCode || attrs(t, disc.Attributes)["format"] != "optical_disc" {
+	if disc.Parent != "wikidata:"+mk8 || attrs(t, disc.Attributes)["barcode"] != mk8WiiUCode || attrs(t, disc.Attributes)["format"] != "optical_disc" {
 		t.Errorf("disc: %+v", disc)
 	}
 	if relation(plan, disc.Key, "wikidata:Q56942") == nil {
 		t.Error("Wii U platform of the disc missing")
+	}
+}
+
+// Réponses réelles de Wikidata enregistrées le 2026-12-23 (testdata/wikidata_entities_games_relatives.json).
+const (
+	phantomLiberty = "Q113826614"
+	cyberpunk      = "Q3182559"
+	tlouRemastered = "Q19057897"
+	tlou           = "Q1986744"
+	tlouSeries     = "Q28062624"
+	santaolalla    = "Q312434"
+	santaolallaMB  = "3abc3eb1-7318-41d2-a52b-cbe14a14d8a0"
+)
+
+// Une extension est un jeu, relié à celui qu'elle complète ; un remaster, à l'original et à la série.
+func TestGamesRelatives(t *testing.T) {
+	src := connectorstest.NewSources(t)
+	conn := src.GamesConnector(connectorstest.NewCatalog(t))
+	ctx := context.Background()
+
+	plan, err := conn.Preview(ctx, model.ExternalImportRequest{Work: phantomLiberty})
+	if err != nil {
+		t.Fatal(err)
+	}
+	dlc := nodeByKey(t, plan, "wikidata:"+phantomLiberty)
+	if attrs(t, dlc.Attributes)["kind"] != "expansion" {
+		t.Errorf("expansion: %s", dlc.Attributes)
+	}
+	r := relation(plan, "wikidata:"+cyberpunk, dlc.Key)
+	if r == nil || r.RelationTypeID != connectorstest.TypeID(t, "extended_by") {
+		t.Errorf("game it extends: %+v", r)
+	}
+
+	plan, err = conn.Preview(ctx, model.ExternalImportRequest{Work: tlouRemastered})
+	if err != nil {
+		t.Fatal(err)
+	}
+	game := "wikidata:" + tlouRemastered
+	if r = relation(plan, "wikidata:"+tlou, game); r == nil || r.RelationTypeID != connectorstest.TypeID(t, "reworked_as") {
+		t.Errorf("original game: %+v", r)
+	}
+	if n := nodeByKey(t, plan, "wikidata:"+tlouSeries); n.ItemTypeID != connectorstest.TypeID(t, "Saga") || relation(plan, n.Key, game) == nil {
+		t.Errorf("series: %+v", n)
+	}
+	if r = relation(plan, game, "wikidata:"+santaolalla); r == nil || !slices.Equal(jsonValue(t, r.Attributes, "roles").([]any), []any{"composer"}) {
+		t.Errorf("composer: %+v", r)
+	}
+}
+
+// Un compositeur déjà présent comme artiste d'un album est le même item : ni doublon, ni changement
+// de type, et ses champs propres à une personne ne débordent pas sur l'artiste.
+func TestPersonFoundAsArtist(t *testing.T) {
+	src := connectorstest.NewSources(t)
+	artist := connectorstest.TypeID(t, "Artist")
+	for name, ids := range map[string]string{
+		"par QID":  `{"wikidata":"` + santaolalla + `"}`,
+		"par MBID": `{"musicbrainz":"` + santaolallaMB + `"}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			cat := connectorstest.NewCatalog(t)
+			cat.Items = []model.Item{{ID: uuid.New(), ItemTypeID: artist, Attributes: []byte(`{"name":"Gustavo Santaolalla","external_ids":` + ids + `}`)}}
+			plan, err := src.GamesConnector(cat).Preview(context.Background(), model.ExternalImportRequest{Work: tlouRemastered})
+			if err != nil {
+				t.Fatal(err)
+			}
+			n := nodeByKey(t, plan, "wikidata:"+santaolalla)
+			a := attrs(t, n.Attributes)
+			if n.ExistingItemID == nil || *n.ExistingItemID != cat.Items[0].ID || n.ItemTypeID != artist ||
+				a["name"] != "Gustavo Santaolalla" || a["last_name"] != nil || a["birth_date"] != nil {
+				t.Errorf("composer: %+v %v", n, a)
+			}
+			if jsonPath(a, "external_ids", "wikidata") != santaolalla || jsonPath(a, "external_ids", "musicbrainz") != santaolallaMB {
+				t.Errorf("identifiers completed: %v", a["external_ids"])
+			}
+			its, _ := connectorstest.Domain(t)
+			i := slices.IndexFunc(its, func(it model.ItemType) bool { return it.ID == artist })
+			if err := validator.ValidateAttributes(its[i].AttributesSchema, n.Attributes); err != nil {
+				t.Errorf("invalid artist: %v", err)
+			}
+		})
 	}
 }

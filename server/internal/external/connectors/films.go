@@ -3,6 +3,7 @@ package connectors
 import (
 	"context"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -272,14 +273,20 @@ func isVideo(r *bnf.Record) bool {
 	if len(r.Leader) > 6 && r.Leader[6] != ' ' {
 		return r.Leader[6] == 'g'
 	}
-	f := parseVideo(r).format
-	return f != "" && f != "other"
+	f := parseVideo(r).formats()
+	return len(f) > 0 && f[0] != "other"
+}
+
+// videoMedium is one kind of disc of a release: a Blu-ray and its DVD are two.
+type videoMedium struct {
+	format string // enum of VideoRelease
+	name   string // « DVD », « Blu-ray »… for the hits
+	count  int
 }
 
 // video is what a BnF video record says of its medium (215, 073, 101, 100).
 type video struct {
-	format              string // enum of VideoRelease
-	name                string // « DVD », « Blu-ray »… for the hits
+	media               []videoMedium
 	discs, runtime      int
 	region, aspectRatio string
 	ean                 string
@@ -294,38 +301,66 @@ var (
 	reLeading  = regexp.MustCompile(`^\s*(\d+)\s`)
 )
 
-func parseVideo(r *bnf.Record) video {
-	extent := r.Get("215", "a")
+// videoFormat reads the medium of one extent (« 2 DVD vidéo », « 1 BD vidéo »), "" for none.
+func videoFormat(extent string) (format, name string) {
 	low := strings.ToLower(extent)
-	v := video{ean: external.NormalizeBarcode(r.Get("073", "a"))}
 	switch {
 	case strings.Contains(low, "4k"), strings.Contains(low, "ultra hd"), strings.Contains(low, "uhd"):
-		v.format, v.name = "uhd_blu_ray", "Blu-ray 4K"
+		return "uhd_blu_ray", "Blu-ray 4K"
 	case strings.Contains(low, "bd vidéo"), strings.Contains(low, "blu-ray"), reBD.MatchString(low):
-		v.format, v.name = "blu_ray", "Blu-ray"
+		return "blu_ray", "Blu-ray"
 	case strings.Contains(low, "hd dvd"):
-		v.format, v.name = "hd_dvd", "HD DVD"
+		return "hd_dvd", "HD DVD"
 	case strings.Contains(low, "dvd"):
-		v.format, v.name = "dvd", "DVD"
+		return "dvd", "DVD"
 	case strings.Contains(low, "vhs"), strings.Contains(low, "cass. vidéo"):
-		v.format, v.name = "vhs", "VHS"
+		return "vhs", "VHS"
 	case strings.Contains(low, "vidéodisque"), strings.Contains(low, "laserdisc"):
-		v.format, v.name = "laserdisc", "LaserDisc"
-	case extent != "":
-		v.format = "other"
+		return "laserdisc", "LaserDisc"
 	}
-	if m := reLeading.FindStringSubmatch(extent); m != nil {
-		v.discs, _ = strconv.Atoi(m[1])
+	return "", ""
+}
+
+func parseVideo(r *bnf.Record) video {
+	v := video{ean: external.NormalizeBarcode(r.Get("073", "a"))}
+	// A release with several media repeats 215, or joins them: « 1 BD vidéo + 1 DVD vidéo ».
+	var extents []string
+	for _, a := range r.All("215", "a") {
+		extents = append(extents, strings.Split(a, " + ")...)
 	}
-	if m := reZone.FindStringSubmatch(extent); m != nil {
-		v.region = strings.ToUpper(m[1])
-	}
-	for _, m := range reDuration.FindAllStringSubmatch(extent, -1) {
-		h, _ := strconv.Atoi(m[1])
-		mn, _ := strconv.Atoi(m[2])
-		if h*60+mn > 0 {
-			v.runtime = h*60 + mn
+	for _, extent := range extents {
+		format, name := videoFormat(extent)
+		if format == "" {
+			continue // a booklet, a poster
 		}
+		m := videoMedium{format: format, name: name}
+		if n := reLeading.FindStringSubmatch(extent); n != nil {
+			m.count, _ = strconv.Atoi(n[1])
+		}
+		if format != "vhs" {
+			v.discs += m.count
+		}
+		if k := slices.IndexFunc(v.media, func(o videoMedium) bool { return o.format == format }); k >= 0 {
+			v.media[k].count += m.count
+		} else {
+			v.media = append(v.media, m)
+		}
+		if z := reZone.FindStringSubmatch(extent); z != nil && v.region == "" {
+			v.region = strings.ToUpper(z[1])
+		}
+		if v.runtime > 0 {
+			continue // the same contents on each medium
+		}
+		for _, d := range reDuration.FindAllStringSubmatch(extent, -1) {
+			h, _ := strconv.Atoi(d[1])
+			mn, _ := strconv.Atoi(d[2])
+			if h*60+mn > 0 {
+				v.runtime = h*60 + mn
+			}
+		}
+	}
+	if len(v.media) == 0 && len(extents) > 0 && extents[0] != "" {
+		v.media = []videoMedium{{format: "other"}}
 	}
 	if c := strings.TrimSpace(r.Get("215", "c")); strings.HasPrefix(c, "16/9") || strings.HasPrefix(c, "4/3") {
 		v.aspectRatio = c[:4]
@@ -342,17 +377,30 @@ func parseVideo(r *bnf.Record) video {
 
 // label: « 2 DVD · zone 2 », « Blu-ray », « VHS ».
 func (v video) label() string {
-	name := v.name
-	if name == "" {
-		return ""
+	var names []string
+	for _, m := range v.media {
+		switch {
+		case m.name == "":
+		case m.count > 1:
+			names = append(names, strconv.Itoa(m.count)+" "+m.name)
+		default:
+			names = append(names, m.name)
+		}
 	}
-	if v.discs > 1 {
-		name = strconv.Itoa(v.discs) + " " + name
-	}
-	if v.region != "" {
+	name := strings.Join(names, " + ")
+	if name != "" && v.region != "" {
 		name += " · zone " + v.region
 	}
 	return name
+}
+
+// formats lists the media of a release (the `formats` attribute).
+func (v video) formats() []any {
+	out := make([]any, len(v.media))
+	for i, m := range v.media {
+		out[i] = m.format
+	}
+	return out
 }
 
 func appendLanguages(out []any, codes []string) []any {
@@ -473,8 +521,8 @@ func (p *planner) addVideoReleaseNode(rec *bnf.Record, ark, title, workKey strin
 			attrs[k] = val
 		}
 	}
-	set("format", v.format, v.format != "")
-	set("disc_count", v.discs, v.discs > 0 && v.format != "vhs")
+	set("formats", v.formats(), len(v.media) > 0)
+	set("disc_count", v.discs, v.discs > 0)
 	set("region", v.region, v.region != "")
 	set("duration", v.runtime, v.runtime > 0)
 	set("aspect_ratio", v.aspectRatio, v.aspectRatio != "")

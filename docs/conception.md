@@ -220,7 +220,7 @@ types / champs / enums se complètent dans le SchemaBuilder.
 | Season       | title (i18n), number, release_year                                 | `["{title}", "#{number}"]`  |
 | EpisodeOrder | title (i18n), kind (dvd/streaming/absolute…)                       | `{title}`                   |
 | Episode      | title, description (i18n), duration, air_date                      | `{title}`                   |
-| VideoRelease | title (i18n), format, disc_count, release_year, barcode            | `{title}`                   |
+| VideoRelease | title (i18n), formats (liste), disc_count, release_year, barcode   | `{title}`                   |
 
 **RelationTypes :**
 
@@ -761,7 +761,9 @@ assumée : la 1.0 part d'une base vide.
 - [x] **Lot 3 — Séries et vidéo** (2026-12-23) : diffuseur partagé entre les séries, saisons sous la série, numéro d'un
       épisode sur le lien, autres ordres d'épisodes (`EpisodeOrder`), éditions vidéo alignées sur le vocabulaire commun,
       tri d'un titre dans la langue du lecteur, personnes masquées par défaut dans le catalogue
-- [ ] **Lot 4 — Musique et jeux**
+- [x] **Lot 4 — Musique et jeux** (2026-12-23) : plusieurs supports par édition (musique et vidéo), vinyles, bande originale
+      d'une œuvre, artiste ou personne au choix pour les interprètes et les crédits, nature d'un jeu, extensions et
+      remasters reliés à l'original, sagas et équipe d'un jeu
 - [ ] **Lot 5 — Ajout groupé**
 - [ ] **Lot 6 — Regroupement par parent**
 - [ ] **Lot 7 — Fusion de doublons**

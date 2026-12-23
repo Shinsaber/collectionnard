@@ -1,7 +1,7 @@
 // Package connectors holds the connectors to the external sources, one profile
 // per kind of collection: BD / manga and novels (Wikidata + BnF, domain
 // « books », docs/domaines/livres.md), music (MusicBrainz, domain « music »,
-// docs/domaines/musique.md). They share the planner: the proposed items are matched against
+// docs/domaines/musique.md), films, series and games. They share the planner: the proposed items are matched against
 // the catalogue (existing items keep their values, the source only fills the
 // empty fields), then written through the catalogue import.
 //
@@ -97,7 +97,7 @@ func NewMusic(cat Catalog, fetch *external.Client) *Connector {
 
 // Technical names of the types (server/internal/domains/packages).
 const (
-	// Package « common »: shared by every domain but music.
+	// Package « common »: shared by every domain.
 	typeUniverse  = "Universe"
 	typeSaga      = "Saga"
 	typePerson    = "Person"
@@ -153,6 +153,8 @@ const (
 
 	relGameReleasedAs = "game_released_as"
 	relOnPlatform     = "on_platform"
+	relExtendedBy     = "extended_by"
+	relReworkedAs     = "reworked_as"
 )
 
 var (
@@ -163,15 +165,18 @@ var (
 		profileMusic:   {typeAlbum, typeRelease, typeTrack, typeArtist, typeLabel},
 		profileFilms:   {typeFilm, typeVideoRelease, typePerson, typePublisher},
 		profileSeries:  {typeSeries, typeBroadcaster, typeSeason, typeEpisode, typeVideoRelease, typePerson, typePublisher},
-		profileGames:   {typeGame, typeGameRelease, typePlatform, typePublisher},
+		profileGames:   {typeGame, typeGameRelease, typePlatform, typePublisher, typePerson, typeSaga},
 	}
+	// optionalTypeNames: types read when the instance has them. A credited person may
+	// already be an artist of the « music » package, and the other way round (matchPeople).
+	optionalTypeNames = []string{typePerson, typeArtist}
 	relationTypeNames = map[profile][]string{
 		profileBDManga: {relContainsWork, relCredited, relPublishedAs, relPublishedBy, relContainsVolume},
 		profileNovels:  {relContainsWork, relCredited, relPublishedAs, relPublishedBy, relContainsVolume},
 		profileMusic:   {relPerformedBy, relIssuedAs, relContainsTrack, relReleasedBy},
 		profileFilms:   {relReleasedAs, relCredited, relPublishedBy},
 		profileSeries:  {relBroadcastOn, relContainsSeason, relContainsEpisode, relReleasedAs, relIncludesEpisode, relCredited, relPublishedBy},
-		profileGames:   {relGameReleasedAs, relOnPlatform, relPublishedBy},
+		profileGames:   {relGameReleasedAs, relOnPlatform, relPublishedBy, relCredited, relContainsWork, relExtendedBy, relReworkedAs},
 	}
 
 	// packageIDs: fixed ids of the types in the domain packages. A type is found by this id
@@ -217,6 +222,8 @@ var (
 		typePlatform:       uuid.MustParse("b0000000-0000-0000-0000-000000000042"),
 		relGameReleasedAs:  uuid.MustParse("c0000000-0000-0000-0000-000000000040"),
 		relOnPlatform:      uuid.MustParse("c0000000-0000-0000-0000-000000000041"),
+		relExtendedBy:      uuid.MustParse("c0000000-0000-0000-0000-000000000042"),
+		relReworkedAs:      uuid.MustParse("c0000000-0000-0000-0000-000000000043"),
 	}
 )
 
@@ -309,11 +316,19 @@ func (c *Connector) domain(ctx context.Context) (*domain, error) {
 		relByID[rt.ID] = true
 	}
 	var missing []string
-	for _, n := range itemTypeNames[c.profile] {
-		t := typeByID[packageIDs[n]]
-		if t == nil {
-			t = typeByName[n]
+	find := func(n string) *model.ItemType {
+		if t := typeByID[packageIDs[n]]; t != nil {
+			return t
 		}
+		return typeByName[n]
+	}
+	for _, n := range optionalTypeNames {
+		if t := find(n); t != nil {
+			d.types[n] = t
+		}
+	}
+	for _, n := range itemTypeNames[c.profile] {
+		t := find(n)
 		if t == nil {
 			missing = append(missing, n)
 			continue

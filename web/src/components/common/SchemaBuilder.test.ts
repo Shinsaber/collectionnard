@@ -42,8 +42,8 @@ function featuresOf(id: string): Record<string, boolean> {
 // identique, tous mots-clés compris (contraintes, enum et leurs libellés, widgets, x-private,
 // x-identifier, x-third-party, extensions racine).
 describe("SchemaBuilder — aller-retour sur les schémas des paquets", () => {
-  it("lit les 55 schémas des paquets", () => {
-    expect(fixtures).toHaveLength(55);
+  it("lit les 58 schémas des paquets", () => {
+    expect(fixtures).toHaveLength(58);
   });
 
   for (const f of fixtures) {

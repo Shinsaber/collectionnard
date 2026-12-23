@@ -5,12 +5,15 @@ package wikidata
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"net/http"
 	"net/url"
 	"regexp"
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/shinsaber/colec/internal/external"
 )
@@ -32,9 +35,18 @@ func IsQID(s string) bool { return qidRE.MatchString(s) }
 // EntityURL is the public page of an entity.
 func EntityURL(id string) string { return "https://www.wikidata.org/wiki/" + id }
 
+// Spacing between two requests to www.wikidata.org, and pause after a 429: a
+// burst of requests is refused (seen on 2026-12-23).
+const (
+	Spacing    = 200 * time.Millisecond
+	retryDelay = 3 * time.Second
+)
+
 type Client struct {
 	Fetch   *external.Client
 	BaseURL string
+	// RetryDelay is the pause before the second try of a request refused by a 429.
+	RetryDelay time.Duration
 
 	// sitelinks: Wikipedia articles of the entities read with their claims (QID → site → URL).
 	sitelinks sync.Map
@@ -49,7 +61,8 @@ func (c *Client) Sitelinks(id string) map[string]string {
 }
 
 func New(fetch *external.Client) *Client {
-	return &Client{Fetch: fetch, BaseURL: DefaultBaseURL}
+	fetch.Throttle("www.wikidata.org", Spacing)
+	return &Client{Fetch: fetch, BaseURL: DefaultBaseURL, RetryDelay: retryDelay}
 }
 
 // Search returns the identifiers of the items matching text that are an
@@ -181,7 +194,17 @@ func (c *Client) StringClaims(ctx context.Context, id, property string) ([]strin
 }
 
 func (c *Client) get(ctx context.Context, q url.Values, v any) error {
-	body, err := c.Fetch.Get(ctx, c.BaseURL+"?"+q.Encode())
+	u := c.BaseURL + "?" + q.Encode()
+	body, err := c.Fetch.Get(ctx, u)
+	var status *external.StatusError
+	if errors.As(err, &status) && status.Code == http.StatusTooManyRequests {
+		select {
+		case <-ctx.Done():
+			return err
+		case <-time.After(c.RetryDelay):
+		}
+		body, err = c.Fetch.Get(ctx, u)
+	}
 	if err != nil {
 		return err
 	}

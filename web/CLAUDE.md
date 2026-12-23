@@ -210,5 +210,5 @@ production, audit S-021),
 - Après modification : `npm run lint && npm run format:check && npm run type-check && npm run test:coverage`
   (`npm run lint:fix` et `npm run format` corrigent automatiquement ; `npm test` pendant le développement). Tests unitaires : `vitest`,
   fichiers `src/**/*.test.ts` (environnement jsdom partagé par worker — `pool: "vmThreads"` —, stubs `matchMedia`, `ResizeObserver` et canvas 2D (`getContext` → `null`, sans bruit) dans
-  `tests/setup.ts`). Les composants se montent avec `global.plugins: [ElementPlus]` (vue-i18n est ajouté globalement par `tests/setup.ts`) ; les 55 schémas (types d'avis compris) des paquets de domaine sont disponibles dans
+  `tests/setup.ts`). Les composants se montent avec `global.plugins: [ElementPlus]` (vue-i18n est ajouté globalement par `tests/setup.ts`) ; les 58 schémas (types d'avis compris) des paquets de domaine sont disponibles dans
   `tests/fixtures/seed-schemas.json` (régénérer si un paquet de domaine change : `node scripts/seed-fixtures.mjs tests/fixtures/seed-schemas.json ../server/internal/domains/packages/{collections,common,tv,video,books,music,games}.json`, puis `npx prettier --write tests/fixtures/seed-schemas.json`).

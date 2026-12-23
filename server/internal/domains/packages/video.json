@@ -2,7 +2,7 @@
   "format": "collectionnard.domain",
   "version": 1,
   "id": "video",
-  "package_version": 11,
+  "package_version": 12,
   "title": {
     "fr": "Vidéo : films",
     "en": "Video: films"
@@ -446,7 +446,7 @@
         "x-labels": {
           "fr": {
             "title": "Titre",
-            "format": "Support",
+            "formats": "Supports",
             "disc_count": "Nombre de disques",
             "region": "Zone",
             "edition": "Édition",
@@ -469,7 +469,7 @@
           },
           "en": {
             "title": "Title",
-            "format": "Format",
+            "formats": "Formats",
             "disc_count": "Number of Discs",
             "region": "Region",
             "edition": "Edition",
@@ -494,7 +494,7 @@
         "x-label": "{title}",
         "x-order": [
           "title",
-          "format",
+          "formats",
           "packaging",
           "disc_count",
           "region",
@@ -537,17 +537,21 @@
               "type": "string"
             }
           },
-          "format": {
-            "type": "string",
-            "enum": [
-              "dvd",
-              "blu_ray",
-              "uhd_blu_ray",
-              "vhs",
-              "hd_dvd",
-              "laserdisc",
-              "other"
-            ],
+          "formats": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "enum": [
+                "dvd",
+                "blu_ray",
+                "uhd_blu_ray",
+                "vhs",
+                "hd_dvd",
+                "laserdisc",
+                "other"
+              ]
+            },
             "x-enum-labels": {
               "fr": {
                 "dvd": "DVD",

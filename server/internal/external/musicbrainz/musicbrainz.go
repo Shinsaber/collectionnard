@@ -126,6 +126,7 @@ type Medium struct {
 
 type Track struct {
 	Position     int            `json:"position"`
+	Number       string         `json:"number"` // as printed: « A1 » on a vinyl
 	Title        string         `json:"title"`
 	Length       *int           `json:"length"` // milliseconds
 	ArtistCredit []ArtistCredit `json:"artist-credit"`

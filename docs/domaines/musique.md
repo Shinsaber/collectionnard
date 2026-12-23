@@ -1,7 +1,7 @@
 # Collections musique (CD, vinyles…) — Modèle de données
 
-Phase 3, lot P3-4 (2026-10-17). Paquet de domaine `music` (`server/internal/domains/packages/music.json`),
-connecteur `music` (source **MusicBrainz**).
+Phase 3, lot P3-4 (2026-10-17), remis à plat au lot 4 de la version 1.0 (2026-12-23). Paquet de domaine `music` (`server/internal/domains/packages/music.json`),
+requis : `common`, connecteur `music` (source **MusicBrainz**).
 
 ## Décisions de conception
 
@@ -10,20 +10,23 @@ connecteur `music` (source **MusicBrainz**).
   (format, pays, date, label, référence catalogue, code-barres). C'est elle qu'on met en collection.
 - **Piste** (`Track`) = un *enregistrement* MusicBrainz (*recording*), en item : la même piste présente sur l'album et
   sur une compilation est **le même item**, atteint par deux chemins (graphe libre, comme un épisode sur une saison et
-  sur un DVD). Liée à l'édition par `contains_track` {`disc`, `position`, `order`}.
-- **Artiste** (`Artist`) : personne ou groupe ; pas le type `Person` des livres (nom / prénom obligatoires, inadaptés
-  à un groupe).
+  sur un DVD). Liée à l'édition par `contains_track` {`disc`, `track`, `printed_number`}.
+- **Artiste** (`Artist`) : personne ou groupe, à part du type `Person` (nom obligatoire, inadapté à un groupe). Mais
+  `performed_by` et `credited` acceptent les deux : une personne déjà créditée à un film n'est pas créée une seconde fois.
+- **Supports** : une édition peut en réunir plusieurs (`formats` : CD et DVD d'un coffret).
 - **Label** (`Label`) : maison de disques, liée à l'édition avec la référence catalogue.
 - Pas d'images reprises : la licence des pochettes du Cover Art Archive n'est pas établie (« use at your own risk ») ;
   les images restent des envois.
 
 ```
 Album (release group)
-├── performed_by {credited_as} ──▶ Artiste
+├── performed_by {credited_as} ──▶ Artiste ou Personne
+├── credited {roles} ──▶ Personne ou Artiste   (compositeur, parolier, producteur…)
+├── soundtrack_of ──▶ Film / Série / Jeu       (bande originale)
 └── issued_as ──▶ Édition musicale (release)
                   ├── released_by {catalog_number} ──▶ Label
                   ├── performed_by ──▶ Artiste        (si le crédit diffère de l'album)
-                  └── contains_track {disc, position, order} ──▶ Piste (recording)
+                  └── contains_track {disc, track, printed_number} ──▶ Piste (recording)
                                                            └── performed_by ──▶ Artiste (si différent)
 ```
 
@@ -32,9 +35,9 @@ Album (release group)
 | Type      | UUID      | Attributs                                                                                                     |
 | --------- | --------- | ------------------------------------------------------------------------------------------------------------- |
 | `Artist`  | `b…0020`  | `name`*, `sort_name`, `kind` (person, group, orchestra, choir, character, other), `country`, `begin_year`, `end_year`, `disambiguation`, `images` |
-| `Album`   | `b…0021`  | `title`*, `primary_type` (album, single, ep, broadcast, other), `secondary_types` (compilation, soundtrack, live, remix, dj_mix, mixtape, demo…), `first_release_year`, `images` |
-| `Release` | `b…0022`  | `title`*, `format` (cd, vinyl, cassette, digital, sacd, dvd, blu_ray, other), `media_count`, `release_date`, `release_year`, `country`, `barcode`, `catalog_number`, `status` (official, promotion, bootleg, pseudo_release), `packaging`, `images` (recto, verso, disque) |
-| `Track`   | `b…0023`  | `title`*, `length` (secondes), `isrc` |
+| `Album`   | `b…0021`  | `title`* (texte par langue), `primary_type` (album, single, ep, broadcast, other), `secondary_types` (compilation, soundtrack, live, remix, dj_mix, mixtape, demo…), `genres` (saisis à la main), `release_year` (première parution), `description`, `images` |
+| `Release` | `b…0022`  | `title`* (texte par langue), `formats` (un ou plusieurs : cd, vinyl, cassette, digital, sacd, dvd, blu_ray, other), `media_count`, `disc_size` (7, 10, 12 pouces), `disc_speed` (33, 45, 78 tours), `disc_color`, `release_date`, `release_year`, `country`, `barcode`, `catalog_number`, `release_status` (official, promotion, bootleg, pseudo_release), `packaging` (jewel_case, slim_case, digipak, cardboard, gatefold, book, keep_case, box_set, other), `notes`, `images` (recto, verso, disque) |
+| `Track`   | `b…0023`  | `title`* (texte par langue), `length` (secondes), `isrc` |
 | `Label`   | `b…0024`  | `name`*, `country`, `disambiguation` |
 
 Tous portent `external_ids` (`musicbrainz` : MBID ; `wikidata` pour Artiste et Album) et `sources`
@@ -44,10 +47,12 @@ Tous portent `external_ids` (`musicbrainz` : MBID ; `wikidata` pour Artiste et A
 
 | Nom               | Source → Cible                    | Attributs                                   |
 | ----------------- | --------------------------------- | ------------------------------------------- |
-| `performed_by`    | Album / Édition / Piste → Artiste | `credited_as` (nom crédité, s'il diffère)   |
+| `performed_by`    | Album / Édition / Piste → Artiste ou Personne | `credited_as` (nom crédité, s'il diffère)   |
 | `issued_as`       | Album → Édition musicale          | —                                           |
-| `contains_track`  | Édition musicale → Piste          | `disc`, `position` (rang : `x-sort`), `order` |
-| `released_by`     | Édition musicale → Label          | `catalog_number`                            |
+| `contains_track`  | Édition musicale → Piste          | `disc`, `track` (rang : `x-sort`), `printed_number` (« A1 », s'il diffère) |
+| `released_by`     | Édition musicale → Label          | `catalog_number`, si elle diffère de celle de l'édition |
+| `credited` (`common`) | Album / Piste → Personne ou Artiste | `roles` (composer, lyricist, producer…) |
+| `soundtrack_of` (`common`) | Album → Film / Série / Jeu    | —                                           |
 
 ## Source : MusicBrainz
 
@@ -74,10 +79,11 @@ Page admin « Sources externes », sorte de collection « Musique » (`/external
    par **code-barres** (EAN / UPC, clé de contrôle vérifiée).
 2. **Aperçu** : album (types, première année, Wikidata), artistes de l'album (dates, pays, Wikidata), édition (format,
    nombre de supports, date, pays, code-barres, référence, statut, conditionnement), labels (`released_by` avec la
-   référence), pistes (`contains_track` : disque, position, ordre ; durée en secondes, premier ISRC). Les artistes d'une
+   référence si elle diffère), pistes (`contains_track` : disque, piste, numéro imprimé ; durée en secondes, premier ISRC). Les artistes d'une
    édition ou d'une piste ne sont liés que s'ils diffèrent de ceux de l'album (« feat. », compilations). Sans album choisi,
    l'album vient de l'édition.
-3. **Rapprochement** : par MBID (QID Wikidata en second pour l'album), labels aussi par nom ; une piste déjà importée par
+3. **Rapprochement** : par MBID (QID Wikidata en second pour l'album), labels aussi par nom ; un artiste aussi parmi les
+   personnes (MBID, QID) ; une piste déjà importée par
    une autre édition est la même (enregistrement MusicBrainz). Seuls les champs vides sont complétés.
 
 Exemple : `db/seed_music.sql` (Discovery de Daft Punk, double vinyle Virgin 2001, 14 pistes).

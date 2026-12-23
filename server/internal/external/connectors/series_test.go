@@ -145,7 +145,7 @@ func TestSeriesPreview(t *testing.T) {
 			included++
 		}
 	}
-	if ba := attrs(t, box.Attributes); included != 7 || ba["format"] != "dvd" || ba["disc_count"] != 3.0 ||
+	if ba := attrs(t, box.Attributes); included != 7 || !slices.Equal(ba["formats"].([]any), []any{"dvd"}) || ba["disc_count"] != 3.0 ||
 		jsonPath(ba, "title", "fr") != "Breaking bad — Intégrale de la saison 1" || relation(plan, series.Key, box.Key) == nil {
 		t.Errorf("box set: %d episodes, %v", included, ba)
 	}

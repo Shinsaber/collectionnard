@@ -2,7 +2,7 @@
   "format": "collectionnard.domain",
   "version": 1,
   "id": "common",
-  "package_version": 3,
+  "package_version": 4,
   "title": {
     "fr": "Socle commun",
     "en": "Common types"
@@ -533,6 +533,11 @@
                 "type": "string",
                 "pattern": "^Q[1-9][0-9]*$",
                 "x-identifier": true
+              },
+              "musicbrainz": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                "x-identifier": true
               }
             },
             "additionalProperties": false
@@ -838,7 +843,7 @@
     {
       "id": "c0000000-0000-0000-0000-000000000030",
       "name": "credited",
-      "description": "Personne créditée d'une œuvre, d'une édition ou d'un tome (rôles)",
+      "description": "Personne ou artiste crédité d'une œuvre, d'une édition ou d'un tome (rôles)",
       "attributes_schema": {
         "type": "object",
         "additionalProperties": false,
@@ -847,8 +852,8 @@
           "en": "Credits"
         },
         "x-description": {
-          "fr": "Auteur, scénariste, dessinateur, traducteur, réalisateur, acteur… d'une œuvre, d'une édition ou d'un tome",
-          "en": "Author, writer, artist, translator, director, actor… of a work, an edition or a volume"
+          "fr": "Auteur, scénariste, dessinateur, traducteur, réalisateur, compositeur… d'une œuvre, d'une édition ou d'un tome : une personne, ou un groupe",
+          "en": "Author, writer, artist, translator, director, composer… of a work, an edition or a volume: a person, or a band"
         },
         "x-order": [
           "roles",
@@ -882,6 +887,7 @@
                 "director",
                 "actor",
                 "composer",
+                "lyricist",
                 "cinematographer",
                 "film_editor",
                 "producer"
@@ -903,6 +909,7 @@
                 "director": "Réalisation",
                 "actor": "Interprétation",
                 "composer": "Musique",
+                "lyricist": "Paroles",
                 "cinematographer": "Image",
                 "film_editor": "Montage",
                 "producer": "Production"
@@ -922,6 +929,7 @@
                 "director": "Director",
                 "actor": "Actor",
                 "composer": "Composer",
+                "lyricist": "Lyrics",
                 "cinematographer": "Cinematographer",
                 "film_editor": "Film editor",
                 "producer": "Producer"
@@ -957,10 +965,14 @@
         "b0000000-0000-0000-0000-000000000014",
         "b0000000-0000-0000-0000-000000000015",
         "b0000000-0000-0000-0000-000000000018",
-        "b0000000-0000-0000-0000-000000000030"
+        "b0000000-0000-0000-0000-000000000030",
+        "b0000000-0000-0000-0000-000000000021",
+        "b0000000-0000-0000-0000-000000000023",
+        "b0000000-0000-0000-0000-000000000040"
       ],
       "target_item_type_ids": [
-        "b0000000-0000-0000-0000-000000000016"
+        "b0000000-0000-0000-0000-000000000016",
+        "b0000000-0000-0000-0000-000000000020"
       ]
     },
     {
@@ -1096,6 +1108,32 @@
         "b0000000-0000-0000-0000-000000000012",
         "b0000000-0000-0000-0000-000000000013",
         "b0000000-0000-0000-0000-000000000018",
+        "b0000000-0000-0000-0000-000000000030",
+        "b0000000-0000-0000-0000-000000000040"
+      ]
+    },
+    {
+      "id": "c0000000-0000-0000-0000-000000000017",
+      "name": "soundtrack_of",
+      "description": "Album : bande originale d'une œuvre",
+      "attributes_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "x-title": {
+          "fr": "Bande originale de",
+          "en": "Soundtrack of"
+        },
+        "x-description": {
+          "fr": "Album qui est la bande originale d'un film, d'une série ou d'un jeu",
+          "en": "Album that is the soundtrack of a film, a series or a game"
+        },
+        "properties": {}
+      },
+      "source_item_type_ids": [
+        "b0000000-0000-0000-0000-000000000021"
+      ],
+      "target_item_type_ids": [
+        "b0000000-0000-0000-0000-000000000001",
         "b0000000-0000-0000-0000-000000000030",
         "b0000000-0000-0000-0000-000000000040"
       ]

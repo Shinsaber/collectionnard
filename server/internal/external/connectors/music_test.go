@@ -8,7 +8,9 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/shinsaber/colec/internal/external"
+	"github.com/shinsaber/colec/internal/external/connectors"
 	"github.com/shinsaber/colec/internal/external/connectors/connectorstest"
+	"github.com/shinsaber/colec/internal/external/musicbrainz"
 	"github.com/shinsaber/colec/internal/model"
 	"github.com/shinsaber/colec/internal/validator"
 )
@@ -96,8 +98,8 @@ func TestMusicPreview(t *testing.T) {
 	}
 	album := nodeByKey(t, plan, mbKey("release-group", connectorstest.OKComputer))
 	a := attrs(t, album.Attributes)
-	if album.Role != model.NodeWork || a["title"] != "OK Computer" || a["primary_type"] != "album" ||
-		a["first_release_year"] != 1997.0 || jsonPath(a, "external_ids", "wikidata") != "Q202996" {
+	if album.Role != model.NodeWork || jsonPath(a, "title", "fr") != "OK Computer" || a["primary_type"] != "album" ||
+		a["release_year"] != 1997.0 || jsonPath(a, "external_ids", "wikidata") != "Q202996" {
 		t.Errorf("album: %v", a)
 	}
 	artist := nodeByKey(t, plan, mbKey("artist", radiohead))
@@ -108,10 +110,10 @@ func TestMusicPreview(t *testing.T) {
 	}
 	release := nodeByKey(t, plan, mbKey("release", connectorstest.OKComputerVinyl))
 	a = attrs(t, release.Attributes)
-	if release.Role != model.NodeEdition || release.Parent != album.Key || a["format"] != "vinyl" ||
+	if release.Role != model.NodeEdition || release.Parent != album.Key || !slices.Equal(a["formats"].([]any), []any{"vinyl"}) || a["disc_size"] != "12" ||
 		a["media_count"] != 2.0 || a["release_date"] != "1997-06-16" || a["release_year"] != 1997.0 ||
 		a["country"] != "GB" || a["barcode"] != "724385522918" || a["catalog_number"] != "NODATA 02" ||
-		a["status"] != "official" || a["packaging"] != "Cardboard/Paper Sleeve" {
+		a["release_status"] != "official" || a["packaging"] != "cardboard" {
 		t.Errorf("release: %v", a)
 	}
 	if relation(plan, album.Key, release.Key) == nil || relation(plan, album.Key, artist.Key) == nil {
@@ -121,8 +123,7 @@ func TestMusicPreview(t *testing.T) {
 		t.Error("the release has the credit of the album: no performed_by of its own")
 	}
 	label := nodeByKey(t, plan, mbKey("label", parlophone))
-	if r := relation(plan, release.Key, label.Key); label.Role != model.NodePublisher || r == nil ||
-		jsonValue(t, r.Attributes, "catalog_number") != "NODATA 02" {
+	if r := relation(plan, release.Key, label.Key); label.Role != model.NodePublisher || r == nil || string(r.Attributes) != "{}" {
 		t.Errorf("label: %+v %+v", label, r)
 	}
 
@@ -136,12 +137,12 @@ func TestMusicPreview(t *testing.T) {
 		t.Fatalf("tracks: %d", len(tracks))
 	}
 	a = attrs(t, nodeByKey(t, plan, mbKey("recording", airbag)).Attributes)
-	if a["title"] != "Airbag" || a["length"] != 284.0 || a["isrc"] != "GBAYE9701274" {
+	if jsonPath(a, "title", "fr") != "Airbag" || a["length"] != 284.0 || a["isrc"] != "GBAYE9701274" {
 		t.Errorf("Airbag: %v", a)
 	}
 	r := relation(plan, release.Key, mbKey("recording", fitter))
-	if r == nil || jsonValue(t, r.Attributes, "disc") != 2.0 || jsonValue(t, r.Attributes, "position") != 1.0 ||
-		jsonValue(t, r.Attributes, "order") != 7.0 {
+	if r == nil || jsonValue(t, r.Attributes, "disc") != 2.0 || jsonValue(t, r.Attributes, "track") != 1.0 ||
+		jsonValue(t, r.Attributes, "printed_number") != "C1" {
 		t.Errorf("Fitter Happier: %+v", r)
 	}
 
@@ -206,6 +207,54 @@ func TestMusicMatching(t *testing.T) {
 	label := nodeByKey(t, plan, mbKey("label", parlophone))
 	if label.ExistingItemID == nil || *label.ExistingItemID != labelID || attrs(t, label.Attributes)["name"] != "PARLOPHONE" {
 		t.Errorf("label matched by name, keeping it: %+v", label)
+	}
+}
+
+// L'interprète d'un album déjà présent comme personne (compositeur d'un film) est le même item.
+func TestArtistFoundAsPerson(t *testing.T) {
+	src := connectorstest.NewSources(t)
+	cat := connectorstest.NewCatalog(t)
+	person := connectorstest.TypeID(t, "Person")
+	cat.Items = []model.Item{{ID: uuid.New(), ItemTypeID: person, Attributes: []byte(`{"last_name":"Radiohead","external_ids":{"wikidata":"Q44190"}}`)}}
+	plan, err := src.MusicConnector(cat).Preview(context.Background(), model.ExternalImportRequest{Work: connectorstest.OKComputer})
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := nodeByKey(t, plan, mbKey("artist", radiohead))
+	a := attrs(t, n.Attributes)
+	if n.ItemTypeID != person || n.ExistingItemID == nil || a["name"] != nil || jsonPath(a, "external_ids", "musicbrainz") != radiohead {
+		t.Errorf("artist: %+v %v", n, a)
+	}
+	if relation(plan, mbKey("release-group", connectorstest.OKComputer), n.Key) == nil {
+		t.Error("performed_by missing")
+	}
+}
+
+// Coffret CD + DVD et vinyle : chaque support une fois, le diamètre lu sur le vinyle.
+func TestReleaseMedia(t *testing.T) {
+	for format, want := range map[string][2]string{
+		`12" Vinyl`: {"vinyl", "12"}, `7" Vinyl`: {"vinyl", "7"}, "Vinyl": {"vinyl", ""}, "DVD-Video": {"dvd", ""}, "Hybrid SACD": {"sacd", ""},
+	} {
+		if f, s := connectors.MediumFormat(format), connectors.VinylSize(format); f != want[0] || s != want[1] {
+			t.Errorf("%s : %q %q", format, f, s)
+		}
+	}
+}
+
+func TestReleaseMixedSet(t *testing.T) {
+	a := connectors.ReleaseAttrs(&musicbrainz.Release{Title: "Live", Packaging: "Digipak", Media: []musicbrainz.Medium{
+		{Format: "CD"}, {Format: "CD"}, {Format: "DVD-Video"},
+	}})
+	if !slices.Equal(a["formats"].([]any), []any{"cd", "dvd"}) || a["media_count"] != 3 || a["packaging"] != "digipak" || a["disc_size"] != nil {
+		t.Errorf("mixed set: %v", a)
+	}
+	for mb, want := range map[string]string{
+		"Jewel Case": "jewel_case", "Slim Jewel Case": "slim_case", "Gatefold Cover": "gatefold", "Digibook": "book",
+		"Keep Case": "keep_case", "Box": "box_set", "Longbox": "other",
+	} {
+		if got := connectors.Packaging(mb); got != want {
+			t.Errorf("%s : %s, attendu %s", mb, got, want)
+		}
 	}
 }
 

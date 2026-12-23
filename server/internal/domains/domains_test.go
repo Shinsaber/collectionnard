@@ -172,7 +172,7 @@ func TestPlanInstall(t *testing.T) {
 	}
 	for _, e := range alone.Entries {
 		want := model.DomainCreated
-		if slices.Contains([]string{"contains_work", "credited", "published_by", "adapted_as"}, e.Name) {
+		if slices.Contains([]string{"contains_work", "credited", "published_by", "adapted_as", "soundtrack_of"}, e.Name) {
 			want = model.DomainSkipped
 		}
 		if e.Outcome != want || (want == model.DomainSkipped) != (len(e.MissingTypes) > 0) {

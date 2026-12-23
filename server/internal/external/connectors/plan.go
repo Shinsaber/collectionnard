@@ -19,6 +19,8 @@ type matchKey struct {
 	path  []string
 	value string
 	fold  bool // case- and accent-insensitive (publisher names)
+	// typeID: type of the item looked for, when it is not the type of the node (matchPeople).
+	typeID uuid.UUID
 }
 
 type node struct {
@@ -164,6 +166,60 @@ func (c *Connector) plan(ctx context.Context, req model.ExternalImportRequest) (
 
 // ── Matching ────────────────────────────────────────────────────────
 
+// matchPeople lets a person be found as an artist, and an artist as a person: a
+// composer credited on a film is the one who performs an album. Only identifiers
+// count (Wikidata, MusicBrainz), never a name.
+func (p *planner) matchPeople() {
+	person, artist := p.d.types[typePerson], p.d.types[typeArtist]
+	if person == nil || artist == nil {
+		return
+	}
+	other := map[uuid.UUID]uuid.UUID{person.ID: artist.ID, artist.ID: person.ID}
+	for _, n := range p.nodes {
+		to, ok := other[n.typeID]
+		if !ok {
+			continue
+		}
+		ids, _ := n.attrs["external_ids"].(map[string]any)
+		for _, name := range []string{"wikidata", "musicbrainz", "bnf_ark"} {
+			v, _ := ids[name].(string)
+			if v == "" {
+				continue
+			}
+			path := []string{"external_ids", name}
+			if !slices.ContainsFunc(n.keys, func(k matchKey) bool { return slices.Equal(k.path, path) }) {
+				n.keys = append(n.keys, matchKey{path: path, value: v})
+			}
+			if p.declaresID(to, name) {
+				n.keys = append(n.keys, matchKey{path: path, value: v, typeID: to})
+			}
+		}
+	}
+}
+
+// declaresID: the external_ids of a type have this identifier.
+func (p *planner) declaresID(typeID uuid.UUID, id string) bool {
+	props, _ := p.d.schemas[typeID]["properties"].(map[string]any)
+	ids, _ := props["external_ids"].(map[string]any)
+	declared, _ := ids["properties"].(map[string]any)
+	_, ok := declared[id]
+	return ok
+}
+
+// becomes gives a node the type of the item it matched: only its identifiers and
+// links are kept, the other attributes describe the type it had.
+func (p *planner) becomes(n *node, typeID uuid.UUID) {
+	ids := map[string]any{}
+	from, _ := n.attrs["external_ids"].(map[string]any)
+	for k, v := range from {
+		if p.declaresID(typeID, k) {
+			ids[k] = v
+		}
+	}
+	n.typeID = typeID
+	n.attrs = fit(p.d.schemas[typeID], withoutEmpty(map[string]any{"external_ids": ids, "links": n.attrs["links"]}))
+}
+
 // matchItems finds the existing item of each node (first matching key wins),
 // merges nodes that point to the same item and computes the attributes to write.
 func (p *planner) matchItems(ctx context.Context) error {
@@ -172,11 +228,19 @@ func (p *planner) matchItems(ctx context.Context) error {
 		path   string
 		fold   bool
 	}
+	p.matchPeople()
+	groupOf := func(n *node, k matchKey) group {
+		typeID := n.typeID
+		if k.typeID != uuid.Nil {
+			typeID = k.typeID
+		}
+		return group{typeID, strings.Join(k.path, "\x00"), k.fold}
+	}
 	found := map[group]map[string]*model.Item{} // exact value → item
 	values := map[group][]string{}
 	for _, n := range p.nodes {
 		for _, k := range n.keys {
-			g := group{n.typeID, strings.Join(k.path, "\x00"), k.fold}
+			g := groupOf(n, k)
 			if !slices.Contains(values[g], k.value) {
 				values[g] = append(values[g], k.value)
 			}
@@ -214,8 +278,11 @@ func (p *planner) matchItems(ctx context.Context) error {
 	kept := p.nodes[:0]
 	for _, n := range p.nodes {
 		for _, k := range n.keys {
-			if it := found[group{n.typeID, strings.Join(k.path, "\x00"), k.fold}][k.value]; it != nil {
+			if it := found[groupOf(n, k)][k.value]; it != nil {
 				n.existing = it
+				if k.typeID != uuid.Nil {
+					p.becomes(n, k.typeID)
+				}
 				break
 			}
 		}

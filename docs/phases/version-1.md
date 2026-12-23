@@ -200,14 +200,39 @@ correction demanderait de rouvrir chaque épisode.
   disparaissait. Il se fait dans la langue de l'interface (en-tête `Accept-Language`), avec repli sur les autres langues.
 - Aucun connecteur ne remplit encore un `EpisodeOrder` : il se saisit à la main.
 
-## Films, musique, jeux
+## Musique et jeux — modèle
 
-À détailler au début de leur lot ; déjà acquis :
+**Livré par le lot 4** (2026-12-23), modèle validé par le mainteneur le même jour.
 
-- **Vidéo** : `VideoRelease.publisher` (texte libre) disparaît au profit de `published_by`.
-- **Musique** : `contains_track` perd `order`, qui double `disc` et `position`. Un coffret mixte (CD + DVD) demande
-  plusieurs supports par édition : MusicBrainz a pour cela une entité *medium*.
-- **Jeux** : lien entre un jeu et ses extensions, remasters et rééditions, absent aujourd'hui.
+```
+Album ── performed_by ──▶ Artiste ou Personne
+├── credited {roles} ──▶ Personne ou Artiste      (compositeur, parolier, producteur…)
+├── soundtrack_of ──▶ Film / Série / Jeu
+└── issued_as ──▶ Édition musicale ── released_by {catalog_number} ──▶ Label
+                  └── contains_track {disc, track, printed_number} ──▶ Piste
+
+Jeu ── extended_by ──▶ Jeu (extension) ; ── reworked_as ──▶ Jeu (remaster, remake, portage…)
+├── credited {roles} ──▶ Personne ou Artiste ; Saga ── contains_work ──▶ Jeu
+└── game_released_as {order} ──▶ Édition de jeu ── on_platform ──▶ Plateforme
+```
+
+- **Supports multiples** : `format` devient `formats`, à choix multiples, pour l'édition musicale (coffret CD + DVD) **et**
+  pour l'édition vidéo (combo Blu-ray + DVD, 4K + Blu-ray). Un item « support » entre l'édition et ses pistes, comme le
+  *medium* de MusicBrainz, est écarté : un niveau de plus pour chaque CD, utile aux seuls coffrets mixtes. Ce que porte
+  chaque disque se dit dans les notes. L'édition de jeu garde un seul support.
+- **Artiste et Personne restent deux types** (un groupe n'a ni nom ni prénom), mais `performed_by` et `credited` acceptent
+  les deux (proposition du mainteneur) : un compositeur de films qui joue ses albums n'existe qu'une fois. Les connecteurs
+  cherchent dans les deux types, par identifiant (Wikidata, MusicBrainz) et jamais par nom, avant de créer.
+- **Un seul type de jeu**, avec sa nature en champ filtrable (`kind` : original, extension, version enrichie, remaster,
+  remake, portage, compilation ; choix du mainteneur). `reworked_as` ne la répète pas. Une extension apparaît donc dans la
+  liste du catalogue.
+- Vinyles : `disc_size`, `disc_speed`, `disc_color` ; `printed_number` garde « A1 » quand il diffère du rang. `position` devient
+  `track`, comme en vidéo ; `order` disparaît.
+- La référence catalogue est sur l'édition, où elle se cherche ; le lien au label ne porte que celle qui diffère.
+- `packaging` est une liste de choix. Les genres d'un album se saisissent à la main : ceux de MusicBrainz sont en CC BY-NC-SA.
+- Édition de jeu : `region` et `release_date`. Une compilation est une édition atteinte par plusieurs jeux (`order`).
+- Le titre venu de MusicBrainz n'a pas de langue déclarée : il est rangé en français, langue de référence, que les autres
+  langues prennent par défaut.
 
 Sources de comparaison : TMDB, MusicBrainz, schema.org et ComicInfo lus ; TVmaze et IGDB en partie ; AniList, Metron et
 Discogs refusent la lecture automatique et restent à consulter à la main.
@@ -266,7 +291,7 @@ Réservée aux admins, avec un aperçu avant validation.
 | **2 — Commun et livres** (livré le 2026-12-23) | Paquets `common` et `books`, connecteurs `bd-manga` et `novels`, données de démonstration. |
 | **2b — Catalogue allégé** (livré le 2026-12-23) | Types masqués par défaut (`x-unlisted`, ci-dessous). |
 | **3 — Séries et vidéo** (livré le 2026-12-23) | Paquets `tv` et `video`, connecteurs `series` et `films`, tri d'un titre dans la langue du lecteur. |
-| **4 — Musique et jeux** | Paquets `music` et `games`, leurs connecteurs. |
+| **4 — Musique et jeux** (livré le 2026-12-23) | Paquets `music` et `games`, leurs connecteurs, supports multiples (vidéo comprise). |
 | **5 — Ajout groupé** | Route, sélection multiple, entrées ci-dessus. |
 | **6 — Regroupement** | Route, affichage, choix par collection. |
 | **7 — Doublons** | Fusion de deux items. |

@@ -2,7 +2,7 @@
   "format": "collectionnard.domain",
   "version": 1,
   "id": "games",
-  "package_version": 9,
+  "package_version": 10,
   "title": {
     "fr": "Jeux vidéo",
     "en": "Video games"
@@ -112,7 +112,8 @@
             "external_ids": "Identifiants externes",
             "sources": "Sources",
             "images": "Images",
-            "links": "Liens"
+            "links": "Liens",
+            "kind": "Nature"
           },
           "en": {
             "title": "Title",
@@ -125,13 +126,15 @@
             "external_ids": "External IDs",
             "sources": "Sources",
             "images": "Images",
-            "links": "Links"
+            "links": "Links",
+            "kind": "Kind"
           }
         },
         "x-label": "{title}",
         "x-order": [
           "title",
           "original_title",
+          "kind",
           "release_year",
           "genres",
           "game_modes",
@@ -434,6 +437,38 @@
                 }
               }
             }
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "original",
+              "expansion",
+              "enhanced",
+              "remaster",
+              "remake",
+              "port",
+              "compilation"
+            ],
+            "x-enum-labels": {
+              "fr": {
+                "original": "Jeu original",
+                "expansion": "Extension",
+                "enhanced": "Version enrichie",
+                "remaster": "Remaster",
+                "remake": "Remake",
+                "port": "Portage",
+                "compilation": "Compilation"
+              },
+              "en": {
+                "original": "Original game",
+                "expansion": "Expansion",
+                "enhanced": "Enhanced version",
+                "remaster": "Remaster",
+                "remake": "Remake",
+                "port": "Port",
+                "compilation": "Compilation"
+              }
+            }
           }
         }
       }
@@ -461,14 +496,16 @@
             "edition": "Édition",
             "release_year": "Année",
             "pegi": "PEGI",
-            "ean": "EAN",
+            "barcode": "Code-barres",
             "languages": "Langues",
             "notes": "Contenu",
             "external_ids": "Identifiants externes",
             "sources": "Sources",
             "images": "Images",
             "links": "Liens",
-            "back_cover": "Texte au dos"
+            "back_cover": "Texte au dos",
+            "release_date": "Date de sortie",
+            "region": "Zone"
           },
           "en": {
             "title": "Title",
@@ -476,24 +513,28 @@
             "edition": "Edition",
             "release_year": "Year",
             "pegi": "PEGI",
-            "ean": "EAN",
+            "barcode": "Barcode",
             "languages": "Languages",
             "notes": "Contents",
             "external_ids": "External IDs",
             "sources": "Sources",
             "images": "Images",
             "links": "Links",
-            "back_cover": "Back cover text"
+            "back_cover": "Back cover text",
+            "release_date": "Release date",
+            "region": "Region"
           }
         },
         "x-label": "{title}",
         "x-order": [
           "title",
           "format",
+          "region",
           "edition",
           "release_year",
+          "release_date",
           "pegi",
-          "ean",
+          "barcode",
           "languages",
           "notes",
           "back_cover",
@@ -507,8 +548,22 @@
         ],
         "properties": {
           "title": {
-            "type": "string",
-            "minLength": 1
+            "type": "object",
+            "x-widget": "i18n-text",
+            "properties": {
+              "en": {
+                "type": "string"
+              },
+              "fr": {
+                "type": "string"
+              }
+            },
+            "propertyNames": {
+              "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$"
+            },
+            "additionalProperties": {
+              "type": "string"
+            }
           },
           "format": {
             "type": "string",
@@ -573,7 +628,7 @@
               }
             }
           },
-          "ean": {
+          "barcode": {
             "type": "string",
             "pattern": "^[0-9]{8,14}$",
             "x-identifier": true
@@ -713,6 +768,36 @@
             },
             "additionalProperties": {
               "type": "string"
+            }
+          },
+          "release_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "region": {
+            "type": "string",
+            "enum": [
+              "pal",
+              "ntsc_u",
+              "ntsc_j",
+              "region_free",
+              "other"
+            ],
+            "x-enum-labels": {
+              "fr": {
+                "pal": "PAL (Europe)",
+                "ntsc_u": "NTSC-U (Amérique du Nord)",
+                "ntsc_j": "NTSC-J (Japon)",
+                "region_free": "Toutes zones",
+                "other": "Autre"
+              },
+              "en": {
+                "pal": "PAL (Europe)",
+                "ntsc_u": "NTSC-U (North America)",
+                "ntsc_j": "NTSC-J (Japan)",
+                "region_free": "Region free",
+                "other": "Other"
+              }
             }
           }
         },
@@ -918,7 +1003,26 @@
           "fr": "Jeu paru dans une édition",
           "en": "Game released as an edition"
         },
-        "properties": {}
+        "properties": {
+          "order": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "x-order": [
+          "order"
+        ],
+        "x-sort": [
+          "order"
+        ],
+        "x-labels": {
+          "fr": {
+            "order": "Rang dans la compilation"
+          },
+          "en": {
+            "order": "Rank in the compilation"
+          }
+        }
       },
       "source_item_type_ids": [
         "b0000000-0000-0000-0000-000000000040"
@@ -950,6 +1054,54 @@
       ],
       "target_item_type_ids": [
         "b0000000-0000-0000-0000-000000000042"
+      ]
+    },
+    {
+      "id": "c0000000-0000-0000-0000-000000000042",
+      "name": "extended_by",
+      "description": "Jeu complété par une extension",
+      "attributes_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "x-title": {
+          "fr": "Complété par",
+          "en": "Extended by"
+        },
+        "x-description": {
+          "fr": "Jeu complété par une extension ou un contenu additionnel",
+          "en": "Game extended by an expansion or downloadable content"
+        },
+        "properties": {}
+      },
+      "source_item_type_ids": [
+        "b0000000-0000-0000-0000-000000000040"
+      ],
+      "target_item_type_ids": [
+        "b0000000-0000-0000-0000-000000000040"
+      ]
+    },
+    {
+      "id": "c0000000-0000-0000-0000-000000000043",
+      "name": "reworked_as",
+      "description": "Jeu repris en une nouvelle version",
+      "attributes_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "x-title": {
+          "fr": "Repris en",
+          "en": "Reworked as"
+        },
+        "x-description": {
+          "fr": "Jeu repris en une nouvelle version : remaster, remake, portage… (la nature est sur le jeu cible)",
+          "en": "Game reworked as a new version: remaster, remake, port… (the kind is on the target game)"
+        },
+        "properties": {}
+      },
+      "source_item_type_ids": [
+        "b0000000-0000-0000-0000-000000000040"
+      ],
+      "target_item_type_ids": [
+        "b0000000-0000-0000-0000-000000000040"
       ]
     }
   ]

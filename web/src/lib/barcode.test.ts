@@ -91,12 +91,12 @@ describe("identifierPrefill", () => {
     expect(identifierPrefill(schemaOf("Volume"), "5099902988216")).toEqual({});
   });
 
-  it("remplit le code-barres d'une édition musicale et l'EAN d'un jeu", () => {
+  it("remplit le code-barres d'une édition musicale et celui d'un jeu", () => {
     expect(identifierPrefill(schemaOf("Release"), "5099902988216")).toEqual({
       barcode: "5099902988216",
     });
     expect(identifierPrefill(schemaOf("GameRelease"), "045496590475")).toEqual({
-      ean: "045496590475",
+      barcode: "045496590475",
     });
   });
 

@@ -271,12 +271,12 @@ tags:
       `novels` (romans : roman, cycle et auteurs sur Wikidata ; éditions BnF de sa notice d'œuvre, traducteurs,
       illustrateurs et préfaciers) et `music` (CD, vinyles : album, éditions, pistes, artistes et labels sur
       **MusicBrainz**, données de base CC0 ; ni genres ni tags, sous licence non commerciale ; une requête par
-      seconde ; types du paquet `music`, rapprochés par MBID, labels aussi par nom) et `films` (film, générique et cinq premiers
+      seconde ; types des paquets `music` et `common`, rapprochés par MBID, labels aussi par nom) et `films` (film, générique et cinq premiers
       interprètes sur **Wikidata**, éditions vidéo DVD / Blu-ray / VHS du dépôt légal à la **BnF** par sa notice d'œuvre ou par
-      EAN ; une édition seule retrouve son film ; types des paquets `video` et `common`) et `series` (série, diffusion, saisons et
+      EAN ; une édition seule retrouve son film ; types des paquets `video` et `common`) et `series` (série, diffuseurs, saisons et
       épisodes sur **Wikidata**, complétés par **TVmaze** — CC BY-SA, sans clé — pour les saisons sans épisodes ; coffrets à la
       **BnF** par titre ou EAN, reliés aux épisodes des saisons qu'ils contiennent ; types des paquets `tv`, `video`, `common`).
-      Connecteur `games` : jeu, sociétés et plateformes (rattachées à leur constructeur) sur **Wikidata**, éditions
+      Connecteur `games` : jeu, saga, équipe, jeu d'origine, sociétés et plateformes (rattachées à leur constructeur) sur **Wikidata**, éditions
       françaises du dépôt légal à la **BnF** par titre ou EAN, une édition seule retrouve son jeu ; types des paquets `games` et
       `common`.
       Connecteur `bd-manga` :

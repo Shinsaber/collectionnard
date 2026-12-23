@@ -250,6 +250,15 @@ choix du mainteneur). Modèle : [`docs/domaines/video.md`](domaines/video.md).
   « (Wii U) ») ou après le support (« 1 cartouche Super Nintendo »), sinon en 500 `$q` ; rapprochée d'une plateforme du
   jeu par la fin de son nom (« Wii U », « Switch » → « Nintendo Switch »).
 
+### Extensions, remasters, sagas et équipe (2026-12-23)
+
+- **Wikidata** : une extension est de classe `Q209163` (« extension de jeu vidéo », et non `Q7889`) et mène à son jeu par
+  `P8646` ; un remaster ou un remake mène à l'original par `P144`, mais sa classe n'est souvent que « jeu vidéo ». `P179` mène
+  à la série (`Q7058673`), reprise en Saga. Vérifié sur Phantom Liberty, Shadow of the Erdtree et The Last of Us Remastered.
+- **`P434`** (identifiant MusicBrainz) d'une personne est repris : il la relie à l'artiste des albums.
+- **Débit** : plusieurs recherches rapprochées reçoivent un 429 : le client espace ses requêtes de 0,2 s et retente une fois après
+  3 s de pause.
+
 ## Liens vers les sources (2026-10-17)
 
 Chaque item importé reçoit, dans son champ « Liens » (`x-widget: links`, présent sur tous les types des paquets), les

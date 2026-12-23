@@ -1,0 +1,1341 @@
+{
+ "entities": {
+  "Q3182559": {
+   "type": "item",
+   "id": "Q3182559",
+   "labels": {
+    "en": {
+     "language": "en",
+     "value": "Cyberpunk 2077"
+    },
+    "mul": {
+     "language": "mul",
+     "value": "Cyberpunk 2077"
+    }
+   },
+   "descriptions": {
+    "en": {
+     "language": "en",
+     "value": "2020 role-playing video game developed by CD Projekt RED"
+    },
+    "fr": {
+     "language": "fr",
+     "value": "jeu vidéo de 2020"
+    }
+   },
+   "claims": {
+    "P31": [
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P31",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 7889,
+         "id": "Q7889"
+        },
+        "type": "wikibase-entityid"
+       }
+      }
+     }
+    ],
+    "P144": [
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P144",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 1034675,
+         "id": "Q1034675"
+        },
+        "type": "wikibase-entityid"
+       }
+      }
+     }
+    ],
+    "P179": [
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P179",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 123017171,
+         "id": "Q123017171"
+        },
+        "type": "wikibase-entityid"
+       }
+      }
+     }
+    ],
+    "P136": [
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P136",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 1422746,
+         "id": "Q1422746"
+        },
+        "type": "wikibase-entityid"
+       }
+      }
+     },
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P136",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 54323360,
+         "id": "Q54323360"
+        },
+        "type": "wikibase-entityid"
+       }
+      }
+     },
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P136",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 27670585,
+         "id": "Q27670585"
+        },
+        "type": "wikibase-entityid"
+       }
+      }
+     }
+    ],
+    "P404": [
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P404",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 208850,
+         "id": "Q208850"
+        },
+        "type": "wikibase-entityid"
+       }
+      }
+     },
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P404",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 6895044,
+         "id": "Q6895044"
+        },
+        "type": "wikibase-entityid"
+       }
+      }
+     }
+    ],
+    "P908": [
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P908",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 14915517,
+         "id": "Q14915517"
+        },
+        "type": "wikibase-entityid"
+       }
+      }
+     }
+    ],
+    "P577": [
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P577",
+       "datavalue": {
+        "value": {
+         "time": "+2020-12-10T00:00:00Z",
+         "timezone": 0,
+         "before": 0,
+         "after": 0,
+         "precision": 11,
+         "calendarmodel": "http://www.wikidata.org/entity/Q1985727"
+        },
+        "type": "time"
+       }
+      }
+     },
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P577",
+       "datavalue": {
+        "value": {
+         "time": "+2022-02-15T00:00:00Z",
+         "timezone": 0,
+         "before": 0,
+         "after": 0,
+         "precision": 11,
+         "calendarmodel": "http://www.wikidata.org/entity/Q1985727"
+        },
+        "type": "time"
+       }
+      }
+     },
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P577",
+       "datavalue": {
+        "value": {
+         "time": "+2025-07-17T00:00:00Z",
+         "timezone": 0,
+         "before": 0,
+         "after": 0,
+         "precision": 11,
+         "calendarmodel": "http://www.wikidata.org/entity/Q1985727"
+        },
+        "type": "time"
+       }
+      }
+     }
+    ],
+    "P86": [
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P86",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 19005369,
+         "id": "Q19005369"
+        },
+        "type": "wikibase-entityid"
+       }
+      }
+     },
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P86",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 682026,
+         "id": "Q682026"
+        },
+        "type": "wikibase-entityid"
+       }
+      }
+     },
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P86",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 106926243,
+         "id": "Q106926243"
+        },
+        "type": "wikibase-entityid"
+       }
+      }
+     }
+    ],
+    "P345": [
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P345",
+       "datavalue": {
+        "value": "tt3810192",
+        "type": "string"
+       }
+      }
+     }
+    ]
+   }
+  },
+  "Q312434": {
+   "type": "item",
+   "id": "Q312434",
+   "labels": {
+    "mul": {
+     "language": "mul",
+     "value": "Gustavo Santaolalla"
+    }
+   },
+   "descriptions": {
+    "en": {
+     "language": "en",
+     "value": "Argentine musician and composer"
+    },
+    "fr": {
+     "language": "fr",
+     "value": "compositeur argentin de musique de films"
+    }
+   },
+   "claims": {
+    "P31": [
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P31",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 5,
+         "id": "Q5"
+        },
+        "type": "wikibase-entityid"
+       }
+      }
+     }
+    ],
+    "P27": [
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P27",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 414,
+         "id": "Q414"
+        },
+        "type": "wikibase-entityid"
+       }
+      }
+     }
+    ],
+    "P569": [
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P569",
+       "datavalue": {
+        "value": {
+         "time": "+1951-08-19T00:00:00Z",
+         "timezone": 0,
+         "before": 0,
+         "after": 0,
+         "precision": 11,
+         "calendarmodel": "http://www.wikidata.org/entity/Q1985727"
+        },
+        "type": "time"
+       }
+      }
+     }
+    ],
+    "P434": [
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P434",
+       "datavalue": {
+        "value": "3abc3eb1-7318-41d2-a52b-cbe14a14d8a0",
+        "type": "string"
+       }
+      }
+     }
+    ]
+   }
+  },
+  "Q113826614": {
+   "type": "item",
+   "id": "Q113826614",
+   "labels": {
+    "mul": {
+     "language": "mul",
+     "value": "Cyberpunk 2077: Phantom Liberty"
+    },
+    "fr": {
+     "language": "fr",
+     "value": "Cyberpunk 2077 : Phantom Liberty"
+    }
+   },
+   "descriptions": {
+    "en": {
+     "language": "en",
+     "value": "2023 video game expansion developed by CD Projekt RED"
+    },
+    "fr": {
+     "language": "fr",
+     "value": "extension de jeu vidéo de 2023"
+    }
+   },
+   "claims": {
+    "P31": [
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P31",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 209163,
+         "id": "Q209163"
+        },
+        "type": "wikibase-entityid"
+       }
+      }
+     }
+    ],
+    "P8646": [
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P8646",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 3182559,
+         "id": "Q3182559"
+        },
+        "type": "wikibase-entityid"
+       }
+      }
+     }
+    ],
+    "P136": [
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P136",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 1422746,
+         "id": "Q1422746"
+        },
+        "type": "wikibase-entityid"
+       }
+      }
+     }
+    ],
+    "P404": [
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P404",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 208850,
+         "id": "Q208850"
+        },
+        "type": "wikibase-entityid"
+       }
+      }
+     }
+    ],
+    "P577": [
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P577",
+       "datavalue": {
+        "value": {
+         "time": "+2023-09-26T00:00:00Z",
+         "timezone": 0,
+         "before": 0,
+         "after": 0,
+         "precision": 11,
+         "calendarmodel": "http://www.wikidata.org/entity/Q1985727"
+        },
+        "type": "time"
+       }
+      }
+     },
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P577",
+       "datavalue": {
+        "value": {
+         "time": "+2025-00-00T00:00:00Z",
+         "timezone": 0,
+         "before": 0,
+         "after": 0,
+         "precision": 9,
+         "calendarmodel": "http://www.wikidata.org/entity/Q1985727"
+        },
+        "type": "time"
+       }
+      }
+     }
+    ],
+    "P345": [
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P345",
+       "datavalue": {
+        "value": "tt25808274",
+        "type": "string"
+       }
+      }
+     }
+    ]
+   }
+  },
+  "Q19057897": {
+   "type": "item",
+   "id": "Q19057897",
+   "labels": {
+    "mul": {
+     "language": "mul",
+     "value": "The Last of Us Remastered"
+    }
+   },
+   "descriptions": {
+    "en": {
+     "language": "en",
+     "value": "2014 survival horror video game, remake of The Last of Us"
+    },
+    "fr": {
+     "language": "fr",
+     "value": "jeu vidéo de 2014"
+    }
+   },
+   "claims": {
+    "P31": [
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P31",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 7889,
+         "id": "Q7889"
+        },
+        "type": "wikibase-entityid"
+       }
+      }
+     }
+    ],
+    "P144": [
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P144",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 1986744,
+         "id": "Q1986744"
+        },
+        "type": "wikibase-entityid"
+       }
+      }
+     }
+    ],
+    "P179": [
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P179",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 28062624,
+         "id": "Q28062624"
+        },
+        "type": "wikibase-entityid"
+       }
+      }
+     }
+    ],
+    "P136": [
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P136",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 343568,
+         "id": "Q343568"
+        },
+        "type": "wikibase-entityid"
+       }
+      }
+     },
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P136",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 333967,
+         "id": "Q333967"
+        },
+        "type": "wikibase-entityid"
+       }
+      }
+     },
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P136",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 858523,
+         "id": "Q858523"
+        },
+        "type": "wikibase-entityid"
+       }
+      }
+     }
+    ],
+    "P404": [
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P404",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 208850,
+         "id": "Q208850"
+        },
+        "type": "wikibase-entityid"
+       }
+      }
+     },
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P404",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 6895044,
+         "id": "Q6895044"
+        },
+        "type": "wikibase-entityid"
+       }
+      }
+     }
+    ],
+    "P908": [
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P908",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 14915517,
+         "id": "Q14915517"
+        },
+        "type": "wikibase-entityid"
+       }
+      }
+     }
+    ],
+    "P577": [
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P577",
+       "datavalue": {
+        "value": {
+         "time": "+2014-07-29T00:00:00Z",
+         "timezone": 0,
+         "before": 0,
+         "after": 0,
+         "precision": 11,
+         "calendarmodel": "http://www.wikidata.org/entity/Q1985727"
+        },
+        "type": "time"
+       }
+      }
+     },
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P577",
+       "datavalue": {
+        "value": {
+         "time": "+2014-07-30T00:00:00Z",
+         "timezone": 0,
+         "before": 0,
+         "after": 0,
+         "precision": 11,
+         "calendarmodel": "http://www.wikidata.org/entity/Q1985727"
+        },
+        "type": "time"
+       }
+      }
+     },
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P577",
+       "datavalue": {
+        "value": {
+         "time": "+2014-08-01T00:00:00Z",
+         "timezone": 0,
+         "before": 0,
+         "after": 0,
+         "precision": 11,
+         "calendarmodel": "http://www.wikidata.org/entity/Q1985727"
+        },
+        "type": "time"
+       }
+      }
+     }
+    ],
+    "P86": [
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P86",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 312434,
+         "id": "Q312434"
+        },
+        "type": "wikibase-entityid"
+       }
+      }
+     }
+    ]
+   }
+  },
+  "Q1986744": {
+   "type": "item",
+   "id": "Q1986744",
+   "labels": {
+    "mul": {
+     "language": "mul",
+     "value": "The Last of Us"
+    }
+   },
+   "descriptions": {
+    "fr": {
+     "language": "fr",
+     "value": "jeu vidéo de 2013"
+    },
+    "en": {
+     "language": "en",
+     "value": "2013 action-adventure video game developed by Naughty Dog"
+    }
+   },
+   "claims": {
+    "P31": [
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P31",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 7889,
+         "id": "Q7889"
+        },
+        "type": "wikibase-entityid"
+       }
+      }
+     }
+    ],
+    "P179": [
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P179",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 28062624,
+         "id": "Q28062624"
+        },
+        "type": "wikibase-entityid"
+       }
+      }
+     }
+    ],
+    "P136": [
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P136",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 343568,
+         "id": "Q343568"
+        },
+        "type": "wikibase-entityid"
+       }
+      }
+     },
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P136",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 333967,
+         "id": "Q333967"
+        },
+        "type": "wikibase-entityid"
+       }
+      }
+     },
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P136",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 858523,
+         "id": "Q858523"
+        },
+        "type": "wikibase-entityid"
+       }
+      }
+     },
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P136",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 115101598,
+         "id": "Q115101598"
+        },
+        "type": "wikibase-entityid"
+       }
+      }
+     }
+    ],
+    "P404": [
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P404",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 6895044,
+         "id": "Q6895044"
+        },
+        "type": "wikibase-entityid"
+       }
+      }
+     },
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P404",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 208850,
+         "id": "Q208850"
+        },
+        "type": "wikibase-entityid"
+       }
+      }
+     }
+    ],
+    "P908": [
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P908",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 14915517,
+         "id": "Q14915517"
+        },
+        "type": "wikibase-entityid"
+       }
+      }
+     }
+    ],
+    "P577": [
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P577",
+       "datavalue": {
+        "value": {
+         "time": "+2013-06-14T00:00:00Z",
+         "timezone": 0,
+         "before": 0,
+         "after": 0,
+         "precision": 11,
+         "calendarmodel": "http://www.wikidata.org/entity/Q1985727"
+        },
+        "type": "time"
+       }
+      }
+     },
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P577",
+       "datavalue": {
+        "value": {
+         "time": "+2014-07-29T00:00:00Z",
+         "timezone": 0,
+         "before": 0,
+         "after": 0,
+         "precision": 11,
+         "calendarmodel": "http://www.wikidata.org/entity/Q1985727"
+        },
+        "type": "time"
+       }
+      }
+     },
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P577",
+       "datavalue": {
+        "value": {
+         "time": "+2014-07-30T00:00:00Z",
+         "timezone": 0,
+         "before": 0,
+         "after": 0,
+         "precision": 11,
+         "calendarmodel": "http://www.wikidata.org/entity/Q1985727"
+        },
+        "type": "time"
+       }
+      }
+     },
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P577",
+       "datavalue": {
+        "value": {
+         "time": "+2014-08-01T00:00:00Z",
+         "timezone": 0,
+         "before": 0,
+         "after": 0,
+         "precision": 11,
+         "calendarmodel": "http://www.wikidata.org/entity/Q1985727"
+        },
+        "type": "time"
+       }
+      }
+     }
+    ],
+    "P86": [
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P86",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 312434,
+         "id": "Q312434"
+        },
+        "type": "wikibase-entityid"
+       }
+      }
+     }
+    ],
+    "P345": [
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P345",
+       "datavalue": {
+        "value": "tt2140553",
+        "type": "string"
+       }
+      }
+     }
+    ]
+   }
+  },
+  "Q28062624": {
+   "type": "item",
+   "id": "Q28062624",
+   "labels": {
+    "mul": {
+     "language": "mul",
+     "value": "The Last of Us"
+    }
+   },
+   "descriptions": {
+    "en": {
+     "language": "en",
+     "value": "video game series"
+    },
+    "fr": {
+     "language": "fr",
+     "value": "série de jeux vidéo"
+    }
+   },
+   "claims": {
+    "P31": [
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P31",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 7058673,
+         "id": "Q7058673"
+        },
+        "type": "wikibase-entityid"
+       }
+      }
+     },
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P31",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 196600,
+         "id": "Q196600"
+        },
+        "type": "wikibase-entityid"
+       }
+      }
+     }
+    ],
+    "P136": [
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P136",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 333967,
+         "id": "Q333967"
+        },
+        "type": "wikibase-entityid"
+       }
+      }
+     },
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P136",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 858523,
+         "id": "Q858523"
+        },
+        "type": "wikibase-entityid"
+       }
+      }
+     },
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P136",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 343568,
+         "id": "Q343568"
+        },
+        "type": "wikibase-entityid"
+       }
+      }
+     }
+    ],
+    "P577": [
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P577",
+       "datavalue": {
+        "value": {
+         "time": "+2013-06-14T00:00:00Z",
+         "timezone": 0,
+         "before": 0,
+         "after": 0,
+         "precision": 11,
+         "calendarmodel": "http://www.wikidata.org/entity/Q1985727"
+        },
+        "type": "time"
+       }
+      }
+     },
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P577",
+       "datavalue": {
+        "value": {
+         "time": "+2014-02-14T00:00:00Z",
+         "timezone": 0,
+         "before": 0,
+         "after": 0,
+         "precision": 11,
+         "calendarmodel": "http://www.wikidata.org/entity/Q1985727"
+        },
+        "type": "time"
+       }
+      }
+     },
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P577",
+       "datavalue": {
+        "value": {
+         "time": "+2014-07-29T00:00:00Z",
+         "timezone": 0,
+         "before": 0,
+         "after": 0,
+         "precision": 11,
+         "calendarmodel": "http://www.wikidata.org/entity/Q1985727"
+        },
+        "type": "time"
+       }
+      }
+     },
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P577",
+       "datavalue": {
+        "value": {
+         "time": "+2014-07-30T00:00:00Z",
+         "timezone": 0,
+         "before": 0,
+         "after": 0,
+         "precision": 11,
+         "calendarmodel": "http://www.wikidata.org/entity/Q1985727"
+        },
+        "type": "time"
+       }
+      }
+     },
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P577",
+       "datavalue": {
+        "value": {
+         "time": "+2014-08-01T00:00:00Z",
+         "timezone": 0,
+         "before": 0,
+         "after": 0,
+         "precision": 11,
+         "calendarmodel": "http://www.wikidata.org/entity/Q1985727"
+        },
+        "type": "time"
+       }
+      }
+     },
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P577",
+       "datavalue": {
+        "value": {
+         "time": "+2014-07-29T00:00:00Z",
+         "timezone": 0,
+         "before": 0,
+         "after": 0,
+         "precision": 11,
+         "calendarmodel": "http://www.wikidata.org/entity/Q1985727"
+        },
+        "type": "time"
+       }
+      }
+     },
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P577",
+       "datavalue": {
+        "value": {
+         "time": "+2014-07-30T00:00:00Z",
+         "timezone": 0,
+         "before": 0,
+         "after": 0,
+         "precision": 11,
+         "calendarmodel": "http://www.wikidata.org/entity/Q1985727"
+        },
+        "type": "time"
+       }
+      }
+     },
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P577",
+       "datavalue": {
+        "value": {
+         "time": "+2014-08-01T00:00:00Z",
+         "timezone": 0,
+         "before": 0,
+         "after": 0,
+         "precision": 11,
+         "calendarmodel": "http://www.wikidata.org/entity/Q1985727"
+        },
+        "type": "time"
+       }
+      }
+     },
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P577",
+       "datavalue": {
+        "value": {
+         "time": "+2020-06-19T00:00:00Z",
+         "timezone": 0,
+         "before": 0,
+         "after": 0,
+         "precision": 11,
+         "calendarmodel": "http://www.wikidata.org/entity/Q1985727"
+        },
+        "type": "time"
+       }
+      }
+     },
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P577",
+       "datavalue": {
+        "value": {
+         "time": "+2022-09-02T00:00:00Z",
+         "timezone": 0,
+         "before": 0,
+         "after": 0,
+         "precision": 11,
+         "calendarmodel": "http://www.wikidata.org/entity/Q1985727"
+        },
+        "type": "time"
+       }
+      }
+     },
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P577",
+       "datavalue": {
+        "value": {
+         "time": "+2023-03-28T00:00:00Z",
+         "timezone": 0,
+         "before": 0,
+         "after": 0,
+         "precision": 11,
+         "calendarmodel": "http://www.wikidata.org/entity/Q1985727"
+        },
+        "type": "time"
+       }
+      }
+     }
+    ]
+   }
+  }
+ }
+}

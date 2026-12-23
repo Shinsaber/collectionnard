@@ -106,7 +106,7 @@ func NewSources(t testing.TB) *Sources {
 	var entities struct {
 		Entities map[string]json.RawMessage `json:"entities"`
 	}
-	for _, name := range []string{"wikidata_entities.json", "wikidata_entities_novels.json", "wikidata_entities_films.json", "wikidata_entities_series.json", "wikidata_entities_games.json"} {
+	for _, name := range []string{"wikidata_entities.json", "wikidata_entities_novels.json", "wikidata_entities_films.json", "wikidata_entities_series.json", "wikidata_entities_games.json", "wikidata_entities_games_relatives.json"} {
 		if err := json.Unmarshal(testdata(t, name), &entities); err != nil {
 			t.Fatal(err)
 		}
@@ -167,7 +167,7 @@ func NewSources(t testing.TB) *Sources {
 				}
 				_ = json.NewEncoder(w).Encode(map[string]any{"entities": out})
 			case "wbgetclaims":
-				code := map[string]string{"Q17": "JP", "Q142": "FR", "Q150": "fr", "Q183": "DE", "Q31": "BE", "Q30": "US", "Q1860": "en"}[q.Get("entity")]
+				code := map[string]string{"Q17": "JP", "Q142": "FR", "Q150": "fr", "Q183": "DE", "Q31": "BE", "Q30": "US", "Q1860": "en", "Q414": "AR"}[q.Get("entity")]
 				claims := []any{}
 				if code != "" {
 					claims = append(claims, map[string]any{"rank": "normal", "mainsnak": map[string]any{

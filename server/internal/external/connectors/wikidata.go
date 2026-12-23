@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/shinsaber/colec/internal/external/bnf"
+	"github.com/shinsaber/colec/internal/external/musicbrainz"
 	"github.com/shinsaber/colec/internal/external/wikidata"
 	"github.com/shinsaber/colec/internal/model"
 )
@@ -108,6 +109,7 @@ const (
 	pCitizenship   = "P27"
 	pBirth         = "P569"
 	pISOAlpha2     = "P297"
+	pMusicBrainz   = "P434" // identifiant MusicBrainz de l'artiste
 
 	unitVolume = "Q1238720" // tankōbon / volume
 )
@@ -410,11 +412,15 @@ func (p *planner) personAttrs(ctx context.Context, e *wikidata.Entity, names map
 			first, last = label[:i], label[i+1:]
 		}
 	}
+	ids := externalIDs(e)
+	if mbid, _ := e.Text(pMusicBrainz); musicbrainz.IsMBID(mbid) {
+		ids["musicbrainz"] = mbid // the same person performs albums
+	}
 	a := map[string]any{
 		"last_name":    last,
 		"first_name":   first,
 		"biography":    i18n(e.Descriptions),
-		"external_ids": externalIDs(e),
+		"external_ids": ids,
 		"sources":      p.sources("wikidata"),
 	}
 	if t, _ := e.Text(pNativeName); t != "" && t != label && t != strings.TrimSpace(first+" "+last) {

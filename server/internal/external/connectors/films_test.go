@@ -8,6 +8,8 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/shinsaber/colec/internal/external"
+	"github.com/shinsaber/colec/internal/external/bnf"
+	"github.com/shinsaber/colec/internal/external/connectors"
 	"github.com/shinsaber/colec/internal/external/connectors/connectorstest"
 	"github.com/shinsaber/colec/internal/model"
 	"github.com/shinsaber/colec/internal/validator"
@@ -122,7 +124,7 @@ func TestFilmsPreview(t *testing.T) {
 
 	release := nodeByKey(t, plan, "bnf:cb42284132m")
 	a = attrs(t, release.Attributes)
-	if release.Role != model.NodeEdition || release.Parent != film.Key || a["format"] != "blu_ray" || a["barcode"] != "3384442196406" ||
+	if release.Role != model.NodeEdition || release.Parent != film.Key || !slices.Equal(a["formats"].([]any), []any{"blu_ray"}) || a["barcode"] != "3384442196406" ||
 		a["edition"] != "édition collector" || a["release_year"] != 2010.0 || jsonPath(a, "title", "fr") != "Le fabuleux destin d'Amélie Poulain" || a["duration"] != 120.0 {
 		t.Errorf("release: %v", a)
 	}
@@ -160,7 +162,7 @@ func TestFilmsPreviewReleaseAlone(t *testing.T) {
 	}
 	release := nodeByKey(t, plan, "bnf:cb42284376s")
 	a := attrs(t, release.Attributes)
-	if release.Parent != "wikidata:"+amelie || a["format"] != "dvd" || a["region"] != "2" || a["disc_count"] != 1.0 ||
+	if release.Parent != "wikidata:"+amelie || !slices.Equal(a["formats"].([]any), []any{"dvd"}) || a["region"] != "2" || a["disc_count"] != 1.0 ||
 		a["aspect_ratio"] != "16/9" || a["barcode"] != "3384442032803" {
 		t.Errorf("DVD: %+v %v", release, a)
 	}
@@ -188,6 +190,34 @@ func TestFilmsMatchingAndInvalid(t *testing.T) {
 		var input external.InputError
 		if _, err := conn.Preview(context.Background(), req); !errors.As(err, &input) {
 			t.Errorf("%+v: %v, want InputError", req, err)
+		}
+	}
+}
+
+// Un combo Blu-ray + DVD a deux supports, en zones 215 répétées ou réunies ; un livret n'en est pas un.
+func TestVideoSeveralMedia(t *testing.T) {
+	extent := func(values ...string) *bnf.Record {
+		r := &bnf.Record{}
+		for _, v := range values {
+			r.Fields = append(r.Fields, bnf.Field{Tag: "215", Subfields: []bnf.Subfield{{Code: "a", Value: v}}})
+		}
+		return r
+	}
+	for _, c := range []struct {
+		rec     *bnf.Record
+		formats []any
+		discs   int
+		label   string
+	}{
+		{extent("1 BD vidéo (2 h)", "1 DVD vidéo zone 2 (2 h)", "1 livret"), []any{"blu_ray", "dvd"}, 2, "Blu-ray + DVD · zone 2"},
+		{extent("1 BD 4K ultra HD + 2 BD vidéo"), []any{"uhd_blu_ray", "blu_ray"}, 3, "Blu-ray 4K + 2 Blu-ray"},
+		{extent("1 cass. vidéo (VHS) (2 h)"), []any{"vhs"}, 0, "VHS"},
+		{extent("1 fichier vidéo numérique"), []any{"other"}, 0, ""},
+		{extent(), []any{}, 0, ""},
+	} {
+		formats, discs, label := connectors.VideoMedia(c.rec)
+		if !slices.Equal(formats, c.formats) || discs != c.discs || label != c.label {
+			t.Errorf("%v : %v %d %q", c.rec.Fields, formats, discs, label)
 		}
 	}
 }
