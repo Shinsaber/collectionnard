@@ -58,10 +58,12 @@ export default defineConfig({
         // Lecture de texte (lot M6) : 15 Mo de fichiers, dont un cœur et un modèle (≈ 2 Mo compressés en français)
         // chargés au premier usage ; jamais hors ligne (le catalogue ne se modifie pas sans réseau), le cache HTTP les garde.
         // Le module de tesseract.js qui les charge (60 ko) suit la même règle : précaché, il ne lirait rien hors ligne.
+        // Éditeur de types (version 1.0, lot 7) : page d'admin qui ne fait rien sans l'API, 50 ko pour tous les membres.
         globIgnores: [
           "**/primeicons-*.svg",
           "**/assets/ocr/**",
           "**/assets/tesseract.esm.min-*.js",
+          "**/assets/TypeEditorView-*.js",
         ],
         navigateFallback: "/index.html",
         navigateFallbackDenylist: [/^\/api\//],

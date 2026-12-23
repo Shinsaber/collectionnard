@@ -131,5 +131,7 @@ export default {
       "Cette contestation ne peut plus changer : le contenu n'est plus masqué, ou la décision est prise.",
     own_decision:
       "Un autre modérateur, ou un administrateur, décide de la contestation de votre propre masquage.",
+    item_merged: "Cette fiche a été fusionnée dans une autre.",
+    merge_types: "Ces deux fiches ne sont pas du même type.",
   },
 };

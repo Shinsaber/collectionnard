@@ -110,6 +110,7 @@
             :item-id="item.id"
             :item-label="title"
             @edit="editDialogVisible = true"
+            @merged="loadItem(item.id)"
           />
         </div>
       </div>
@@ -251,7 +252,8 @@ import { useI18n } from "vue-i18n";
 import AppSpinner from "@/components/common/AppSpinner.vue";
 import LoadError from "@/components/common/LoadError.vue";
 import ItemBreadcrumb from "@/components/item/ItemBreadcrumb.vue";
-import { itemApi } from "@/api/client";
+import { useRouter } from "vue-router";
+import { extractApiError, itemApi } from "@/api/client";
 import { useAuthStore } from "@/stores/auth";
 import { useLang } from "@/composables/useLang";
 import { usePageTitle } from "@/composables/usePageTitle";
@@ -293,6 +295,7 @@ import type { Item } from "@/api/types";
 const props = defineProps<{ id: string }>();
 const { t } = useI18n();
 const auth = useAuthStore();
+const router = useRouter();
 const { lang } = useLang();
 const isMobile = useMediaQuery(MOBILE_QUERY);
 
@@ -378,7 +381,10 @@ async function loadItem(id: string) {
     loadCollections(id);
     reviews.load(id);
   } catch (e) {
-    loadError.value = e;
+    // Fiche fusionnée dans une autre : son ancienne adresse y mène.
+    const kept = extractApiError(e).mergedInto;
+    if (kept) await router.replace(`/items/${kept}`);
+    else loadError.value = e;
   } finally {
     loading.value = false;
   }

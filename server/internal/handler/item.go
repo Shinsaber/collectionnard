@@ -149,6 +149,10 @@ func (h *Handler) GetItem(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	item, err := h.Store.GetItem(r.Context(), id)
+	if errors.Is(err, store.ErrNotFound) {
+		h.respondMerged(w, r, id)
+		return
+	}
 	if err != nil {
 		handleStoreError(w, r, err)
 		return

@@ -24,6 +24,11 @@ func (s *PgStore) GetItemHistory(ctx context.Context, itemID uuid.UUID) (*model.
 		SELECT 'relation', relation_id, version, origin, origin_ref, user_id, before, after,
 		       relation_type_id, source_item_id, target_item_id, created_at, id
 		FROM relation_history WHERE source_item_id = $1 OR target_item_id = $1
+		UNION ALL -- duplicates merged into this item: what they said when they left
+		SELECT 'merged', h.item_id, h.version, h.origin, h.origin_ref, h.user_id, h.before, h.after,
+		       NULL::uuid, NULL::uuid, NULL::uuid, h.created_at, h.id
+		FROM item_merges m JOIN item_history h ON h.item_id = m.retired_id AND h.after IS NULL
+		WHERE m.kept_id = $1
 		ORDER BY 12 DESC, 13 DESC
 		LIMIT $2`, itemID, model.MaxHistory+1)
 	if err != nil {

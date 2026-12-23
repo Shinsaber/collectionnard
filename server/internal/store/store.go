@@ -249,6 +249,8 @@ type Store interface {
 	CreateItem(ctx context.Context, in model.ItemCreate) (*model.Item, error)
 	UpdateItem(ctx context.Context, id uuid.UUID, in model.ItemUpdate) (*model.Item, error)
 	DeleteItem(ctx context.Context, id uuid.UUID) error
+	MergeItems(ctx context.Context, keptID uuid.UUID, in model.ItemMerge, check func(schema, attrs json.RawMessage) error) (*model.ItemMergeReport, error)
+	MergedInto(ctx context.Context, id uuid.UUID) (uuid.UUID, error)
 
 	// Relation
 	ListItemRelations(ctx context.Context, itemID uuid.UUID, relationTypeID *uuid.UUID) ([]model.ItemRelation, error)

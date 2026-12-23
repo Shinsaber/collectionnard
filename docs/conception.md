@@ -769,7 +769,8 @@ assumée : la 1.0 part d'une base vide.
       retirés ensemble
 - [x] **Lot 6 — Regroupement par parent** (2026-12-23) : une collection regroupée par édition, série, album… avec la progression de
       chaque groupe, ses manquants à ajouter ou à souhaiter ; choix gardé par collection, valable aussi en lecture publique
-- [ ] **Lot 7 — Fusion de doublons**
+- [x] **Lot 7 — Fusion de doublons** (2026-12-23) : un admin fusionne deux fiches du même type après un aperçu exact ; tout ce qui
+      pointait vers le doublon suit, son ancienne adresse mène à la fiche gardée
 - [ ] **Lot 8 — Ergonomie**
 - [ ] **Lot 9 — Nettoyage** (migrations, documentation)
 - [ ] **Lot 10 — Audit et sortie**

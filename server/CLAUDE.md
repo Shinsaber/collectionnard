@@ -27,6 +27,7 @@ par `colec-server migrate`, qui ouvre au serveur le rôle `colec_app` (« Rôle 
 | `collstats`  | Statistiques d'une collection (P4-1) déduites du schéma du CollectionType : nombres, répartitions (enum, booléen), mois des dates, ajouts par mois ; la complétude (relations `x-completeness`) est calculée en SQL dans `store/stats.go` |
 | `privacy`    | Visibilité et champs cachés (P4-2) : `Visibilities` (les niveaux : `Valid` et les messages qui les nomment en sont construits, audit C-016), `Viewer` (compte + amis, P7-2 ; `h.viewer(r)`), `CanView`, `Levels` / `LevelsOf`, `HiddenFields` (`x-private` ou `hidden_fields`), `StripAttributes`, `StripSchema`. **Toute lecture faite pour un autre que le propriétaire** (routes `/public/…`, `/share`, statistiques) passe par ce filtre, admins compris |
 | `review`     | Règles d'un avis (I-0) : `CheckSchema` (critères = entiers de 0 à 10), `Rate` (moyenne des critères notés, un au moins), `MinRatings` (seuil d'affichage d'une moyenne), `MaxBody`, `Languages` (pendant de `web/src/i18n/langs.ts`) |
+| `itemmerge`  | Règles de fusion de deux fiches (version 1.0, lot 7) : `Attributes` (valeurs gardées, champs vides complétés, désaccords dans l'ordre du schéma), `Gallery` et `Links`, partagés avec la fusion de lots et les connecteurs |
 | `identifier` | Champs `x-identifier` d'un schéma (premier niveau ou un niveau dans un objet) et leurs valeurs : doublons (`POST /items/duplicates`, P4-3b) |
 | `csvexport`  | Mise à plat CSV des attributs (colonnes depuis le schéma, i18n-text → `clé.langue`, BOM, anti-injection de formules) |
 | `dbmigrate`  | Migrations tern (`db/migrations`) + seeds de démonstration (`SEED_FILE` : liste séparée par des virgules ; défaut `seed.sql`, `seed_bd_manga.sql`, `seed_music.sql`, `seed_video.sql` puis `seed_games.sql`), précédés de l'installation des paquets de domaine : sous-commandes `colec-server migrate` / `seed` / `install-domain` (`cmd.go`) ; `EnableAppRole` (`approle.go`) donne au rôle `colec_app` le mot de passe `POSTGRES_APP_PASSWORD`, en empreinte SCRAM-SHA-256 calculée en Go (le mot de passe ne passe jamais en clair dans une requête) |
@@ -286,6 +287,13 @@ par `colec-server migrate`, qui ouvre au serveur le rôle `colec_app` (« Rôle 
   (`store.LotGroup`, jointe par `lotQuery` : rang `x-sort` du lien, sauf `sort` donné). La recherche choisit les groupes, pas
   leur complétude. Un regroupement sans objet répond `group_by: null`. Les trois lectures (`/collections/{id}`,
   `/public/collections/{id}`, `/share`) partagent ce code : une option ajoutée à l'une l'est aux trois.
+- Fusion de doublons (`handler/item_merge.go`, `store/item_merge.go`, version 1.0 lot 7, migration 045) : `MergeItems` déplace vers
+  l'item gardé tout ce qui référence l'autre, en une transaction (les deux items verrouillés dans l'ordre des id ; `dry_run`
+  l'annule). **Toute nouvelle colonne qui référence `items` y est traitée** et entre dans `MergedReferences` (garde
+  `TestMergeCoversItemReferences`, intégration). L'historique garde l'acteur (origine `merge`) ; `item_merges` garde l'ancienne
+  adresse : `GET /items/{id}` y répond 404 `item_merged` (`details.merged_into`), et les imports passent par `mergedItems` pour ne
+  pas recréer le doublon. Le compte rendu ne dit rien des cadeaux réservés. Suivre une fusion ne change pas la date de
+  modification d'un avis, d'un article ou d'un lot (déclencheurs `WHEN` : `item_id` inchangé).
 - Amis (`handler/friend.go`, `store/friend.go`, P7-2, migrations 022–023) : une ligne par paire (`friendships_pair`), demande par
   nom réservée aux profils visibles du demandeur (sinon 404, comme un nom inconnu : rien à deviner), liens d'ami à usage
   unique pour les autres (`friend_links`, hash seul, `UseFriendLink` en transaction ; jeton dans l'en-tête `X-Token` de

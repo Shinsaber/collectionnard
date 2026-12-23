@@ -923,10 +923,11 @@ export interface HistoryAuthor {
 }
 
 export type HistoryOrigin =
-  "direct" | "import" | "external" | "proposal" | "revert" | "system";
+  "direct" | "import" | "external" | "proposal" | "revert" | "merge" | "system";
 
 export interface HistoryEntry {
-  kind: "item" | "relation";
+  /** `merged` : doublon fusionné dans cet item (`entity_id` : le doublon, `before` : ce qu'il disait). */
+  kind: "item" | "relation" | "merged";
   entity_id: string;
   version: number;
   origin: HistoryOrigin;
@@ -940,6 +941,34 @@ export interface HistoryEntry {
     target_item_id: string;
   };
   created_at: string;
+}
+
+/** Corps de `POST /items/{id}/merge` : l'item du chemin est gardé (version 1.0, lot 7). */
+export interface ItemMerge {
+  /** Le doublon, qui disparaît. */
+  item_id: string;
+  /** Attributs de l'item gardé ; absents : les siens, complétés par ceux du doublon. */
+  attributes?: Record<string, unknown>;
+  dry_run?: boolean;
+}
+
+/** Ce qu'une fusion a fait, ou ferait (`dry_run`). */
+export interface ItemMergeReport {
+  dry_run: boolean;
+  kept_id: string;
+  retired_id: string;
+  attributes: Record<string, unknown>;
+  /** Champs que les deux items remplissent différemment. */
+  conflicts: string[];
+  relations_moved: number;
+  relations_merged: number;
+  relations_removed: number;
+  lots: number;
+  reviews_moved: number;
+  reviews_removed: number;
+  articles: number;
+  recommendations: number;
+  proposals: number;
 }
 
 export interface ItemHistory {
@@ -1058,6 +1087,7 @@ export type NotificationKind =
   | "review_hidden"
   | "review_restored"
   | "review_comment"
+  | "review_merged"
   | "comment_hidden"
   | "comment_restored"
   | "article_published"

@@ -672,6 +672,14 @@ func (im *importer) items(ctx context.Context, list []model.ExportItem) error {
 	if err != nil {
 		return err
 	}
+	ids := make([]uuid.UUID, len(list))
+	for i, it := range list {
+		ids[i] = it.ID
+	}
+	merged, err := mergedItems(ctx, im.tx, ids)
+	if err != nil {
+		return err
+	}
 	const sql = `
 		INSERT INTO items (id, item_type_id, attributes) VALUES ($1, $2, $3)
 		ON CONFLICT (id) DO UPDATE SET item_type_id = EXCLUDED.item_type_id, attributes = EXCLUDED.attributes
@@ -681,6 +689,9 @@ func (im *importer) items(ctx context.Context, list []model.ExportItem) error {
 		o, ok, err := im.row(ctx, model.EntityItems, i, it.ID, func(tx pgx.Tx) (outcome, error) {
 			if it.ID == uuid.Nil {
 				return 0, rowError("id is required")
+			}
+			if _, gone := merged[it.ID]; gone {
+				return unchanged, nil // a duplicate merged since: the file does not bring it back
 			}
 			schema, found := schemas[it.ItemTypeID]
 			if !found {
@@ -794,6 +805,14 @@ func (im *importer) relations(ctx context.Context, list []model.ExportRelation) 
 	if err != nil {
 		return err
 	}
+	ends := make([]uuid.UUID, 0, 2*len(list))
+	for _, rel := range list {
+		ends = append(ends, rel.SourceItemID, rel.TargetItemID)
+	}
+	merged, err := mergedItems(ctx, im.tx, ends)
+	if err != nil {
+		return err
+	}
 	itemTypes := map[uuid.UUID]uuid.UUID{}
 	rows, err := im.tx.Query(ctx, `SELECT id, item_type_id FROM items`)
 	if err != nil {
@@ -827,6 +846,13 @@ func (im *importer) relations(ctx context.Context, list []model.ExportRelation) 
 		o, ok, err := im.row(ctx, model.EntityRelations, i, rel.ID, func(tx pgx.Tx) (outcome, error) {
 			if rel.ID == uuid.Nil {
 				return 0, rowError("id is required")
+			}
+			if len(merged) > 0 {
+				moved, known, err := mergedRelation(ctx, tx, rel, merged)
+				if err != nil || known {
+					return unchanged, err
+				}
+				rel = moved
 			}
 			r := rules[rel.RelationTypeID]
 			if r == nil {

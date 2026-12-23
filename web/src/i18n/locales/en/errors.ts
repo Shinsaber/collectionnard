@@ -122,6 +122,8 @@ const en: typeof fr = {
       "This appeal can no longer change: the content is no longer hidden, or the decision is made.",
     own_decision:
       "Another moderator, or an admin, decides on the appeal of your own hide.",
+    item_merged: "This record was merged into another one.",
+    merge_types: "These two records are not of the same type.",
   },
 };
 

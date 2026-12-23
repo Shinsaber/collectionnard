@@ -57,8 +57,10 @@
           <span class="font-semibold">{{ authorName(e) }}</span>
           <span
             class="rounded-full bg-soft px-2 py-0.5 font-mono text-[11px] uppercase"
-            >{{ e.kind === "item" ? t("history.item") : relationTitle(e) }} ·
-            {{ t(`history.kinds.${changeKind(e)}`) }}</span
+            >{{
+              e.kind === "relation" ? relationTitle(e) : t("history.item")
+            }}
+            · {{ t(`history.kinds.${changeKind(e)}`) }}</span
           >
           <span class="text-xs text-muted">{{ originText(e) }}</span>
           <ElButton
@@ -180,7 +182,7 @@ function originText(e: HistoryEntry): string {
 }
 
 function schemaOf(e: HistoryEntry): Schema | undefined {
-  if (e.kind === "item")
+  if (e.kind !== "relation")
     return props.item.item_type?.attributes_schema as Schema | undefined;
   return metaTypes.relationTypes.find(
     (rt) => rt.id === e.relation?.relation_type_id,

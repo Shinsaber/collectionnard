@@ -157,6 +157,17 @@ func (s *PgStore) importCollectionItems(ctx context.Context, tx pgx.Tx, rep *mod
 	for _, e := range entries {
 		ids = append(ids, e.ItemID)
 	}
+	// A duplicate merged since the export: the item that replaced it.
+	merged, err := mergedItems(ctx, tx, ids)
+	if err != nil {
+		return err
+	}
+	entries = slices.Clone(entries)
+	for i := range entries {
+		if kept, ok := merged[entries[i].ItemID]; ok {
+			entries[i].ItemID, ids[i] = kept, kept
+		}
+	}
 	// Item type of each known item (absent = not in the catalogue).
 	itemType := make(map[uuid.UUID]uuid.UUID, len(ids))
 	rows, err := tx.Query(ctx, `SELECT id, item_type_id FROM items WHERE id = ANY($1)`, ids)

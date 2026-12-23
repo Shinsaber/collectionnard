@@ -2853,22 +2853,77 @@ components:
         user:
           $ref: "#/components/schemas/Owner"
 
+    ItemMerge:
+      type: object
+      required: [item_id]
+      properties:
+        item_id:
+          type: string
+          format: uuid
+          description: Le doublon, qui disparaît.
+        attributes:
+          type: object
+          additionalProperties: true
+          description: Attributs de l'item gardé après la fusion ; absents, les siens complétés par ceux du doublon.
+        dry_run:
+          type: boolean
+          default: false
+
+    ItemMergeReport:
+      type: object
+      required: [dry_run, kept_id, retired_id, attributes, conflicts, relations_moved, relations_merged, relations_removed,
+        lots, reviews_moved, reviews_removed, articles, recommendations, proposals]
+      properties:
+        dry_run: { type: boolean }
+        kept_id: { type: string, format: uuid }
+        retired_id: { type: string, format: uuid }
+        attributes:
+          type: object
+          additionalProperties: true
+          description: Attributs de l'item gardé après la fusion.
+        conflicts:
+          type: array
+          items: { type: string }
+          description: |
+            Propriétés que les deux items remplissent différemment, dans l'ordre d'affichage du type ; l'item gardé
+            conserve sa valeur, sauf si `attributes` en décide autrement.
+        relations_moved: { type: integer }
+        relations_merged:
+          type: integer
+          description: Relations que l'item gardé avait déjà.
+        relations_removed:
+          type: integer
+          description: Relations qui reliaient les deux items.
+        lots: { type: integer, description: Lots de collections déplacés. }
+        reviews_moved: { type: integer }
+        reviews_removed:
+          type: integer
+          description: Avis retirés, leur auteur en ayant un plus récent sur l'autre item.
+        articles: { type: integer }
+        recommendations: { type: integer }
+        proposals: { type: integer, description: Signalements et propositions en cours qui visent désormais l'item gardé. }
+
     HistoryEntry:
       type: object
       description: Une écriture d'un item ou d'une relation qui le touche (instantanés des attributs).
       required: [kind, entity_id, version, origin, author, created_at]
       properties:
-        kind: { type: string, enum: [item, relation] }
+        kind:
+          type: string
+          enum: [item, relation, merged]
+          description: |
+            `merged` = doublon fusionné dans cet item (`entity_id` : le doublon, `before` : ce qu'il disait).
         entity_id: { type: string, format: uuid }
         version:
           type: integer
           description: Version de l'entité (1 = création).
         origin:
           type: string
-          enum: [direct, import, external, proposal, revert, system]
+          enum: [direct, import, external, proposal, revert, merge, system]
         origin_ref:
           type: string
-          description: Connecteur (`external`), proposition (`proposal`), version restaurée (`revert`).
+          description: |
+            Connecteur (`external`), proposition (`proposal`), version restaurée (`revert`), autre item (`merge`).
         author:
           $ref: "#/components/schemas/HistoryAuthor"
         before:
@@ -3050,6 +3105,7 @@ components:
       type: object
       description: |
         Événement pour l'utilisateur connecté (P4-3c). `kind` : `proposal_accepted`, `proposal_rejected`,
+        `review_merged` (deux items fusionnés : seul mon avis le plus récent est gardé, `payload.item_id`),
         `proposal_changes_requested` (décision sur une de mes propositions), `proposal_comment` (nouveau message
         dans une discussion à laquelle je participe). `payload` : `proposal_id`, `title`, et `by` (auteur de
         l'événement, nom d'utilisateur).
@@ -3058,7 +3114,7 @@ components:
         id: { type: string, format: uuid }
         kind:
           type: string
-          enum: [proposal_accepted, proposal_rejected, proposal_changes_requested, proposal_comment]
+          enum: [proposal_accepted, proposal_rejected, proposal_changes_requested, proposal_comment, review_merged]
         payload:
           type: object
           additionalProperties: true
@@ -3099,6 +3155,7 @@ components:
             `terms_required` (400), `terms_outdated` (409), `terms_pending` (403, écriture d'un membre qui doit accepter une
             nouvelle version des conditions, audit S-026). Signalements de visiteurs : `challenge_failed` (400),
             `notice_state` (409). Contestations : `appeal_exists`, `appeal_state` (409), `own_decision` (403).
+            Fusion de doublons : `item_merged` (404), `merge_types` (422).
 
             Chaque réponse d'erreur d'une opération nomme les codes qu'elle émet : entre accents graves dans sa
             description, ou par son exemple. Un client doit prévoir un libellé générique pour un code inconnu.
@@ -3167,6 +3224,8 @@ components:
             - appeal_exists
             - appeal_state
             - own_decision
+            - item_merged
+            - merge_types
           example: validation_error
         message:
           type: string
@@ -7717,7 +7776,17 @@ paths:
               schema:
                 $ref: "#/components/schemas/Item"
         "404":
-          $ref: "#/components/responses/NotFound"
+          description: |
+            Item inconnu (`not_found`), ou fusionné dans un autre (`item_merged`) : `details.merged_into` donne
+            l'item qui l'a remplacé.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error: item_merged
+                message: this item was merged into another one
+                details: { merged_into: e0000000-0000-0000-0000-000000000001 }
     put:
       tags: [Items]
       summary: Modifier un item
@@ -10797,6 +10866,62 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ItemHistory"
+
+  /items/{id}/merge:
+    post:
+      tags: [Items]
+      summary: Fusionner un doublon dans cet item
+      description: |
+        **Admin uniquement.** L'item du chemin est gardé ; le doublon `item_id`, du même type, disparaît après lui avoir
+        cédé tout ce qui pointe vers lui, en une transaction :
+        - ses attributs complètent ceux de l'item gardé (champs vides, langues, photos, liens) ; `attributes` donne à la
+          place le résultat voulu, validé contre le schéma du type ;
+        - ses relations, sauf celles que l'item gardé a déjà (leurs attributs vides sont complétés) et celles qui
+          reliaient les deux items ;
+        - les lots des collections, sans les réunir, les tags, articles, recommandations, avis et propositions en cours.
+          Un membre qui avait un avis sur les deux garde le plus récent ; il en est prévenu (`review_merged`).
+
+        L'ancienne adresse mène à l'item gardé (`item_merged`), et un import ultérieur ne recrée pas le doublon.
+        `dry_run` fait le même travail puis l'annule : le compte rendu est exact, rien n'est écrit. Ce qui touche aux
+        cadeaux réservés n'y est pas compté : l'admin peut en être le destinataire.
+      operationId: mergeItems
+      parameters:
+        - $ref: "#/components/parameters/id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ItemMerge"
+      responses:
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          description: |
+            Même item des deux côtés ou attributs invalides (`validation_error`), items de types différents (`merge_types`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error: merge_types
+                message: the two items are not of the same type
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "200":
+          description: Fusion faite, ou simulée.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemMergeReport"
 
   /items/{id}/revert:
     post:

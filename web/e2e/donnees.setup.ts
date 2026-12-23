@@ -92,6 +92,20 @@ setup(
       attributes: { condition: "very_good", acquisition_date: "2024-05-02" },
     });
 
+    // Un doublon de Breaking Bad, aux informations différentes : dialogue de fusion (version 1.0, lot 7).
+    const original = (await admin.call("GET", `/items/${BREAKING_BAD}`)) as {
+      item_type_id: string;
+      attributes: Record<string, unknown>;
+    };
+    await admin.call("POST", "/items", {
+      item_type_id: original.item_type_id,
+      attributes: {
+        ...original.attributes,
+        title: { fr: "Breaking Bad, la série intégrale", en: "Breaking Bad" },
+        start_year: 2007,
+      },
+    });
+
     // Une amie invitée réserve un cadeau sur la liste d'envies de shinsaber, puis le remet : la page de la liste
     // propose « Bien reçu », qui ouvre le choix de la collection où le ranger.
     const { token } = (await admin.call("POST", "/invitations", {})) as {

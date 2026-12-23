@@ -114,6 +114,34 @@ describe("ItemHistoryCard", () => {
     expect(w.find('[data-test="revert-1"]').exists()).toBe(false);
   });
 
+  // Version 1.0, lot 7 : la fiche retirée garde sa trace dans l'historique de celle qui l'a remplacée.
+  it("montre un doublon fusionné, sans le prendre pour une version de la fiche", async () => {
+    api.history.mockResolvedValue({
+      ...history,
+      entries: [
+        entry({
+          kind: "merged",
+          entity_id: "i2",
+          version: 9,
+          origin: "merge",
+          origin_ref: "i1",
+          before: { title: "Doublon" },
+          after: null,
+        }),
+        ...history.entries,
+      ],
+    });
+    const w = await mountCard("contributor");
+    const first = w.findAll('[data-test="history-entry"]')[0]!;
+    expect(first.text()).toContain("Doublon fusionné ici");
+    expect(first.text()).toContain("Fusion de doublons");
+    expect(first.text()).toContain("Titre");
+    expect(first.find("del").text()).toBe("Doublon");
+    expect(w.find('[data-test="revert-9"]').exists()).toBe(false);
+    expect(w.find('[data-test="revert-2"]').exists()).toBe(false);
+    expect(w.find('[data-test="attribution"]').text()).toContain("un membre");
+  });
+
   it("un contributeur revient à une version antérieure (pas à la dernière)", async () => {
     const w = await mountCard("contributor");
     expect(w.find('[data-test="revert-2"]').exists()).toBe(false);

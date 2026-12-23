@@ -81,6 +81,24 @@ const SCENES: Scene[] = [
     },
   },
   {
+    // Fusion d'un doublon, étape « Vérifier » (version 1.0, lot 7).
+    nom: "fusion-doublon",
+    compte: "admin",
+    chemin: (d) => `/items/${d.itemId}`,
+    ouvrir: async (page) => {
+      await page.getByRole("button", { name: /Plus d'actions/ }).click();
+      await page
+        .getByRole("menuitem", { name: "Fusionner un doublon" })
+        .click();
+      await page
+        .locator('[data-test="search-result"]')
+        .filter({ hasText: "intégrale" })
+        .click();
+      await page.locator('[data-test="merge-next"]').click();
+      await page.locator('[data-test="merge-effects"]').waitFor();
+    },
+  },
+  {
     // Recadrage d'une image choisie dans la fiche (boutons du cadre, audit U-024).
     nom: "recadrage",
     compte: "admin",

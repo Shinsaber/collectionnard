@@ -16,6 +16,7 @@ import history from "./history";
 import items from "./items";
 import layout from "./layout";
 import legal from "./legal";
+import merge from "./merge";
 import loans from "./loans";
 import moderation from "./moderation";
 import appeals from "./appeals";
@@ -49,6 +50,7 @@ const en: Messages = {
   items,
   layout,
   legal,
+  merge,
   loans,
   moderation,
   appeals,

@@ -432,6 +432,7 @@ func (h *Handler) Router() chi.Router {
 			r.Delete("/api/v1/review-types/{id}", h.DeleteReviewType)
 
 			r.Delete("/api/v1/items/{id}", h.DeleteItem)
+			r.Post("/api/v1/items/{id}/merge", h.MergeItems)
 
 			r.Post("/api/v1/uploads/purge", h.PurgeUploads)
 			r.Get("/api/v1/domains", h.ListDomains)

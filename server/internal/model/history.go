@@ -38,7 +38,7 @@ type HistoryRelation struct {
 
 // HistoryEntry is one write of an item or of one of its relations.
 type HistoryEntry struct {
-	Kind      string           `json:"kind"` // item | relation
+	Kind      string           `json:"kind"` // item | relation | merged (HistoryMerged)
 	EntityID  uuid.UUID        `json:"entity_id"`
 	Version   int              `json:"version"`
 	Origin    string           `json:"origin"`

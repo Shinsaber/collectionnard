@@ -103,6 +103,25 @@ const PAGES: Page[] = [
     rangees: ['.el-dialog [data-test="batch-ranks"] > div'],
   },
   {
+    // Fusion d'un doublon : la fiche gardée, les champs en désaccord et ce qui est déplacé (version 1.0, lot 7).
+    nom: "fusion d'un doublon",
+    chemin: (d) => `/items/${d.itemId}`,
+    compte: "admin",
+    ouvrir: async (onglet) => {
+      await onglet.getByRole("button", { name: /Plus d'actions/ }).click();
+      await onglet
+        .getByRole("menuitem", { name: "Fusionner un doublon" })
+        .click();
+      await onglet
+        .locator('[data-test="search-result"]')
+        .filter({ hasText: "intégrale" })
+        .click();
+      await onglet.locator('[data-test="merge-next"]').click();
+      await onglet.locator('[data-test="merge-effects"]').waitFor();
+    },
+    racine: ".el-dialog",
+  },
+  {
     // Sélection de plusieurs lots : cases, et barre d'actions collée au bas de l'écran (version 1.0, lot 5).
     nom: "sélection de lots",
     chemin: (d) => `/collections/${d.collectionId}`,

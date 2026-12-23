@@ -305,14 +305,28 @@ Livré le 2026-12-23, avec ces choix :
 
 ## Fusionner des doublons (lot 7)
 
-Le principe est simple : un item gardé reçoit tout ce qui pointe vers l'autre. Les cas à traiter :
+Un item gardé reçoit tout ce qui pointe vers l'autre, qui disparaît. Réservée aux admins, avec un aperçu avant validation.
+Livré le 2026-12-23, avec ces choix :
 
-- relations devenues identiques, ou reliant l'item à lui-même ;
-- **deux avis du même membre**, alors qu'un seul est permis par item : garder le plus récent (à confirmer au lot) ;
-- lots, étiquettes, articles, recommandations, réservations et propositions en cours ;
-- ancienne adresse de l'item retiré, et historique de la fusion.
+- **Parcours** : menu « Plus » d'une fiche, « Fusionner un doublon… ». L'autre fiche se cherche parmi celles du même type, à
+  partir du libellé de la fiche ouverte ; l'étape suivante laisse choisir celle qui reste.
+- **Aperçu exact** : `POST /items/{id}/merge` avec `dry_run` fait la vraie fusion, puis l'annule. Les comptes affichés sont donc
+  ceux de la validation.
+- **Informations de la fiche** : celles de la fiche gardée l'emportent ; ses champs vides, langues, photos et liens manquants
+  sont complétés par l'autre. Un champ rempli différemment des deux côtés se tranche dans l'aperçu.
+- **Relations** : une relation que la fiche gardée a déjà est réunie (ses propriétés vides complétées) ; une relation entre
+  les deux fiches est supprimée.
+- **Lots** : déplacés sans être réunis, leur état pouvant différer ; leur propriétaire les fusionne s'il le veut.
+- **Avis** : un membre qui avait un avis sur les deux garde le plus récent (validé par le mainteneur le 2026-12-23) ; il est
+  prévenu par une notification (`review_merged`). L'avis retiré part avec ses commentaires.
+- **Propositions en cours** : réécrites pour viser la fiche gardée, instantané de départ compris.
+- **Cadeaux réservés** : ils suivent, mais l'aperçu ne les compte pas, l'admin pouvant être le destinataire de la surprise.
+- **Ancienne adresse** (`item_merges`, migration 045) : elle mène à la fiche gardée, même après plusieurs fusions. Un fichier
+  exporté avant la fusion ne recrée pas le doublon : ses relations et ses lots vont à la fiche gardée. L'export du catalogue
+  ne contient pas ces redirections.
+- **Historique** : la fiche gardée montre la fusion et ce que disait le doublon. Une fusion ne s'annule pas.
 
-Réservée aux admins, avec un aperçu avant validation.
+Un test de garde (`TestMergeCoversItemReferences`) compare les colonnes qui référencent un item à celles que la fusion traite.
 
 ## Lots
 
@@ -326,7 +340,7 @@ Réservée aux admins, avec un aperçu avant validation.
 | **4 — Musique et jeux** (livré le 2026-12-23) | Paquets `music` et `games`, leurs connecteurs, supports multiples (vidéo comprise). |
 | **5 — Ajout groupé** (livré le 2026-12-23) | Routes, sélection multiple, entrées ci-dessus. |
 | **6 — Regroupement** (livré le 2026-12-23) | Route, affichage, choix par collection, « Compléter » et « Mettre les manquants en liste de souhaits ». |
-| **7 — Doublons** | Fusion de deux items. |
+| **7 — Doublons** (livré le 2026-12-23) | Fusion de deux items, aperçu, ancienne adresse conservée. |
 | **8 — Ergonomie** | U-007, U-060 à U-063, puis nouvelle passe sur l'ensemble, écrans des lots 5 à 7 compris. |
 | **9 — Nettoyage** | Migrations réunies en une seule, documents de phases condensés, historique de `CLAUDE.md` sorti vers un journal des versions. |
 | **10 — Sortie** | `/audit tout`, correctifs, v1.0.0. |

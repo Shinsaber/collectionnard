@@ -19,6 +19,9 @@ const api = vi.hoisted(() => ({
   mine: vi.fn(),
 }));
 const relationApi = vi.hoisted(() => ({ delete: vi.fn() }));
+const apiError = vi.hoisted(() => ({
+  value: { message: "" } as { message: string; mergedInto?: string },
+}));
 vi.mock("@/api/client", () => ({
   itemApi: api,
   relationApi,
@@ -27,7 +30,7 @@ vi.mock("@/api/client", () => ({
   relationTypeApi: { list: api.listTypes },
   reviewApi: { summary: api.summary, mine: api.mine },
   articleApi: { list: () => Promise.resolve({ data: [], total: 0 }) },
-  extractApiError: () => ({ message: "" }),
+  extractApiError: () => apiError.value,
 }));
 // Sections d'avis et d'articles chargées à la demande (`defineAsyncComponent`) : un bouchon par nom
 // ne les remplace pas, et leur `import()` se résolvait après la fin du fichier (« Vite module runner
@@ -231,6 +234,22 @@ describe("ItemDetailView", () => {
     expect(api.get).toHaveBeenCalledTimes(2);
     expect(w.find('[data-test="load-error"]').exists()).toBe(false);
     expect(w.find("h1").exists()).toBe(true);
+  });
+
+  // Version 1.0, lot 7 : l'adresse d'un doublon fusionné mène à la fiche gardée.
+  it("mène à la fiche qui a remplacé un item fusionné", async () => {
+    apiError.value = { message: "", mergedInto: "i2" };
+    api.get.mockRejectedValue(new Error("404"));
+    const own = memoryRouter();
+    await own.push("/items/i1");
+    const w = mount(ItemDetailView, {
+      props: { id: "i1" },
+      global: { plugins: [ElementPlus, own], stubs },
+    });
+    await flushPromises();
+    apiError.value = { message: "" };
+    expect(own.currentRoute.value.path).toBe("/items/i2");
+    expect(w.find('[data-test="load-error"]').exists()).toBe(false);
   });
 
   it("signale un item introuvable sans afficher de fiche", async () => {

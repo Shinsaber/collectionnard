@@ -95,6 +95,8 @@ const PER_PAGE = 10;
 const props = defineProps<{
   /** Types d'item permis par le CollectionType (vide = tous). */
   allowedTypeIds?: string[];
+  /** Item absent des résultats : on ne fusionne pas une fiche avec elle-même. */
+  excludeId?: string;
 }>();
 /** Item choisi ; toute nouvelle recherche l'efface (audit U-004). */
 const selected = defineModel<Item | null>("selected", { required: true });
@@ -144,8 +146,8 @@ async function search() {
       per_page: PER_PAGE,
       ...(typeFilter.value ? { item_type_id: typeFilter.value } : {}),
     });
-    results.value = res.data;
-    total.value = res.total;
+    results.value = res.data.filter((i) => i.id !== props.excludeId);
+    total.value = res.total - (res.data.length - results.value.length);
     searched.value = q;
   } catch (e) {
     notifyError(e, t("collections.detail.searchFailed"));
@@ -158,16 +160,18 @@ function onScanned(code: string) {
   void search();
 }
 
-/** Ouverture du dialogue : recherche vide, premier type permis. */
-async function reset() {
-  text.value = "";
+/** Ouverture du dialogue : recherche vide ou proposée (lancée d'office), premier type permis. */
+async function reset(initial = "") {
+  text.value = initial;
   results.value = [];
   total.value = 0;
   searched.value = null;
   typeFilter.value = undefined;
-  if (!props.allowedTypeIds?.length) return;
-  await metaTypes.loadItemTypes().catch((e) => notifyError(e));
-  typeFilter.value = allowedTypes.value[0]?.id;
+  if (props.allowedTypeIds?.length) {
+    await metaTypes.loadItemTypes().catch((e) => notifyError(e));
+    typeFilter.value = allowedTypes.value[0]?.id;
+  }
+  if (initial) await search();
 }
 
 defineExpose({ reset, focus: () => input.value?.focus() });

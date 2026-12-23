@@ -5,10 +5,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"slices"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/shinsaber/colec/internal/itemmerge"
 	"github.com/shinsaber/colec/internal/model"
 )
 
@@ -571,25 +571,7 @@ func mergeGalleries(into, from json.RawMessage, keys []string) (json.RawMessage,
 		if out == nil {
 			out = map[string]any{}
 		}
-		for cat, v := range in {
-			if cat == "default_image" {
-				if img, ok := v.(string); ok && img != "" && out[cat] == nil {
-					out[cat], changed = img, true
-				}
-				continue
-			}
-			urls, ok := v.([]any)
-			if !ok {
-				continue
-			}
-			have, _ := out[cat].([]any)
-			for _, u := range urls {
-				if url, ok := u.(string); ok && !slices.Contains(have, any(url)) {
-					have, changed = append(have, url), true
-				}
-			}
-			out[cat] = have
-		}
+		changed = itemmerge.Gallery(out, in) || changed
 		dst[key] = out
 	}
 	if !changed {

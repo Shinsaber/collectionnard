@@ -105,6 +105,8 @@ import type {
   ProposalPayload,
   ProposalQuota,
   ItemHistory,
+  ItemMerge,
+  ItemMergeReport,
   CollectionStats,
   PublicCollection,
   PublicProfile,
@@ -328,6 +330,8 @@ export function extractApiError(e: unknown): {
   fieldErrors?: Record<string, string>;
   /** Motif d'une désactivation, donné à la connexion (`account_disabled`, Phase 8 lot 4b). */
   reason?: string;
+  /** Item qui a remplacé celui demandé (`item_merged`, version 1.0 lot 7). */
+  mergedInto?: string;
 } {
   const { t, te } = i18n.global;
   if (axios.isAxiosError(e) && e.response?.data) {
@@ -335,7 +339,12 @@ export function extractApiError(e: unknown): {
     const code = typeof data.error === "string" ? data.error : undefined;
     const key = `errors.api.${code}`;
     const details = data.details as
-      | { fields?: Record<string, string>; missing?: string[]; reason?: string }
+      | {
+          fields?: Record<string, string>;
+          missing?: string[];
+          reason?: string;
+          merged_into?: string;
+        }
       | undefined;
     // `missing` (connector_unavailable) : noms introuvables, insérés dans le message traduit.
     const params = { missing: details?.missing?.join(", ") ?? "?" };
@@ -347,6 +356,7 @@ export function extractApiError(e: unknown): {
       code,
       message,
       reason: typeof details?.reason === "string" ? details.reason : undefined,
+      mergedInto: details?.merged_into,
       fieldErrors: details?.fields
         ? Object.fromEntries(
             Object.entries(details.fields).map(([k, v]) => [
@@ -718,6 +728,9 @@ export const itemApi = {
   /** Historique de l'item et de ses relations (P4-3a). */
   history: (id: string) =>
     http.get<ItemHistory>(`/items/${id}/history`).then((r) => r.data),
+  /** Fusion d'un doublon dans l'item `id`, ou son aperçu (`dry_run`) (admin). */
+  merge: (id: string, data: ItemMerge) =>
+    http.post<ItemMergeReport>(`/items/${id}/merge`, data).then((r) => r.data),
   /** Retour à une version (admins, contributeurs). */
   revert: (id: string, version: number) =>
     http.post<Item>(`/items/${id}/revert`, { version }).then((r) => r.data),

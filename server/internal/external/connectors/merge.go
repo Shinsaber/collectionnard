@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"encoding/json"
 	"slices"
+
+	"github.com/shinsaber/colec/internal/itemmerge"
 )
 
 func parseObject(raw json.RawMessage) map[string]any {
@@ -59,7 +61,7 @@ func fillEmpty(existing, source map[string]any) map[string]any {
 			continue
 		}
 		if k == "links" {
-			out[k] = mergeLinks(ev, sv)
+			out[k] = itemmerge.Links(ev, sv)
 			continue
 		}
 		em, eok := ev.(map[string]any)

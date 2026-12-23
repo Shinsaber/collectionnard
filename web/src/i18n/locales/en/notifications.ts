@@ -17,6 +17,8 @@ const en: typeof fr = {
     proposal_comment: "{by} wrote on “{title}”",
     review_hidden: "One of your reviews was hidden by the moderation: {reason}",
     review_restored: "One of your reviews was restored by the moderation",
+    review_merged:
+      "Two records were merged: of your two reviews, the latest is kept",
     review_comment: "{by} commented on a review",
     comment_hidden:
       "One of your comments was hidden by the moderation: {reason}",

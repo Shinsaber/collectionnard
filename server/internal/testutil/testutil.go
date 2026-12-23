@@ -93,6 +93,8 @@ type MockStore struct {
 	CreateItemFn                 func(ctx context.Context, in model.ItemCreate) (*model.Item, error)
 	UpdateItemFn                 func(ctx context.Context, id uuid.UUID, in model.ItemUpdate) (*model.Item, error)
 	DeleteItemFn                 func(ctx context.Context, id uuid.UUID) error
+	MergeItemsFn                 func(ctx context.Context, keptID uuid.UUID, in model.ItemMerge, check func(schema, attrs json.RawMessage) error) (*model.ItemMergeReport, error)
+	MergedIntoFn                 func(ctx context.Context, id uuid.UUID) (uuid.UUID, error)
 	ListItemRelationsFn          func(ctx context.Context, itemID uuid.UUID, rtID *uuid.UUID) ([]model.ItemRelation, error)
 	ListItemRelationsPageFn      func(ctx context.Context, itemID uuid.UUID, rtID *uuid.UUID, pg model.Pagination) ([]model.ItemRelation, int, error)
 	ListPartOfPageFn             func(ctx context.Context, itemID uuid.UUID, pg model.Pagination) ([]model.ItemRelation, int, error)
@@ -697,6 +699,18 @@ func (m *MockStore) DeleteItem(ctx context.Context, id uuid.UUID) error {
 		return m.DeleteItemFn(ctx, id)
 	}
 	return store.ErrNotFound
+}
+func (m *MockStore) MergeItems(ctx context.Context, keptID uuid.UUID, in model.ItemMerge, check func(schema, attrs json.RawMessage) error) (*model.ItemMergeReport, error) {
+	if m.MergeItemsFn != nil {
+		return m.MergeItemsFn(ctx, keptID, in, check)
+	}
+	return nil, store.ErrNotFound
+}
+func (m *MockStore) MergedInto(ctx context.Context, id uuid.UUID) (uuid.UUID, error) {
+	if m.MergedIntoFn != nil {
+		return m.MergedIntoFn(ctx, id)
+	}
+	return uuid.Nil, store.ErrNotFound
 }
 func (m *MockStore) ListItemRelations(ctx context.Context, itemID uuid.UUID, rtID *uuid.UUID) ([]model.ItemRelation, error) {
 	if m.ListItemRelationsFn != nil {

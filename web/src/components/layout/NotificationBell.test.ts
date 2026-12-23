@@ -165,8 +165,9 @@ describe("NotificationBell", () => {
           decision: "Injure confirmée.",
         }),
         note("n3", "review_hidden", { item_id: "i2", reason: "Ancien" }),
+        note("n4", "review_merged", { item_id: "i3" }),
       ],
-      total: 3,
+      total: 4,
       page: 1,
       per_page: 10,
       unread: 3,
@@ -184,7 +185,10 @@ describe("NotificationBell", () => {
       "/decision/review/r1",
       // Masquage antérieur au lot 4b : sans contenu visé, la fiche.
       "/items/i2",
+      // Version 1.0, lot 7 : deux fiches fusionnées, la fiche gardée.
+      "/items/i3",
     ]);
+    expect(links[3]!.textContent).toContain("le plus récent est gardé");
     expect(links[1]!.textContent).toContain(
       "Votre contestation a été rejetée : Injure confirmée.",
     );

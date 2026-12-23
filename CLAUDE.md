@@ -363,5 +363,7 @@ Person ou Artist, rapprochés par identifiant dans les deux types, `soundtrack_o
 `POST /collections/{id}/items/batch` et `/collections/{collectionId}/lots/batch/{update,move,remove}`, tout ou rien ; `BatchAddDialog` ouvert depuis la
 fiche d'un parent, « Scanner » et la fin d'un import ; sélection de lots `useLotSelection`), puis **lot 6 le même jour** (regroupement par parent : `GET /collections/{id}/groups`
 et ses pendants publics, paramètre `parent` des listes de lots, réglage `group_by` — migration 044 —, `CollectionGroups`,
-manquants à compléter ou à souhaiter, montrés au seul propriétaire). La 1.0 part d'une base
+manquants à compléter ou à souhaiter, montrés au seul propriétaire), puis **lot 7 le même jour** (fusion de doublons par un
+admin : `POST /items/{id}/merge` et son aperçu `dry_run`, paquet `itemmerge`, migration 045 `item_merges`, 404 `item_merged`
+qui mène à la fiche gardée, avis le plus récent gardé ; `ItemMergeDialog`). La 1.0 part d'une base
 vide : perte de données acceptée.
