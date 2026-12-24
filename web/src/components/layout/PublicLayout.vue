@@ -6,7 +6,7 @@
     >
       <RouterLink
         to="/"
-        :aria-label="t('sharing.public.mySpace')"
+        :aria-label="`Collectionnard, ${t('sharing.public.mySpace')}`"
         class="flex items-center pointer-coarse:min-h-11 pointer-coarse:min-w-11"
         data-test="public-logo"
       >

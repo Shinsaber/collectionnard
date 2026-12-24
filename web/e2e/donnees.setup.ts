@@ -54,7 +54,8 @@ setup(
 
     await shinsaber.call("PUT", "/me/profile", {
       display_name: "Shinsaber",
-      profile_visibility: "members",
+      // Public : la page « profil public » s'ouvre sans compte.
+      profile_visibility: "public",
     });
     // Nom long : sur un téléphone, il passait sous les boutons de la demande d'ami (U-006).
     await admin.call("PUT", "/me/profile", {

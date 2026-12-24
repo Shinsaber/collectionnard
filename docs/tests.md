@@ -65,8 +65,10 @@ Adopté le 2026-11-15 (décision 3 de l'audit d'ergonomie) : l'audit a relevé d
   contenu (`overflow: hidden` ou `clip` : bouton sorti d'une carte, colonne hors de la partie visible d'un tableau,
   onglet derrière les flèches, depuis le lot 1) ; les textes qu'une page désigne (`entiers` dans `PAGES`) se lisent
   en entier, sans points de suspension (nom de l'expéditeur d'une demande d'ami, lot 1). Une cible répétée (ligne
-  d'une liste) compte une fois.
-- **Ce qu'il ne vérifie pas.** Les contrastes des couleurs rendues (G10 compare les jetons), un lecteur d'écran réel,
+  d'une liste) compte une fois. S'y ajoutent les règles d'**axe-core** sur la page réelle (`web/e2e/axe.ts`, version 1.0,
+  lot 8), contrastes rendus compris, sur téléphone et au bureau, et deux scénarios du bouton « retour » du navigateur.
+  Les transitions sont coupées (`reducedMotion`) : une couleur mesurée en route n'est pas celle que voit le lecteur.
+- **Ce qu'il ne vérifie pas.** Un lecteur d'écran réel,
   Firefox et Safari, ni aucun parcours fonctionnel : les tests de montage restent le niveau des comportements.
 - **Écarts connus.** `web/e2e/connus.json`, par projet : `page · règle · cible` → constat. Comme les autres listes
   (§ 4), un écart inconnu fait échouer, une entrée devenue inutile aussi ; en ajouter une est une décision du
@@ -263,7 +265,7 @@ une est une décision du mainteneur. Ces listes ne fondent pas : elles suivent c
 | Lecture de `x-order` (Go) | Seul `label.PropertyKeys` lit `x-order` ; `privacy.StripSchema` n'en retire que les clés cachées | `label/label_test.go` (`TestXOrderReadByLabelOnly`) | en place (2026-11-14, point du lot F tranché) |
 | Notices des modules Go | Tout module compilé dans le serveur (`go list -deps`) a un fichier de licence à sa racine, que la construction de l'image réunit dans `/usr/share/licenses/colec-server/` ; la bibliothèque standard aussi, vérifiée par la construction (le Go de Nix n'a pas son `LICENSE`) | `internal/tools/notices` (`TestEveryModuleOfTheServerHasALicence`), `server/Dockerfile` | en place (2026-11-23, Phase 8 lot 7) |
 | Budget du bundle | Chargement initial (chunk d'entrée et ses imports statiques, gzip) et précache du service worker sous leurs plafonds ; la police SVG de primeicons hors du précache ; la fiche d'un item n'embarque pas markdown-it | `web/scripts/bundle-budget.mjs`, `npm run budget` après `npm run build` | en place (lot G : 255 KiB pour 280, 3 854 KiB pour 4 100 ; chargement initial resserré à 265 KiB le 2026-12-22, mesure 252, Q-032) |
-| G9 — sélection par ligne de tableau | Un `ElTable` qui choisit une ligne (`@current-change`, `@row-click`) porte un `RouterLink` : Element Plus 2.14 ne donne le focus à aucune ligne (U-003) | `web/src/conventions.test.ts` ; `tests/row-selection.json` | en place (2026-11-15, 2 exceptions : U-003, U-007 ; U-007 seule depuis le lot 3) |
+| G9 — sélection par ligne de tableau | Un `ElTable` qui choisit une ligne (`@current-change`, `@row-click`) porte un `RouterLink` : Element Plus 2.14 ne donne le focus à aucune ligne (U-003) | `web/src/conventions.test.ts` ; `tests/row-selection.json` | en place (2026-11-15, 2 exceptions : U-003, U-007 ; vide depuis le 2026-12-24) |
 | G10 — contrastes des jetons | Les couples de `tests/contrast-pairs.json` (textes, liens, boutons, étoiles, texte indicatif, contour des champs) atteignent 4,5:1 pour un texte, 3:1 pour un graphique ou un contour, dans les deux thèmes ; jetons lus dans `main.css` | idem ; exceptions dans `tests/contrast-pairs.json` | en place (2026-11-15, 7 exceptions : U-014, U-059 ; vide depuis le lot 2) |
 | G11 — pagination affichée | Un `.vue` qui appelle `usePagination` contient une `ElPagination` (U-001) | idem ; `tests/pagination.json` | en place (2026-11-15, 1 exception : U-001 ; vide depuis le lot 1) |
 | Titre de chaque page | Toute route nommée a son titre `layout.titles.<nom>` (U-026) | `web/src/router/index.test.ts` | en place (2026-11-17) |
@@ -276,6 +278,7 @@ une est une décision du mainteneur. Ces listes ne fondent pas : elles suivent c
 | G15 — cookies déclarés | Tout cookie posé par le serveur (littéral `http.Cookie` au nom littéral ; aucun en-tête `Set-Cookie` écrit à la main) est déclaré avec sa finalité | `handler/guards_test.go` (`TestCookiesAreDeclared`) ; `testdata/cookies.txt` (déclarations, lues par `guard.CheckDeclared`) | en place (2026-11-20, Phase 8 lot 0 ; une déclaration depuis le lot 5b : le refresh token) |
 | G16 — carte des données personnelles | Toute clé étrangère vers `users` (avec sa règle `ON DELETE`) et toute colonne de `users` et de `closed_accounts` et de `content_traces` sont déclarées avec leur sort à la suppression du compte et leur présence dans l'export, comme les cibles sans clé étrangère (`target_id` d'une table qui a `target_kind`, audit C-024) ; une colonne de `users` copiée dans `closed_accounts` le dit dans sa déclaration | `store/schema_guards_integration_test.go` (`TestPersonalDataIsMapped`, `TestClosedAccountColumnsReferToClosedAccounts`, intégration) ; `store/testdata/personal_data.txt` (déclarations) | en place (2026-11-20, Phase 8 lot 0 : 47 colonnes) |
 | G17 — vocabulaire commun | Une notion porte la même clé et la même forme dans tous les paquets : clés remplacées (`synopsis`, `ean`…), `title` et `description` en `i18n-text`, codes de langue et de pays, dates, années, `genres`, `status` ([`phases/version-1.md`](phases/version-1.md)) | `domains/vocabulary_test.go` ; `testdata/vocabulary.txt` | en place (2026-12-22, version 1.0 lot 1 : 18 écarts à la pose, corrigés par les lots 2 à 4 : liste vide depuis le 2026-12-23) |
+| G18 — fermeture confirmée | Un `ElDialog` qui contient une saisie (`DynamicForm`, `ElInput`, `ElInputNumber`, mots de passe exceptés) porte `:before-close` : sans lui, une saisie se perd sans question (U-067) | `web/src/conventions.test.ts` | en place (2026-12-24, sans exception) |
 | Export du compte ↔ carte | Toute table dont la carte des données personnelles déclare une colonne exportée a sa section dans `GET /me/export`, et toute section est une telle table (ou l'atteint par une collection, ou en est une moitié : emprunts, cadeaux reçus) | `store/account_sections_test.go` (`TestAccountExportCoversPersonalData`, unitaire) | en place (2026-11-21, Phase 8 lot 2) |
 
 ## 5. Ce qu'un changement apporte
@@ -320,7 +323,7 @@ une est une décision du mainteneur. Ces listes ne fondent pas : elles suivent c
 | Tests unitaires Go, gardes G1 à G4, G14, G15 et G17 | `go` | `go test -race -shuffle=on ./...` |
 | Intégration et profil de couverture | `go-integration` | `go test -tags integration -shuffle=on -coverpkg=./... -coverprofile=cover.out ./...` (tous les paquets) |
 | Planchers Go | `go-integration` | `go run ./internal/tools/covercheck cover.out` |
-| Tests du front, gardes G5 à G13, axe-core, versions de Node et de Playwright, planchers | `web` | `npm run test:coverage` (seuils dans `scripts/coverage-floors.mjs`, puis le cliquet) |
+| Tests du front, gardes G5 à G13 et G18, axe-core, versions de Node et de Playwright, planchers | `web` | `npm run test:coverage` (seuils dans `scripts/coverage-floors.mjs`, puis le cliquet) |
 | Budget du bundle | `web` | `npm run budget` après `npm run build` |
 | Mise en page dans un navigateur, écarts connus | `e2e` | `nix develop .#e2e -c npm run e2e` (pile jetable, Chromium de nixpkgs) |
 | Les deux images se construisent | `images-build`, sur les pull requests | `docker/build-push-action`, sans publication, `linux/amd64` |

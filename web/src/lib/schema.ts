@@ -290,6 +290,17 @@ export function isThirdParty(prop: Schema | null | undefined): boolean {
   return prop?.["x-third-party"] === true;
 }
 
+/**
+ * Aide d'un champ, `x-help` de la propriété (`{fr: "…", en: "…"}`) : ce qu'on attend de la saisie, montré sous le
+ * champ. "" sans aide ; la `description` JSON Schema, sans langue, reste une note technique que rien n'affiche.
+ */
+export function fieldHelp(
+  prop: Schema | null | undefined,
+  lang: Lang = DEFAULT_LANG,
+): string {
+  return i18nText(prop?.["x-help"] as Record<string, unknown>, lang);
+}
+
 /** Clés `x-third-party` de premier niveau d'un schéma, dans l'ordre d'affichage. */
 export function thirdPartyKeys(schema: Schema | null | undefined): string[] {
   return orderedKeys(schema).filter((k) => isThirdParty(properties(schema)[k]));

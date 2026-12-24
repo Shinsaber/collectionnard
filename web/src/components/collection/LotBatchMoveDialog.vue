@@ -6,6 +6,7 @@
     :title="t('batch.moveTitle', lots.length)"
     width="34rem"
     append-to-body
+    :before-close="guard.beforeClose"
     @open="load"
   >
     <div class="flex flex-col gap-5">
@@ -37,9 +38,7 @@
       </template>
     </div>
     <template #footer>
-      <ElButton text @click="visible = false">{{
-        t("common.cancel")
-      }}</ElButton>
+      <ElButton text @click="guard.close()">{{ t("common.cancel") }}</ElButton>
       <ElButton
         type="primary"
         :disabled="!target || !moving.length"
@@ -58,6 +57,7 @@
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { collectionApi } from "@/api/client";
+import { useCloseGuard } from "@/composables/useCloseGuard";
 import { useNotify } from "@/composables/useNotify";
 import { commonSchema } from "@/lib/batch";
 import { acceptsType } from "@/lib/collections";
@@ -86,6 +86,11 @@ const collections = ref<Collection[]>([]);
 const targetId = ref<string | null>(null);
 const attributes = ref<Record<string, unknown>>({});
 watch(targetId, () => (attributes.value = {}));
+// Une saisie perdue à la fermeture (croix, « Annuler », retour du navigateur) se confirme.
+const guard = useCloseGuard(
+  () => targetId.value !== null,
+  () => (visible.value = false),
+);
 
 /** Mes autres collections qui acceptent tous les items choisis. */
 const available = computed(() =>

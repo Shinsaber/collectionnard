@@ -3,6 +3,8 @@ import ElementPlus from "element-plus";
 import { createPinia, setActivePinia } from "pinia";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ExternalWorkHit } from "@/api/types";
+import { useAnnounce } from "@/composables/useAnnounce";
+import { expectAccessible } from "../../../tests/a11y";
 import { useMetaTypes } from "@/stores/metaTypes";
 import fixtures from "../../../tests/fixtures/seed-schemas.json";
 import { MANGA } from "../../../tests/fixtures/external-plan";
@@ -46,6 +48,7 @@ async function mountSearch(modelValue: ExternalWorkHit | null = null) {
   const w = mount(ExternalWorkSearch, {
     props: { modelValue, connector: "bd-manga" },
     global: { plugins: [ElementPlus] },
+    attachTo: document.body,
   });
   await flushPromises();
   return w;
@@ -71,7 +74,7 @@ describe("ExternalWorkSearch", () => {
 
   it("titre et invite propres au connecteur, recherche grisée sous deux caractères", async () => {
     const w = await mountSearch();
-    expect(w.find("h2").text()).toBe("Œuvre (Wikidata)");
+    expect(w.find("h3").text()).toBe("Œuvre (Wikidata)");
     expect(submit(w).attributes("disabled")).toBeDefined();
     await search(w, " d ");
     expect(api.searchWorks).not.toHaveBeenCalled();
@@ -93,11 +96,20 @@ describe("ExternalWorkSearch", () => {
     expect(first!.find("a").attributes("href")).toBe(dragonBall.source_url);
   });
 
-  it("la ligne cliquée devient l'œuvre choisie", async () => {
+  // Audits U-007 et U-061 : l'œuvre ne se choisissait qu'au clic sur une ligne, que le clavier n'atteint pas, et le
+  // nombre de résultats n'était pas annoncé.
+  it("l'œuvre se choisit par une radio nommée, et le nombre de résultats est annoncé", async () => {
     api.searchWorks.mockResolvedValue([dragonBall, dragonBallSuper]);
     const w = await mountSearch();
     await search(w, "dragon ball");
-    await rows(w)[1]!.trigger("click");
+    expect(useAnnounce().message.value).toBe("2 œuvres trouvées");
+    await expectAccessible(w, "ExternalWorkSearch");
+    const radios = w.findAll<HTMLInputElement>('input[type="radio"]');
+    expect(new Set(radios.map((x) => x.element.name)).size).toBe(1);
+    expect(radios[1]!.element.closest("label")!.textContent).toContain(
+      "Dragon Ball Super",
+    );
+    await radios[1]!.setValue();
     expect(w.emitted("update:modelValue")).toEqual([[dragonBallSuper]]);
   });
 

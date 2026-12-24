@@ -120,7 +120,7 @@
           <RouterLink
             v-if="auth.user && auth.user.profile_visibility !== 'private'"
             :to="`/u/${auth.user.username}`"
-            class="text-sm font-semibold text-link"
+            class="inline-flex items-center self-start text-sm font-semibold text-link pointer-coarse:min-h-11"
           >
             <i class="pi pi-external-link mr-1 text-xs" aria-hidden="true"></i>
             {{ t("sharing.profile.view") }}

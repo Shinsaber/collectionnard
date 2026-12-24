@@ -2,7 +2,7 @@
   "format": "collectionnard.domain",
   "version": 1,
   "id": "tv",
-  "package_version": 11,
+  "package_version": 12,
   "title": {
     "fr": "Séries TV",
     "en": "TV series"
@@ -250,12 +250,18 @@
               "type": "string",
               "pattern": "^[A-Z]{2}$"
             },
-            "description": "Pays d'origine (ISO 3166-1 alpha-2)"
+            "x-help": {
+              "fr": "Codes des pays en deux lettres : FR, BE, JP…",
+              "en": "Two-letter country codes: FR, BE, JP…"
+            }
           },
           "original_language": {
             "type": "string",
             "pattern": "^[a-z]{2,3}$",
-            "description": "Code ISO 639-1 (fr, en, ja…), à défaut ISO 639-2"
+            "x-help": {
+              "fr": "Code de la langue : fr, en, ja…",
+              "en": "Language code: fr, en, ja…"
+            }
           },
           "season_count": {
             "type": "integer",
@@ -572,7 +578,10 @@
           "country": {
             "type": "string",
             "pattern": "^[A-Z]{2}$",
-            "description": "ISO 3166-1 alpha-2"
+            "x-help": {
+              "fr": "Code du pays en deux lettres : FR, BE, JP…",
+              "en": "Two-letter country code: FR, BE, JP…"
+            }
           },
           "images": {
             "type": "object",
@@ -740,7 +749,10 @@
           "number": {
             "type": "integer",
             "minimum": 0,
-            "description": "0 : épisodes spéciaux"
+            "x-help": {
+              "fr": "0 pour les épisodes spéciaux",
+              "en": "0 for special episodes"
+            }
           },
           "episode_count": {
             "type": "integer",
@@ -1089,8 +1101,7 @@
           },
           "duration": {
             "type": "integer",
-            "minimum": 1,
-            "description": "Durée en minutes"
+            "minimum": 1
           },
           "description": {
             "type": "object",
@@ -1325,12 +1336,18 @@
           "part": {
             "type": "integer",
             "minimum": 1,
-            "description": "Épisodes réunis en un seul : même numéro, parties 1 et 2"
+            "x-help": {
+              "fr": "Pour des épisodes réunis en un seul : même numéro, parties 1 et 2",
+              "en": "For episodes joined into one: same number, parts 1 and 2"
+            }
           },
           "number_end": {
             "type": "integer",
             "minimum": 1,
-            "description": "Épisode double qui occupe plusieurs numéros : le dernier"
+            "x-help": {
+              "fr": "Pour un épisode double qui occupe plusieurs numéros : le dernier",
+              "en": "For a double episode that takes several numbers: the last one"
+            }
           }
         },
         "x-description": {
@@ -1410,12 +1427,18 @@
           "part": {
             "type": "integer",
             "minimum": 1,
-            "description": "Épisodes réunis en un seul : même numéro, parties 1 et 2"
+            "x-help": {
+              "fr": "Pour des épisodes réunis en un seul : même numéro, parties 1 et 2",
+              "en": "For episodes joined into one: same number, parts 1 and 2"
+            }
           },
           "number_end": {
             "type": "integer",
             "minimum": 1,
-            "description": "Épisode double qui occupe plusieurs numéros : le dernier"
+            "x-help": {
+              "fr": "Pour un épisode double qui occupe plusieurs numéros : le dernier",
+              "en": "For a double episode that takes several numbers: the last one"
+            }
           }
         },
         "x-description": {

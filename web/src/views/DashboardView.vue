@@ -51,7 +51,9 @@
             <h2 class="text-lg font-extrabold tracking-tight lg:text-xl">
               {{ t("dashboard.recent") }}
             </h2>
-            <RouterLink to="/items" class="text-sm font-semibold text-link"
+            <RouterLink
+              to="/items"
+              class="inline-flex items-center text-sm font-semibold text-link pointer-coarse:min-h-11"
               >{{ t("dashboard.seeCatalog") }} →</RouterLink
             >
           </div>
@@ -108,7 +110,7 @@
             </h2>
             <RouterLink
               to="/collections"
-              class="text-sm font-semibold text-link"
+              class="inline-flex items-center text-sm font-semibold text-link pointer-coarse:min-h-11 pointer-coarse:min-w-11"
               >{{ t("dashboard.seeCollections") }} →</RouterLink
             >
           </div>
@@ -154,16 +156,14 @@
               v-for="b in shownByType"
               :key="b.id"
               :to="{ path: '/items', query: { item_type_id: b.id } }"
-              class="-mx-2 flex flex-col gap-1 rounded-lg px-2 py-1 transition-colors hover:bg-canvas"
-              :aria-label="
-                t('dashboard.seeType', { type: b.label, n: b.count })
-              "
+              class="-mx-2 flex flex-col gap-1 rounded-lg px-2 py-1 transition-colors pointer-coarse:py-2 hover:bg-canvas"
             >
               <div class="flex justify-between gap-3 text-sm">
                 <span>{{ b.label }}</span>
                 <span class="font-mono text-[13px]">{{
                   b.count.toLocaleString(lang)
                 }}</span>
+                <span class="sr-only">{{ t("dashboard.seeType") }}</span>
               </div>
               <div class="h-1.5 rounded-full bg-soft" aria-hidden="true">
                 <div

@@ -1,6 +1,7 @@
 import type fr from "../fr/common";
 
 const en: typeof fr = {
+  actions: "Actions",
   add: "Add",
   back: "Back",
   cancel: "Cancel",
@@ -16,6 +17,7 @@ const en: typeof fr = {
   },
   confirm: "Confirm",
   confirmation: "Confirmation",
+  cover: "Cover",
   create: "Create",
   delete: "Delete",
   description: "Description",

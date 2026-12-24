@@ -112,6 +112,7 @@ const en: typeof fr = {
       "Format {type} is not accepted as is: the image will be converted to JPEG on upload.",
   },
   builder: {
+    settings: "Type identity and settings",
     fixKeys:
       "A field has no key, or shares its key with another: fix it before saving.",
     empty: "No field defined. Click “Add a field” to start.",
@@ -180,7 +181,8 @@ const en: typeof fr = {
   constraints: {
     label: "Label {lang}",
     labelPlaceholder: "e.g. Title",
-    descriptionPlaceholder: "Field description",
+    help: "Help {lang}",
+    helpPlaceholder: "What to enter",
     minLength: "Min. characters",
     maxLength: "Max. characters",
     pattern: "Pattern (regex)",

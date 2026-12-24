@@ -4,6 +4,7 @@
     v-model="visible"
     :title="t('batch.editTitle', lots.length)"
     width="34rem"
+    :before-close="guard.beforeClose"
     append-to-body
     @open="attributes = {}"
   >
@@ -16,9 +17,7 @@
       />
     </div>
     <template #footer>
-      <ElButton text @click="visible = false">{{
-        t("common.cancel")
-      }}</ElButton>
+      <ElButton text @click="guard.close()">{{ t("common.cancel") }}</ElButton>
       <ElButton
         type="primary"
         :disabled="!Object.keys(filled).length"
@@ -37,6 +36,7 @@
 import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { collectionApi } from "@/api/client";
+import { useCloseGuard } from "@/composables/useCloseGuard";
 import { useNotify } from "@/composables/useNotify";
 import { commonSchema, filledAttributes } from "@/lib/batch";
 import type { Schema } from "@/lib/schema";
@@ -56,6 +56,12 @@ const { notifyError, notifySuccess } = useNotify();
 const formRef = ref<InstanceType<typeof DynamicForm> | null>(null);
 const attributes = ref<Record<string, unknown>>({});
 const filled = computed(() => filledAttributes(attributes.value));
+
+// Une saisie perdue à la fermeture (croix, « Annuler », retour du navigateur) se confirme.
+const guard = useCloseGuard(
+  () => !!Object.keys(filled.value).length,
+  () => (visible.value = false),
+);
 const saving = ref(false);
 
 async function save() {

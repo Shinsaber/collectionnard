@@ -1,5 +1,8 @@
 <template>
-  <ElTag closable @close="emit('close')">
+  <RemovableTag
+    :remove-label="t('items.search.removeRelated', { label: relatedLabel })"
+    @remove="emit('close')"
+  >
     {{
       relationTypeName
         ? t("items.search.relatedVia", {
@@ -8,7 +11,7 @@
           })
         : t("items.search.relatedTo", { label: relatedLabel })
     }}
-  </ElTag>
+  </RemovableTag>
 </template>
 
 <script setup lang="ts">
@@ -20,6 +23,7 @@ import { useLang } from "@/composables/useLang";
 import { useNotify } from "@/composables/useNotify";
 import { useMetaTypes } from "@/stores/metaTypes";
 import { itemLabel, typeTitle } from "@/lib/schema";
+import RemovableTag from "@/components/common/RemovableTag.vue";
 
 // Pastille du filtre `related_to` du catalogue : « Liés à <item> (via <relation>) ».
 const props = defineProps<{ itemId: string; relationTypeId?: string }>();

@@ -7,34 +7,39 @@
     </PageHeader>
 
     <section class="rounded-2xl bg-surface p-5 shadow-card">
-      <ElTable v-loading="loading" :data="users" size="small" data-test="users">
-        <ElTableColumn :label="t('account.users.account')" min-width="220">
-          <template #default="{ row }">
-            <div class="flex items-center gap-3">
-              <UserAvatar :user="row as User" :size="32" />
-              <div class="flex min-w-0 flex-col">
-                <span class="truncate font-semibold">{{
-                  (row as User).display_name || (row as User).username
-                }}</span>
-                <span class="truncate font-mono text-xs text-muted"
-                  >{{ (row as User).username }} ·
-                  {{ (row as User).email }}</span
-                >
-              </div>
+      <!-- Une ligne par compte, qui passe à la ligne sur un écran étroit : un tableau y laissait ses actions hors de
+           vue (version 1.0, lot 8). -->
+      <ul
+        v-loading="loading"
+        class="flex flex-col divide-y divide-line"
+        data-test="users"
+      >
+        <li
+          v-for="u in users"
+          :key="u.id"
+          class="flex flex-wrap items-center gap-x-5 gap-y-3 py-3.5"
+          data-test="user-row"
+        >
+          <div class="flex min-w-0 flex-[1_1_240px] items-center gap-3">
+            <UserAvatar :user="u" :size="36" />
+            <div class="flex min-w-0 flex-col">
+              <span class="truncate font-semibold">{{
+                u.display_name || u.username
+              }}</span>
+              <span class="truncate font-mono text-xs text-muted"
+                >{{ u.username }} · {{ u.email }}</span
+              >
             </div>
-          </template>
-        </ElTableColumn>
-        <ElTableColumn :label="t('account.role')" width="150">
-          <template #default="{ row }">
+          </div>
+          <div class="flex flex-wrap items-center gap-x-5 gap-y-2">
             <ElSelect
-              :model-value="(row as User).role"
+              class="w-40!"
+              :model-value="u.role"
               size="small"
-              :disabled="isSelf(row as User)"
-              :aria-label="
-                t('account.users.roleOf', { name: (row as User).username })
-              "
+              :disabled="isSelf(u)"
+              :aria-label="t('account.users.roleOf', { name: u.username })"
               @update:model-value="
-                (v: string) => update(row as User, { role: v as User['role'] })
+                (v: string) => update(u, { role: v as User['role'] })
               "
             >
               <ElOption :label="t('account.roles.user')" value="user" />
@@ -48,57 +53,47 @@
               />
               <ElOption :label="t('account.roles.admin')" value="admin" />
             </ElSelect>
-          </template>
-        </ElTableColumn>
-        <ElTableColumn :label="t('account.users.active')" width="110">
-          <template #default="{ row }">
             <ElSwitch
-              :model-value="!(row as User).disabled_at"
-              :disabled="isSelf(row as User)"
-              :aria-label="
-                t('account.users.activeOf', { name: (row as User).username })
-              "
+              :active-text="t('account.users.active')"
+              :model-value="!u.disabled_at"
+              :disabled="isSelf(u)"
+              :aria-label="t('account.users.activeOf', { name: u.username })"
               @update:model-value="
-                (v: string | number | boolean) =>
-                  update(row as User, { disabled: !v })
+                (v: string | number | boolean) => update(u, { disabled: !v })
               "
             />
-          </template>
-        </ElTableColumn>
-        <ElTableColumn width="300" align="right">
-          <template #default="{ row }">
+          </div>
+          <div class="btn-row flex flex-wrap gap-2">
             <!-- Nommé par son compte, et occupé le temps de la requête : un double clic créait deux liens (audit U-048). -->
             <ElButton
               size="small"
-              :loading="linking === (row as User).id"
+              :loading="linking === u.id"
               :aria-label="
                 t('account.users.resetLinkFor', {
-                  name: (row as User).username,
+                  name: u.username,
                 })
               "
-              @click="resetLink(row as User)"
+              @click="resetLink(u)"
             >
               <i class="pi pi-key mr-2" aria-hidden="true"></i>
               {{ t("account.users.resetLink") }}
             </ElButton>
             <!-- Phase 8 : son propre compte se supprime depuis « Mon profil ». -->
             <ElButton
-              v-if="(row as User).id !== auth.user?.id"
+              v-if="u.id !== auth.user?.id"
               size="small"
               type="danger"
               plain
-              :loading="deleting === (row as User).id"
-              :aria-label="
-                t('account.users.deleteFor', { name: (row as User).username })
-              "
+              :loading="deleting === u.id"
+              :aria-label="t('account.users.deleteFor', { name: u.username })"
               data-test="delete-user"
-              @click="remove(row as User)"
+              @click="remove(u)"
             >
               {{ t("account.users.delete") }}
             </ElButton>
-          </template>
-        </ElTableColumn>
-      </ElTable>
+          </div>
+        </li>
+      </ul>
       <ElPagination
         v-if="total > perPage"
         class="mt-4"

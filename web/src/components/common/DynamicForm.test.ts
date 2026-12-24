@@ -174,7 +174,7 @@ describe("DynamicForm", () => {
           code: {
             type: "string",
             pattern: "^[0-9]{3}$",
-            description: "trois chiffres",
+            "x-help": { fr: "Trois chiffres", en: "Three digits" },
           },
           ids: {
             type: "object",
@@ -189,10 +189,14 @@ describe("DynamicForm", () => {
     expect(w.text()).not.toContain("Format attendu");
     await code.trigger("focus");
     await code.trigger("blur");
-    expect(w.text()).toContain("Format attendu : trois chiffres");
+    expect(w.text()).toContain("Format attendu : Trois chiffres");
+    // Version 1.0, lot 8 : l'aide (x-help) est sous le champ, que son contrôle désigne.
+    const hint = w.get('[data-test="field-help"]').element.parentElement!;
+    expect(hint.textContent).toContain("Trois chiffres");
+    expect(code.attributes("aria-describedby")).toContain(hint.id);
     // En erreur : revérifié à chaque saisie, le message disparaît dès que la valeur convient.
     await code.setValue("123");
-    expect(w.text()).not.toContain("trois chiffres");
+    expect(w.text()).not.toContain("Format attendu");
 
     const json = w.find("textarea");
     await json.setValue('{"wd": ');

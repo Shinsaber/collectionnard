@@ -101,7 +101,7 @@ describe("AppUserCard", () => {
 
   it("change la langue de l'interface depuis la liste des langues", async () => {
     const { w } = await mountCard();
-    await button(w, "Langue : Français").trigger("click");
+    await button(w, "FR, Langue : Français").trigger("click");
     await flushPromises();
     const english = [
       ...document.body.querySelectorAll<HTMLElement>(".el-dropdown-menu__item"),
@@ -109,7 +109,7 @@ describe("AppUserCard", () => {
     english.click();
     await flushPromises();
     expect(useLang().lang.value).toBe("en");
-    expect(button(w, "Language : English").exists()).toBe(true);
+    expect(button(w, "EN, Language : English").exists()).toBe(true);
     expect(w.find('[data-test="user-card-profile"]').text()).toContain(
       "Member",
     );

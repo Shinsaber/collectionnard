@@ -169,12 +169,18 @@
             "type": "string",
             "pattern": "^[A-Z]{2}$"
           },
-          "description": "Pays d'origine (ISO 3166-1 alpha-2)"
+          "x-help": {
+            "fr": "Codes des pays en deux lettres : FR, BE, JP…",
+            "en": "Two-letter country codes: FR, BE, JP…"
+          }
         },
         "original_language": {
           "type": "string",
           "pattern": "^[a-z]{2,3}$",
-          "description": "Code ISO 639-1 (fr, en, ja…), à défaut ISO 639-2"
+          "x-help": {
+            "fr": "Code de la langue : fr, en, ja…",
+            "en": "Language code: fr, en, ja…"
+          }
         },
         "season_count": {
           "type": "integer",
@@ -468,7 +474,10 @@
         "country": {
           "type": "string",
           "pattern": "^[A-Z]{2}$",
-          "description": "ISO 3166-1 alpha-2"
+          "x-help": {
+            "fr": "Code du pays en deux lettres : FR, BE, JP…",
+            "en": "Two-letter country code: FR, BE, JP…"
+          }
         },
         "images": {
           "type": "object",
@@ -619,7 +628,10 @@
         "number": {
           "type": "integer",
           "minimum": 0,
-          "description": "0 : épisodes spéciaux"
+          "x-help": {
+            "fr": "0 pour les épisodes spéciaux",
+            "en": "0 for special episodes"
+          }
         },
         "episode_count": {
           "type": "integer",
@@ -793,8 +805,7 @@
         },
         "duration": {
           "type": "integer",
-          "minimum": 1,
-          "description": "Durée en minutes"
+          "minimum": 1
         },
         "description": {
           "type": "object",
@@ -1035,15 +1046,24 @@
         },
         "region": {
           "type": "string",
-          "description": "Zone : 1 à 8 (DVD), A à C (Blu-ray)"
+          "x-help": {
+            "fr": "De 1 à 8 pour un DVD, de A à C pour un Blu-ray",
+            "en": "1 to 8 for a DVD, A to C for a Blu-ray"
+          }
         },
         "edition": {
           "type": "string",
-          "description": "Mention d'édition : collector, version longue…"
+          "x-help": {
+            "fr": "Mention d'édition : collector, version longue…",
+            "en": "Edition statement: collector's, extended cut…"
+          }
         },
         "collection": {
           "type": "string",
-          "description": "Collection de l'éditeur (Collection Studio Ghibli)"
+          "x-help": {
+            "fr": "Collection de l'éditeur, comme « Collection Studio Ghibli »",
+            "en": "The publisher's collection, such as “Studio Ghibli Collection”"
+          }
         },
         "collection_number": {
           "type": "string"
@@ -1060,7 +1080,10 @@
         "duration": {
           "type": "integer",
           "minimum": 1,
-          "description": "Durée totale en minutes"
+          "x-help": {
+            "fr": "Durée totale, bonus compris",
+            "en": "Total running time, extras included"
+          }
         },
         "audio_languages": {
           "type": "array",
@@ -1085,7 +1108,10 @@
         },
         "notes": {
           "type": "string",
-          "description": "Contenu, bonus"
+          "x-help": {
+            "fr": "Ce que contient l'édition, bonus compris",
+            "en": "What the edition contains, extras included"
+          }
         },
         "images": {
           "type": "object",
@@ -2008,7 +2034,10 @@
         "original_language": {
           "type": "string",
           "pattern": "^[a-z]{2,3}$",
-          "description": "Code ISO 639-1 (fr, en, ja…), à défaut ISO 639-2"
+          "x-help": {
+            "fr": "Code de la langue : fr, en, ja…",
+            "en": "Language code: fr, en, ja…"
+          }
         },
         "genres": {
           "type": "array",
@@ -2351,7 +2380,10 @@
         "original_language": {
           "type": "string",
           "pattern": "^[a-z]{2,3}$",
-          "description": "Code ISO 639-1 (fr, en, ja…), à défaut ISO 639-2"
+          "x-help": {
+            "fr": "Code de la langue : fr, en, ja…",
+            "en": "Language code: fr, en, ja…"
+          }
         },
         "genres": {
           "type": "array",
@@ -2643,7 +2675,10 @@
         "language": {
           "type": "string",
           "pattern": "^[a-z]{2,3}$",
-          "description": "Code ISO 639-1 (fr, en, ja…), à défaut ISO 639-2"
+          "x-help": {
+            "fr": "Code de la langue : fr, en, ja…",
+            "en": "Language code: fr, en, ja…"
+          }
         },
         "start_year": {
           "type": "integer",
@@ -2671,7 +2706,10 @@
         },
         "collection": {
           "type": "string",
-          "description": "Collection éditoriale (Folio, Le Livre de Poche…)"
+          "x-help": {
+            "fr": "Collection de l'éditeur : Folio, Le Livre de Poche…",
+            "en": "The publisher's collection: Folio, Le Livre de Poche…"
+          }
         },
         "links": {
           "type": "array",
@@ -2767,8 +2805,11 @@
         "isbn": {
           "type": "string",
           "pattern": "^97[89][0-9]{10}$",
-          "description": "ISBN-13, chiffres seuls",
-          "x-identifier": true
+          "x-identifier": true,
+          "x-help": {
+            "fr": "ISBN à 13 chiffres, sans tirets",
+            "en": "13-digit ISBN, without hyphens"
+          }
         },
         "title": {
           "type": "object",
@@ -2843,7 +2884,10 @@
         "number": {
           "type": "number",
           "minimum": 0,
-          "description": "Numéro imprimé sur le tome ; l'ordre dans l'édition est celui de la relation"
+          "x-help": {
+            "fr": "Numéro imprimé sur le tome",
+            "en": "Number printed on the volume"
+          }
         },
         "sources": {
           "type": "array",
@@ -2933,7 +2977,10 @@
         },
         "variant": {
           "type": "string",
-          "description": "Couverture alternative, tirage spécial…"
+          "x-help": {
+            "fr": "Couverture alternative, tirage spécial…",
+            "en": "Alternative cover, special print run…"
+          }
         },
         "release_year": {
           "type": "integer",
@@ -3084,7 +3131,10 @@
         "nationality": {
           "type": "string",
           "pattern": "^[A-Z]{2}$",
-          "description": "ISO 3166-1 alpha-2"
+          "x-help": {
+            "fr": "Code du pays en deux lettres : FR, BE, JP…",
+            "en": "Two-letter country code: FR, BE, JP…"
+          }
         },
         "native_name": {
           "type": "string"
@@ -3213,7 +3263,10 @@
         "country": {
           "type": "string",
           "pattern": "^[A-Z]{2}$",
-          "description": "ISO 3166-1 alpha-2"
+          "x-help": {
+            "fr": "Code du pays en deux lettres : FR, BE, JP…",
+            "en": "Two-letter country code: FR, BE, JP…"
+          }
         },
         "sources": {
           "type": "array",
@@ -3380,7 +3433,10 @@
         "original_language": {
           "type": "string",
           "pattern": "^[a-z]{2,3}$",
-          "description": "Code ISO 639-1 (fr, en, ja…), à défaut ISO 639-2"
+          "x-help": {
+            "fr": "Code de la langue : fr, en, ja…",
+            "en": "Language code: fr, en, ja…"
+          }
         },
         "form": {
           "type": "string",
@@ -3657,7 +3713,10 @@
         "country": {
           "type": "string",
           "pattern": "^[A-Z]{2}$",
-          "description": "ISO 3166-1 alpha-2 (XE : Europe, XW : monde)"
+          "x-help": {
+            "fr": "Code du pays en deux lettres : FR, JP… ; XE pour l'Europe, XW pour le monde entier",
+            "en": "Two-letter country code: FR, JP…; XE for Europe, XW for worldwide"
+          }
         },
         "begin_year": {
           "type": "integer"
@@ -4248,7 +4307,10 @@
         "country": {
           "type": "string",
           "pattern": "^[A-Z]{2}$",
-          "description": "ISO 3166-1 alpha-2 (XE : Europe, XW : monde)"
+          "x-help": {
+            "fr": "Code du pays en deux lettres : FR, JP… ; XE pour l'Europe, XW pour le monde entier",
+            "en": "Two-letter country code: FR, JP…; XE for Europe, XW for worldwide"
+          }
         },
         "barcode": {
           "type": "string",
@@ -4449,7 +4511,10 @@
         },
         "notes": {
           "type": "string",
-          "description": "Contenu, matériel d'accompagnement ; dans un coffret, ce que porte chaque disque"
+          "x-help": {
+            "fr": "Livret, poster… ; pour un coffret, ce que porte chaque disque",
+            "en": "Booklet, poster…; for a box set, what each disc holds"
+          }
         }
       },
       "x-unlisted": true
@@ -4518,8 +4583,7 @@
         },
         "length": {
           "type": "integer",
-          "minimum": 0,
-          "description": "Durée en secondes"
+          "minimum": 0
         },
         "isrc": {
           "type": "string"
@@ -4625,7 +4689,10 @@
         "country": {
           "type": "string",
           "pattern": "^[A-Z]{2}$",
-          "description": "ISO 3166-1 alpha-2 (XE : Europe, XW : monde)"
+          "x-help": {
+            "fr": "Code du pays en deux lettres : FR, JP… ; XE pour l'Europe, XW pour le monde entier",
+            "en": "Two-letter country code: FR, JP…; XE for Europe, XW for worldwide"
+          }
         },
         "disambiguation": {
           "type": "string"
@@ -4792,8 +4859,7 @@
         },
         "duration": {
           "type": "integer",
-          "minimum": 1,
-          "description": "Durée en minutes"
+          "minimum": 1
         },
         "countries": {
           "type": "array",
@@ -4802,12 +4868,18 @@
             "type": "string",
             "pattern": "^[A-Z]{2}$"
           },
-          "description": "Pays d'origine (ISO 3166-1 alpha-2)"
+          "x-help": {
+            "fr": "Codes des pays en deux lettres : FR, BE, JP…",
+            "en": "Two-letter country codes: FR, BE, JP…"
+          }
         },
         "original_language": {
           "type": "string",
           "pattern": "^[a-z]{2,3}$",
-          "description": "Code ISO 639-1 (fr, en, ja…), à défaut ISO 639-2"
+          "x-help": {
+            "fr": "Code de la langue : fr, en, ja…",
+            "en": "Language code: fr, en, ja…"
+          }
         },
         "genres": {
           "type": "array",
@@ -5504,7 +5576,10 @@
         },
         "edition": {
           "type": "string",
-          "description": "Mention d'édition : collector, édition limitée…"
+          "x-help": {
+            "fr": "Mention d'édition : collector, édition limitée…",
+            "en": "Edition statement: collector's, limited edition…"
+          }
         },
         "release_year": {
           "type": "integer",
@@ -5545,7 +5620,10 @@
         },
         "notes": {
           "type": "string",
-          "description": "Contenu, matériel d'accompagnement"
+          "x-help": {
+            "fr": "Ce que contient la boîte : manuel, carte, figurine…",
+            "en": "What the box contains: manual, map, figurine…"
+          }
         },
         "images": {
           "type": "object",
@@ -5962,12 +6040,18 @@
         "part": {
           "type": "integer",
           "minimum": 1,
-          "description": "Épisodes réunis en un seul : même numéro, parties 1 et 2"
+          "x-help": {
+            "fr": "Pour des épisodes réunis en un seul : même numéro, parties 1 et 2",
+            "en": "For episodes joined into one: same number, parts 1 and 2"
+          }
         },
         "number_end": {
           "type": "integer",
           "minimum": 1,
-          "description": "Épisode double qui occupe plusieurs numéros : le dernier"
+          "x-help": {
+            "fr": "Pour un épisode double qui occupe plusieurs numéros : le dernier",
+            "en": "For a double episode that takes several numbers: the last one"
+          }
         }
       },
       "x-description": {
@@ -6097,12 +6181,18 @@
         "part": {
           "type": "integer",
           "minimum": 1,
-          "description": "Épisodes réunis en un seul : même numéro, parties 1 et 2"
+          "x-help": {
+            "fr": "Pour des épisodes réunis en un seul : même numéro, parties 1 et 2",
+            "en": "For episodes joined into one: same number, parts 1 and 2"
+          }
         },
         "number_end": {
           "type": "integer",
           "minimum": 1,
-          "description": "Épisode double qui occupe plusieurs numéros : le dernier"
+          "x-help": {
+            "fr": "Pour un épisode double qui occupe plusieurs numéros : le dernier",
+            "en": "For a double episode that takes several numbers: the last one"
+          }
         }
       },
       "x-description": {
@@ -6361,7 +6451,10 @@
         },
         "printed_number": {
           "type": "string",
-          "description": "Numéro imprimé, s'il diffère : A1, B2 sur un vinyle"
+          "x-help": {
+            "fr": "S'il diffère du rang : A1, B2 sur un vinyle",
+            "en": "If it differs from the position: A1, B2 on a vinyl record"
+          }
         }
       },
       "x-labels": {
@@ -6397,7 +6490,10 @@
       "properties": {
         "catalog_number": {
           "type": "string",
-          "description": "Si elle diffère de celle de l'édition"
+          "x-help": {
+            "fr": "Si elle diffère de celle de l'édition",
+            "en": "If it differs from the edition's"
+          }
         }
       },
       "x-labels": {
@@ -6779,8 +6875,7 @@
         "progress": {
           "type": "integer",
           "maximum": 100,
-          "minimum": 0,
-          "description": "Percentage"
+          "minimum": 0
         },
         "watched_at": {
           "type": "string",

@@ -4,7 +4,7 @@ import { parseImageCategory, type ImageCategory } from "@/lib/schema";
 /** Options d'affichage du builder : chaque drapeau montre ou cache une contrainte. */
 export interface SchemaBuilderFeatures {
   labels: boolean; // x-labels / x-enum-labels, une saisie par langue (LANGS)
-  description: boolean;
+  help: boolean; // x-help, une aide de saisie par langue
   default: boolean;
   // string
   minLength: boolean;
@@ -39,7 +39,7 @@ export interface SchemaBuilderFeatures {
 
 export const defaultFeatures: SchemaBuilderFeatures = {
   labels: true,
-  description: true,
+  help: true,
   default: false,
   minLength: true,
   maxLength: true,
@@ -80,7 +80,8 @@ export interface SchemaField {
   identifier?: boolean;
   /** `x-third-party` : texte d'un tiers (quatrième de couverture), hors de la licence du catalogue (lot M6). */
   thirdParty?: boolean;
-  description?: string | null;
+  /** Aide de saisie par langue (`x-help`) ; les langues hors `LANGS` sont conservées. */
+  help?: Record<string, string>;
   defaultValue?: unknown;
   // string
   minLength?: number | null;
@@ -115,7 +116,6 @@ export function emptyField(): SchemaField {
     type: "string",
     labels: {},
     required: false,
-    description: null,
     defaultValue: null,
     minLength: null,
     maxLength: null,
@@ -188,7 +188,7 @@ export const arrayItemTypeOptions: Option[] = [
 /** Mots-clés d'une propriété pilotés par le builder ; tout le reste va dans `extra`. */
 export const MANAGED_PROPERTY_KEYS = new Set([
   "type",
-  "description",
+  "x-help",
   "default",
   "minLength",
   "maxLength",

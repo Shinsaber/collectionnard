@@ -94,7 +94,7 @@ describe("ExternalEditionSearch", () => {
   it("cherche par titre et liste les éditions, éditeurs et années", async () => {
     api.searchEditions.mockResolvedValue([glenat, perfect]);
     const w = await mountSearch();
-    expect(w.find("h2").text()).toBe("Éditions (BnF)");
+    expect(w.find("h3").text()).toBe("Éditions (BnF)");
     await search(w, " dragon ball ");
     expect(api.searchEditions).toHaveBeenCalledWith("bd-manga", {
       q: "dragon ball",
@@ -148,7 +148,7 @@ describe("ExternalEditionSearch", () => {
     expect(lastEmitted(w)).toEqual([glenat, perfect]);
 
     await w
-      .find('[data-test="chosen-editions"] .el-tag__close')
+      .find('[data-test="chosen-editions"] button[aria-label^="Retirer"]')
       .trigger("click");
     expect(lastEmitted(w)).toEqual([]);
   });

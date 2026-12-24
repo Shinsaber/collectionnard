@@ -14,6 +14,7 @@ import {
   cleanEnumLabels,
   column,
   parseImageCategories,
+  stringMap,
   type SchemaField,
 } from "./schemaBuilderTypes";
 
@@ -57,7 +58,7 @@ export function parseSchema(schema: Record<string, unknown>): SchemaField[] {
         type,
         labels: column(xLabels, key),
         required: required.includes(key),
-        description: (prop.description as string) ?? null,
+        help: stringMap(prop["x-help"]),
         defaultValue: prop.default ?? null,
         minLength: (prop.minLength as number) ?? null,
         maxLength: (prop.maxLength as number) ?? null,
@@ -143,7 +144,7 @@ export function rootKeywords(
 // ── Fields → schema ─────────────────────────────────────────────────
 export function buildProperty(f: SchemaField): Record<string, unknown> {
   const prop: Record<string, unknown> = { ...(f.extra ?? {}), type: f.type };
-  if (f.description) prop.description = f.description;
+  if (Object.keys(f.help ?? {}).length > 0) prop["x-help"] = f.help;
   if (f.private) prop["x-private"] = true;
   if (f.identifier) prop["x-identifier"] = true;
   // Texte d'un tiers : un champ de texte seulement, comme le vérifie le garde G4 des paquets.

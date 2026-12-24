@@ -2,7 +2,7 @@
   "format": "collectionnard.domain",
   "version": 1,
   "id": "music",
-  "package_version": 9,
+  "package_version": 10,
   "title": {
     "fr": "Musique",
     "en": "Music"
@@ -186,7 +186,10 @@
           "country": {
             "type": "string",
             "pattern": "^[A-Z]{2}$",
-            "description": "ISO 3166-1 alpha-2 (XE : Europe, XW : monde)"
+            "x-help": {
+              "fr": "Code du pays en deux lettres : FR, JP… ; XE pour l'Europe, XW pour le monde entier",
+              "en": "Two-letter country code: FR, JP…; XE for Europe, XW for worldwide"
+            }
           },
           "begin_year": {
             "type": "integer"
@@ -806,7 +809,10 @@
           "country": {
             "type": "string",
             "pattern": "^[A-Z]{2}$",
-            "description": "ISO 3166-1 alpha-2 (XE : Europe, XW : monde)"
+            "x-help": {
+              "fr": "Code du pays en deux lettres : FR, JP… ; XE pour l'Europe, XW pour le monde entier",
+              "en": "Two-letter country code: FR, JP…; XE for Europe, XW for worldwide"
+            }
           },
           "barcode": {
             "type": "string",
@@ -1027,7 +1033,10 @@
           },
           "notes": {
             "type": "string",
-            "description": "Contenu, matériel d'accompagnement ; dans un coffret, ce que porte chaque disque"
+            "x-help": {
+              "fr": "Livret, poster… ; pour un coffret, ce que porte chaque disque",
+              "en": "Booklet, poster…; for a box set, what each disc holds"
+            }
           }
         },
         "x-unlisted": true
@@ -1101,8 +1110,7 @@
           },
           "length": {
             "type": "integer",
-            "minimum": 0,
-            "description": "Durée en secondes"
+            "minimum": 0
           },
           "isrc": {
             "type": "string"
@@ -1219,7 +1227,10 @@
           "country": {
             "type": "string",
             "pattern": "^[A-Z]{2}$",
-            "description": "ISO 3166-1 alpha-2 (XE : Europe, XW : monde)"
+            "x-help": {
+              "fr": "Code du pays en deux lettres : FR, JP… ; XE pour l'Europe, XW pour le monde entier",
+              "en": "Two-letter country code: FR, JP…; XE for Europe, XW for worldwide"
+            }
           },
           "disambiguation": {
             "type": "string"
@@ -1386,7 +1397,10 @@
           },
           "printed_number": {
             "type": "string",
-            "description": "Numéro imprimé, s'il diffère : A1, B2 sur un vinyle"
+            "x-help": {
+              "fr": "S'il diffère du rang : A1, B2 sur un vinyle",
+              "en": "If it differs from the position: A1, B2 on a vinyl record"
+            }
           }
         },
         "x-labels": {
@@ -1431,7 +1445,10 @@
         "properties": {
           "catalog_number": {
             "type": "string",
-            "description": "Si elle diffère de celle de l'édition"
+            "x-help": {
+              "fr": "Si elle diffère de celle de l'édition",
+              "en": "If it differs from the edition's"
+            }
           }
         },
         "x-labels": {

@@ -119,6 +119,7 @@
         <ElCheckbox
           v-else-if="field.type === 'boolean'"
           :id="`${uid}-${field.name}`"
+          v-control-aria="aria(field)"
           :model-value="!!model[field.name]"
           @update:model-value="update(field.name, $event)"
         />
@@ -169,18 +170,11 @@
           @update:model-value="updateJson(field.name, String($event ?? ''))"
           @blur="blurJson(field.name)"
         />
-        <small
-          v-if="field.example || field.thirdParty"
+        <FieldHint
+          v-if="hasHint(field)"
           :id="`${uid}-${field.name}-hint`"
-          class="text-xs text-muted"
-        >
-          <template v-if="field.example">
-            {{ t("schema.form.example") }}
-            <code class="font-mono break-all">{{ field.example }}</code>
-          </template>
-          <!-- Texte d'un tiers (x-third-party, lot M6) -->
-          <template v-else>{{ t("schema.form.thirdParty") }}</template>
-        </small>
+          :field="field"
+        />
 
         <!-- Message d'erreur, relié au contrôle par aria-describedby -->
         <small
@@ -207,8 +201,14 @@ import { useLang } from "@/composables/useLang";
 import { useNotify } from "@/composables/useNotify";
 import { enumLabel } from "@/lib/schema";
 import { appendText } from "@/lib/ocr";
-import { formFields, isWideField, type SchemaField } from "@/lib/formFields";
+import {
+  formFields,
+  hasHint,
+  isWideField,
+  type SchemaField,
+} from "@/lib/formFields";
 import { vControlAria, type ControlAria } from "@/lib/controlAria";
+import FieldHint from "./FieldHint.vue";
 import ImageGalleryField from "./ImageGalleryField.vue";
 import LinksField from "./LinksField.vue";
 import I18nTextField from "./I18nTextField.vue";
@@ -240,7 +240,7 @@ function aria(field: SchemaField): ControlAria {
   const error = !!errors[field.name];
   const described = [
     error && `${uid}-${field.name}-error`,
-    (field.example || field.thirdParty) && `${uid}-${field.name}-hint`,
+    hasHint(field) && `${uid}-${field.name}-hint`,
   ].filter(Boolean);
   return {
     "aria-required": field.required ? "true" : undefined,

@@ -27,6 +27,14 @@ const dialogue = (page: Page) =>
 
 const SCENES: Scene[] = [
   { nom: "catalogue", compte: "shinsaber", chemin: () => "/items" },
+  { nom: "comptes", compte: "admin", chemin: () => "/admin/users" },
+  { nom: "types", compte: "admin", chemin: () => "/admin/item-types" },
+  { nom: "moderation", compte: "admin", chemin: () => "/moderation" },
+  {
+    nom: "sources-externes",
+    compte: "admin",
+    chemin: () => "/admin/external-import",
+  },
   {
     nom: "collection",
     compte: "shinsaber",

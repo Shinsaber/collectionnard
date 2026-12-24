@@ -4,6 +4,7 @@
     v-model="visible"
     :title="t('loans.lendTitle', { label })"
     width="32rem"
+    :before-close="guard.beforeClose"
     @open="reset"
   >
     <form
@@ -118,9 +119,7 @@
       </div>
     </form>
     <template #footer>
-      <ElButton text @click="visible = false">{{
-        t("common.cancel")
-      }}</ElButton>
+      <ElButton text @click="guard.close()">{{ t("common.cancel") }}</ElButton>
       <ElButton
         type="primary"
         :loading="saving"
@@ -137,6 +136,8 @@
 import { computed, ref, useId } from "vue";
 import { useI18n } from "vue-i18n";
 import { friendApi, loanApi } from "@/api/client";
+import { useCloseGuard } from "@/composables/useCloseGuard";
+import { useDirty } from "@/composables/useDirty";
 import { useNotify } from "@/composables/useNotify";
 import { availableCopies, today } from "@/lib/loans";
 import type { CollectionItem, Friendship } from "@/api/types";
@@ -163,6 +164,20 @@ const quantity = ref(1);
 const lentAt = ref(today());
 const dueAt = ref("");
 const note = ref("");
+
+// Une saisie perdue à la fermeture (croix, « Annuler », retour du navigateur) se confirme.
+const { dirty, markClean } = useDirty(() => [
+  friend.value,
+  name.value,
+  quantity.value,
+  lentAt.value,
+  dueAt.value,
+  note.value,
+]);
+const guard = useCloseGuard(
+  () => dirty.value,
+  () => (visible.value = false),
+);
 const saving = ref(false);
 
 const available = computed(() => (props.lot ? availableCopies(props.lot) : 0));
@@ -178,6 +193,7 @@ async function reset() {
   quantity.value = 1;
   lentAt.value = today();
   dueAt.value = "";
+  markClean();
   loadingFriends.value = true;
   try {
     friends.value = (await friendApi.list({ per_page: 100 })).data;

@@ -55,49 +55,46 @@
       </ElButton>
     </form>
 
-    <ElTable
-      :data="list"
-      size="small"
-      :empty-text="t('account.invitations.none')"
+    <p v-if="list.length === 0" class="text-sm text-muted">
+      {{ t("account.invitations.none") }}
+    </p>
+    <ul
+      v-else
+      class="flex flex-col divide-y divide-line"
       data-test="invitations"
     >
-      <ElTableColumn :label="t('account.invitations.note')" min-width="160">
-        <template #default="{ row }">
-          {{ (row as Invitation).note || "—" }}
-          <span v-if="admin" class="block text-xs text-muted">{{
-            t("account.invitations.by", {
-              name: (row as Invitation).created_by_username || "?",
-            })
+      <li
+        v-for="i in list"
+        :key="i.id"
+        class="flex items-center gap-3 py-2.5"
+        data-test="invitation-row"
+      >
+        <div
+          class="flex min-w-0 flex-1 flex-wrap items-center gap-x-5 gap-y-1.5"
+        >
+          <div class="min-w-0 flex-[1_1_180px] max-sm:basis-full">
+            <span class="break-words">{{ i.note || "—" }}</span>
+            <span v-if="admin" class="block text-xs text-muted">{{
+              t("account.invitations.by", {
+                name: i.created_by_username || "?",
+              })
+            }}</span>
+          </div>
+          <span class="text-sm">{{ t(`account.roles.${i.role}`) }}</span>
+          <span class="rounded-full px-2 py-0.5 text-xs" :class="badge(i)">{{
+            statusText(i)
           }}</span>
-        </template>
-      </ElTableColumn>
-      <ElTableColumn :label="t('account.role')" width="110">
-        <template #default="{ row }">
-          {{ t(`account.roles.${(row as Invitation).role}`) }}
-        </template>
-      </ElTableColumn>
-      <ElTableColumn :label="t('account.invitations.status')" min-width="170">
-        <template #default="{ row }">
-          <span
-            class="rounded-full px-2 py-0.5 text-xs"
-            :class="badge(row as Invitation)"
-            >{{ statusText(row as Invitation) }}</span
-          >
-        </template>
-      </ElTableColumn>
-      <ElTableColumn width="60" align="center">
-        <template #default="{ row }">
-          <ElButton
-            v-if="(row as Invitation).status !== 'used'"
-            text
-            :aria-label="t('account.invitations.withdraw')"
-            @click="withdraw(row as Invitation)"
-          >
-            <i class="pi pi-trash" aria-hidden="true"></i>
-          </ElButton>
-        </template>
-      </ElTableColumn>
-    </ElTable>
+        </div>
+        <ElButton
+          v-if="i.status !== 'used'"
+          text
+          :aria-label="t('account.invitations.withdraw')"
+          @click="withdraw(i)"
+        >
+          <i class="pi pi-trash" aria-hidden="true"></i>
+        </ElButton>
+      </li>
+    </ul>
 
     <OneTimeLinkDialog
       :url="link"

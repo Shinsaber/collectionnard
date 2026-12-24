@@ -46,6 +46,7 @@ const en: typeof fr = {
     sortNumDesc: "{field} (descending)",
     sortTextAsc: "{field} (A → Z)",
     sortTextDesc: "{field} (Z → A)",
+    removeRelated: "Stop filtering by {label}",
     relatedTo: "Related to “{label}”",
     relatedVia: "Related to “{label}” via “{relation}”",
     relatedUnavailable: "Related item not found",

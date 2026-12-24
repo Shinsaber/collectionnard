@@ -113,6 +113,7 @@ export default {
       "Format {type} non accepté tel quel : l'image sera convertie en JPEG à l'envoi.",
   },
   builder: {
+    settings: "Identité et réglages du type",
     fixKeys:
       "Un champ n'a pas de clé, ou partage la sienne avec un autre : corrigez-le avant d'enregistrer.",
     empty:
@@ -182,7 +183,8 @@ export default {
   constraints: {
     label: "Libellé {lang}",
     labelPlaceholder: "ex. Titre",
-    descriptionPlaceholder: "Description du champ",
+    help: "Aide {lang}",
+    helpPlaceholder: "Ce qu'on attend de la saisie",
     minLength: "Min. caractères",
     maxLength: "Max. caractères",
     pattern: "Motif (regex)",

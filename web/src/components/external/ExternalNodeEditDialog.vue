@@ -3,6 +3,7 @@
     :model-value="visible"
     :title="t('admin.external.edit.title', { name: title })"
     width="36rem"
+    :before-close="guard.beforeClose"
     @update:model-value="emit('update:visible', $event)"
   >
     <p class="text-sm text-muted mb-3">
@@ -18,9 +19,7 @@
       <ElButton v-if="corrected" text @click="restore">{{
         t("admin.external.edit.restore")
       }}</ElButton>
-      <ElButton text @click="emit('update:visible', false)">{{
-        t("common.cancel")
-      }}</ElButton>
+      <ElButton text @click="guard.close()">{{ t("common.cancel") }}</ElButton>
       <ElButton type="primary" :disabled="!dirty" @click="save">
         <i class="pi pi-check mr-2" aria-hidden="true"></i>
         {{ t("admin.external.edit.apply") }}
@@ -34,6 +33,7 @@
 // du type (DynamicForm), rien n'est écrit ici — la correction part avec la simulation.
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
+import { useCloseGuard } from "@/composables/useCloseGuard";
 import { useDirty } from "@/composables/useDirty";
 import { useLang } from "@/composables/useLang";
 import { useMetaTypes } from "@/stores/metaTypes";
@@ -62,6 +62,10 @@ const formRef = ref<InstanceType<typeof DynamicForm> | null>(null);
 const attributes = ref<Record<string, unknown>>({});
 // « Appliquer » reste grisé tant que rien n'a changé.
 const { dirty, markClean } = useDirty(() => attributes.value);
+const guard = useCloseGuard(
+  () => dirty.value,
+  () => emit("update:visible", false),
+);
 
 const itemType = computed(() =>
   metaTypes.itemTypes.find((it) => it.id === props.node?.item_type_id),

@@ -1,9 +1,9 @@
 <template>
   <section class="p-4 rounded-lg border border-line bg-surface">
-    <h2 class="text-lg font-semibold text-ink mb-3">
+    <h3 class="text-lg font-semibold text-ink mb-3">
       {{ t(`admin.external.connectors.${connector}.editionTitle`) }}
-    </h2>
-    <form class="flex flex-wrap gap-2 mb-3" @submit.prevent="search">
+    </h3>
+    <form class="btn-row flex flex-wrap gap-2 mb-3" @submit.prevent="search">
       <ElRadioGroup v-model="mode" size="small" @change="hits = null">
         <ElRadioButton value="title">{{
           t("admin.external.edition.byTitle")
@@ -44,13 +44,12 @@
         {{ t("admin.external.edition.chosen") }}
       </p>
       <div class="flex flex-wrap gap-2">
-        <ElTag
+        <RemovableTag
           v-for="e in modelValue"
           :key="e.id"
-          closable
-          :aria-label="t('admin.external.edition.remove', { name: e.title })"
-          @close="toggle(e, false)"
-          >{{ editionLabel(e) }}</ElTag
+          :remove-label="t('admin.external.edition.remove', { name: e.title })"
+          @remove="toggle(e, false)"
+          >{{ editionLabel(e) }}</RemovableTag
         >
       </div>
     </div>
@@ -74,6 +73,9 @@
       data-test="edition-hits"
     >
       <ElTableColumn width="50" align="center">
+        <template #header>
+          <span class="sr-only">{{ t("admin.external.choose") }}</span>
+        </template>
         <template #default="{ row }">
           <ElCheckbox
             :model-value="isChosen(row as ExternalEditionHit)"
@@ -129,6 +131,9 @@
         width="80"
       />
       <ElTableColumn width="50" align="center">
+        <template #header>
+          <span class="sr-only">{{ t("admin.external.openSource") }}</span>
+        </template>
         <template #default="{ row }">
           <a
             :href="(row as ExternalEditionHit).source_url"
@@ -153,8 +158,10 @@
 import { computed, ref, useId, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { externalApi } from "@/api/client";
+import { useAnnounce } from "@/composables/useAnnounce";
 import { useNotify } from "@/composables/useNotify";
 import type { ExternalEditionHit } from "@/api/types";
+import RemovableTag from "@/components/common/RemovableTag.vue";
 import ScanButton from "@/components/common/ScanButton.vue";
 
 const MAX = 10;
@@ -178,6 +185,7 @@ const emit = defineEmits<{
 
 const { t } = useI18n();
 const { notifyError } = useNotify();
+const { announce } = useAnnounce();
 const inputId = useId();
 
 const mode = ref<"title" | "code">("title");
@@ -242,6 +250,17 @@ function details(e: ExternalEditionHit): string {
     .filter(Boolean)
     .join(" · ");
 }
+
+// Audit U-061 : le nombre de résultats se voit dans le tableau, il se dit aussi.
+watch(hits, (list) => {
+  if (!list) return;
+  const n = shownHits.value.length;
+  announce(
+    n
+      ? t("admin.external.edition.found", { n }, n)
+      : t("admin.external.edition.none"),
+  );
+});
 
 async function search() {
   const q = query.value.trim();

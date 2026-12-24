@@ -119,14 +119,14 @@ describe("AppSidebar", () => {
   it("compte dans la cloche les non-lues, les propositions à relire et les contenus à modérer", async () => {
     const admin = await mountSidebar("admin");
     const bell = () =>
-      admin.w.find('[data-test="notification-bell"]').attributes("aria-label");
+      admin.w.find('[data-test="notification-bell"] .sr-only').text();
     // 2 non lues + 3 à relire + 4 signalements + 1 article en attente.
     expect(bell()).toBe("Notifications (10 non lues)");
 
     setActivePinia(createPinia());
     const member = await mountSidebar("user");
     expect(
-      member.w.find('[data-test="notification-bell"]').attributes("aria-label"),
+      member.w.find('[data-test="notification-bell"] .sr-only').text(),
     ).toBe("Notifications (2 non lues)");
   });
 
@@ -152,9 +152,9 @@ describe("AppSidebar", () => {
     api.list.mockRejectedValue(new Error("réseau"));
     const { w } = await mountSidebar("user");
     expect(hrefs(w, 'nav[aria-label="Navigation principale"]')).toEqual(MAIN);
-    expect(
-      w.find('[data-test="notification-bell"]').attributes("aria-label"),
-    ).toBe("Notifications (0 non lues)");
+    expect(w.find('[data-test="notification-bell"] .sr-only').text()).toBe(
+      "Notifications (0 non lues)",
+    );
     expect(document.body.querySelector(".el-message--error")).toBeNull();
   });
 });

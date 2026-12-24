@@ -10,7 +10,7 @@ const en: typeof fr = {
   itemsByType: "Items by type",
   showAllTypes: "Show all ({n} types)",
   showLess: "Show less",
-  seeType: "{type} ({n}): show in the catalog",
+  seeType: "view in the catalogue",
   recent: "Recently added",
   seeCatalog: "Whole catalog",
   noItems: "No items yet.",

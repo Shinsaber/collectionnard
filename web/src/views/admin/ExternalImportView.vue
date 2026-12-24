@@ -7,35 +7,20 @@
         </p>
       </template>
     </PageHeader>
-    <!-- Sorte de collection : un connecteur par domaine (BD / manga, romans…) ; en changer repart à zéro. -->
-    <div
+    <ExternalConnectorPicker
       v-if="connectors.length > 1"
-      class="mb-5 flex flex-wrap items-center gap-2"
-      role="radiogroup"
-      :aria-label="t('admin.external.connector')"
-    >
-      <button
-        v-for="c in connectors"
-        :key="c.id"
-        type="button"
-        role="radio"
-        class="rounded-full px-3.5 py-1.5 text-sm font-semibold"
-        :class="
-          connector === c.id
-            ? 'bg-primary text-primary-ink'
-            : 'bg-surface text-ink shadow-card'
-        "
-        :aria-checked="connector === c.id"
-        @click="connector = c.id"
-      >
-        {{ t(`admin.external.connectors.${c.id}.title`) }}
-      </button>
-    </div>
+      v-model="connector"
+      :connectors="connectors"
+      :dirty="step < 3 && hasSelection"
+    />
     <!-- Import appliqué : active = 4 pour que la dernière étape passe elle aussi au vert. -->
-    <!-- Mobile : étape courante en une ligne (les étapes horizontales n'y tiennent pas). -->
-    <p
-      v-if="isMobile"
-      class="mb-5 font-mono text-xs uppercase tracking-wider text-muted"
+    <!-- Titre de l'étape (audits U-061 et U-063) : il reçoit le focus à chaque changement d'étape. Seul sur mobile, où
+         les étapes horizontales ne tiennent pas ; ailleurs, elles le montrent déjà. -->
+    <h2
+      ref="stepTitle"
+      tabindex="-1"
+      class="mb-5 font-mono text-xs uppercase tracking-wider text-muted md:sr-only"
+      data-test="step-title"
     >
       {{
         t("admin.external.stepOf", {
@@ -44,9 +29,9 @@
           title: t(`admin.external.steps.${STEP_KEYS[step]}`),
         })
       }}
-    </p>
+    </h2>
     <ElSteps
-      v-else
+      v-if="!isMobile"
       :active="step === 3 ? 4 : step"
       finish-status="success"
       class="mb-6"
@@ -142,11 +127,13 @@
           </ElButton>
         </template>
         <template v-else>
-          <RouterLink v-if="workItemId" :to="`/items/${workItemId}`">
-            <ElButton type="primary">{{
-              t("admin.external.openWork")
-            }}</ElButton>
-          </RouterLink>
+          <!-- Un lien à l'allure d'un bouton, pas un bouton dans un lien (audit U-063). -->
+          <RouterLink
+            v-if="workItemId"
+            :to="`/items/${workItemId}`"
+            class="el-button el-button--primary"
+            >{{ t("admin.external.openWork") }}</RouterLink
+          >
           <ElButton
             v-if="imported.length"
             data-test="external-collect"
@@ -172,7 +159,7 @@ import { useRoute, useRouter } from "vue-router";
 import { useAuthStore } from "@/stores/auth";
 // Import depuis les sources externes (admin, un connecteur par sorte de collection) : recherche d'une œuvre
 // (Wikidata, MusicBrainz…) et d'éditions (BnF, MusicBrainz…), aperçu à cocher, simulation, import (tout ou rien).
-import { computed, onMounted, ref, watch } from "vue";
+import { computed, nextTick, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { externalApi } from "@/api/client";
 import { useLang } from "@/composables/useLang";
@@ -186,6 +173,7 @@ import {
   writtenCount,
   type Overrides,
 } from "@/lib/externalPlan";
+import ExternalConnectorPicker from "@/components/external/ExternalConnectorPicker.vue";
 import ExternalWorkSearch from "@/components/external/ExternalWorkSearch.vue";
 import ExternalEditionSearch from "@/components/external/ExternalEditionSearch.vue";
 import ExternalPlanView from "@/components/external/ExternalPlanView.vue";
@@ -222,6 +210,8 @@ const initialCode = ref<string | undefined>(
   typeof route.query.code === "string" ? route.query.code : undefined,
 );
 const step = ref(0);
+const stepTitle = ref<HTMLElement | null>(null);
+watch(step, () => void nextTick(() => stepTitle.value?.focus()));
 /** Change à chaque « Nouvel import » : remonte la recherche (résultats et saisie vidés). */
 const searchKey = ref(0);
 const work = ref<ExternalWorkHit | null>(null);

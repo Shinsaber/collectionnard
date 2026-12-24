@@ -151,7 +151,7 @@ describe("ExternalImportView", () => {
     expect(api.searchWorks).toHaveBeenCalledWith("bd-manga", "dragon ball");
     const workRow = w.find('[data-test="work-hits"] tbody tr');
     expect(workRow.text()).toContain("Manga"); // titre du type (x-title)
-    await workRow.trigger("click");
+    await workRow.get('input[type="radio"]').setValue();
     await flushPromises();
     expect(w.find('[data-test="chosen-work"]').text()).toContain("Dragon Ball");
     expect(api.searchEditions).toHaveBeenCalledWith("bd-manga", {
@@ -233,16 +233,22 @@ describe("ExternalImportView", () => {
     api.preview.mockResolvedValue(dragonBallPlan);
     const w = mount(ExternalImportView, {
       global: { plugins: [ElementPlus], stubs: { RouterLink: true } },
+      attachTo: document.body,
     });
     await flushPromises();
     await w.findAll("input")[0]!.setValue("dragon ball");
     await w.findAll("form")[0]!.trigger("submit");
     await flushPromises();
-    await w.find('[data-test="work-hits"] tbody tr').trigger("click");
+    await w.get('[data-test="work-hits"] input[type="radio"]').setValue();
     await flushPromises();
     await button(w, "Aperçu").trigger("click");
     await flushPromises();
     expect(w.find('[data-test="external-plan"]').exists()).toBe(true);
+    // Audit U-061 : le bouton grisé puis masqué perdait le focus ; le titre de la nouvelle étape le reçoit.
+    expect(document.activeElement?.textContent).toContain(
+      "Étape 2 / 4 · Sélection",
+    );
+    expect(document.activeElement?.tagName).toBe("H2");
 
     await button(w, "Retour").trigger("click");
     await flushPromises();
@@ -254,6 +260,7 @@ describe("ExternalImportView", () => {
     );
     expect(api.searchWorks).toHaveBeenCalledTimes(1);
     expect(api.searchEditions).toHaveBeenCalledTimes(1);
+    w.unmount();
   });
 
   it("par ISBN : affiche le tome trouvé dans son édition", async () => {
@@ -319,10 +326,7 @@ describe("ExternalImportView", () => {
       global: { plugins: [ElementPlus], stubs: { RouterLink: true } },
     });
     await flushPromises();
-    const chip = w
-      .findAll('[role="radio"]')
-      .find((b) => b.text() === "Musique")!;
-    await chip.trigger("click");
+    await w.get('input[type="radio"][value="music"]').setValue();
     await flushPromises();
     expect(w.text()).toContain("Album (MusicBrainz)");
     const form = w.findAll("form")[1]!;
@@ -377,7 +381,7 @@ describe("ExternalImportView — corrections avant la simulation", () => {
     await w.findAll("input")[0]!.setValue("dragon ball");
     await w.findAll("form")[0]!.trigger("submit");
     await flushPromises();
-    await w.find('[data-test="work-hits"] tbody tr').trigger("click");
+    await w.get('[data-test="work-hits"] input[type="radio"]').setValue();
     await flushPromises();
     await button(w, "Aperçu").trigger("click");
     await flushPromises();

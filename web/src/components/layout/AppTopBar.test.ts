@@ -83,15 +83,17 @@ describe("AppTopBar", () => {
     expect(api.moderationCount).toHaveBeenCalledTimes(1);
     expect(api.reviewCount).not.toHaveBeenCalled();
     const bell = w.find('[data-test="notification-bell"]');
-    expect(bell.attributes("aria-label")).toBe("Notifications (3 non lues)");
-    expect(bell.text()).toBe("3");
+    expect(bell.find(".sr-only").text()).toBe("Notifications (3 non lues)");
+    expect(bell.find("[aria-hidden]:not(i)").text()).toBe("3");
   });
 
   it("sans profil chargé, le bouton du compte reste utilisable", async () => {
     api.list.mockRejectedValue(new Error("réseau"));
     const w = await mountBar();
     expect(account(w).text()).toBe("?");
-    expect(w.find('[data-test="notification-bell"]').text()).toBe("");
+    expect(
+      w.find('[data-test="notification-bell"] [aria-hidden]:not(i)').exists(),
+    ).toBe(false);
     await account(w).trigger("click");
     expect(w.emitted("openMore")).toHaveLength(1);
   });

@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import { expect, test, type Page as Onglet } from "@playwright/test";
 import { connecter, donnees, session, type Donnees } from "./donnees";
 import { mesurer } from "./mesures";
+import { axe } from "./axe";
 
 const connus = JSON.parse(
   readFileSync(new URL("connus.json", import.meta.url), "utf8"),
@@ -277,6 +278,41 @@ const PAGES: Page[] = [
     chemin: (d) => `/c/${d.collectionId}`,
     compte: null,
   },
+  // Toutes les autres pages (version 1.0, lot 8) : mise en page et règles d'axe-core, sans rien ouvrir.
+  ...(
+    [
+      ["tableau de bord", "/", "shinsaber"],
+      ["collections", "/collections", "shinsaber"],
+      ["graphe", (d) => `/items/${d.itemId}/graph`, "shinsaber"],
+      ["scanner", "/scan", "shinsaber"],
+      ["hors ligne", "/offline", "shinsaber"],
+      ["prêts et cadeaux", "/loans", "shinsaber"],
+      ["recommandations", "/recommendations", "shinsaber"],
+      ["propositions", "/proposals", "shinsaber"],
+      ["statistiques", "/stats", "shinsaber"],
+      ["profil", "/profile", "shinsaber"],
+      ["profil public", "/u/shinsaber", null],
+      ["connexion", "/login", null],
+      ["textes légaux", "/legal/privacy", null],
+      ["modération", "/moderation", "admin"],
+      ["types", "/admin/item-types", "admin"],
+      [
+        "éditeur d'un type",
+        "/admin/item-types/b0000000-0000-0000-0000-000000000001",
+        "admin",
+      ],
+      ["comptes", "/admin/users", "admin"],
+      ["domaines", "/admin/domains", "admin"],
+      ["textes à publier", "/admin/legal", "admin"],
+      ["images", "/admin/images", "admin"],
+      ["import et export", "/admin/import-export", "admin"],
+      ["sources externes", "/admin/external-import", "admin"],
+    ] as [string, string | ((d: Donnees) => string), Page["compte"]][]
+  ).map(([nom, chemin, compte]): Page => ({
+    nom,
+    chemin: typeof chemin === "string" ? () => chemin : chemin,
+    compte,
+  })),
   // Accueil des visiteurs (Phase 8, lot 6).
   { nom: "accueil", chemin: () => "/welcome", compte: null },
   // Formulaire ouvert à tout visiteur (Phase 8, lot 4).
@@ -340,6 +376,78 @@ test.describe("en-tête d'un groupe déplié", () => {
   });
 });
 
+// Demande du mainteneur du 2026-12-23 : le bouton « retour » quittait la page et la saisie partait avec elle.
+test.describe("retour du navigateur", () => {
+  test.use({ storageState: session("admin") });
+
+  test("ferme le dialogue ouvert, après confirmation d'une saisie", async ({
+    page,
+  }) => {
+    const { itemId } = donnees();
+    await connecter(page, "admin");
+    await page.goto("/items");
+    await expect(page.locator("h1").first()).toBeVisible({ timeout: 15_000 });
+    await page.locator(`a[href="/items/${itemId}"]:visible`).first().click();
+    const fiche = new RegExp(`/items/${itemId}$`);
+    await expect(page).toHaveURL(fiche);
+    const dialogue = page.locator(".el-dialog").filter({ visible: true });
+    const question = page.locator(".el-message-box").filter({ visible: true });
+    const modifier = async () => {
+      await page.locator('[data-test="item-more"]').click();
+      await page.locator('[data-test="more-edit"]').click();
+      await expect(dialogue).toBeVisible();
+    };
+
+    // Rien de saisi : le retour ferme, et la page reste.
+    await modifier();
+    await page.evaluate(() => history.back());
+    await expect(dialogue).toBeHidden();
+    await expect(page).toHaveURL(fiche);
+
+    // Une saisie : la question d'abord ; la refuser garde le texte.
+    await modifier();
+    const champ = dialogue
+      .locator(
+        'textarea, input[type="text"]:not([readonly]):not([role="combobox"])',
+      )
+      .first();
+    await champ.fill("Saisie à garder");
+    await page.evaluate(() => history.back());
+    await expect(question).toBeVisible();
+    await expect(page).toHaveURL(fiche);
+    await page.evaluate(() => history.back());
+    await expect(question).toBeHidden();
+    await expect(champ).toHaveValue("Saisie à garder");
+    await page.evaluate(() => history.back());
+    await question.locator(".el-button--danger").click();
+    await expect(dialogue).toBeHidden();
+    await expect(page).toHaveURL(fiche);
+
+    // Plus de fenêtre : le retour redevient un retour.
+    await page.evaluate(() => history.back());
+    await expect(page).toHaveURL(/\/items$/);
+  });
+
+  test("première page de l'onglet : le dialogue se ferme sans quitter l'application", async ({
+    page,
+  }) => {
+    const { itemId } = donnees();
+    await connecter(page, "admin");
+    await page.goto(`/items/${itemId}`);
+    await expect(page.locator("h1").first()).toBeVisible({ timeout: 15_000 });
+    await page.locator('[data-test="item-more"]').click();
+    await page.locator('[data-test="more-edit"]').click();
+    const dialogue = page.locator(".el-dialog").filter({ visible: true });
+    await expect(dialogue).toBeVisible();
+    await expect
+      .poll(() => page.evaluate(() => history.state?.back))
+      .not.toBeNull();
+    await page.evaluate(() => history.back());
+    await expect(dialogue).toBeHidden();
+    await expect(page).toHaveURL(new RegExp(`/items/${itemId}$`));
+  });
+});
+
 for (const p of PAGES) {
   test.describe(p.nom, () => {
     if (p.compte) test.use({ storageState: session(p.compte) });
@@ -366,10 +474,14 @@ for (const p of PAGES) {
         // Fin de l'animation d'ouverture : les boîtes sont à leur place.
         await page.waitForTimeout(400);
       }
-      const ecarts = await page.evaluate(mesurer, {
+      const mesures = await page.evaluate(mesurer, {
         entiers: p.entiers ?? [],
         racine: p.racine,
       });
+      // Les règles d'axe-core ne changent pas entre le téléphone et la tablette : une fois au toucher, une à la souris.
+      const regles =
+        info.project.name === "tablette" ? [] : await axe(page, p.racine);
+      const ecarts = [...mesures, ...regles];
       const prefixe = `${p.nom} · `;
       const attendus = Object.fromEntries(
         Object.entries(connus[info.project.name] ?? {}).filter(([cle]) =>

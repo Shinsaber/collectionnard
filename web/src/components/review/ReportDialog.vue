@@ -3,6 +3,7 @@
     :model-value="visible"
     :title="t(`reviews.report.titles.${targetKind}`)"
     width="min(480px, 92vw)"
+    :before-close="guard.beforeClose"
     append-to-body
     @update:model-value="emit('update:visible', $event)"
   >
@@ -38,9 +39,7 @@
       </div>
     </form>
     <template #footer>
-      <ElButton @click="emit('update:visible', false)">{{
-        t("common.cancel")
-      }}</ElButton>
+      <ElButton @click="guard.close()">{{ t("common.cancel") }}</ElButton>
       <ElButton
         type="danger"
         native-type="submit"
@@ -59,6 +58,7 @@
 import { ref, useId, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { reportApi } from "@/api/client";
+import { useCloseGuard } from "@/composables/useCloseGuard";
 import { useNotify } from "@/composables/useNotify";
 import { REPORT_REASONS, type ReportReason } from "@/lib/reviews";
 
@@ -80,6 +80,12 @@ const { notifyError, notifySuccess } = useNotify();
 const uid = useId();
 const reason = ref<ReportReason | "">("");
 const details = ref("");
+
+// Une saisie perdue à la fermeture (croix, « Annuler », retour du navigateur) se confirme.
+const guard = useCloseGuard(
+  () => !!(reason.value || details.value.trim()),
+  () => emit("update:visible", false),
+);
 const sending = ref(false);
 
 watch(

@@ -14,6 +14,9 @@
         @row-click="(row: Item) => router.push(`/items/${row.id}`)"
       >
         <ElTableColumn width="76" class-name="cover-cell">
+          <template #header>
+            <span class="sr-only">{{ t("common.cover") }}</span>
+          </template>
           <template #default="{ row }">
             <ItemCover :item="row as Item" :label="labelOf(row as Item)" />
           </template>
@@ -41,6 +44,9 @@
           </template>
         </ElTableColumn>
         <ElTableColumn v-if="canEdit" width="184" align="right">
+          <template #header>
+            <span class="sr-only">{{ t("common.actions") }}</span>
+          </template>
           <template #default="{ row }">
             <div class="flex justify-end gap-1">
               <ElButton

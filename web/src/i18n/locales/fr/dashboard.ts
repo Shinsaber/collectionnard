@@ -9,7 +9,7 @@ export default {
   itemsByType: "Items par type",
   showAllTypes: "Tout afficher ({n} types)",
   showLess: "Réduire",
-  seeType: "{type} ({n}) : voir dans le catalogue",
+  seeType: "voir dans le catalogue",
   recent: "Ajoutés récemment",
   seeCatalog: "Tout le catalogue",
   noItems: "Aucun item pour l'instant.",

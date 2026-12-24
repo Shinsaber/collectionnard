@@ -15,7 +15,7 @@
         <ElTableColumn
           v-if="hasOrder"
           :label="t('admin.itemTypes.order')"
-          width="90"
+          width="80"
           align="right"
         >
           <template #default="{ row }">
@@ -24,12 +24,12 @@
             }}</span>
           </template>
         </ElTableColumn>
-        <ElTableColumn :label="t('common.type')" min-width="190">
+        <ElTableColumn :label="t('common.type')" min-width="160">
           <template #default="{ row }">
             <div class="flex flex-col gap-0.5 py-1">
               <RouterLink
                 :to="editorOf((row as AdminTypeRow).id)"
-                class="text-[15px] font-bold text-ink hover:text-link"
+                class="flex items-center text-[15px] font-bold text-ink hover:text-link pointer-coarse:min-h-11"
                 @click.stop
                 >{{ (row as AdminTypeRow).title }}</RouterLink
               >
@@ -39,12 +39,12 @@
             </div>
           </template>
         </ElTableColumn>
-        <ElTableColumn :label="t('common.description')" min-width="220">
+        <ElTableColumn :label="t('common.description')" min-width="160">
           <template #default="{ row }">
             <span class="text-sm">{{ (row as AdminTypeRow).description }}</span>
           </template>
         </ElTableColumn>
-        <ElTableColumn :label="summaryLabel" min-width="260">
+        <ElTableColumn :label="summaryLabel" min-width="180">
           <template #default="{ row }">
             <span class="text-[13px] text-muted">
               <b class="font-semibold text-ink">{{
@@ -56,7 +56,10 @@
             </span>
           </template>
         </ElTableColumn>
-        <ElTableColumn width="104" align="right">
+        <ElTableColumn width="120" align="right">
+          <template #header>
+            <span class="sr-only">{{ t("common.actions") }}</span>
+          </template>
           <template #default="{ row }">
             <div class="flex justify-end gap-1">
               <ElButton

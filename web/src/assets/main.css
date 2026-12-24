@@ -267,6 +267,17 @@ html.dark .el-button--primary {
     }
   }
 
+  /* Barre d'enregistrement fixe (`data-save-bar`, éditeur d'un type sur téléphone), au-dessus des onglets : le bas de la
+     page et ce que le focus amène restent au-dessus d'elle. */
+  @media (max-width: 767.98px) {
+    html:has([data-save-bar]) {
+      scroll-padding-bottom: calc(10rem + env(safe-area-inset-bottom));
+    }
+    html:has([data-save-bar]) body {
+      padding-bottom: 5rem;
+    }
+  }
+
   /* Tailwind 4 : bordure par défaut en `currentcolor` ; on garde un trait discret de la palette. */
   *,
   ::after,
@@ -318,6 +329,11 @@ html.dark .el-button--primary {
 }
 .el-button--primary:not(.is-text, .is-link, .is-plain) {
   box-shadow: var(--s-primary);
+  /* Survolé, ou touché à l'instant sur un téléphone : plus foncé. La teinte claire d'Element Plus laissait 3,7:1 (U-073). */
+  --el-button-hover-bg-color: var(--c-primary-hover);
+}
+html:not(.dark) .el-button--danger:not(.is-text, .is-link, .is-plain) {
+  --el-button-hover-bg-color: var(--el-color-danger-dark-2);
 }
 /* Bouton grisé (ex. « Enregistrer » sans modification) : plus d'ombre, il ne semble pas cliquable. */
 .el-button.is-disabled {
@@ -538,7 +554,9 @@ html.dark .el-button--primary {
   *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    /* Zéro, et pas 0,01 ms : une transition sur tout élément retarderait d'une image ce que mesure un script juste après
+       l'avoir placé, et le cadre du recadrage tombait à côté (U-076). */
+    transition-duration: 0s !important;
     scroll-behavior: auto !important;
   }
 }
@@ -690,10 +708,15 @@ html.dark .el-button--primary {
     min-height: 44px;
   }
   .el-switch {
+    min-width: 44px;
     height: 44px;
   }
+  .el-textarea__inner {
+    min-height: 44px !important;
+    padding-block: 11px;
+  }
   .el-radio-button__inner {
-    padding-block: 14px;
+    padding-block: 15px;
   }
   /* Petite taille (étapes du recadrage) : texte de 12 px, et la règle d'Element Plus l'emporte sur la précédente. */
   .el-radio-button--small .el-radio-button__inner {
@@ -749,6 +772,14 @@ html.dark .el-button--primary {
   .tabs-wrap .el-tabs__item.is-active {
     box-shadow: inset 0 -2px 0 var(--el-color-primary);
   }
+}
+
+/* Étape à venir et titre d'une alerte : les gris d'Element Plus passent sous 4,5:1. */
+.el-step__title.is-wait {
+  color: var(--c-muted);
+}
+.el-alert.is-light .el-alert__title {
+  color: var(--c-ink);
 }
 
 /* Nombres : alignés à gauche comme les autres champs (Element Plus les centre). */

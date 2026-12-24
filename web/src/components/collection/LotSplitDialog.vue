@@ -4,6 +4,7 @@
     v-model="visible"
     :title="t('collections.lots.splitTitle')"
     width="34rem"
+    :before-close="guard.beforeClose"
     @open="reset"
   >
     <div v-if="lot" class="flex flex-col gap-4">
@@ -31,9 +32,7 @@
       </div>
     </div>
     <template #footer>
-      <ElButton text @click="visible = false">{{
-        t("common.cancel")
-      }}</ElButton>
+      <ElButton text @click="guard.close()">{{ t("common.cancel") }}</ElButton>
       <ElButton
         type="primary"
         :loading="saving"
@@ -51,6 +50,8 @@
 import { ref, useId } from "vue";
 import { useI18n } from "vue-i18n";
 import { collectionApi } from "@/api/client";
+import { useCloseGuard } from "@/composables/useCloseGuard";
+import { useDirty } from "@/composables/useDirty";
 import { useNotify } from "@/composables/useNotify";
 import DynamicForm from "@/components/common/DynamicForm.vue";
 import type { Schema } from "@/lib/schema";
@@ -71,12 +72,20 @@ const qtyId = useId();
 const quantity = ref(1);
 // Attributs du nouveau lot : ceux du lot d'origine, à corriger (l'état de la carte abîmée).
 const attributes = ref<Record<string, unknown>>({});
+
+// Une saisie perdue à la fermeture (croix, « Annuler », retour du navigateur) se confirme.
+const { dirty, markClean } = useDirty(() => [quantity.value, attributes.value]);
+const guard = useCloseGuard(
+  () => dirty.value,
+  () => (visible.value = false),
+);
 const formRef = ref<InstanceType<typeof DynamicForm> | null>(null);
 const saving = ref(false);
 
 function reset() {
   quantity.value = 1;
   attributes.value = JSON.parse(JSON.stringify(props.lot?.attributes ?? {}));
+  markClean();
 }
 
 async function split() {

@@ -222,8 +222,11 @@ type propertyView struct {
 	Properties map[string]*propertyView `json:"properties"`
 	// Texte d'un tiers, hors de la licence du catalogue (lot M6).
 	ThirdParty json.RawMessage `json:"x-third-party"`
-	Type       any             `json:"type"`
-	Widget     string          `json:"x-widget"`
+	// Aide de saisie par langue (version 1.0, lot 8) ; `description`, sans langue, ne s'affiche nulle part.
+	Help        map[string]string `json:"x-help"`
+	Description string            `json:"description"`
+	Type        any               `json:"type"`
+	Widget      string            `json:"x-widget"`
 }
 
 func TestPackageConventions(t *testing.T) {
@@ -294,6 +297,14 @@ func TestPackageConventions(t *testing.T) {
 				t.Fatalf("%s.%s: %v", where, key, err)
 			}
 			checkProperty(key, &prop, gap)
+			if prop.Description != "" {
+				gap("%s : description, que rien n'affiche : x-help, en fr et en", key)
+			}
+			for _, lang := range langs {
+				if prop.Help != nil && strings.TrimSpace(prop.Help[lang]) == "" {
+					gap("%s : x-help sans %s", key, lang)
+				}
+			}
 			if prop.ThirdParty != nil {
 				checkThirdParty(key, pt.kind, &prop, gap)
 			}

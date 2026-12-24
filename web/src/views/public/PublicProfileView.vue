@@ -1,13 +1,13 @@
 <template>
   <AppSpinner v-if="loading" />
   <LoadError v-else-if="loadError" :error="loadError" @retry="load" />
-  <p
+  <h1
     v-else-if="!profile"
     class="rounded-2xl bg-surface p-6 text-muted shadow-card"
     data-test="public-not-found"
   >
     {{ t("sharing.public.notFound") }}
-  </p>
+  </h1>
   <div v-else class="flex flex-col gap-6">
     <section
       class="flex flex-col gap-4 rounded-2xl bg-surface p-5 shadow-card sm:flex-row sm:items-center"

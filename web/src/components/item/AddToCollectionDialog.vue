@@ -3,6 +3,7 @@
     :model-value="visible"
     :title="t('items.addToCollection.title')"
     width="34rem"
+    :before-close="guard.beforeClose"
     @update:model-value="$emit('update:visible', $event)"
   >
     <div class="flex flex-col gap-5">
@@ -49,9 +50,7 @@
     </div>
 
     <template #footer>
-      <ElButton text @click="$emit('update:visible', false)">{{
-        t("common.cancel")
-      }}</ElButton>
+      <ElButton text @click="guard.close()">{{ t("common.cancel") }}</ElButton>
       <ElButton
         type="primary"
         :disabled="!selectedCollectionId || !target"
@@ -69,6 +68,8 @@
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { collectionApi } from "@/api/client";
+import { useCloseGuard } from "@/composables/useCloseGuard";
+import { useDirty } from "@/composables/useDirty";
 import { useNotify } from "@/composables/useNotify";
 import type { Schema } from "@/lib/schema";
 import { addCopies, lotsIn, type LotTarget } from "@/lib/lots";
@@ -100,6 +101,17 @@ const saving = ref(false);
 const formRef = ref<InstanceType<typeof DynamicForm> | null>(null);
 const target = ref<LotTarget>("");
 const quantity = ref(1);
+
+// Une saisie perdue à la fermeture (croix, « Annuler », retour du navigateur) se confirme.
+const { dirty, markClean } = useDirty(() => [
+  selectedCollectionId.value,
+  quantity.value,
+  attrs.value,
+]);
+const guard = useCloseGuard(
+  () => dirty.value,
+  () => emit("update:visible", false),
+);
 /** Lots de l'item dans la collection choisie. */
 const lots = computed(() =>
   selectedCollectionId.value
@@ -132,6 +144,7 @@ watch(
     selectedCollectionId.value = null;
     attrs.value = {};
     quantity.value = 1;
+    markClean();
     try {
       collections.value = (await collectionApi.list({ per_page: 100 })).data;
     } catch (e) {

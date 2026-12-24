@@ -2,7 +2,7 @@
   "format": "collectionnard.domain",
   "version": 1,
   "id": "books",
-  "package_version": 12,
+  "package_version": 13,
   "title": {
     "fr": "Livres",
     "en": "Books"
@@ -424,7 +424,10 @@
           "original_language": {
             "type": "string",
             "pattern": "^[a-z]{2,3}$",
-            "description": "Code ISO 639-1 (fr, en, ja…), à défaut ISO 639-2"
+            "x-help": {
+              "fr": "Code de la langue : fr, en, ja…",
+              "en": "Language code: fr, en, ja…"
+            }
           },
           "genres": {
             "type": "array",
@@ -790,7 +793,10 @@
           "original_language": {
             "type": "string",
             "pattern": "^[a-z]{2,3}$",
-            "description": "Code ISO 639-1 (fr, en, ja…), à défaut ISO 639-2"
+            "x-help": {
+              "fr": "Code de la langue : fr, en, ja…",
+              "en": "Language code: fr, en, ja…"
+            }
           },
           "genres": {
             "type": "array",
@@ -1093,7 +1099,10 @@
           "language": {
             "type": "string",
             "pattern": "^[a-z]{2,3}$",
-            "description": "Code ISO 639-1 (fr, en, ja…), à défaut ISO 639-2"
+            "x-help": {
+              "fr": "Code de la langue : fr, en, ja…",
+              "en": "Language code: fr, en, ja…"
+            }
           },
           "start_year": {
             "type": "integer",
@@ -1121,7 +1130,10 @@
           },
           "collection": {
             "type": "string",
-            "description": "Collection éditoriale (Folio, Le Livre de Poche…)"
+            "x-help": {
+              "fr": "Collection de l'éditeur : Folio, Le Livre de Poche…",
+              "en": "The publisher's collection: Folio, Le Livre de Poche…"
+            }
           },
           "links": {
             "type": "array",
@@ -1226,8 +1238,11 @@
           "isbn": {
             "type": "string",
             "pattern": "^97[89][0-9]{10}$",
-            "description": "ISBN-13, chiffres seuls",
-            "x-identifier": true
+            "x-identifier": true,
+            "x-help": {
+              "fr": "ISBN à 13 chiffres, sans tirets",
+              "en": "13-digit ISBN, without hyphens"
+            }
           },
           "title": {
             "type": "object",
@@ -1302,7 +1317,10 @@
           "number": {
             "type": "number",
             "minimum": 0,
-            "description": "Numéro imprimé sur le tome ; l'ordre dans l'édition est celui de la relation"
+            "x-help": {
+              "fr": "Numéro imprimé sur le tome",
+              "en": "Number printed on the volume"
+            }
           },
           "sources": {
             "type": "array",
@@ -1400,7 +1418,10 @@
           },
           "variant": {
             "type": "string",
-            "description": "Couverture alternative, tirage spécial…"
+            "x-help": {
+              "fr": "Couverture alternative, tirage spécial…",
+              "en": "Alternative cover, special print run…"
+            }
           },
           "release_year": {
             "type": "integer",
@@ -1517,7 +1538,10 @@
           "original_language": {
             "type": "string",
             "pattern": "^[a-z]{2,3}$",
-            "description": "Code ISO 639-1 (fr, en, ja…), à défaut ISO 639-2"
+            "x-help": {
+              "fr": "Code de la langue : fr, en, ja…",
+              "en": "Language code: fr, en, ja…"
+            }
           },
           "form": {
             "type": "string",

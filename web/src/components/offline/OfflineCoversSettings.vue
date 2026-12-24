@@ -9,6 +9,7 @@
       <ElSwitch
         v-model="settings.enabled"
         :active-text="t('offline.coversEnabled')"
+        :aria-label="t('offline.coversEnabled')"
         @change="apply"
       />
       <label class="flex items-center gap-2 text-sm">

@@ -49,6 +49,7 @@ export default {
     sortNumDesc: "{field} (décroissant)",
     sortTextAsc: "{field} (A → Z)",
     sortTextDesc: "{field} (Z → A)",
+    removeRelated: "Ne plus filtrer par {label}",
     relatedTo: "Liés à « {label} »",
     relatedVia: "Liés à « {label} » via « {relation} »",
     relatedUnavailable: "Item lié introuvable",

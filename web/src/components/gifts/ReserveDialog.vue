@@ -4,6 +4,7 @@
     v-model="visible"
     :title="t('gifts.reserveTitle', { label })"
     width="30rem"
+    :before-close="guard.beforeClose"
     @open="reset"
   >
     <div v-if="lot" class="flex flex-col gap-4">
@@ -67,7 +68,7 @@
         @click="cancel"
         >{{ t("gifts.cancel") }}</ElButton
       >
-      <ElButton text @click="visible = false">{{ t("common.close") }}</ElButton>
+      <ElButton text @click="guard.close()">{{ t("common.close") }}</ElButton>
       <ElButton
         type="primary"
         :loading="saving"
@@ -85,6 +86,8 @@ import { computed, ref, useId } from "vue";
 import { useI18n } from "vue-i18n";
 import { giftApi } from "@/api/client";
 import { useConfirmDialog } from "@/composables/useConfirmDialog";
+import { useCloseGuard } from "@/composables/useCloseGuard";
+import { useDirty } from "@/composables/useDirty";
 import { useNotify } from "@/composables/useNotify";
 import {
   defaultExpiry,
@@ -112,6 +115,17 @@ const uid = useId();
 const quantity = ref(1);
 const note = ref("");
 const expiresAt = ref(defaultExpiry());
+
+// Une saisie perdue à la fermeture (croix, « Annuler », retour du navigateur) se confirme.
+const { dirty, markClean } = useDirty(() => [
+  quantity.value,
+  note.value,
+  expiresAt.value,
+]);
+const guard = useCloseGuard(
+  () => dirty.value,
+  () => (visible.value = false),
+);
 const saving = ref(false);
 
 const mine = computed(() => (props.lot ? myReservation(props.lot) : undefined));
@@ -124,6 +138,7 @@ function reset() {
   quantity.value = mine.value?.quantity ?? 1;
   note.value = mine.value?.note ?? "";
   expiresAt.value = mine.value?.expires_at ?? defaultExpiry();
+  markClean();
 }
 
 async function submit() {

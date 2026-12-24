@@ -3,6 +3,7 @@
     :model-value="visible"
     :title="t('items.relationCreate.title')"
     width="34rem"
+    :before-close="guard.beforeClose"
     @update:model-value="$emit('update:visible', $event)"
   >
     <div class="flex flex-col gap-4">
@@ -92,9 +93,7 @@
     </div>
 
     <template #footer>
-      <ElButton text @click="$emit('update:visible', false)">{{
-        t("common.cancel")
-      }}</ElButton>
+      <ElButton text @click="guard.close()">{{ t("common.cancel") }}</ElButton>
       <ElButton
         type="primary"
         :disabled="!relationTypeId || !targetItemId"
@@ -113,6 +112,7 @@ import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { itemApi, relationApi } from "@/api/client";
 import { useLang } from "@/composables/useLang";
+import { useCloseGuard } from "@/composables/useCloseGuard";
 import { useNotify } from "@/composables/useNotify";
 import { useMetaTypes } from "@/stores/metaTypes";
 import { nextRankFrom } from "@/composables/useNextRank";
@@ -143,6 +143,14 @@ const relationTypeId = ref<string | null>(null);
 const direction = ref<Direction>("source");
 const targetItemId = ref<string | null>(null);
 const attrs = ref<Record<string, unknown>>({});
+
+// Une saisie perdue à la fermeture (croix, « Annuler », retour du navigateur) se confirme.
+const guard = useCloseGuard(
+  () =>
+    !!targetItemId.value ||
+    Object.entries(attrs.value).some(([k, v]) => v !== suggested[k]),
+  () => emit("update:visible", false),
+);
 const candidates = ref<(Item & { _label: string })[]>([]);
 const searching = ref(false);
 const saving = ref(false);

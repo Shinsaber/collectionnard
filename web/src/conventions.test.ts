@@ -13,6 +13,7 @@ import {
   storageAccesses,
   stripComments,
   tinyText,
+  unguardedDialogs,
   withoutReason,
 } from "../tests/conventions";
 import { expectAccessible } from "../tests/a11y";
@@ -451,6 +452,22 @@ describe("G12 — aucun texte sous 11 px", () => {
     expect(
       [...found].map(([path, lines]) => `${path}:${lines.join(",")}`),
       "G12 — texte sous 11 px : 12 px pour du contenu, 11 px pour une étiquette en capitales",
+    ).toEqual([]);
+  });
+});
+
+describe("G18 — saisie d'un dialogue gardée", () => {
+  // Version 1.0, lot 8 : fermer un dialogue (croix, voile, « Annuler », retour du navigateur) perdait sans rien
+  // demander ce qu'on y avait saisi, dans 17 dialogues sur 24.
+  it("un dialogue où l'on saisit porte :before-close (useCloseGuard)", () => {
+    const found = [...appCode].flatMap(([path, code]) =>
+      path.endsWith(".vue")
+        ? unguardedDialogs(code).map((title) => `${path} : ${title}`)
+        : [],
+    );
+    expect(
+      found,
+      "G18 — dialogue de saisie sans :before-close : useCloseGuard (web/CLAUDE.md, « Dialogues »)",
     ).toEqual([]);
   });
 });

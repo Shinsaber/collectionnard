@@ -221,3 +221,16 @@ export function sameJson(a: unknown, b: unknown): boolean {
     )
   );
 }
+
+/** Dialogues où l'on saisit (formulaire généré, champ de texte ou de nombre) sans `:before-close`, par leur titre. */
+export function unguardedDialogs(source: string): string[] {
+  return [...source.matchAll(/<ElDialog\b[\s\S]*?<\/ElDialog>/g)]
+    .map(([block]) => block)
+    .filter((block) => {
+      const fields = [
+        ...block.matchAll(/<(?:DynamicForm|ElInput|ElInputNumber)\b[^>]*>/g),
+      ].filter(([tag]) => !/\btype="password"/.test(tag));
+      return fields.length > 0 && !/:before-close=/.test(block);
+    })
+    .map((block) => /:title="([^"]*)"/.exec(block)?.[1] ?? "sans titre");
+}

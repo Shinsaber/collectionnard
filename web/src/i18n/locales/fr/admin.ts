@@ -278,6 +278,10 @@ export default {
         groupVolumes: "Contenu",
       },
     },
+    connectorChange:
+      "Changer de source efface la recherche, la sélection et les corrections en cours.",
+    connectorChangeOk: "Changer de source",
+    choose: "Choisir",
     stepOf: "Étape {n} / {total} · {title}",
     steps: {
       search: "Recherche",
@@ -290,6 +294,7 @@ export default {
     openSource: "Voir la fiche source",
     work: {
       none: "Aucune œuvre trouvée",
+      found: "{n} œuvre trouvée | {n} œuvres trouvées",
       label: "Titre",
       description: "Description",
       year: "Début",
@@ -300,6 +305,7 @@ export default {
     edition: {
       byTitle: "Par titre",
       none: "Aucune édition trouvée",
+      found: "{n} édition trouvée | {n} éditions trouvées",
       label: "Édition",
       year: "Début",
       matched: "Tome {number} : {title}",
@@ -316,6 +322,8 @@ export default {
     item: "Élément",
     type: "Type",
     status: "État",
+    toImport: "À importer",
+    source: "Source",
     importIt: "Importer {name}",
     statuses: {
       new: "Nouveau",

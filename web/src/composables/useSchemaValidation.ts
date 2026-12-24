@@ -3,7 +3,7 @@
 // les champs à l'envoi (`validate`). Les erreurs renvoyées par l'API passent par `setErrors`.
 import { reactive, type ComputedRef } from "vue";
 import { useI18n } from "vue-i18n";
-import { fieldLabel, requiredOneOf } from "@/lib/schema";
+import { fieldHelp, fieldLabel, requiredOneOf } from "@/lib/schema";
 import { useLang } from "./useLang";
 import {
   checkValue,
@@ -44,8 +44,11 @@ export function useSchemaValidation(
     );
   }
 
-  function message(issue: Issue): string {
+  function message(name: string, issue: Issue): string {
     const params = { ...issue.params };
+    // Motif du champ lui-même : son aide (x-help) le dit mieux que l'expression.
+    const help = issue.path ? "" : fieldHelp(propOf(name), lang.value);
+    if (issue.key === "pattern" && help) params.hint = help;
     if (issue.key === "type")
       params.type = t(`errors.check.types.${params.type}`);
     const text = t(`errors.check.${issue.key}`, params);
@@ -65,7 +68,7 @@ export function useSchemaValidation(
     }
     if (isAbsent(value)) return isRequired(name) ? t("errors.required") : "";
     const issue = checkValue(propOf(name), value);
-    return issue ? message(issue) : "";
+    return issue ? message(name, issue) : "";
   }
 
   function check(name: string, value: unknown) {

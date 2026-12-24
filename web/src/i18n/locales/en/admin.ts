@@ -277,6 +277,10 @@ const en: typeof fr = {
         groupVolumes: "Contents",
       },
     },
+    connectorChange:
+      "Changing the source clears the current search, selection and corrections.",
+    connectorChangeOk: "Change source",
+    choose: "Choose",
     stepOf: "Step {n} / {total} · {title}",
     steps: {
       search: "Search",
@@ -289,6 +293,7 @@ const en: typeof fr = {
     openSource: "Open the source record",
     work: {
       none: "No work found",
+      found: "{n} work found | {n} works found",
       label: "Title",
       description: "Description",
       year: "Start",
@@ -299,6 +304,7 @@ const en: typeof fr = {
     edition: {
       byTitle: "By title",
       none: "No edition found",
+      found: "{n} edition found | {n} editions found",
       label: "Edition",
       year: "Start",
       matched: "Volume {number}: {title}",
@@ -315,6 +321,8 @@ const en: typeof fr = {
     item: "Item",
     type: "Type",
     status: "Status",
+    toImport: "To import",
+    source: "Source",
     importIt: "Import {name}",
     statuses: {
       new: "New",

@@ -96,7 +96,6 @@ const en: typeof fr = {
     create: "Create an invitation",
     none: "No invitation",
     by: "by {name}",
-    status: "Status",
     pending: "Pending, until {date}",
     used: "Used by {name}",
     expired: "Expired",
@@ -107,7 +106,6 @@ const en: typeof fr = {
   users: {
     title: "Users",
     help: "Accounts of the instance: role, activation, password reset (a link to pass on, no email).",
-    account: "Account",
     roleOf: "Role of {name}",
     active: "Active",
     activeOf: "Account of {name} active",

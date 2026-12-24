@@ -41,6 +41,9 @@
           </template>
         </ElTableColumn>
         <ElTableColumn width="68" class-name="cover-cell">
+          <template #header>
+            <span class="sr-only">{{ t("common.cover") }}</span>
+          </template>
           <template #default="{ row }">
             <ItemCover
               v-if="(row as CollectionItem).item"
@@ -124,6 +127,9 @@
           align="right"
           fixed="right"
         >
+          <template #header>
+            <span class="sr-only">{{ t("common.actions") }}</span>
+          </template>
           <template #default="{ row }">
             <div class="flex justify-end gap-2">
               <button

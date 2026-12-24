@@ -5,6 +5,7 @@
     v-model="visible"
     :title="t('gifts.owner.receiveTitle', { label })"
     width="36rem"
+    :before-close="guard.beforeClose"
     @open="open"
   >
     <div v-if="gift" class="flex flex-col gap-4">
@@ -49,9 +50,7 @@
       </div>
     </div>
     <template #footer>
-      <ElButton text @click="visible = false">{{
-        t("common.cancel")
-      }}</ElButton>
+      <ElButton text @click="guard.close()">{{ t("common.cancel") }}</ElButton>
       <ElButton
         type="primary"
         :loading="saving"
@@ -69,6 +68,8 @@ import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { collectionApi, giftApi } from "@/api/client";
 import { useLang } from "@/composables/useLang";
+import { useCloseGuard } from "@/composables/useCloseGuard";
+import { useDirty } from "@/composables/useDirty";
 import { useNotify } from "@/composables/useNotify";
 import { acceptedTypeIds } from "@/lib/collections";
 import { isLendable, typeTitle, type Schema } from "@/lib/schema";
@@ -98,6 +99,13 @@ const collections = ref<Collection[]>([]);
 const loading = ref(false);
 const target = ref<string>(REMOVE_ONLY);
 const attributes = ref<Record<string, unknown>>({});
+
+// Une saisie perdue à la fermeture (croix, « Annuler », retour du navigateur) se confirme.
+const { dirty, markClean } = useDirty(() => [target.value, attributes.value]);
+const guard = useCloseGuard(
+  () => dirty.value,
+  () => (visible.value = false),
+);
 const formRef = ref<InstanceType<typeof DynamicForm> | null>(null);
 const saving = ref(false);
 
@@ -132,6 +140,7 @@ async function open() {
     notifyError(e);
   } finally {
     loading.value = false;
+    markClean();
   }
 }
 

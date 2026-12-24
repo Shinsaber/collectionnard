@@ -47,7 +47,7 @@ async function mountCard(admin = false) {
 }
 const body = () => document.body;
 const rows = (w: Awaited<ReturnType<typeof mountCard>>) =>
-  w.findAll(".el-table__body-wrapper .el-table__row");
+  w.findAll('[data-test="invitation-row"]');
 const withdrawButtons = (w: Awaited<ReturnType<typeof mountCard>>) =>
   w.findAll('button[aria-label="Retirer l\'invitation"]');
 const linkInput = () =>

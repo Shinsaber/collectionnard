@@ -15,7 +15,7 @@
         <component
           :is="auth.isAuthenticated ? RouterLink : 'span'"
           :to="auth.isAuthenticated ? `/items/${r.item_id}` : undefined"
-          class="font-bold text-ink"
+          class="inline-flex items-center font-bold text-ink pointer-coarse:min-h-11"
           data-test="review-item"
         >
           {{ r.item ? itemLabel(r.item, lang) : "?" }}

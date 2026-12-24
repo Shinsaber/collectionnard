@@ -50,10 +50,11 @@ const patches = (w: Card) =>
   (w.emitted("update:field") ?? []).map(([p]) => p as Partial<SchemaField>);
 
 describe("SchemaFieldConstraints", () => {
-  it("chaîne avec motif (ISBN d'un tome) : libellés, description et contraintes de texte", async () => {
+  it("chaîne avec motif (ISBN d'un tome) : libellés, aide et contraintes de texte", async () => {
     const w = await mountConstraints(fieldOf("Volume", "isbn"));
     expect(valueOf(w, "Libellé FR")).toBe("ISBN");
-    expect(valueOf(w, "Description")).toBe("ISBN-13, chiffres seuls");
+    expect(valueOf(w, "Aide FR")).toBe("ISBN à 13 chiffres, sans tirets");
+    expect(valueOf(w, "Aide EN")).toBe("13-digit ISBN, without hyphens");
     expect(valueOf(w, "Motif (regex)")).toBe("^97[89][0-9]{10}$");
     expect(labelTexts(w)).toEqual(
       expect.arrayContaining(["Min. caractères", "Max. caractères", "Format"]),
@@ -66,12 +67,12 @@ describe("SchemaFieldConstraints", () => {
   it("cache ce que les options du builder désactivent", async () => {
     const w = await mountConstraints(fieldOf("Volume", "isbn"), {
       labels: false,
-      description: false,
+      help: false,
       pattern: false,
       enum: false,
     });
     expect(labelTexts(w)).not.toContain("Libellé FR");
-    expect(labelTexts(w)).not.toContain("Description");
+    expect(labelTexts(w)).not.toContain("Aide FR");
     expect(labelTexts(w)).not.toContain("Motif (regex)");
     expect(labelTexts(w)).not.toContain(
       "Valeurs (enum, séparées par des virgules)",
@@ -98,10 +99,12 @@ describe("SchemaFieldConstraints", () => {
     expect(patches(w)).toEqual([{ enum: ["new", "used"] }, { enum: null }]);
   });
 
-  it("une description vidée est émise comme null", async () => {
+  it("une aide vidée quitte sa langue", async () => {
     const w = await mountConstraints(fieldOf("Volume", "isbn"));
-    await input(w, "Description").setValue("");
-    expect(patches(w)).toEqual([{ description: null }]);
+    await input(w, "Aide FR").setValue("");
+    expect(patches(w)).toEqual([
+      { help: { en: "13-digit ISBN, without hyphens" } },
+    ]);
   });
 
   it("nombre (prix d'achat) : bornes, sans contraintes de texte", async () => {

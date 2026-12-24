@@ -1,5 +1,6 @@
 // Vocabulaire partagé par toutes les vues (boutons, états, confirmations).
 export default {
+  actions: "Actions",
   add: "Ajouter",
   back: "Retour",
   cancel: "Annuler",
@@ -15,6 +16,7 @@ export default {
   },
   confirm: "Confirmer",
   confirmation: "Confirmation",
+  cover: "Couverture",
   create: "Créer",
   delete: "Supprimer",
   description: "Description",

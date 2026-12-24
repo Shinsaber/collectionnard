@@ -116,6 +116,7 @@
       v-model="dialogVisible"
       :title="t('collections.list.new')"
       width="28rem"
+      :before-close="guard.beforeClose"
     >
       <div class="flex flex-col gap-4">
         <div class="flex flex-col gap-1">
@@ -165,7 +166,7 @@
         />
       </div>
       <template #footer>
-        <ElButton text @click="dialogVisible = false">{{
+        <ElButton text @click="guard.close()">{{
           t("common.cancel")
         }}</ElButton>
         <ElButton type="primary" :loading="saving" @click="save">
@@ -190,6 +191,8 @@ import { collectionApi } from "@/api/client";
 import { usePagination } from "@/composables/usePagination";
 import { useLang } from "@/composables/useLang";
 import { MOBILE_QUERY, useMediaQuery } from "@/composables/useMediaQuery";
+import { useCloseGuard } from "@/composables/useCloseGuard";
+import { useDirty } from "@/composables/useDirty";
 import { useNotify } from "@/composables/useNotify";
 import { useMetaTypes } from "@/stores/metaTypes";
 import { typeTitle } from "@/lib/schema";
@@ -214,6 +217,13 @@ const isMobile = useMediaQuery(MOBILE_QUERY);
 const dialogVisible = ref(false);
 const saving = ref(false);
 const form = ref<Required<CollectionCreate>>(emptyForm());
+
+// Une saisie perdue à la fermeture (croix, « Annuler », retour du navigateur) se confirme.
+const { dirty, markClean } = useDirty(() => form.value);
+const guard = useCloseGuard(
+  () => dirty.value,
+  () => (dialogVisible.value = false),
+);
 const selectedType = computed(() =>
   collectionTypes.value.find((ct) => ct.id === form.value.collection_type_id),
 );
@@ -254,6 +264,7 @@ function onPageChange(p: number) {
 
 function openCreate() {
   form.value = emptyForm();
+  markClean();
   dialogVisible.value = true;
 }
 

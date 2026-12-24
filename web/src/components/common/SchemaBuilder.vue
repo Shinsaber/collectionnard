@@ -50,6 +50,7 @@
     </section>
 
     <aside
+      :aria-label="t('schema.builder.settings')"
       class="flex min-w-0 flex-[1_1_320px] flex-col gap-4 lg:sticky lg:top-6"
     >
       <slot name="aside" />

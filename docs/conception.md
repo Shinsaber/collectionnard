@@ -179,6 +179,7 @@ une abstraction de ce schéma ; elle n'existe pas dans l'implémentation.
 | `x-completeness`     | racine    | RelationType seulement : `true` marque une relation de composition (la cible fait partie de la source : `contains_volume`, `contains_track`, `contains_episode`, `includes_episode`, `contains_work`). Les statistiques d'une collection comptent, pour chaque source, les cibles présentes sur le total (« 30 tomes sur 42 »)                                                                                                |
 | `x-sort`             | racine    | RelationType seulement : liste, dans l'ordre, d'une à trois propriétés numériques du schéma (`["disc", "track"]`). Les relations se trient par ces valeurs, croissantes, absentes en dernier, puis par date de création (SQL : `store/relation.go`, sans interpolation) ; le badge de rang les joint par un point (« #2.3 »). Écriture refusée (422) si une clé est absente, non numérique ou répétée (`model.CheckSortKeys`, TS `sortKeys`). Audit C-008, migration 030 |
 | `x-unlisted` | racine | ItemType seulement : `true` masque ce type dans la liste du catalogue sans recherche ni filtre (saisons, tomes, éditions…) ; la recherche, le filtre par type et les fiches le montrent toujours (`GET /items?listed=true`) |
+| `x-help` | propriété | Tous : aide d'un champ par langue (`{"fr": "…", "en": "…"}`), montrée sous le champ du formulaire et reliée à lui ; donnée aussi quand la valeur ne suit pas le motif. Repli sur l'autre langue. La `description` du JSON Schema n'est pas affichée |
 | `x-lendable`         | racine    | CollectionType seulement : `true` ouvre les prêts des lots de ses collections (P7-3, `Ownership` du paquet `collections` v6). Le serveur refuse un prêt ailleurs (422 `not_lendable`)                                                                                                                                                                                                                                         |
 | `x-reservable`       | racine    | CollectionType seulement : `true` ouvre les réservations de cadeau des amis du propriétaire (P7-4, `Wishlist` du paquet `collections` v7). Jamais renvoyées au propriétaire ; refusées ailleurs (404)                                                                                                                                                                                                                         |
 | `x-label`            | racine    | Gabarit du libellé des instances : `"{title}"`, `"{number}. {title}"`, `"{last_name} {first_name}"` ; une **liste** de gabarits : le premier dont toutes les clés sont remplies (`["{number}. {title}", "{title}", "#{number}"]`) ; sans gabarit, repli sur `title`, `name`, `label` (Go `internal/label`, TS `web/src/lib/schema.ts`)                                                                                                                                                                                                                      |
@@ -771,7 +772,9 @@ assumée : la 1.0 part d'une base vide.
       chaque groupe, ses manquants à ajouter ou à souhaiter ; choix gardé par collection, valable aussi en lecture publique
 - [x] **Lot 7 — Fusion de doublons** (2026-12-23) : un admin fusionne deux fiches du même type après un aperçu exact ; tout ce qui
       pointait vers le doublon suit, son ancienne adresse mène à la fiche gardée
-- [ ] **Lot 8 — Ergonomie**
+- [x] **Lot 8 — Ergonomie** (2026-12-24) : « retour » du navigateur ferme la fenêtre ouverte, après confirmation si une saisie
+      serait perdue ; aide des champs (`x-help`) ; sources externes utilisables au clavier ; toutes les pages contrôlées dans
+      un navigateur, axe-core compris
 - [ ] **Lot 9 — Nettoyage** (migrations, documentation)
 - [ ] **Lot 10 — Audit et sortie**
 
@@ -802,4 +805,4 @@ Phases 1 à 8 livrées (6 à 8 en test ; voir § 8) ; le projet évolue par lots
 
 ---
 
-**Dernière mise à jour** : 2026-12-22
+**Dernière mise à jour** : 2026-12-24

@@ -6,7 +6,7 @@
       </template>
     </PageHeader>
 
-    <ElTabs v-model="tab" data-test="moderation-tabs">
+    <ElTabs v-model="tab" class="tabs-wrap" data-test="moderation-tabs">
       <ElTabPane
         name="queue"
         :label="`${t('moderation.queue')} · ${queueTotal}`"

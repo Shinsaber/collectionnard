@@ -63,7 +63,7 @@ const body = () => document.body;
 const banner = () => body().querySelector('main [role="status"]');
 const bells = () =>
   [...body().querySelectorAll('[data-test="notification-bell"]')].map((b) =>
-    b.getAttribute("aria-label"),
+    b.querySelector(".sr-only")?.textContent?.trim(),
   );
 /** Erreur réseau d'axios : pas de réponse du serveur. */
 const networkError = () =>

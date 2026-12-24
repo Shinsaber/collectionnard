@@ -11,7 +11,7 @@
           : 'text-muted hover:bg-surface'
       "
       :title="langNames[l]"
-      :aria-label="langNames[l]"
+      :aria-label="`${l.toUpperCase()}, ${langNames[l]}`"
       :aria-pressed="l === lang"
       :lang="l"
       @click="setLang(l)"

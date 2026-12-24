@@ -15,20 +15,25 @@
         :model-value="field.labels?.[l] ?? ''"
         :placeholder="t('schema.constraints.labelPlaceholder')"
         class="text-sm"
-        @update:model-value="setLabel(l, String($event ?? ''))"
+        @update:model-value="setText('labels', l, String($event ?? ''))"
       />
     </div>
 
-    <div v-if="features.description" class="flex flex-col gap-1 md:col-span-2">
-      <label :for="`${uid}-desc`" class="text-xs font-medium text-muted">{{
-        t("common.description")
+    <!-- Aide de saisie (x-help), montrée sous le champ du formulaire -->
+    <div
+      v-for="l in features.help ? LANGS : []"
+      :key="`help-${l}`"
+      class="flex flex-col gap-1"
+    >
+      <label :for="`${uid}-help-${l}`" class="text-xs font-medium text-muted">{{
+        t("schema.constraints.help", { lang: l.toUpperCase() })
       }}</label>
       <ElInput
-        :id="`${uid}-desc`"
-        :model-value="field.description ?? ''"
-        :placeholder="t('schema.constraints.descriptionPlaceholder')"
+        :id="`${uid}-help-${l}`"
+        :model-value="field.help?.[l] ?? ''"
+        :placeholder="t('schema.constraints.helpPlaceholder')"
         class="text-sm"
-        @update:model-value="set('description', $event || null)"
+        @update:model-value="setText('help', l, String($event ?? ''))"
       />
     </div>
 
@@ -313,7 +318,7 @@ import {
   type SchemaField,
 } from "./schemaBuilderTypes";
 
-// Corps d'une carte de champ : libellés, description et contraintes selon le type.
+// Corps d'une carte de champ : libellés, aide de saisie et contraintes selon le type.
 // Chaque changement est émis en `update:field` (patch partiel).
 const props = defineProps<{
   field: SchemaField;
@@ -339,9 +344,10 @@ const acceptsEnum = computed(
       (props.field.itemsType ?? "string") === "string"),
 );
 
-function setLabel(l: string, value: string) {
-  const labels = { ...(props.field.labels ?? {}), [l]: value };
-  if (!value) delete labels[l];
-  set("labels", labels);
+/** Texte d'une langue (libellé, aide) ; vidé, il quitte la table. */
+function setText(which: "labels" | "help", l: string, value: string) {
+  const texts = { ...(props.field[which] ?? {}), [l]: value };
+  if (!value) delete texts[l];
+  set(which, texts);
 }
 </script>

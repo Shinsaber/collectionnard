@@ -1,6 +1,9 @@
 <template>
   <ElTable :data="nodes" size="small" row-key="key">
     <ElTableColumn width="50" align="center">
+      <template #header>
+        <span class="sr-only">{{ t("admin.external.toImport") }}</span>
+      </template>
       <template #default="{ row }">
         <ElCheckbox
           :model-value="selected.has((row as ExternalNode).key)"
@@ -55,6 +58,9 @@
       </template>
     </ElTableColumn>
     <ElTableColumn width="50" align="center">
+      <template #header>
+        <span class="sr-only">{{ t("common.actions") }}</span>
+      </template>
       <template #default="{ row }">
         <ElButton
           size="small"
@@ -72,6 +78,9 @@
       </template>
     </ElTableColumn>
     <ElTableColumn width="50" align="center">
+      <template #header>
+        <span class="sr-only">{{ t("admin.external.source") }}</span>
+      </template>
       <template #default="{ row }">
         <a
           :href="(row as ExternalNode).source_url"

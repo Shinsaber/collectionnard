@@ -2,7 +2,7 @@
   "format": "collectionnard.domain",
   "version": 1,
   "id": "games",
-  "package_version": 10,
+  "package_version": 11,
   "title": {
     "fr": "Jeux vidéo",
     "en": "Video games"
@@ -596,7 +596,10 @@
           },
           "edition": {
             "type": "string",
-            "description": "Mention d'édition : collector, édition limitée…"
+            "x-help": {
+              "fr": "Mention d'édition : collector, édition limitée…",
+              "en": "Edition statement: collector's, limited edition…"
+            }
           },
           "release_year": {
             "type": "integer",
@@ -643,7 +646,10 @@
           },
           "notes": {
             "type": "string",
-            "description": "Contenu, matériel d'accompagnement"
+            "x-help": {
+              "fr": "Ce que contient la boîte : manuel, carte, figurine…",
+              "en": "What the box contains: manual, map, figurine…"
+            }
           },
           "images": {
             "type": "object",

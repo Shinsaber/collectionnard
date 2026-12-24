@@ -1,6 +1,6 @@
 <template>
   <AppSpinner v-if="loading" />
-  <div v-else class="pb-20 md:pb-0">
+  <div v-else>
     <RouterLink
       :to="back"
       class="mb-4 inline-flex items-center gap-1.5 text-sm font-semibold text-link pointer-coarse:min-h-11"
@@ -61,6 +61,7 @@
 
     <!-- Mobile : enregistrement en barre fixe au-dessus des onglets -->
     <div
+      data-save-bar
       class="fixed inset-x-0 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-10 flex gap-2.5 bg-surface px-4 py-3 shadow-bar-up md:hidden"
     >
       <ElButton class="flex-1" @click="router.push(back)">

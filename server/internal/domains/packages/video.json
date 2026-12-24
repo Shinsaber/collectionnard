@@ -2,7 +2,7 @@
   "format": "collectionnard.domain",
   "version": 1,
   "id": "video",
-  "package_version": 12,
+  "package_version": 13,
   "title": {
     "fr": "Vidéo : films",
     "en": "Video: films"
@@ -197,8 +197,7 @@
           },
           "duration": {
             "type": "integer",
-            "minimum": 1,
-            "description": "Durée en minutes"
+            "minimum": 1
           },
           "countries": {
             "type": "array",
@@ -207,12 +206,18 @@
               "type": "string",
               "pattern": "^[A-Z]{2}$"
             },
-            "description": "Pays d'origine (ISO 3166-1 alpha-2)"
+            "x-help": {
+              "fr": "Codes des pays en deux lettres : FR, BE, JP…",
+              "en": "Two-letter country codes: FR, BE, JP…"
+            }
           },
           "original_language": {
             "type": "string",
             "pattern": "^[a-z]{2,3}$",
-            "description": "Code ISO 639-1 (fr, en, ja…), à défaut ISO 639-2"
+            "x-help": {
+              "fr": "Code de la langue : fr, en, ja…",
+              "en": "Language code: fr, en, ja…"
+            }
           },
           "genres": {
             "type": "array",
@@ -579,15 +584,24 @@
           },
           "region": {
             "type": "string",
-            "description": "Zone : 1 à 8 (DVD), A à C (Blu-ray)"
+            "x-help": {
+              "fr": "De 1 à 8 pour un DVD, de A à C pour un Blu-ray",
+              "en": "1 to 8 for a DVD, A to C for a Blu-ray"
+            }
           },
           "edition": {
             "type": "string",
-            "description": "Mention d'édition : collector, version longue…"
+            "x-help": {
+              "fr": "Mention d'édition : collector, version longue…",
+              "en": "Edition statement: collector's, extended cut…"
+            }
           },
           "collection": {
             "type": "string",
-            "description": "Collection de l'éditeur (Collection Studio Ghibli)"
+            "x-help": {
+              "fr": "Collection de l'éditeur, comme « Collection Studio Ghibli »",
+              "en": "The publisher's collection, such as “Studio Ghibli Collection”"
+            }
           },
           "collection_number": {
             "type": "string"
@@ -604,7 +618,10 @@
           "duration": {
             "type": "integer",
             "minimum": 1,
-            "description": "Durée totale en minutes"
+            "x-help": {
+              "fr": "Durée totale, bonus compris",
+              "en": "Total running time, extras included"
+            }
           },
           "audio_languages": {
             "type": "array",
@@ -629,7 +646,10 @@
           },
           "notes": {
             "type": "string",
-            "description": "Contenu, bonus"
+            "x-help": {
+              "fr": "Ce que contient l'édition, bonus compris",
+              "en": "What the edition contains, extras included"
+            }
           },
           "images": {
             "type": "object",

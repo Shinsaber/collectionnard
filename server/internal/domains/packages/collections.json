@@ -2,7 +2,7 @@
   "format": "collectionnard.domain",
   "version": 1,
   "id": "collections",
-  "package_version": 8,
+  "package_version": 9,
   "title": {
     "fr": "Collections",
     "en": "Collections"
@@ -152,8 +152,7 @@
           "progress": {
             "type": "integer",
             "maximum": 100,
-            "minimum": 0,
-            "description": "Percentage"
+            "minimum": 0
           },
           "watched_at": {
             "type": "string",

@@ -2,7 +2,7 @@
   "format": "collectionnard.domain",
   "version": 1,
   "id": "common",
-  "package_version": 4,
+  "package_version": 5,
   "title": {
     "fr": "Socle commun",
     "en": "Common types"
@@ -516,7 +516,10 @@
           "nationality": {
             "type": "string",
             "pattern": "^[A-Z]{2}$",
-            "description": "ISO 3166-1 alpha-2"
+            "x-help": {
+              "fr": "Code du pays en deux lettres : FR, BE, JP…",
+              "en": "Two-letter country code: FR, BE, JP…"
+            }
           },
           "native_name": {
             "type": "string"
@@ -651,7 +654,10 @@
           "country": {
             "type": "string",
             "pattern": "^[A-Z]{2}$",
-            "description": "ISO 3166-1 alpha-2"
+            "x-help": {
+              "fr": "Code du pays en deux lettres : FR, BE, JP…",
+              "en": "Two-letter country code: FR, BE, JP…"
+            }
           },
           "sources": {
             "type": "array",

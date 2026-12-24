@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ExternalNode } from "@/api/types";
 import { useMetaTypes } from "@/stores/metaTypes";
 import fixtures from "../../../tests/fixtures/seed-schemas.json";
+import { answerConfirm } from "../../../tests/messageBox";
 import { dragonBallPlan } from "../../../tests/fixtures/external-plan";
 
 vi.mock("@/api/client", () => ({
@@ -131,7 +132,11 @@ describe("ExternalNodeEditDialog", () => {
     const w = await openDialog();
     await type("Numéro", "5");
     button("Annuler").click();
-    expect(w.emitted("update:visible")).toEqual([[false]]);
+    // Version 1.0, lot 8 : une correction saisie ne se perd qu'après confirmation.
+    await answerConfirm(true);
+    await vi.waitFor(() =>
+      expect(w.emitted("update:visible")).toEqual([[false]]),
+    );
     expect(w.emitted("save")).toBeUndefined();
 
     await w.setProps({ visible: false });

@@ -3,6 +3,7 @@
 // deux aides de saisie : le pavé numérique pour un motif en chiffres seuls (audit U-054) et
 // l'exemple d'un champ saisi en JSON (audit U-053), et la mention d'un texte d'un tiers (lot M6).
 import {
+  fieldHelp,
   fieldLabel,
   imageCategories,
   isIdentifier,
@@ -37,6 +38,8 @@ export interface SchemaField {
    * lecture de texte rappelle (lot M6).
    */
   publisherField?: { name: string; label: string };
+  /** `x-help` : ce qu'on attend de la saisie, dit sous le champ. */
+  help?: string;
   /** Motif en chiffres seuls : `inputmode="numeric"`. */
   numeric?: boolean;
   /** Champ saisi en JSON (objet, liste d'objets) : exemple tiré de ses `properties`. */
@@ -91,10 +94,16 @@ export function formFields(
                 label: fieldLabel(schema, publisher, lang, "pretty"),
               }
             : undefined,
+        help: fieldHelp(prop, lang) || undefined,
         numeric: isNumericPattern(prop.pattern),
         example: json ? jsonExample(prop) : undefined,
       };
     });
+}
+
+/** Le champ a une ligne d'aide (`common/FieldHint.vue`), que son contrôle désigne. */
+export function hasHint(field: SchemaField): boolean {
+  return !!(field.help || field.example || field.thirdParty);
 }
 
 /**

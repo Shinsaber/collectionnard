@@ -5,11 +5,15 @@ import {
 } from "vue-router";
 import { nextTick } from "vue";
 import { termsGate } from "@/api/client";
+import { installOverlayBack } from "@/lib/overlayBack";
 import { setRouteTitle } from "@/composables/usePageTitle";
 import { useAuthStore } from "@/stores/auth";
 import { useOfflineStore } from "@/stores/offline";
 
 const PublicLayout = () => import("@/components/layout/PublicLayout.vue");
+
+// Avant createWebHistory : un retour qui ferme une fenêtre ne doit pas atteindre le routeur.
+const overlayBack = installOverlayBack();
 
 const router = createRouter({
   history: createWebHistory(),
@@ -331,6 +335,8 @@ const router = createRouter({
     },
   ],
 });
+
+overlayBack.attach(router);
 
 router.beforeEach(async (to) => {
   const auth = useAuthStore();

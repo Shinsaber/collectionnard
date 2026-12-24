@@ -65,7 +65,9 @@ describe("PublicLayout", () => {
     expect(w.find("main [data-test='public-child']").text()).toBe(
       "Profil de Camille",
     );
-    expect(w.find('a[aria-label="Mon espace"]').attributes("href")).toBe("/");
+    expect(
+      w.find('a[aria-label="Collectionnard, Mon espace"]').attributes("href"),
+    ).toBe("/");
     expect(w.find('[data-test="theme-toggle"]').exists()).toBe(true);
     expect(w.find('[role="group"][aria-label="Langue"]').exists()).toBe(true);
     // Pour seule navigation, les textes légaux (Phase 8).
@@ -121,11 +123,11 @@ describe("PublicLayout", () => {
 
   it("change la langue et le thème sans quitter la page", async () => {
     const { w, router } = await open();
-    await w.find('button[aria-label="English"]').trigger("click");
+    await w.find('button[aria-label="EN, English"]').trigger("click");
     await nextTick();
     expect(w.find('[data-test="public-account"]').text()).toBe("Sign in");
     expect(
-      w.find('button[aria-label="English"]').attributes("aria-pressed"),
+      w.find('button[aria-label="EN, English"]').attributes("aria-pressed"),
     ).toBe("true");
 
     await w.find('[data-test="theme-toggle"]').trigger("click");

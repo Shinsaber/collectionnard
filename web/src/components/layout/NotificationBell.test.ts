@@ -66,9 +66,9 @@ describe("NotificationBell", () => {
 
   it("compte les non-lues, et les propositions à relire pour un modérateur", async () => {
     const w = await mountBell("contributor");
-    expect(
-      w.find('[data-test="notification-bell"]').attributes("aria-label"),
-    ).toBe("Notifications (4 non lues)");
+    expect(w.find('[data-test="notification-bell"] .sr-only').text()).toBe(
+      "Notifications (4 non lues)",
+    );
     await w.find('[data-test="notification-bell"]').trigger("click");
     await flushPromises();
     const panel = document.querySelector('[data-test="notification-panel"]')!;

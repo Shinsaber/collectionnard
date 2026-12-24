@@ -1,8 +1,8 @@
 <template>
   <section class="p-4 rounded-lg border border-line bg-surface">
-    <h2 class="text-lg font-semibold text-ink mb-3">
+    <h3 class="text-lg font-semibold text-ink mb-3">
       {{ t(`admin.external.connectors.${connector}.workTitle`) }}
-    </h2>
+    </h3>
     <form class="flex gap-2 mb-3" @submit.prevent="search">
       <label :for="inputId" class="sr-only">{{
         t(`admin.external.connectors.${connector}.workTitle`)
@@ -48,22 +48,37 @@
       v-if="hits"
       :data="hits"
       size="small"
-      highlight-current-row
       row-key="id"
       :empty-text="t('admin.external.work.none')"
       data-test="work-hits"
-      @current-change="pick"
     >
       <ElTableColumn :label="t('admin.external.work.label')" min-width="180">
         <template #default="{ row }">
-          <span class="font-medium">{{ (row as ExternalWorkHit).label }}</span>
-          <ElTag
-            v-if="(row as ExternalWorkHit).existing_item_id"
-            size="small"
-            type="info"
-            class="ml-2"
-            >{{ t("admin.external.inCatalog") }}</ElTag
+          <!-- Audit U-007 : radio native, au clavier comme au toucher ; une ligne d'ElTable ne prend pas le focus. -->
+          <label
+            class="flex cursor-pointer items-center gap-3 py-1 pointer-coarse:min-h-11"
           >
+            <input
+              type="radio"
+              class="size-5 shrink-0 accent-primary"
+              :name="inputId"
+              :value="(row as ExternalWorkHit).id"
+              :checked="modelValue?.id === (row as ExternalWorkHit).id"
+              @change="emit('update:modelValue', row as ExternalWorkHit)"
+            />
+            <span
+              ><span class="font-medium">{{
+                (row as ExternalWorkHit).label
+              }}</span
+              ><ElTag
+                v-if="(row as ExternalWorkHit).existing_item_id"
+                size="small"
+                type="info"
+                class="ml-2"
+                >{{ t("admin.external.inCatalog") }}</ElTag
+              ></span
+            >
+          </label>
         </template>
       </ElTableColumn>
       <ElTableColumn
@@ -82,6 +97,9 @@
         </template>
       </ElTableColumn>
       <ElTableColumn width="50" align="center">
+        <template #header>
+          <span class="sr-only">{{ t("admin.external.openSource") }}</span>
+        </template>
         <template #default="{ row }">
           <a
             :href="(row as ExternalWorkHit).source_url"
@@ -98,11 +116,12 @@
 </template>
 
 <script setup lang="ts">
-// Recherche d'une œuvre (Wikidata, album MusicBrainz…) ; la ligne cliquée devient l'œuvre choisie.
+// Recherche d'une œuvre (Wikidata, album MusicBrainz…) ; la radio cochée désigne l'œuvre choisie.
 import { ref, useId } from "vue";
 import { useI18n } from "vue-i18n";
 import { externalApi } from "@/api/client";
 import { useLang } from "@/composables/useLang";
+import { useAnnounce } from "@/composables/useAnnounce";
 import { useNotify } from "@/composables/useNotify";
 import { useMetaTypes } from "@/stores/metaTypes";
 import { typeTitle } from "@/lib/schema";
@@ -120,6 +139,7 @@ const emit = defineEmits<{
 const { t } = useI18n();
 const { lang } = useLang();
 const { notifyError } = useNotify();
+const { announce } = useAnnounce();
 const metaTypes = useMetaTypes();
 const inputId = useId();
 
@@ -140,15 +160,17 @@ async function search() {
   loading.value = true;
   try {
     hits.value = await externalApi.searchWorks(props.connector, q);
+    // Audit U-061 : le nombre de résultats se voit dans le tableau, il se dit aussi.
+    const n = hits.value.length;
+    announce(
+      n
+        ? t("admin.external.work.found", { n }, n)
+        : t("admin.external.work.none"),
+    );
   } catch (e) {
     notifyError(e, t("admin.external.searchFailed"));
   } finally {
     loading.value = false;
   }
-}
-
-/** Une nouvelle liste réinitialise la ligne courante (null) : seule une ligne choisie compte. */
-function pick(row: ExternalWorkHit | null) {
-  if (row) emit("update:modelValue", row);
 }
 </script>

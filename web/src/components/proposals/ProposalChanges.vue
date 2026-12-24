@@ -66,7 +66,12 @@
       {{ t("proposals.relations", { n: payload.relations.length }) }}
     </p>
 
-    <ElDialog v-model="dialog" :title="t('proposals.editEntry')" width="34rem">
+    <ElDialog
+      v-model="dialog"
+      :title="t('proposals.editEntry')"
+      width="34rem"
+      :before-close="guard.beforeClose"
+    >
       <DynamicForm
         v-if="editing !== null && editSchema"
         ref="formRef"
@@ -74,7 +79,7 @@
         :schema="editSchema"
       />
       <template #footer>
-        <ElButton text @click="dialog = false">{{
+        <ElButton text @click="guard.close()">{{
           t("common.cancel")
         }}</ElButton>
         <ElButton type="primary" @click="apply">{{
@@ -91,6 +96,8 @@
 import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useLang } from "@/composables/useLang";
+import { useCloseGuard } from "@/composables/useCloseGuard";
+import { useDirty } from "@/composables/useDirty";
 import { useMetaTypes } from "@/stores/metaTypes";
 import {
   fieldLabel,
@@ -133,6 +140,13 @@ function show(it: PayloadItem, key: string, v: unknown): string {
 const dialog = ref(false);
 const editing = ref<number | null>(null);
 const draft = ref<Record<string, unknown>>({});
+
+// Une saisie perdue à la fermeture (croix, « Annuler », retour du navigateur) se confirme.
+const { dirty, markClean } = useDirty(() => draft.value);
+const guard = useCloseGuard(
+  () => dirty.value,
+  () => (dialog.value = false),
+);
 const formRef = ref<InstanceType<typeof DynamicForm> | null>(null);
 const editSchema = computed(() => {
   const it =
@@ -143,6 +157,7 @@ const editSchema = computed(() => {
 function edit(idx: number) {
   editing.value = idx;
   draft.value = { ...(props.payload.items?.[idx]?.attributes ?? {}) };
+  markClean();
   dialog.value = true;
 }
 

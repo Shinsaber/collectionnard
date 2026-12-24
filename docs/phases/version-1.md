@@ -114,8 +114,7 @@ Manga / BD / Roman
 **Critères d'avis facultatifs** (décision du mainteneur, 2026-12-23) : un avis détaillé ne note que les critères voulus, la
 moyenne ne compte qu'eux. Le Tome garde ainsi l'avis de BD : celui d'un roman laisse « Dessin » vide.
 
-Reste ouvert : les descriptions de champs (« le rang dans l'édition est sur le lien ») ne sont pas montrées par le
-formulaire : à revoir au lot 8.
+Les aides de champ (« le rang dans l'édition est sur le lien ») sont montrées par le formulaire depuis le lot 8 (`x-help`).
 
 **Conséquences**
 
@@ -328,6 +327,27 @@ Livré le 2026-12-23, avec ces choix :
 
 Un test de garde (`TestMergeCoversItemReferences`) compare les colonnes qui référencent un item à celles que la fusion traite.
 
+## Ergonomie (lot 8)
+
+Livré le 2026-12-24, avec ces choix :
+
+- **« Retour » du navigateur** (demande du mainteneur, 2026-12-23) : une fenêtre ouverte (dialogue, confirmation, tiroir,
+  visionneuse) se ferme au lieu de quitter la page ; si une saisie serait perdue, la question est posée d'abord. « Retour »
+  sur la question garde la saisie. Tout passe par `lib/overlayBack.ts` : un nouveau dialogue n'a rien à faire.
+- **Première page d'un onglet** : « retour » y fermerait l'application. Une entrée d'historique est ajoutée quand une fenêtre
+  s'ouvre ; après l'avoir fermée autrement, il faut un « retour » de plus pour sortir.
+- **Confirmation à la fermeture** : 17 dialogues de saisie ne l'avaient pas. Le garde G18 l'exige désormais.
+- **Aide des champs** : `x-help` (`{fr, en}`) sur une propriété, montrée sous le champ et reliée à lui. Elle remplace les
+  `description` des paquets, en français seul et jamais affichées ; un type maison garde les siennes.
+- **Sources externes** : œuvres en cartes radio, confirmation avant de changer de source, focus et annonces à chaque étape,
+  retrait d'une édition par un vrai bouton.
+- **Passe sur l'ensemble** : 22 pages de plus dans les contrôles du navigateur, et axe-core dans la page réelle, qui voit les
+  contrastes rendus. Une centaine d'écarts pour une dizaine de causes, U-068 à U-076, toutes corrigées. La plus gênante : avec les
+  animations réduites, le cadre du recadrage tombait à côté de l'image. Les listes des
+  comptes et des invitations quittent le tableau pour des lignes qui passent à la ligne.
+
+Reste à vérifier à la main : le geste « retour » sur un vrai téléphone.
+
 ## Lots
 
 | Lot | Contenu |
@@ -341,7 +361,7 @@ Un test de garde (`TestMergeCoversItemReferences`) compare les colonnes qui réf
 | **5 — Ajout groupé** (livré le 2026-12-23) | Routes, sélection multiple, entrées ci-dessus. |
 | **6 — Regroupement** (livré le 2026-12-23) | Route, affichage, choix par collection, « Compléter » et « Mettre les manquants en liste de souhaits ». |
 | **7 — Doublons** (livré le 2026-12-23) | Fusion de deux items, aperçu, ancienne adresse conservée. |
-| **8 — Ergonomie** | U-007, U-060 à U-063, puis nouvelle passe sur l'ensemble, écrans des lots 5 à 7 compris. |
+| **8 — Ergonomie** (livré le 2026-12-24) | « Retour » du navigateur, U-007 et U-060 à U-063, aide des champs, passe sur toutes les pages. |
 | **9 — Nettoyage** | Migrations réunies en une seule, documents de phases condensés, historique de `CLAUDE.md` sorti vers un journal des versions. |
 | **10 — Sortie** | `/audit tout`, correctifs, v1.0.0. |
 

@@ -84,6 +84,8 @@ deux (dans `web/`, seul contexte de l'image du front), avec l'ordre des clés �
 `x-identifier` (propriété d'un ItemType : ISBN, EAN, QID… — doublons signalés, Go `internal/identifier`),
 `x-third-party` (propriété de texte d'un ItemType : texte d'un éditeur, hors de la licence du catalogue, dit sous le champ et sur
 la fiche — TS `isThirdParty`, garde G4 ; lot M6),
+`x-help` (propriété : aide d'un champ par langue, montrée sous le champ — TS `fieldHelp`, garde G4 : `fr` et `en`, et aucune
+`description` de premier niveau dans les paquets),
 `x-completeness` (racine d'un RelationType : relation de composition, compte « 30 tomes
 sur 42 » dans les statistiques — Go `internal/collstats` et `store/stats.go`, TS `isCompleteness`),
 `x-sort` (racine d'un RelationType : une à trois propriétés numériques qui rangent ses relations, `["disc", "track"]`, badge « #2.3 » — Go `model.SortKeys` / `CheckSortKeys` et `store/relation.go`, TS `sortKeys` / `sortRank` ; le socle ne connaît plus de clé `order`),
@@ -221,7 +223,7 @@ Production : images publiées par la CI sur ghcr.io (job `images`, tags `v*` et 
      401 si elle refuse un jeton ; `server/internal/handler/guards_test.go`, listes `handler/testdata/*.txt`), G3 rien
      en dur, G4 conventions des paquets (`server/internal/domains/guards_test.go`, `domains/testdata/*.txt`), G5 vues
      et composants testés, G6 taille des `.vue`, G7 `v-html` / `axios` / clés `x-*` aux endroits prévus, G8 fixtures,
-     G9 sélection par ligne de tableau, G17 vocabulaire commun des paquets (`domains/vocabulary_test.go`, `domains/testdata/vocabulary.txt`), G10 contrastes des jetons, G11 pagination affichée, G12 aucun texte sous 11 px, version majeure de Node,
+     G9 sélection par ligne de tableau, G17 vocabulaire commun des paquets (`domains/vocabulary_test.go`, `domains/testdata/vocabulary.txt`), G18 fermeture confirmée des dialogues de saisie, G10 contrastes des jetons, G11 pagination affichée, G12 aucun texte sous 11 px, version majeure de Node,
      version de Playwright (`web/src/conventions.test.ts`, listes `web/tests/*.json`), violations d'axe-core
      (`web/tests/a11y-known.json`), écarts de mise en page dans le navigateur (`web/e2e/connus.json`), variables d'environnement
      transmises par compose et présentées par `.env.example` (`server/config/deploy_test.go`). Corriger un écart
@@ -365,5 +367,7 @@ fiche d'un parent, « Scanner » et la fin d'un import ; sélection de lots `use
 et ses pendants publics, paramètre `parent` des listes de lots, réglage `group_by` — migration 044 —, `CollectionGroups`,
 manquants à compléter ou à souhaiter, montrés au seul propriétaire), puis **lot 7 le même jour** (fusion de doublons par un
 admin : `POST /items/{id}/merge` et son aperçu `dry_run`, paquet `itemmerge`, migration 045 `item_merges`, 404 `item_merged`
-qui mène à la fiche gardée, avis le plus récent gardé ; `ItemMergeDialog`). La 1.0 part d'une base
+qui mène à la fiche gardée, avis le plus récent gardé ; `ItemMergeDialog`), puis **lot 8 le 2026-12-24** (ergonomie : `lib/overlayBack.ts` — « retour » du
+navigateur ferme la fenêtre ouverte, avec sa confirmation —, garde G18, `x-help`, U-007 et U-060 à U-063, toutes les pages et
+axe-core dans les contrôles Playwright, U-067 à U-076). La 1.0 part d'une base
 vide : perte de données acceptée.

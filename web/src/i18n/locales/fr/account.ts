@@ -96,7 +96,6 @@ export default {
     create: "Créer une invitation",
     none: "Aucune invitation",
     by: "par {name}",
-    status: "État",
     pending: "En attente, jusqu'au {date}",
     used: "Utilisée par {name}",
     expired: "Expirée",
@@ -108,7 +107,6 @@ export default {
   users: {
     title: "Utilisateurs",
     help: "Comptes de l'instance : rôle, activation, réinitialisation du mot de passe (lien à transmettre, sans e-mail).",
-    account: "Compte",
     roleOf: "Rôle de {name}",
     active: "Actif",
     activeOf: "Compte de {name} actif",

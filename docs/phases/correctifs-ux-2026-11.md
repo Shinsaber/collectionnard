@@ -16,7 +16,7 @@ la base ni les paquets de domaine.
 ### Prises le 2026-11-15
 
 - **Sources externes** : peu employées (contributeurs), leur accessibilité sera reprise à leur ouverture aux membres.
-  U-007 et U-060 à U-063 restent ouverts, hors des lots.
+  U-007 et U-060 à U-063 restent ouverts, hors des lots (corrigés le 2026-12-24, lot 8 de la version 1.0).
 - **Ajout d'un item à une collection** : parcours à revoir en plusieurs étapes, pour des dialogues plus clairs et
   utilisables (lot 3).
 - Constats vus dans l'application : U-001, U-002, U-004 (captures : dialogue disparu, fond assombri), U-005, U-006.
@@ -502,8 +502,8 @@ l'iPhone (U-002, U-043) et la saisie d'une date au clavier (U-021).
 
 ## Hors de ces lots
 
-- **Sources externes** (décision du 2026-11-15) : U-007, U-060 à U-063, à reprendre à leur ouverture aux membres ; G9
-  garde l'entrée `ExternalWorkSearch` jusque-là.
+- **Sources externes** (décision du 2026-11-15) : U-007, U-060 à U-063, corrigés le 2026-12-24 par le lot 8 de la
+  version 1.0 ; la liste d'exceptions de G9 est vide.
 - **Dans [`idées.md`](../idées.md)** (décisions 1 et 7) : la dimension « ergonomie » de `/audit`, et les sorties
   d'une recherche d'ajout sans résultat (« Chercher dans tous les types », « Créer cet item »).
 - **Lecteurs d'écran réels** : un passage NVDA, VoiceOver et TalkBack sur les parcours principaux (connexion, ajout à

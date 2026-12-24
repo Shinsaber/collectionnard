@@ -67,7 +67,7 @@ const resetDialog = (w: W) =>
   w
     .findAllComponents({ name: "OneTimeLinkDialog" })
     .find((c) => String(c.props("title")).startsWith("Réinitialisation"))!;
-const rows = (w: W) => w.findAll('[data-test="users"] .el-table__row');
+const rows = (w: W) => w.findAll('[data-test="user-row"]');
 
 /** Répond à la dernière boîte de confirmation (ElMessageBox, montée dans `body`). */
 async function answer(confirmed: boolean) {
