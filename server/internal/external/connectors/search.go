@@ -118,6 +118,9 @@ func (c *Connector) SearchEditions(ctx context.Context, q model.ExternalEditionQ
 		}
 		var numbers []string
 		for _, v := range vols {
+			if len(setLinks(v)) == 0 && v.IsText() {
+				sets = append(sets, v) // a book of its own: a one-shot, an omnibus
+			}
 			for _, f := range setLinks(v) {
 				n := f.Get("0")
 				if bnf.ARK(n) == "" || matched[n] != nil {
@@ -136,9 +139,11 @@ func (c *Connector) SearchEditions(ctx context.Context, q model.ExternalEditionQ
 		}
 		if len(numbers) > 0 {
 			q := "bib.recordid any " + bnf.Quote(joinSpace(numbers))
-			if sets, _, err = c.BnF.Search(ctx, q, len(numbers)); err != nil {
+			found, _, err := c.BnF.Search(ctx, q, len(numbers))
+			if err != nil {
 				return nil, err
 			}
+			sets = append(sets, found...)
 		}
 	} else {
 		recs, _, err := c.BnF.Search(ctx, "bib.serialtitle all "+bnf.Quote(title), maxEditionHits)

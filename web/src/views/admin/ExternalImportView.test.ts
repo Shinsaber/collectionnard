@@ -12,6 +12,12 @@ import type {
 } from "@/api/types";
 import fixtures from "../../../tests/fixtures/seed-schemas.json";
 import { dragonBallPlan, MANGA } from "../../../tests/fixtures/external-plan";
+import {
+  freaksPlan,
+  ROUGE,
+  ROUGE_EDITION,
+} from "../../../tests/fixtures/freaks-plan";
+import ExternalPlanView from "@/components/external/ExternalPlanView.vue";
 import BatchAddDialog from "@/components/collection/BatchAddDialog.vue";
 import ExternalImportView from "./ExternalImportView.vue";
 
@@ -416,5 +422,64 @@ describe("ExternalImportView — corrections avant la simulation", () => {
     expect(req.overrides).toEqual({
       "bnf:cb43462118n": { number: 3, title: { fr: "Dragon Ball" } },
     });
+  });
+
+  // Version 1.0, lot 8d : une série dérivée n'est pas une édition de la série choisie.
+  it("refait l'aperçu quand l'œuvre d'une édition change, et garde la sélection", async () => {
+    api.searchWorks.mockResolvedValue([work]);
+    api.searchEditions.mockResolvedValue([
+      { ...edition, id: "ark:/12148/cb43537633p", title: "Rouge" },
+    ]);
+    const without = {
+      ...freaksPlan,
+      nodes: freaksPlan.nodes.filter((n) => n.key !== ROUGE),
+    };
+    api.preview.mockResolvedValue(without);
+    const w = mount(ExternalImportView, {
+      global: {
+        plugins: [ElementPlus],
+        stubs: { RouterLink: true, BatchAddDialog: true },
+      },
+    });
+    await flushPromises();
+    await w.findAll("input")[0]!.setValue("freaks squeele");
+    await w.findAll("form")[0]!.trigger("submit");
+    await flushPromises();
+    await w.get('[data-test="work-hits"] input[type="radio"]').setValue();
+    await flushPromises();
+    await w
+      .get('[data-test="edition-hits"] input[type="checkbox"]')
+      .setValue(true);
+    await button(w, "Aperçu").trigger("click");
+    await flushPromises();
+
+    const view = w.findComponent(ExternalPlanView);
+    const kept = view.props("modelValue").filter((k) => k !== ROUGE_EDITION);
+    view.vm.$emit("update:modelValue", kept); // édition décochée : elle le reste
+    const choice = { title: "Rouge", item_type_id: "t" };
+    api.preview.mockResolvedValue(freaksPlan);
+    view.vm.$emit("place", ROUGE_EDITION, choice);
+    await flushPromises();
+    const placed = {
+      work: "Q15051307",
+      editions: ["ark:/12148/cb43537633p"],
+      placements: { [ROUGE_EDITION]: choice },
+    };
+    expect(api.preview).toHaveBeenLastCalledWith("bd-manga", placed);
+    expect([...view.props("modelValue")].sort()).toEqual(
+      [...kept, ROUGE].sort(),
+    );
+
+    // Un aperçu en échec annule le choix : l'import part avec le précédent.
+    api.preview.mockRejectedValueOnce(new Error("down"));
+    view.vm.$emit("place", null, { title: "Label 619" });
+    await flushPromises();
+    api.importSelection.mockResolvedValue(report(true));
+    await button(w, "Simuler").trigger("click");
+    await flushPromises();
+    expect(api.importSelection.mock.calls[0]![1]).toMatchObject(placed);
+    expect(api.importSelection.mock.calls[0]![1]).not.toHaveProperty(
+      "universe",
+    );
   });
 });

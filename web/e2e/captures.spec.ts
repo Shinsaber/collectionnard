@@ -5,6 +5,7 @@ import { mkdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { test, type Page } from "@playwright/test";
 import { connecter, donnees, session, type Donnees } from "./donnees";
+import { ouvrirApercu, ouvrirOeuvre } from "./sources";
 
 const etiquette = (process.env.CAPTURES ?? "courant").replace(
   /[^\p{L}\p{N}_-]/gu,
@@ -168,6 +169,19 @@ const SCENES: Scene[] = [
       await champ.locator("input").press("Escape");
       await page.waitForTimeout(400);
     },
+  },
+  {
+    // L'œuvre de chaque édition d'un import, et son univers (version 1.0, lot 8d).
+    nom: "apercu-d-un-import",
+    compte: "admin",
+    chemin: () => "/admin/external-import",
+    ouvrir: ouvrirApercu,
+  },
+  {
+    nom: "oeuvre-d-une-edition",
+    compte: "admin",
+    chemin: () => "/admin/external-import",
+    ouvrir: ouvrirOeuvre,
   },
   {
     // Réglages d'une liste de valeurs dans l'éditeur de type (version 1.0, lot 8b).

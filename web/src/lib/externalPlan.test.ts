@@ -3,12 +3,24 @@ import {
   defaultSelection,
   effectiveAttributes,
   groupPlan,
+  keepSelection,
+  nodeTitle,
   parentRelation,
+  placementOf,
   selectedOverrides,
+  workOf,
   writtenCount,
 } from "./externalPlan";
 import type { ExternalNode } from "@/api/types";
 import { dragonBallPlan } from "../../tests/fixtures/external-plan";
+import {
+  COMIC,
+  FREAKS,
+  freaksPlan,
+  FREAKS_EDITION,
+  ROUGE,
+  ROUGE_EDITION,
+} from "../../tests/fixtures/freaks-plan";
 
 describe("externalPlan", () => {
   it("regroupe l'œuvre et ses auteurs, puis chaque édition avec éditeurs et tomes", () => {
@@ -101,5 +113,44 @@ describe("externalPlan", () => {
     expect(writtenCount(dragonBallPlan, keys, overrides)).toBe(6);
     expect(selectedOverrides(overrides, keys)).toEqual(overrides);
     expect(selectedOverrides(overrides, ["wikidata:Q15051307"])).toEqual({});
+  });
+
+  // Version 1.0, lot 8d : l'œuvre de chaque édition se choisit dans l'aperçu.
+  it("garde les choix faits quand l'aperçu est refait", () => {
+    const before = {
+      ...freaksPlan,
+      nodes: freaksPlan.nodes.filter((n) => n.key !== ROUGE),
+    };
+    // « Rouge » arrive cochée, l'édition décochée le reste, un nœud disparu est oublié.
+    expect(keepSelection(before, freaksPlan, [FREAKS, "parti"])).toEqual([
+      FREAKS,
+      ROUGE,
+    ]);
+    expect(
+      keepSelection(freaksPlan, before, [FREAKS, ROUGE, ROUGE_EDITION]),
+    ).toEqual([FREAKS, ROUGE_EDITION]);
+  });
+
+  it("dit l'œuvre d'une édition et le choix qui y rattache", () => {
+    const by = (key: string) => freaksPlan.nodes.find((n) => n.key === key)!;
+    expect(workOf(freaksPlan, by(ROUGE_EDITION))?.key).toBe(ROUGE);
+    expect(workOf(freaksPlan, by(FREAKS_EDITION))?.key).toBe(FREAKS);
+    expect(placementOf(by(FREAKS))).toEqual({});
+    expect(placementOf(by(ROUGE))).toEqual({
+      item_type_id: COMIC,
+      title: "Rouge",
+    });
+    expect(placementOf({ ...by(ROUGE), existing_item_id: "i1" })).toEqual({
+      item_id: "i1",
+    });
+  });
+
+  it("lit un titre par langue, simple ou absent", () => {
+    const n = (title: unknown) =>
+      ({ attributes: { title } }) as unknown as ExternalNode;
+    expect(nodeTitle(n({ fr: "Rouge", en: "Red" }), "en")).toBe("Red");
+    expect(nodeTitle(n({ en: "Red" }), "fr")).toBe("Red");
+    expect(nodeTitle(n("Rouge"), "fr")).toBe("Rouge");
+    expect(nodeTitle(n(undefined), "fr")).toBe("");
   });
 });

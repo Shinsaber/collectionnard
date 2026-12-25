@@ -31,6 +31,8 @@ type Catalog interface {
 	ListRelationTypes(ctx context.Context, pg model.Pagination, sourceTypeID, targetTypeID *uuid.UUID) ([]model.RelationType, int, error)
 	FindItemsByAttribute(ctx context.Context, itemTypeID uuid.UUID, path, values []string, fold bool) ([]model.Item, error)
 	ListRelationsBetween(ctx context.Context, ids []uuid.UUID) ([]model.ItemRelation, error)
+	GetItem(ctx context.Context, id uuid.UUID) (*model.Item, error)
+	ListItemRelations(ctx context.Context, itemID uuid.UUID, relationTypeID *uuid.UUID) ([]model.ItemRelation, error)
 }
 
 // profile: the kind of collection a connector imports. All share the planner
@@ -168,8 +170,9 @@ var (
 		profileGames:   {typeGame, typeGameRelease, typePlatform, typePublisher, typePerson, typeSaga},
 	}
 	// optionalTypeNames: types read when the instance has them. A credited person may
-	// already be an artist of the « music » package, and the other way round (matchPeople).
-	optionalTypeNames = []string{typePerson, typeArtist}
+	// already be an artist of the « music » package, and the other way round (matchPeople) ;
+	// an edition found among comics may be the one of a novel (placement.go).
+	optionalTypeNames = []string{typePerson, typeArtist, typeNovel}
 	relationTypeNames = map[profile][]string{
 		profileBDManga: {relContainsWork, relCredited, relPublishedAs, relPublishedBy, relContainsVolume},
 		profileNovels:  {relContainsWork, relCredited, relPublishedAs, relPublishedBy, relContainsVolume},

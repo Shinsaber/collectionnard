@@ -1,11 +1,12 @@
 <template>
   <ElTable :data="nodes" size="small" row-key="key">
-    <ElTableColumn width="50" align="center">
+    <ElTableColumn width="68" align="center">
       <template #header>
         <span class="sr-only">{{ t("admin.external.toImport") }}</span>
       </template>
       <template #default="{ row }">
         <ElCheckbox
+          class="justify-center pointer-coarse:min-w-11"
           :model-value="selected.has((row as ExternalNode).key)"
           :aria-label="
             t('admin.external.importIt', { name: label(row as ExternalNode) })
@@ -14,7 +15,10 @@
         />
       </template>
     </ElTableColumn>
-    <ElTableColumn :label="t('admin.external.item')" min-width="220">
+    <ElTableColumn
+      :label="t('admin.external.item')"
+      :min-width="isMobile ? 120 : 200"
+    >
       <template #default="{ row }">
         <!-- Rang porté par le lien au parent (numéro d'un épisode, piste d'un disque). -->
         <span
@@ -29,35 +33,42 @@
           class="ml-2 text-xs text-muted"
           >{{ relationText(row as ExternalNode) }}</span
         >
+        <span
+          v-if="isMobile"
+          class="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted"
+          data-test="node-details"
+        >
+          {{ typeName((row as ExternalNode).item_type_id) }}
+          <ExternalNodeTags
+            :node="row as ExternalNode"
+            :corrected="(row as ExternalNode).key in overrides"
+          />
+        </span>
       </template>
     </ElTableColumn>
-    <ElTableColumn :label="t('admin.external.type')" width="120">
+    <!-- Sur téléphone, type et état passent sous le nom : la ligne tient dans l'écran. -->
+    <ElTableColumn
+      v-if="!isMobile"
+      :label="t('admin.external.type')"
+      width="110"
+    >
       <template #default="{ row }">
         {{ typeName((row as ExternalNode).item_type_id) }}
       </template>
     </ElTableColumn>
-    <ElTableColumn :label="t('admin.external.status')" width="190">
+    <ElTableColumn
+      v-if="!isMobile"
+      :label="t('admin.external.status')"
+      width="180"
+    >
       <template #default="{ row }">
-        <ElTag size="small" :type="STATUS_TAG[(row as ExternalNode).status]">{{
-          t(`admin.external.statuses.${(row as ExternalNode).status}`)
-        }}</ElTag>
-        <ElTag
-          v-if="(row as ExternalNode).note"
-          size="small"
-          type="warning"
-          class="ml-1"
-          >{{ t(`admin.external.notes.${(row as ExternalNode).note}`) }}</ElTag
-        >
-        <ElTag
-          v-if="(row as ExternalNode).key in overrides"
-          size="small"
-          type="primary"
-          class="ml-1"
-          >{{ t("admin.external.edit.corrected") }}</ElTag
-        >
+        <ExternalNodeTags
+          :node="row as ExternalNode"
+          :corrected="(row as ExternalNode).key in overrides"
+        />
       </template>
     </ElTableColumn>
-    <ElTableColumn width="50" align="center">
+    <ElTableColumn width="68" align="center">
       <template #header>
         <span class="sr-only">{{ t("common.actions") }}</span>
       </template>
@@ -77,15 +88,17 @@
         </ElButton>
       </template>
     </ElTableColumn>
-    <ElTableColumn width="50" align="center">
+    <ElTableColumn width="68" align="center">
       <template #header>
         <span class="sr-only">{{ t("admin.external.source") }}</span>
       </template>
       <template #default="{ row }">
         <a
+          v-if="(row as ExternalNode).source_url"
           :href="(row as ExternalNode).source_url"
           target="_blank"
           rel="noopener noreferrer"
+          class="inline-flex size-6 items-center justify-center pointer-coarse:size-11"
           :aria-label="t('admin.external.openSource')"
           ><i class="pi pi-external-link" aria-hidden="true"></i
         ></a>
@@ -99,6 +112,8 @@
 // de la relation au parent (rôles d'une personne), type, état face au catalogue, source.
 import { useI18n } from "vue-i18n";
 import { useLang } from "@/composables/useLang";
+import { MOBILE_QUERY, useMediaQuery } from "@/composables/useMediaQuery";
+import ExternalNodeTags from "./ExternalNodeTags.vue";
 import { useMetaTypes } from "@/stores/metaTypes";
 import {
   fieldValue,
@@ -113,12 +128,7 @@ import {
   parentRelation,
   type Overrides,
 } from "@/lib/externalPlan";
-import type {
-  ExternalNode,
-  ExternalNodeStatus,
-  ExternalPlan,
-  ExternalRelation,
-} from "@/api/types";
+import type { ExternalNode, ExternalPlan, ExternalRelation } from "@/api/types";
 
 const props = defineProps<{
   plan: ExternalPlan;
@@ -134,12 +144,7 @@ const emit = defineEmits<{
   edit: [node: ExternalNode];
 }>();
 
-const STATUS_TAG: Record<ExternalNodeStatus, "success" | "warning" | "info"> = {
-  new: "success",
-  update: "warning",
-  unchanged: "info",
-};
-
+const isMobile = useMediaQuery(MOBILE_QUERY);
 const { t } = useI18n();
 const { lang } = useLang();
 const metaTypes = useMetaTypes();

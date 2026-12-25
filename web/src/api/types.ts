@@ -1311,11 +1311,27 @@ export interface ExternalEditionHit {
 export interface ExternalImportRequest {
   work?: string;
   editions?: string[];
+  /** Œuvre de chaque édition, par clé du nœud de l'édition ; à défaut, celle que le serveur propose. */
+  placements?: Record<string, ExternalPlacement>;
+  /** Univers des œuvres ; objet vide : aucun. */
+  universe?: ExternalUniverse;
   /** Import seulement : clés des nœuds à écrire. */
   selected?: string[];
   /** Import seulement : attributs corrigés dans l'aperçu (clé de nœud → attributs complets). */
   overrides?: Record<string, Record<string, unknown>>;
   /** `propose` seulement : titre de la proposition. */
+  title?: string;
+}
+
+/** Item du catalogue, ou nouvelle œuvre (type et titre), ou objet vide : l'œuvre choisie à la recherche. */
+export interface ExternalPlacement {
+  item_id?: string;
+  item_type_id?: string;
+  title?: string;
+}
+
+export interface ExternalUniverse {
+  item_id?: string;
   title?: string;
 }
 
@@ -1341,6 +1357,7 @@ export interface ExternalNode {
   /** Sélection par défaut. */
   selected: boolean;
   parent?: string;
+  /** Vide pour un item du catalogue et pour un univers proposé. */
   source_url: string;
   note?: "reprint" | "variant" | "no_number";
 }
@@ -1358,6 +1375,8 @@ export interface ExternalPlan {
   retrieved_at: string;
   nodes: ExternalNode[];
   relations: ExternalRelation[];
+  /** Présent quand l'œuvre de chaque édition et l'univers se choisissent. */
+  placement?: { work_type_ids: string[]; universe_type_id: string };
 }
 
 /** Rapport de POST /external/{connector}/import : celui de /import + l'id de chaque item écrit. */

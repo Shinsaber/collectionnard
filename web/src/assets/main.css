@@ -109,6 +109,10 @@
   --el-color-danger-light-8: #ecd6d5;
   --el-color-danger-light-9: #f6ebea;
   --el-color-danger-dark-2: #82291f;
+  /* Texte des étiquettes, étapes et messages : ceux d'Element Plus restent sous 3:1 en clair (version 1.0, lot 8d). */
+  --el-color-success: #3a7320;
+  --el-color-warning: #85560a;
+  --el-color-info: #5d626b;
 
   --el-font-family:
     "Schibsted Grotesk Variable", ui-sans-serif, system-ui, sans-serif;

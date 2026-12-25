@@ -400,6 +400,26 @@ Livré le 2026-12-25, après la question du mainteneur : « comment gérer un li
 
 Changement cassant : `language` devient `languages`. Une base d'essai se recrée.
 
+## Univers et séries dérivées (lot 8d)
+
+Livré le 2026-12-25, après la question du mainteneur : *Funérailles* ou *Rouge*, séries dérivées de *Freaks' Squeele*, étaient
+importées comme des éditions de celle-ci. Le modèle ne change pas : **une autre histoire est une autre œuvre, la même histoire
+republiée est une autre Édition**, et un Univers réunit les œuvres.
+
+- **Œuvre de chaque édition** (connecteur `bd-manga`) : l'aperçu la propose et permet d'en changer (une œuvre de l'aperçu, une
+  nouvelle, un item du catalogue). Dans l'ordre : l'œuvre que l'édition a déjà au catalogue ; l'œuvre choisie quand les titres
+  concordent, mots d'édition mis à part (« perfect edition », « l'intégrale », « Une aventure d'… ») ; sinon une nouvelle œuvre
+  au titre de l'édition, avec les auteurs de la notice. Une édition importée seule a donc toujours son œuvre.
+- **Univers** : proposé dès que l'aperçu compte plusieurs œuvres (celui de Wikidata, sinon celui où l'une d'elles se trouve
+  déjà, sinon un nouveau au titre de la première) ; il se change ou se retire.
+- **Recherche** : Wikidata classe certaines BD en « série de livres » ; elles sont trouvées quand leur description parle de BD,
+  de comics ou de manga. Un livre hors de toute série (*Masiko*, une intégrale) se trouve par son ISBN.
+- **Limite** : la BnF ne dit pas quelles séries sont dérivées, et un même titre peut cacher un roman (« Freaks squeele »,
+  O. Bruneau) : l'aperçu se relit. Une édition mal rangée se corrige par ses relations ; pas d'action dédiée (décision du
+  mainteneur).
+- **Rendu** : l'aperçu, contrôlé pour la première fois dans un navigateur, tient sur un téléphone (type et état sous le nom,
+  cibles de 44 px) ; les étiquettes, étapes et messages verts, orange et gris atteignent 4,5:1 en thème clair.
+
 ## Lots
 
 | Lot | Contenu |
@@ -416,6 +436,7 @@ Changement cassant : `language` devient `languages`. Une base d'essai se recrée
 | **8 — Ergonomie** (livré le 2026-12-24) | « Retour » du navigateur, U-007 et U-060 à U-063, aide des champs, passe sur toutes les pages. |
 | **8b — Réimpressions et versions** (livré le 2026-12-25) | Listes de valeurs, compte par place, variante du tome, tirage de l'exemplaire. |
 | **8c — Langues** (livré le 2026-12-25) | Plusieurs langues par édition, dites dans son libellé et choisies par leur nom. |
+| **8d — Univers et séries dérivées** (livré le 2026-12-25) | Œuvre de chaque édition choisie dans l'aperçu d'un import, univers proposé. |
 | **9 — Nettoyage** | Migrations réunies en une seule, documents de phases condensés, historique de `CLAUDE.md` sorti vers un journal des versions. |
 | **10 — Sortie** | `/audit tout`, correctifs, v1.0.0. |
 

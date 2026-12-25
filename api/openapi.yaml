@@ -3690,6 +3690,21 @@ components:
           description: |
             Éditions — ARK BnF (`^ark:/12148/cb[0-9]{8,9}[0-9bcdfghjkmnpqrstvwxz]$`, leurs tomes sont proposés) ou MBID
             de parutions (leurs pistes, labels et artistes sont proposés ; sans `work`, l'album vient de la parution).
+        placements:
+          type: object
+          description: |
+            Œuvre de chaque édition (`bd-manga` seulement) : clé du nœud de l'édition → choix. Sans choix, l'aperçu
+            propose l'œuvre que l'édition a déjà au catalogue, sinon `work` quand les titres concordent, sinon une
+            nouvelle œuvre du titre de l'édition.
+          additionalProperties: { $ref: "#/components/schemas/ExternalPlacement" }
+        universe:
+          type: object
+          description: |
+            Univers qui réunit les œuvres (`bd-manga` seulement) : `item_id` (item du catalogue) ou `title` (nouvel
+            univers) ; objet vide = aucun. Absent, un univers est proposé dès que l'aperçu compte plusieurs œuvres.
+          properties:
+            item_id: { type: string, format: uuid }
+            title: { type: string }
         selected:
           type: array
           items: { type: string }
@@ -3708,6 +3723,15 @@ components:
       example:
         work: Q15051307
         editions: ["ark:/12148/cb343384394"]
+    ExternalPlacement:
+      type: object
+      description: |
+        Œuvre d'une édition : `item_id` (item du catalogue), ou `item_type_id` et `title` (nouvelle œuvre, commune aux
+        éditions de même titre), ou objet vide (l'œuvre `work` de la sélection).
+      properties:
+        item_id: { type: string, format: uuid }
+        item_type_id: { type: string, format: uuid }
+        title: { type: string }
     ExternalNode:
       type: object
       description: |
@@ -3718,7 +3742,7 @@ components:
       properties:
         key:
           type: string
-          description: Identifiant du nœud (`wikidata:Q…`, `bnf:cb…`, `publisher:<nom>`).
+          description: Identifiant du nœud (`wikidata:Q…`, `bnf:cb…`, `publisher:<nom>`, `work:…`, `universe:…`, `item:<id>`).
         role:
           type: string
           enum: [work, universe, person, edition, season, publisher, volume]
@@ -3734,7 +3758,7 @@ components:
           type: boolean
           description: Sélection par défaut (faux pour une réimpression ou un tome sans numéro).
         parent: { type: string, description: Clé du nœud dont il dépend (affichage en arbre). }
-        source_url: { type: string, format: uri }
+        source_url: { type: string, description: "Adresse de la fiche source ; vide pour un item du catalogue et pour un univers proposé." }
         note:
           type: string
           enum: [reprint, variant, no_number]
@@ -3755,6 +3779,13 @@ components:
         retrieved_at: { type: string, format: date, description: Date de récupération (écrite dans `sources`). }
         nodes: { type: array, items: { $ref: "#/components/schemas/ExternalNode" } }
         relations: { type: array, items: { $ref: "#/components/schemas/ExternalRelation" } }
+        placement:
+          type: object
+          description: Présent quand l'œuvre de chaque édition et l'univers se choisissent (`placements`, `universe`).
+          required: [work_type_ids, universe_type_id]
+          properties:
+            work_type_ids: { type: array, items: { type: string, format: uuid }, description: Types possibles d'une œuvre. }
+            universe_type_id: { type: string, format: uuid }
     ExternalImportReport:
       allOf:
         - $ref: "#/components/schemas/ImportReport"

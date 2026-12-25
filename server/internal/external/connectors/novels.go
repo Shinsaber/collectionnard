@@ -422,7 +422,7 @@ func fold(s string) string {
 		switch {
 		case r >= 'a' && r <= 'z', r >= '0' && r <= '9':
 			b.WriteRune(r)
-		case r == ' ' || r == '\'' || r == '-':
+		case r == ' ' || r == '\'' || r == '’' || r == '-':
 			b.WriteRune(' ')
 		}
 	}
@@ -486,7 +486,7 @@ func (p *planner) addNovelEdition(ctx context.Context, ark, workKey string) erro
 		})
 		p.link(relPublishedBy, edition.key, pub.key, map[string]any{"roles": []any{"publisher"}})
 	}
-	p.addContributors(rec, edition)
+	p.addContributors(rec, edition, contributorRoles)
 	if len(vols) == 0 {
 		p.addOnlyVolume(rec, lang, novelTitle(rec), edition)
 		return nil
@@ -508,15 +508,15 @@ func bindingFormat(s string) string {
 	return ""
 }
 
-// addContributors adds the translators, illustrators and preface writers of an
-// edition (7XX with a relator code of contributorRoles), one relation per person.
-func (p *planner) addContributors(rec *bnf.Record, edition *node) {
+// addContributors credits a node, edition or work, with the people of a record
+// (7XX with a relator code of codes), one relation per person.
+func (p *planner) addContributors(rec *bnf.Record, credited *node, codes map[string]string) {
 	roles := map[string][]any{}
 	var order []string
 	people := map[string]map[string]any{}
 	for _, tag := range []string{"700", "701", "702"} {
 		for _, f := range rec.Tagged(tag) {
-			role := contributorRoles[f.Get("4")]
+			role := codes[f.Get("4")]
 			last := strings.TrimSpace(f.Get("a"))
 			if role == "" || last == "" {
 				continue
@@ -546,12 +546,40 @@ func (p *planner) addContributors(rec *bnf.Record, edition *node) {
 		if ids, ok := attrs["external_ids"].(map[string]any); ok {
 			keys = bnfKeys(ids["bnf_ark"].(string))
 		}
-		person := p.add(&node{
-			key: key, role: model.NodePerson, typeID: p.d.typeID(typePerson),
-			attrs: attrs, keys: keys, selected: true, parent: edition.key, sourceURL: edition.sourceURL,
-		})
-		p.link(relCredited, edition.key, person.key, map[string]any{"roles": roles[key]})
+		person := p.samePerson(attrs)
+		if person == nil {
+			person = p.add(&node{
+				key: key, role: model.NodePerson, typeID: p.d.typeID(typePerson),
+				attrs: attrs, keys: keys, selected: true, parent: credited.key, sourceURL: credited.sourceURL,
+			})
+		}
+		p.link(relCredited, credited.key, person.key, map[string]any{"roles": roles[key]})
 	}
+}
+
+// samePerson returns the person of the plan a BnF record names: same authority
+// record, else same name. Wikidata does not always tell the BnF identifier.
+func (p *planner) samePerson(attrs map[string]any) *node {
+	name := func(a map[string]any) string {
+		return fold(stringAt(a, []string{"first_name"}) + " " + stringAt(a, []string{"last_name"}))
+	}
+	ark := []string{"external_ids", "bnf_ark"}
+	for _, n := range p.nodes {
+		if n.role != model.NodePerson {
+			continue
+		}
+		a, b := stringAt(n.attrs, ark), stringAt(attrs, ark)
+		if a != "" && b != "" {
+			if a == b {
+				return n
+			}
+			continue
+		}
+		if name(n.attrs) == name(attrs) {
+			return n
+		}
+	}
+	return nil
 }
 
 func slicesContainsAny(s []any, v any) bool {

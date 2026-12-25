@@ -82,6 +82,8 @@
         v-model:overrides="overrides"
         :plan="plan"
         :connector="connector"
+        :busy="busy"
+        @place="changePlace"
       />
       <div class="mt-4 flex flex-wrap gap-2">
         <ElButton @click="step = 0">{{ t("admin.external.back") }}</ElButton>
@@ -167,8 +169,10 @@ import { useNotify } from "@/composables/useNotify";
 import { importedCandidates } from "@/lib/batch";
 import { useConfirmDialog } from "@/composables/useConfirmDialog";
 import { useMetaTypes } from "@/stores/metaTypes";
+import { usePlacements } from "@/composables/usePlacements";
 import {
   defaultSelection,
+  keepSelection,
   selectedOverrides,
   writtenCount,
   type Overrides,
@@ -186,6 +190,7 @@ import type {
   ExternalEditionHit,
   ExternalImportReport,
   ExternalImportRequest,
+  ExternalPlacement,
   ExternalPlan,
   ExternalWorkHit,
   ImportEntity,
@@ -219,6 +224,7 @@ const editions = ref<ExternalEditionHit[]>([]);
 const plan = ref<ExternalPlan | null>(null);
 const selected = ref<string[]>([]);
 const overrides = ref<Overrides>({});
+const placements = usePlacements();
 const report = ref<ExternalImportReport | null>(null);
 const busy = ref(false);
 // Connecteur courant ; la liste vient du serveur (seuls les connecteurs embarqués).
@@ -253,6 +259,7 @@ function request(withSelection: boolean): ExternalImportRequest {
   return {
     work: work.value?.id,
     editions: editions.value.map((e) => e.id),
+    ...placements.request(),
     ...(withSelection
       ? {
           selected: selected.value,
@@ -264,6 +271,7 @@ function request(withSelection: boolean): ExternalImportRequest {
 
 async function loadPreview() {
   busy.value = true;
+  placements.keepFor(editions.value.map((e) => e.id));
   try {
     plan.value = await externalApi.preview(connector.value, request(false));
     selected.value = defaultSelection(plan.value);
@@ -271,6 +279,24 @@ async function loadPreview() {
     report.value = null;
     step.value = 1;
   } catch (e) {
+    notifyError(e, t("admin.external.previewFailed"));
+  } finally {
+    busy.value = false;
+  }
+}
+
+/** Œuvre d'une édition ou univers changés (version 1.0, lot 8d) : aperçu refait, choix et corrections gardés. */
+async function changePlace(edition: string | null, choice: ExternalPlacement) {
+  const before = plan.value;
+  if (!before) return;
+  const undo = placements.place(edition, choice);
+  busy.value = true;
+  try {
+    const after = await externalApi.preview(connector.value, request(false));
+    selected.value = keepSelection(before, after, selected.value);
+    plan.value = after;
+  } catch (e) {
+    undo();
     notifyError(e, t("admin.external.previewFailed"));
   } finally {
     busy.value = false;
@@ -365,6 +391,7 @@ function restart() {
   plan.value = null;
   selected.value = [];
   overrides.value = {};
+  placements.reset();
   report.value = null;
 }
 </script>

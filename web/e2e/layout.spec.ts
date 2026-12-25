@@ -6,6 +6,7 @@ import { expect, test, type Page as Onglet } from "@playwright/test";
 import { connecter, donnees, session, type Donnees } from "./donnees";
 import { mesurer } from "./mesures";
 import { axe } from "./axe";
+import { ouvrirApercu, ouvrirOeuvre } from "./sources";
 
 const connus = JSON.parse(
   readFileSync(new URL("connus.json", import.meta.url), "utf8"),
@@ -320,6 +321,20 @@ const PAGES: Page[] = [
       await expect(champ).toContainText("Français");
       await expect(champ).toContainText("Anglais");
     },
+    racine: ".el-dialog",
+  },
+  {
+    // L'œuvre de chaque édition d'un import, et son univers (version 1.0, lot 8d).
+    nom: "aperçu d'un import",
+    chemin: () => "/admin/external-import",
+    compte: "admin",
+    ouvrir: ouvrirApercu,
+  },
+  {
+    nom: "œuvre d'une édition importée",
+    chemin: () => "/admin/external-import",
+    compte: "admin",
+    ouvrir: ouvrirOeuvre,
     racine: ".el-dialog",
   },
   {

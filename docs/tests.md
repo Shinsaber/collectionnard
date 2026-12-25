@@ -127,7 +127,8 @@ les autres mesures n'ont pas bougé. Lot D : plancher de `handler` relevé à **
 79,6 %, `store` 76,3 %. Lot E (2026-11-13), les trois cibles dépassées : ensemble **84 %** (84,3 %), `handler`
 **82 %** (82,0 %), `store` **84 %** (84,2 %). Les cibles sont atteintes : ce sont désormais les planchers qui comptent.
 Lot B de l'audit du 2026-12-21 (2026-12-22) : `dbmigrate` relevé à **75 %** (75,9 %, tests du rôle applicatif). Lot D
-de la même branche : `handler` relevé à **84 %** (84,2 %, compte relu à chaque requête) ; ensemble 85,2 %.
+de la même branche : `handler` relevé à **84 %** (84,2 %, compte relu à chaque requête) ; ensemble 85,2 %. Lot 8d de la version 1.0 (2026-12-25) : ensemble **86 %**
+(86,0 %), `connectors` **85 %** (85,0 %).
 
 `handler` et `store` portent les deux tiers des instructions : ce sont eux qui font l'ensemble.
 

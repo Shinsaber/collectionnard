@@ -49,6 +49,7 @@ type relation struct {
 type planner struct {
 	c     *Connector
 	d     *domain
+	req   model.ExternalImportRequest
 	today string
 	nodes []*node
 	byKey map[string]*node
@@ -127,10 +128,14 @@ func (c *Connector) plan(ctx context.Context, req model.ExternalImportRequest) (
 			}
 		}
 	}
+	if err := c.checkPlacements(req); err != nil {
+		return nil, err
+	}
 	p, err := c.newPlanner(ctx)
 	if err != nil {
 		return nil, err
 	}
+	p.req = req
 	workKey := ""
 	addWork, addEdition := p.addWork, p.addEdition
 	switch c.profile {
@@ -152,6 +157,11 @@ func (c *Connector) plan(ctx context.Context, req model.ExternalImportRequest) (
 	}
 	for _, ark := range slices.Compact(slices.Clone(req.Editions)) {
 		if err := addEdition(ctx, ark, workKey); err != nil {
+			return nil, err
+		}
+	}
+	if c.profile == profileBDManga {
+		if err := p.placeUniverse(ctx); err != nil {
 			return nil, err
 		}
 	}
@@ -409,6 +419,14 @@ func (p *planner) public() *model.ExternalPlan {
 			er.ExistingID = &id
 		}
 		out.Relations = append(out.Relations, er)
+	}
+	if p.c.profile == profileBDManga {
+		out.Placement = &model.ExternalPlacementTypes{UniverseTypeID: p.d.typeID(typeUniverse)}
+		for _, name := range placedWorks {
+			if t := p.d.types[name]; t != nil {
+				out.Placement.WorkTypeIDs = append(out.Placement.WorkTypeIDs, t.ID)
+			}
+		}
 	}
 	return out
 }

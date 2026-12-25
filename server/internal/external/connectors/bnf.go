@@ -79,6 +79,9 @@ func (p *planner) addEdition(ctx context.Context, ark, workKey string) error {
 	if err != nil {
 		return err
 	}
+	if workKey, err = p.placeEdition(ctx, set, ark, workKey); err != nil {
+		return err
+	}
 	lang := recordLanguage(set)
 	attrs := map[string]any{
 		"title":        map[string]any{lang: editionTitle(set)},

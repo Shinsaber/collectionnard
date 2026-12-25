@@ -1,7 +1,12 @@
 // Lecture de l'aperçu d'un import externe (POST /external/bd-manga/preview) : regroupement
 // pour l'affichage, sélection par défaut, relation qui rattache un nœud à son parent.
 // Le vocabulaire (`role`) est celui du connecteur, pas des ItemTypes : aucun type n'est codé ici.
-import type { ExternalNode, ExternalPlan, ExternalRelation } from "@/api/types";
+import type {
+  ExternalNode,
+  ExternalPlacement,
+  ExternalPlan,
+  ExternalRelation,
+} from "@/api/types";
 
 export interface EditionGroup {
   edition: ExternalNode;
@@ -39,6 +44,47 @@ export function groupPlan(plan: ExternalPlan): PlanGroups {
 /** Clés sélectionnées par défaut (hors tomes au numéro déjà pris, versions à part et tomes sans numéro). */
 export function defaultSelection(plan: ExternalPlan): string[] {
   return plan.nodes.filter((n) => n.selected).map((n) => n.key);
+}
+
+/**
+ * Sélection gardée quand l'aperçu est refait (œuvre d'une édition changée) : les choix faits restent, les nœuds
+ * nouveaux prennent leur état par défaut, ceux qui ont disparu sont oubliés.
+ */
+export function keepSelection(
+  before: ExternalPlan,
+  after: ExternalPlan,
+  selected: string[],
+): string[] {
+  const known = new Set(before.nodes.map((n) => n.key));
+  const on = new Set(selected);
+  return after.nodes
+    .filter((n) => (known.has(n.key) ? on.has(n.key) : n.selected))
+    .map((n) => n.key);
+}
+
+/** Œuvre d'une édition dans l'aperçu. */
+export function workOf(
+  plan: ExternalPlan,
+  edition: ExternalNode,
+): ExternalNode | undefined {
+  return plan.nodes.find((n) => n.role === "work" && n.key === edition.parent);
+}
+
+/** Titre d'un nœud, dans la langue voulue de préférence. */
+export function nodeTitle(node: ExternalNode, lang: string): string {
+  const title = node.attributes.title;
+  if (typeof title === "string") return title;
+  const texts = (title ?? {}) as Record<string, string>;
+  return texts[lang] || Object.values(texts).find(Boolean) || "";
+}
+
+/** Choix envoyé pour rattacher une édition à une œuvre de l'aperçu ; `{}` : celle choisie à la recherche. */
+export function placementOf(work: ExternalNode): ExternalPlacement {
+  if (work.existing_item_id) return { item_id: work.existing_item_id };
+  // Œuvre tirée d'une notice d'édition : retrouvée par son type et son titre.
+  if (work.key.startsWith("work:"))
+    return { item_type_id: work.item_type_id, title: nodeTitle(work, "fr") };
+  return {};
 }
 
 /** Relation qui relie un nœud à son parent (ex. rôles d'une personne sur l'œuvre). */

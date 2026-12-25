@@ -62,6 +62,12 @@ type ExternalVolumeHit struct {
 type ExternalImportRequest struct {
 	Work     string   `json:"work,omitempty"`     // Wikidata QID, MusicBrainz release group
 	Editions []string `json:"editions,omitempty"` // BnF ARKs, MusicBrainz releases
+	// Placements: the work of an edition, by node key of the edition, when it is not
+	// the one proposed (BD / Manga; version 1.0, lot 8d).
+	Placements map[string]ExternalPlacement `json:"placements,omitempty"`
+	// Universe gathers the works of the selection: an item, or the title of a new
+	// one; empty for none, nil for the one proposed.
+	Universe *ExternalUniverse `json:"universe,omitempty"`
 	// Selected lists the node keys to write (import only).
 	Selected []string `json:"selected,omitempty"`
 	// Overrides replaces the attributes of selected nodes (corrections made in
@@ -69,6 +75,26 @@ type ExternalImportRequest struct {
 	Overrides map[string]json.RawMessage `json:"overrides,omitempty"`
 	// Title of the proposal (POST /external/{connector}/propose only, P4-3b).
 	Title string `json:"title,omitempty"`
+}
+
+// ExternalPlacement is the work of an edition: an item of the catalogue, or a new
+// work (type and title), or neither: the selected work.
+type ExternalPlacement struct {
+	ItemID     *uuid.UUID `json:"item_id,omitempty"`
+	ItemTypeID *uuid.UUID `json:"item_type_id,omitempty"`
+	Title      string     `json:"title,omitempty"`
+}
+
+// ExternalUniverse is the universe chosen for the works of a selection.
+type ExternalUniverse struct {
+	ItemID *uuid.UUID `json:"item_id,omitempty"`
+	Title  string     `json:"title,omitempty"`
+}
+
+// ExternalPlacementTypes: the item types the works and the universe of a plan can have.
+type ExternalPlacementTypes struct {
+	WorkTypeIDs    []uuid.UUID `json:"work_type_ids"`
+	UniverseTypeID uuid.UUID   `json:"universe_type_id"`
 }
 
 // Roles of the nodes of a plan (vocabulary of the connector, translated by the client).
@@ -102,6 +128,8 @@ type ExternalPlan struct {
 	RetrievedAt string             `json:"retrieved_at"`
 	Nodes       []ExternalNode     `json:"nodes"`
 	Relations   []ExternalRelation `json:"relations"`
+	// Placement is set when the work of each edition, and the universe, can be chosen.
+	Placement *ExternalPlacementTypes `json:"placement,omitempty"`
 }
 
 // ExternalNode is an item to create or complete. Attributes are those that

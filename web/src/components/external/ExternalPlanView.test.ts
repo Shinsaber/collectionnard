@@ -6,6 +6,8 @@ import { defaultSelection, type Overrides } from "@/lib/externalPlan";
 import { useMetaTypes } from "@/stores/metaTypes";
 import fixtures from "../../../tests/fixtures/seed-schemas.json";
 import { dragonBallPlan } from "../../../tests/fixtures/external-plan";
+import { freaksPlan, ROUGE_EDITION } from "../../../tests/fixtures/freaks-plan";
+import ExternalPlacementDialog from "./ExternalPlacementDialog.vue";
 
 vi.mock("@/api/client", () => {
   const list = (prefix: string) => async () => {
@@ -16,6 +18,7 @@ vi.mock("@/api/client", () => {
   };
   return {
     extractApiError: () => ({ message: "" }),
+    itemApi: { list: async () => ({ data: [], total: 0 }) },
     itemTypeApi: { list: list("b") },
     relationTypeApi: { list: list("c") },
   };
@@ -182,5 +185,36 @@ describe("ExternalPlanView", () => {
       [{ "wikidata:Q208582": overrides["wikidata:Q208582"] }],
     ]);
     expect(w.emitted("update:modelValue")).toBeUndefined();
+  });
+
+  // Version 1.0, lot 8d.
+  it("montre l'œuvre de chaque édition et l'univers, et transmet le choix", async () => {
+    const w = await mountPlan();
+    // Un connecteur qui ne le propose pas n'en montre rien.
+    expect(w.find('[data-test="place-edition"]').exists()).toBe(false);
+
+    await w.setProps({
+      plan: freaksPlan,
+      modelValue: defaultSelection(freaksPlan),
+    });
+    const names = w
+      .findAll('[data-test="place-edition"] [data-test="placement-name"]')
+      .map((n) => n.text());
+    expect(names).toEqual(["Freaks' Squeele", "Rouge"]);
+    expect(w.get('[data-test="place-universe"]').text()).toContain(
+      "Freaks' Squeele",
+    );
+
+    const dialog = w.findComponent(ExternalPlacementDialog);
+    await w.findAll('[data-test="place-edition"] button')[1]!.trigger("click");
+    expect(dialog.props("edition")?.key).toBe(ROUGE_EDITION);
+    dialog.vm.$emit("save", {});
+    await w.get('[data-test="place-universe"] button').trigger("click");
+    expect(dialog.props("edition")).toBeNull();
+    dialog.vm.$emit("save", { title: "Label 619" });
+    expect(w.emitted("place")).toEqual([
+      [ROUGE_EDITION, {}],
+      [null, { title: "Label 619" }],
+    ]);
   });
 });

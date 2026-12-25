@@ -42,3 +42,6 @@ func PlanVolumes(ctx context.Context, c *Connector, records []bnf.Record, set st
 	}
 	return p.public(), nil
 }
+
+// SameWork exposes sameWork to the tests.
+func SameWork(title string, work map[string]any) bool { return sameWork(title, work) }

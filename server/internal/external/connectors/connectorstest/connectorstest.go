@@ -37,6 +37,13 @@ var sruAnswers = map[string]string{
 	`bib.fuzzyIsbn all "9782876952058"`:                        "bnf_isbn.xml",
 	`bib.recordid any "34338597 34338439"`:                     "bnf_isbn_sets.xml",
 	`bib.serialtitle all "dragon ball"`:                        "bnf_serialtitle.xml",
+	// Freaks' Squeele (version 1.0, lot 8d): a series, two spin-offs and a one-shot.
+	`bib.recordid all "41332250"`:                              "freaks_set.xml",
+	`bib.recordid all "43663225"`:                              "freaks_funerailles_set.xml",
+	`bib.recordid all "43537633"`:                              "freaks_rouge_set.xml",
+	`bib.ens2bib all "43537633" or bib.col2bib all "43537633"`: "freaks_rouge_volumes.xml",
+	`bib.fuzzyIsbn all "9782359107449"`:                        "freaks_masiko_isbn.xml",
+	`bib.recordid all "44289007"`:                              "freaks_masiko_isbn.xml",
 	// Romans (P3-3) : L'Étranger (BnF œuvre 11958514), Les Misérables (13516296, édition Pocket 45767941).
 	`bib.work2bib all "11958514"`:          "novel_work2bib.xml",
 	`bib.recordid all "43662393"`:          "novel_folio.xml",
@@ -107,7 +114,7 @@ func NewSources(t testing.TB) *Sources {
 	var entities struct {
 		Entities map[string]json.RawMessage `json:"entities"`
 	}
-	for _, name := range []string{"wikidata_entities.json", "wikidata_entities_novels.json", "wikidata_entities_films.json", "wikidata_entities_series.json", "wikidata_entities_games.json", "wikidata_entities_games_relatives.json"} {
+	for _, name := range []string{"wikidata_entities.json", "wikidata_entities_novels.json", "wikidata_entities_films.json", "wikidata_entities_series.json", "wikidata_entities_games.json", "wikidata_entities_games_relatives.json", "wikidata_entities_freaks.json"} {
 		if err := json.Unmarshal(testdata(t, name), &entities); err != nil {
 			t.Fatal(err)
 		}
@@ -117,6 +124,7 @@ func NewSources(t testing.TB) *Sources {
 	searchFilms := testdata(t, "wikidata_search_films.json")
 	searchFilmBnF := testdata(t, "wikidata_search_film_bnf.json")
 	searchSeries := testdata(t, "wikidata_search_series.json")
+	searchFreaks := testdata(t, "wikidata_search_freaks.json")
 	searchGames := testdata(t, "wikidata_search_games.json")
 	searchGamesMK8 := testdata(t, "wikidata_search_games_mk8.json")
 	s := &Sources{}
@@ -133,6 +141,9 @@ func NewSources(t testing.TB) *Sources {
 			switch q.Get("action") {
 			case "query":
 				switch srsearch := q.Get("srsearch"); {
+				case strings.HasPrefix(srsearch, "freaks squeele"):
+					_, _ = w.Write(searchFreaks)
+					return
 				case strings.Contains(srsearch, "P268=14404106q"):
 					_, _ = w.Write(searchFilmBnF) // film d'une notice d'œuvre BnF
 					return
@@ -311,6 +322,27 @@ func (c *Catalog) ListRelationsBetween(_ context.Context, ids []uuid.UUID) ([]mo
 	var out []model.ItemRelation
 	for _, r := range c.Relations {
 		if slices.Contains(ids, r.SourceItemID) && slices.Contains(ids, r.TargetItemID) {
+			out = append(out, r)
+		}
+	}
+	return out, nil
+}
+
+func (c *Catalog) GetItem(_ context.Context, id uuid.UUID) (*model.Item, error) {
+	for i := range c.Items {
+		if c.Items[i].ID == id {
+			return &c.Items[i], nil
+		}
+	}
+	return nil, external.ErrNotFound
+}
+
+// ListItemRelations returns the relations of an item with their source.
+func (c *Catalog) ListItemRelations(ctx context.Context, id uuid.UUID, typeID *uuid.UUID) ([]model.ItemRelation, error) {
+	var out []model.ItemRelation
+	for _, r := range c.Relations {
+		if (r.SourceItemID == id || r.TargetItemID == id) && (typeID == nil || r.RelationTypeID == *typeID) {
+			r.SourceItem, _ = c.GetItem(ctx, r.SourceItemID)
 			out = append(out, r)
 		}
 	}

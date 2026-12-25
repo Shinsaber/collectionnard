@@ -21,6 +21,8 @@ version 1.0 ([`docs/phases/version-1.md`](../phases/version-1.md), lot 2, 2026-1
   poche, intégrale) est une autre Édition.
 - **Une édition par langue** : une traduction publiée à part est une autre Édition de la même œuvre ; un livre bilingue est
   une seule Édition à plusieurs langues. La langue est dans le libellé de l'édition (« Dune · Anglais »).
+- **Une autre histoire est une autre œuvre** : une série dérivée (*Freaks' Squeele : Rouge*) est une BD à part, pas une édition de
+  la série principale ; un Univers les réunit. L'import propose l'œuvre de chaque édition et l'univers, à corriger au besoin.
 - **Un tome porte un numéro ou un titre** (`anyOf` à la racine de son schéma) : une intégrale n'a pas de numéro, un tome de
   manga n'a souvent pas de titre. Libellés dans l'ordre : `{number}. {title}`, `{title}`, `#{number}`,
   chacun suivi de la variante quand il y en a une (« 1. Romance Dawn · Collector »).

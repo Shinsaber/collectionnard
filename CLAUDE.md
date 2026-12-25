@@ -211,7 +211,7 @@ Production : images publiées par la CI sur ghcr.io (job `images`, tags `v*` et 
    (ignoré par git, modèle dans `.env.example`) ; le serveur refuse un `JWT_SECRET` < 32 caractères.
 8. **Tests et couverture** (`docs/tests.md`, à lire avant d'écrire ou de corriger du code) :
    - **La couverture ne baisse pas.** Planchers par périmètre (au 2026-11-13, relevés au lot E — Go, profil fusionné
-     unitaires + intégration : ensemble 84 %, `handler` 84 % (relevé au lot D de l'audit du 2026-12-21), `store` 84 %, `connectors` 82 %, `dbmigrate` 75 % (relevé au lot B de l'audit du 2026-12-21), `config` 71 % (relevé au lot 5 de la Phase 8),
+     unitaires + intégration : ensemble 86 %, `handler` 84 % (relevé au lot D de l'audit du 2026-12-21), `store` 84 %, `connectors` 85 % (relevés au lot 8d de la version 1.0), `dbmigrate` 75 % (relevé au lot B de l'audit du 2026-12-21), `config` 71 % (relevé au lot 5 de la Phase 8),
      tout autre paquet de `internal/` 90 % ; front, fournisseur istanbul : 87 % de lignes, `src/lib` 94 %, relevés au lot D de l'audit du 2026-12-21 ; détail au § 2). Un plancher se relève quand la mesure le dépasse de 2 points, dans le même commit : `covercheck` et
      `web/scripts/coverage-ratchet.mjs` échouent tant qu'il ne l'est pas (audit Q-027) ; il ne se baisse jamais sans décision
      du mainteneur.
@@ -372,5 +372,6 @@ navigateur ferme la fenêtre ouverte, avec sa confirmation —, garde G18, `x-he
 axe-core dans les contrôles Playwright, U-067 à U-076), puis **lot 8b le 2026-12-25** (réimpressions et versions : `isbn` et
 `barcode` en listes de textes, « Liste de valeurs » dans l'éditeur de type et `ValueListField` dans les formulaires ; un tome et
 son collector, au même rang, comptent pour une place ; `variant` en enum, dans le `x-label` ; `printing` sur `Ownership`), puis **lot 8c le même jour**
-(langues : `languages` en liste sur l'Édition, dans son `x-label` ; `x-widget: language`). La 1.0 part d'une base
+(langues : `languages` en liste sur l'Édition, dans son `x-label` ; `x-widget: language`), puis **lot 8d le même jour**
+(séries dérivées : l'œuvre de chaque édition se choisit dans l'aperçu d'un import BD / Manga, univers proposé ; `placements`, `universe`). La 1.0 part d'une base
 vide : perte de données acceptée.

@@ -5,7 +5,6 @@
   "src/components/common/ImportReportView.vue": "sans fonctionnel (décision 6) : monté par ImportExportView.test.ts",
   "src/components/common/PageHeader.vue": "sans fonctionnel (décision 6) : monté par DomainsView.test.ts",
   "src/components/common/SchemaFieldCard.vue": "sans fonctionnel (décision 6) : monté par SchemaBuilder.test.ts",
-  "src/components/external/ExternalNodeTable.vue": "sans fonctionnel (décision 6) : monté par ExternalPlanView.test.ts",
   "src/components/gifts/ReceivedGiftCard.vue": "sans fonctionnel (décision 6) : monté par ReceivedGiftsPanel.test.ts",
   "src/components/item/AttributeValue.vue": "sans fonctionnel (décision 6) : monté par ItemDetailView.test.ts",
   "src/components/item/ItemAttributes.vue": "sans fonctionnel (décision 6) : monté par ItemDetailView.test.ts",

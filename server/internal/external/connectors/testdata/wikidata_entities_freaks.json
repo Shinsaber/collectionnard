@@ -1,0 +1,563 @@
+{
+ "entities": {
+  "Q3086751": {
+   "type": "item",
+   "id": "Q3086751",
+   "labels": {
+    "fr": {
+     "language": "fr",
+     "value": "Freaks' Squeele"
+    },
+    "en": {
+     "language": "en",
+     "value": "Freaks' Squeele"
+    }
+   },
+   "descriptions": {
+    "fr": {
+     "language": "fr",
+     "value": "série de bande dessinée de Florent Maudoux"
+    },
+    "en": {
+     "language": "en",
+     "value": "comic series"
+    }
+   },
+   "claims": {
+    "P50": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P50",
+       "hash": "2a3033af3c495f92e88e3686cbcac6c3d4452b11",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 3074103,
+         "id": "Q3074103"
+        },
+        "type": "wikibase-entityid"
+       },
+       "datatype": "wikibase-item"
+      },
+      "type": "statement",
+      "id": "Q3086751$A1E98B0C-EB09-4F7B-A51F-DD3C1CB54E1D",
+      "rank": "normal"
+     }
+    ],
+    "P31": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P31",
+       "hash": "279ab18348a05fc49fba688c0408ca0232a9b965",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 14406742,
+         "id": "Q14406742"
+        },
+        "type": "wikibase-entityid"
+       },
+       "datatype": "wikibase-item"
+      },
+      "type": "statement",
+      "id": "Q3086751$05611400-8044-4CD5-B50A-5A7CDD757CF7",
+      "rank": "normal"
+     }
+    ],
+    "P580": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P580",
+       "hash": "bd4aa5c434ced58f8ac39be7e53116a89da4aa89",
+       "datavalue": {
+        "value": {
+         "time": "+2008-00-00T00:00:00Z",
+         "timezone": 0,
+         "before": 0,
+         "after": 0,
+         "precision": 9,
+         "calendarmodel": "http://www.wikidata.org/entity/Q1985727"
+        },
+        "type": "time"
+       },
+       "datatype": "time"
+      },
+      "type": "statement",
+      "id": "Q3086751$B63B14BD-D060-4966-AF5E-A0FBA02453F9",
+      "rank": "normal"
+     }
+    ],
+    "P136": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P136",
+       "hash": "eb857666c9a89303217d02f1cfc60d561c3e587e",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 1053972,
+         "id": "Q1053972"
+        },
+        "type": "wikibase-entityid"
+       },
+       "datatype": "wikibase-item"
+      },
+      "type": "statement",
+      "id": "Q3086751$789A9337-564D-4D86-BAFB-52CE439C25F1",
+      "rank": "normal"
+     }
+    ],
+    "P407": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P407",
+       "hash": "d197d0a5efa4b4c23a302a829dd3ef43684fe002",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 150,
+         "id": "Q150"
+        },
+        "type": "wikibase-entityid"
+       },
+       "datatype": "wikibase-item"
+      },
+      "type": "statement",
+      "id": "Q3086751$4EB96CF5-8DC9-4956-841B-2A6C835D6901",
+      "rank": "normal"
+     }
+    ]
+   },
+   "sitelinks": {
+    "enwiki": {
+     "site": "enwiki",
+     "title": "Freaks' Squeele",
+     "badges": [],
+     "url": "https://en.wikipedia.org/wiki/Freaks%27_Squeele"
+    },
+    "frwiki": {
+     "site": "frwiki",
+     "title": "Freaks' Squeele",
+     "badges": [],
+     "url": "https://fr.wikipedia.org/wiki/Freaks%27_Squeele"
+    }
+   }
+  },
+  "Q100942427": {
+   "type": "item",
+   "id": "Q100942427",
+   "labels": {
+    "fr": {
+     "language": "fr",
+     "value": "Freaks' Squeele Funérailles"
+    },
+    "mul": {
+     "language": "mul",
+     "value": "Freaks' Squeele Funérailles"
+    }
+   },
+   "descriptions": {
+    "fr": {
+     "language": "fr",
+     "value": "série de BD de Florent Maudoux"
+    }
+   },
+   "claims": {
+    "P31": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P31",
+       "hash": "402a53b605b71caec3d414df89cda61e8ed2c06b",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 277759,
+         "id": "Q277759"
+        },
+        "type": "wikibase-entityid"
+       },
+       "datatype": "wikibase-item"
+      },
+      "type": "statement",
+      "id": "Q100942427$EA309D58-9AAE-40B9-B918-AA0571B6CC4C",
+      "rank": "normal"
+     }
+    ],
+    "P50": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P50",
+       "hash": "2a3033af3c495f92e88e3686cbcac6c3d4452b11",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 3074103,
+         "id": "Q3074103"
+        },
+        "type": "wikibase-entityid"
+       },
+       "datatype": "wikibase-item"
+      },
+      "type": "statement",
+      "id": "Q100942427$ACDD5E59-B511-4043-BC60-756E7C9C2D6D",
+      "rank": "normal"
+     }
+    ],
+    "P577": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P577",
+       "hash": "c1e62724591828f4120bfa9e14e998d79700fcf6",
+       "datavalue": {
+        "value": {
+         "time": "+2013-05-07T00:00:00Z",
+         "timezone": 0,
+         "before": 0,
+         "after": 0,
+         "precision": 11,
+         "calendarmodel": "http://www.wikidata.org/entity/Q1985727"
+        },
+        "type": "time"
+       },
+       "datatype": "time"
+      },
+      "type": "statement",
+      "id": "Q100942427$266DDB9C-F83A-4551-849E-20EC2B94C5F3",
+      "rank": "normal"
+     }
+    ],
+    "P407": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P407",
+       "hash": "d197d0a5efa4b4c23a302a829dd3ef43684fe002",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 150,
+         "id": "Q150"
+        },
+        "type": "wikibase-entityid"
+       },
+       "datatype": "wikibase-item"
+      },
+      "type": "statement",
+      "id": "Q100942427$CA502785-8C4D-4340-B896-3831E5BFFE58",
+      "rank": "normal"
+     }
+    ],
+    "P136": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P136",
+       "hash": "eb857666c9a89303217d02f1cfc60d561c3e587e",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 1053972,
+         "id": "Q1053972"
+        },
+        "type": "wikibase-entityid"
+       },
+       "datatype": "wikibase-item"
+      },
+      "type": "statement",
+      "id": "Q100942427$31E2BB54-1E9C-4343-BC49-F8683B3E072B",
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P136",
+       "hash": "c5d5f300a4804ad908865a32d82fb0bc743b00e9",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 1782964,
+         "id": "Q1782964"
+        },
+        "type": "wikibase-entityid"
+       },
+       "datatype": "wikibase-item"
+      },
+      "type": "statement",
+      "id": "Q100942427$F13B47A3-078B-4A9F-B407-B9A7DAF8EAAB",
+      "rank": "normal"
+     }
+    ]
+   },
+   "sitelinks": {}
+  },
+  "Q3074103": {
+   "type": "item",
+   "id": "Q3074103",
+   "labels": {
+    "fr": {
+     "language": "fr",
+     "value": "Florent Maudoux"
+    },
+    "en": {
+     "language": "en",
+     "value": "Florent Maudoux"
+    }
+   },
+   "descriptions": {
+    "fr": {
+     "language": "fr",
+     "value": "auteur français de bandes dessinées"
+    },
+    "en": {
+     "language": "en",
+     "value": "French comics artist"
+    }
+   },
+   "claims": {
+    "P569": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P569",
+       "hash": "175213eb258568753458e160a047967d5a6faf08",
+       "datavalue": {
+        "value": {
+         "time": "+1979-07-03T00:00:00Z",
+         "timezone": 0,
+         "before": 0,
+         "after": 0,
+         "precision": 11,
+         "calendarmodel": "http://www.wikidata.org/entity/Q1985727"
+        },
+        "type": "time"
+       },
+       "datatype": "time"
+      },
+      "type": "statement",
+      "id": "Q3074103$FA214F4A-F3BF-44E1-9B99-89F6C1D967B9",
+      "rank": "normal"
+     }
+    ],
+    "P31": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P31",
+       "hash": "ad7d38a03cdd40cdc373de0dc4e7b7fcbccb31d9",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 5,
+         "id": "Q5"
+        },
+        "type": "wikibase-entityid"
+       },
+       "datatype": "wikibase-item"
+      },
+      "type": "statement",
+      "id": "Q3074103$79345AAB-A6F1-4DC0-AD6C-D96921E80D7E",
+      "rank": "normal"
+     }
+    ],
+    "P27": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P27",
+       "hash": "a3d46fa4beeabd048657cdb76d1f1113c94ae554",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 142,
+         "id": "Q142"
+        },
+        "type": "wikibase-entityid"
+       },
+       "datatype": "wikibase-item"
+      },
+      "type": "statement",
+      "id": "Q3074103$596B4DBB-93DA-484A-AC33-557ED4D76FE3",
+      "rank": "normal"
+     }
+    ],
+    "P735": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P735",
+       "hash": "dc1e2984b20c9400f6701e4e90acbf5afa0dada4",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 1429427,
+         "id": "Q1429427"
+        },
+        "type": "wikibase-entityid"
+       },
+       "datatype": "wikibase-item"
+      },
+      "type": "statement",
+      "id": "Q3074103$0044e4c6-4e9b-471c-fdfe-901b4083be76",
+      "rank": "normal"
+     }
+    ],
+    "P268": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P268",
+       "hash": "eebd0eca69e509b3fe915a3e95eb0ac5253e0def",
+       "datavalue": {
+        "value": "15778184k",
+        "type": "string"
+       },
+       "datatype": "external-id"
+      },
+      "type": "statement",
+      "id": "Q3074103$C79570D4-392D-49B5-9DB3-DA34B3CD6B04",
+      "rank": "normal"
+     }
+    ],
+    "P734": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P734",
+       "hash": "00fd0a96251895d3e4ef63f7504c6585729de633",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 99430833,
+         "id": "Q99430833"
+        },
+        "type": "wikibase-entityid"
+       },
+       "datatype": "wikibase-item"
+      },
+      "type": "statement",
+      "id": "Q3074103$85e63fac-4579-9645-defd-973f55e8691f",
+      "rank": "normal"
+     }
+    ]
+   },
+   "sitelinks": {
+    "frwiki": {
+     "site": "frwiki",
+     "title": "Florent Maudoux",
+     "badges": [],
+     "url": "https://fr.wikipedia.org/wiki/Florent_Maudoux"
+    }
+   }
+  },
+  "Q99430833": {
+   "type": "item",
+   "id": "Q99430833",
+   "labels": {
+    "fr": {
+     "language": "fr",
+     "value": "Maudoux"
+    },
+    "en": {
+     "language": "en",
+     "value": "Maudoux"
+    }
+   }
+  },
+  "Q1429427": {
+   "type": "item",
+   "id": "Q1429427",
+   "labels": {
+    "en": {
+     "language": "en",
+     "value": "Florent"
+    },
+    "fr": {
+     "language": "fr",
+     "value": "Florent"
+    },
+    "ja": {
+     "language": "ja",
+     "value": "フローラン"
+    },
+    "mul": {
+     "language": "mul",
+     "value": "Florent"
+    }
+   }
+  },
+  "Q176689": {
+   "type": "item",
+   "id": "Q176689",
+   "labels": {
+    "en": {
+     "language": "en",
+     "value": "Barry Trotter"
+    },
+    "fr": {
+     "language": "fr",
+     "value": "Barry Trotter"
+    }
+   },
+   "descriptions": {
+    "en": {
+     "language": "en",
+     "value": "Parody of Harry Potter"
+    },
+    "fr": {
+     "language": "fr",
+     "value": "série de trois romans écrite par Michael Gerber, parodie de Harry Potter"
+    }
+   },
+   "claims": {
+    "P31": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P31",
+       "hash": "402a53b605b71caec3d414df89cda61e8ed2c06b",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 277759,
+         "id": "Q277759"
+        },
+        "type": "wikibase-entityid"
+       },
+       "datatype": "wikibase-item"
+      },
+      "type": "statement",
+      "id": "Q176689$F13532FE-BCC9-4695-A4BB-40931D940161",
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P31",
+       "hash": "17b9879ff53113b8c78dc12716998dbad0220f5e",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 13415160,
+         "id": "Q13415160"
+        },
+        "type": "wikibase-entityid"
+       },
+       "datatype": "wikibase-item"
+      },
+      "type": "statement",
+      "id": "Q176689$39617349-A349-4A2E-A242-4E653ED0323C",
+      "rank": "normal"
+     }
+    ]
+   }
+  }
+ }
+}

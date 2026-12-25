@@ -29,10 +29,11 @@ const (
 	qComicStrip    = "Q21191134"
 	qLimitedSeries = "Q3297186"
 	qComicBook     = "Q1760610"
+	qBookSeries    = "Q277759" // kept when its description tells a comic (describedAsComic)
 )
 
 var (
-	workClasses  = []string{qMangaSeries, qComicSeries, qGraphicNovel, qComicStrip, qWebtoon, qLimitedSeries, qComicBook, qManga, qManhwa, qManhua}
+	workClasses  = []string{qMangaSeries, qComicSeries, qGraphicNovel, qComicStrip, qWebtoon, qLimitedSeries, qComicBook, qManga, qManhwa, qManhua, qBookSeries}
 	mangaClasses = map[string]bool{qMangaSeries: true, qManga: true, qManhwa: true, qManhua: true, qWebtoon: true}
 	comicClasses = map[string]bool{qComicSeries: true, qGraphicNovel: true, qComicStrip: true, qLimitedSeries: true, qComicBook: true}
 )
@@ -150,6 +151,9 @@ func workType(e *wikidata.Entity) string {
 		return typeManga
 	case e.HasID(pInstanceOf, comicClasses):
 		return typeComic
+	}
+	if t, ok := describedAsComic(e); ok {
+		return t
 	}
 	return ""
 }
