@@ -78,7 +78,7 @@ leur emplacement par Claude Code). Un nouveau document va dans `docs/`, avec une
 `x-label` (gabarit du libellé d'une instance : `"{number}. {title}"`, ou liste de gabarits, le premier aux clés toutes remplies s'applique, une valeur d'enum par son libellé — Go `internal/label`, TS
 `web/src/lib/schema.ts`, à garder alignés : cas partagés dans `web/tests/fixtures/label-cases.json`, lus par les
 deux (dans `web/`, seul contexte de l'image du front), avec l'ordre des clés — `x-order` d'abord, puis les autres par ordre alphabétique), `x-order` (ordre des champs), `x-labels` (`{fr:{…}, en:{…}}`),
-`x-widget` (`image-gallery`, `i18n-text`, `links` : tableau de `{label?, url}`, liens cliquables sur la fiche), `x-image-categories` (`{poster:{label?:{fr,en}, ratio:"2/3", tolerance?, min_width?, min_height?, strict?}}`, libellé affiché par `categoryLabel`, contrôles à l'envoi dans `ImageGalleryField` via `checkImage`), `x-title` / `x-description`
+`x-widget` (`image-gallery`, `i18n-text`, `links` : tableau de `{label?, url}`, liens cliquables sur la fiche ; `language` : code ISO 639, ou liste de codes, choisi et affiché par son nom — TS `languageName`, Go `label.LanguageName`), `x-image-categories` (`{poster:{label?:{fr,en}, ratio:"2/3", tolerance?, min_width?, min_height?, strict?}}`, libellé affiché par `categoryLabel`, contrôles à l'envoi dans `ImageGalleryField` via `checkImage`), `x-title` / `x-description`
 (nom et description affichés du méta-type par langue, repli sur `name` / `description`), `x-enum-labels` (propriété :
 `{fr:{tv:"Télévision"}}`), `x-private` (propriété d'un CollectionType : caché aux autres lecteurs, retiré par le serveur — Go `internal/privacy`),
 `x-identifier` (propriété d'un ItemType, texte ou liste de textes : ISBN, EAN, QID… — doublons signalés, Go `internal/identifier`),
@@ -371,5 +371,6 @@ qui mène à la fiche gardée, avis le plus récent gardé ; `ItemMergeDialog`),
 navigateur ferme la fenêtre ouverte, avec sa confirmation —, garde G18, `x-help`, U-007 et U-060 à U-063, toutes les pages et
 axe-core dans les contrôles Playwright, U-067 à U-076), puis **lot 8b le 2026-12-25** (réimpressions et versions : `isbn` et
 `barcode` en listes de textes, « Liste de valeurs » dans l'éditeur de type et `ValueListField` dans les formulaires ; un tome et
-son collector, au même rang, comptent pour une place ; `variant` en enum, dans le `x-label` ; `printing` sur `Ownership`). La 1.0 part d'une base
+son collector, au même rang, comptent pour une place ; `variant` en enum, dans le `x-label` ; `printing` sur `Ownership`), puis **lot 8c le même jour**
+(langues : `languages` en liste sur l'Édition, dans son `x-label` ; `x-widget: language`). La 1.0 part d'une base
 vide : perte de données acceptée.

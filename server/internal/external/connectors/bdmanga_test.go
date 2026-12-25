@@ -108,7 +108,7 @@ func TestPreview_NewCatalogue(t *testing.T) {
 
 	edition := nodeByKey(t, plan, "bnf:cb343384394")
 	e := attrs(t, edition.Attributes)
-	if e["language"] != "fr" || e["start_year"] != 1993.0 || edition.Parent != "wikidata:"+dragonBall {
+	if !sameList(e["languages"], "fr") || e["start_year"] != 1993.0 || edition.Parent != "wikidata:"+dragonBall {
 		t.Errorf("edition = %v (parent %q)", e, edition.Parent)
 	}
 	if relation(plan, "wikidata:"+dragonBall, "bnf:cb343384394") == nil ||

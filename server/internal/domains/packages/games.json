@@ -2,7 +2,7 @@
   "format": "collectionnard.domain",
   "version": 1,
   "id": "games",
-  "package_version": 12,
+  "package_version": 13,
   "title": {
     "fr": "Jeux vidéo",
     "en": "Video games"
@@ -650,7 +650,8 @@
             "items": {
               "type": "string",
               "pattern": "^[a-z]{2,3}$"
-            }
+            },
+            "x-widget": "language"
           },
           "notes": {
             "type": "string",

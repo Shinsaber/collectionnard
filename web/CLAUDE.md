@@ -36,7 +36,8 @@ Pinia · Vue Router (lazy imports) · alias `@` → `src/`.
 | `stores/offline.ts`, `lib/offlineDb.ts`, `lib/offlineSearch.ts`, `views/OfflineView.vue` | Consultation hors ligne (lot E5) : copie `GET /me/offline` dans IndexedDB, `reachable` (faux sur erreur réseau → le garde du routeur mène à `/offline`), recherche sans accents (ISBN avec ou sans tirets) ; copie effacée à la déconnexion **et quand le serveur ferme la session** (`redirectToLogin` dans `api/client.ts` : session expirée, révoquée, compte désactivé ; pas sur une coupure de réseau) ; `load()` ignore et efface la copie d'un autre compte (`sessionAccount()` de `api/session.ts`, compte de la session ouverte sur l'appareil, audit S-012). `fetchMe` ne déconnecte plus sur une erreur réseau ; couvertures : `lib/offlineCovers.ts` (vignettes `?w=240` dans Cache Storage, plafond réglable, éviction des moins récemment consultées) |
 | `components/common/AppSpinner.vue`    | Indicateur de chargement                                                                                                                    |
 | `components/common/ValueListField.vue`, `SliderField.vue`, `SchemaListConstraints.vue` | Champs de `DynamicForm` : liste de valeurs libres en étiquettes (`field.items` de `lib/formFields.ts` ; Entrée, sortie du champ ou scanner ajoutent, une valeur refusée reste et se signale ; version 1.0, lot 8b), nombre borné au curseur ; réglages d'une liste dans l'éditeur de type |
-| `components/common/FieldHint.vue`, `RemovableTag.vue` | Aide sous un champ (`x-help` par `fieldHelp`, mentions du champ) ; étiquette à retirer par un vrai bouton nommé (U-062) |
+| `components/common/LanguageField.vue`, `lib/languages.ts` | Langue, ou plusieurs, choisie par son nom (`x-widget: language`, version 1.0, lot 8c) : formulaires et filtres du catalogue ; la liste complète n'est rendue qu'à l'ouverture |
+| `components/common/FieldHint.vue`, `RemovableTag.vue`, `SelectTags.vue` (choix d'un sélecteur multiple, slot `tag`) | Aide sous un champ (`x-help` par `fieldHelp`, mentions du champ) ; étiquette à retirer par un vrai bouton nommé (U-062) |
 | `components/common/DateField.vue`     | Champ date enregistré à la sortie ou à Entrée, jamais à chaque segment saisi ; date incomplète annulée (prêts, cadeaux ; audit U-021) |
 | `components/common/ImageLightbox.vue` | Visionneuse plein écran maison (`Teleport` vers `body`, gestes pointeur : pincer / molette autour du point visé, double-tap, glisser borné par `lib/lightbox.ts` — l'image ne sort jamais de l'écran —, balayage entre images, rotation, clavier) ; ouverte depuis la couverture de la fiche (`ItemDetailView`), l'onglet « Images » (`item/ItemGallery`) et les vignettes `GalleryThumbs` ; aria-label `common.enlarge` sur chaque déclencheur. Seule surface en `bg-black` / `text-white` volontairement hors thème (table lumineuse) |
 | `components/common/ScanButton.vue`, `BarcodeScannerDialog.vue`, `lib/barcode.ts` | Scanner de codes-barres (lot M2, `docs/phases/mobile.md`) : `createDetector()` (natif `BarcodeDetector` s'il lit l'EAN-13, sinon ponyfill barcode-detector + zxing-wasm chargés à la demande, `.wasm` local précaché), `ScanConfirmer` (code 1D lu deux fois, délai de garde) ; dialogue caméra arrière (`composables/useCamera.ts`) + torche + repli « depuis une photo ». Bouton présent dans la recherche du catalogue, `CollectionAddItemDialog`, `OfflineView`, `ExternalEditionSearch` (mode code) et les champs `x-identifier` de `DynamicForm` (slot `append`). Les codes sont cherchés via `search` (identifiants en chiffres seuls, indexés) |
@@ -132,8 +133,8 @@ Pinia · Vue Router (lazy imports) · alias `@` → `src/`.
   suivant ; `setValue` déclenche aussi `change` ; un bouchon par nom ne remplace pas un composant
   `defineAsyncComponent` (son `import()` survit au fichier, erreur non gérée « Vite module runner has been closed ») :
   remplacer le module qui l'exporte (`vi.mock("@/components/review/lazy")`, 2026-11-15). Planchers de couverture
-  (fournisseur **istanbul**, le v8 compte pour zéro les fichiers qu'aucun test ne charge) : ensemble 86 / 85 / 77 /
-  87 % (instructions / branches / fonctions / lignes), `src/lib/**` 92 / 89 / 94 / 94 % (relevés aux lots 5 et 8b de la version 1.0, et aux lots D et E de l'audit du
+  (fournisseur **istanbul**, le v8 compte pour zéro les fichiers qu'aucun test ne charge) : ensemble 86 / 85 / 79 /
+  87 % (instructions / branches / fonctions / lignes), `src/lib/**` 92 / 89 / 94 / 94 % (relevés aux lots 5, 8b et 8c de la version 1.0, et aux lots D et E de l'audit du
   2026-12-21) ; jamais baissés sans décision du mainteneur. Ils vivent dans `scripts/coverage-floors.mjs`, seuils de
   `test.coverage.thresholds` dans `vite.config.ts` ; `npm run test:coverage` les vérifie (la CI le lance à la place de
   `npm test`, rapport détaillé dans `coverage/index.html`), puis lance le cliquet `scripts/coverage-ratchet.mjs`, qui
@@ -141,7 +142,7 @@ Pinia · Vue Router (lazy imports) · alias `@` → `src/`.
   (audit Q-027 ; ensemble sur tous les fichiers comme Vitest, motif sur ses fichiers).
 - Tests de garde (`src/conventions.test.ts`, aides dans `tests/conventions.ts`, `docs/tests.md` § 4), lancés avec les
   autres tests : **G5** tout `.vue` de `views/` et `components/` est importé directement par un `*.test.ts`
-  (`tests/untested.json` : seuls 20 composants sans fonctionnel, rendus par le test d'un parent qu'ils nomment,
+  (`tests/untested.json` : seuls 19 composants sans fonctionnel, rendus par le test d'un parent qu'ils nomment,
   décision 6) ; **G6** aucun `.vue` au-dessus de 400 lignes, et un fichier en exception ne grandit pas
   (`tests/oversized.json`) ; **G9** un `ElTable` qui choisit une ligne (`@current-change`, `@row-click`) porte un
   `RouterLink` (`tests/row-selection.json`, vide) ; **G18** un dialogue de saisie porte `:before-close` ; **G10** les couples de `tests/contrast-pairs.json` atteignent leur seuil

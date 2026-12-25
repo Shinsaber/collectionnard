@@ -5,6 +5,7 @@ import { LANGS } from "@/i18n/langs";
 import {
   isIdentifier,
   isThirdParty,
+  languageProperty,
   linksProperty,
   requiredOneOf,
 } from "@/lib/schema";
@@ -52,6 +53,10 @@ export function parseSchema(schema: Record<string, unknown>): SchemaField[] {
       }
       if (type === "array" && prop["x-widget"] === "links") {
         type = "links";
+      }
+      if (prop["x-widget"] === "language") {
+        if (type === "string") type = "language";
+        if (type === "array") type = "language-list";
       }
       return {
         key,
@@ -116,7 +121,9 @@ function preservedKeys(
 ): Record<string, unknown> {
   const keep = (k: string) =>
     !MANAGED_PROPERTY_KEYS.has(k) ||
-    (k === "x-widget" && !KNOWN_WIDGETS.includes(prop[k] as string)) ||
+    (k === "x-widget" &&
+      !KNOWN_WIDGETS.includes(prop[k] as string) &&
+      !type.startsWith("language")) ||
     (type === "object" &&
       ["properties", "additionalProperties", "propertyNames"].includes(k));
   return Object.fromEntries(Object.entries(prop).filter(([k]) => keep(k)));
@@ -183,6 +190,11 @@ export function buildProperty(f: SchemaField): Record<string, unknown> {
   if (f.type === "links") {
     // Tableau de { label, url } : structure fixe (lib/schema.ts), seules les bornes du tableau varient.
     Object.assign(prop, linksProperty());
+    if (f.minItems != null && f.minItems > 0) prop.minItems = f.minItems;
+    if (f.maxItems != null && f.maxItems > 0) prop.maxItems = f.maxItems;
+  }
+  if (f.type === "language" || f.type === "language-list") {
+    Object.assign(prop, languageProperty(f.type === "language-list"));
     if (f.minItems != null && f.minItems > 0) prop.minItems = f.minItems;
     if (f.maxItems != null && f.maxItems > 0) prop.maxItems = f.maxItems;
   }

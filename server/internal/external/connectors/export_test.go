@@ -26,6 +26,9 @@ func VideoMedia(r *bnf.Record) (formats []any, discs int, label string) {
 	return v.formats(), v.discs, v.label()
 }
 
+// TextLanguages exposes the languages of the text of a record.
+func TextLanguages(r *bnf.Record) []any { return textLanguages(r) }
+
 // PlanVolumes plans the volumes these records give to an edition, the set of that number.
 func PlanVolumes(ctx context.Context, c *Connector, records []bnf.Record, set string) (*model.ExternalPlan, error) {
 	p, err := c.newPlanner(ctx)

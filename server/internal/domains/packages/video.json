@@ -2,7 +2,7 @@
   "format": "collectionnard.domain",
   "version": 1,
   "id": "video",
-  "package_version": 14,
+  "package_version": 15,
   "title": {
     "fr": "Vidéo : films",
     "en": "Video: films"
@@ -214,10 +214,7 @@
           "original_language": {
             "type": "string",
             "pattern": "^[a-z]{2,3}$",
-            "x-help": {
-              "fr": "Code de la langue : fr, en, ja…",
-              "en": "Language code: fr, en, ja…"
-            }
+            "x-widget": "language"
           },
           "genres": {
             "type": "array",
@@ -636,18 +633,18 @@
             "uniqueItems": true,
             "items": {
               "type": "string",
-              "pattern": "^[a-z]{2,3}$",
-              "description": "Code ISO 639-1 (fr, en, ja…), à défaut ISO 639-2"
-            }
+              "pattern": "^[a-z]{2,3}$"
+            },
+            "x-widget": "language"
           },
           "subtitle_languages": {
             "type": "array",
             "uniqueItems": true,
             "items": {
               "type": "string",
-              "pattern": "^[a-z]{2,3}$",
-              "description": "Code ISO 639-1 (fr, en, ja…), à défaut ISO 639-2"
-            }
+              "pattern": "^[a-z]{2,3}$"
+            },
+            "x-widget": "language"
           },
           "aspect_ratio": {
             "type": "string"

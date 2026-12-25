@@ -22,8 +22,18 @@
         </label>
 
         <!-- String (texte, url, date) ; pavé numérique pour un motif en chiffres seuls (audit U-054) -->
+        <LanguageField
+          v-if="field.widget === 'language'"
+          :id="`${uid}-${field.name}`"
+          :model-value="model[field.name]"
+          :multiple="field.type === 'array'"
+          :control="aria(field)"
+          :class="{ 'is-error': !!errors[field.name] }"
+          @update:model-value="update(field.name, $event)"
+          @blur="touch(field.name)"
+        />
         <ElInput
-          v-if="field.type === 'string' && !field.enum"
+          v-else-if="field.type === 'string' && !field.enum"
           :id="`${uid}-${field.name}`"
           v-control-aria="aria(field)"
           :model-value="getString(field.name)"
@@ -53,6 +63,7 @@
           @update:model-value="updateEnum(field, $event)"
           @blur="touch(field.name)"
         >
+          <template #tag="tags"><SelectTags v-bind="tags" /></template>
           <ElOption
             v-for="opt in field.enum"
             :key="opt"
@@ -204,9 +215,11 @@ import {
 import { vControlAria, type ControlAria } from "@/lib/controlAria";
 import FieldHint from "./FieldHint.vue";
 import ImageGalleryField from "./ImageGalleryField.vue";
+import LanguageField from "./LanguageField.vue";
 import LinksField from "./LinksField.vue";
 import I18nTextField from "./I18nTextField.vue";
 import ScanButton from "./ScanButton.vue";
+import SelectTags from "./SelectTags.vue";
 import SliderField from "./SliderField.vue";
 import ValueListField from "./ValueListField.vue";
 

@@ -4,7 +4,11 @@ import { describe, expect, it, vi } from "vitest";
 import fixtures from "../../../tests/fixtures/seed-schemas.json";
 import { answerConfirm } from "../../../tests/messageBox";
 import SchemaBuilder from "./SchemaBuilder.vue";
-import { parseSchema, rootKeywords } from "./schemaBuilderConvert";
+import {
+  buildProperty,
+  parseSchema,
+  rootKeywords,
+} from "./schemaBuilderConvert";
 
 type Schema = Record<string, unknown>;
 type Props = Record<string, Record<string, unknown>>;
@@ -78,6 +82,28 @@ describe("SchemaBuilder — aller-retour sur les schémas des paquets", () => {
       },
     };
     expect(await roundTrip(schema)).toEqual(schema);
+  });
+
+  // Version 1.0, lot 8c.
+  it("écrit une langue et une liste de langues, garde le widget d'un autre type", () => {
+    const base = { labels: {}, required: false };
+    expect(buildProperty({ ...base, key: "l", type: "language" })).toEqual({
+      type: "string",
+      pattern: "^[a-z]{2,3}$",
+      "x-widget": "language",
+    });
+    expect(
+      buildProperty({ ...base, key: "l", type: "language-list", minItems: 1 }),
+    ).toEqual({
+      type: "array",
+      uniqueItems: true,
+      items: { type: "string", pattern: "^[a-z]{2,3}$" },
+      "x-widget": "language",
+      minItems: 1,
+    });
+    const odd = { type: "integer", "x-widget": "language" };
+    const [field] = parseSchema({ properties: { n: odd } });
+    expect(buildProperty(field!)).toEqual(odd);
   });
 
   it("conserve un x-widget qu'il ne connaît pas", async () => {

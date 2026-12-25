@@ -27,6 +27,7 @@ export interface SchemaBuilderFeatures {
   i18nText: boolean;
   imageGallery: boolean;
   links: boolean;
+  language: boolean; // langue, ou liste de langues
   // racine
   completeness: boolean; // x-completeness et x-sort (types de relation : composition, rang)
   lendable: boolean; // x-lendable et x-reservable (types de collection : prêts P7-3, cadeaux P7-4)
@@ -58,6 +59,7 @@ export const defaultFeatures: SchemaBuilderFeatures = {
   i18nText: true,
   imageGallery: true,
   links: true,
+  language: true,
   completeness: false,
   lendable: false,
   unlisted: false,
@@ -165,6 +167,24 @@ export const linksTypeOption: Option = {
   labelKey: "schema.types.links",
   value: "links",
 };
+
+/** `x-widget: language` : une langue (texte), ou une liste de langues. */
+export const languageTypeOptions: Option[] = [
+  { labelKey: "schema.types.language", value: "language" },
+  { labelKey: "schema.types.languageList", value: "language-list" },
+];
+
+/** Types proposés à un champ, selon les options de l'éditeur. */
+export function fieldTypeOptions(ft: SchemaBuilderFeatures): Option[] {
+  return [
+    ...baseTypeOptions,
+    ...(ft.i18nText ? [i18nTypeOption] : []),
+    ...(ft.imageGallery ? [imageGalleryTypeOption] : []),
+    ...(ft.links ? [linksTypeOption] : []),
+    ...(ft.language ? languageTypeOptions : []),
+    ...(ft.array ? [arrayTypeOption] : []),
+  ];
+}
 
 export const formatOptions: Option[] = [
   { labelKey: "schema.formats.uri", value: "uri" },

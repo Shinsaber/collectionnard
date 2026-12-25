@@ -84,6 +84,7 @@ export function formFields(
         (type === "object" || type === "array") &&
         !itemsEnum &&
         !items &&
+        widget !== "language" &&
         !OBJECT_WIDGETS.includes(widget ?? "");
       return {
         name,
@@ -126,6 +127,7 @@ export function hasHint(field: SchemaField): boolean {
  */
 export function isWideField(field: SchemaField): boolean {
   if (OBJECT_WIDGETS.includes(field.widget ?? "")) return true;
+  if (field.widget === "language") return field.type === "array";
   if (field.enum) return !!field.multiple;
   if (field.type === "integer" || field.type === "number")
     return field.minimum != null && field.maximum != null;

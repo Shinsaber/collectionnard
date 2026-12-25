@@ -11,7 +11,7 @@ import (
 
 const schema = `{"type":"object","x-order":["year","title"],"properties":{
 	"title":{"type":"object","x-widget":"i18n-text"},"year":{"type":"integer"},"pages":{"type":"integer"},
-	"isbn":{"type":"string"},"printings":{"type":"array","items":{"type":"string"}},"roles":{"type":"array","items":{"type":"string","enum":["a","b"]}},"formats":{"type":"array"},"ids":{"type":"object"},
+	"isbn":{"type":"string"},"printings":{"type":"array","items":{"type":"string"}},"roles":{"type":"array","items":{"type":"string","enum":["a","b"]}},"formats":{"type":"array"},"languages":{"type":"array","x-widget":"language","items":{"type":"string"}},"ids":{"type":"object"},
 	"images":{"type":"object","x-widget":"image-gallery"},"links":{"type":"array","x-widget":"links"}}}`
 
 func TestAttributes(t *testing.T) {
@@ -32,6 +32,7 @@ func TestAttributes(t *testing.T) {
 		{"a property unknown to the schema follows", `{"other":1}`, `{"other":2,"extra":"e"}`, `{"other":1,"extra":"e"}`, []string{"other"}},
 		{"free values add up, a choice among an enum disagrees", `{"printings":["1","2"],"roles":["a"]}`, `{"printings":["3","1"],"roles":["b"]}`,
 			`{"printings":["1","2","3"],"roles":["a"]}`, []string{"roles"}},
+		{"editions in two languages are not one bilingual book", `{"languages":["fr"]}`, `{"languages":["en"]}`, `{"languages":["fr"]}`, []string{"languages"}},
 		{"a list facing a text keeps its values", `{"printings":["1"]}`, `{"printings":"2"}`, `{"printings":["1"]}`, nil},
 		{"null attributes", `null`, `{"year":1}`, `{"year":1}`, nil},
 		{"links that are not a list are ignored", `{"links":[{"url":"x"}]}`, `{"links":"y"}`, `{"links":[{"url":"x"}]}`, nil},

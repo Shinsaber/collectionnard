@@ -114,7 +114,7 @@ INSERT INTO items (id, item_type_id, attributes) VALUES
 -- Édition française (Glénat, 1993) : notice d'ensemble BnF cb34338597k
 ('e0000000-0000-0000-0000-000000000108', 'b0000000-0000-0000-0000-000000000014', '{
     "title": { "fr": "Dragon Ball - édition française (1993)", "en": "Dragon Ball - French edition (1993)" },
-    "language": "fr",
+    "languages": ["fr"],
     "format": "tankobon",
     "start_year": 1993,
     "external_ids": { "bnf_ark": "ark:/12148/cb34338597k" },
@@ -217,7 +217,7 @@ INSERT INTO items (id, item_type_id, attributes) VALUES
 -- Édition : collection « Une aventure d'Astérix le Gaulois » (Dargaud puis Albert René), BnF cb371381846
 ('e0000000-0000-0000-0000-000000000126', 'b0000000-0000-0000-0000-000000000014', '{
     "title": { "fr": "Une aventure d''Astérix le Gaulois", "en": "Asterix the Gaul (French albums)" },
-    "language": "fr",
+    "languages": ["fr"],
     "format": "album",
     "external_ids": { "bnf_ark": "ark:/12148/cb371381846" },
     "sources": [{ "source": "bnf", "retrieved_at": "2026-10-11" }]
@@ -306,7 +306,7 @@ INSERT INTO items (id, item_type_id, attributes) VALUES
 -- person : wikidata:Q34670
 ('e0000000-0000-0000-0000-000000000202', 'b0000000-0000-0000-0000-000000000016', '{"biography":{"en":"French philosopher, author, and journalist (1913–1960)","fr":"écrivain, philosophe et journaliste français"},"birth_date":"1913-11-07","external_ids":{"bnf_ark":"ark:/12148/cb118949856","wikidata":"Q34670"},"first_name":"Albert","last_name":"Camus","nationality":"FR","sources":[{"retrieved_at":"2026-10-17","source":"wikidata"}]}'),
 -- edition : bnf:cb436623939
-('e0000000-0000-0000-0000-000000000203', 'b0000000-0000-0000-0000-000000000014', '{"collection":"Collection Folio","external_ids":{"bnf_ark":"ark:/12148/cb436623939"},"language":"fr","sources":[{"retrieved_at":"2026-10-17","source":"bnf"}],"start_year":2013,"title":{"fr":"L''étranger"},"volume_count":1}'),
+('e0000000-0000-0000-0000-000000000203', 'b0000000-0000-0000-0000-000000000014', '{"collection":"Collection Folio","external_ids":{"bnf_ark":"ark:/12148/cb436623939"},"languages":["fr"],"sources":[{"retrieved_at":"2026-10-17","source":"bnf"}],"start_year":2013,"title":{"fr":"L''étranger"},"volume_count":1}'),
 -- volume : bnf:cb436623939#volume (le livre lui-même, seul tome de son édition)
 ('e0000000-0000-0000-0000-000000000212', 'b0000000-0000-0000-0000-000000000015', '{"external_ids":{"bnf_ark":"ark:/12148/cb436623939"},"isbn":["9782070453177"],"release_year":2013,"retail_price":8.7,"sources":[{"retrieved_at":"2026-10-17","source":"bnf"}],"title":{"fr":"L''étranger"}}'),
 -- publisher : publisher:gallimard
@@ -316,7 +316,7 @@ INSERT INTO items (id, item_type_id, attributes) VALUES
 -- person : wikidata:Q535
 ('e0000000-0000-0000-0000-000000000206', 'b0000000-0000-0000-0000-000000000016', '{"biography":{"en":"French novelist, poet, dramatist and politician (1802–1885)","fr":"romancier, poète, dramaturge, dessinateur et politicien français (1802–1885)"},"birth_date":"1802-02-26","external_ids":{"bnf_ark":"ark:/12148/cb11907966z","wikidata":"Q535"},"first_name":"Victor","last_name":"Hugo","nationality":"FR","sources":[{"retrieved_at":"2026-10-17","source":"wikidata"}]}'),
 -- edition : bnf:cb45767941c
-('e0000000-0000-0000-0000-000000000207', 'b0000000-0000-0000-0000-000000000014', '{"collection":"Pocket","external_ids":{"bnf_ark":"ark:/12148/cb45767941c"},"language":"fr","sources":[{"retrieved_at":"2026-10-17","source":"bnf"}],"start_year":2019,"title":{"fr":"Les misérables"},"volume_count":3}'),
+('e0000000-0000-0000-0000-000000000207', 'b0000000-0000-0000-0000-000000000014', '{"collection":"Pocket","external_ids":{"bnf_ark":"ark:/12148/cb45767941c"},"languages":["fr"],"sources":[{"retrieved_at":"2026-10-17","source":"bnf"}],"start_year":2019,"title":{"fr":"Les misérables"},"volume_count":3}'),
 -- publisher : publisher:pocket
 ('e0000000-0000-0000-0000-000000000208', 'b0000000-0000-0000-0000-000000000017', '{"name":"Pocket","sources":[{"retrieved_at":"2026-10-17","source":"bnf"}]}'),
 -- volume : bnf:cb45718977k

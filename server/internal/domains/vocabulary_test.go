@@ -69,9 +69,9 @@ func vocabularyGap(key string, p vocabularyProperty) string {
 	case strings.HasSuffix(key, "_year"):
 		return is(p.Type == "integer", "un entier")
 	case key == "language", strings.HasSuffix(key, "_language"):
-		return is(p.Type == "string" && p.Pattern == languagePattern, "un code de langue "+languagePattern)
+		return is(p.Type == "string" && p.Pattern == languagePattern && p.Widget == "language", "un code de langue "+languagePattern+", x-widget language")
 	case key == "languages", strings.HasSuffix(key, "_languages"):
-		return is(list(languagePattern), "une liste de codes de langue "+languagePattern)
+		return is(list(languagePattern) && p.Widget == "language", "une liste de codes de langue "+languagePattern+", x-widget language")
 	case key == "country":
 		return is(p.Type == "string" && p.Pattern == countryPattern, "un code de pays "+countryPattern)
 	case key == "countries":
@@ -131,7 +131,10 @@ func TestVocabularyGapFindsMisuses(t *testing.T) {
 		{"release_date", `{"type":"string"}`, true},
 		{"start_year", `{"type":"string"}`, true},
 		{"original_language", `{"type":"string","enum":["fr"]}`, true},
-		{"audio_languages", `{"type":"array","items":{"type":"string","pattern":"^[a-z]{2,3}$"}}`, false},
+		{"original_language", `{"type":"string","pattern":"^[a-z]{2,3}$"}`, true},
+		{"original_language", `{"type":"string","pattern":"^[a-z]{2,3}$","x-widget":"language"}`, false},
+		{"audio_languages", `{"type":"array","items":{"type":"string","pattern":"^[a-z]{2,3}$"}}`, true},
+		{"audio_languages", `{"type":"array","items":{"type":"string","pattern":"^[a-z]{2,3}$"},"x-widget":"language"}`, false},
 		{"languages", `{"type":"array","items":{"type":"string"}}`, true},
 		{"country", `{"type":"string"}`, true},
 		{"countries", `{"type":"array"}`, true},

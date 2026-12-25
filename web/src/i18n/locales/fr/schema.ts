@@ -10,6 +10,8 @@ export default {
     i18nText: "Texte multilingue",
     imageGallery: "Galerie d'images",
     links: "Liens",
+    language: "Langue",
+    languageList: "Liste de langues",
     object: "Objet",
   },
   formats: {
@@ -200,6 +202,8 @@ export default {
     multipleOf: "Multiple de",
     linksHelp:
       "Liste de liens : une adresse (http ou https) et un libellé facultatif par ligne ; sans libellé, le nom du site est affiché.",
+    languageHelp:
+      "La langue se choisit par son nom ; son code ISO 639 (fr, en, ja…) est enregistré.",
     i18nTextHelp:
       "Génère un objet avec une chaîne par langue ({langs}) : les utilisateurs saisiront une valeur par langue.",
     imageCategories: "Catégories d'images",

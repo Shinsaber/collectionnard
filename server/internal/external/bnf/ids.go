@@ -4,6 +4,8 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+
+	"golang.org/x/text/language"
 )
 
 // arkPrefix starts every ARK of the BnF catalogue (NAAN 12148, "cb" records).
@@ -171,29 +173,22 @@ func Years(coded string) (start, end int) {
 	return year(9), year(13)
 }
 
-// Language maps a UNIMARC language code (ISO 639-2/B) to its ISO 639-1 code.
+// bibliographicCodes are the ISO 639-2/B codes that differ from the
+// terminological ones, the only ones the language package reads.
+var bibliographicCodes = map[string]string{
+	"alb": "sq", "arm": "hy", "baq": "eu", "bur": "my", "chi": "zh", "cze": "cs", "dut": "nl",
+	"fre": "fr", "geo": "ka", "ger": "de", "gre": "el", "ice": "is", "mac": "mk", "may": "ms",
+	"per": "fa", "rum": "ro", "slo": "sk", "tib": "bo", "wel": "cy",
+}
+
+// Language maps a UNIMARC language code (ISO 639-2/B) to its ISO 639-1 code, ""
+// when it has none (« fro », « mul »).
 func Language(code string) string {
-	switch code {
-	case "fre":
-		return "fr"
-	case "jpn":
-		return "ja"
-	case "eng":
-		return "en"
-	case "kor":
-		return "ko"
-	case "chi":
-		return "zh"
-	case "spa":
-		return "es"
-	case "ger":
-		return "de"
-	case "ita":
-		return "it"
-	case "dut":
-		return "nl"
-	case "por":
-		return "pt"
+	if l, ok := bibliographicCodes[code]; ok {
+		return l
+	}
+	if base, err := language.ParseBase(code); err == nil && len(code) == 3 && len(base.String()) == 2 {
+		return base.String()
 	}
 	return ""
 }

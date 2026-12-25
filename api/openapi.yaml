@@ -3657,9 +3657,10 @@ components:
         barcode: { type: string }
         catalog_number: { type: string, description: Musique — référence catalogue du label. }
         start_year: { type: integer }
-        language:
-          type: string
-          description: Langue du texte (ISO 639-1, sinon code BnF à trois lettres) ; absente si indéterminée.
+        languages:
+          type: array
+          items: { type: string }
+          description: Langues du texte, plusieurs pour un livre bilingue (ISO 639-1, sinon code BnF à trois lettres) ; absentes si indéterminées.
         collection: { type: string, description: "Collection éditoriale et numéro : « Folio 2 »." }
         isbn: { type: string, description: Édition en un volume seulement. }
         existing_item_id: { type: string, format: uuid }

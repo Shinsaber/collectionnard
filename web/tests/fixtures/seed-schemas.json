@@ -177,10 +177,7 @@
         "original_language": {
           "type": "string",
           "pattern": "^[a-z]{2,3}$",
-          "x-help": {
-            "fr": "Code de la langue : fr, en, ja…",
-            "en": "Language code: fr, en, ja…"
-          }
+          "x-widget": "language"
         },
         "season_count": {
           "type": "integer",
@@ -1098,18 +1095,18 @@
           "uniqueItems": true,
           "items": {
             "type": "string",
-            "pattern": "^[a-z]{2,3}$",
-            "description": "Code ISO 639-1 (fr, en, ja…), à défaut ISO 639-2"
-          }
+            "pattern": "^[a-z]{2,3}$"
+          },
+          "x-widget": "language"
         },
         "subtitle_languages": {
           "type": "array",
           "uniqueItems": true,
           "items": {
             "type": "string",
-            "pattern": "^[a-z]{2,3}$",
-            "description": "Code ISO 639-1 (fr, en, ja…), à défaut ISO 639-2"
-          }
+            "pattern": "^[a-z]{2,3}$"
+          },
+          "x-widget": "language"
         },
         "aspect_ratio": {
           "type": "string"
@@ -2042,10 +2039,7 @@
         "original_language": {
           "type": "string",
           "pattern": "^[a-z]{2,3}$",
-          "x-help": {
-            "fr": "Code de la langue : fr, en, ja…",
-            "en": "Language code: fr, en, ja…"
-          }
+          "x-widget": "language"
         },
         "genres": {
           "type": "array",
@@ -2388,10 +2382,7 @@
         "original_language": {
           "type": "string",
           "pattern": "^[a-z]{2,3}$",
-          "x-help": {
-            "fr": "Code de la langue : fr, en, ja…",
-            "en": "Language code: fr, en, ja…"
-          }
+          "x-widget": "language"
         },
         "genres": {
           "type": "array",
@@ -2484,10 +2475,10 @@
     "name": "Edition",
     "schema": {
       "type": "object",
-      "x-label": "{title}",
+      "x-label": ["{title} · {languages}", "{title}"],
       "x-order": [
         "title",
-        "language",
+        "languages",
         "format",
         "collection",
         "status",
@@ -2503,7 +2494,7 @@
         "en": "Edition",
         "fr": "Édition"
       },
-      "required": ["title", "language"],
+      "required": ["title", "languages"],
       "x-labels": {
         "en": {
           "title": "Title",
@@ -2512,7 +2503,7 @@
           "status": "Status",
           "sources": "Sources",
           "end_year": "End year",
-          "language": "Language",
+          "languages": "Languages",
           "start_year": "Start year",
           "external_ids": "External IDs",
           "volume_count": "Number of volumes",
@@ -2526,7 +2517,7 @@
           "status": "Statut",
           "sources": "Sources",
           "end_year": "Année de fin",
-          "language": "Langue",
+          "languages": "Langues",
           "start_year": "Année de début",
           "external_ids": "Identifiants externes",
           "volume_count": "Nombre de tomes",
@@ -2680,13 +2671,15 @@
           "type": "integer",
           "minimum": 1800
         },
-        "language": {
-          "type": "string",
-          "pattern": "^[a-z]{2,3}$",
-          "x-help": {
-            "fr": "Code de la langue : fr, en, ja…",
-            "en": "Language code: fr, en, ja…"
-          }
+        "languages": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z]{2,3}$"
+          },
+          "x-widget": "language",
+          "minItems": 1
         },
         "start_year": {
           "type": "integer",
@@ -3481,10 +3474,7 @@
         "original_language": {
           "type": "string",
           "pattern": "^[a-z]{2,3}$",
-          "x-help": {
-            "fr": "Code de la langue : fr, en, ja…",
-            "en": "Language code: fr, en, ja…"
-          }
+          "x-widget": "language"
         },
         "form": {
           "type": "string",
@@ -4932,10 +4922,7 @@
         "original_language": {
           "type": "string",
           "pattern": "^[a-z]{2,3}$",
-          "x-help": {
-            "fr": "Code de la langue : fr, en, ja…",
-            "en": "Language code: fr, en, ja…"
-          }
+          "x-widget": "language"
         },
         "genres": {
           "type": "array",
@@ -5680,7 +5667,8 @@
           "items": {
             "type": "string",
             "pattern": "^[a-z]{2,3}$"
-          }
+          },
+          "x-widget": "language"
         },
         "notes": {
           "type": "string",

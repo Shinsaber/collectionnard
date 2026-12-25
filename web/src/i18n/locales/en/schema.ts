@@ -11,6 +11,8 @@ const en: typeof fr = {
     i18nText: "Multilingual text",
     imageGallery: "Image gallery",
     links: "Links",
+    language: "Language",
+    languageList: "List of languages",
     object: "Object",
   },
   formats: {
@@ -198,6 +200,8 @@ const en: typeof fr = {
     multipleOf: "Multiple of",
     linksHelp:
       "List of links: one address (http or https) and an optional label per row; without a label, the site name is shown.",
+    languageHelp:
+      "The language is picked by its name; its ISO 639 code (fr, en, ja…) is stored.",
     i18nTextHelp:
       "Generates an object with one string per language ({langs}): users will enter one value per language.",
     imageCategories: "Image categories",

@@ -58,11 +58,18 @@ func publisherKey(name string) string {
 	return "publisher:" + strings.ToLower(strings.Join(strings.Fields(name), " "))
 }
 
+// recordLanguage: the first language of the text of a record.
 func recordLanguage(r *bnf.Record) string {
-	if l := bnf.Language(r.Get("101", "a")); l != "" {
-		return l
+	return textLanguages(r)[0].(string)
+}
+
+// textLanguages: every language of the text (101$a repeated for a bilingual book),
+// French when the record tells none: legal deposit of the French national library.
+func textLanguages(r *bnf.Record) []any {
+	if langs := appendLanguages(nil, r.All("101", "a")); len(langs) > 0 {
+		return langs
 	}
-	return "fr" // legal deposit of the French national library
+	return []any{"fr"}
 }
 
 // addEdition adds a BnF multi-volume set, its publishers and its volumes.
@@ -75,7 +82,7 @@ func (p *planner) addEdition(ctx context.Context, ark, workKey string) error {
 	lang := recordLanguage(set)
 	attrs := map[string]any{
 		"title":        map[string]any{lang: editionTitle(set)},
-		"language":     lang,
+		"languages":    textLanguages(set),
 		"external_ids": map[string]any{"bnf_ark": ark},
 		"sources":      p.sources("bnf"),
 	}

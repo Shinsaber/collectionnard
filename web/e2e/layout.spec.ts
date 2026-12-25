@@ -303,6 +303,26 @@ const PAGES: Page[] = [
     },
   },
   {
+    // Édition d'un livre dans deux langues, choisies par leur nom (version 1.0, lot 8c).
+    nom: "langues d'une édition",
+    chemin: () => "/items/e0000000-0000-0000-0000-000000000203",
+    compte: "admin",
+    ouvrir: async (onglet) => {
+      await onglet.locator('[data-test="item-more"]').click();
+      await onglet.locator('[data-test="more-edit"]').click();
+      const champ = onglet.locator('.el-dialog [data-field="languages"]');
+      await champ.locator(".el-select__wrapper").click();
+      await champ.locator("input").fill("angl");
+      await onglet
+        .getByRole("option", { name: "Anglais", exact: true })
+        .click();
+      await champ.locator("input").press("Escape");
+      await expect(champ).toContainText("Français");
+      await expect(champ).toContainText("Anglais");
+    },
+    racine: ".el-dialog",
+  },
+  {
     nom: "page publique",
     chemin: (d) => `/c/${d.collectionId}`,
     compte: null,

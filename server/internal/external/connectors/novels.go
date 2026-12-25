@@ -316,7 +316,7 @@ func (c *Connector) searchNovelEditions(ctx context.Context, q model.ExternalEdi
 	}
 	// French editions first (legal deposit: the catalogue mixes translations), then the most recent.
 	sort.SliceStable(hits, func(i, j int) bool {
-		fi, fj := hits[i].Language == "fr", hits[j].Language == "fr"
+		fi, fj := isFrench(hits[i]), isFrench(hits[j])
 		if fi != fj {
 			return fi
 		}
@@ -344,6 +344,11 @@ func (c *Connector) searchNovelEditions(ctx context.Context, q model.ExternalEdi
 	return hits, nil
 }
 
+// isFrench: the text is French first; a translation published with the original is not.
+func isFrench(h model.ExternalEditionHit) bool {
+	return len(h.Languages) > 0 && h.Languages[0] == "fr"
+}
+
 // novelTitle: the title of the record (200), else that of the first work it
 // contains (423$t, compilation without collective title), else its uniform
 // title (500$a) ; empty for the near-empty records of the catalogue.
@@ -360,7 +365,8 @@ func novelTitle(r *bnf.Record) string {
 func editionHit(r *bnf.Record) model.ExternalEditionHit {
 	h := model.ExternalEditionHit{
 		ID: r.ARK, BnfArk: r.ARK, Title: novelTitle(r), Publishers: publishers(r), SourceURL: bnf.RecordURL(r.ARK),
-		Language: novelLanguage(r),
+		// Never the French default: the catalogue of a novel mixes many translations.
+		Languages: appendLanguages(nil, r.All("101", "a")),
 	}
 	if h.Publishers == nil {
 		h.Publishers = []string{}
@@ -445,13 +451,10 @@ func (p *planner) addNovelEdition(ctx context.Context, ark, workKey string) erro
 	if err != nil {
 		return err
 	}
-	lang := novelLanguage(rec)
-	if lang == "" {
-		lang = "fr"
-	}
+	lang := recordLanguage(rec)
 	attrs := map[string]any{
 		"title":        map[string]any{lang: novelTitle(rec)},
-		"language":     lang,
+		"languages":    textLanguages(rec),
 		"external_ids": map[string]any{"bnf_ark": ark},
 		"sources":      p.sources("bnf"),
 	}
@@ -491,24 +494,6 @@ func (p *planner) addNovelEdition(ctx context.Context, ark, workKey string) erro
 	p.addVolumes(vols, number, lang, edition)
 	edition.attrs["volume_count"] = len(p.childrenOf(edition.key, model.NodeVolume))
 	return nil
-}
-
-// novelLanguage: the language of the text (101$a), as ISO 639-1 when known, else the
-// BnF code itself (« bre », « oci ») ; never the French default of the BD profile:
-// the catalogue of a novel mixes many translations.
-func novelLanguage(r *bnf.Record) string {
-	code := r.Get("101", "a")
-	if l := bnf.Language(code); l != "" {
-		return l
-	}
-	switch code {
-	case "xxx", "und", "zxx", "mul", "mis":
-		return "" // indéterminée, sans contenu linguistique, multiple…
-	}
-	if len(code) == 3 {
-		return code
-	}
-	return ""
 }
 
 // bindingFormat maps the binding of 010$b to the formats of an edition.

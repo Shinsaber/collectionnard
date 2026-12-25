@@ -129,13 +129,9 @@ import {
 } from "./schemaBuilderConvert";
 import {
   MANAGED_ROOT_KEYS,
-  arrayTypeOption,
-  baseTypeOptions,
   defaultFeatures,
   emptyField,
-  i18nTypeOption,
-  imageGalleryTypeOption,
-  linksTypeOption,
+  fieldTypeOptions,
   stringMap,
   type SchemaBuilderFeatures,
   type SchemaField,
@@ -172,14 +168,7 @@ const ft = computed<SchemaBuilderFeatures>(() => ({
   ...props.features,
 }));
 
-const availableTypeOptions = computed(() => {
-  const opts = [...baseTypeOptions];
-  if (ft.value.i18nText) opts.push(i18nTypeOption);
-  if (ft.value.imageGallery) opts.push(imageGalleryTypeOption);
-  if (ft.value.links) opts.push(linksTypeOption);
-  if (ft.value.array) opts.push(arrayTypeOption);
-  return opts;
-});
+const availableTypeOptions = computed(() => fieldTypeOptions(ft.value));
 
 const fields = ref<SchemaField[]>([]);
 // Identifiant stable de chaque champ (clé de rendu, état déplié), aligné sur `fields`.

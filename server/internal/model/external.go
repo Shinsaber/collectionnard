@@ -28,7 +28,7 @@ type ExternalEditionHit struct {
 	Title      string   `json:"title"`
 	Publishers []string `json:"publishers"`
 	StartYear  *int     `json:"start_year,omitempty"`
-	Language   string   `json:"language,omitempty"`   // ISO 639-1 (translations)
+	Languages  []any    `json:"languages,omitempty"`  // languages of the text, ISO 639-1 (several for a bilingual book)
 	Collection string   `json:"collection,omitempty"` // editorial collection and number: « Folio 2 »
 	ISBN       string   `json:"isbn,omitempty"`       // single-volume edition only
 	// Music: credited artist, media (« 2×12" Vinyl »), country, barcode, catalogue number.

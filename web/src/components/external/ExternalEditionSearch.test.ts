@@ -18,7 +18,7 @@ const glenat: ExternalEditionHit = {
   title: "Dragon Ball",
   publishers: ["Glénat"],
   start_year: 1993,
-  language: "fr",
+  languages: ["fr"],
   source_url: "https://catalogue.bnf.fr/ark:/12148/cb343384394",
 };
 const perfect: ExternalEditionHit = {
@@ -35,7 +35,7 @@ const folio: ExternalEditionHit = {
   title: "L'Étranger",
   publishers: ["Gallimard"],
   start_year: 1972,
-  language: "fr",
+  languages: ["fr"],
   collection: "Folio 2",
   isbn: "9782070360024",
   source_url: "https://catalogue.bnf.fr/ark:/12148/cb35084567x",
@@ -45,7 +45,7 @@ const stranger: ExternalEditionHit = {
   title: "The Stranger",
   publishers: ["Vintage"],
   start_year: 1989,
-  language: "en",
+  languages: ["en"],
   source_url: "https://catalogue.bnf.fr/ark:/12148/cb41234567z",
 };
 
@@ -89,6 +89,18 @@ describe("ExternalEditionSearch", () => {
   });
   afterEach(() => {
     document.body.innerHTML = "";
+  });
+
+  // Version 1.0, lot 8c : un livre bilingue dit ses deux langues, et n'est pas caché avec les traductions.
+  it("montre les langues par leur nom, un livre bilingue parmi les éditions françaises", async () => {
+    api.searchEditions.mockResolvedValue([
+      { ...stranger, languages: ["en", "fr"] },
+      stranger,
+    ]);
+    const w = await mountSearch({ connector: "novels" });
+    await search(w, "stranger");
+    expect(rows(w)).toHaveLength(1);
+    expect(rows(w)[0]!.text()).toContain("Anglais, Français");
   });
 
   it("cherche par titre et liste les éditions, éditeurs et années", async () => {
@@ -172,7 +184,7 @@ describe("ExternalEditionSearch", () => {
     const w = await mountSearch({ connector: "novels" });
     await search(w, "l'étranger");
     expect(rows(w)).toHaveLength(1);
-    expect(rows(w)[0]!.text()).toContain("FR · Folio 2 · 9782070360024");
+    expect(rows(w)[0]!.text()).toContain("Français · Folio 2 · 9782070360024");
     expect(w.text()).toContain("Afficher les traductions (1)");
     await w.find('[role="switch"]').trigger("click");
     expect(rows(w)).toHaveLength(2);

@@ -171,6 +171,56 @@
       "attrs": { "price": 12.5 },
       "lang": "fr",
       "want": "12.5 €"
+    },
+    {
+      "name": "langues par leur nom",
+      "schema": {
+        "x-label": ["{title} · {languages}", "{title}"],
+        "properties": { "languages": { "x-widget": "language" } }
+      },
+      "attrs": { "title": "Le Petit Prince", "languages": ["fr", "en"] },
+      "lang": "fr",
+      "want": "Le Petit Prince · Français, Anglais"
+    },
+    {
+      "name": "langue nommée dans celle du lecteur",
+      "schema": {
+        "x-label": ["{title} · {languages}", "{title}"],
+        "properties": { "languages": { "x-widget": "language" } }
+      },
+      "attrs": { "title": "Dune", "languages": ["en"] },
+      "lang": "en",
+      "want": "Dune · English"
+    },
+    {
+      "name": "code sans nom de langue gardé",
+      "schema": {
+        "x-label": ["{title} · {languages}", "{title}"],
+        "properties": { "languages": { "x-widget": "language" } }
+      },
+      "attrs": { "title": "Dune", "languages": ["qzz"] },
+      "lang": "fr",
+      "want": "Dune · qzz"
+    },
+    {
+      "name": "sans langue, gabarit suivant",
+      "schema": {
+        "x-label": ["{title} · {languages}", "{title}"],
+        "properties": { "languages": { "x-widget": "language" } }
+      },
+      "attrs": { "title": "Dune" },
+      "lang": "fr",
+      "want": "Dune"
+    },
+    {
+      "name": "une seule langue, en texte",
+      "schema": {
+        "x-label": "{original_language}",
+        "properties": { "original_language": { "x-widget": "language" } }
+      },
+      "attrs": { "original_language": "ja" },
+      "lang": "fr",
+      "want": "Japonais"
     }
   ],
   "order": [

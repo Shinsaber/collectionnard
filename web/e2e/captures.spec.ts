@@ -154,6 +154,22 @@ const SCENES: Scene[] = [
     },
   },
   {
+    // Édition d'un livre dans deux langues, choisies par leur nom (version 1.0, lot 8c).
+    nom: "langues-d-une-edition",
+    chemin: () => "/items/e0000000-0000-0000-0000-000000000203",
+    compte: "admin",
+    ouvrir: async (page) => {
+      await page.locator('[data-test="item-more"]').click();
+      await page.locator('[data-test="more-edit"]').click();
+      const champ = page.locator('.el-dialog [data-field="languages"]');
+      await champ.locator(".el-select__wrapper").click();
+      await champ.locator("input").fill("angl");
+      await page.getByRole("option", { name: "Anglais", exact: true }).click();
+      await champ.locator("input").press("Escape");
+      await page.waitForTimeout(400);
+    },
+  },
+  {
     // Réglages d'une liste de valeurs dans l'éditeur de type (version 1.0, lot 8b).
     nom: "champ-liste-d-un-type",
     compte: "admin",

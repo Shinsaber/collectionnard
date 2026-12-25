@@ -236,6 +236,14 @@
       {{ t("schema.constraints.linksHelp") }}
     </div>
 
+    <!-- ── Langue, liste de langues : code et motif fixes ── -->
+    <div
+      v-if="field.type === 'language' || field.type === 'language-list'"
+      class="md:col-span-2 text-xs text-muted italic"
+    >
+      {{ t("schema.constraints.languageHelp") }}
+    </div>
+
     <!-- ── Image gallery config ── -->
     <template v-if="field.type === 'image-gallery'">
       <SchemaImageCategories

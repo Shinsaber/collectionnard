@@ -53,18 +53,23 @@ func TestNovelsSearchEditionsByWork(t *testing.T) {
 	}
 	// Éditions françaises d'abord ; les traductions gardent leur langue (pas de « fr » par défaut).
 	first := hits[0]
-	if first.BnfArk != folio2013 || first.Language != "fr" || first.ISBN != "9782070453177" ||
+	if first.BnfArk != folio2013 || !slices.Equal(first.Languages, []any{"fr"}) || first.ISBN != "9782070453177" ||
 		first.Collection != "Collection Folio" || !slices.Equal(first.Publishers, []string{"Gallimard"}) {
 		t.Errorf("Folio: %+v", first)
 	}
 	langs := []string{}
 	titles := map[string]string{}
 	for _, h := range hits[1:] {
-		langs = append(langs, h.Language)
-		titles[h.Language] = h.Title
+		lang := h.Languages[0].(string)
+		langs = append(langs, lang)
+		titles[lang] = h.Title
+	}
+	// Yon nèg apa : la traduction en créole haïtien, publiée avec le texte français (lot 8c).
+	if i := slices.Index(langs, "ht"); i < 0 || !slices.Equal(hits[1+i].Languages, []any{"ht", "fr"}) {
+		t.Errorf("bilingual edition: %+v", hits)
 	}
 	slices.Sort(langs)
-	if !slices.Equal(langs, []string{"de", "en", "hat"}) || titles["de"] != "Der Fremde" {
+	if !slices.Equal(langs, []string{"de", "en", "ht"}) || titles["de"] != "Der Fremde" {
 		t.Errorf("translations: %v %v", langs, titles)
 	}
 }
@@ -116,7 +121,7 @@ func TestNovelsPreview(t *testing.T) {
 		t.Errorf("cycle → Saga: %+v", s)
 	}
 	folio := nodes["bnf:cb436623939"]
-	for k, want := range map[string]any{"collection": "Collection Folio", "language": "fr", "volume_count": float64(1), "isbn": nil, "retail_price": nil} {
+	for k, want := range map[string]any{"collection": "Collection Folio", "volume_count": float64(1), "isbn": nil, "retail_price": nil} {
 		if got := jsonValue(t, folio.Attributes, k); got != want {
 			t.Errorf("Folio %s = %v, want %v", k, got, want)
 		}
@@ -141,7 +146,10 @@ func TestNovelsPreview(t *testing.T) {
 			t.Errorf("node %s invalid: %v", n.Key, err)
 		}
 	}
-	if jsonValue(t, nodes["bnf:cb35215528k"].Attributes, "language") != "en" {
+	if got := jsonValue(t, folio.Attributes, "languages"); !sameList(got, "fr") {
+		t.Errorf("Folio languages = %v", got)
+	}
+	if !sameList(jsonValue(t, nodes["bnf:cb35215528k"].Attributes, "languages"), "en") {
 		t.Errorf("translation language: %s", nodes["bnf:cb35215528k"].Attributes)
 	}
 

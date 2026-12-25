@@ -50,9 +50,10 @@ const src = computed(() =>
   ),
 );
 
-/** Deux premières lettres significatives du libellé (« 3. Lost fragment » → « LF »). */
+/** Deux premières lettres significatives du titre (« 3. Lost fragment » → « LF »), sans la langue ni la variante qui suivent « · ». */
 const initials = computed(() =>
   props.label
+    .split(" · ")[0]!
     .split(/\s+/)
     .map((w) => w.replace(/[^\p{L}\p{N}]/gu, ""))
     .filter((w) => w && !/^\d+$/.test(w))

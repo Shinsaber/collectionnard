@@ -39,7 +39,7 @@ describe("champs filtrables et triables", () => {
         options: ["ongoing", "completed", "on_hold", "cancelled"],
       },
       { key: "original_title", control: "text" },
-      { key: "original_language", control: "text" },
+      { key: "original_language", control: "language" },
       {
         key: "genres",
         control: "enum",

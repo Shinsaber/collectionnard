@@ -40,7 +40,7 @@ Une notion porte le même nom et la même forme dans tous les paquets.
 | Date de sortie d'un objet | `release_date` et `release_year` | date ; entier | `publication_date` ; l'année seule est ce que donne la BnF |
 | Début et fin d'une œuvre qui dure | `start_year`, `end_year` | entiers | — |
 | Année d'une œuvre unique | `release_year` | entier | `first_publication_year`, `first_release_year` |
-| Langue, pays | `language(s)`, `original_language`, `country` / `countries` | codes ISO 639 et ISO 3166-1, même motif partout | liste fermée de huit langues (Edition), motifs absents |
+| Langue, pays | `language(s)`, `original_language`, `country` / `countries` | codes ISO 639 et ISO 3166-1, même motif partout ; une langue porte `x-widget: language` (lot 8c) | liste fermée de huit langues (Edition), motifs absents |
 | Genres | `genres` | liste d'enum propre au domaine | absents de Manga, Comic, Series, Album |
 | État commercial d'un disque | `release_status` | `official`, `promotion`, `bootleg`, `pseudo_release` | `status` de Release, qui n'est pas un état de parution |
 | État de parution | `status` | `ongoing`, `completed`, `on_hold`, `cancelled` ; une édition ajoute `out_of_print` | absent de Series |
@@ -94,7 +94,7 @@ Manga / BD / Roman
 | --- | --- |
 | `Manga`, `Comic` | Mêmes champs, sauf `demographic` (Manga) et les valeurs de `sub_type`. Ajout de `genres` et `original_language`. `volumes_vo` devient `original_volume_count`. |
 | `Novel` | `first_publication_year` devient `release_year`. |
-| `Edition` | **Perd** `isbn`, `publication_date`, `page_count`, `retail_price` et `collection_number`, qui vont au tome. Garde `title`, `language`, `format`, `collection`, `status`, `volume_count`, `start_year`, `end_year`. |
+| `Edition` | **Perd** `isbn`, `publication_date`, `page_count`, `retail_price` et `collection_number`, qui vont au tome. Garde `title`, `language` (liste `languages` depuis le lot 8c), `format`, `collection`, `status`, `volume_count`, `start_year`, `end_year`. |
 | `Volume` | `number` et `title` facultatifs, **l'un des deux au moins** (`anyOf`). `number` devient décimal (tome 10,5). Gagne `collection_number`, `release_year` et `variant` (couverture alternative ; un choix et sa précision depuis le lot 8b). |
 | `contains_volume` | Garde `order` (`x-sort`), qui devient décimal comme `number` ; `x-completeness` inchangé. |
 
@@ -378,6 +378,28 @@ Livré le 2026-12-25, après la question du mainteneur : « le code ISBN n'est p
 
 Changement cassant : `isbn` et `barcode` passent d'un texte à une liste. Une base d'essai se recrée.
 
+## Langues d'un livre (lot 8c)
+
+Livré le 2026-12-25, après la question du mainteneur : « comment gérer un livre publié en plusieurs langues ? ».
+
+| Cas | Fiches |
+| --- | --- |
+| Le même livre **publié séparément** en français et en anglais | Une œuvre, une Édition par langue, chacune avec ses tomes et ses ISBN. Avoir le tome 1 anglais ne remplit pas la place du français. |
+| **Un seul livre** qui porte les deux textes | Une Édition aux deux langues, un seul Tome. |
+
+- **`languages`** remplace `language` sur l'Édition : une liste, une langue au moins. L'import de la BnF reprend toutes les
+  langues du texte (101$a répété) ; la recherche d'éditions ne range plus un livre bilingue parmi les traductions.
+- **Libellé** : « Dune · Français », « Le Petit Prince · Français, Anglais ». Celui du tome ne change pas : son édition dit la
+  langue.
+- **`x-widget: language`** (texte, ou liste de textes) : la langue se choisit et se lit par son nom, dans la langue du
+  lecteur ; son code reste enregistré. Vaut pour tous les champs de langue des paquets (garde G17), pour les filtres du
+  catalogue et dans l'éditeur de type (« Langue », « Liste de langues »). Les noms viennent du navigateur côté front et de
+  `golang.org/x/text` côté serveur : quelques langues rares s'y écrivent autrement (« marathi », « marathe »).
+- **Fusion** : deux éditions en désaccord sur leurs langues le signalent, elles ne deviennent pas une édition bilingue.
+- La BnF n'était lue que pour dix langues ; toutes celles qui ont un code à deux lettres le sont.
+
+Changement cassant : `language` devient `languages`. Une base d'essai se recrée.
+
 ## Lots
 
 | Lot | Contenu |
@@ -393,6 +415,7 @@ Changement cassant : `isbn` et `barcode` passent d'un texte à une liste. Une ba
 | **7 — Doublons** (livré le 2026-12-23) | Fusion de deux items, aperçu, ancienne adresse conservée. |
 | **8 — Ergonomie** (livré le 2026-12-24) | « Retour » du navigateur, U-007 et U-060 à U-063, aide des champs, passe sur toutes les pages. |
 | **8b — Réimpressions et versions** (livré le 2026-12-25) | Listes de valeurs, compte par place, variante du tome, tirage de l'exemplaire. |
+| **8c — Langues** (livré le 2026-12-25) | Plusieurs langues par édition, dites dans son libellé et choisies par leur nom. |
 | **9 — Nettoyage** | Migrations réunies en une seule, documents de phases condensés, historique de `CLAUDE.md` sorti vers un journal des versions. |
 | **10 — Sortie** | `/audit tout`, correctifs, v1.0.0. |
 

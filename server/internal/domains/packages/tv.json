@@ -2,7 +2,7 @@
   "format": "collectionnard.domain",
   "version": 1,
   "id": "tv",
-  "package_version": 12,
+  "package_version": 13,
   "title": {
     "fr": "Séries TV",
     "en": "TV series"
@@ -258,10 +258,7 @@
           "original_language": {
             "type": "string",
             "pattern": "^[a-z]{2,3}$",
-            "x-help": {
-              "fr": "Code de la langue : fr, en, ja…",
-              "en": "Language code: fr, en, ja…"
-            }
+            "x-widget": "language"
           },
           "season_count": {
             "type": "integer",

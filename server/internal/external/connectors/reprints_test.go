@@ -3,6 +3,7 @@ package connectors_test
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"reflect"
 	"testing"
 
@@ -71,5 +72,24 @@ func TestReprintsJoinTheirVolume(t *testing.T) {
 	}
 	if n := len(plan.Relations); n != 5 {
 		t.Errorf("%d relations to the edition, want one per volume", n)
+	}
+}
+
+// Version 1.0, lot 8c: a bilingual book keeps every language of its text.
+func TestTextLanguages(t *testing.T) {
+	for want, codes := range map[string][]string{
+		"[fr en]": {"fre", "eng", "fre"},
+		"[ru]":    {"rus"},
+		"[fro]":   {"fro"},
+		"[fr]":    nil,
+		"[de]":    {"mul", "ger"},
+	} {
+		field := bnf.Field{Tag: "101"}
+		for _, c := range codes {
+			field.Subfields = append(field.Subfields, bnf.Subfield{Code: "a", Value: c})
+		}
+		if got := fmt.Sprint(connectors.TextLanguages(&bnf.Record{Fields: []bnf.Field{field}})); got != want {
+			t.Errorf("languages of %v = %s, want %s", codes, got, want)
+		}
 	}
 }

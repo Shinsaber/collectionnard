@@ -5,6 +5,7 @@
 // Pendant Go : server/internal/itemquery (mêmes règles type → opérateurs).
 import type { LocationQuery } from "vue-router";
 import {
+  isLanguage,
   isUnlisted,
   labelTemplates,
   orderedKeys,
@@ -17,6 +18,7 @@ export const ATTR_PREFIX = "attr.";
 /** Contrôle de saisie d'un filtre, selon le type de la propriété. */
 export type FilterControl =
   | "enum" // liste de valeurs (enum, tableau d'enum) : égalité, plusieurs = OU
+  | "language" // langue, ou liste de langues : égalité, plusieurs = OU
   | "boolean" // oui / non
   | "numberRange" // integer / number : gte + lte
   | "dateRange" // string format date / date-time : gte + lte
@@ -51,6 +53,7 @@ export function filterField(
 ): FilterField | null {
   const prop = props(schema)[key] ?? {};
   const type = prop.type;
+  if (isLanguage(schema, key)) return { key, control: "language" };
   const en = Array.isArray(prop.enum)
     ? (prop.enum as unknown[]).map(String)
     : undefined;

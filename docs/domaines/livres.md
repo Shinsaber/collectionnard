@@ -19,6 +19,8 @@ version 1.0 ([`docs/phases/version-1.md`](../phases/version-1.md), lot 2, 2026-1
 - **Une réimpression n'est pas un autre tome** : son ISBN s'ajoute à celui du tome. Un **collector** a sa propre fiche, au même
   rang de la même édition : les deux occupent une seule place, que l'un ou l'autre remplit. Une autre publication (perfect,
   poche, intégrale) est une autre Édition.
+- **Une édition par langue** : une traduction publiée à part est une autre Édition de la même œuvre ; un livre bilingue est
+  une seule Édition à plusieurs langues. La langue est dans le libellé de l'édition (« Dune · Anglais »).
 - **Un tome porte un numéro ou un titre** (`anyOf` à la racine de son schéma) : une intégrale n'a pas de numéro, un tome de
   manga n'a souvent pas de titre. Libellés dans l'ordre : `{number}. {title}`, `{title}`, `#{number}`,
   chacun suivi de la variante quand il y en a une (« 1. Romance Dawn · Collector »).
@@ -76,7 +78,7 @@ Tous portent aussi `images` (galerie), `links`, `external_ids` et `sources`. Le 
 
 ### Édition (`Edition`)
 
-**`title`**, **`language`** (ISO 639), `format` (`tankobon`, `large_format`, `pocket`, `hardcover`, `paperback`,
+**`title`**, **`languages`** (une ou plusieurs, ISO 639), `format` (`tankobon`, `large_format`, `pocket`, `hardcover`, `paperback`,
 `perfect`, `deluxe`, `collector`, `omnibus`, `album`), `collection` (éditoriale : « Folio »), `status` (les états d'une
 œuvre, plus `out_of_print`), `volume_count`, `start_year`, `end_year`.
 

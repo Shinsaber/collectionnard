@@ -157,6 +157,8 @@
 // l'œuvre choisie) préremplit la recherche par titre et la lance.
 import { computed, ref, useId, watch } from "vue";
 import { useI18n } from "vue-i18n";
+import { useLang } from "@/composables/useLang";
+import { languageName } from "@/lib/schema";
 import { externalApi } from "@/api/client";
 import { useAnnounce } from "@/composables/useAnnounce";
 import { useNotify } from "@/composables/useNotify";
@@ -184,6 +186,7 @@ const emit = defineEmits<{
 }>();
 
 const { t } = useI18n();
+const { lang } = useLang();
 const { notifyError } = useNotify();
 const { announce } = useAnnounce();
 const inputId = useId();
@@ -225,7 +228,7 @@ watch(
 // Éditions dans une autre langue que le français (langue inconnue : gardée).
 const showTranslations = ref(false);
 const isTranslation = (e: ExternalEditionHit) =>
-  !!e.language && e.language !== "fr";
+  !!e.languages?.length && !e.languages.includes("fr");
 const translationCount = computed(
   () => (hits.value ?? []).filter(isTranslation).length,
 );
@@ -242,7 +245,7 @@ function details(e: ExternalEditionHit): string {
     e.artist,
     e.format,
     e.country,
-    e.language?.toUpperCase(),
+    e.languages?.map((l) => languageName(l, lang.value)).join(", "),
     e.collection,
     e.catalog_number,
     e.isbn ?? e.barcode,

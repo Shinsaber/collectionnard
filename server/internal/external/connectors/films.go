@@ -600,11 +600,11 @@ func (p *planner) filmOfRecord(ctx context.Context, rec *bnf.Record) (string, er
 	if filmTitle == "" {
 		filmTitle = rec.Get("200", "a")
 	}
-	lang := novelLanguage(rec)
+	lang := recordLanguage(rec)
 	if l := bnf.Language(rec.Get("101", "c")); l != "" {
 		lang = l
 	}
-	if lang == "" || len(lang) != 2 {
+	if len(lang) != 2 {
 		lang = "fr"
 	}
 	attrs := map[string]any{

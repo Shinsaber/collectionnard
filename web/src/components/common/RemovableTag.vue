@@ -8,7 +8,7 @@
       type="button"
       class="flex size-6 shrink-0 items-center justify-center rounded-full pointer-coarse:size-11"
       :aria-label="removeLabel"
-      @click="emit('remove')"
+      @click="emit('remove', $event)"
     >
       <i class="pi pi-times text-xs" aria-hidden="true"></i>
     </button>
@@ -21,5 +21,5 @@ defineProps<{
   /** Nom du bouton : « Retirer Dragon Ball ». */
   removeLabel: string;
 }>();
-const emit = defineEmits<{ remove: [] }>();
+const emit = defineEmits<{ remove: [event: MouseEvent] }>();
 </script>

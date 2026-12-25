@@ -77,18 +77,50 @@ export function labelTemplates(schema?: Schema | null): string[] {
   return (list as string[]).map((t) => t.trim()).filter(Boolean);
 }
 
-/** Valeur dans un libellé : `displayValue`, un enum par son libellé (Go `label.display`). */
+const languageNames = new Map<Lang, Intl.DisplayNames>();
+
+/**
+ * Nom d'une langue d'après son code ISO 639 (« Français »), dans la langue demandée ; le code s'il n'en a pas.
+ * Pendant Go : `label.LanguageName` (quelques langues rares y ont une autre graphie).
+ */
+export function languageName(code: string, lang: Lang = DEFAULT_LANG): string {
+  let names = languageNames.get(lang);
+  if (!names) {
+    names = new Intl.DisplayNames(lang, { type: "language", fallback: "none" });
+    languageNames.set(lang, names);
+  }
+  let name: string | undefined;
+  try {
+    name = names.of(code);
+  } catch {
+    // Pas un code de langue : montré tel quel.
+  }
+  return name ? name.charAt(0).toLocaleUpperCase(lang) + name.slice(1) : code;
+}
+
+/** Champ d'une langue, ou d'une liste de langues (`x-widget: language`) : codes enregistrés, noms affichés. */
+export function isLanguage(
+  schema: Schema | null | undefined,
+  key: string,
+): boolean {
+  return widgetOf(schema, key) === "language";
+}
+
+/** Valeur dans un libellé : `displayValue`, un enum par son libellé, une langue par son nom (Go `label.display`). */
 function labelValue(
   schema: Schema | null | undefined,
   key: string,
   value: unknown,
   lang: Lang,
 ): string {
-  if (!properties(schema)[key]?.["x-enum-labels"])
+  const language = isLanguage(schema, key);
+  if (!language && !properties(schema)[key]?.["x-enum-labels"])
     return displayValue(value, lang);
   const labels = (Array.isArray(value) ? value : [value]).map((v) =>
     typeof v === "string"
-      ? enumLabel(schema, key, v, lang)
+      ? language
+        ? languageName(v, lang)
+        : enumLabel(schema, key, v, lang)
       : displayValue(v, lang),
   );
   return displayValue(labels, lang);
@@ -402,6 +434,19 @@ export function linksProperty(): Schema {
   };
 }
 
+/** Schéma d'un champ « langue » (code ISO 639), ou d'une liste de langues, écrit par le SchemaBuilder. */
+export function languageProperty(list: boolean): Schema {
+  const code = { type: "string", pattern: "^[a-z]{2,3}$" };
+  return list
+    ? {
+        type: "array",
+        uniqueItems: true,
+        items: code,
+        "x-widget": "language",
+      }
+    : { ...code, "x-widget": "language" };
+}
+
 export function isLinks(
   schema: Schema | null | undefined,
   key: string,
@@ -618,6 +663,7 @@ export function fieldValue(
   lang: Lang = DEFAULT_LANG,
 ): string {
   if (isLinks(schema, key)) return linksOf(value).map(linkText).join(", ");
+  if (isLanguage(schema, key)) return labelValue(schema, key, value, lang);
   if (properties(schema)[key]?.["x-enum-labels"]) {
     if (Array.isArray(value)) {
       return value

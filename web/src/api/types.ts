@@ -1290,8 +1290,8 @@ export interface ExternalEditionHit {
   title: string;
   publishers: string[];
   start_year?: number;
-  /** Langue du texte (ISO 639-1, sinon code BnF à trois lettres). */
-  language?: string;
+  /** Langues du texte, plusieurs pour un livre bilingue (ISO 639-1, sinon code BnF à trois lettres). */
+  languages?: string[];
   /** Collection éditoriale et numéro : « Folio 2 ». */
   collection?: string;
   /** Roman en un volume : l'ISBN du livre. */
