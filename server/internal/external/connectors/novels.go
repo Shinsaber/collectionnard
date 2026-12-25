@@ -92,7 +92,7 @@ func (p *planner) addNovelWork(ctx context.Context, qid string) (string, error) 
 			order = q[0].Text
 		}
 	}
-	universes := e.IDs(pFranchise)
+	universes := compactNonEmpty(append(e.IDs(pFranchise), e.IDs(pFictionalUniverse)...))
 	if len(universes) > 1 {
 		universes = universes[:1]
 	}
@@ -445,6 +445,9 @@ func (p *planner) addNovelEdition(ctx context.Context, ark, workKey string) erro
 	number, _ := bnf.RecordNumber(ark)
 	rec, err := p.fetchRecord(ctx, number)
 	if err != nil {
+		return err
+	}
+	if workKey, err = p.placeEdition(ctx, rec, ark, workKey); err != nil {
 		return err
 	}
 	vols, _, err := p.c.BnF.Search(ctx, "bib.ens2bib all "+bnf.Quote(number), maxVolumes)

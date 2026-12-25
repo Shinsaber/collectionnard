@@ -3693,14 +3693,14 @@ components:
         placements:
           type: object
           description: |
-            Œuvre de chaque édition (`bd-manga` seulement) : clé du nœud de l'édition → choix. Sans choix, l'aperçu
-            propose l'œuvre que l'édition a déjà au catalogue, sinon `work` quand les titres concordent, sinon une
-            nouvelle œuvre du titre de l'édition.
+            Œuvre de chaque édition (`bd-manga` et `novels`) : clé du nœud de l'édition → choix. Sans choix, l'aperçu
+            propose l'œuvre que l'édition a déjà au catalogue, sinon `work` quand la notice concorde (titre ; pour un
+            roman, notice d'œuvre, auteur puis titre), sinon une nouvelle œuvre du titre de l'édition.
           additionalProperties: { $ref: "#/components/schemas/ExternalPlacement" }
         universe:
           type: object
           description: |
-            Univers qui réunit les œuvres (`bd-manga` seulement) : `item_id` (item du catalogue) ou `title` (nouvel
+            Univers qui réunit les œuvres (`bd-manga` et `novels`) : `item_id` (item du catalogue) ou `title` (nouvel
             univers) ; objet vide = aucun. Absent, un univers est proposé dès que l'aperçu compte plusieurs œuvres.
           properties:
             item_id: { type: string, format: uuid }

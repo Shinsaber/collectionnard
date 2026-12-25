@@ -235,7 +235,9 @@ choisi, **toutes ses éditions BnF** s'affichent (notice d'œuvre BnF, `bib.work
 derrière un interrupteur ; recherche aussi par titre ou ISBN. Aperçu : roman (forme, genres, langue et titre originaux,
 année), cycle (Saga, ordre), univers, auteurs ; pour chaque édition, ses tomes, éditeurs, traducteurs, illustrateurs et
 préfaciers (`credited` de l'édition). Une notice sans tomes donne l'édition **et son seul tome**, qui porte le titre, l'ISBN,
-les pages, le prix et l'année ; les deux gardent le même ARK. Même rapprochement et même import que la BD. Exemples réels dans
+les pages, le prix et l'année ; les deux gardent le même ARK. L'œuvre de chaque édition et l'univers se vérifient et se changent
+dans l'aperçu, comme pour la BD : un livre d'un autre auteur est une autre œuvre (*Métro Paris 2033*, dans l'univers de
+*Métro 2033*). Même rapprochement et même import que la BD. Exemples réels dans
 `db/seed_bd_manga.sql` (§ 8).
 
 ### Sources

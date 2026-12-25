@@ -225,7 +225,7 @@ func TestPlacement_Refused(t *testing.T) {
 	if _, err := src.Connector(cat).Preview(context.Background(), place(model.ExternalPlacement{ItemID: &unknown})); !connectors.IsNotFound(err) {
 		t.Errorf("unknown item: err = %v", err)
 	}
-	if _, err := src.NovelsConnector(cat).Preview(context.Background(),
+	if _, err := src.FilmsConnector(cat).Preview(context.Background(),
 		model.ExternalImportRequest{Work: "Q42", Universe: &model.ExternalUniverse{}}); !errors.As(err, new(connectors.InputError)) {
 		t.Errorf("another connector: err = %v, want InputError", err)
 	}

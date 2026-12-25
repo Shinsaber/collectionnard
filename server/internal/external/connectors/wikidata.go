@@ -90,27 +90,28 @@ var comicGenres = map[string]string{
 
 // Wikidata properties.
 const (
-	pInstanceOf    = "P31"
-	pAuthor        = "P50"
-	pScreenwriter  = "P58"
-	pIllustrator   = "P110"
-	pFranchise     = "P8345"
-	pCountryOrigin = "P495"
-	pAudience      = "P2360"
-	pTitle         = "P1476"
-	pNativeName    = "P1559"
-	pStart         = "P580"
-	pInception     = "P571"
-	pPublication   = "P577"
-	pEnd           = "P582"
-	pParts         = "P2635"
-	pBnF           = "P268"
-	pFamilyName    = "P734"
-	pGivenName     = "P735"
-	pCitizenship   = "P27"
-	pBirth         = "P569"
-	pISOAlpha2     = "P297"
-	pMusicBrainz   = "P434" // identifiant MusicBrainz de l'artiste
+	pInstanceOf        = "P31"
+	pAuthor            = "P50"
+	pScreenwriter      = "P58"
+	pIllustrator       = "P110"
+	pFranchise         = "P8345"
+	pFictionalUniverse = "P1434" // se déroule dans l'univers de fiction
+	pCountryOrigin     = "P495"
+	pAudience          = "P2360"
+	pTitle             = "P1476"
+	pNativeName        = "P1559"
+	pStart             = "P580"
+	pInception         = "P571"
+	pPublication       = "P577"
+	pEnd               = "P582"
+	pParts             = "P2635"
+	pBnF               = "P268"
+	pFamilyName        = "P734"
+	pGivenName         = "P735"
+	pCitizenship       = "P27"
+	pBirth             = "P569"
+	pISOAlpha2         = "P297"
+	pMusicBrainz       = "P434" // identifiant MusicBrainz de l'artiste
 
 	unitVolume = "Q1238720" // tankōbon / volume
 )

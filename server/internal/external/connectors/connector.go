@@ -174,8 +174,8 @@ var (
 	}
 	// optionalTypeNames: types read when the instance has them. A credited person may
 	// already be an artist of the « music » package, and the other way round (matchPeople) ;
-	// an edition found among comics may be the one of a novel (placement.go).
-	optionalTypeNames = []string{typePerson, typeArtist, typeNovel}
+	// an edition found among comics may be the one of a novel, and the other way round (placement.go).
+	optionalTypeNames = []string{typePerson, typeArtist, typeNovel, typeComic, typeManga}
 	relationTypeNames = map[profile][]string{
 		profileBDManga: {relContainsWork, relCredited, relPublishedAs, relPublishedBy, relContainsVolume, relContainsPublication},
 		profileNovels:  {relContainsWork, relCredited, relPublishedAs, relPublishedBy, relContainsVolume, relContainsPublication},

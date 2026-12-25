@@ -94,7 +94,8 @@ Constats faits en codant le connecteur (2026-10-11), utiles pour les prochains :
 - **Wikidata** : un roman est `P31` œuvre littéraire (`Q7725634`) avec `P7937` forme (`Q8261` roman) ; langue `P407`
   (code ISO 639-1 par `P218` de la langue) ; cycle `P179` avec l'ordre en qualificatif `P1545` — ne devient une Saga que si
   la série est une série d'œuvres (suite romanesque, série de livres, cycle, trilogie, tétralogie, heptalogie…). Libellés
-  des genres et formes vérifiés un à un (un candidat s'est révélé « équation linéaire »).
+  des genres et formes vérifiés un à un (un candidat s'est révélé « équation linéaire »). Univers : franchise `P8345`, à
+  défaut `P1434` (univers de fiction où se passe le récit ; *Métro 2033*, 2026-12-25).
 - **BnF** : `P268` du roman = notice d'**œuvre** BnF ; l'index **`bib.work2bib`** liste toutes ses éditions, traductions
   comprises (L'Étranger : 65 notices, Les Misérables : 312). Zone 500 `$3` des éditions = numéro de cette notice d'œuvre.
   Contributeurs en 700-702 avec code de fonction `$4` : 070 auteur, **730 traducteur**, 440 illustrateur, **080 préfacier**,

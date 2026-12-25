@@ -160,7 +160,7 @@ func (c *Connector) plan(ctx context.Context, req model.ExternalImportRequest) (
 			return nil, err
 		}
 	}
-	if c.profile == profileBDManga {
+	if placedWorks[c.profile] != nil {
 		if err := p.placeUniverse(ctx); err != nil {
 			return nil, err
 		}
@@ -420,9 +420,9 @@ func (p *planner) public() *model.ExternalPlan {
 		}
 		out.Relations = append(out.Relations, er)
 	}
-	if p.c.profile == profileBDManga {
+	if works := placedWorks[p.c.profile]; works != nil {
 		out.Placement = &model.ExternalPlacementTypes{UniverseTypeID: p.d.typeID(typeUniverse)}
-		for _, name := range placedWorks {
+		for _, name := range works {
 			if t := p.d.types[name]; t != nil {
 				out.Placement.WorkTypeIDs = append(out.Placement.WorkTypeIDs, t.ID)
 			}

@@ -52,6 +52,11 @@ var sruAnswers = map[string]string{
 	`bib.recordid any "33046180 45767941"`: "novel_mis_sets.xml",
 	`bib.recordid all "45767941"`:          "novel_mis_set.xml",
 	`bib.ens2bib all "45767941"`:           "novel_mis_volumes.xml",
+	// Métro 2033 (D. Gloukhovski) and the trilogy Métro Paris 2033 (P. Bordage), in the same universe.
+	`bib.recordid all "43553161"`: "metro_book.xml",
+	`bib.recordid all "46820723"`: "metro_paris_set.xml",
+	`bib.ens2bib all "46820723"`:  "metro_paris_volumes.xml",
+	`bib.recordid all "46549147"`: "metro_rive_gauche.xml",
 	// Films (P3-5) : Amélie (notice d'œuvre BnF 14404106), DVD TF1 2010 (42284376) et Blu-ray collector (42284132).
 	`bib.work2bib all "14404106"`: "film_work2bib.xml",
 	`bib.recordid all "42284376"`: "film_dvd.xml",
@@ -114,7 +119,7 @@ func NewSources(t testing.TB) *Sources {
 	var entities struct {
 		Entities map[string]json.RawMessage `json:"entities"`
 	}
-	for _, name := range []string{"wikidata_entities.json", "wikidata_entities_novels.json", "wikidata_entities_films.json", "wikidata_entities_series.json", "wikidata_entities_games.json", "wikidata_entities_games_relatives.json", "wikidata_entities_freaks.json"} {
+	for _, name := range []string{"wikidata_entities.json", "wikidata_entities_novels.json", "wikidata_entities_films.json", "wikidata_entities_series.json", "wikidata_entities_games.json", "wikidata_entities_games_relatives.json", "wikidata_entities_freaks.json", "wikidata_entities_metro.json"} {
 		if err := json.Unmarshal(testdata(t, name), &entities); err != nil {
 			t.Fatal(err)
 		}

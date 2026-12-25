@@ -412,6 +412,10 @@ republiée est une autre Édition**, et un Univers réunit les œuvres.
   au titre de l'édition, avec les auteurs de la notice. Une édition importée seule a donc toujours son œuvre.
 - **Univers** : proposé dès que l'aperçu compte plusieurs œuvres (celui de Wikidata, sinon celui où l'une d'elles se trouve
   déjà, sinon un nouveau au titre de la première) ; il se change ou se retire.
+- **Romans aussi** (retour du mainteneur du 2026-12-25) : la BnF trouve *Métro Paris 2033* (P. Bordage) sous *Métro 2033*
+  (D. Gloukhovski), et l'import en faisait une édition. Le connecteur `novels` range maintenant chaque édition : notice d'œuvre
+  BnF, puis auteur (par identifiant, jamais par nom : les translittérations diffèrent), puis titre ; dans le doute, l'œuvre
+  choisie. L'univers vient de Wikidata (`P8345`, ou `P1434` : univers de fiction du récit) ; un cycle (Saga) ne vaut pas univers.
 - **Recherche** : Wikidata classe certaines BD en « série de livres » ; elles sont trouvées quand leur description parle de BD,
   de comics ou de manga. Un livre hors de toute série (*Masiko*, une intégrale) se trouve par son ISBN.
 - **Limite** : la BnF ne dit pas quelles séries sont dérivées, et un même titre peut cacher un roman (« Freaks squeele »,

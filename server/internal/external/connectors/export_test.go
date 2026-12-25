@@ -78,3 +78,8 @@ func PlanVideoRelease(ctx context.Context, c *Connector, rec *bnf.Record) (*mode
 	p.addVideoReleaseNode(rec, rec.ARK, rec.Get("200", "a"), "")
 	return p.public(), nil
 }
+
+// SameNovel exposes sameNovel to the tests, for a novel of one author.
+func SameNovel(rec *bnf.Record, workARK, author string, titles map[string]any) bool {
+	return sameNovel(rec, workARK, []string{author}, titles)
+}
