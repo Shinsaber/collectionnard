@@ -170,13 +170,13 @@ describe("ExternalImportView", () => {
       editions: ["ark:/12148/cb343384394"],
     });
 
-    // 2. Sélection : libellés x-label, rôles traduits, états, réimpression décochée.
+    // 2. Sélection : libellés x-label, rôles traduits, états, notice au même numéro décochée.
     const plan = w.find('[data-test="external-plan"]').text();
     expect(plan).toContain("Akira Toriyama");
     expect(plan).toContain("Auteur, Dessin");
     expect(plan).toContain("Édition : Dragon Ball");
     expect(plan).toContain("1. Sangoku");
-    expect(plan).toContain("Réimpression");
+    expect(plan).toContain("Même numéro");
     expect(plan).toContain("À compléter");
     expect(plan).toContain("Licence Ouverte");
     expect(w.find('[data-test="plan-count"]').text()).toContain(
@@ -219,6 +219,7 @@ describe("ExternalImportView", () => {
         typeId: MANGA,
         label: "Dragon Ball",
         rank: [],
+        place: "e0000000-0000-0000-0000-000000000900",
       },
     ]);
     // Les 4 étapes passent au vert.
@@ -386,7 +387,7 @@ describe("ExternalImportView — corrections avant la simulation", () => {
     await button(w, "Aperçu").trigger("click");
     await flushPromises();
 
-    // Le dernier tome (réimpression, décochée) : numéro corrigé de 2 à 3.
+    // Le dernier tome (même numéro, décoché) : numéro corrigé de 2 à 3.
     const edits = w.findAll('[data-test="edit-node"]');
     expect(edits).toHaveLength(7);
     await edits[6]!.trigger("click");

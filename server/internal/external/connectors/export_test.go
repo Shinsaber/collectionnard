@@ -1,8 +1,11 @@
 package connectors
 
 import (
+	"context"
+
 	"github.com/shinsaber/colec/internal/external/bnf"
 	"github.com/shinsaber/colec/internal/external/musicbrainz"
+	"github.com/shinsaber/colec/internal/model"
 )
 
 // Functions tested on inputs the recorded answers do not have.
@@ -21,4 +24,18 @@ func ReleaseAttrs(r *musicbrainz.Release) map[string]any {
 func VideoMedia(r *bnf.Record) (formats []any, discs int, label string) {
 	v := parseVideo(r)
 	return v.formats(), v.discs, v.label()
+}
+
+// PlanVolumes plans the volumes these records give to an edition, the set of that number.
+func PlanVolumes(ctx context.Context, c *Connector, records []bnf.Record, set string) (*model.ExternalPlan, error) {
+	p, err := c.newPlanner(ctx)
+	if err != nil {
+		return nil, err
+	}
+	edition := p.add(&node{key: "set", role: model.NodeEdition, typeID: p.d.typeID(typeEdition), attrs: map[string]any{}, selected: true})
+	p.addVolumes(records, set, "fr", edition)
+	if err := p.matchItems(ctx); err != nil {
+		return nil, err
+	}
+	return p.public(), nil
 }

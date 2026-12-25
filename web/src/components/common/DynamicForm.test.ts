@@ -63,9 +63,9 @@ describe("DynamicForm", () => {
     // titre est requis → astérisque
     const titre = w.findAll('label[id$="-label"]')[0]!;
     expect(titre.find('span[aria-hidden="true"]').text()).toBe("*");
-    // titre et description : widget i18n-text → deux zones de texte FR / EN chacun ; pays, identifiants et
-    // sources : JSON
-    expect(w.findAll("textarea")).toHaveLength(7);
+    // titre et description : widget i18n-text → deux zones de texte FR / EN chacun ; identifiants et
+    // sources : JSON ; pays : liste de valeurs
+    expect(w.findAll("textarea")).toHaveLength(6);
     // images : galerie avec les 3 catégories déclarées dans x-image-categories (dans l'ordre de
     // l'objet, celui que PostgreSQL rend : les clés d'un JSONB sont triées)
     const cats = w
@@ -174,7 +174,10 @@ describe("DynamicForm", () => {
           code: {
             type: "string",
             pattern: "^[0-9]{3}$",
-            "x-help": { fr: "Trois chiffres", en: "Three digits" },
+            "x-help": {
+              fr: "Trois chiffres. Au dos du livre",
+              en: "Three digits",
+            },
           },
           ids: {
             type: "object",
@@ -190,6 +193,8 @@ describe("DynamicForm", () => {
     await code.trigger("focus");
     await code.trigger("blur");
     expect(w.text()).toContain("Format attendu : Trois chiffres");
+    // L'erreur ne reprend que la première phrase de l'aide (version 1.0, lot 8b).
+    expect(w.get('[role="alert"]').text()).not.toContain("Au dos");
     // Version 1.0, lot 8 : l'aide (x-help) est sous le champ, que son contrôle désigne.
     const hint = w.get('[data-test="field-help"]').element.parentElement!;
     expect(hint.textContent).toContain("Trois chiffres");
@@ -522,5 +527,28 @@ describe("DynamicForm — au moins un de ces champs", () => {
     const half = mountForm(volume, { number: 12.5 });
     await flushPromises();
     expect(shown(half, "number")).toBe("12.5");
+  });
+
+  // Version 1.0, lot 8b : une liste de valeurs se saisissait en JSON.
+  it("liste de valeurs : étiquettes, et l'aide du champ quand l'une d'elles est refusée", async () => {
+    const isbn = {
+      type: "array",
+      items: { type: "string", pattern: "^[0-9]{13}$" },
+      "x-help": { fr: "13 chiffres, sans tirets" },
+    };
+    const w = mountForm({ type: "object", properties: { isbn } });
+    await w.get("input").setValue("978");
+    await w.get("input").trigger("blur");
+    expect(w.emitted("update:modelValue")?.slice(-1)[0]).toEqual([
+      { isbn: ["978"] },
+    ]);
+    await w.setProps({ modelValue: { isbn: ["978"] } });
+    const vm = w.vm as unknown as { validate: () => boolean };
+    expect(vm.validate()).toBe(false);
+    await flushPromises();
+    expect(w.get('[role="alert"]').text()).toBe(
+      "1 : Format attendu : 13 chiffres, sans tirets",
+    );
+    expect(w.get("input").attributes("aria-invalid")).toBe("true");
   });
 });

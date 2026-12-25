@@ -61,44 +61,38 @@
           />
         </ElSelect>
 
-        <!-- Integer / Number with slider (when min & max defined). Sans valeur : « — » et curseur atténué,
-             la borne basse n'est pas une valeur ; « Effacer » vide un champ facultatif (audit U-020). -->
-        <div
+        <!-- Liste de valeurs libres : une étiquette par valeur (version 1.0, lot 8b) -->
+        <ValueListField
+          v-else-if="field.items"
+          :id="`${uid}-${field.name}`"
+          :label="field.label"
+          :model-value="model[field.name]"
+          :items="field.items"
+          :control="aria(field)"
+          :scan="field.identifier"
+          :numeric="field.numeric"
+          :class="{ 'is-error': !!errors[field.name] }"
+          @update:model-value="update(field.name, $event)"
+          @blur="touch(field.name)"
+        />
+
+        <!-- Nombre entre deux bornes : curseur -->
+        <SliderField
           v-else-if="
             (field.type === 'integer' || field.type === 'number') &&
             field.minimum != null &&
             field.maximum != null
           "
-          class="flex items-center gap-3"
-        >
-          <ElSlider
-            :model-value="getNumber(field.name) ?? field.minimum"
-            :min="field.minimum"
-            :max="field.maximum"
-            :step="field.type === 'integer' ? 1 : 0.01"
-            class="flex-1"
-            :class="{ 'opacity-50': getNumber(field.name) === undefined }"
-            :aria-label="field.label"
-            :format-value-text="(v: number) => sliderText(field.name, v)"
-            @update:model-value="update(field.name, $event)"
-            @click="rateMinimum(field)"
-            @keydown.home="rateMinimum(field)"
-          />
-          <output
-            :id="`${uid}-${field.name}`"
-            class="text-sm font-mono w-12 text-right"
-            >{{ getNumber(field.name) ?? "—" }}</output
-          >
-          <ElButton
-            v-if="!field.required && getNumber(field.name) !== undefined"
-            text
-            size="small"
-            :aria-label="t('schema.form.clearField', { field: field.label })"
-            :data-test="`clear-${field.name}`"
-            @click="update(field.name, undefined)"
-            >{{ t("schema.form.clear") }}</ElButton
-          >
-        </div>
+          :id="`${uid}-${field.name}`"
+          :name="field.name"
+          :label="field.label"
+          :model-value="getNumber(field.name)"
+          :min="field.minimum"
+          :max="field.maximum"
+          :integer="field.type === 'integer'"
+          :clearable="!field.required"
+          @update:model-value="update(field.name, $event)"
+        />
 
         <!-- Integer / Number (no slider) -->
         <ElInputNumber
@@ -213,6 +207,8 @@ import ImageGalleryField from "./ImageGalleryField.vue";
 import LinksField from "./LinksField.vue";
 import I18nTextField from "./I18nTextField.vue";
 import ScanButton from "./ScanButton.vue";
+import SliderField from "./SliderField.vue";
+import ValueListField from "./ValueListField.vue";
 
 const props = defineProps<{
   schema: Record<string, unknown>;
@@ -278,17 +274,6 @@ function inputType(field: SchemaField): string {
 function getNumber(name: string): number | undefined {
   const v = model.value[name];
   return typeof v === "number" ? v : undefined;
-}
-
-/** Curseur vide choisi à sa borne basse : il y est déjà et n'émet rien, or 0 est une note. */
-async function rateMinimum(field: SchemaField) {
-  await nextTick();
-  if (getNumber(field.name) === undefined) update(field.name, field.minimum);
-}
-
-/** Valeur lue par un lecteur d'écran : « Non renseigné » plutôt que la borne basse. */
-function sliderText(name: string, v: number): string {
-  return getNumber(name) === undefined ? t("schema.form.noValue") : String(v);
 }
 
 function galleryValue(name: string): Record<string, unknown> | undefined {

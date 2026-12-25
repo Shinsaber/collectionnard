@@ -8,10 +8,11 @@
 // ensemble 82 / 79 / 72 / 83, src/lib 90 / 85 / 92 / 92. Lot 5 de l'audit d'ergonomie (2026-11-17) : ensemble
 // 84 / 81 / 75 / 85, branches de src/lib 87. Lot D de l'audit du 2026-12-21 (2026-12-22) : branches 83, lignes 87,
 // src/lib instructions 92 et lignes 94 ; lot E (tests du store d'authentification et des relations de la fiche) :
-// instructions 86, fonctions 77. Version 1.0, lot 5 (2026-12-23) : branches de src/lib 89, fonctions 94.
+// instructions 86, fonctions 77. Version 1.0, lot 5 (2026-12-23) : branches de src/lib 89, fonctions 94 ;
+// lot 8b (2026-12-25) : branches 85.
 export const coverageFloors = {
   statements: 86,
-  branches: 83,
+  branches: 85,
   functions: 77,
   lines: 87,
   "src/lib/**": {

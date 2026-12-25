@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"reflect"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -638,11 +639,11 @@ func (h *Handler) FindDuplicates(w http.ResponseWriter, r *http.Request) {
 	out := []model.Duplicate{}
 	seen := map[uuid.UUID]bool{}
 	for _, f := range identifier.Fields(it.AttributesSchema) {
-		v, ok := identifier.Value(in.Attributes, f)
-		if !ok {
+		values := identifier.Values(in.Attributes, f)
+		if len(values) == 0 {
 			continue
 		}
-		items, err := h.Store.FindItemsByAttribute(r.Context(), it.ID, f, []string{v}, false)
+		items, err := h.Store.FindItemsByAttribute(r.Context(), it.ID, f, values, false)
 		if err != nil {
 			handleStoreError(w, r, err)
 			return
@@ -653,7 +654,14 @@ func (h *Handler) FindDuplicates(w http.ResponseWriter, r *http.Request) {
 			}
 			seen[item.ID] = true
 			item.ItemType = it
-			out = append(out, model.Duplicate{Field: strings.Join(f, "."), Value: v, Item: item})
+			shared := values[0]
+			for _, v := range identifier.Values(item.Attributes, f) {
+				if slices.Contains(values, v) {
+					shared = v
+					break
+				}
+			}
+			out = append(out, model.Duplicate{Field: strings.Join(f, "."), Value: shared, Item: item})
 		}
 	}
 	respondJSON(w, http.StatusOK, out)

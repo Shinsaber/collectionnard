@@ -112,7 +112,7 @@ func TestMusicPreview(t *testing.T) {
 	a = attrs(t, release.Attributes)
 	if release.Role != model.NodeEdition || release.Parent != album.Key || !slices.Equal(a["formats"].([]any), []any{"vinyl"}) || a["disc_size"] != "12" ||
 		a["media_count"] != 2.0 || a["release_date"] != "1997-06-16" || a["release_year"] != 1997.0 ||
-		a["country"] != "GB" || a["barcode"] != "724385522918" || a["catalog_number"] != "NODATA 02" ||
+		a["country"] != "GB" || !sameList(a["barcode"], "724385522918") || a["catalog_number"] != "NODATA 02" ||
 		a["release_status"] != "official" || a["packaging"] != "cardboard" {
 		t.Errorf("release: %v", a)
 	}

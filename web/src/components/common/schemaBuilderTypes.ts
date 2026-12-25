@@ -18,7 +18,7 @@ export interface SchemaBuilderFeatures {
   exclusiveMinimum: boolean;
   exclusiveMaximum: boolean;
   multipleOf: boolean;
-  // array
+  // liste de valeurs
   array: boolean;
   minItems: boolean;
   maxItems: boolean;
@@ -51,7 +51,7 @@ export const defaultFeatures: SchemaBuilderFeatures = {
   exclusiveMinimum: false,
   exclusiveMaximum: false,
   multipleOf: false,
-  array: false,
+  array: true,
   minItems: true,
   maxItems: true,
   uniqueItems: true,
@@ -182,7 +182,6 @@ export const arrayItemTypeOptions: Option[] = [
   { labelKey: "schema.types.string", value: "string" },
   { labelKey: "schema.types.integer", value: "integer" },
   { labelKey: "schema.types.number", value: "number" },
-  { labelKey: "schema.types.boolean", value: "boolean" },
 ];
 
 /** Mots-clés d'une propriété pilotés par le builder ; tout le reste va dans `extra`. */

@@ -77,6 +77,23 @@ export function labelTemplates(schema?: Schema | null): string[] {
   return (list as string[]).map((t) => t.trim()).filter(Boolean);
 }
 
+/** Valeur dans un libellé : `displayValue`, un enum par son libellé (Go `label.display`). */
+function labelValue(
+  schema: Schema | null | undefined,
+  key: string,
+  value: unknown,
+  lang: Lang,
+): string {
+  if (!properties(schema)[key]?.["x-enum-labels"])
+    return displayValue(value, lang);
+  const labels = (Array.isArray(value) ? value : [value]).map((v) =>
+    typeof v === "string"
+      ? enumLabel(schema, key, v, lang)
+      : displayValue(v, lang),
+  );
+  return displayValue(labels, lang);
+}
+
 /**
  * Libellé d'une instance à partir du schéma de son méta-type et de ses attributs :
  * gabarit `x-label` (`"{number}. {title}"`), ou première clé de repli trouvée, sinon "". D'une liste de
@@ -92,7 +109,7 @@ export function renderLabel(
   for (const tpl of labelTemplates(schema)) {
     let complete = true;
     const out = tpl.replace(PLACEHOLDER, (_m, key: string) => {
-      const s = displayValue(attrs[key], lang);
+      const s = labelValue(schema, key, attrs[key], lang);
       if (s === "") complete = false;
       return s;
     });

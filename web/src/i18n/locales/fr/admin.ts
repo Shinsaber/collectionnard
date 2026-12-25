@@ -331,7 +331,8 @@ export default {
       unchanged: "À jour",
     },
     notes: {
-      reprint: "Réimpression",
+      reprint: "Même numéro",
+      variant: "Version à part",
       no_number: "Sans numéro",
     },
     edit: {

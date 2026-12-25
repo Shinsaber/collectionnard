@@ -101,7 +101,7 @@ describe("CollectionTypesView", () => {
     const text = w.text();
     expect(text).toContain("Possession");
     expect(text).toContain("Liste d'envies");
-    expect(text).toMatch(/5 champs : État physique, /);
+    expect(text).toMatch(/6 champs : État physique, /);
     expect(w.find("ul").text()).not.toContain("#");
   });
 

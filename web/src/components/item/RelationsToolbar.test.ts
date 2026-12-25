@@ -79,8 +79,8 @@ describe("RelationsToolbar", () => {
     const dialog = w.findComponent(BatchAddDialog);
     expect(dialog.props("visible")).toBe(true);
     expect(dialog.props("candidates")).toEqual([
-      { id: "t1", typeId: "volume", label: "Tome 1", rank: [1] },
-      { id: "t2", typeId: "volume", label: "Tome 2", rank: [2] },
+      expect.objectContaining({ id: "t1", label: "Tome 1", rank: [1] }),
+      expect.objectContaining({ id: "t2", label: "Tome 2", rank: [2] }),
     ]);
     dialog.vm.$emit("added");
     expect(w.emitted("added")).toHaveLength(1);

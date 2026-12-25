@@ -330,7 +330,8 @@ const en: typeof fr = {
       unchanged: "Up to date",
     },
     notes: {
-      reprint: "Reprint",
+      reprint: "Same number",
+      variant: "Other version",
       no_number: "No number",
     },
     edit: {

@@ -126,7 +126,10 @@ func TestNovelsPreview(t *testing.T) {
 	if book.Role != model.NodeVolume || book.Parent != "bnf:cb436623939" || !book.Selected {
 		t.Errorf("only volume: %+v", book)
 	}
-	for k, want := range map[string]any{"isbn": "9782070453177", "retail_price": 8.7, "release_year": float64(2013), "number": nil} {
+	if got := jsonValue(t, book.Attributes, "isbn"); !sameList(got, "9782070453177") {
+		t.Errorf("volume isbn = %v", got)
+	}
+	for k, want := range map[string]any{"retail_price": 8.7, "release_year": float64(2013), "number": nil} {
 		if got := jsonValue(t, book.Attributes, k); got != want {
 			t.Errorf("volume %s = %v, want %v", k, got, want)
 		}

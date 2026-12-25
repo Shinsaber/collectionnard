@@ -14,7 +14,8 @@ const defaultImage = "default_image"
 
 // Attributes completes kept with what only retired knows, property by property:
 // empty fields, missing languages of a text and missing keys of an object,
-// photos of a gallery and links of a list. A value both have and disagree on
+// photos of a gallery, links and free values of a list (the ISBN of each
+// printing). A value both have and disagree on
 // stays the one of kept; its property is listed in conflicts, in the display
 // order of the schema, for an admin to choose.
 func Attributes(schema, kept, retired json.RawMessage) (merged json.RawMessage, conflicts []string, err error) {
@@ -29,7 +30,7 @@ func Attributes(schema, kept, retired json.RawMessage) (merged json.RawMessage, 
 		dst = map[string]any{}
 	}
 	conflicts = []string{}
-	widgets := widgets(schema)
+	widgets, free := properties(schema)
 	for _, key := range keysOf(schema, src) {
 		value := src[key]
 		switch {
@@ -50,6 +51,8 @@ func Attributes(schema, kept, retired json.RawMessage) (merged json.RawMessage, 
 			}
 		case widgets[key] == "links":
 			dst[key] = Links(dst[key], value)
+		case free[key]:
+			dst[key] = Union(dst[key], value)
 		case !reflect.DeepEqual(dst[key], value):
 			conflicts = append(conflicts, key)
 		}
@@ -121,6 +124,22 @@ func Links(existing, added any) any {
 	return out
 }
 
+// Union adds to existing the values of added it does not have yet, in their order.
+func Union(existing, added any) any {
+	have, ok := existing.([]any)
+	more, isList := added.([]any)
+	if !ok || !isList {
+		return existing
+	}
+	out := slices.Clone(have)
+	for _, v := range more {
+		if !slices.ContainsFunc(out, func(o any) bool { return reflect.DeepEqual(o, v) }) {
+			out = append(out, v)
+		}
+	}
+	return out
+}
+
 func empty(v any) bool {
 	switch v := v.(type) {
 	case nil:
@@ -153,16 +172,25 @@ func keysOf(schema json.RawMessage, attrs map[string]any) []string {
 	return keys
 }
 
-func widgets(schema json.RawMessage) map[string]string {
+// properties tells the widget of each property, and which are lists of free
+// values: texts or numbers, not a choice among an enum, where two lists disagree.
+func properties(schema json.RawMessage) (widgets map[string]string, free map[string]bool) {
 	var root struct {
 		Properties map[string]struct {
 			Widget string `json:"x-widget"`
+			Type   any    `json:"type"`
+			Items  struct {
+				Type any   `json:"type"`
+				Enum []any `json:"enum"`
+			} `json:"items"`
 		} `json:"properties"`
 	}
 	_ = json.Unmarshal(schema, &root) // an unreadable schema has no widget
-	out := make(map[string]string, len(root.Properties))
+	widgets, free = make(map[string]string, len(root.Properties)), map[string]bool{}
 	for k, p := range root.Properties {
-		out[k] = p.Widget
+		widgets[k] = p.Widget
+		scalar := p.Items.Type == "string" || p.Items.Type == "integer" || p.Items.Type == "number"
+		free[k] = p.Type == "array" && p.Widget == "" && scalar && len(p.Items.Enum) == 0
 	}
-	return out
+	return widgets, free
 }

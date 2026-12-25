@@ -36,7 +36,7 @@ Une notion porte le même nom et la même forme dans tous les paquets.
 | Titre d'une œuvre ou d'un objet | `title` | `i18n-text` partout | `title` en texte simple (Series, Episode, éditions vidéo, musique et jeux) |
 | Nom propre (personne morale, chaîne, plateforme) | `name` | texte | — |
 | Texte de présentation | `description` | `i18n-text` | `synopsis` |
-| Code-barres d'un objet | `barcode` | texte, `x-identifier` | `ean` ; `isbn` reste à part, c'est l'identifiant propre au livre |
+| Code-barres d'un objet | `barcode` | liste de textes, `x-identifier` (lot 8b) | `ean` ; `isbn` reste à part, c'est l'identifiant propre au livre |
 | Date de sortie d'un objet | `release_date` et `release_year` | date ; entier | `publication_date` ; l'année seule est ce que donne la BnF |
 | Début et fin d'une œuvre qui dure | `start_year`, `end_year` | entiers | — |
 | Année d'une œuvre unique | `release_year` | entier | `first_publication_year`, `first_release_year` |
@@ -95,7 +95,7 @@ Manga / BD / Roman
 | `Manga`, `Comic` | Mêmes champs, sauf `demographic` (Manga) et les valeurs de `sub_type`. Ajout de `genres` et `original_language`. `volumes_vo` devient `original_volume_count`. |
 | `Novel` | `first_publication_year` devient `release_year`. |
 | `Edition` | **Perd** `isbn`, `publication_date`, `page_count`, `retail_price` et `collection_number`, qui vont au tome. Garde `title`, `language`, `format`, `collection`, `status`, `volume_count`, `start_year`, `end_year`. |
-| `Volume` | `number` et `title` facultatifs, **l'un des deux au moins** (`anyOf`). `number` devient décimal (tome 10,5). Gagne `collection_number`, `release_year` et `variant` (texte : couverture alternative). |
+| `Volume` | `number` et `title` facultatifs, **l'un des deux au moins** (`anyOf`). `number` devient décimal (tome 10,5). Gagne `collection_number`, `release_year` et `variant` (couverture alternative ; un choix et sa précision depuis le lot 8b). |
 | `contains_volume` | Garde `order` (`x-sort`), qui devient décimal comme `number` ; `x-completeness` inchangé. |
 
 **Livré par le lot 2** (2026-12-23), avec ces choix faits en codant :
@@ -348,6 +348,36 @@ Livré le 2026-12-24, avec ces choix :
 
 Reste à vérifier à la main : le geste « retour » sur un vrai téléphone.
 
+## Réimpressions, versions et listes de valeurs (lot 8b)
+
+Livré le 2026-12-25, après la question du mainteneur : « le code ISBN n'est plus le même, mais représente le même tome ».
+
+| Cas | Fiche |
+| --- | --- |
+| **Réimpression** du même livre | La même : son ISBN s'ajoute à la liste. |
+| **Collector**, édition limitée, couverture alternative | Une fiche à elle, au **même rang** dans la même édition, avec sa `variant`. |
+| **Autre publication** (perfect, poche, intégrale) | Une autre Édition, avec ses tomes. |
+| **Mon exemplaire** est un tirage particulier | `printing` (« Tirage ») sur le lot, type `Ownership`. |
+
+- **Listes de valeurs** : un champ peut porter plusieurs textes ou nombres, saisis comme des étiquettes. L'éditeur de type les
+  propose (« Liste de valeurs » : nature, motif, choix, nombre, doublons, identifiant). `isbn` et `barcode` en sont ; pays et
+  langues, qui se saisissaient en JSON, en profitent. Un doublon est signalé dès qu'une seule valeur est commune ; une
+  fusion réunit les listes libres, une liste de choix reste un désaccord à trancher.
+- **Une place, plusieurs versions** : sous un même parent, les items d'un même type au même rang **complet** (toutes les clés de
+  `x-sort`) occupent une seule place. Un collector ou un tome classique la remplit, avoir les deux ne compte pas deux fois.
+  Vaut pour les statistiques, les groupes et les manquants ; un item sans rang complet compte pour lui-même. Deux types
+  différents au même rang (le roman et le film d'une saga) restent deux places.
+- **Manquants** : une place vide est nommée une fois, avec le nombre de ses versions ; l'ajout groupé coche la première et
+  laisse prendre l'autre.
+- **Variante** : `collector`, `limited_edition`, `alternate_cover`, `other`, et `variant_details` en texte libre. Les deux sont
+  dans le libellé du tome : « 1. Romance Dawn · Collector (couverture de Boichi) ». Un libellé montre désormais le nom
+  traduit d'un choix, jamais sa valeur brute.
+- **Import de la BnF** : une notice au même numéro **et** au même titre est une réimpression, son ISBN rejoint le tome. Une
+  notice qui se dit collector ou limitée devient une version à part, décochée ; un autre titre au même numéro (un coffret)
+  reste décoché, marqué « même numéro ».
+
+Changement cassant : `isbn` et `barcode` passent d'un texte à une liste. Une base d'essai se recrée.
+
 ## Lots
 
 | Lot | Contenu |
@@ -362,6 +392,7 @@ Reste à vérifier à la main : le geste « retour » sur un vrai téléphone.
 | **6 — Regroupement** (livré le 2026-12-23) | Route, affichage, choix par collection, « Compléter » et « Mettre les manquants en liste de souhaits ». |
 | **7 — Doublons** (livré le 2026-12-23) | Fusion de deux items, aperçu, ancienne adresse conservée. |
 | **8 — Ergonomie** (livré le 2026-12-24) | « Retour » du navigateur, U-007 et U-060 à U-063, aide des champs, passe sur toutes les pages. |
+| **8b — Réimpressions et versions** (livré le 2026-12-25) | Listes de valeurs, compte par place, variante du tome, tirage de l'exemplaire. |
 | **9 — Nettoyage** | Migrations réunies en une seule, documents de phases condensés, historique de `CLAUDE.md` sorti vers un journal des versions. |
 | **10 — Sortie** | `/audit tout`, correctifs, v1.0.0. |
 

@@ -63,7 +63,7 @@ func vocabularyGap(key string, p vocabularyProperty) string {
 	case key == "name":
 		return is(p.Type == "string", "un texte simple")
 	case key == "barcode", key == "isbn":
-		return is(p.Type == "string" && p.Identifier, "un texte x-identifier")
+		return is(p.Type == "array" && p.Items != nil && p.Items.Type == "string" && p.Identifier, "une liste de textes x-identifier")
 	case key == "release_date":
 		return is(p.Type == "string" && p.Format == "date", "une date")
 	case strings.HasSuffix(key, "_year"):
@@ -126,7 +126,8 @@ func TestVocabularyGapFindsMisuses(t *testing.T) {
 		{"title", `{"type":"object","x-widget":"i18n-text"}`, false},
 		{"name", `{"type":"object","x-widget":"i18n-text"}`, true},
 		{"barcode", `{"type":"string"}`, true},
-		{"barcode", `{"type":"string","x-identifier":true}`, false},
+		{"barcode", `{"type":"string","x-identifier":true}`, true},
+		{"barcode", `{"type":"array","x-identifier":true,"items":{"type":"string"}}`, false},
 		{"release_date", `{"type":"string"}`, true},
 		{"start_year", `{"type":"string"}`, true},
 		{"original_language", `{"type":"string","enum":["fr"]}`, true},

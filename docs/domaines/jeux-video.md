@@ -34,7 +34,7 @@ Saga ──contains_work {order} ──▶ Jeu
 | Type          | UUID     | Attributs |
 | ------------- | -------- | --------- |
 | `Game`        | `b…0040` | `title`* (texte par langue), `original_title`, `kind` (original, expansion, enhanced, remaster, remake, port, compilation), `release_year`, `genres` (30 genres), `game_modes` (solo, multijoueur, coopératif, écran partagé, joueur contre joueur), `pegi` (3, 7, 12, 16, 18), `description` (texte par langue), `images` (jaquette) |
-| `GameRelease` | `b…0041` | `title`* (texte par langue), `format` (cartridge, optical_disc, card, download_code, digital, other), `region` (pal, ntsc_u, ntsc_j, region_free, other), `edition`, `release_year`, `release_date`, `pegi`, `barcode`, `languages`, `notes`, `back_cover` (texte au dos, `x-third-party` : hors de la licence du catalogue, lu en photo, M6), `images` (recto, verso, support) |
+| `GameRelease` | `b…0041` | `title`* (texte par langue), `format` (cartridge, optical_disc, card, download_code, digital, other), `region` (pal, ntsc_u, ntsc_j, region_free, other), `edition`, `release_year`, `release_date`, `pegi`, `barcode` (liste : un par réédition), `languages`, `notes`, `back_cover` (texte au dos, `x-third-party` : hors de la licence du catalogue, lu en photo, M6), `images` (recto, verso, support) |
 | `Platform`    | `b…0042` | `name`*, `kind` (home_console, handheld, hybrid, computer, mobile, arcade, other), `release_year`, `discontinued_year`, `images` (photo) |
 
 `external_ids` : `wikidata` et `bnf_ark` (jeu), `bnf_ark` (édition), `wikidata` (plateforme). `sources` :

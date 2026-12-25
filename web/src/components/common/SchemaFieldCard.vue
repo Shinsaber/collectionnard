@@ -116,7 +116,7 @@
           >{{ t("schema.field.requiredShort") }}</ElCheckbox
         >
         <ElCheckbox
-          v-if="features.identifier && field.type === 'string'"
+          v-if="features.identifier && acceptsIdentifier"
           :model-value="field.identifier ?? false"
           :title="t('schema.field.identifier')"
           data-test="x-identifier"
@@ -226,6 +226,14 @@ const displayLabel = computed(
     props.field.labels?.[lang.value] ||
     Object.values(props.field.labels ?? {}).find(Boolean) ||
     "",
+);
+
+/** Un identifiant est un texte, ou une liste de textes (un ISBN par réimpression). */
+const acceptsIdentifier = computed(
+  () =>
+    props.field.type === "string" ||
+    (props.field.type === "array" &&
+      (props.field.itemsType ?? "string") === "string"),
 );
 
 /** Type affiché : le format pour un texte formaté (Date, URL…), sinon le type ; objet compris. */

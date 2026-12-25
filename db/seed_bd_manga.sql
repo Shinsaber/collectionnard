@@ -125,14 +125,14 @@ INSERT INTO items (id, item_type_id, attributes) VALUES
 ('e0000000-0000-0000-0000-000000000109', 'b0000000-0000-0000-0000-000000000015', '{
     "number": 1,
     "title": { "fr": "Sangoku" },
-    "isbn": "9782876952058",
+    "isbn": ["9782876952058"],
     "external_ids": { "bnf_ark": "ark:/12148/cb356004006" },
     "sources": [{ "source": "bnf", "retrieved_at": "2026-10-11" }]
 }'),
 ('e0000000-0000-0000-0000-000000000110', 'b0000000-0000-0000-0000-000000000015', '{
     "number": 2,
     "title": { "fr": "Kamehameha" },
-    "isbn": "9782876952065",
+    "isbn": ["9782876952065"],
     "external_ids": { "bnf_ark": "ark:/12148/cb356004068" },
     "sources": [{ "source": "bnf", "retrieved_at": "2026-10-11" }]
 }'),
@@ -227,7 +227,7 @@ INSERT INTO items (id, item_type_id, attributes) VALUES
 ('e0000000-0000-0000-0000-000000000127', 'b0000000-0000-0000-0000-000000000015', '{
     "number": 24,
     "title": { "fr": "Astérix chez les Belges", "en": "Asterix in Belgium" },
-    "isbn": "9782205011500",
+    "isbn": ["9782205011500"],
     "page_count": 48,
     "external_ids": { "bnf_ark": "ark:/12148/cb34628381z" },
     "sources": [{ "source": "bnf", "retrieved_at": "2026-10-11" }]
@@ -235,7 +235,7 @@ INSERT INTO items (id, item_type_id, attributes) VALUES
 ('e0000000-0000-0000-0000-000000000128', 'b0000000-0000-0000-0000-000000000015', '{
     "number": 26,
     "title": { "fr": "L''Odyssée d''Astérix", "en": "Asterix and the Black Gold" },
-    "isbn": "9782864970040",
+    "isbn": ["9782864970040"],
     "page_count": 48,
     "external_ids": { "bnf_ark": "ark:/12148/cb34722387r" },
     "sources": [{ "source": "bnf", "retrieved_at": "2026-10-11" }]
@@ -308,7 +308,7 @@ INSERT INTO items (id, item_type_id, attributes) VALUES
 -- edition : bnf:cb436623939
 ('e0000000-0000-0000-0000-000000000203', 'b0000000-0000-0000-0000-000000000014', '{"collection":"Collection Folio","external_ids":{"bnf_ark":"ark:/12148/cb436623939"},"language":"fr","sources":[{"retrieved_at":"2026-10-17","source":"bnf"}],"start_year":2013,"title":{"fr":"L''étranger"},"volume_count":1}'),
 -- volume : bnf:cb436623939#volume (le livre lui-même, seul tome de son édition)
-('e0000000-0000-0000-0000-000000000212', 'b0000000-0000-0000-0000-000000000015', '{"external_ids":{"bnf_ark":"ark:/12148/cb436623939"},"isbn":"9782070453177","release_year":2013,"retail_price":8.7,"sources":[{"retrieved_at":"2026-10-17","source":"bnf"}],"title":{"fr":"L''étranger"}}'),
+('e0000000-0000-0000-0000-000000000212', 'b0000000-0000-0000-0000-000000000015', '{"external_ids":{"bnf_ark":"ark:/12148/cb436623939"},"isbn":["9782070453177"],"release_year":2013,"retail_price":8.7,"sources":[{"retrieved_at":"2026-10-17","source":"bnf"}],"title":{"fr":"L''étranger"}}'),
 -- publisher : publisher:gallimard
 ('e0000000-0000-0000-0000-000000000204', 'b0000000-0000-0000-0000-000000000017', '{"name":"Gallimard","sources":[{"retrieved_at":"2026-10-17","source":"bnf"}]}'),
 -- work : wikidata:Q180736
@@ -320,11 +320,11 @@ INSERT INTO items (id, item_type_id, attributes) VALUES
 -- publisher : publisher:pocket
 ('e0000000-0000-0000-0000-000000000208', 'b0000000-0000-0000-0000-000000000017', '{"name":"Pocket","sources":[{"retrieved_at":"2026-10-17","source":"bnf"}]}'),
 -- volume : bnf:cb45718977k
-('e0000000-0000-0000-0000-000000000209', 'b0000000-0000-0000-0000-000000000015', '{"external_ids":{"bnf_ark":"ark:/12148/cb45718977k"},"isbn":"9782266295901","number":1,"page_count":859,"retail_price":6.9,"sources":[{"retrieved_at":"2026-10-17","source":"bnf"}],"title":{"fr":"Les misérables"}}'),
+('e0000000-0000-0000-0000-000000000209', 'b0000000-0000-0000-0000-000000000015', '{"external_ids":{"bnf_ark":"ark:/12148/cb45718977k"},"isbn":["9782266295901"],"number":1,"page_count":859,"retail_price":6.9,"sources":[{"retrieved_at":"2026-10-17","source":"bnf"}],"title":{"fr":"Les misérables"}}'),
 -- volume : bnf:cb47420905r
-('e0000000-0000-0000-0000-000000000210', 'b0000000-0000-0000-0000-000000000015', '{"external_ids":{"bnf_ark":"ark:/12148/cb47420905r"},"isbn":"9782266296007","number":2,"page_count":891,"retail_price":6.9,"sources":[{"retrieved_at":"2026-10-17","source":"bnf"}],"title":{"fr":"Les misérables"}}'),
+('e0000000-0000-0000-0000-000000000210', 'b0000000-0000-0000-0000-000000000015', '{"external_ids":{"bnf_ark":"ark:/12148/cb47420905r"},"isbn":["9782266296007"],"number":2,"page_count":891,"retail_price":6.9,"sources":[{"retrieved_at":"2026-10-17","source":"bnf"}],"title":{"fr":"Les misérables"}}'),
 -- volume : bnf:cb45840019s
-('e0000000-0000-0000-0000-000000000211', 'b0000000-0000-0000-0000-000000000015', '{"external_ids":{"bnf_ark":"ark:/12148/cb45840019s"},"isbn":"9782266296137","number":3,"page_count":439,"retail_price":6.9,"sources":[{"retrieved_at":"2026-10-17","source":"bnf"}],"title":{"fr":"Les misérables"}}');
+('e0000000-0000-0000-0000-000000000211', 'b0000000-0000-0000-0000-000000000015', '{"external_ids":{"bnf_ark":"ark:/12148/cb45840019s"},"isbn":["9782266296137"],"number":3,"page_count":439,"retail_price":6.9,"sources":[{"retrieved_at":"2026-10-17","source":"bnf"}],"title":{"fr":"Les misérables"}}');
 
 INSERT INTO item_relations (relation_type_id, source_item_id, target_item_id, attributes) VALUES
 ('c0000000-0000-0000-0000-000000000011', 'e0000000-0000-0000-0000-000000000201', 'e0000000-0000-0000-0000-000000000200', '{"order":1}'),

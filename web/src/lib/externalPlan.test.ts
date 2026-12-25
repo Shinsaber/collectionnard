@@ -62,7 +62,7 @@ describe("externalPlan", () => {
     ]);
   });
 
-  it("sélectionne par défaut tout sauf les réimpressions", () => {
+  it("sélectionne par défaut tout sauf les autres notices d'un même numéro", () => {
     const keys = defaultSelection(dragonBallPlan);
     expect(keys).toHaveLength(6);
     expect(keys).not.toContain("bnf:cb43462118n");

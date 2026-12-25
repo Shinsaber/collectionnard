@@ -33,6 +33,17 @@ func TestFindItemsByAttributeAndRelationsBetween(t *testing.T) {
 	if err != nil || len(found) != 1 || found[0].ID != glenat.ID || len(found[0].Tags) != 1 || found[0].Tags[0].Name != "bd" {
 		t.Errorf("by QID: %v %+v", err, found)
 	}
+	// Several values: each printing of a book has its ISBN (version 1.0, lot 8b).
+	reprinted, err := s.CreateItem(ctx, model.ItemCreate{ItemTypeID: it.ID, Attributes: json.RawMessage(`{"isbn":["978-1","978-2"]}`)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = s.DeleteItem(ctx, reprinted.ID) })
+	for value, want := range map[string]int{"978-2": 1, "978": 0} {
+		if found, err := s.FindItemsByAttribute(ctx, it.ID, []string{"isbn"}, []string{value}, false); err != nil || len(found) != want {
+			t.Errorf("isbn %s: %v %+v", value, err, found)
+		}
+	}
 	// Case- and accent-insensitive (f_unaccent).
 	found, err = s.FindItemsByAttribute(ctx, it.ID, []string{"name"}, []string{"GLENAT"}, true)
 	if err != nil || len(found) != 1 || found[0].ID != glenat.ID {

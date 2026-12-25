@@ -406,7 +406,7 @@ func (p *planner) releaseAttrs(r *musicbrainz.Release) map[string]any {
 		attrs["country"] = r.Country // also XE (Europe) and XW (worldwide)
 	}
 	if barcodeRE.MatchString(r.Barcode) {
-		attrs["barcode"] = r.Barcode
+		attrs["barcode"] = []any{r.Barcode}
 	}
 	if n := catalogNumber(r); n != "" {
 		attrs["catalog_number"] = n

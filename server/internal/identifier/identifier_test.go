@@ -24,20 +24,25 @@ func TestFields(t *testing.T) {
 	}
 }
 
-func TestValue(t *testing.T) {
-	attrs := json.RawMessage(`{"isbn":" 978-2 ","external_ids":{"wikidata":"Q1"},"title":"x"}`)
-	if v, ok := Value(attrs, Field{"isbn"}); !ok || v != "978-2" {
-		t.Errorf("isbn: %q %v", v, ok)
-	}
-	if v, ok := Value(attrs, Field{"external_ids", "wikidata"}); !ok || v != "Q1" {
-		t.Errorf("wikidata: %q %v", v, ok)
-	}
-	for _, f := range []Field{{"missing"}, {"title", "deep"}, {"external_ids", "bnf_ark"}} {
-		if _, ok := Value(attrs, f); ok {
-			t.Errorf("%v must be absent", f)
+func TestValues(t *testing.T) {
+	attrs := json.RawMessage(`{"isbn":" 978-2 ","printings":["978-2","",3," 978-3 "],"external_ids":{"wikidata":"Q1"},"title":"x","blank":"  "}`)
+	for _, c := range []struct {
+		f    Field
+		want []string
+	}{
+		{Field{"isbn"}, []string{"978-2"}},
+		{Field{"printings"}, []string{"978-2", "978-3"}},
+		{Field{"external_ids", "wikidata"}, []string{"Q1"}},
+		{Field{"missing"}, nil},
+		{Field{"title", "deep"}, nil},
+		{Field{"external_ids", "bnf_ark"}, nil},
+		{Field{"blank"}, nil},
+	} {
+		if got := Values(attrs, c.f); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%v: %v, want %v", c.f, got, c.want)
 		}
 	}
-	if _, ok := Value(json.RawMessage(`{"isbn":"  "}`), Field{"isbn"}); ok {
-		t.Error("blank value is no identifier")
+	if got := Values(json.RawMessage(`not json`), Field{"isbn"}); got != nil {
+		t.Errorf("unreadable attributes: %v", got)
 	}
 }

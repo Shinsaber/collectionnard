@@ -23,7 +23,7 @@ vi.mock("@/api/client", () => {
 
 import ExternalPlanView from "./ExternalPlanView.vue";
 
-const REPRINT = "bnf:cb43462118n"; // tome 2 réimprimé, décoché par défaut
+const REPRINT = "bnf:cb43462118n"; // autre notice au numéro 2, décoché par défaut
 const VOLUMES = ["bnf:cb356004006", "bnf:cb356004068", REPRINT];
 const selected = defaultSelection(dragonBallPlan);
 
@@ -99,7 +99,7 @@ describe("ExternalPlanView", () => {
     // Rôles de la relation au parent, traduits (x-enum-labels de credited).
     expect(rowOf(w, "Akira Toriyama").text()).toContain("Auteur, Dessin");
     expect(rowOf(w, "Glénat").text()).toContain("À compléter");
-    expect(rowOf(w, "2. Dragon Ball").text()).toContain("Réimpression");
+    expect(rowOf(w, "2. Dragon Ball").text()).toContain("Même numéro");
     // Rang porté par le lien : le numéro d'un épisode n'est que là. Pas sur l'œuvre ni ses auteurs.
     expect(rowOf(w, "1. Sangoku").find('[data-test="node-rank"]').text()).toBe(
       "#1",

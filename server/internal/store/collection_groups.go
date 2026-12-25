@@ -16,6 +16,23 @@ import (
 // compositionRelations: the ids of the relation types that mark a composition.
 const compositionRelations = `(SELECT id FROM relation_types WHERE attributes_schema -> 'x-completeness' = 'true'::jsonb)`
 
+// compositionPlaces: the place of each child of a parent. Children of one type at
+// the same full rank (every key of `x-sort`) are versions of one another, a
+// volume and its collector: they fill one place, and any of them fills it. A
+// child without a full rank has a place of its own. To be completed by a
+// condition on ir.source_item_id.
+const compositionPlaces = `SELECT ir.source_item_id AS parent, ir.target_item_id AS child, min(CASE
+		WHEN jsonb_typeof(rt.attributes_schema -> 'x-sort') = 'array' AND jsonb_array_length(rt.attributes_schema -> 'x-sort') > 0
+			AND NOT EXISTS (SELECT 1 FROM jsonb_array_elements_text(rt.attributes_schema -> 'x-sort') k
+				WHERE jsonb_typeof(ir.attributes -> k) IS DISTINCT FROM 'number')
+		THEN concat_ws('/', rt.id, t.item_type_id, (
+			SELECT string_agg(trim_scale((ir.attributes ->> k.key)::numeric)::text, '/' ORDER BY k.pos)
+			FROM jsonb_array_elements_text(rt.attributes_schema -> 'x-sort') WITH ORDINALITY k(key, pos)))
+		ELSE ir.target_item_id::text END) AS place
+	FROM item_relations ir
+	JOIN relation_types rt ON rt.id = ir.relation_type_id AND rt.attributes_schema -> 'x-completeness' = 'true'::jsonb
+	JOIN items t ON t.id = ir.target_item_id`
+
 // LotGroup narrows the lots of a collection to one group.
 type LotGroup struct {
 	// Parent: the lots of its children, in the order of their rank (`x-sort`) unless a sort is given.
@@ -66,7 +83,8 @@ func (s *PgStore) ListCollectionGroupings(ctx context.Context, collectionID uuid
 // ListCollectionGroups lists every parent of item type parentType with a lot of
 // the collection that matches f, unsorted (their labels are not known to SQL),
 // and counts the matching lots without such a parent. Owned and Total count
-// the children in the whole collection and in the catalogue, whatever f is.
+// the places (compositionPlaces) filled by the whole collection and those of the
+// catalogue, whatever f is.
 func (s *PgStore) ListCollectionGroups(ctx context.Context, collectionID, parentType uuid.UUID, f CollectionItemFilters) ([]model.CollectionGroup, int, error) {
 	q, err := lotQuery(collectionID, f)
 	if err != nil {
@@ -82,14 +100,15 @@ func (s *PgStore) ListCollectionGroups(ctx context.Context, collectionID, parent
 			JOIN item_relations r ON r.target_item_id = i.id AND r.relation_type_id IN (SELECT id FROM comp)
 			JOIN items p ON p.id = r.source_item_id AND p.item_type_id = %[2]s
 			WHERE %[3]s),
-		found AS (SELECT parent, count(DISTINCT lot) AS lots FROM shown GROUP BY parent)
+		found AS (SELECT parent, count(DISTINCT lot) AS lots FROM shown GROUP BY parent),
+		places AS (%[5]s WHERE ir.source_item_id IN (SELECT parent FROM found) GROUP BY 1, 2)
 		SELECT p.id, p.item_type_id, p.attributes, f.lots,
-			count(DISTINCT r.target_item_id) FILTER (WHERE EXISTS (
-				SELECT 1 FROM collection_items o WHERE o.collection_id = %[4]s AND o.item_id = r.target_item_id)),
-			count(DISTINCT r.target_item_id)
+			count(DISTINCT pl.place) FILTER (WHERE EXISTS (
+				SELECT 1 FROM collection_items o WHERE o.collection_id = %[4]s AND o.item_id = pl.child)),
+			count(DISTINCT pl.place)
 		FROM found f JOIN items p ON p.id = f.parent
-		JOIN item_relations r ON r.source_item_id = p.id AND r.relation_type_id IN (SELECT id FROM comp)
-		GROUP BY p.id, f.lots`, compositionRelations, typeArg, q.whereClause(), colArg), q.args...)
+		JOIN places pl ON pl.parent = p.id
+		GROUP BY p.id, f.lots`, compositionRelations, typeArg, q.whereClause(), colArg, compositionPlaces), q.args...)
 	if err != nil {
 		return nil, 0, err
 	}

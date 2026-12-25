@@ -86,6 +86,8 @@ func TestCollectionGroups(t *testing.T) {
 		t.Errorf("groups: %v, %d without a parent", got, without)
 	}
 
+	testPlaces(t, owner.ID, edition, volume, contains)
+
 	items := func(g *store.LotGroup, sort string) []uuid.UUID {
 		t.Helper()
 		lots, total, err := s.ListCollectionItems(ctx, col.ID, model.Pagination{Page: 1, PerPage: 50},
@@ -151,5 +153,68 @@ func TestCollectionGroups(t *testing.T) {
 	}
 	if col, err = s.GetCollection(ctx, col.ID); err != nil || col.GroupBy != nil {
 		t.Errorf("group_by of a deleted type: %+v %v", col.GroupBy, err)
+	}
+}
+
+// Version 1.0, lot 8b: a volume and its collector share a place, whichever is
+// owned; a volume without a number, or of another type, has its own.
+func testPlaces(t *testing.T, owner, edition, volume, contains uuid.UUID) {
+	t.Helper()
+	guide, err := s.CreateItemType(ctx, model.ItemTypeCreate{Name: unique("grp_guide"), AttributesSchema: json.RawMessage(`{"type":"object"}`)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.UpdateRelationType(ctx, contains, model.RelationTypeUpdate{TargetItemTypeIDs: []uuid.UUID{volume, guide.ID}}); err != nil {
+		t.Fatal(err)
+	}
+	item := func(typeID uuid.UUID) uuid.UUID {
+		it, err := s.CreateItem(ctx, model.ItemCreate{ItemTypeID: typeID, Attributes: json.RawMessage(`{}`)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return it.ID
+	}
+	parent := item(edition)
+	ids := map[string]uuid.UUID{}
+	for _, p := range []struct {
+		name, attrs string
+		typeID      uuid.UUID
+	}{
+		{"classic", `{"rank":1}`, volume}, {"collector", `{"rank":1.0}`, volume}, {"guide", `{"rank":1}`, guide.ID},
+		{"second", `{"rank":2}`, volume}, {"loose", `{}`, volume}, {"loose too", `{}`, volume},
+	} {
+		ids[p.name] = item(p.typeID)
+		if _, err := s.CreateRelation(ctx, model.ItemRelationCreate{RelationTypeID: contains, SourceItemID: parent, TargetItemID: ids[p.name],
+			Attributes: json.RawMessage(p.attrs)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Cleanup(func() {
+		for _, id := range ids {
+			_ = s.DeleteItem(ctx, id)
+		}
+		_ = s.DeleteItemType(ctx, guide.ID)
+	})
+	for _, c := range []struct {
+		have  []string
+		owned int
+	}{{[]string{"collector"}, 1}, {[]string{"classic", "collector"}, 1}, {[]string{"collector", "guide", "loose"}, 3}} {
+		col := ownCollection(t, owner, ownershipType)
+		var add []uuid.UUID
+		for _, name := range c.have {
+			add = append(add, ids[name])
+		}
+		if _, err := s.AddCollectionItems(ctx, col.ID, model.CollectionItemsAdd{ItemIDs: add}, nil); err != nil {
+			t.Fatal(err)
+		}
+		groups, _, err := s.ListCollectionGroups(ctx, col.ID, edition, store.CollectionItemFilters{})
+		if err != nil || len(groups) != 1 || groups[0].Owned != c.owned || groups[0].Total != 5 {
+			t.Errorf("%v: groups %+v %v, want %d of 5", c.have, groups, err, c.owned)
+		}
+		st, err := s.GetCollectionStats(ctx, col.ID, nil)
+		if err != nil || len(st.Completeness) != 1 || st.Completeness[0].Owned != c.owned || st.Completeness[0].Total != 5 {
+			t.Errorf("%v: completeness %+v %v, want %d of 5", c.have, st, err, c.owned)
+		}
+		_ = s.DeleteCollection(ctx, col.ID)
 	}
 }

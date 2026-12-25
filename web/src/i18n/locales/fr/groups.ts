@@ -14,6 +14,7 @@ export default {
   missing: "Rien ne manque | Il manque {n} item : | Il manque {n} items :",
   more: "… et {n} de plus",
   complete: "Compléter",
+  versions: "({n} versions)",
   completeTitle: "Compléter « {name} »",
   wish: "Mettre en liste de souhaits",
   wishTitle: "Mettre les manquants en liste de souhaits",

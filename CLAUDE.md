@@ -75,19 +75,19 @@ leur emplacement par Claude Code). Un nouveau document va dans `docs/`, avec une
 
 ### Extensions JSON Schema maison (pilotent le front)
 
-`x-label` (gabarit du libellé d'une instance : `"{number}. {title}"`, ou liste de gabarits, le premier aux clés toutes remplies s'applique — Go `internal/label`, TS
+`x-label` (gabarit du libellé d'une instance : `"{number}. {title}"`, ou liste de gabarits, le premier aux clés toutes remplies s'applique, une valeur d'enum par son libellé — Go `internal/label`, TS
 `web/src/lib/schema.ts`, à garder alignés : cas partagés dans `web/tests/fixtures/label-cases.json`, lus par les
 deux (dans `web/`, seul contexte de l'image du front), avec l'ordre des clés — `x-order` d'abord, puis les autres par ordre alphabétique), `x-order` (ordre des champs), `x-labels` (`{fr:{…}, en:{…}}`),
 `x-widget` (`image-gallery`, `i18n-text`, `links` : tableau de `{label?, url}`, liens cliquables sur la fiche), `x-image-categories` (`{poster:{label?:{fr,en}, ratio:"2/3", tolerance?, min_width?, min_height?, strict?}}`, libellé affiché par `categoryLabel`, contrôles à l'envoi dans `ImageGalleryField` via `checkImage`), `x-title` / `x-description`
 (nom et description affichés du méta-type par langue, repli sur `name` / `description`), `x-enum-labels` (propriété :
 `{fr:{tv:"Télévision"}}`), `x-private` (propriété d'un CollectionType : caché aux autres lecteurs, retiré par le serveur — Go `internal/privacy`),
-`x-identifier` (propriété d'un ItemType : ISBN, EAN, QID… — doublons signalés, Go `internal/identifier`),
+`x-identifier` (propriété d'un ItemType, texte ou liste de textes : ISBN, EAN, QID… — doublons signalés, Go `internal/identifier`),
 `x-third-party` (propriété de texte d'un ItemType : texte d'un éditeur, hors de la licence du catalogue, dit sous le champ et sur
 la fiche — TS `isThirdParty`, garde G4 ; lot M6),
 `x-help` (propriété : aide d'un champ par langue, montrée sous le champ — TS `fieldHelp`, garde G4 : `fr` et `en`, et aucune
 `description` de premier niveau dans les paquets),
 `x-completeness` (racine d'un RelationType : relation de composition, compte « 30 tomes
-sur 42 » dans les statistiques — Go `internal/collstats` et `store/stats.go`, TS `isCompleteness`),
+sur 42 » dans les statistiques, les versions d'un même rang pour une seule place — Go `internal/collstats` et `store/stats.go`, TS `isCompleteness`),
 `x-sort` (racine d'un RelationType : une à trois propriétés numériques qui rangent ses relations, `["disc", "track"]`, badge « #2.3 » — Go `model.SortKeys` / `CheckSortKeys` et `store/relation.go`, TS `sortKeys` / `sortRank` ; le socle ne connaît plus de clé `order`),
 `x-unlisted` (racine d'un ItemType : masqué dans la liste du catalogue sans recherche ni filtre — paramètre `listed` de `GET /items`,
 `store/item_search.go`, TS `isUnlisted`),
@@ -369,5 +369,7 @@ manquants à compléter ou à souhaiter, montrés au seul propriétaire), puis *
 admin : `POST /items/{id}/merge` et son aperçu `dry_run`, paquet `itemmerge`, migration 045 `item_merges`, 404 `item_merged`
 qui mène à la fiche gardée, avis le plus récent gardé ; `ItemMergeDialog`), puis **lot 8 le 2026-12-24** (ergonomie : `lib/overlayBack.ts` — « retour » du
 navigateur ferme la fenêtre ouverte, avec sa confirmation —, garde G18, `x-help`, U-007 et U-060 à U-063, toutes les pages et
-axe-core dans les contrôles Playwright, U-067 à U-076). La 1.0 part d'une base
+axe-core dans les contrôles Playwright, U-067 à U-076), puis **lot 8b le 2026-12-25** (réimpressions et versions : `isbn` et
+`barcode` en listes de textes, « Liste de valeurs » dans l'éditeur de type et `ValueListField` dans les formulaires ; un tome et
+son collector, au même rang, comptent pour une place ; `variant` en enum, dans le `x-label` ; `printing` sur `Ownership`). La 1.0 part d'une base
 vide : perte de données acceptée.

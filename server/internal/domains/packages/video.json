@@ -2,7 +2,7 @@
   "format": "collectionnard.domain",
   "version": 1,
   "id": "video",
-  "package_version": 13,
+  "package_version": 14,
   "title": {
     "fr": "Vidéo : films",
     "en": "Video: films"
@@ -611,9 +611,17 @@
             "minimum": 1900
           },
           "barcode": {
-            "type": "string",
-            "pattern": "^[0-9]{8,14}$",
-            "x-identifier": true
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[0-9]{8,14}$"
+            },
+            "uniqueItems": true,
+            "x-identifier": true,
+            "x-help": {
+              "fr": "8 à 14 chiffres. Un code par réédition du même produit",
+              "en": "8 to 14 digits. One code per reissue of the same product"
+            }
           },
           "duration": {
             "type": "integer",

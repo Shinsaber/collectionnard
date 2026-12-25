@@ -24,7 +24,7 @@ INSERT INTO items (id, item_type_id, attributes) VALUES
 -- edition : bnf:cb453824912
 ('e0000000-0000-0000-0000-000000000505', 'b0000000-0000-0000-0000-000000000041', '{"external_ids":{"bnf_ark":"ark:/12148/cb453824912"},"format":"cartridge","languages":["en","de","fr","nl","rus","es","pt","it","ja"],"notes":"Avec : 1 f.","release_year":2017,"sources":[{"retrieved_at":"2026-10-17","source":"bnf"}],"title":{"fr":"Mario kart 8 : deluxe"}}'),
 -- edition : bnf:cb488158895
-('e0000000-0000-0000-0000-000000000506', 'b0000000-0000-0000-0000-000000000041', '{"barcode":"045496420246","external_ids":{"bnf_ark":"ark:/12148/cb488158895"},"format":"cartridge","languages":["fr"],"sources":[{"retrieved_at":"2026-10-17","source":"bnf"}],"title":{"fr":"Mario Kart 8 Deluxe"}}'),
+('e0000000-0000-0000-0000-000000000506', 'b0000000-0000-0000-0000-000000000041', '{"barcode":["045496420246"],"external_ids":{"bnf_ark":"ark:/12148/cb488158895"},"format":"cartridge","languages":["fr"],"sources":[{"retrieved_at":"2026-10-17","source":"bnf"}],"title":{"fr":"Mario Kart 8 Deluxe"}}'),
 -- publisher : publisher:nintendo france
 ('e0000000-0000-0000-0000-000000000507', 'b0000000-0000-0000-0000-000000000017', '{"name":"NINTENDO FRANCE","sources":[{"retrieved_at":"2026-10-17","source":"bnf"}]}'),
 -- jeu d'origine : wikidata:Q13427106

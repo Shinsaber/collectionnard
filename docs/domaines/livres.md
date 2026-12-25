@@ -15,9 +15,13 @@ version 1.0 ([`docs/phases/version-1.md`](../phases/version-1.md), lot 2, 2026-1
 - **Une relation par notion** : `credited` vers les personnes, `published_by` vers les sociétés. `roles` est un tableau :
   une personne cumule plusieurs rôles sur une même relation (unicité `(type, source, cible)` d'`item_relations`).
 - **Le rang est sur le lien.** `Volume.number` s'affiche (« 12. Titre »), `contains_volume.order` trie. Corriger l'un ne
-  corrige pas l'autre : la description du champ le dit, mais le formulaire n'affiche pas encore les descriptions (lot 8).
+  corrige pas l'autre : l'aide du champ le dit.
+- **Une réimpression n'est pas un autre tome** : son ISBN s'ajoute à celui du tome. Un **collector** a sa propre fiche, au même
+  rang de la même édition : les deux occupent une seule place, que l'un ou l'autre remplit. Une autre publication (perfect,
+  poche, intégrale) est une autre Édition.
 - **Un tome porte un numéro ou un titre** (`anyOf` à la racine de son schéma) : une intégrale n'a pas de numéro, un tome de
-  manga n'a souvent pas de titre. Libellés dans l'ordre : `{number}. {title}`, `{title}`, `#{number}`.
+  manga n'a souvent pas de titre. Libellés dans l'ordre : `{number}. {title}`, `{title}`, `#{number}`,
+  chacun suivi de la variante quand il y en a une (« 1. Romance Dawn · Collector »).
 - **CollectionType « Lecture »** (tome en cours, progression) : piste, non planifiée ; Possession, Wishlist et Visionnage
   suffisent aujourd'hui.
 
@@ -83,8 +87,9 @@ Tous portent aussi `images` (galerie), `links`, `external_ids` et `sources`. Le 
 | `number` | nombre | Numéro imprimé, décimal permis (10,5) ; **numéro ou titre requis** |
 | `title` | i18n-text | Titre du tome ; pour un roman, celui du roman |
 | `subtitle` | texte | Sous-titre |
-| `variant` | texte | Couverture alternative, tirage particulier |
-| `isbn` | texte, `x-identifier` | ISBN-13, chiffres seuls |
+| `variant` | enum | `collector`, `limited_edition`, `alternate_cover`, `other` ; vide pour la version courante |
+| `variant_details` | texte | Ce qui distingue la version : « couverture de Boichi », « exclusivité Fnac » |
+| `isbn` | liste de textes, `x-identifier` | ISBN-13, chiffres seuls ; un par réimpression, le premier est le principal |
 | `release_date`, `release_year` | date ; entier | La BnF ne donne que l'année |
 | `page_count`, `retail_price` | entier ; nombre | Prix catalogue en euros |
 | `collection_number` | texte | Numéro dans la collection éditoriale (« n° 2 ») |
@@ -191,8 +196,9 @@ absente du schéma : ignorée).
 
 Limites constatées sur les données réelles (2026-10-11) :
 
-- Les tomes d'une même édition peuvent porter le même numéro (réimpressions, nouvelle édition dans le même ensemble) :
-  le plus ancien est coché, les autres sont marqués « réimpression ».
+- Les tomes d'une même édition peuvent porter le même numéro. Même titre : une réimpression, son ISBN rejoint le tome le plus
+  ancien. Mention « collector », « limitée » ou « couverture alternative » (zones 205 `$a`, 200 `$e`) : une version à part,
+  décochée. Autre titre (un coffret) : décoché, marqué « même numéro ».
 - Les albums anciens rattachés à une **collection éditoriale** (zone 410, ex. « Une aventure d'Astérix le Gaulois »)
   n'ont souvent **pas de numéro** : ils sont proposés décochés, sans numéro ni rang, à compléter dans l'aperçu.
 - Une notice d'édition sans tome mais avec un ISBN (album hors série) donne l'édition et son **seul tome**.

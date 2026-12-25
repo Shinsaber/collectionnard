@@ -248,58 +248,13 @@
       </div>
     </template>
 
-    <!-- ── Array constraints ── -->
-    <template v-if="field.type === 'array'">
-      <div class="flex flex-col gap-1">
-        <label :for="`${uid}-items`" class="text-xs text-muted">{{
-          t("schema.constraints.itemsType")
-        }}</label>
-        <ElSelect
-          :id="`${uid}-items`"
-          :model-value="field.itemsType ?? 'string'"
-          @update:model-value="set('itemsType', $event)"
-        >
-          <ElOption
-            v-for="o in arrayItemTypeOptions"
-            :key="o.value"
-            :label="t(o.labelKey)"
-            :value="o.value"
-          />
-        </ElSelect>
-      </div>
-      <div v-if="features.uniqueItems" class="flex items-center gap-2 pt-5">
-        <ElCheckbox
-          :id="`${uid}-unique`"
-          :model-value="field.uniqueItems ?? false"
-          @update:model-value="set('uniqueItems', $event)"
-        />
-        <label :for="`${uid}-unique`" class="text-xs text-muted">{{
-          t("schema.constraints.uniqueItems")
-        }}</label>
-      </div>
-      <div v-if="features.minItems" class="flex flex-col gap-1">
-        <label :for="`${uid}-minitems`" class="text-xs text-muted">{{
-          t("schema.constraints.minItems")
-        }}</label>
-        <ElInputNumber
-          :id="`${uid}-minitems`"
-          :model-value="field.minItems ?? undefined"
-          :min="0"
-          @update:model-value="set('minItems', $event)"
-        />
-      </div>
-      <div v-if="features.maxItems" class="flex flex-col gap-1">
-        <label :for="`${uid}-maxitems`" class="text-xs text-muted">{{
-          t("schema.constraints.maxItems")
-        }}</label>
-        <ElInputNumber
-          :id="`${uid}-maxitems`"
-          :model-value="field.maxItems ?? undefined"
-          :min="0"
-          @update:model-value="set('maxItems', $event)"
-        />
-      </div>
-    </template>
+    <!-- ── Liste de valeurs ── -->
+    <SchemaListConstraints
+      v-if="field.type === 'array'"
+      :field="field"
+      :features="features"
+      @update:field="emit('update:field', $event)"
+    />
   </div>
 </template>
 
@@ -309,8 +264,8 @@ import { useI18n } from "vue-i18n";
 import { LANGS } from "@/i18n/langs";
 import SchemaEnumLabels from "./SchemaEnumLabels.vue";
 import SchemaImageCategories from "./SchemaImageCategories.vue";
+import SchemaListConstraints from "./SchemaListConstraints.vue";
 import {
-  arrayItemTypeOptions,
   boolDefaultOptions,
   formatOptions,
   parseEnum,

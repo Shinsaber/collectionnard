@@ -22,7 +22,7 @@ vi.mock("@/api/client", () => ({
 
 import ExternalNodeEditDialog from "./ExternalNodeEditDialog.vue";
 
-// Réimpression du tome 2 (Volume, paquet books) : numéro et titre requis, ISBN à motif.
+// Autre notice au numéro 2 (Volume, paquet books) : numéro et titre requis, ISBN à motif.
 const reprint = dragonBallPlan.nodes.find(
   (n) => n.key === "bnf:cb43462118n",
 ) as ExternalNode;

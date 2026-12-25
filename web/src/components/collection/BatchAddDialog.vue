@@ -130,7 +130,7 @@ import { collectionApi } from "@/api/client";
 import { useCloseGuard } from "@/composables/useCloseGuard";
 import { useNotify } from "@/composables/useNotify";
 import { ownedAmong } from "@/composables/useParts";
-import { commonSchema, type BatchCandidate } from "@/lib/batch";
+import { missingPlaces, commonSchema, type BatchCandidate } from "@/lib/batch";
 import { acceptedTypeIds, acceptsType } from "@/lib/collections";
 import { isReservable, type Schema } from "@/lib/schema";
 import AppSpinner from "@/components/common/AppSpinner.vue";
@@ -220,9 +220,10 @@ watch(collectionId, () => {
   const c = collection.value;
   checked.value =
     c && (props.preselect || acceptedTypeIds(c).length > 0)
-      ? accepted.value
-          .filter((i) => !owned.value.get(i.id)?.some((l) => l.id === c.id))
-          .map((i) => i.id)
+      ? missingPlaces(
+          accepted.value,
+          (i) => !!owned.value.get(i.id)?.some((l) => l.id === c.id),
+        ).map((versions) => versions[0]!.id)
       : [];
 });
 

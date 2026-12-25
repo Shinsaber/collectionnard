@@ -47,8 +47,12 @@ export function useSchemaValidation(
   function message(name: string, issue: Issue): string {
     const params = { ...issue.params };
     // Motif du champ lui-même : son aide (x-help) le dit mieux que l'expression.
-    const help = issue.path ? "" : fieldHelp(propOf(name), lang.value);
-    if (issue.key === "pattern" && help) params.hint = help;
+    // Une valeur d'une liste aussi (« 2 »), jamais une propriété d'un objet.
+    const help = /\D/.test(issue.path)
+      ? ""
+      : fieldHelp(propOf(name), lang.value);
+    // Sa première phrase dit le format ; le reste se lit déjà sous le champ.
+    if (issue.key === "pattern" && help) params.hint = help.split(". ")[0]!;
     if (issue.key === "type")
       params.type = t(`errors.check.types.${params.type}`);
     const text = t(`errors.check.${issue.key}`, params);

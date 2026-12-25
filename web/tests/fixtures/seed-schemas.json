@@ -1073,9 +1073,17 @@
           "minimum": 1900
         },
         "barcode": {
-          "type": "string",
-          "pattern": "^[0-9]{8,14}$",
-          "x-identifier": true
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[0-9]{8,14}$"
+          },
+          "uniqueItems": true,
+          "x-identifier": true,
+          "x-help": {
+            "fr": "8 à 14 chiffres. Un code par réédition du même produit",
+            "en": "8 to 14 digits. One code per reissue of the same product"
+          }
         },
         "duration": {
           "type": "integer",
@@ -2743,12 +2751,23 @@
     "name": "Volume",
     "schema": {
       "type": "object",
-      "x-label": ["{number}. {title}", "{title}", "#{number}"],
+      "x-label": [
+        "{number}. {title} · {variant} ({variant_details})",
+        "{number}. {title} · {variant}",
+        "{number}. {title}",
+        "{title} · {variant} ({variant_details})",
+        "{title} · {variant}",
+        "{title}",
+        "#{number} · {variant} ({variant_details})",
+        "#{number} · {variant}",
+        "#{number}"
+      ],
       "x-order": [
         "number",
         "title",
         "subtitle",
         "variant",
+        "variant_details",
         "isbn",
         "release_date",
         "release_year",
@@ -2781,7 +2800,8 @@
           "release_date": "Release date",
           "variant": "Variant",
           "release_year": "Release year",
-          "collection_number": "Number in the publisher's series"
+          "collection_number": "Number in the publisher's series",
+          "variant_details": "Variant details"
         },
         "fr": {
           "isbn": "ISBN",
@@ -2798,17 +2818,22 @@
           "release_date": "Date de parution",
           "variant": "Variante",
           "release_year": "Année de parution",
-          "collection_number": "N° dans la collection"
+          "collection_number": "N° dans la collection",
+          "variant_details": "Précision sur la variante"
         }
       },
       "properties": {
         "isbn": {
-          "type": "string",
-          "pattern": "^97[89][0-9]{10}$",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^97[89][0-9]{10}$"
+          },
+          "uniqueItems": true,
           "x-identifier": true,
           "x-help": {
-            "fr": "ISBN à 13 chiffres, sans tirets",
-            "en": "13-digit ISBN, without hyphens"
+            "fr": "13 chiffres, sans tirets. Un ISBN par réimpression du même livre ; un collector a sa propre fiche",
+            "en": "13 digits, without hyphens. One ISBN per reprint of the same book; a collector's edition has its own record"
           }
         },
         "title": {
@@ -2977,9 +3002,24 @@
         },
         "variant": {
           "type": "string",
+          "enum": ["collector", "limited_edition", "alternate_cover", "other"],
+          "x-enum-labels": {
+            "fr": {
+              "collector": "Collector",
+              "limited_edition": "Édition limitée",
+              "alternate_cover": "Couverture alternative",
+              "other": "Autre version"
+            },
+            "en": {
+              "collector": "Collector's edition",
+              "limited_edition": "Limited edition",
+              "alternate_cover": "Alternate cover",
+              "other": "Other version"
+            }
+          },
           "x-help": {
-            "fr": "Couverture alternative, tirage spécial…",
-            "en": "Alternative cover, special print run…"
+            "fr": "À laisser vide pour la version courante",
+            "en": "Leave empty for the regular version"
           }
         },
         "release_year": {
@@ -2988,6 +3028,14 @@
         },
         "collection_number": {
           "type": "string"
+        },
+        "variant_details": {
+          "type": "string",
+          "maxLength": 100,
+          "x-help": {
+            "fr": "Ce qui distingue cette version : couverture de Boichi, exclusivité Fnac…",
+            "en": "What sets this version apart: cover by Boichi, bookshop exclusive…"
+          }
         }
       },
       "x-description": {
@@ -4313,9 +4361,17 @@
           }
         },
         "barcode": {
-          "type": "string",
-          "pattern": "^[0-9]{8,14}$",
-          "x-identifier": true
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[0-9]{8,14}$"
+          },
+          "uniqueItems": true,
+          "x-identifier": true,
+          "x-help": {
+            "fr": "8 à 14 chiffres. Un code par réédition du même produit",
+            "en": "8 to 14 digits. One code per reissue of the same product"
+          }
         },
         "catalog_number": {
           "type": "string"
@@ -5606,9 +5662,17 @@
           }
         },
         "barcode": {
-          "type": "string",
-          "pattern": "^[0-9]{8,14}$",
-          "x-identifier": true
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[0-9]{8,14}$"
+          },
+          "uniqueItems": true,
+          "x-identifier": true,
+          "x-help": {
+            "fr": "8 à 14 chiffres. Un code par réédition du même produit",
+            "en": "8 to 14 digits. One code per reissue of the same product"
+          }
         },
         "languages": {
           "type": "array",
@@ -6758,6 +6822,7 @@
       "x-lendable": true,
       "x-order": [
         "condition",
+        "printing",
         "purchase_price",
         "estimated_value",
         "acquisition_date",
@@ -6773,14 +6838,16 @@
           "purchase_price": "Purchase Price (per Copy)",
           "acquisition_date": "Acquisition Date",
           "photos": "Photos of the copy",
-          "estimated_value": "Estimated Value (per Copy)"
+          "estimated_value": "Estimated Value (per Copy)",
+          "printing": "Printing"
         },
         "fr": {
           "condition": "État physique",
           "purchase_price": "Prix d'achat (unitaire)",
           "acquisition_date": "Date d'acquisition",
           "photos": "Photos de l'exemplaire",
-          "estimated_value": "Valeur estimée (unitaire)"
+          "estimated_value": "Valeur estimée (unitaire)",
+          "printing": "Tirage"
         }
       },
       "properties": {
@@ -6842,6 +6909,14 @@
           "type": "number",
           "minimum": 0,
           "x-private": true
+        },
+        "printing": {
+          "type": "string",
+          "maxLength": 100,
+          "x-help": {
+            "fr": "Tirage de cet exemplaire : « 3e tirage, 2019 », ou l'ISBN lu au dos",
+            "en": "Printing of this copy: “3rd printing, 2019”, or the ISBN on its back"
+          }
         }
       },
       "x-description": {

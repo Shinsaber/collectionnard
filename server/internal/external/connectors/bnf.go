@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/shinsaber/colec/internal/external/bnf"
+	"github.com/shinsaber/colec/internal/itemmerge"
 	"github.com/shinsaber/colec/internal/model"
 )
 
@@ -124,7 +125,7 @@ func (p *planner) volumeAttrs(r *bnf.Record, lang, title string) (map[string]any
 	}
 	keys := bnfKeys(r.ARK)
 	if isbn := recordISBN(r); isbn != "" {
-		attrs["isbn"] = isbn
+		attrs["isbn"] = []any{isbn}
 		keys = append(keys, matchKey{path: []string{"isbn"}, value: isbn})
 	}
 	if y, _ := bnf.Years(r.Get("100", "a")); y > 0 {
@@ -173,7 +174,8 @@ func (p *planner) addVolumes(recs []bnf.Record, setNumber, lang string, edition 
 		vols = append(vols, volume{rec: r, number: n, ok: ok, year: y})
 	}
 	// By number, then oldest record first: the first of each number is the
-	// original printing, the next ones are reprints.
+	// original printing. A reprint is the same volume under another ISBN, which
+	// joins those of the first; a collector or another title is a record of its own.
 	sort.SliceStable(vols, func(i, j int) bool {
 		a, b := vols[i], vols[j]
 		if a.ok != b.ok {
@@ -187,7 +189,7 @@ func (p *planner) addVolumes(recs []bnf.Record, setNumber, lang string, edition 
 		}
 		return a.rec.ARK < b.rec.ARK
 	})
-	seen := map[int]bool{}
+	first := map[int]*node{}
 	for _, v := range vols {
 		r := v.rec
 		attrs, keys := p.volumeAttrs(&r, lang, volumeTitle(r, edition, v))
@@ -203,16 +205,60 @@ func (p *planner) addVolumes(recs []bnf.Record, setNumber, lang string, edition 
 			key: bnfKey(r.ARK), role: model.NodeVolume, typeID: p.d.typeID(typeVolume),
 			attrs: attrs, keys: keys, selected: true, parent: edition.key, sourceURL: bnf.RecordURL(r.ARK),
 		}
+		original := first[v.number]
+		variant := variantOf(r)
+		if variant != "" {
+			attrs["variant"] = variant
+		}
 		switch {
 		case !v.ok:
 			n.selected, n.note = false, model.NoteNoNumber
-		case seen[v.number]:
+		case variant != "":
+			n.selected, n.note = false, model.NoteVariant
+		case original != nil && sameTitle(original.attrs["title"], attrs["title"]):
+			if isbn, ok := attrs["isbn"]; ok {
+				original.attrs["isbn"] = itemmerge.Union(valueOr(original.attrs["isbn"], []any{}), isbn)
+				original.attrs = fit(p.d.schemas[original.typeID], original.attrs)
+			}
+			original.keys = append(original.keys, keys...)
+			continue
+		case original != nil:
 			n.selected, n.note = false, model.NoteReprint
 		}
-		seen[v.number] = true
 		n = p.add(n)
+		if v.ok && variant == "" && original == nil {
+			first[v.number] = n
+		}
 		p.link(relContainsVolume, edition.key, n.key, rel).orderOfTarget = true
 	}
+}
+
+func valueOr(v, or any) any {
+	if v == nil {
+		return or
+	}
+	return v
+}
+
+// sameTitle compares two texts by language, case and spaces aside.
+func sameTitle(a, b any) bool {
+	fold := func(v any) string { return strings.ToLower(strings.Join(strings.Fields(string(mustJSON(v))), " ")) }
+	return fold(a) == fold(b)
+}
+
+// variantOf reads the `variant` of a volume in its edition statement (205$a) and
+// its other title information (200$e); "" for the usual version.
+func variantOf(r bnf.Record) string {
+	text := strings.ToLower(r.Get("205", "a") + " " + r.Get("200", "e"))
+	switch {
+	case strings.Contains(text, "collector"):
+		return "collector"
+	case strings.Contains(text, "limité"), strings.Contains(text, "limited"):
+		return "limited_edition"
+	case strings.Contains(text, "couverture alternative"), strings.Contains(text, "variant cover"):
+		return "alternate_cover"
+	}
+	return ""
 }
 
 // setLinks are the links of a volume to its edition: multi-volume set (461)

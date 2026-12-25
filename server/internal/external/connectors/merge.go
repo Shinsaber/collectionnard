@@ -73,6 +73,19 @@ func fillEmpty(existing, source map[string]any) map[string]any {
 	return out
 }
 
+// addIdentifiers adds to merged the identifiers of source that it lacks, for the
+// lists of the schema marked `x-identifier`: the ISBN of another printing
+// completes the volume, it does not contradict it.
+func addIdentifiers(schema, merged, source map[string]any) {
+	props, _ := schema["properties"].(map[string]any)
+	for k, raw := range props {
+		p, _ := raw.(map[string]any)
+		if p["type"] == "array" && p["x-identifier"] == true && !isEmpty(source[k]) {
+			merged[k] = itemmerge.Union(merged[k], source[k])
+		}
+	}
+}
+
 func mergeSources(existing, source any) any {
 	el, ok1 := existing.([]any)
 	sl, ok2 := source.([]any)

@@ -8,8 +8,14 @@ import BatchItemPicker from "./BatchItemPicker.vue";
 vi.mock("@/api/client", () => ({}));
 
 const here = [{ id: "c1", name: "Ici", quantity: 1 }] as RelatedCollection[];
-const candidate = (id: string, typeId: string, rank: number[] = []) => ({
+const candidate = (
+  id: string,
+  typeId: string,
+  rank: number[] = [],
+  place = id,
+) => ({
   id,
+  place,
   typeId,
   label: id,
   rank,
@@ -53,5 +59,27 @@ describe("BatchItemPicker", () => {
     expect(w.props("modelValue")).toEqual(["a", "b", "c"]);
     await group.trigger("change");
     expect(w.props("modelValue")).toEqual(["a"]);
+  });
+
+  // Version 1.0, lot 8b : un tome et son collector occupent la même place.
+  it("ne coche qu'une version par place, et dit les autres", async () => {
+    const w = mountPicker(
+      [
+        candidate("Tome 1", "x", [1], "p1"),
+        candidate("Tome 1 collector", "x", [1], "p1"),
+        candidate("Tome 2", "x", [2], "p2"),
+        candidate("Tome 2 collector", "x", [2], "p2"),
+      ],
+      ["Tome 2 collector"],
+    );
+    await w.find('[data-test="batch-missing"]').trigger("click");
+    expect(w.props("modelValue")).toEqual(["Tome 1"]);
+    expect(w.findAll('[data-test="batch-owned"]').map((n) => n.text())).toEqual(
+      [
+        "Autre version de « Tome 1 »",
+        "Une autre version est déjà dans cette collection",
+        "Déjà dans cette collection",
+      ],
+    );
   });
 });

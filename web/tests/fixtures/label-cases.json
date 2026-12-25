@@ -58,6 +58,58 @@
       "want": "Hors-série"
     },
     {
+      "name": "valeur d'enum : son libellé",
+      "schema": {
+        "x-label": ["{number}. {title} · {variant}", "{number}. {title}"],
+        "properties": {
+          "variant": {
+            "enum": ["collector"],
+            "x-enum-labels": {
+              "fr": { "collector": "Collector" },
+              "en": { "collector": "Collector's edition" }
+            }
+          }
+        }
+      },
+      "attrs": {
+        "number": 1,
+        "title": { "fr": "Romance Dawn" },
+        "variant": "collector"
+      },
+      "lang": "en",
+      "want": "1. Romance Dawn · Collector's edition"
+    },
+    {
+      "name": "enum : sans variante, gabarit suivant",
+      "schema": {
+        "x-label": ["{number}. {title} · {variant}", "{number}. {title}"],
+        "properties": {
+          "variant": {
+            "enum": ["collector"],
+            "x-enum-labels": { "fr": { "collector": "Collector" } }
+          }
+        }
+      },
+      "attrs": { "number": 1, "title": { "fr": "Romance Dawn" } },
+      "lang": "fr",
+      "want": "1. Romance Dawn"
+    },
+    {
+      "name": "enum : repli sur le français, puis sur la valeur",
+      "schema": {
+        "x-label": "{formats}",
+        "properties": {
+          "formats": {
+            "type": "array",
+            "x-enum-labels": { "fr": { "vinyl": "Vinyle" } }
+          }
+        }
+      },
+      "attrs": { "formats": ["vinyl", "cd"] },
+      "lang": "en",
+      "want": "Vinyle, cd"
+    },
+    {
       "name": "i18n selon la langue",
       "schema": { "x-label": "{title}" },
       "attrs": { "title": { "fr": "Le Pilote", "en": "Pilot" } },

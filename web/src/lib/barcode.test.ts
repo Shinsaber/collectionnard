@@ -86,17 +86,17 @@ describe("identifierPrefill", () => {
 
   it("remplit l'ISBN d'un tome avec un EAN-13 en 978, pas avec un autre code", () => {
     expect(identifierPrefill(schemaOf("Volume"), "9782505000945")).toEqual({
-      isbn: "9782505000945",
+      isbn: ["9782505000945"],
     });
     expect(identifierPrefill(schemaOf("Volume"), "5099902988216")).toEqual({});
   });
 
   it("remplit le code-barres d'une édition musicale et celui d'un jeu", () => {
     expect(identifierPrefill(schemaOf("Release"), "5099902988216")).toEqual({
-      barcode: "5099902988216",
+      barcode: ["5099902988216"],
     });
     expect(identifierPrefill(schemaOf("GameRelease"), "045496590475")).toEqual({
-      barcode: "045496590475",
+      barcode: ["045496590475"],
     });
   });
 
@@ -107,6 +107,11 @@ describe("identifierPrefill", () => {
         url: { type: "string", "x-identifier": true, format: "uri" },
         free: { type: "string", "x-identifier": true },
         n: { type: "integer", "x-identifier": true },
+        numbers: {
+          type: "array",
+          items: { type: "integer" },
+          "x-identifier": true,
+        },
         bad: { type: "string", "x-identifier": true, pattern: "(" },
         external_ids: {
           type: "object",

@@ -1342,7 +1342,7 @@ export interface ExternalNode {
   selected: boolean;
   parent?: string;
   source_url: string;
-  note?: "reprint" | "no_number";
+  note?: "reprint" | "variant" | "no_number";
 }
 
 export interface ExternalRelation {

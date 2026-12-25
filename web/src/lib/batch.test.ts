@@ -51,6 +51,7 @@ const link = (
     source_item_id: source,
     target_item_id: target.id,
     target_item: target,
+    relation_type_id: type.id,
     relation_type: type,
     attributes,
   }) as unknown as ItemRelation;
@@ -79,8 +80,20 @@ describe("parts d'un item", () => {
       "fr",
     );
     expect(parts).toEqual([
-      { id: "a", typeId: "volume", label: "Un", rank: [1] },
-      { id: "b", typeId: "volume", label: "Hors-série", rank: [null] },
+      {
+        id: "a",
+        typeId: "volume",
+        label: "Un",
+        rank: [1],
+        place: "contains/volume/1",
+      },
+      {
+        id: "b",
+        typeId: "volume",
+        label: "Hors-série",
+        rank: [null],
+        place: "b",
+      },
     ]);
     expect(parts.map(rankText)).toEqual(["1", ""]);
   });
@@ -128,8 +141,14 @@ describe("items d'un import", () => {
       "fr",
     );
     expect(list).toEqual([
-      { id: "i1", typeId: "volume", label: "Un", rank: [1] },
-      { id: "i2", typeId: "volume", label: "Deuxième", rank: [] },
+      {
+        id: "i1",
+        typeId: "volume",
+        label: "Un",
+        rank: [1],
+        place: "contains/volume/1",
+      },
+      { id: "i2", typeId: "volume", label: "Deuxième", rank: [], place: "i2" },
     ]);
   });
 });

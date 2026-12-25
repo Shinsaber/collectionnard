@@ -19,6 +19,8 @@ export default {
   alreadyHere:
     "Already in this collection | Already in this collection | Already in this collection, {n} copies",
   elsewhere: "In: {names}",
+  versionHere: "Another version is already in this collection",
+  versionOf: "Another version of “{label}”",
   summary: "Items chosen for “{name}”: {n}. These details apply to all.",
   copiesEach: "Copies of each item",
   addCount: "Add | Add {n} item | Add {n} items",

@@ -20,6 +20,8 @@ export default {
   alreadyHere:
     "Déjà dans cette collection | Déjà dans cette collection | Déjà dans cette collection, en {n} exemplaires",
   elsewhere: "Dans : {names}",
+  versionHere: "Une autre version est déjà dans cette collection",
+  versionOf: "Autre version de « {label} »",
   summary: "Items choisis pour « {name} » : {n}. Ces détails valent pour tous.",
   copiesEach: "Exemplaires de chaque item",
   addCount: "Ajouter | Ajouter {n} item | Ajouter {n} items",

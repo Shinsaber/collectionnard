@@ -22,6 +22,13 @@ function fieldOf(type: string, key: string): SchemaField {
   return field;
 }
 
+/** L'ISBN d'un tome, en un seul texte. */
+const isbnText = (): SchemaField => ({
+  ...fieldOf("Volume", "isbn"),
+  type: "string",
+  pattern: "^97[89][0-9]{10}$",
+});
+
 // ElInput pose l'`id` du champ natif au montage : un tour de rendu de plus.
 async function mountConstraints(
   field: SchemaField,
@@ -51,21 +58,21 @@ const patches = (w: Card) =>
 
 describe("SchemaFieldConstraints", () => {
   it("chaîne avec motif (ISBN d'un tome) : libellés, aide et contraintes de texte", async () => {
-    const w = await mountConstraints(fieldOf("Volume", "isbn"));
+    const w = await mountConstraints(isbnText());
     expect(valueOf(w, "Libellé FR")).toBe("ISBN");
-    expect(valueOf(w, "Aide FR")).toBe("ISBN à 13 chiffres, sans tirets");
-    expect(valueOf(w, "Aide EN")).toBe("13-digit ISBN, without hyphens");
+    expect(valueOf(w, "Aide FR")).toBe(fieldOf("Volume", "isbn").help!.fr);
+    expect(valueOf(w, "Aide EN")).toBe(fieldOf("Volume", "isbn").help!.en);
     expect(valueOf(w, "Motif (regex)")).toBe("^97[89][0-9]{10}$");
     expect(labelTexts(w)).toEqual(
       expect.arrayContaining(["Min. caractères", "Max. caractères", "Format"]),
     );
     // Rien des nombres ni des tableaux.
     expect(labelTexts(w)).not.toContain("Min");
-    expect(labelTexts(w)).not.toContain("Type des éléments");
+    expect(labelTexts(w)).not.toContain("Type d'une valeur");
   });
 
   it("cache ce que les options du builder désactivent", async () => {
-    const w = await mountConstraints(fieldOf("Volume", "isbn"), {
+    const w = await mountConstraints(isbnText(), {
       labels: false,
       help: false,
       pattern: false,
@@ -100,10 +107,10 @@ describe("SchemaFieldConstraints", () => {
   });
 
   it("une aide vidée quitte sa langue", async () => {
-    const w = await mountConstraints(fieldOf("Volume", "isbn"));
+    const w = await mountConstraints(isbnText());
     await input(w, "Aide FR").setValue("");
     expect(patches(w)).toEqual([
-      { help: { en: "13-digit ISBN, without hyphens" } },
+      { help: { en: expect.stringContaining("13 digits") } },
     ]);
   });
 
@@ -116,17 +123,18 @@ describe("SchemaFieldConstraints", () => {
     expect(patches(w)).toContainEqual({ maximum: 500 });
   });
 
-  it("tableau de chaînes (pays d'origine) : type des éléments, unicité, valeurs d'enum possibles", async () => {
+  it("liste de textes (pays d'origine) : type d'une valeur, doublons, choix possibles", async () => {
     const w = await mountConstraints(fieldOf("Series", "countries"));
     expect(labelTexts(w)).toEqual(
       expect.arrayContaining([
-        "Type des éléments",
-        "Éléments uniques",
-        "Min. éléments",
+        "Type d'une valeur",
+        "Motif d'une valeur (regex)",
+        "Refuser les doublons",
+        "Nombre min. de valeurs",
         "Valeurs (enum, séparées par des virgules)",
       ]),
     );
-    const unique = input(w, "Éléments uniques");
+    const unique = w.get('[data-test="unique-items"] input');
     expect((unique.element as HTMLInputElement).checked).toBe(true);
     await unique.setValue(false);
     expect(patches(w)).toEqual([{ uniqueItems: false }]);
@@ -155,7 +163,7 @@ describe("SchemaFieldConstraints", () => {
 
     const links = await mountConstraints(fieldOf("Series", "links"));
     expect(links.text()).toContain("Liste de liens");
-    expect(labelTexts(links)).not.toContain("Type des éléments");
+    expect(labelTexts(links)).not.toContain("Type d'une valeur");
   });
 
   // Aucun type des paquets n'a de booléen : champ construit pour l'occasion.

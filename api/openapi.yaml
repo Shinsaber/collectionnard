@@ -2631,7 +2631,9 @@ components:
       type: object
       description: |
         Complétude d'un item « contenant » : parmi ses enfants par les relations marquées `x-completeness`
-        (tomes d'une édition, épisodes d'une saison, pistes d'un disque…), combien sont dans la collection.
+        (tomes d'une édition, épisodes d'une saison, pistes d'un disque…), combien sont dans la collection. `owned` et `total`
+        comptent des places : les enfants d'un même type au même rang complet (`x-sort`), un tome et son collector, en
+        occupent une seule, que n'importe lequel remplit.
       required: [item, owned, total]
       properties:
         item:
@@ -3097,7 +3099,7 @@ components:
         field:
           type: string
           description: Chemin du champ, `isbn` ou `external_ids.wikidata`.
-        value: { type: string }
+        value: { type: string, description: "Valeur commune ; d'une liste, la première." }
         item:
           $ref: "#/components/schemas/Item"
 
@@ -3734,8 +3736,8 @@ components:
         source_url: { type: string, format: uri }
         note:
           type: string
-          enum: [reprint, no_number]
-          description: "`reprint` un autre tome de l'édition a le même numéro, `no_number` numéro absent de la notice (0 proposé)."
+          enum: [reprint, variant, no_number]
+          description: "`reprint` un autre tome de l'édition a le même numéro sous un autre titre, `variant` version à part d'un tome (collector, édition limitée…), `no_number` numéro absent de la notice (0 proposé)."
     ExternalRelation:
       type: object
       required: [relation_type_id, from, to, attributes]
@@ -11011,7 +11013,7 @@ paths:
     post:
       tags: [Items]
       summary: Chercher des doublons
-      description: Items du même type qui portent déjà une valeur d'un champ `x-identifier` (ISBN, EAN, QID…) de `attributes`.
+      description: Items du même type qui portent déjà une valeur d'un champ `x-identifier` (ISBN, EAN, QID…) de `attributes`, texte ou liste de textes.
       operationId: findDuplicates
       requestBody:
         required: true

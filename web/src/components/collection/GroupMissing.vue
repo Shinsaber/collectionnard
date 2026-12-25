@@ -2,23 +2,30 @@
   <!-- Ce qui manque à un groupe de ma collection (version 1.0, lot 6) : le compléter, ou le souhaiter. -->
   <LoadError v-if="loadError" :error="loadError" @retry="load" />
   <div
-    v-else-if="missing.length"
+    v-else-if="places.length"
     class="flex flex-col gap-3 rounded-2xl bg-soft px-4 py-3"
     data-test="group-missing"
   >
     <p class="text-sm font-semibold">
-      {{ t("groups.missing", missing.length) }}
+      {{ t("groups.missing", places.length) }}
     </p>
     <ul class="flex flex-wrap gap-x-4 gap-y-1 text-sm">
-      <li v-for="m in missing.slice(0, SHOWN)" :key="m.id" class="min-w-0">
+      <li
+        v-for="[m, ...others] in places.slice(0, SHOWN)"
+        :key="m!.id"
+        class="min-w-0"
+      >
         <RouterLink
-          :to="`/items/${m.id}`"
+          :to="`/items/${m!.id}`"
           class="inline-flex min-h-6 items-center break-words text-link pointer-coarse:min-h-11"
-          >{{ m.label }}</RouterLink
+          >{{ m!.label }}</RouterLink
+        >
+        <span v-if="others.length" class="text-muted">
+          {{ t("groups.versions", others.length + 1) }}</span
         >
       </li>
-      <li v-if="missing.length > SHOWN" class="self-center text-muted">
-        {{ t("groups.more", { n: missing.length - SHOWN }) }}
+      <li v-if="places.length > SHOWN" class="self-center text-muted">
+        {{ t("groups.more", { n: places.length - SHOWN }) }}
       </li>
     </ul>
     <div class="flex flex-wrap gap-2">
@@ -60,7 +67,7 @@
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { ownedAmong, useParts } from "@/composables/useParts";
-import type { BatchCandidate } from "@/lib/batch";
+import { missingPlaces, type BatchCandidate } from "@/lib/batch";
 import { acceptsType } from "@/lib/collections";
 import { isReservable } from "@/lib/schema";
 import LoadError from "@/components/common/LoadError.vue";
@@ -79,7 +86,9 @@ const emit = defineEmits<{ added: [] }>();
 
 const { t } = useI18n();
 const { loadParts } = useParts();
-const missing = ref<BatchCandidate[]>([]);
+/** Places vides : les versions qui peuvent remplir chacune (un tome, son collector). */
+const places = ref<BatchCandidate[][]>([]);
+const missing = computed(() => places.value.flat());
 const loadError = ref<unknown>(null);
 const dialogVisible = ref(false);
 const wishing = ref(false);
@@ -102,7 +111,7 @@ async function load() {
         .filter((r) => r.collections.some((c) => c.id === props.collection.id))
         .map((r) => r.item_id),
     );
-    missing.value = parts.filter((p) => !here.has(p.id));
+    places.value = missingPlaces(parts, (p) => here.has(p.id));
   } catch (e) {
     if (call === last) loadError.value = e;
   }

@@ -11,6 +11,7 @@ import (
 	"github.com/shinsaber/colec/internal/external/bnf"
 	"github.com/shinsaber/colec/internal/external/musicbrainz"
 	"github.com/shinsaber/colec/internal/external/wikidata"
+	"github.com/shinsaber/colec/internal/identifier"
 	"github.com/shinsaber/colec/internal/model"
 )
 
@@ -267,9 +268,10 @@ func (p *planner) matchItems(ctx context.Context) error {
 			return err
 		}
 		for i := range items {
-			v := stringAt(parseObject(items[i].Attributes), path)
-			if _, dup := found[g][v]; v != "" && !dup {
-				found[g][v] = &items[i]
+			for _, v := range identifier.Values(items[i].Attributes, path) {
+				if found[g][v] == nil {
+					found[g][v] = &items[i]
+				}
 			}
 		}
 	}
@@ -294,6 +296,7 @@ func (p *planner) matchItems(ctx context.Context) error {
 			}
 			owner[n.existing.ID] = n.key
 			n.merged = fillEmpty(parseObject(n.existing.Attributes), n.attrs)
+			addIdentifiers(p.d.schemas[n.typeID], n.merged, n.attrs)
 		} else {
 			n.merged = n.attrs
 		}

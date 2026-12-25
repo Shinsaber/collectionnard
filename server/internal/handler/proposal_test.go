@@ -240,14 +240,14 @@ func TestProposal_ChangesRequestedAndReports(t *testing.T) {
 
 func TestFindDuplicates(t *testing.T) {
 	typ := &model.ItemType{ID: uuid.New(), Name: "Volume", AttributesSchema: json.RawMessage(
-		`{"type":"object","properties":{"isbn":{"type":"string","x-identifier":true},"title":{"type":"string"}}}`)}
-	same := model.Item{ID: uuid.New(), ItemTypeID: typ.ID, Attributes: json.RawMessage(`{"isbn":"978"}`)}
+		`{"type":"object","properties":{"isbn":{"type":"array","items":{"type":"string"},"x-identifier":true},"title":{"type":"string"}}}`)}
+	same := model.Item{ID: uuid.New(), ItemTypeID: typ.ID, Attributes: json.RawMessage(`{"isbn":["977","978"]}`)}
 	var asked []string
 	mock := &testutil.MockStore{
 		GetItemTypeFn: func(_ context.Context, _ uuid.UUID) (*model.ItemType, error) { return typ, nil },
 		FindItemsByAttributeFn: func(_ context.Context, _ uuid.UUID, path, values []string, _ bool) ([]model.Item, error) {
 			asked = append(asked, path...)
-			if values[0] == "978" {
+			if slices.Contains(values, "978") {
 				return []model.Item{same}, nil
 			}
 			return nil, nil
@@ -256,16 +256,16 @@ func TestFindDuplicates(t *testing.T) {
 	srv := testutil.NewTestServer(mock)
 	defer srv.Close()
 	status, _, raw := callJSON(t, srv, http.MethodPost, "/api/v1/items/duplicates", testutil.UserToken(),
-		map[string]any{"item_type_id": typ.ID, "attributes": map[string]any{"isbn": "978", "title": "X"}})
+		map[string]any{"item_type_id": typ.ID, "attributes": map[string]any{"isbn": []string{"979", "978"}, "title": "X"}})
 	var got []model.Duplicate
-	if status != http.StatusOK || json.Unmarshal(raw, &got) != nil || len(got) != 1 || got[0].Field != "isbn" || got[0].Item.ID != same.ID {
+	if status != http.StatusOK || json.Unmarshal(raw, &got) != nil || len(got) != 1 || got[0].Field != "isbn" || got[0].Value != "978" || got[0].Item.ID != same.ID {
 		t.Fatalf("duplicates: %d %s", status, raw)
 	}
 	if !slices.Equal(asked, []string{"isbn"}) {
 		t.Errorf("only identifier fields are searched: %v", asked)
 	}
 	_, _, raw = callJSON(t, srv, http.MethodPost, "/api/v1/items/duplicates", testutil.UserToken(),
-		map[string]any{"item_type_id": typ.ID, "attributes": map[string]any{"isbn": "978"}, "exclude_id": same.ID})
+		map[string]any{"item_type_id": typ.ID, "attributes": map[string]any{"isbn": []string{"978"}}, "exclude_id": same.ID})
 	if string(raw) != "[]\n" && string(raw) != "[]" {
 		t.Errorf("the edited item is not its own duplicate: %s", raw)
 	}

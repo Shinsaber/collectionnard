@@ -2,7 +2,7 @@
   "format": "collectionnard.domain",
   "version": 1,
   "id": "books",
-  "package_version": 13,
+  "package_version": 14,
   "title": {
     "fr": "Livres",
     "en": "Books"
@@ -1173,8 +1173,14 @@
       "attributes_schema": {
         "type": "object",
         "x-label": [
+          "{number}. {title} · {variant} ({variant_details})",
+          "{number}. {title} · {variant}",
           "{number}. {title}",
+          "{title} · {variant} ({variant_details})",
+          "{title} · {variant}",
           "{title}",
+          "#{number} · {variant} ({variant_details})",
+          "#{number} · {variant}",
           "#{number}"
         ],
         "x-order": [
@@ -1182,6 +1188,7 @@
           "title",
           "subtitle",
           "variant",
+          "variant_details",
           "isbn",
           "release_date",
           "release_year",
@@ -1214,7 +1221,8 @@
             "release_date": "Release date",
             "variant": "Variant",
             "release_year": "Release year",
-            "collection_number": "Number in the publisher's series"
+            "collection_number": "Number in the publisher's series",
+            "variant_details": "Variant details"
           },
           "fr": {
             "isbn": "ISBN",
@@ -1231,17 +1239,22 @@
             "release_date": "Date de parution",
             "variant": "Variante",
             "release_year": "Année de parution",
-            "collection_number": "N° dans la collection"
+            "collection_number": "N° dans la collection",
+            "variant_details": "Précision sur la variante"
           }
         },
         "properties": {
           "isbn": {
-            "type": "string",
-            "pattern": "^97[89][0-9]{10}$",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^97[89][0-9]{10}$"
+            },
+            "uniqueItems": true,
             "x-identifier": true,
             "x-help": {
-              "fr": "ISBN à 13 chiffres, sans tirets",
-              "en": "13-digit ISBN, without hyphens"
+              "fr": "13 chiffres, sans tirets. Un ISBN par réimpression du même livre ; un collector a sa propre fiche",
+              "en": "13 digits, without hyphens. One ISBN per reprint of the same book; a collector's edition has its own record"
             }
           },
           "title": {
@@ -1418,9 +1431,29 @@
           },
           "variant": {
             "type": "string",
+            "enum": [
+              "collector",
+              "limited_edition",
+              "alternate_cover",
+              "other"
+            ],
+            "x-enum-labels": {
+              "fr": {
+                "collector": "Collector",
+                "limited_edition": "Édition limitée",
+                "alternate_cover": "Couverture alternative",
+                "other": "Autre version"
+              },
+              "en": {
+                "collector": "Collector's edition",
+                "limited_edition": "Limited edition",
+                "alternate_cover": "Alternate cover",
+                "other": "Other version"
+              }
+            },
             "x-help": {
-              "fr": "Couverture alternative, tirage spécial…",
-              "en": "Alternative cover, special print run…"
+              "fr": "À laisser vide pour la version courante",
+              "en": "Leave empty for the regular version"
             }
           },
           "release_year": {
@@ -1429,6 +1462,14 @@
           },
           "collection_number": {
             "type": "string"
+          },
+          "variant_details": {
+            "type": "string",
+            "maxLength": 100,
+            "x-help": {
+              "fr": "Ce qui distingue cette version : couverture de Boichi, exclusivité Fnac…",
+              "en": "What sets this version apart: cover by Boichi, bookshop exclusive…"
+            }
           }
         },
         "x-description": {

@@ -526,7 +526,9 @@ html:not(.dark) .el-button--danger:not(.is-text, .is-link, .is-plain) {
   box-shadow: none;
   margin-left: 0;
 }
+/* Dans le champ, le bouton couvre tout son cadre : marges d'Element Plus rétablies, icône au milieu. */
 .el-input-group__append .el-button.field-btn {
+  margin-inline: -20px;
   --el-button-border-color: transparent;
   --el-button-hover-border-color: transparent;
 }

@@ -105,7 +105,7 @@ func TestGamesPreview(t *testing.T) {
 	}
 	// Notice brève sans plateforme : celle, unique, du jeu ; son EAN.
 	brief := nodeByKey(t, plan, "bnf:cb488158895")
-	if ba := attrs(t, brief.Attributes); ba["barcode"] != "045496420246" || relation(plan, brief.Key, sw.Key) == nil {
+	if ba := attrs(t, brief.Attributes); !sameList(ba["barcode"], "045496420246") || relation(plan, brief.Key, sw.Key) == nil {
 		t.Errorf("brief record: %v", ba)
 	}
 
@@ -133,7 +133,7 @@ func TestGamesReleaseAlone(t *testing.T) {
 		t.Fatal(err)
 	}
 	disc := nodeByKey(t, plan, "bnf:cb43877942t")
-	if disc.Parent != "wikidata:"+mk8 || attrs(t, disc.Attributes)["barcode"] != mk8WiiUCode || attrs(t, disc.Attributes)["format"] != "optical_disc" {
+	if disc.Parent != "wikidata:"+mk8 || !sameList(attrs(t, disc.Attributes)["barcode"], mk8WiiUCode) || attrs(t, disc.Attributes)["format"] != "optical_disc" {
 		t.Errorf("disc: %+v", disc)
 	}
 	if relation(plan, disc.Key, "wikidata:Q56942") == nil {

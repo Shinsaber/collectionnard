@@ -88,8 +88,8 @@ describe("SchemaRootCard", () => {
     expect(
       w.findAll("label").some((l) => l.text().startsWith("Nom affiché")),
     ).toBe(false);
-    expect(inputValue(w, "Libellé des instances")).toBe(
-      "{number}. {title}\n{title}\n#{number}",
+    expect(inputValue(w, "Libellé des instances").split("\n")).toEqual(
+      volume["x-label"],
     );
     expect(w.find('[data-test="x-completeness"]').exists()).toBe(false);
     expect(w.find('[data-test="x-lendable"]').exists()).toBe(false);

@@ -91,7 +91,8 @@ const (
 
 // Notes explaining why a node is not selected by default.
 const (
-	NoteReprint  = "reprint"   // another record of the edition has the same number
+	NoteReprint  = "reprint"   // another record of the edition has the same number, under another title
+	NoteVariant  = "variant"   // a collector, a limited edition… of a volume
 	NoteNoNumber = "no_number" // volume without a number in the BnF record
 )
 

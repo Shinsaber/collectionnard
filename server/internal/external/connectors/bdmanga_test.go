@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"reflect"
 	"slices"
 	"testing"
 
@@ -30,6 +31,9 @@ func attrs(t *testing.T, raw json.RawMessage) map[string]any {
 	}
 	return m
 }
+
+// sameList tells whether v is the list of these values.
+func sameList(v any, want ...any) bool { return reflect.DeepEqual(v, want) }
 
 func nodeByKey(t *testing.T, p *model.ExternalPlan, key string) model.ExternalNode {
 	t.Helper()
@@ -114,14 +118,14 @@ func TestPreview_NewCatalogue(t *testing.T) {
 
 	v1 := nodeByKey(t, plan, "bnf:cb356004006")
 	a1 := attrs(t, v1.Attributes)
-	if a1["number"] != 1.0 || a1["isbn"] != "9782876952058" || a1["page_count"] != 182.0 ||
+	if a1["number"] != 1.0 || !sameList(a1["isbn"], "9782876952058") || a1["page_count"] != 182.0 ||
 		a1["title"].(map[string]any)["fr"] != "Sangoku" || a1["retail_price"] != nil {
 		t.Errorf("volume 1 = %v (price in francs must be ignored)", a1)
 	}
 	if r := relation(plan, "bnf:cb343384394", "bnf:cb356004006"); r == nil || string(r.Attributes) != `{"order":1}` {
 		t.Errorf("contains_volume = %+v", r)
 	}
-	// Two records numbered 8: the oldest is selected, the other is a reprint.
+	// Two records numbered 8 under different titles (a box set): only the oldest is selected.
 	var eights []model.ExternalNode
 	for _, n := range plan.Nodes {
 		if n.Role == model.NodeVolume && attrs(t, n.Attributes)["number"] == 8.0 {

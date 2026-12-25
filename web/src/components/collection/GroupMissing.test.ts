@@ -110,6 +110,31 @@ describe("GroupMissing", () => {
     expect(w.emitted("added")).toHaveLength(1);
   });
 
+  // Version 1.0, lot 8b : un tome et son collector occupent une place, que l'un ou l'autre remplit.
+  it("compte une fois un tome et ses versions, et laisse choisir laquelle ajouter", async () => {
+    const res = await api.relations();
+    const version = (id: string, n: number) => ({
+      ...res.data[n - 1],
+      id: `r-${id}`,
+      target_item_id: id,
+      target_item: { ...res.data[n - 1].target_item, id },
+    });
+    api.relations.mockResolvedValue(
+      page([...res.data, version("t1c", 1), version("t2c", 2)]),
+    );
+    const w = await mountMissing();
+    expect(w.text()).toContain("Il manque 2 items");
+    expect(links(w)).toEqual(["Tome 2", "Tome 3"]);
+    expect(w.findAll("li")[0]!.text()).toContain("(2 versions)");
+    await w.get('[data-test="group-complete"]').trigger("click");
+    expect(
+      w
+        .findComponent(BatchAddDialog)
+        .props("candidates")
+        .map((c) => c.id),
+    ).toEqual(["t2", "t2c", "t3"]);
+  });
+
   it("les met en liste de souhaits, sans faire relire la collection", async () => {
     const w = await mountMissing();
     await w.get('[data-test="group-wish"]').trigger("click");

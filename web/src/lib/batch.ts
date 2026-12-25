@@ -25,6 +25,36 @@ export interface BatchCandidate {
   label: string;
   /** Valeurs des clés de rang de sa relation au parent, [] sans rang. */
   rank: (number | null)[];
+  /** Place dans son parent, partagée par les versions d'un même tome (`placeOf`) ; la sienne sans elle. */
+  place?: string;
+}
+
+/**
+ * Place d'une partie, comme la compte le serveur (`compositionPlaces`) : les items d'un même type au même rang complet
+ * sont des versions l'un de l'autre (un tome et son collector) ; sans rang complet, un item a sa propre place.
+ */
+export function placeOf(
+  itemId: string,
+  typeId: string,
+  relationTypeId: string,
+  rank: (number | null)[],
+): string {
+  return rank.length && !rank.includes(null)
+    ? [relationTypeId, typeId, ...rank].join("/")
+    : itemId;
+}
+
+/** Places dont aucune version n'est possédée : leurs versions, dans l'ordre des candidats. */
+export function missingPlaces(
+  candidates: BatchCandidate[],
+  isOwned: (c: BatchCandidate) => boolean,
+): BatchCandidate[][] {
+  const places = new Map<string, BatchCandidate[]>();
+  for (const c of candidates) {
+    const key = c.place ?? c.id;
+    places.set(key, [...(places.get(key) ?? []), c]);
+  }
+  return [...places.values()].filter((versions) => !versions.some(isOwned));
 }
 
 /** Rang affiché (« 12 », « 2.3 »), "" sans rang. */
@@ -57,11 +87,13 @@ export function partsOf(
     if (r.source_item_id !== parentId || !child || !isCompleteness(schema))
       continue;
     if (out.has(child.id)) continue;
+    const rank = rankValues(schema, r.attributes);
     out.set(child.id, {
       id: child.id,
       typeId: child.item_type_id,
       label: itemLabel(child, lang),
-      rank: rankValues(schema, r.attributes),
+      rank,
+      place: placeOf(child.id, child.item_type_id, r.relation_type_id, rank),
     });
   }
   return [...out.values()];
@@ -94,11 +126,13 @@ export function importedCandidates(
     const parts = plan.relations
       .filter((r) => r.to === node.key)
       .map((r) => ({
+        typeId: r.relation_type_id,
         attributes: r.attributes,
         schema: types.relations.find((rt) => rt.id === r.relation_type_id)
           ?.attributes_schema,
       }))
       .find((r) => isCompleteness(r.schema));
+    const rank = parts ? rankValues(parts.schema, parts.attributes) : [];
     const item_type = types.items.find((it) => it.id === node.item_type_id);
     out.set(id, {
       id,
@@ -111,7 +145,8 @@ export function importedCandidates(
         } as Item,
         lang,
       ),
-      rank: parts ? rankValues(parts.schema, parts.attributes) : [],
+      rank,
+      place: placeOf(id, node.item_type_id, parts?.typeId ?? "", rank),
     });
   }
   return [...out.values()];

@@ -14,6 +14,7 @@ export default {
   missing: "Nothing is missing | {n} item is missing: | {n} items are missing:",
   more: "… and {n} more",
   complete: "Complete",
+  versions: "({n} versions)",
   completeTitle: "Complete “{name}”",
   wish: "Add to a wish list",
   wishTitle: "Add the missing items to a wish list",

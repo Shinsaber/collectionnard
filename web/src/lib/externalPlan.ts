@@ -36,7 +36,7 @@ export function groupPlan(plan: ExternalPlan): PlanGroups {
   return { main, editions };
 }
 
-/** Clés sélectionnées par défaut (hors réimpressions et tomes sans numéro). */
+/** Clés sélectionnées par défaut (hors tomes au numéro déjà pris, versions à part et tomes sans numéro). */
 export function defaultSelection(plan: ExternalPlan): string[] {
   return plan.nodes.filter((n) => n.selected).map((n) => n.key);
 }

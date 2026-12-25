@@ -10,13 +10,13 @@ const prop = (type: string, name: string) =>
   ).properties[name];
 
 describe("checkValue (schémas des paquets)", () => {
-  it("motif d'un texte : code-barres d'une édition musicale", () => {
+  it("motif d'une valeur d'une liste : code-barres d'une édition musicale", () => {
     const barcode = prop("Release", "barcode");
-    expect(checkValue(barcode, "634904078126")).toBe(null);
-    expect(checkValue(barcode, "63490-4078")).toEqual({
+    expect(checkValue(barcode, ["634904078126"])).toBe(null);
+    expect(checkValue(barcode, ["634904078126", "63490-4078"])).toEqual({
       key: "pattern",
       params: { hint: "^[0-9]{8,14}$" },
-      path: "",
+      path: "2",
     });
     // Valeur absente : laissée à `required`.
     expect(checkValue(barcode, "")).toBe(null);

@@ -23,6 +23,7 @@ import (
 	"github.com/shinsaber/colec/internal/domains"
 	"github.com/shinsaber/colec/internal/external"
 	"github.com/shinsaber/colec/internal/external/connectors"
+	"github.com/shinsaber/colec/internal/identifier"
 	"github.com/shinsaber/colec/internal/model"
 )
 
@@ -297,14 +298,9 @@ func (c *Catalog) FindItemsByAttribute(_ context.Context, typeID uuid.UUID, path
 		if it.ItemTypeID != typeID {
 			continue
 		}
-		var cur any
-		_ = json.Unmarshal(it.Attributes, &cur)
-		for _, k := range path {
-			m, _ := cur.(map[string]any)
-			cur = m[k]
-		}
-		v, _ := cur.(string)
-		if slices.ContainsFunc(values, func(x string) bool { return x == v || (fold && strings.EqualFold(x, v)) }) {
+		if slices.ContainsFunc(identifier.Values(it.Attributes, path), func(v string) bool {
+			return slices.ContainsFunc(values, func(x string) bool { return x == v || (fold && strings.EqualFold(x, v)) })
+		}) {
 			out = append(out, it)
 		}
 	}

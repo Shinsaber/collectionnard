@@ -6,7 +6,9 @@ package label
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -83,11 +85,65 @@ func Templates(schema json.RawMessage) (templates []string, strict bool) {
 	return templates, strict
 }
 
+// enumLabels returns the `x-enum-labels` of each property: language → value → label.
+func enumLabels(schema json.RawMessage) map[string]map[string]map[string]string {
+	var root struct {
+		Properties map[string]json.RawMessage `json:"properties"`
+	}
+	if len(schema) == 0 || json.Unmarshal(schema, &root) != nil {
+		return nil
+	}
+	out := map[string]map[string]map[string]string{}
+	for k, raw := range root.Properties {
+		var p struct {
+			Labels map[string]map[string]string `json:"x-enum-labels"`
+		}
+		if json.Unmarshal(raw, &p) == nil && p.Labels != nil {
+			out[k] = p.Labels
+		}
+	}
+	return out
+}
+
+// enumLabel is the label of an enum value: in lang, else in Langs, else in any
+// other language (sorted), else the raw value.
+func enumLabel(labels map[string]map[string]string, value, lang string) string {
+	order := append([]string{lang}, Langs...)
+	for _, l := range append(order, slices.Sorted(maps.Keys(labels))...) {
+		if s := labels[l][value]; s != "" {
+			return s
+		}
+	}
+	return value
+}
+
+// display is Stringify with the labels of the enum values, alone or in a list.
+func display(v any, labels map[string]map[string]string, lang string) string {
+	if labels == nil {
+		return Stringify(v, lang)
+	}
+	switch t := v.(type) {
+	case string:
+		return enumLabel(labels, t, lang)
+	case []any:
+		out := make([]any, len(t))
+		for i, e := range t {
+			out[i] = e
+			if s, ok := e.(string); ok {
+				out[i] = enumLabel(labels, s, lang)
+			}
+		}
+		return Stringify(out, lang)
+	}
+	return Stringify(v, lang)
+}
+
 // fill replaces the placeholders of tpl; complete is false when one is empty.
-func fill(tpl string, values map[string]any, lang string) (out string, complete bool) {
+func fill(tpl string, values map[string]any, enums map[string]map[string]map[string]string, lang string) (out string, complete bool) {
 	complete = true
 	out = placeholder.ReplaceAllStringFunc(tpl, func(m string) string {
-		s := Stringify(values[m[1:len(m)-1]], lang)
+		key := m[1 : len(m)-1]
+		s := display(values[key], enums[key], lang)
 		complete = complete && s != ""
 		return s
 	})
@@ -96,7 +152,7 @@ func fill(tpl string, values map[string]any, lang string) (out string, complete 
 
 // Render returns the label of an item: the `x-label` template of schema with
 // its placeholders replaced by the attribute values (lang chooses the variant
-// of i18n objects); with a list of templates, the first one whose keys are all
+// of i18n objects, an enum value reads by its label); with a list of templates, the first one whose keys are all
 // filled. Otherwise the first fallback key found, or "" when nothing usable
 // exists (callers then fall back to the id).
 func Render(schema, attrs json.RawMessage, lang string) string {
@@ -105,8 +161,9 @@ func Render(schema, attrs json.RawMessage, lang string) string {
 		return ""
 	}
 	templates, strict := Templates(schema)
+	enums := enumLabels(schema)
 	for _, tpl := range templates {
-		if out, complete := fill(tpl, values, lang); complete || !strict {
+		if out, complete := fill(tpl, values, enums, lang); complete || !strict {
 			return out
 		}
 	}

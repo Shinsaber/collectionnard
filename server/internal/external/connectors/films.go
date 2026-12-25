@@ -526,7 +526,7 @@ func (p *planner) addVideoReleaseNode(rec *bnf.Record, ark, title, workKey strin
 	set("region", v.region, v.region != "")
 	set("duration", v.runtime, v.runtime > 0)
 	set("aspect_ratio", v.aspectRatio, v.aspectRatio != "")
-	set("barcode", v.ean, v.ean != "")
+	set("barcode", []any{v.ean}, v.ean != "")
 	set("release_year", v.year, v.year > 0)
 	set("audio_languages", v.audio, len(v.audio) > 0)
 	set("subtitle_languages", v.subtitles, len(v.subtitles) > 0)

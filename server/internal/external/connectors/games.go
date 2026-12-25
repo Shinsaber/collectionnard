@@ -599,7 +599,7 @@ func (p *planner) addGameRelease(ctx context.Context, ark, workKey string) error
 		}
 	}
 	set("format", g.format, g.format != "")
-	set("barcode", g.ean, g.ean != "")
+	set("barcode", []any{g.ean}, g.ean != "")
 	set("release_year", g.year, g.year > 0)
 	set("languages", g.languages, len(g.languages) > 0)
 	edition := strings.TrimSpace(rec.Get("205", "a"))

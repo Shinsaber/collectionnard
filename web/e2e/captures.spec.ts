@@ -136,6 +136,33 @@ const SCENES: Scene[] = [
       await page.waitForTimeout(400);
     },
   },
+  {
+    // Un tome et ses ISBN en étiquettes, dont une refusée (version 1.0, lot 8b).
+    nom: "liste-de-valeurs",
+    compte: "admin",
+    chemin: () => "/items/e0000000-0000-0000-0000-000000000109",
+    ouvrir: async (page) => {
+      await page.locator('[data-test="item-more"]').click();
+      await page.locator('[data-test="more-edit"]').click();
+      const isbn = page.locator('.el-dialog [data-field="isbn"]');
+      for (const valeur of ["9782723433358", "978"]) {
+        await isbn.locator("input").fill(valeur);
+        await isbn.locator("input").press("Enter");
+      }
+      await isbn.locator("input").blur();
+      await isbn.scrollIntoViewIfNeeded();
+    },
+  },
+  {
+    // Réglages d'une liste de valeurs dans l'éditeur de type (version 1.0, lot 8b).
+    nom: "champ-liste-d-un-type",
+    compte: "admin",
+    chemin: () => "/admin/item-types/b0000000-0000-0000-0000-000000000015",
+    ouvrir: async (page) => {
+      await page.getByRole("button", { name: /^isbn/ }).click();
+      await page.locator('[data-test="unique-items"]').scrollIntoViewIfNeeded();
+    },
+  },
 ];
 
 const THEMES = { clair: "light", sombre: "dark" } as const;

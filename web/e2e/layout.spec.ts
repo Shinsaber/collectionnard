@@ -274,6 +274,35 @@ const PAGES: Page[] = [
     racine: ".text-scan-dialog",
   },
   {
+    // Un tome et ses ISBN en étiquettes, l'une refusée (version 1.0, lot 8b).
+    nom: "liste de valeurs",
+    chemin: () => "/items/e0000000-0000-0000-0000-000000000109",
+    compte: "admin",
+    ouvrir: async (onglet) => {
+      await onglet.locator('[data-test="item-more"]').click();
+      await onglet.locator('[data-test="more-edit"]').click();
+      const isbn = onglet.locator('.el-dialog [data-field="isbn"]');
+      for (const valeur of ["9782723433358", "978"]) {
+        await isbn.locator("input").fill(valeur);
+        await isbn.locator("input").press("Enter");
+      }
+      await isbn.locator("input").blur();
+      await expect(isbn.locator("li")).toHaveCount(3);
+      await expect(isbn.getByRole("alert")).toContainText("3 :");
+    },
+    racine: ".el-dialog",
+  },
+  {
+    // Réglages d'une liste de valeurs dans l'éditeur de type (version 1.0, lot 8b).
+    nom: "champ liste d'un type",
+    chemin: () => "/admin/item-types/b0000000-0000-0000-0000-000000000015",
+    compte: "admin",
+    ouvrir: async (onglet) => {
+      await onglet.getByRole("button", { name: /^isbn/ }).click();
+      await expect(onglet.locator('[data-test="unique-items"]')).toBeVisible();
+    },
+  },
+  {
     nom: "page publique",
     chemin: (d) => `/c/${d.collectionId}`,
     compte: null,

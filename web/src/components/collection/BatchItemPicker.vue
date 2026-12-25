@@ -1,6 +1,6 @@
 <template>
   <!-- Items d'un ajout groupé (version 1.0, lot 5) : cases, tout ou rien, plage de numéros ; ceux que la collection
-       contient déjà sont signalés, et cochés seulement à la main. -->
+       contient déjà sont signalés, et cochés seulement à la main. D'un tome et de son collector, un seul manque (lot 8b). -->
   <div class="flex flex-col gap-3">
     <form
       v-if="ranked"
@@ -120,7 +120,12 @@
 import { computed, ref, useId } from "vue";
 import { useI18n } from "vue-i18n";
 import { useLang } from "@/composables/useLang";
-import { parseRanks, rankText, type BatchCandidate } from "@/lib/batch";
+import {
+  missingPlaces,
+  parseRanks,
+  rankText,
+  type BatchCandidate,
+} from "@/lib/batch";
 import { typeTitle } from "@/lib/schema";
 import { useMetaTypes } from "@/stores/metaTypes";
 import type { RelatedCollection } from "@/api/types";
@@ -182,17 +187,25 @@ function note(c: BatchCandidate): string {
       "batch.alreadyHere",
       here.reduce((n, l) => n + l.quantity, 0),
     );
+  const versions = props.candidates.filter(
+    (o) => c.place && o.place === c.place,
+  );
+  if (versions.some((o) => !isMissing(o))) return t("batch.versionHere");
   const names = new Set((props.owned.get(c.id) ?? []).map((l) => l.name));
-  return names.size
-    ? t("batch.elsewhere", { names: [...names].join(", ") })
+  if (names.size) return t("batch.elsewhere", { names: [...names].join(", ") });
+  const first = versions[0];
+  return first && first !== c
+    ? t("batch.versionOf", { label: first.label })
     : "";
 }
 
-/** Coche les candidats absents de la collection, parmi ceux que `among` retient. */
+/** Une version, la première, de chaque place que la collection n'a pas. */
+const toCheck = (among: BatchCandidate[]) =>
+  missingPlaces(among, (c) => !isMissing(c)).map((versions) => versions[0]!);
+
+/** Coche ce qui manque à la collection, parmi les candidats que `among` retient. */
 function checkMissing(among: (c: BatchCandidate) => boolean = () => true) {
-  checked.value = props.candidates
-    .filter((c) => among(c) && isMissing(c))
-    .map((c) => c.id);
+  checked.value = toCheck(props.candidates.filter(among)).map((c) => c.id);
 }
 
 function applyRanks() {
@@ -209,7 +222,7 @@ function applyRanks() {
 function toggleGroup(g: { items: BatchCandidate[]; checked: number }) {
   const ids = new Set(g.items.map((c) => c.id));
   const others = checked.value.filter((id) => !ids.has(id));
-  const missing = g.items.filter(isMissing);
+  const missing = toCheck(g.items);
   // Tout le groupe est déjà dans la collection : la case coche quand même ce qu'elle nomme.
   const wanted = missing.length ? missing : g.items;
   checked.value =

@@ -22,6 +22,8 @@ export interface SchemaField {
   type: string;
   required: boolean;
   enum?: string[];
+  /** Liste de valeurs libres (texte ou nombre) : schéma d'une valeur, saisie par étiquettes. */
+  items?: Schema;
   /** Tableau dont les éléments sont un enum (`items.enum`) : sélection multiple. */
   multiple?: boolean;
   format?: string;
@@ -46,6 +48,9 @@ export interface SchemaField {
   example?: string;
 }
 
+/** Valeurs qui se saisissent en une ligne, dans une liste de valeurs. */
+const SCALARS = ["string", "integer", "number"];
+
 /** Widgets qui saisissent eux-mêmes un objet ou une liste ; les autres objets se saisissent en JSON. */
 const OBJECT_WIDGETS = ["i18n-text", "image-gallery", "links"];
 
@@ -64,14 +69,21 @@ export function formFields(
     .map((name) => {
       const prop = properties[name]!;
       const type = (prop.type as string | undefined) ?? "string";
-      const itemsEnum =
-        type === "array"
-          ? ((prop.items as Schema | undefined)?.enum as string[] | undefined)
-          : undefined;
+      const element =
+        type === "array" ? (prop.items as Schema | undefined) : undefined;
+      const itemsEnum = element?.enum as string[] | undefined;
       const widget = widgetOf(schema, name);
+      const items =
+        element &&
+        !itemsEnum &&
+        !widget &&
+        SCALARS.includes(element.type as string)
+          ? element
+          : undefined;
       const json =
         (type === "object" || type === "array") &&
         !itemsEnum &&
+        !items &&
         !OBJECT_WIDGETS.includes(widget ?? "");
       return {
         name,
@@ -79,6 +91,7 @@ export function formFields(
         type,
         required: required.includes(name),
         enum: (prop.enum as string[] | undefined) ?? itemsEnum,
+        items,
         multiple: !!itemsEnum,
         format: prop.format as string | undefined,
         minimum: prop.minimum as number | undefined,
@@ -95,7 +108,7 @@ export function formFields(
               }
             : undefined,
         help: fieldHelp(prop, lang) || undefined,
-        numeric: isNumericPattern(prop.pattern),
+        numeric: isNumericPattern((items ?? prop).pattern),
         example: json ? jsonExample(prop) : undefined,
       };
     });
