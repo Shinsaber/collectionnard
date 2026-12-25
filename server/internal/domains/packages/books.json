@@ -2,7 +2,7 @@
   "format": "collectionnard.domain",
   "version": 1,
   "id": "books",
-  "package_version": 15,
+  "package_version": 16,
   "title": {
     "fr": "Livres",
     "en": "Books"
@@ -893,7 +893,6 @@
           "title",
           "languages",
           "format",
-          "collection",
           "status",
           "volume_count",
           "start_year",
@@ -923,7 +922,6 @@
             "start_year": "Start year",
             "external_ids": "External IDs",
             "volume_count": "Number of volumes",
-            "collection": "Series (imprint)",
             "links": "Links"
           },
           "fr": {
@@ -937,7 +935,6 @@
             "start_year": "Année de début",
             "external_ids": "Identifiants externes",
             "volume_count": "Nombre de tomes",
-            "collection": "Collection",
             "links": "Liens"
           }
         },
@@ -1127,13 +1124,6 @@
             "type": "integer",
             "minimum": 1
           },
-          "collection": {
-            "type": "string",
-            "x-help": {
-              "fr": "Collection de l'éditeur : Folio, Le Livre de Poche…",
-              "en": "The publisher's collection: Folio, Le Livre de Poche…"
-            }
-          },
           "links": {
             "type": "array",
             "x-widget": "links",
@@ -1193,7 +1183,6 @@
           "release_year",
           "page_count",
           "retail_price",
-          "collection_number",
           "back_cover",
           "images",
           "links",
@@ -1220,7 +1209,6 @@
             "release_date": "Release date",
             "variant": "Variant",
             "release_year": "Release year",
-            "collection_number": "Number in the publisher's series",
             "variant_details": "Variant details"
           },
           "fr": {
@@ -1238,7 +1226,6 @@
             "release_date": "Date de parution",
             "variant": "Variante",
             "release_year": "Année de parution",
-            "collection_number": "N° dans la collection",
             "variant_details": "Précision sur la variante"
           }
         },
@@ -1458,9 +1445,6 @@
           "release_year": {
             "type": "integer",
             "minimum": 1400
-          },
-          "collection_number": {
-            "type": "string"
           },
           "variant_details": {
             "type": "string",

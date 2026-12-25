@@ -6,6 +6,7 @@ import { defaultSelection, type Overrides } from "@/lib/externalPlan";
 import { useMetaTypes } from "@/stores/metaTypes";
 import fixtures from "../../../tests/fixtures/seed-schemas.json";
 import { dragonBallPlan } from "../../../tests/fixtures/external-plan";
+import { folioPlan } from "../../../tests/fixtures/folio-plan";
 import { freaksPlan, ROUGE_EDITION } from "../../../tests/fixtures/freaks-plan";
 import ExternalPlacementDialog from "./ExternalPlacementDialog.vue";
 
@@ -112,6 +113,17 @@ describe("ExternalPlanView", () => {
     ).toBe(false);
     expect(w.find('[data-test="plan-count"]').text()).toBe(
       "Sélection : 6 / 7 (dont 5 à écrire)",
+    );
+  });
+
+  // Version 1.0, lot 8e.
+  it("montre la collection d'éditeur avec les premiers numéros de ses tomes", async () => {
+    const w = await mountPlan([]);
+    await w.setProps({ plan: folioPlan });
+    await flushPromises();
+    const row = rowOf(w, "Presses pocket");
+    expect(row.get('[data-test="node-rank"]').text()).toBe(
+      "#6097, 6098, 6099…",
     );
   });
 

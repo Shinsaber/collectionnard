@@ -45,3 +45,36 @@ func PlanVolumes(ctx context.Context, c *Connector, records []bnf.Record, set st
 
 // SameWork exposes sameWork to the tests.
 func SameWork(title string, work map[string]any) bool { return sameWork(title, work) }
+
+// PlanCollections plans the publisher's collections a record gives to a book of its
+// own (volume 0) or to a volume of the set of that number, whose edition is
+// titled title and is one of a work of that type.
+func PlanCollections(ctx context.Context, c *Connector, rec *bnf.Record, workType, title, set string, volumeNumber int, publishers ...string) (*model.ExternalPlan, error) {
+	p, err := c.newPlanner(ctx)
+	if err != nil {
+		return nil, err
+	}
+	p.add(&node{key: "work", role: model.NodeWork, typeID: p.d.typeID(workType), attrs: map[string]any{}})
+	edition := p.add(&node{key: "edition", role: model.NodeEdition, typeID: p.d.typeID(typeEdition), parent: "work",
+		attrs: map[string]any{"title": map[string]any{"fr": title}}, selected: true})
+	for _, name := range publishers {
+		p.link(relPublishedBy, edition.key, publisherKey(name), map[string]any{"roles": []any{"publisher"}})
+	}
+	item := p.add(&node{key: "item", role: model.NodeVolume, typeID: p.d.typeID(typeVolume), parent: edition.key, attrs: map[string]any{}, selected: true})
+	var vol *volume
+	if volumeNumber > 0 {
+		vol = &volume{rec: *rec, number: volumeNumber, ok: true}
+	}
+	p.addCollections(rec, edition, item, set, vol)
+	return p.public(), nil
+}
+
+// PlanVideoRelease plans the release a video record describes.
+func PlanVideoRelease(ctx context.Context, c *Connector, rec *bnf.Record) (*model.ExternalPlan, error) {
+	p, err := c.newPlanner(ctx)
+	if err != nil {
+		return nil, err
+	}
+	p.addVideoReleaseNode(rec, rec.ARK, rec.Get("200", "a"), "")
+	return p.public(), nil
+}

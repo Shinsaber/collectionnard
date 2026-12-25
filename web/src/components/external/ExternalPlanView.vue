@@ -58,7 +58,7 @@
       />
       <ExternalNodeTable
         :plan="plan"
-        :nodes="[g.edition, ...g.publishers]"
+        :nodes="[g.edition, ...g.publishers, ...g.collections]"
         :selected="selectedSet"
         :overrides="overrides"
         @toggle="toggle"

@@ -172,10 +172,11 @@ func TestPlanInstall(t *testing.T) {
 	}
 	for _, e := range alone.Entries {
 		want := model.DomainCreated
-		if slices.Contains([]string{"contains_work", "credited", "published_by", "adapted_as", "soundtrack_of"}, e.Name) {
+		if slices.Contains([]string{"contains_work", "contains_publication", "credited", "adapted_as", "soundtrack_of"}, e.Name) {
 			want = model.DomainSkipped
 		}
-		if e.Outcome != want || (want == model.DomainSkipped) != (len(e.MissingTypes) > 0) {
+		// published_by a déjà une source dans ce paquet, la collection d'éditeur : créée, complétée ensuite.
+		if e.Outcome != want || (want == model.DomainSkipped || e.Name == "published_by") != (len(e.MissingTypes) > 0) {
 			t.Errorf("common/%s: %s (missing %v), want %s", e.Name, e.Outcome, e.MissingTypes, want)
 		}
 	}

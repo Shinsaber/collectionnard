@@ -464,9 +464,6 @@ func (p *planner) addNovelEdition(ctx context.Context, ark, workKey string) erro
 			attrs["end_year"] = end
 		}
 	}
-	if c := rec.Get("225", "a"); c != "" {
-		attrs["collection"] = c
-	}
 	if f := bindingFormat(rec.Get("010", "b")); f != "" && len(vols) == 0 {
 		attrs["format"] = f
 	}

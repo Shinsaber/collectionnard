@@ -535,10 +535,6 @@ func (p *planner) addVideoReleaseNode(rec *bnf.Record, ark, title, workKey strin
 		edition = strings.TrimSpace(rec.Get("205", "a"))
 	}
 	set("edition", edition, edition != "")
-	if c := rec.Get("225", "a"); c != "" {
-		attrs["collection"] = c
-		set("collection_number", rec.Get("225", "v"), rec.Get("225", "v") != "")
-	}
 	var notes []string
 	for _, n := range rec.All("300", "a") {
 		if strings.HasPrefix(n, "Contient") {
@@ -570,6 +566,7 @@ func (p *planner) addVideoReleaseNode(rec *bnf.Record, ark, title, workKey strin
 		})
 		p.link(relPublishedBy, release.key, node.key, map[string]any{"roles": pub.roles})
 	}
+	p.addCollections(rec, release, release, "", nil)
 	return release
 }
 

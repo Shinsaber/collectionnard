@@ -295,7 +295,7 @@ INSERT INTO collection_items (collection_id, item_id, attributes) VALUES
 -- =============================================================================
 -- 8. ROMANS (P3-3) — générés par le connecteur « novels » (Wikidata CC0 + BnF Licence Ouverte,
 --    récupérés le 2026-10-17) : L'Étranger (une édition Folio et son seul tome, cycle de l'absurde)
---    et Les Misérables (édition Pocket 2019 en trois tomes). UUID e…0200-0212.
+--    et Les Misérables (édition Pocket 2019 en trois tomes). UUID e…0200-0214.
 -- =============================================================================
 
 INSERT INTO items (id, item_type_id, attributes) VALUES
@@ -306,19 +306,23 @@ INSERT INTO items (id, item_type_id, attributes) VALUES
 -- person : wikidata:Q34670
 ('e0000000-0000-0000-0000-000000000202', 'b0000000-0000-0000-0000-000000000016', '{"biography":{"en":"French philosopher, author, and journalist (1913–1960)","fr":"écrivain, philosophe et journaliste français"},"birth_date":"1913-11-07","external_ids":{"bnf_ark":"ark:/12148/cb118949856","wikidata":"Q34670"},"first_name":"Albert","last_name":"Camus","nationality":"FR","sources":[{"retrieved_at":"2026-10-17","source":"wikidata"}]}'),
 -- edition : bnf:cb436623939
-('e0000000-0000-0000-0000-000000000203', 'b0000000-0000-0000-0000-000000000014', '{"collection":"Collection Folio","external_ids":{"bnf_ark":"ark:/12148/cb436623939"},"languages":["fr"],"sources":[{"retrieved_at":"2026-10-17","source":"bnf"}],"start_year":2013,"title":{"fr":"L''étranger"},"volume_count":1}'),
+('e0000000-0000-0000-0000-000000000203', 'b0000000-0000-0000-0000-000000000014', '{"external_ids":{"bnf_ark":"ark:/12148/cb436623939"},"languages":["fr"],"sources":[{"retrieved_at":"2026-10-17","source":"bnf"}],"start_year":2013,"title":{"fr":"L''étranger"},"volume_count":1}'),
 -- volume : bnf:cb436623939#volume (le livre lui-même, seul tome de son édition)
 ('e0000000-0000-0000-0000-000000000212', 'b0000000-0000-0000-0000-000000000015', '{"external_ids":{"bnf_ark":"ark:/12148/cb436623939"},"isbn":["9782070453177"],"release_year":2013,"retail_price":8.7,"sources":[{"retrieved_at":"2026-10-17","source":"bnf"}],"title":{"fr":"L''étranger"}}'),
 -- publisher : publisher:gallimard
 ('e0000000-0000-0000-0000-000000000204', 'b0000000-0000-0000-0000-000000000017', '{"name":"Gallimard","sources":[{"retrieved_at":"2026-10-17","source":"bnf"}]}'),
+-- collection : bnf:cb34234540g (la collection de l'éditeur, sans numéro sur la notice)
+('e0000000-0000-0000-0000-000000000213', 'b0000000-0000-0000-0000-000000000019', '{"external_ids":{"bnf_ark":"ark:/12148/cb34234540g"},"name":"Collection Folio","sources":[{"retrieved_at":"2026-10-17","source":"bnf"}]}'),
 -- work : wikidata:Q180736
 ('e0000000-0000-0000-0000-000000000205', 'b0000000-0000-0000-0000-000000000018', '{"description":{"en":"1862 novel by Victor Hugo","fr":"roman de Victor Hugo"},"external_ids":{"bnf_ark":"ark:/12148/cb13516296h","wikidata":"Q180736"},"release_year":1862,"form":"novel","genres":["historical"],"original_language":"fr","sources":[{"retrieved_at":"2026-10-17","source":"wikidata"}],"title":{"en":"Les Misérables","fr":"Les Misérables"}}'),
 -- person : wikidata:Q535
 ('e0000000-0000-0000-0000-000000000206', 'b0000000-0000-0000-0000-000000000016', '{"biography":{"en":"French novelist, poet, dramatist and politician (1802–1885)","fr":"romancier, poète, dramaturge, dessinateur et politicien français (1802–1885)"},"birth_date":"1802-02-26","external_ids":{"bnf_ark":"ark:/12148/cb11907966z","wikidata":"Q535"},"first_name":"Victor","last_name":"Hugo","nationality":"FR","sources":[{"retrieved_at":"2026-10-17","source":"wikidata"}]}'),
 -- edition : bnf:cb45767941c
-('e0000000-0000-0000-0000-000000000207', 'b0000000-0000-0000-0000-000000000014', '{"collection":"Pocket","external_ids":{"bnf_ark":"ark:/12148/cb45767941c"},"languages":["fr"],"sources":[{"retrieved_at":"2026-10-17","source":"bnf"}],"start_year":2019,"title":{"fr":"Les misérables"},"volume_count":3}'),
+('e0000000-0000-0000-0000-000000000207', 'b0000000-0000-0000-0000-000000000014', '{"external_ids":{"bnf_ark":"ark:/12148/cb45767941c"},"languages":["fr"],"sources":[{"retrieved_at":"2026-10-17","source":"bnf"}],"start_year":2019,"title":{"fr":"Les misérables"},"volume_count":3}'),
 -- publisher : publisher:pocket
 ('e0000000-0000-0000-0000-000000000208', 'b0000000-0000-0000-0000-000000000017', '{"name":"Pocket","sources":[{"retrieved_at":"2026-10-17","source":"bnf"}]}'),
+-- collection : bnf:cb34228117m, où les trois tomes sont numérotés
+('e0000000-0000-0000-0000-000000000214', 'b0000000-0000-0000-0000-000000000019', '{"external_ids":{"bnf_ark":"ark:/12148/cb34228117m"},"name":"Presses pocket","sources":[{"retrieved_at":"2026-10-17","source":"bnf"}]}'),
 -- volume : bnf:cb45718977k
 ('e0000000-0000-0000-0000-000000000209', 'b0000000-0000-0000-0000-000000000015', '{"external_ids":{"bnf_ark":"ark:/12148/cb45718977k"},"isbn":["9782266295901"],"number":1,"page_count":859,"retail_price":6.9,"sources":[{"retrieved_at":"2026-10-17","source":"bnf"}],"title":{"fr":"Les misérables"}}'),
 -- volume : bnf:cb47420905r
@@ -335,6 +339,12 @@ INSERT INTO item_relations (relation_type_id, source_item_id, target_item_id, at
 ('c0000000-0000-0000-0000-000000000031', 'e0000000-0000-0000-0000-000000000203', 'e0000000-0000-0000-0000-000000000204', '{"roles": ["publisher"]}'),
 ('c0000000-0000-0000-0000-000000000031', 'e0000000-0000-0000-0000-000000000207', 'e0000000-0000-0000-0000-000000000208', '{"roles": ["publisher"]}'),
 ('c0000000-0000-0000-0000-000000000015', 'e0000000-0000-0000-0000-000000000203', 'e0000000-0000-0000-0000-000000000212', '{}'),
+('c0000000-0000-0000-0000-000000000018', 'e0000000-0000-0000-0000-000000000213', 'e0000000-0000-0000-0000-000000000212', '{}'),
+('c0000000-0000-0000-0000-000000000031', 'e0000000-0000-0000-0000-000000000213', 'e0000000-0000-0000-0000-000000000204', '{"roles": ["publisher"]}'),
+('c0000000-0000-0000-0000-000000000018', 'e0000000-0000-0000-0000-000000000214', 'e0000000-0000-0000-0000-000000000209', '{"order":6097}'),
+('c0000000-0000-0000-0000-000000000018', 'e0000000-0000-0000-0000-000000000214', 'e0000000-0000-0000-0000-000000000210', '{"order":6098}'),
+('c0000000-0000-0000-0000-000000000018', 'e0000000-0000-0000-0000-000000000214', 'e0000000-0000-0000-0000-000000000211', '{"order":6099}'),
+('c0000000-0000-0000-0000-000000000031', 'e0000000-0000-0000-0000-000000000214', 'e0000000-0000-0000-0000-000000000208', '{"roles": ["publisher"]}'),
 ('c0000000-0000-0000-0000-000000000015', 'e0000000-0000-0000-0000-000000000207', 'e0000000-0000-0000-0000-000000000209', '{"order":1}'),
 ('c0000000-0000-0000-0000-000000000015', 'e0000000-0000-0000-0000-000000000207', 'e0000000-0000-0000-0000-000000000211', '{"order":3}'),
 ('c0000000-0000-0000-0000-000000000015', 'e0000000-0000-0000-0000-000000000207', 'e0000000-0000-0000-0000-000000000210', '{"order":2}');

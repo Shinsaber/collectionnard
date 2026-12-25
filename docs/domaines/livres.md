@@ -7,7 +7,7 @@ version 1.0 ([`docs/phases/version-1.md`](../phases/version-1.md), lot 2, 2026-1
 
 ## Décisions de conception
 
-- **On possède toujours un Tome.** Une Édition décrit une publication (langue, format, collection éditoriale) ; l'ISBN, le
+- **On possède toujours un Tome.** Une Édition décrit une publication (langue, format) ; l'ISBN, le
   prix, les pages et la date sont ceux du livre qu'on tient, donc du Tome. Un roman en un volume a une édition d'**un seul
   tome**. Ajout groupé, scanner et regroupement n'ont ainsi qu'un type à connaître.
 - **Manga et BD restent deux types**, aux champs alignés : seuls `demographic` et les valeurs de `sub_type` diffèrent.
@@ -21,6 +21,9 @@ version 1.0 ([`docs/phases/version-1.md`](../phases/version-1.md), lot 2, 2026-1
   poche, intégrale) est une autre Édition.
 - **Une édition par langue** : une traduction publiée à part est une autre Édition de la même œuvre ; un livre bilingue est
   une seule Édition à plusieurs langues. La langue est dans le libellé de l'édition (« Dune · Anglais »).
+- **Une collection d'éditeur est une fiche** (`PublisherCollection` : Folio, la Pléiade, Label 619), qui contient des tomes ; le
+  numéro est sur le lien, facultatif, et un tome peut être dans plusieurs collections. Une gamme comme « Shonen » n'en est
+  pas une : c'est la catégorie du manga (`demographic`).
 - **Une autre histoire est une autre œuvre** : une série dérivée (*Freaks' Squeele : Rouge*) est une BD à part, pas une édition de
   la série principale ; un Univers les réunit. L'import propose l'œuvre de chaque édition et l'univers, à corriger au besoin.
 - **Un tome porte un numéro ou un titre** (`anyOf` à la racine de son schéma) : une intégrale n'a pas de numéro, un tome de
@@ -44,6 +47,9 @@ Manga / BD / Roman
                      ├── published_by {roles} ──▶ Société
                      ├── credited {roles: translator…} ──▶ Personne
                      └── contains_volume {order} ──▶ Tome ── credited {roles: cover_artist} ──▶ Personne
+
+Collection d'éditeur ── contains_publication {order} ──▶ Tome (et Édition vidéo)
+└── published_by {roles} ──▶ Société
 ```
 
 ---
@@ -60,6 +66,7 @@ Tous portent aussi `images` (galerie), `links`, `external_ids` et `sources`. Le 
 | `Saga` | **`title`**, `description` ; avis « Avis de saga » (histoire, cohérence). Son rang dépend de l'univers : il est sur `contains_saga` |
 | `Person` (Personne) | **`last_name`**, `first_name`, `native_name`, `nationality` (ISO 3166-1), `birth_date`, `biography` ; jamais d'avis |
 | `Publisher` (Société) | **`name`**, `country` (ISO 3166-1), `website`, `description` : éditeur, studio, constructeur |
+| `PublisherCollection` (Collection d'éditeur) | **`name`**, `website`, `description` ; masquée par défaut dans le catalogue, sans avis |
 
 ### Œuvres : `Manga`, `Comic` (BD), `Novel` (Roman)
 
@@ -81,7 +88,7 @@ Tous portent aussi `images` (galerie), `links`, `external_ids` et `sources`. Le 
 ### Édition (`Edition`)
 
 **`title`**, **`languages`** (une ou plusieurs, ISO 639), `format` (`tankobon`, `large_format`, `pocket`, `hardcover`, `paperback`,
-`perfect`, `deluxe`, `collector`, `omnibus`, `album`), `collection` (éditoriale : « Folio »), `status` (les états d'une
+`perfect`, `deluxe`, `collector`, `omnibus`, `album`), `status` (les états d'une
 œuvre, plus `out_of_print`), `volume_count`, `start_year`, `end_year`.
 
 ### Tome (`Volume`)
@@ -96,7 +103,6 @@ Tous portent aussi `images` (galerie), `links`, `external_ids` et `sources`. Le 
 | `isbn` | liste de textes, `x-identifier` | ISBN-13, chiffres seuls ; un par réimpression, le premier est le principal |
 | `release_date`, `release_year` | date ; entier | La BnF ne donne que l'année |
 | `page_count`, `retail_price` | entier ; nombre | Prix catalogue en euros |
-| `collection_number` | texte | Numéro dans la collection éditoriale (« n° 2 ») |
 | `back_cover` | i18n-text, `x-third-party` | Quatrième de couverture : texte de l'éditeur, hors de la licence du catalogue (lot M6) |
 
 ---
@@ -108,9 +114,10 @@ Tous portent aussi `images` (galerie), `links`, `external_ids` et `sources`. Le 
 | `contains_saga` | `common` | Univers → Saga | `order` |
 | `contains_work` | `common` | Univers, Saga → Manga, BD, Roman, Film, Série, Jeu | `order` ; `x-completeness` |
 | `credited` | `common` | Manga, BD, Roman, Édition, Tome, Film, Série → Personne | **`roles`**, `character`, `order` |
-| `published_by` | `common` | Édition, Édition vidéo, Jeu, Édition de jeu, Plateforme → Société | **`roles`** : `publisher`, `distributor`, `developer`, `manufacturer` |
+| `published_by` | `common` | Édition, Édition vidéo, Collection d'éditeur, Jeu, Édition de jeu, Plateforme → Société | **`roles`** : `publisher`, `distributor`, `developer`, `manufacturer` |
 | `adapted_as` | `common` | Une œuvre → une autre (les six types) | `adaptation_type` : `anime`, `live_action`, `ova` |
 | `published_as` | `books` | Manga, BD, Roman → Édition | — |
+| `contains_publication` | `common` | Collection d'éditeur → Tome, Édition vidéo | `order` (numéro imprimé, facultatif) ; `x-completeness` |
 | `contains_volume` | `books` | Édition → Tome | `order` (décimal) ; `x-completeness` |
 
 Rôles de `credited` employés par les livres : `author`, `writer`, `artist`, `inker`, `colorist`, `letterer`,
@@ -178,7 +185,7 @@ retrouver sa fiche d'origine : c'est la clé de rapprochement du connecteur (Pha
 (`bib.persistentid` → `bnf_ark`, recherche par `bib.fuzzyIsbn`) ; une Édition = la collection éditoriale ou
 l'ensemble multivolume qui regroupe ces notices (`bib.col2bib`, `bib.ens2bib`). Champs du Tome : `isbn`,
 `title` / `subtitle`, `number` (numéro dans la série), `release_year`, `page_count`, `retail_price`,
-`collection_number`, éditeur (→ relation `published_by` de l'Édition, rôle `publisher`). Zones vérifiées sur des notices réelles pour le connecteur
+collection d'éditeur et numéro (zone 410 → relation `contains_publication`), éditeur (→ relation `published_by` de l'Édition, rôle `publisher`). Zones vérifiées sur des notices réelles pour le connecteur
 (2026-10-11, après le changement de modèle de catalogage de juin 2026) : voir « Import depuis les sources ».
 
 ### Import depuis les sources (Phase 3)
@@ -206,6 +213,9 @@ Limites constatées sur les données réelles (2026-10-11) :
 - Les albums anciens rattachés à une **collection éditoriale** (zone 410, ex. « Une aventure d'Astérix le Gaulois »)
   n'ont souvent **pas de numéro** : ils sont proposés décochés, sans numéro ni rang, à compléter dans l'aperçu.
 - Une notice d'édition sans tome mais avec un ISBN (album hors série) donne l'édition et son **seul tome**.
+- **Collection d'éditeur** (lot 8e de la version 1.0) : proposée quand la notice renvoie à la sienne (zone 410 `$0`) ; la mention
+  225, souvent le nom de la série, ne compte pas. Un livre seul y entre avec ou sans numéro ; les tomes d'une série, et un
+  manga, seulement s'ils y ont un numéro à eux, différent de celui du tome.
 - La BnF ne donne que l'année de publication : `release_year` est rempli, `release_date` (date complète) non. Les prix en francs
   sont ignorés, seuls les prix en euros alimentent `retail_price`.
 - Non repris pour l'instant : sagas (pas d'équivalent Wikidata), adaptations (`adapted_as`), traducteurs et autres
@@ -235,7 +245,7 @@ Les mêmes que pour la BD, licences vérifiées le 2026-10-11 (`docs/sources-ext
 | Niveau                                 | Source       | Correspondance                                                                 |
 | -------------------------------------- | ------------ | ------------------------------------------------------------------------------ |
 | Roman, Saga (cycle), Personne, Éditeur | **Wikidata** | Classes `Q7725634` œuvre littéraire, `Q8261` roman, `Q1667921` série de romans (→ Saga) ; `P50` auteur, `P577` date, `P407` langue, `P136` genre, `P179` partie de la série (→ Saga, ordre `P1545`) |
-| Édition, Tome, traducteur              | **BnF**      | Notice bibliographique d'une monographie (une Édition et son seul Tome) ; ensemble multivolume (zone 461) → Édition + Tomes ; zones 700-702 `$4` (code de fonction : traducteur 730…) → `credited` de l'Édition ; 225 → `collection` de l'Édition et `collection_number` du Tome |
+| Édition, Tome, traducteur              | **BnF**      | Notice bibliographique d'une monographie (une Édition et son seul Tome) ; ensemble multivolume (zone 461) → Édition + Tomes ; zones 700-702 `$4` (code de fonction : traducteur 730…) → `credited` de l'Édition ; 410 → Collection d'éditeur, numéro du Tome sur le lien |
 
 Validé en codant le connecteur (P3-3, 2026-10-17) : classes Wikidata (`Q7725634` + `P7937`), index `bib.work2bib`, codes de
 fonction des contributeurs et pièges rencontrés sont consignés dans [`docs/sources-externes.md`](../sources-externes.md) § « Romans ».

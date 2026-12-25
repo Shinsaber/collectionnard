@@ -20,7 +20,7 @@
       :min-width="isMobile ? 120 : 200"
     >
       <template #default="{ row }">
-        <!-- Rang porté par le lien au parent (numéro d'un épisode, piste d'un disque). -->
+        <!-- Rang porté par le lien au parent (épisode, piste), ou numéros dans une collection d'éditeur. -->
         <span
           v-if="rank(row as ExternalNode)"
           class="mr-2 font-mono text-xs text-muted"
@@ -124,6 +124,7 @@ import {
 } from "@/lib/schema";
 import type { Schema } from "@/lib/schema";
 import {
+  collectionRelations,
   effectiveAttributes,
   parentRelation,
   type Overrides,
@@ -173,9 +174,23 @@ function relationSchema(rel: ExternalRelation): Schema | undefined {
   return rt?.attributes_schema as Schema | undefined;
 }
 
+/** Numéros montrés d'une collection d'éditeur : au-delà, les suivants sont abrégés. */
+const MAX_RANKS = 3;
+
 function rank(node: ExternalNode): string {
-  const rel = props.showRelation ? undefined : parentRelation(props.plan, node);
-  return rel ? sortRank(relationSchema(rel), rel.attributes) : "";
+  if (props.showRelation) return "";
+  const parent = parentRelation(props.plan, node);
+  const rels =
+    node.role === "collection"
+      ? collectionRelations(props.plan, node)
+      : parent
+        ? [parent]
+        : [];
+  const ranks = rels
+    .map((r) => sortRank(relationSchema(r), r.attributes))
+    .filter((s) => s !== "");
+  const more = ranks.length > MAX_RANKS ? "…" : "";
+  return ranks.slice(0, MAX_RANKS).join(", ") + more;
 }
 
 function relationText(node: ExternalNode): string {

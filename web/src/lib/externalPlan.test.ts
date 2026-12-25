@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  collectionRelations,
   defaultSelection,
   effectiveAttributes,
   groupPlan,
@@ -13,6 +14,7 @@ import {
 } from "./externalPlan";
 import type { ExternalNode } from "@/api/types";
 import { dragonBallPlan } from "../../tests/fixtures/external-plan";
+import { folioPlan, POCKET } from "../../tests/fixtures/folio-plan";
 import {
   COMIC,
   FREAKS,
@@ -35,6 +37,16 @@ describe("externalPlan", () => {
       "publisher:glénat",
     ]);
     expect(g.editions[0]!.volumes).toHaveLength(3);
+  });
+
+  // Version 1.0, lot 8e.
+  it("range la collection d'éditeur sous son édition, avec ses seuls liens numérotés", () => {
+    const [group] = groupPlan(folioPlan).editions;
+    expect(group!.collections.map((n) => n.key)).toEqual([POCKET]);
+    expect(
+      collectionRelations(folioPlan, group!.collections[0]!).map((r) => r.to),
+    ).toEqual(["v1", "v2", "v3", "v4"]);
+    expect(collectionRelations(folioPlan, group!.edition)).toEqual([]);
   });
 
   it("regroupe chaque saison d'une série avec ses épisodes", () => {

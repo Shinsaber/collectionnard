@@ -916,8 +916,6 @@
           "disc_count": "Nombre de disques",
           "region": "Zone",
           "edition": "Édition",
-          "collection": "Collection",
-          "collection_number": "N° dans la collection",
           "release_year": "Année de sortie",
           "barcode": "Code-barres",
           "duration": "Durée (min)",
@@ -939,8 +937,6 @@
           "disc_count": "Number of Discs",
           "region": "Region",
           "edition": "Edition",
-          "collection": "Collection",
-          "collection_number": "Number in collection",
           "release_year": "Release Year",
           "barcode": "Barcode",
           "duration": "Duration (min)",
@@ -965,8 +961,6 @@
         "disc_count",
         "region",
         "edition",
-        "collection",
-        "collection_number",
         "release_year",
         "release_date",
         "barcode",
@@ -1054,16 +1048,6 @@
             "fr": "Mention d'édition : collector, version longue…",
             "en": "Edition statement: collector's, extended cut…"
           }
-        },
-        "collection": {
-          "type": "string",
-          "x-help": {
-            "fr": "Collection de l'éditeur, comme « Collection Studio Ghibli »",
-            "en": "The publisher's collection, such as “Studio Ghibli Collection”"
-          }
-        },
-        "collection_number": {
-          "type": "string"
         },
         "release_year": {
           "type": "integer",
@@ -2480,7 +2464,6 @@
         "title",
         "languages",
         "format",
-        "collection",
         "status",
         "volume_count",
         "start_year",
@@ -2507,7 +2490,6 @@
           "start_year": "Start year",
           "external_ids": "External IDs",
           "volume_count": "Number of volumes",
-          "collection": "Series (imprint)",
           "links": "Links"
         },
         "fr": {
@@ -2521,7 +2503,6 @@
           "start_year": "Année de début",
           "external_ids": "Identifiants externes",
           "volume_count": "Nombre de tomes",
-          "collection": "Collection",
           "links": "Liens"
         }
       },
@@ -2705,13 +2686,6 @@
           "type": "integer",
           "minimum": 1
         },
-        "collection": {
-          "type": "string",
-          "x-help": {
-            "fr": "Collection de l'éditeur : Folio, Le Livre de Poche…",
-            "en": "The publisher's collection: Folio, Le Livre de Poche…"
-          }
-        },
         "links": {
           "type": "array",
           "x-widget": "links",
@@ -2766,7 +2740,6 @@
         "release_year",
         "page_count",
         "retail_price",
-        "collection_number",
         "back_cover",
         "images",
         "links",
@@ -2793,7 +2766,6 @@
           "release_date": "Release date",
           "variant": "Variant",
           "release_year": "Release year",
-          "collection_number": "Number in the publisher's series",
           "variant_details": "Variant details"
         },
         "fr": {
@@ -2811,7 +2783,6 @@
           "release_date": "Date de parution",
           "variant": "Variante",
           "release_year": "Année de parution",
-          "collection_number": "N° dans la collection",
           "variant_details": "Précision sur la variante"
         }
       },
@@ -3018,9 +2989,6 @@
         "release_year": {
           "type": "integer",
           "minimum": 1400
-        },
-        "collection_number": {
-          "type": "string"
         },
         "variant_details": {
           "type": "string",
@@ -3652,6 +3620,159 @@
           }
         }
       }
+    }
+  },
+  {
+    "id": "b0000000-0000-0000-0000-000000000019",
+    "name": "PublisherCollection",
+    "schema": {
+      "type": "object",
+      "x-label": "{name}",
+      "x-order": [
+        "name",
+        "website",
+        "description",
+        "images",
+        "links",
+        "external_ids",
+        "sources"
+      ],
+      "x-title": {
+        "en": "Publisher's collection",
+        "fr": "Collection d'éditeur"
+      },
+      "required": ["name"],
+      "x-labels": {
+        "en": {
+          "name": "Name",
+          "images": "Images",
+          "sources": "Sources",
+          "website": "Website",
+          "description": "Description",
+          "external_ids": "External IDs",
+          "links": "Links"
+        },
+        "fr": {
+          "name": "Nom",
+          "images": "Images",
+          "sources": "Sources",
+          "website": "Site web",
+          "description": "Description",
+          "external_ids": "Identifiants externes",
+          "links": "Liens"
+        }
+      },
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "images": {
+          "type": "object",
+          "x-widget": "image-gallery",
+          "properties": {
+            "logo": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "default_image": {
+              "type": "string"
+            }
+          },
+          "x-image-categories": {
+            "logo": {
+              "label": {
+                "fr": "Logo",
+                "en": "Logo"
+              },
+              "ratio": "1/1"
+            }
+          },
+          "additionalProperties": false
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["source"],
+            "properties": {
+              "source": {
+                "enum": ["wikidata", "bnf", "manual"],
+                "type": "string"
+              },
+              "retrieved_at": {
+                "type": "string",
+                "format": "date"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "website": {
+          "type": "string",
+          "format": "uri"
+        },
+        "description": {
+          "type": "object",
+          "x-widget": "i18n-text",
+          "properties": {
+            "en": {
+              "type": "string"
+            },
+            "fr": {
+              "type": "string"
+            }
+          },
+          "propertyNames": {
+            "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$"
+          },
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "external_ids": {
+          "type": "object",
+          "properties": {
+            "bnf_ark": {
+              "type": "string",
+              "pattern": "^ark:/12148/[a-z0-9]+$",
+              "x-identifier": true
+            },
+            "wikidata": {
+              "type": "string",
+              "pattern": "^Q[1-9][0-9]*$",
+              "x-identifier": true
+            }
+          },
+          "additionalProperties": false
+        },
+        "links": {
+          "type": "array",
+          "x-widget": "links",
+          "items": {
+            "type": "object",
+            "required": ["url"],
+            "additionalProperties": false,
+            "properties": {
+              "label": {
+                "type": "string"
+              },
+              "url": {
+                "type": "string",
+                "format": "uri"
+              }
+            }
+          }
+        }
+      },
+      "x-description": {
+        "en": "Collection a publisher gathers books or video releases in, numbered or not (Folio, la Pléiade, Label 619…)",
+        "fr": "Collection où un éditeur réunit des livres ou des éditions vidéo, numérotés ou non (Folio, la Pléiade, Label 619…)"
+      },
+      "additionalProperties": false,
+      "x-unlisted": true
     }
   },
   {
@@ -6430,6 +6551,43 @@
     }
   },
   {
+    "id": "c0000000-0000-0000-0000-000000000018",
+    "name": "contains_publication",
+    "schema": {
+      "type": "object",
+      "x-order": ["order"],
+      "x-sort": ["order"],
+      "x-title": {
+        "en": "Contains publication",
+        "fr": "Contient la publication"
+      },
+      "x-description": {
+        "fr": "Une collection d'éditeur contient un tome ou une édition vidéo",
+        "en": "A publisher's collection contains a volume or a video release"
+      },
+      "x-labels": {
+        "en": {
+          "order": "Number"
+        },
+        "fr": {
+          "order": "Numéro"
+        }
+      },
+      "properties": {
+        "order": {
+          "type": "number",
+          "minimum": 0,
+          "x-help": {
+            "fr": "Numéro imprimé dans la collection ; vide si elle n'est pas numérotée",
+            "en": "Number printed in the collection; empty when it has none"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "x-completeness": true
+    }
+  },
+  {
     "id": "c0000000-0000-0000-0000-000000000020",
     "name": "performed_by",
     "schema": {
@@ -6679,8 +6837,8 @@
         "en": "Published by"
       },
       "x-description": {
-        "fr": "Éditeur, distributeur, développeur ou constructeur d'une édition, d'un jeu ou d'une plateforme",
-        "en": "Publisher, distributor, developer or manufacturer of an edition, a game or a platform"
+        "fr": "Éditeur, distributeur, développeur ou constructeur d'une édition, d'une collection d'éditeur, d'un jeu ou d'une plateforme",
+        "en": "Publisher, distributor, developer or manufacturer of an edition, a publisher's collection, a game or a platform"
       },
       "x-order": ["roles"],
       "properties": {

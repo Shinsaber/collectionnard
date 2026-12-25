@@ -373,5 +373,6 @@ axe-core dans les contrôles Playwright, U-067 à U-076), puis **lot 8b le 2026-
 `barcode` en listes de textes, « Liste de valeurs » dans l'éditeur de type et `ValueListField` dans les formulaires ; un tome et
 son collector, au même rang, comptent pour une place ; `variant` en enum, dans le `x-label` ; `printing` sur `Ownership`), puis **lot 8c le même jour**
 (langues : `languages` en liste sur l'Édition, dans son `x-label` ; `x-widget: language`), puis **lot 8d le même jour**
-(séries dérivées : l'œuvre de chaque édition se choisit dans l'aperçu d'un import BD / Manga, univers proposé ; `placements`, `universe`). La 1.0 part d'une base
+(séries dérivées : l'œuvre de chaque édition se choisit dans l'aperçu d'un import BD / Manga, univers proposé ; `placements`, `universe`). Puis **lot 8e le même jour** (collections d'éditeur : `PublisherCollection` et `contains_publication` au paquet `common`, à la place de
+`collection` et `collection_number` ; zone 410 de la BnF, `connectors/collections.go`). La 1.0 part d'une base
 vide : perte de données acceptée.

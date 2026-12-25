@@ -155,14 +155,12 @@ func (p *planner) volumeAttrs(r *bnf.Record, lang, title string) (map[string]any
 // title of the edition, so that a collection of volumes reads by itself.
 func (p *planner) addOnlyVolume(rec *bnf.Record, lang, title string, edition *node) {
 	attrs, keys := p.volumeAttrs(rec, lang, title)
-	if n := rec.Get("225", "v"); n != "" {
-		attrs["collection_number"] = n
-	}
 	n := p.add(&node{
 		key: bnfKey(rec.ARK) + "#volume", role: model.NodeVolume, typeID: p.d.typeID(typeVolume),
 		attrs: attrs, keys: keys, selected: true, parent: edition.key, sourceURL: bnf.RecordURL(rec.ARK),
 	})
 	p.link(relContainsVolume, edition.key, n.key, nil).orderOfTarget = true
+	p.addCollections(rec, edition, n, "", nil)
 	edition.attrs["volume_count"] = 1
 }
 
@@ -240,6 +238,7 @@ func (p *planner) addVolumes(recs []bnf.Record, setNumber, lang string, edition 
 			first[v.number] = n
 		}
 		p.link(relContainsVolume, edition.key, n.key, rel).orderOfTarget = true
+		p.addCollections(&r, edition, n, setNumber, &v)
 	}
 }
 

@@ -780,6 +780,10 @@ assumée : la 1.0 part d'une base vide.
       l'exemplaire
 - [x] **Lot 8c — Langues** (2026-12-25) : plusieurs langues par édition (livre bilingue), dites dans son libellé ; tout champ de
       langue se choisit, se lit et se filtre par son nom (`x-widget: language`).
+- [x] **Lot 8d — Univers et séries dérivées** (2026-12-25) : l'œuvre de chaque édition se choisit dans l'aperçu d'un import BD /
+      Manga, un univers y est proposé.
+- [x] **Lot 8e — Collections d'éditeur** (2026-12-25) : Folio, Label 619… ont leur fiche, contiennent des tomes et des éditions
+      vidéo avec leur numéro, regroupent une collection et sont proposées par l'import BnF.
 - [ ] **Lot 9 — Nettoyage** (migrations, documentation)
 - [ ] **Lot 10 — Audit et sortie**
 

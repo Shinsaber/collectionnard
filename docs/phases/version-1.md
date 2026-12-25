@@ -69,7 +69,7 @@ Livrées par le lot 1 (2026-12-22).
 ## Paquet commun `common`
 
 Remplace `people`. Contient `Person`, `Publisher`, `Universe`, `Saga`, et les relations `contains_saga`, `contains_work`,
-`credited`, `published_by`, `adapted_as`.
+`credited`, `published_by`, `adapted_as` ; depuis le lot 8e, `PublisherCollection` et `contains_publication`.
 
 - `contains_work` : Univers ou Saga → Manga, Comic, Novel, **Film, Series, Game**. Aujourd'hui les livres seulement.
 - `adapted_as` : mêmes œuvres en source et en cible (un roman adapté en film, un jeu en série). Le type de la cible dit
@@ -94,8 +94,8 @@ Manga / BD / Roman
 | --- | --- |
 | `Manga`, `Comic` | Mêmes champs, sauf `demographic` (Manga) et les valeurs de `sub_type`. Ajout de `genres` et `original_language`. `volumes_vo` devient `original_volume_count`. |
 | `Novel` | `first_publication_year` devient `release_year`. |
-| `Edition` | **Perd** `isbn`, `publication_date`, `page_count`, `retail_price` et `collection_number`, qui vont au tome. Garde `title`, `language` (liste `languages` depuis le lot 8c), `format`, `collection`, `status`, `volume_count`, `start_year`, `end_year`. |
-| `Volume` | `number` et `title` facultatifs, **l'un des deux au moins** (`anyOf`). `number` devient décimal (tome 10,5). Gagne `collection_number`, `release_year` et `variant` (couverture alternative ; un choix et sa précision depuis le lot 8b). |
+| `Edition` | **Perd** `isbn`, `publication_date`, `page_count`, `retail_price` et `collection_number`, qui vont au tome. Garde `title`, `language` (liste `languages` depuis le lot 8c), `format`, `collection` (une relation depuis le lot 8e), `status`, `volume_count`, `start_year`, `end_year`. |
+| `Volume` | `number` et `title` facultatifs, **l'un des deux au moins** (`anyOf`). `number` devient décimal (tome 10,5). Gagne `collection_number` (sur le lien depuis le lot 8e), `release_year` et `variant` (couverture alternative ; un choix et sa précision depuis le lot 8b). |
 | `contains_volume` | Garde `order` (`x-sort`), qui devient décimal comme `number` ; `x-completeness` inchangé. |
 
 **Livré par le lot 2** (2026-12-23), avec ces choix faits en codant :
@@ -420,6 +420,26 @@ republiée est une autre Édition**, et un Univers réunit les œuvres.
 - **Rendu** : l'aperçu, contrôlé pour la première fois dans un navigateur, tient sur un téléphone (type et état sous le nom,
   cibles de 44 px) ; les étiquettes, étapes et messages verts, orange et gris atteignent 4,5:1 en thème clair.
 
+## Collections d'éditeur (lot 8e)
+
+Livré le 2026-12-25, sur une idée du mainteneur : `collection` et `collection_number`, deux textes libres, ne permettaient ni de
+retrouver les livres d'une collection ni de les compter.
+
+- **Une fiche, pas un texte** : `PublisherCollection` (paquet `common`, masquée par défaut dans le catalogue) contient des tomes et
+  des éditions vidéo par `contains_publication`, où se trouve le numéro, facultatif ; `published_by` nomme son éditeur. Les
+  deux champs disparaissent des livres et de la vidéo (garde G17).
+- **Regroupement et complétude** comme pour tout parent. La complétude compte ce que le catalogue connaît de la collection,
+  pas ce que l'éditeur a publié.
+- **Une catégorie n'est pas une collection** (décision du mainteneur) : « Shonen manga » reste `demographic`.
+- **Import BnF** (livres, films et séries) : seule compte la zone 410, qui renvoie à la notice de la collection ; la mention 225
+  répète souvent le nom de la série. Un livre ou une édition vidéo entre dans sa collection avec ou sans numéro. Les tomes
+  d'une série, et les mangas, n'y entrent que numérotés : relier cent tomes à un label sans numéro n'apprend rien. Un
+  numéro égal à celui du tome compte la série, il est ignoré.
+- **Aperçu** : la collection figure sous son édition, avec les premiers numéros de ses tomes. Son éditeur n'est relié que si la
+  notice en nomme un seul.
+- **Limite** : à la main, le formulaire de relation propose le numéro qui suit le plus grand connu, comme pour toute relation
+  à rang ; il se corrige ou se vide.
+
 ## Lots
 
 | Lot | Contenu |
@@ -437,6 +457,7 @@ republiée est une autre Édition**, et un Univers réunit les œuvres.
 | **8b — Réimpressions et versions** (livré le 2026-12-25) | Listes de valeurs, compte par place, variante du tome, tirage de l'exemplaire. |
 | **8c — Langues** (livré le 2026-12-25) | Plusieurs langues par édition, dites dans son libellé et choisies par leur nom. |
 | **8d — Univers et séries dérivées** (livré le 2026-12-25) | Œuvre de chaque édition choisie dans l'aperçu d'un import, univers proposé. |
+| **8e — Collections d'éditeur** (livré le 2026-12-25) | Une fiche et une relation à la place de deux textes, regroupement, import BnF. |
 | **9 — Nettoyage** | Migrations réunies en une seule, documents de phases condensés, historique de `CLAUDE.md` sorti vers un journal des versions. |
 | **10 — Sortie** | `/audit tout`, correctifs, v1.0.0. |
 

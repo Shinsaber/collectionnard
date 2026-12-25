@@ -98,7 +98,8 @@ Constats faits en codant le connecteur (2026-10-11), utiles pour les prochains :
 - **BnF** : `P268` du roman = notice d'**œuvre** BnF ; l'index **`bib.work2bib`** liste toutes ses éditions, traductions
   comprises (L'Étranger : 65 notices, Les Misérables : 312). Zone 500 `$3` des éditions = numéro de cette notice d'œuvre.
   Contributeurs en 700-702 avec code de fonction `$4` : 070 auteur, **730 traducteur**, 440 illustrateur, **080 préfacier**,
-  340 éditeur scientifique. Collection éditoriale en 225 `$a` / `$v`, reliure en 010 `$b` (« br. », « rel. »).
+  340 éditeur scientifique. Collection d'éditeur en 410 (`$0` notice, `$t` titre, `$v` numéro ;
+  la mention 225 `$a` / `$v` seule est souvent le nom de la série), reliure en 010 `$b` (« br. », « rel. »).
 - Pièges : langue 101 parfois multiple (édition bilingue) ou indéterminée (`xxx`, `und`, `mul`) ; **compilations** sans titre en
   200 (titre de l'œuvre en 423 `$t`) ; notices quasi vides (sans label ni zones) à écarter ; un volume d'« Œuvres complètes »
   se rattache (461) à l'ensemble des œuvres complètes : ne le regrouper en édition multivolume que si l'ensemble porte le titre

@@ -121,7 +121,7 @@ func TestNovelsPreview(t *testing.T) {
 		t.Errorf("cycle → Saga: %+v", s)
 	}
 	folio := nodes["bnf:cb436623939"]
-	for k, want := range map[string]any{"collection": "Collection Folio", "volume_count": float64(1), "isbn": nil, "retail_price": nil} {
+	for k, want := range map[string]any{"volume_count": float64(1), "isbn": nil, "retail_price": nil} {
 		if got := jsonValue(t, folio.Attributes, k); got != want {
 			t.Errorf("Folio %s = %v, want %v", k, got, want)
 		}

@@ -11,6 +11,8 @@ import type {
 export interface EditionGroup {
   edition: ExternalNode;
   publishers: ExternalNode[];
+  /** Collections d'éditeur (Folio…) où se rangent l'édition ou ses tomes. */
+  collections: ExternalNode[];
   volumes: ExternalNode[];
 }
 
@@ -33,6 +35,9 @@ export function groupPlan(plan: ExternalPlan): PlanGroups {
       edition,
       publishers: plan.nodes.filter(
         (n) => n.role === "publisher" && n.parent === edition.key,
+      ),
+      collections: plan.nodes.filter(
+        (n) => n.role === "collection" && n.parent === edition.key,
       ),
       volumes: plan.nodes.filter(
         (n) => n.role === "volume" && n.parent === edition.key,
@@ -98,6 +103,20 @@ export function parentRelation(
       (r.from === node.parent && r.to === node.key) ||
       (r.from === node.key && r.to === node.parent),
   );
+}
+
+/** Relations d'une collection d'éditeur vers ce qu'elle contient dans l'aperçu : elles portent les numéros. */
+export function collectionRelations(
+  plan: ExternalPlan,
+  node: ExternalNode,
+): ExternalRelation[] {
+  if (node.role !== "collection") return [];
+  const items = new Set(
+    plan.nodes
+      .filter((n) => n.role === "edition" || n.role === "volume")
+      .map((n) => n.key),
+  );
+  return plan.relations.filter((r) => r.from === node.key && items.has(r.to));
 }
 
 /** Corrections faites dans l'aperçu : clé de nœud → attributs complets. */

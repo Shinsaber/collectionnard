@@ -2,7 +2,7 @@
   "format": "collectionnard.domain",
   "version": 1,
   "id": "video",
-  "package_version": 15,
+  "package_version": 16,
   "title": {
     "fr": "Vidéo : films",
     "en": "Video: films"
@@ -452,8 +452,6 @@
             "disc_count": "Nombre de disques",
             "region": "Zone",
             "edition": "Édition",
-            "collection": "Collection",
-            "collection_number": "N° dans la collection",
             "release_year": "Année de sortie",
             "barcode": "Code-barres",
             "duration": "Durée (min)",
@@ -475,8 +473,6 @@
             "disc_count": "Number of Discs",
             "region": "Region",
             "edition": "Edition",
-            "collection": "Collection",
-            "collection_number": "Number in collection",
             "release_year": "Release Year",
             "barcode": "Barcode",
             "duration": "Duration (min)",
@@ -501,8 +497,6 @@
           "disc_count",
           "region",
           "edition",
-          "collection",
-          "collection_number",
           "release_year",
           "release_date",
           "barcode",
@@ -592,16 +586,6 @@
               "fr": "Mention d'édition : collector, version longue…",
               "en": "Edition statement: collector's, extended cut…"
             }
-          },
-          "collection": {
-            "type": "string",
-            "x-help": {
-              "fr": "Collection de l'éditeur, comme « Collection Studio Ghibli »",
-              "en": "The publisher's collection, such as “Studio Ghibli Collection”"
-            }
-          },
-          "collection_number": {
-            "type": "string"
           },
           "release_year": {
             "type": "integer",

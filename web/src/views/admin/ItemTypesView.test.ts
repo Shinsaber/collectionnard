@@ -99,7 +99,7 @@ describe("ItemTypesView", () => {
     // x-description du schéma l'emporte sur la description technique.
     expect(text).toContain("Livre qu'on possède : tome, album");
     expect(text).not.toContain("Description de Volume");
-    expect(text).toMatch(/16 champs : Numéro, Titre, Sous-titre/);
+    expect(text).toMatch(/15 champs : Numéro, Titre, Sous-titre/);
     expect(w.find("ul").text()).toContain("#30");
   });
 

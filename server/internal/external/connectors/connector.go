@@ -104,10 +104,13 @@ const (
 	typeSaga      = "Saga"
 	typePerson    = "Person"
 	typePublisher = "Publisher"
+	// typePublisherCollection: Folio, la Pléiade… (collections.go).
+	typePublisherCollection = "PublisherCollection"
 
-	relContainsWork = "contains_work"
-	relCredited     = "credited"
-	relPublishedBy  = "published_by"
+	relContainsWork        = "contains_work"
+	relCredited            = "credited"
+	relPublishedBy         = "published_by"
+	relContainsPublication = "contains_publication"
 
 	// Package « books » (docs/domaines/livres.md).
 	typeManga   = "Manga"
@@ -162,11 +165,11 @@ const (
 var (
 	// Types required by each profile.
 	itemTypeNames = map[profile][]string{
-		profileBDManga: {typeManga, typeComic, typeUniverse, typeEdition, typeVolume, typePerson, typePublisher},
-		profileNovels:  {typeNovel, typeSaga, typeUniverse, typeEdition, typeVolume, typePerson, typePublisher},
+		profileBDManga: {typeManga, typeComic, typeUniverse, typeEdition, typeVolume, typePerson, typePublisher, typePublisherCollection},
+		profileNovels:  {typeNovel, typeSaga, typeUniverse, typeEdition, typeVolume, typePerson, typePublisher, typePublisherCollection},
 		profileMusic:   {typeAlbum, typeRelease, typeTrack, typeArtist, typeLabel},
-		profileFilms:   {typeFilm, typeVideoRelease, typePerson, typePublisher},
-		profileSeries:  {typeSeries, typeBroadcaster, typeSeason, typeEpisode, typeVideoRelease, typePerson, typePublisher},
+		profileFilms:   {typeFilm, typeVideoRelease, typePerson, typePublisher, typePublisherCollection},
+		profileSeries:  {typeSeries, typeBroadcaster, typeSeason, typeEpisode, typeVideoRelease, typePerson, typePublisher, typePublisherCollection},
 		profileGames:   {typeGame, typeGameRelease, typePlatform, typePublisher, typePerson, typeSaga},
 	}
 	// optionalTypeNames: types read when the instance has them. A credited person may
@@ -174,11 +177,11 @@ var (
 	// an edition found among comics may be the one of a novel (placement.go).
 	optionalTypeNames = []string{typePerson, typeArtist, typeNovel}
 	relationTypeNames = map[profile][]string{
-		profileBDManga: {relContainsWork, relCredited, relPublishedAs, relPublishedBy, relContainsVolume},
-		profileNovels:  {relContainsWork, relCredited, relPublishedAs, relPublishedBy, relContainsVolume},
+		profileBDManga: {relContainsWork, relCredited, relPublishedAs, relPublishedBy, relContainsVolume, relContainsPublication},
+		profileNovels:  {relContainsWork, relCredited, relPublishedAs, relPublishedBy, relContainsVolume, relContainsPublication},
 		profileMusic:   {relPerformedBy, relIssuedAs, relContainsTrack, relReleasedBy},
-		profileFilms:   {relReleasedAs, relCredited, relPublishedBy},
-		profileSeries:  {relBroadcastOn, relContainsSeason, relContainsEpisode, relReleasedAs, relIncludesEpisode, relCredited, relPublishedBy},
+		profileFilms:   {relReleasedAs, relCredited, relPublishedBy, relContainsPublication},
+		profileSeries:  {relBroadcastOn, relContainsSeason, relContainsEpisode, relReleasedAs, relIncludesEpisode, relCredited, relPublishedBy, relContainsPublication},
 		profileGames:   {relGameReleasedAs, relOnPlatform, relPublishedBy, relCredited, relContainsWork, relExtendedBy, relReworkedAs},
 	}
 
@@ -186,47 +189,49 @@ var (
 	// first (it may have been renamed on the instance), then by its technical name (type
 	// created by hand, outside the package).
 	packageIDs = map[string]uuid.UUID{
-		typeUniverse:       uuid.MustParse("b0000000-0000-0000-0000-000000000010"),
-		typeSaga:           uuid.MustParse("b0000000-0000-0000-0000-000000000011"),
-		typeManga:          uuid.MustParse("b0000000-0000-0000-0000-000000000012"),
-		typeComic:          uuid.MustParse("b0000000-0000-0000-0000-000000000013"),
-		typeEdition:        uuid.MustParse("b0000000-0000-0000-0000-000000000014"),
-		typeVolume:         uuid.MustParse("b0000000-0000-0000-0000-000000000015"),
-		typePerson:         uuid.MustParse("b0000000-0000-0000-0000-000000000016"),
-		typePublisher:      uuid.MustParse("b0000000-0000-0000-0000-000000000017"),
-		typeNovel:          uuid.MustParse("b0000000-0000-0000-0000-000000000018"),
-		relContainsWork:    uuid.MustParse("c0000000-0000-0000-0000-000000000011"),
-		relPublishedAs:     uuid.MustParse("c0000000-0000-0000-0000-000000000013"),
-		relContainsVolume:  uuid.MustParse("c0000000-0000-0000-0000-000000000015"),
-		typeArtist:         uuid.MustParse("b0000000-0000-0000-0000-000000000020"),
-		typeAlbum:          uuid.MustParse("b0000000-0000-0000-0000-000000000021"),
-		typeRelease:        uuid.MustParse("b0000000-0000-0000-0000-000000000022"),
-		typeTrack:          uuid.MustParse("b0000000-0000-0000-0000-000000000023"),
-		typeLabel:          uuid.MustParse("b0000000-0000-0000-0000-000000000024"),
-		relPerformedBy:     uuid.MustParse("c0000000-0000-0000-0000-000000000020"),
-		relIssuedAs:        uuid.MustParse("c0000000-0000-0000-0000-000000000021"),
-		relContainsTrack:   uuid.MustParse("c0000000-0000-0000-0000-000000000022"),
-		relReleasedBy:      uuid.MustParse("c0000000-0000-0000-0000-000000000023"),
-		typeFilm:           uuid.MustParse("b0000000-0000-0000-0000-000000000030"),
-		typeVideoRelease:   uuid.MustParse("b0000000-0000-0000-0000-000000000005"),
-		relReleasedAs:      uuid.MustParse("c0000000-0000-0000-0000-000000000004"),
-		relCredited:        uuid.MustParse("c0000000-0000-0000-0000-000000000030"),
-		relPublishedBy:     uuid.MustParse("c0000000-0000-0000-0000-000000000031"),
-		typeSeries:         uuid.MustParse("b0000000-0000-0000-0000-000000000001"),
-		typeBroadcaster:    uuid.MustParse("b0000000-0000-0000-0000-000000000002"),
-		typeSeason:         uuid.MustParse("b0000000-0000-0000-0000-000000000003"),
-		typeEpisode:        uuid.MustParse("b0000000-0000-0000-0000-000000000004"),
-		relBroadcastOn:     uuid.MustParse("c0000000-0000-0000-0000-000000000001"),
-		relContainsSeason:  uuid.MustParse("c0000000-0000-0000-0000-000000000002"),
-		relContainsEpisode: uuid.MustParse("c0000000-0000-0000-0000-000000000003"),
-		relIncludesEpisode: uuid.MustParse("c0000000-0000-0000-0000-000000000005"),
-		typeGame:           uuid.MustParse("b0000000-0000-0000-0000-000000000040"),
-		typeGameRelease:    uuid.MustParse("b0000000-0000-0000-0000-000000000041"),
-		typePlatform:       uuid.MustParse("b0000000-0000-0000-0000-000000000042"),
-		relGameReleasedAs:  uuid.MustParse("c0000000-0000-0000-0000-000000000040"),
-		relOnPlatform:      uuid.MustParse("c0000000-0000-0000-0000-000000000041"),
-		relExtendedBy:      uuid.MustParse("c0000000-0000-0000-0000-000000000042"),
-		relReworkedAs:      uuid.MustParse("c0000000-0000-0000-0000-000000000043"),
+		typeUniverse:            uuid.MustParse("b0000000-0000-0000-0000-000000000010"),
+		typeSaga:                uuid.MustParse("b0000000-0000-0000-0000-000000000011"),
+		typeManga:               uuid.MustParse("b0000000-0000-0000-0000-000000000012"),
+		typeComic:               uuid.MustParse("b0000000-0000-0000-0000-000000000013"),
+		typeEdition:             uuid.MustParse("b0000000-0000-0000-0000-000000000014"),
+		typeVolume:              uuid.MustParse("b0000000-0000-0000-0000-000000000015"),
+		typePerson:              uuid.MustParse("b0000000-0000-0000-0000-000000000016"),
+		typePublisher:           uuid.MustParse("b0000000-0000-0000-0000-000000000017"),
+		typeNovel:               uuid.MustParse("b0000000-0000-0000-0000-000000000018"),
+		typePublisherCollection: uuid.MustParse("b0000000-0000-0000-0000-000000000019"),
+		relContainsPublication:  uuid.MustParse("c0000000-0000-0000-0000-000000000018"),
+		relContainsWork:         uuid.MustParse("c0000000-0000-0000-0000-000000000011"),
+		relPublishedAs:          uuid.MustParse("c0000000-0000-0000-0000-000000000013"),
+		relContainsVolume:       uuid.MustParse("c0000000-0000-0000-0000-000000000015"),
+		typeArtist:              uuid.MustParse("b0000000-0000-0000-0000-000000000020"),
+		typeAlbum:               uuid.MustParse("b0000000-0000-0000-0000-000000000021"),
+		typeRelease:             uuid.MustParse("b0000000-0000-0000-0000-000000000022"),
+		typeTrack:               uuid.MustParse("b0000000-0000-0000-0000-000000000023"),
+		typeLabel:               uuid.MustParse("b0000000-0000-0000-0000-000000000024"),
+		relPerformedBy:          uuid.MustParse("c0000000-0000-0000-0000-000000000020"),
+		relIssuedAs:             uuid.MustParse("c0000000-0000-0000-0000-000000000021"),
+		relContainsTrack:        uuid.MustParse("c0000000-0000-0000-0000-000000000022"),
+		relReleasedBy:           uuid.MustParse("c0000000-0000-0000-0000-000000000023"),
+		typeFilm:                uuid.MustParse("b0000000-0000-0000-0000-000000000030"),
+		typeVideoRelease:        uuid.MustParse("b0000000-0000-0000-0000-000000000005"),
+		relReleasedAs:           uuid.MustParse("c0000000-0000-0000-0000-000000000004"),
+		relCredited:             uuid.MustParse("c0000000-0000-0000-0000-000000000030"),
+		relPublishedBy:          uuid.MustParse("c0000000-0000-0000-0000-000000000031"),
+		typeSeries:              uuid.MustParse("b0000000-0000-0000-0000-000000000001"),
+		typeBroadcaster:         uuid.MustParse("b0000000-0000-0000-0000-000000000002"),
+		typeSeason:              uuid.MustParse("b0000000-0000-0000-0000-000000000003"),
+		typeEpisode:             uuid.MustParse("b0000000-0000-0000-0000-000000000004"),
+		relBroadcastOn:          uuid.MustParse("c0000000-0000-0000-0000-000000000001"),
+		relContainsSeason:       uuid.MustParse("c0000000-0000-0000-0000-000000000002"),
+		relContainsEpisode:      uuid.MustParse("c0000000-0000-0000-0000-000000000003"),
+		relIncludesEpisode:      uuid.MustParse("c0000000-0000-0000-0000-000000000005"),
+		typeGame:                uuid.MustParse("b0000000-0000-0000-0000-000000000040"),
+		typeGameRelease:         uuid.MustParse("b0000000-0000-0000-0000-000000000041"),
+		typePlatform:            uuid.MustParse("b0000000-0000-0000-0000-000000000042"),
+		relGameReleasedAs:       uuid.MustParse("c0000000-0000-0000-0000-000000000040"),
+		relOnPlatform:           uuid.MustParse("c0000000-0000-0000-0000-000000000041"),
+		relExtendedBy:           uuid.MustParse("c0000000-0000-0000-0000-000000000042"),
+		relReworkedAs:           uuid.MustParse("c0000000-0000-0000-0000-000000000043"),
 	}
 )
 

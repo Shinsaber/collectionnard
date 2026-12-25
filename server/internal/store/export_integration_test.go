@@ -50,7 +50,7 @@ func counts(rep *model.ImportReport, entity string) model.ImportCounts {
 
 func TestExportCatalog_Seed(t *testing.T) {
 	cat := exportNow(t, seededStore(t, "colec_test_export"))
-	if cat.Format != model.CatalogFormat || len(cat.ItemTypes) != 11 || len(cat.RelationTypes) != 12 || // tv + video + common
+	if cat.Format != model.CatalogFormat || len(cat.ItemTypes) != 12 || len(cat.RelationTypes) != 13 || // tv + video + common
 		len(cat.CollectionTypes) != 3 || len(cat.Items) != 8 || len(cat.Relations) != 10 {
 		t.Fatalf("unexpected sizes: %d types, %d relation types, %d collection types, %d items, %d relations",
 			len(cat.ItemTypes), len(cat.RelationTypes), len(cat.CollectionTypes), len(cat.Items), len(cat.Relations))
@@ -412,7 +412,7 @@ func TestSeedBDManga_Valid(t *testing.T) {
 	if err != nil || len(rep.Errors) != 0 {
 		t.Fatalf("seed BD invalid: %v %+v", err, rep.Errors)
 	}
-	if c := counts(rep, model.EntityItems); c.Unchanged != 8+21+13 { // TV, BD / Manga, romans
+	if c := counts(rep, model.EntityItems); c.Unchanged != 8+21+15 { // TV, BD / Manga, romans
 		t.Errorf("items: %+v", c)
 	}
 
@@ -421,5 +421,32 @@ func TestSeedBDManga_Valid(t *testing.T) {
 	rels, err := bd.ListItemRelations(ctx, uderzo, nil)
 	if err != nil || len(rels) != 1 || string(rels[0].Attributes) != `{"roles": ["writer", "artist"]}` {
 		t.Errorf("credited roles: %v %+v", err, rels)
+	}
+
+	// Version 1.0, lot 8e: a publisher's collection groups the volumes of a collection, by
+	// their number in it, next to their edition.
+	u2, err := bd.CreateUser(ctx, "folio", "folio@example.org", "x", model.RoleUser)
+	if err != nil {
+		t.Fatal(err)
+	}
+	col, err := bd.CreateCollection(ctx, u2.ID, model.CollectionCreate{
+		CollectionTypeID: uuid.MustParse("d0000000-0000-0000-0000-000000000001"), Name: "Poches"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, n := range []string{"211", "209"} {
+		if _, err := bd.AddCollectionItem(ctx, col.ID, model.CollectionItemAdd{
+			ItemID: uuid.MustParse("e0000000-0000-0000-0000-000000000" + n), Attributes: []byte("{}")}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	publisherCollection := uuid.MustParse("b0000000-0000-0000-0000-000000000019")
+	types, err := bd.ListCollectionGroupings(ctx, col.ID)
+	if err != nil || len(types) != 2 || types[1].ID != publisherCollection {
+		t.Errorf("groupings: %v %+v", err, types)
+	}
+	groups, _, err := bd.ListCollectionGroups(ctx, col.ID, publisherCollection, store.CollectionItemFilters{})
+	if err != nil || len(groups) != 1 || groups[0].Owned != 2 || groups[0].Total != 3 {
+		t.Fatalf("groups: %v %+v", err, groups)
 	}
 }

@@ -3745,7 +3745,7 @@ components:
           description: Identifiant du nœud (`wikidata:Q…`, `bnf:cb…`, `publisher:<nom>`, `work:…`, `universe:…`, `item:<id>`).
         role:
           type: string
-          enum: [work, universe, person, edition, season, publisher, volume]
+          enum: [work, universe, person, edition, season, publisher, collection, volume]
           description: Vocabulaire du connecteur ; `season` = saison d'une série (ses épisodes ont le rôle `volume`), `universe` = aussi la diffusion d'une série.
         item_type_id: { type: string, format: uuid }
         attributes: { type: object, additionalProperties: true }

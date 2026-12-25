@@ -26,7 +26,7 @@ Série (tv) ──released_as ──▶ Édition vidéo ──includes_episode {
 | Type           | UUID     | Attributs |
 | -------------- | -------- | --------- |
 | `Film`         | `b…0030` | `title`* (texte par langue), `original_title`, `kind` (feature, animated, documentary, short, tv_film), `release_year`, `duration` (min), `countries` (ISO 3166-1), `original_language`, `genres` (29 genres, libellés Wikidata vérifiés), `description` (texte par langue), `images` (affiche 2/3) |
-| `VideoRelease` | `b…0005` | `title`* (texte par langue), `formats` (un ou plusieurs : dvd, blu_ray, uhd_blu_ray, vhs, hd_dvd, laserdisc, other), `disc_count`, `region`, `edition`, `collection`, `collection_number`, `packaging` (keep_case, steelbook, digipak, slipcase, box_set, cardboard, other), `release_date`, `release_year`, `barcode` (liste : un par réédition), `duration` (min), `audio_languages`, `subtitle_languages`, `aspect_ratio`, `notes` (contenu, bonus), `back_cover` (texte au dos, `x-third-party` : hors de la licence du catalogue, lu en photo, M6), `images` (recto, verso, disque) |
+| `VideoRelease` | `b…0005` | `title`* (texte par langue), `formats` (un ou plusieurs : dvd, blu_ray, uhd_blu_ray, vhs, hd_dvd, laserdisc, other), `disc_count`, `region`, `edition`, `packaging` (keep_case, steelbook, digipak, slipcase, box_set, cardboard, other), `release_date`, `release_year`, `barcode` (liste : un par réédition), `duration` (min), `audio_languages`, `subtitle_languages`, `aspect_ratio`, `notes` (contenu, bonus), `back_cover` (texte au dos, `x-third-party` : hors de la licence du catalogue, lu en photo, M6), `images` (recto, verso, disque) |
 
 `external_ids` : `wikidata`, `bnf_ark` (notice d'œuvre BnF), `imdb` pour le film ; `bnf_ark` pour l'édition. `sources` :
 `[{ source: wikidata|bnf|manual, retrieved_at }]`.
@@ -38,6 +38,7 @@ Série (tv) ──released_as ──▶ Édition vidéo ──includes_episode {
 | `released_as`  | `c…0004` | Film / Série → Édition vidéo | `order` (rang dans un coffret) |
 | `credited`     | `c…0030` | Film → Personne              | `roles`* (director, writer, actor, composer, cinematographer, producer, film_editor), `character`, `order` |
 | `published_by` | `c…0031` | Édition vidéo → Éditeur      | `roles` (publisher, distributor) — seule place de l'éditeur, le texte libre a disparu |
+| `contains_publication` | `c…0018` | Collection d'éditeur (common) → Édition vidéo | `order` (numéro, facultatif) |
 
 ## Sources
 
@@ -51,7 +52,7 @@ Vérifié le 2026-10-17 (voir [`docs/sources-externes.md`](../sources-externes.m
 | `countries`, langue         | `P495` → `P297`, `P364` → `P218`                             | —                                                      |
 | Notice d'œuvre BnF          | `P268` (ex. `14404106q`)                                     | 500 `$3` des éditions ; index `bib.work2bib`           |
 | `credited`                  | `P57` réalisation, `P58` scénario, `P86` musique, `P344` image, `P161` interprétation (ordre de l'élément) | 702 `$4` : 300 réalisation, 690 scénario, 230 musique, 005 interprétation |
-| Édition                     | —                                                            | 073 EAN, 200 `$a` titre et `$e` mention (« édition limitée »), 205 mention, 215 support (« DVD vidéo », « BD vidéo » = Blu-ray, « cass. vidéo (VHS) ») / disques / zone / durée, 101 langues (`$a` audio, `$c` originale, `$j` sous-titres), 225 collection et numéro, 300 contenu, 712 `$4` 650 éditeur, 310 distributeur (à défaut 210 `$c`) |
+| Édition                     | —                                                            | 073 EAN, 200 `$a` titre et `$e` mention (« édition limitée »), 205 mention, 215 support (« DVD vidéo », « BD vidéo » = Blu-ray, « cass. vidéo (VHS) ») / disques / zone / durée, 101 langues (`$a` audio, `$c` originale, `$j` sous-titres), 410 collection d'éditeur et numéro, 300 contenu, 712 `$4` 650 éditeur, 310 distributeur (à défaut 210 `$c`) |
 
 ## Import (connecteur `films`)
 

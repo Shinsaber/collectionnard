@@ -105,7 +105,9 @@ const (
 	NodeEdition   = "edition"
 	NodePublisher = "publisher"
 	NodeVolume    = "volume"
-	NodeSeason    = "season" // a season of a series, with its episodes (role volume)
+	// NodeCollection: a collection of the publisher (Folio), with its parent edition.
+	NodeCollection = "collection"
+	NodeSeason     = "season" // a season of a series, with its episodes (role volume)
 )
 
 // Status of a node against the catalogue.

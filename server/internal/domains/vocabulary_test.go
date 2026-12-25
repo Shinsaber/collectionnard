@@ -22,6 +22,8 @@ var replacedKeys = map[string]string{
 	"first_publication_year": "release_year",
 	"first_release_year":     "release_year",
 	"publisher":              "la relation published_by",
+	"collection":             "la relation contains_publication",
+	"collection_number":      "la relation contains_publication",
 }
 
 const (

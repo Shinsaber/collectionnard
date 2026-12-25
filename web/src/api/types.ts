@@ -1342,6 +1342,7 @@ export type ExternalNodeRole =
   | "edition"
   | "season"
   | "publisher"
+  | "collection"
   | "volume";
 
 export type ExternalNodeStatus = "new" | "update" | "unchanged";
