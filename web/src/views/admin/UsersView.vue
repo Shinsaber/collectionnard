@@ -9,7 +9,13 @@
     <section class="rounded-2xl bg-surface p-5 shadow-card">
       <!-- Une ligne par compte, qui passe à la ligne sur un écran étroit : un tableau y laissait ses actions hors de
            vue (version 1.0, lot 8). -->
+      <LoadError
+        v-if="loadError"
+        :error="loadError"
+        @retry="load(wantedPage)"
+      />
       <ul
+        v-else
         v-loading="loading"
         class="flex flex-col divide-y divide-line"
         data-test="users"
@@ -129,6 +135,7 @@ import { useAuthStore } from "@/stores/auth";
 import { useNotify } from "@/composables/useNotify";
 import { useConfirmDialog } from "@/composables/useConfirmDialog";
 import { useReasonPrompt } from "@/composables/useReasonPrompt";
+import LoadError from "@/components/common/LoadError.vue";
 import PageHeader from "@/components/common/PageHeader.vue";
 import InvitationsCard from "@/components/account/InvitationsCard.vue";
 import ReservedNameCard from "@/components/account/ReservedNameCard.vue";
@@ -147,6 +154,10 @@ const total = ref(0);
 const page = ref(1);
 const perPage = 50;
 const loading = ref(true);
+/** Échec du chargement, montré à la place de la liste (audit U-027). */
+const loadError = ref<unknown>(null);
+/** Page demandée : `page` ne change qu'une fois chargée. */
+const wantedPage = ref(1);
 const link = ref("");
 const linkFor = ref("");
 const linkExpires = ref<string | undefined>();
@@ -158,13 +169,15 @@ function isSelf(u: User): boolean {
 
 async function load(p = page.value) {
   loading.value = true;
+  loadError.value = null;
+  wantedPage.value = p;
   try {
     const res = await userApi.list({ page: p, per_page: perPage });
     users.value = res.data;
     total.value = res.total;
     page.value = p;
   } catch (e) {
-    notifyError(e);
+    loadError.value = e;
   } finally {
     loading.value = false;
   }

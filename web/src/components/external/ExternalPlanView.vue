@@ -8,6 +8,17 @@
       }}
     </p>
 
+    <ElAlert
+      v-for="source in plan.unavailable_sources ?? []"
+      :key="source"
+      class="mb-4"
+      type="warning"
+      show-icon
+      :closable="false"
+      :title="t(`admin.external.unavailableSources.${source}`)"
+      data-test="plan-unavailable"
+    />
+
     <section v-if="groups.main.length > 0" class="mb-6">
       <h3 class="font-semibold text-ink mb-2">
         {{ t(`admin.external.connectors.${connector}.groupMain`) }}

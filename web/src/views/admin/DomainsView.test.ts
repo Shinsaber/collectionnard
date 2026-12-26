@@ -152,6 +152,21 @@ describe("DomainsView", () => {
     w.unmount();
   });
 
+  // Audit U-027 : un échec laissait la page vide, sous un message éphémère.
+  it("des domaines qui ne se chargent pas : l'échec est dit, et « Réessayer » recharge", async () => {
+    api.list.mockRejectedValueOnce(new Error("réseau"));
+    api.list.mockResolvedValue([info("books", "Livres")]);
+    const w = mount(DomainsView, { global: { plugins: [ElementPlus] } });
+    await flushPromises();
+    expect(w.get('[data-test="load-error"]').text()).toContain(
+      "Chargement impossible",
+    );
+    await w.get('[data-test="load-retry"]').trigger("click");
+    await flushPromises();
+    expect(w.find('[data-test="load-error"]').exists()).toBe(false);
+    expect(w.text()).toContain("Livres");
+  });
+
   // Audit C-015 : le champ était dans le modèle Go et la spec, pas dans types.ts ni sur la page.
   it("affiche le nombre de types d'avis d'un paquet", async () => {
     api.list.mockResolvedValue([

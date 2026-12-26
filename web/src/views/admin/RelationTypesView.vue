@@ -3,7 +3,7 @@
     <PageHeader
       :title="t('admin.relationTypes.title')"
       :meta="
-        pag.loading.value
+        pag.loading.value || loadError
           ? undefined
           : t('admin.shared.typeCount', pag.total.value)
       "
@@ -16,7 +16,9 @@
       </template>
     </PageHeader>
 
+    <LoadError v-if="loadError" :error="loadError" @retry="load" />
     <AdminTypeList
+      v-else
       :rows="rows"
       :loading="pag.loading.value"
       :base-path="BASE"
@@ -36,7 +38,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted } from "vue";
+import { computed, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
 import { relationTypeApi } from "@/api/client";
@@ -47,6 +49,7 @@ import { useConfirmDialog } from "@/composables/useConfirmDialog";
 import { useMetaTypes } from "@/stores/metaTypes";
 import { useLang } from "@/composables/useLang";
 import { typeDescription, typeTitle } from "@/lib/schema";
+import LoadError from "@/components/common/LoadError.vue";
 import PageHeader from "@/components/common/PageHeader.vue";
 import AdminTypeList, {
   type AdminTypeRow,
@@ -63,6 +66,8 @@ const pag = usePagination(relationTypeApi.list);
 // Page de la liste dans l'URL : l'éditeur d'un type y ramène (audit U-029).
 const page = useQueryState("page", 1);
 pag.goToPage(page.value);
+/** Échec du chargement, montré à la place de la liste (audit U-027). */
+const loadError = ref<unknown>(null);
 const metaTypes = useMetaTypes();
 const { lang } = useLang();
 
@@ -98,7 +103,8 @@ onMounted(() => {
 });
 
 function load() {
-  pag.load().catch((e) => notifyError(e, t("admin.shared.loadFailed")));
+  loadError.value = null;
+  pag.load().catch((e) => (loadError.value = e));
 }
 
 function onPageChange(p: number) {

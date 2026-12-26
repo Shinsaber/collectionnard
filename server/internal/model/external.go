@@ -132,6 +132,9 @@ type ExternalPlan struct {
 	Relations   []ExternalRelation `json:"relations"`
 	// Placement is set when the work of each edition, and the universe, can be chosen.
 	Placement *ExternalPlacementTypes `json:"placement,omitempty"`
+	// UnavailableSources names the secondary sources that did not answer: the
+	// plan lacks what they complete (key of `sources`: "tvmaze").
+	UnavailableSources []string `json:"unavailable_sources,omitempty"`
 }
 
 // ExternalNode is an item to create or complete. Attributes are those that

@@ -302,7 +302,7 @@ func (p *planner) company(ctx context.Context, e *wikidata.Entity, parent string
 	a := map[string]any{
 		"name":         name,
 		"description":  i18n(e.Descriptions),
-		"external_ids": map[string]any{"wikidata": e.ID},
+		"external_ids": externalIDs(e),
 		"sources":      p.sources("wikidata"),
 	}
 	if w, _ := e.Text(pWebsite); strings.HasPrefix(w, "http") {

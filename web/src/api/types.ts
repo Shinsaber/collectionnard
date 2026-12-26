@@ -1378,6 +1378,8 @@ export interface ExternalPlan {
   relations: ExternalRelation[];
   /** Présent quand l'œuvre de chaque édition et l'univers se choisissent. */
   placement?: { work_type_ids: string[]; universe_type_id: string };
+  /** Sources d'appoint sans réponse : l'aperçu n'a pas ce qu'elles complètent. */
+  unavailable_sources?: "tvmaze"[];
 }
 
 /** Rapport de POST /external/{connector}/import : celui de /import + l'id de chaque item écrit. */

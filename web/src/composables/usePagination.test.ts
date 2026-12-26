@@ -30,16 +30,15 @@ describe("usePagination", () => {
     expect(p.loading.value).toBe(false);
   });
 
-  it("onPage convertit l'index 0-based de PrimeVue en page 1-based", async () => {
+  it("goToPage choisit la page que charge l'appel suivant", async () => {
     const fetchFn = vi.fn().mockResolvedValue(response([], 0));
     const p = usePagination<string>(fetchFn);
 
-    p.onPage({ page: 2, rows: 50 });
+    p.goToPage(3);
     await p.load();
 
     expect(p.page.value).toBe(3);
-    expect(p.perPage.value).toBe(50);
-    expect(fetchFn).toHaveBeenLastCalledWith({ page: 3, per_page: 50 });
+    expect(fetchFn).toHaveBeenLastCalledWith({ page: 3, per_page: 20 });
   });
 
   it("remet loading à false même en cas d'erreur", async () => {

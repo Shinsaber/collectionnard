@@ -216,12 +216,25 @@ describe("RecommendationsView", () => {
     w.unmount();
   });
 
-  it("signale une liste qui ne se charge pas", async () => {
-    api.mine.mockRejectedValue(new Error("réseau"));
+  // Audit U-027 : un échec s'affichait « Aucune recommandation reçue ».
+  it("une liste qui ne se charge pas ne passe pas pour vide ; « Réessayer » recharge", async () => {
+    api.mine.mockRejectedValueOnce(new Error("réseau"));
     const w = await mountView();
-    expect(errorShown()).toContain("réseau");
-    expect(w.text()).toContain("Aucune recommandation reçue pour l'instant.");
+    expect(w.get('[data-test="load-error"]').text()).toContain("réseau");
+    expect(w.text()).not.toContain("Aucune recommandation reçue");
     expect(api.markRead).not.toHaveBeenCalled();
+    await w.get('[data-test="load-retry"]').trigger("click");
+    await flushPromises();
+    expect(w.find('[data-test="load-error"]').exists()).toBe(false);
+    expect(w.findAll('[data-test="recommendation"]')).toHaveLength(2);
+    w.unmount();
+  });
+
+  it("garde la liste affichée quand la marquer lue échoue, et le signale", async () => {
+    api.markRead.mockRejectedValue(new Error("refusé"));
+    const w = await mountView();
+    expect(errorShown()).toContain("refusé");
+    expect(w.findAll('[data-test="recommendation"]')).toHaveLength(2);
     w.unmount();
   });
 

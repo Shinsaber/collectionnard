@@ -17,8 +17,8 @@
   profil signalé ou masqué y reste rattaché à son compte, nom affiché et présentation compris, même après la
   suppression du compte, le temps indiqué plus bas : la décision doit pouvoir être justifiée. Pour faire respecter les
   règles et répondre aux signalements (intérêt légitime, obligations de l'hébergeur).
-- **Sécurité** : journaux techniques (adresse IP, date, page demandée, résultat) et limites de débit. Pour protéger
-  le service (intérêt légitime).
+- **Sécurité** : journaux techniques (adresse IP, date, page demandée, résultat, navigateur et système annoncés par
+  votre appareil) et limites de débit. Pour protéger le service (intérêt légitime).
 - **Nom d'un compte supprimé** : réservé, pour qu'aucun autre membre ne le reprenne et ne se fasse passer pour son
   ancien titulaire (intérêt légitime).
 - **Identification des auteurs de contenus** : pour chaque contenu créé, modifié ou supprimé (modifications du
@@ -32,7 +32,8 @@ Aucune donnée n'est vendue, utilisée pour de la publicité ou du profilage, ni
 ## Destinataires
 
 Les données sont hébergées par [hébergeur], dans l'Union européenne ; aucune n'en sort. Les autres membres ne voient
-que ce que vos réglages de visibilité leur montrent. Les recherches dans les sources ouvertes (Wikidata, BnF,
+que ce que vos réglages de visibilité leur montrent. Un avis anonyme reste sans nom pour eux ; s'il est signalé, les
+modérateurs et les administrateurs en voient l'auteur. Les recherches dans les sources ouvertes (Wikidata, BnF,
 MusicBrainz, TVmaze) sont faites par le serveur : elles ne transmettent ni votre identité ni votre adresse IP.
 
 ## Durées de conservation
@@ -71,5 +72,6 @@ est élevé.
 Le site ne dépose aucun cookie de mesure d'audience ni de publicité, et ne charge aucune ressource d'un autre site. Il
 garde sur votre appareil seulement ce qui est nécessaire au service : votre session, vos préférences et, si vous la
 demandez, la copie hors ligne de vos collections. Votre session tient dans un cookie, `__Secure-colec_refresh`, que
-seul le serveur lit (HttpOnly) et qui ne sert qu'à vous garder connecté : 30 jours au plus, effacé à la déconnexion.
-Ces stockages sont exemptés de consentement ; la liste complète suit.
+seul le serveur lit (HttpOnly) et qui ne sert qu'à vous garder connecté : il expire après 30 jours sans visite, chaque
+visite faisant repartir ce délai, et la déconnexion l'efface. Ces stockages sont exemptés de consentement ; la liste
+complète suit.

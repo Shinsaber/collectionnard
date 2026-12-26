@@ -54,7 +54,7 @@ info:
 
     Les erreurs de validation (422) retournent le détail des champs invalides
     selon le JSON Schema du type concerné.
-  version: 0.1.0
+  version: 1.0.0
   contact:
     name: Collectionnard
   license:
@@ -3780,6 +3780,12 @@ components:
           properties:
             work_type_ids: { type: array, items: { type: string, format: uuid }, description: Types possibles d'une œuvre. }
             universe_type_id: { type: string, format: uuid }
+        unavailable_sources:
+          type: array
+          description: |
+            Sources d'appoint qui n'ont pas répondu : l'aperçu est fait sans elles et n'a pas ce qu'elles complètent.
+            Absent quand toutes ont répondu. Une source principale injoignable donne 502 `external_unavailable`.
+          items: { type: string, enum: [tvmaze] }
     ExternalImportReport:
       allOf:
         - $ref: "#/components/schemas/ImportReport"

@@ -3,7 +3,7 @@
     <PageHeader
       :title="t('collections.list.title')"
       :meta="
-        pag.loading.value
+        pag.loading.value || loadError
           ? undefined
           : t('collections.list.count', pag.total.value)
       "
@@ -38,6 +38,7 @@
     </ElSelect>
 
     <AppSpinner v-if="pag.loading.value" />
+    <LoadError v-else-if="loadError" :error="loadError" @retry="load" />
 
     <!-- Cartes : le titre est un lien étendu à toute la carte ; modifier et supprimer sont dans la page
          de la collection, la place libérée va au compteur d'items (retours v0.4.0). -->
@@ -197,6 +198,7 @@ import { useNotify } from "@/composables/useNotify";
 import { useMetaTypes } from "@/stores/metaTypes";
 import { typeTitle } from "@/lib/schema";
 import AppSpinner from "@/components/common/AppSpinner.vue";
+import LoadError from "@/components/common/LoadError.vue";
 import PageHeader from "@/components/common/PageHeader.vue";
 import NavIcon from "@/components/layout/NavIcon.vue";
 import CollectionImportDialog from "@/components/collection/CollectionImportDialog.vue";
@@ -212,6 +214,8 @@ const pag = usePagination(collectionApi.list);
 const metaTypes = useMetaTypes();
 const collectionTypes = computed(() => metaTypes.collectionTypes);
 const filterTypeId = ref<string>();
+/** Échec du chargement, montré à la place de la liste (audit U-027). */
+const loadError = ref<unknown>(null);
 const isMobile = useMediaQuery(MOBILE_QUERY);
 
 const dialogVisible = ref(false);
@@ -247,9 +251,10 @@ onMounted(async () => {
 });
 
 function load() {
+  loadError.value = null;
   pag
     .load(filterTypeId.value ? { collection_type_id: filterTypeId.value } : {})
-    .catch((e) => notifyError(e, t("collections.loadFailed")));
+    .catch((e) => (loadError.value = e));
 }
 
 function reload() {

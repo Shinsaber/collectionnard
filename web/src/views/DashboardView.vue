@@ -24,29 +24,37 @@
 
     <template v-else>
       <!-- Chiffres clés -->
-      <div
-        v-if="stats"
-        class="mb-7 grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4"
-      >
-        <div
-          v-for="s in statTiles"
-          :key="s.label"
-          class="flex flex-col gap-1.5 rounded-2xl bg-surface px-4 py-3.5 shadow-card lg:px-5 lg:py-4.5"
-        >
-          <span
-            class="font-mono text-[11px] uppercase tracking-wider text-muted"
-            >{{ s.label }}</span
+      <div class="mb-7" data-test="dashboard-stats">
+        <AppSpinner v-if="stats.loading" />
+        <LoadError
+          v-else-if="stats.error"
+          :error="stats.error"
+          @retry="stats.load"
+        />
+        <div v-else class="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+          <div
+            v-for="s in statTiles"
+            :key="s.label"
+            class="flex flex-col gap-1.5 rounded-2xl bg-surface px-4 py-3.5 shadow-card lg:px-5 lg:py-4.5"
           >
-          <span
-            class="text-[28px] font-extrabold leading-none tracking-tight lg:text-4xl"
-            >{{ s.value.toLocaleString(lang) }}</span
-          >
+            <span
+              class="font-mono text-[11px] uppercase tracking-wider text-muted"
+              >{{ s.label }}</span
+            >
+            <span
+              class="text-[28px] font-extrabold leading-none tracking-tight lg:text-4xl"
+              >{{ s.value.toLocaleString(lang) }}</span
+            >
+          </div>
         </div>
       </div>
 
       <div class="flex flex-wrap items-start gap-6">
         <!-- Ajoutés récemment -->
-        <section class="flex min-w-0 flex-[3_1_480px] flex-col gap-3">
+        <section
+          class="flex min-w-0 flex-[3_1_480px] flex-col gap-3"
+          data-test="dashboard-recent"
+        >
           <div class="flex items-baseline justify-between gap-3">
             <h2 class="text-lg font-extrabold tracking-tight lg:text-xl">
               {{ t("dashboard.recent") }}
@@ -57,15 +65,25 @@
               >{{ t("dashboard.seeCatalog") }} →</RouterLink
             >
           </div>
+          <AppSpinner v-if="recent.loading" />
+          <LoadError
+            v-else-if="recent.error"
+            :error="recent.error"
+            @retry="recent.load"
+          />
           <p
-            v-if="recent.length === 0"
+            v-else-if="recent.data.length === 0"
             class="rounded-2xl bg-surface p-5 text-sm text-muted shadow-card"
           >
             {{ t("dashboard.noItems") }}
           </p>
           <!-- Mobile : rangée de jaquettes qui défile ; plus large : liste. -->
           <ul class="-mr-4 flex gap-3 overflow-x-auto pr-4 pb-2.5 md:hidden">
-            <li v-for="item in recent" :key="item.id" class="w-24 shrink-0">
+            <li
+              v-for="item in recent.data"
+              :key="item.id"
+              class="w-24 shrink-0"
+            >
               <RouterLink
                 :to="`/items/${item.id}`"
                 class="flex flex-col gap-1.5 text-ink"
@@ -79,7 +97,7 @@
             </li>
           </ul>
           <ul class="hidden flex-col gap-2.5 md:flex">
-            <li v-for="item in recent" :key="item.id">
+            <li v-for="item in recent.data" :key="item.id">
               <RouterLink
                 :to="`/items/${item.id}`"
                 class="flex items-center gap-3.5 rounded-2xl bg-surface py-2.5 pr-4 pl-2.5 text-ink shadow-card"
@@ -102,7 +120,10 @@
           </ul>
         </section>
 
-        <section class="flex min-w-0 flex-[2_1_320px] flex-col gap-3">
+        <section
+          class="flex min-w-0 flex-[2_1_320px] flex-col gap-3"
+          data-test="dashboard-collections"
+        >
           <!-- Mes collections -->
           <div class="flex items-baseline justify-between gap-3">
             <h2 class="text-lg font-extrabold tracking-tight lg:text-xl">
@@ -114,14 +135,20 @@
               >{{ t("dashboard.seeCollections") }} →</RouterLink
             >
           </div>
+          <AppSpinner v-if="collections.loading" />
+          <LoadError
+            v-else-if="collections.error"
+            :error="collections.error"
+            @retry="collections.load"
+          />
           <p
-            v-if="collections.length === 0"
+            v-else-if="collections.data.length === 0"
             class="rounded-2xl bg-surface p-5 text-sm text-muted shadow-card"
           >
             {{ t("dashboard.noCollections") }}
           </p>
           <ul class="flex flex-col gap-2.5">
-            <li v-for="c in collections" :key="c.id">
+            <li v-for="c in collections.data" :key="c.id">
               <RouterLink
                 :to="`/collections/${c.id}`"
                 class="flex items-center gap-3.5 rounded-2xl bg-surface px-4 py-3 text-ink shadow-card"
@@ -194,7 +221,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
+import { computed, onMounted, ref, shallowReactive } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
 import { collectionApi, itemApi, statsApi } from "@/api/client";
@@ -204,6 +231,7 @@ import { useNotify } from "@/composables/useNotify";
 import { useMetaTypes } from "@/stores/metaTypes";
 import { itemLabel, typeTitle } from "@/lib/schema";
 import AppSpinner from "@/components/common/AppSpinner.vue";
+import LoadError from "@/components/common/LoadError.vue";
 import PageHeader from "@/components/common/PageHeader.vue";
 import ItemCover from "@/components/item/ItemCover.vue";
 import NavIcon from "@/components/layout/NavIcon.vue";
@@ -216,9 +244,40 @@ const auth = useAuthStore();
 const router = useRouter();
 const metaTypes = useMetaTypes();
 
-const stats = ref<Stats | null>(null);
-const recent = ref<Item[]>([]);
-const collections = ref<Collection[]>([]);
+/** Bloc de la page : chargé et relancé seul, son échec dit à sa place (audit U-027). */
+function useBlock<T>(empty: T, fetchData: () => Promise<T>) {
+  const block = shallowReactive({
+    data: empty,
+    error: null as unknown,
+    loading: false,
+    async load() {
+      block.loading = true;
+      block.error = null;
+      try {
+        block.data = await fetchData();
+      } catch (e) {
+        block.error = e;
+      } finally {
+        block.loading = false;
+      }
+    },
+  });
+  return block;
+}
+
+const stats = useBlock<Stats | null>(null, () => statsApi.get());
+const recent = useBlock<Item[]>([], async () => {
+  const res = await itemApi.list({
+    per_page: 5,
+    sort: "-created_at",
+    listed: true,
+  });
+  return res.data ?? [];
+});
+const collections = useBlock<Collection[]>([], async () => {
+  const res = await collectionApi.list({ per_page: 5 });
+  return res.data ?? [];
+});
 const loading = ref(true);
 const search = ref("");
 
@@ -231,7 +290,7 @@ const today = computed(() =>
 );
 
 const statTiles = computed(() => {
-  const s = stats.value;
+  const s = stats.data;
   if (!s) return [];
   return [
     { label: t("dashboard.totalItems"), value: s.total_items },
@@ -250,7 +309,7 @@ const allTypes = ref(false);
  * l'API, réglé par l'admin) ; barres relatives au maximum.
  */
 const byType = computed(() => {
-  const rows = stats.value?.items_by_type ?? [];
+  const rows = stats.data?.items_by_type ?? [];
   const max = Math.max(1, ...rows.map((r) => r.count));
   return rows.map((r) => ({
     id: r.type_id,
@@ -288,17 +347,7 @@ function goSearch() {
 onMounted(async () => {
   // Méta-types en parallèle : tant qu'ils manquent, les noms bruts s'affichent.
   metaTypes.loadItemTypes().catch((e) => notifyError(e));
-  const [s, r, c] = await Promise.allSettled([
-    statsApi.get(),
-    itemApi.list({ per_page: 5, sort: "-created_at", listed: true }),
-    collectionApi.list({ per_page: 5 }),
-  ]);
-  if (s.status === "fulfilled") stats.value = s.value;
-  else notifyError(s.reason, t("dashboard.statsUnavailable"));
-  if (r.status === "fulfilled") recent.value = r.value.data ?? [];
-  else notifyError(r.reason);
-  if (c.status === "fulfilled") collections.value = c.value.data ?? [];
-  else notifyError(c.reason);
+  await Promise.all([stats.load(), recent.load(), collections.load()]);
   loading.value = false;
 });
 </script>

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -229,5 +230,69 @@ func TestSeriesSeasonNumberCorrected(t *testing.T) {
 	}
 	if len(file.Relations) != 1 || file.Relations[0].TargetItemID != ids[seasonKey] || jsonValue(t, file.Relations[0].Attributes, "order") != 7.0 {
 		t.Errorf("relations: %+v", file.Relations)
+	}
+}
+
+// Origine : relecture de la documentation de la 1.0. TVmaze ne fait que compléter Wikidata : sa panne faisait échouer
+// tout l'aperçu (502). Il reste fait de Wikidata, et dit la source qui manque.
+func TestSeriesPreviewWithoutTVmaze(t *testing.T) {
+	req := model.ExternalImportRequest{Work: breakingBad, Editions: []string{bbS1DVD}}
+	for name, down := range map[string]string{"whole source": "/tvmaze/", "episodes only": "/tvmaze/shows/169/episodes"} {
+		t.Run(name, func(t *testing.T) {
+			src := connectorstest.NewSources(t)
+			src.TVDown.Store(down)
+			conn := src.SeriesConnector(connectorstest.NewCatalog(t))
+			plan, err := conn.Preview(context.Background(), req)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !slices.Equal(plan.UnavailableSources, []string{"tvmaze"}) {
+				t.Errorf("unavailable sources: %v", plan.UnavailableSources)
+			}
+			count := map[string]int{}
+			for _, n := range plan.Nodes {
+				count[n.Role]++
+			}
+			if count[model.NodeSeason] != 5 || count[model.NodeVolume] != 46 || count[model.NodeEdition] != 1 {
+				t.Errorf("nodes by role: %v", count)
+			}
+		})
+	}
+}
+
+func TestSeriesPreviewStopsWithItsRequest(t *testing.T) {
+	src := connectorstest.NewSources(t)
+	conn := src.SeriesConnector(connectorstest.NewCatalog(t))
+	ctx, cancel := context.WithCancel(context.Background())
+	src.OnTV = cancel // the request ends while TVmaze answers
+	if _, err := conn.Preview(ctx, model.ExternalImportRequest{Work: breakingBad}); err == nil {
+		t.Error("a plan cut short by the end of its request is returned as complete")
+	}
+}
+
+// Un épisode de TVmaze choisi dans l'aperçu, puis la source en panne à l'import : 502, pas « clé inconnue ».
+func TestSeriesImportWithoutTVmaze(t *testing.T) {
+	src := connectorstest.NewSources(t)
+	cat := connectorstest.NewCatalog(t)
+	plan, err := src.SeriesConnector(cat).Preview(context.Background(), model.ExternalImportRequest{Work: breakingBad})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(plan.UnavailableSources) != 0 {
+		t.Errorf("unavailable sources: %v", plan.UnavailableSources)
+	}
+	i := slices.IndexFunc(plan.Nodes, func(n model.ExternalNode) bool { return strings.HasPrefix(n.Key, "tvmaze:") })
+	src.TVDown.Store("/tvmaze/")
+	// A new connector: the answers of the first one are cached.
+	_, _, err = src.SeriesConnector(cat).Build(context.Background(), model.ExternalImportRequest{
+		Work: breakingBad, Selected: []string{"wikidata:" + breakingBad, plan.Nodes[i].Key},
+	})
+	if !errors.Is(err, external.ErrUnavailable) {
+		t.Errorf("import of a TVmaze episode: %v", err)
+	}
+	if _, _, err = src.SeriesConnector(cat).Build(context.Background(), model.ExternalImportRequest{
+		Work: breakingBad, Selected: []string{"wikidata:" + breakingBad},
+	}); err != nil {
+		t.Errorf("import of the series alone: %v", err)
 	}
 }

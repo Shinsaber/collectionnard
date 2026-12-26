@@ -116,6 +116,19 @@ describe("UsersView", () => {
     w.unmount();
   });
 
+  // Audit U-027 : un échec laissait une liste vide, sous un message éphémère.
+  it("des comptes qui ne se chargent pas : l'échec est dit, et « Réessayer » recharge", async () => {
+    api.list.mockRejectedValueOnce(new Error("réseau"));
+    const w = await mountView();
+    expect(w.get('[data-test="load-error"]').text()).toContain("réseau");
+    expect(w.find('[data-test="users"]').exists()).toBe(false);
+    await w.get('[data-test="load-retry"]').trigger("click");
+    await flushPromises();
+    expect(w.find('[data-test="load-error"]').exists()).toBe(false);
+    expect(rows(w)).toHaveLength(2);
+    w.unmount();
+  });
+
   it("passe un membre contributeur sans confirmation", async () => {
     api.update.mockResolvedValue({ ...lou, role: "contributor" });
     const w = await mountView();
@@ -296,14 +309,6 @@ describe("UsersView", () => {
     expect(api.list).toHaveBeenLastCalledWith({ page: 2, per_page: 50 });
     expect(rows(w)).toHaveLength(1);
     expect(rows(w)[0]!.text()).toContain("zoé");
-    w.unmount();
-  });
-
-  it("signale l'échec du chargement des comptes", async () => {
-    api.list.mockRejectedValue(new Error("accès refusé"));
-    const w = await mountView();
-    expect(message("error")).toBe("Erreur : accès refusé");
-    expect(rows(w)).toHaveLength(0);
     w.unmount();
   });
 

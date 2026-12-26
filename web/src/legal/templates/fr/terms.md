@@ -33,8 +33,8 @@ nuire au service ou à ses membres.
 
 ## Modération
 
-- Tout membre peut signaler un avis, un commentaire ou un article ; toute personne peut signaler un contenu illicite
-  (voir les [mentions légales](/legal/notice)).
+- Tout membre peut signaler un avis, un commentaire, un article ou un profil ; toute personne peut signaler un contenu
+  illicite (voir les [mentions légales](/legal/notice)).
 - Les signalements sont examinés par des modérateurs, sans décision automatique. Un contenu contraire à ces règles ou
   manifestement illicite est masqué, et son auteur en est averti : la notification mène à l'exposé de la décision
   (motif, fondement — règle de ces conditions ou contenu illicite —, voies de recours).

@@ -89,6 +89,11 @@ func TestGamesPreview(t *testing.T) {
 		t.Errorf("publisher of the game: %+v", r)
 	}
 
+	// Origine : relecture de la documentation de la 1.0 (la notice BnF d'une société, P268, était perdue).
+	if ark := jsonPath(attrs(t, nodeByKey(t, plan, "wikidata:"+nintendo).Attributes), "external_ids", "bnf_ark"); ark != "ark:/12148/cb13980292t" {
+		t.Errorf("BnF record of the company: %v", ark)
+	}
+
 	// Cartouche Switch : plateforme lue dans la notice ; « Nintendo co. » = le Nintendo de Wikidata.
 	cart := nodeByKey(t, plan, "bnf:cb453824912")
 	ca := attrs(t, cart.Attributes)

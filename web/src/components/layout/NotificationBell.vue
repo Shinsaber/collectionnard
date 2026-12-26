@@ -86,7 +86,7 @@
 </template>
 
 <script setup lang="ts">
-// Cloche des notifications (P4-3c) : non lues, et propositions à relire pour un modérateur.
+// Cloche des notifications (P4-3c) : non lues, et propositions à relire pour un admin ou un contributeur.
 // Relue à chaque changement de page ; un clic sur une notification la marque comme lue.
 import { computed, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";

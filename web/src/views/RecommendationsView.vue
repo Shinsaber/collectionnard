@@ -7,7 +7,10 @@
         </p>
       </template>
     </PageHeader>
-    <AppSpinner v-if="list.loading.value && list.data.value.length === 0" />
+    <LoadError v-if="loadError" :error="loadError" @retry="reload" />
+    <AppSpinner
+      v-else-if="list.loading.value && list.data.value.length === 0"
+    />
     <p
       v-else-if="list.data.value.length === 0"
       class="rounded-2xl bg-surface p-5 text-muted shadow-card"
@@ -114,6 +117,7 @@ import { useNotify } from "@/composables/useNotify";
 import { usePagination } from "@/composables/usePagination";
 import { itemLabel, typeTitle } from "@/lib/schema";
 import AppSpinner from "@/components/common/AppSpinner.vue";
+import LoadError from "@/components/common/LoadError.vue";
 import PageHeader from "@/components/common/PageHeader.vue";
 import UserAvatar from "@/components/account/UserAvatar.vue";
 import ItemCover from "@/components/item/ItemCover.vue";
@@ -131,15 +135,22 @@ const list = usePagination((params: Record<string, unknown>) =>
 const label = (rc: Recommendation) =>
   rc.item ? itemLabel(rc.item, lang.value) : "";
 
+/** Échec du chargement, montré à la place de la liste (audit U-027). */
+const loadError = ref<unknown>(null);
+
 async function reload() {
+  loadError.value = null;
   try {
     await list.load();
-    const unread = list.data.value.filter((rc) => !rc.read_at);
-    if (unread.length > 0)
-      await recommendationApi.markRead(unread.map((rc) => rc.id));
   } catch (e) {
-    notifyError(e);
+    loadError.value = e;
+    return;
   }
+  const unread = list.data.value.filter((rc) => !rc.read_at);
+  if (unread.length > 0)
+    await recommendationApi
+      .markRead(unread.map((rc) => rc.id))
+      .catch((e) => notifyError(e));
 }
 
 function onPage(p: number) {

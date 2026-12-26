@@ -7,7 +7,6 @@ const en: typeof fr = {
     nameTaken: "This name is already used by another type.",
     technicalNameHelp:
       "Used by the API and the data (English, no accents). The displayed name in French and English is set under “Display”.",
-    loadFailed: "Loading failed",
     created: "Type created",
     updated: "Type updated",
     deleted: "Type deleted",
@@ -144,7 +143,6 @@ const en: typeof fr = {
       "Apply “{name}” on this instance? Types changed locally keep their changes.",
     done: "Domain “{name}” applied",
     simulated: "Simulation of domain “{name}” finished",
-    failed: "Domains unavailable",
     reportTitle: "Simulation: v{from} → v{to}",
     reportTitleNew: "Simulation: installing v{to}",
     outcome: {
@@ -329,6 +327,10 @@ const en: typeof fr = {
       new: "New",
       update: "To complete",
       unchanged: "Up to date",
+    },
+    unavailableSources: {
+      tvmaze:
+        "TVmaze is not answering: the episodes of the seasons that have none on Wikidata are missing from this preview. Run it again later to add them.",
     },
     notes: {
       reprint: "Same number",

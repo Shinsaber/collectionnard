@@ -189,11 +189,18 @@ describe("RelationTypesView", () => {
     expect(w.find("ul li").text()).toContain("Manga, Comic, Novel → Edition");
   });
 
-  it("signale un échec du chargement de la liste", async () => {
-    api.list.mockRejectedValue(new Error("réseau coupé"));
+  // Audit U-027 : un échec laissait une liste vide, sous un message éphémère.
+  it("une liste qui ne se charge pas ne passe pas pour vide ; « Réessayer » recharge", async () => {
+    api.list.mockRejectedValueOnce(new Error("réseau coupé"));
+    api.list.mockResolvedValue(page([containsVolume]));
     const { w } = await mountView();
-    expect(message("error")).toBe("Chargement impossible : réseau coupé");
+    expect(w.get('[data-test="load-error"]').text()).toContain("réseau coupé");
+    expect(w.text()).not.toContain("0 type");
     expect(w.findAll("ul li")).toHaveLength(0);
+    await w.get('[data-test="load-retry"]').trigger("click");
+    await flushPromises();
+    expect(w.find('[data-test="load-error"]').exists()).toBe(false);
+    expect(w.findAll("ul li")).toHaveLength(1);
   });
 
   it("signale un refus de suppression et garde la liste", async () => {

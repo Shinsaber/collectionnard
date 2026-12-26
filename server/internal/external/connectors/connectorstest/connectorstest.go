@@ -101,6 +101,10 @@ type Sources struct {
 	Requests atomic.Int32
 	// Down makes every request fail with HTTP 503.
 	Down atomic.Bool
+	// TVDown makes the paths of TVmaze starting with its value fail with HTTP 503 ("" : none).
+	TVDown atomic.Value
+	// OnTV, when set before the first request, is called by each request to TVmaze.
+	OnTV func()
 }
 
 func testdata(t testing.TB, name string) []byte {
@@ -136,6 +140,13 @@ func NewSources(t testing.TB) *Sources {
 	s.Server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		s.Requests.Add(1)
 		if s.Down.Load() {
+			http.Error(w, "down", http.StatusServiceUnavailable)
+			return
+		}
+		if s.OnTV != nil && strings.HasPrefix(r.URL.Path, "/tvmaze/") {
+			s.OnTV()
+		}
+		if prefix, _ := s.TVDown.Load().(string); prefix != "" && strings.HasPrefix(r.URL.Path, prefix) {
 			http.Error(w, "down", http.StatusServiceUnavailable)
 			return
 		}

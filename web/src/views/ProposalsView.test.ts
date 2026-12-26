@@ -82,9 +82,6 @@ async function openTab(w: VueWrapper, label: string) {
   await flushPromises();
 }
 
-const errorShown = () =>
-  document.querySelector(".el-message--error")?.textContent ?? "";
-
 describe("ProposalsView", () => {
   beforeEach(() => {
     setActivePinia(createPinia());
@@ -268,11 +265,16 @@ describe("ProposalsView", () => {
     w.unmount();
   });
 
-  it("signale une liste qui ne se charge pas", async () => {
-    api.list.mockRejectedValue(new Error("réseau"));
+  // Audit U-027 : un échec s'affichait « Aucune proposition ».
+  it("une liste qui ne se charge pas ne passe pas pour vide ; « Réessayer » recharge", async () => {
+    api.list.mockRejectedValueOnce(new Error("réseau"));
     const w = await mountAs("user");
-    expect(errorShown()).toContain("réseau");
-    expect(w.text()).toContain("Aucune proposition.");
+    expect(w.get('[data-test="load-error"]').text()).toContain("réseau");
+    expect(w.text()).not.toContain("Aucune proposition.");
+    await w.get('[data-test="load-retry"]').trigger("click");
+    await flushPromises();
+    expect(w.find('[data-test="load-error"]').exists()).toBe(false);
+    expect(w.find('[data-test="proposals"]').exists()).toBe(true);
     w.unmount();
   });
 });

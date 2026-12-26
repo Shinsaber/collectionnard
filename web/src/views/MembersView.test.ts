@@ -71,9 +71,6 @@ async function openTab(w: VueWrapper, label: string) {
   await flushPromises();
 }
 
-const errorShown = () =>
-  document.querySelector(".el-message--error")?.textContent ?? "";
-
 describe("MembersView", () => {
   beforeEach(() => {
     setActivePinia(createPinia());
@@ -201,16 +198,26 @@ describe("MembersView", () => {
     w.unmount();
   });
 
-  it("signale un annuaire qui ne se charge pas", async () => {
-    members.list.mockRejectedValue(new Error("réseau"));
+  // Audit U-027 : un échec s'affichait « Aucun profil visible ».
+  it("un annuaire qui ne se charge pas ne passe pas pour vide ; « Réessayer » recharge", async () => {
+    members.list.mockRejectedValueOnce(new Error("réseau"));
     const w = await mountAt("/members?tab=directory");
-    expect(errorShown()).toContain("réseau");
-    expect(w.text()).toContain("Aucun profil visible pour l'instant.");
-    // Rouvrir l'onglet réessaie.
-    members.list.mockResolvedValue(page([]));
+    expect(w.get('[data-test="load-error"]').text()).toContain("réseau");
+    expect(w.text()).not.toContain("Aucun profil visible pour l'instant.");
+    await w.get('[data-test="load-retry"]').trigger("click");
+    await flushPromises();
+    expect(w.find('[data-test="load-error"]').exists()).toBe(false);
+    expect(w.findAll('[data-test="member"]')).toHaveLength(2);
+    w.unmount();
+  });
+
+  it("rouvrir l'onglet d'un annuaire en échec le recharge aussi", async () => {
+    members.list.mockRejectedValueOnce(new Error("réseau"));
+    const w = await mountAt("/members?tab=directory");
     await openTab(w, "Amis");
     await openTab(w, "Annuaire");
     expect(members.list).toHaveBeenCalledTimes(2);
+    expect(w.findAll('[data-test="member"]')).toHaveLength(2);
     w.unmount();
   });
 });

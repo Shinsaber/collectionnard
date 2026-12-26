@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/google/uuid"
+	"github.com/shinsaber/colec/internal/external"
 	"github.com/shinsaber/colec/internal/external/bnf"
 	"github.com/shinsaber/colec/internal/external/musicbrainz"
 	"github.com/shinsaber/colec/internal/external/wikidata"
@@ -56,6 +57,8 @@ type planner struct {
 	rels  []*relation
 	// alias: node merged into another one matching the same item.
 	alias map[string]string
+	// unavailable: secondary sources that did not answer (ExternalPlan.UnavailableSources).
+	unavailable []string
 }
 
 func (c *Connector) newPlanner(ctx context.Context) (*planner, error) {
@@ -399,7 +402,7 @@ func (n *node) status() string {
 }
 
 func (p *planner) public() *model.ExternalPlan {
-	out := &model.ExternalPlan{RetrievedAt: p.today, Nodes: []model.ExternalNode{}, Relations: []model.ExternalRelation{}}
+	out := &model.ExternalPlan{RetrievedAt: p.today, Nodes: []model.ExternalNode{}, Relations: []model.ExternalRelation{}, UnavailableSources: p.unavailable}
 	for _, n := range p.nodes {
 		en := model.ExternalNode{
 			Key: n.key, Role: n.role, ItemTypeID: n.typeID, Attributes: mustJSON(n.merged),
@@ -440,6 +443,9 @@ func (p *planner) catalog(selected []string, overrides map[string]json.RawMessag
 	for _, k := range selected {
 		k = p.resolve(k)
 		if p.byKey[k] == nil {
+			if len(p.unavailable) > 0 { // probably a node of the source that no longer answers
+				return nil, nil, fmt.Errorf("%w: %s", external.ErrUnavailable, strings.Join(p.unavailable, ", "))
+			}
 			return nil, nil, InputError("unknown node key: " + k)
 		}
 		want[k] = true

@@ -8,8 +8,8 @@
     "en": "Common types"
   },
   "description": {
-    "fr": "Types partagés par les domaines : univers et sagas, personnes, sociétés, et les relations qui les lient aux œuvres. Requis par les livres, la vidéo, les séries et les jeux.",
-    "en": "Types shared by the domains: universes and sagas, people, companies, and the relations linking them to works. Required by books, video, series and games."
+    "fr": "Types partagés par les domaines : univers et sagas, personnes, sociétés, et les relations qui les lient aux œuvres. Requis par les livres, la vidéo, les séries, la musique et les jeux.",
+    "en": "Types shared by the domains: universes and sagas, people, companies, and the relations linking them to works. Required by books, video, series, music and games."
   },
   "item_types": [
     {

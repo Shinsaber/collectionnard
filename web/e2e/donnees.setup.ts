@@ -1,7 +1,7 @@
 // Prépare, par l'API, ce que le seed n'a pas et que les pages contrôlées doivent montrer : une collection de plus
 // d'une page (pagination, bouton flottant : U-002), une demande d'ami au nom long (U-006), une page publique, un
 // cadeau remis par une amie invitée pour l'occasion (dialogue « Bien reçu » et ses choix radio : U-011).
-// Puis écrit les sessions de `admin` et `shinsaber` (jetons dans localStorage) pour les autres projets.
+// Puis écrit l'état du navigateur de `admin` et `shinsaber` (compte et langue, aucun jeton) pour les autres projets.
 import { mkdirSync, writeFileSync } from "node:fs";
 import {
   expect,

@@ -39,7 +39,10 @@
 
     <ProposalQuotaCard v-if="scope === 'mine'" :version="quotaVersion" />
 
-    <AppSpinner v-if="list.loading.value && list.data.value.length === 0" />
+    <LoadError v-if="loadError" :error="loadError" @retry="load" />
+    <AppSpinner
+      v-else-if="list.loading.value && list.data.value.length === 0"
+    />
     <p
       v-else-if="list.data.value.length === 0"
       class="rounded-2xl bg-surface p-5 text-muted shadow-card"
@@ -97,18 +100,17 @@ import { useI18n } from "vue-i18n";
 import { useRoute } from "vue-router";
 import { proposalApi } from "@/api/client";
 import { useLang } from "@/composables/useLang";
-import { useNotify } from "@/composables/useNotify";
 import { usePagination } from "@/composables/usePagination";
 import { useAuthStore } from "@/stores/auth";
 import { statusClass } from "@/lib/proposals";
 import AppSpinner from "@/components/common/AppSpinner.vue";
+import LoadError from "@/components/common/LoadError.vue";
 import PageHeader from "@/components/common/PageHeader.vue";
 import TextProposalDialog from "@/components/proposals/TextProposalDialog.vue";
 import ProposalQuotaCard from "@/components/proposals/ProposalQuotaCard.vue";
 
 const { t } = useI18n();
 const { lang } = useLang();
-const { notifyError } = useNotify();
 const auth = useAuthStore();
 
 const route = useRoute();
@@ -128,9 +130,17 @@ function date(iso: string): string {
   return new Date(iso).toLocaleDateString(lang.value, { dateStyle: "medium" });
 }
 
+/** Échec du chargement, montré à la place de la liste (audit U-027). */
+const loadError = ref<unknown>(null);
+
+async function load() {
+  loadError.value = null;
+  await list.load().catch((e) => (loadError.value = e));
+}
+
 async function reload() {
   list.goToPage(1);
-  await list.load().catch((e) => notifyError(e));
+  await load();
   if (auth.canEditCatalog) {
     toReview.value = await proposalApi.reviewCount().catch(() => 0);
   }
@@ -143,7 +153,7 @@ function onSent() {
 
 function onPage(p: number) {
   list.goToPage(p);
-  list.load().catch((e) => notifyError(e));
+  load();
 }
 
 onMounted(reload);

@@ -24,8 +24,11 @@ leurs sauvegardes ne se restaurent pas ([exploitation](exploitation.md), § 6).
   protégée du CSRF, rôle `colec_app` du serveur, restauration à côté puis permutation, conteneurs sans capacité, nom
   d'un compte supprimé réservé un an, écritures refusées tant que de nouvelles conditions attendent, export du compte en
   flux.
-- **Corrections** : une notice de film au format « 4/3 » ne fait plus échouer l'aperçu ; la session d'un compte supprimé
-  perd son cookie au renouvellement.
+- **Corrections** : une notice de film au format « 4/3 » ne fait plus échouer l'aperçu, ni une panne de TVmaze celui
+  d'une série ; une société de jeux garde l'identifiant de sa notice BnF ; la session d'un compte supprimé perd son
+  cookie au renouvellement ; une liste qui ne se charge pas le dit, avec « Réessayer », au lieu de paraître vide.
+- **Textes légaux** : les modèles disent le navigateur gardé dans les journaux, l'auteur d'un avis anonyme montré à la
+  modération s'il est signalé, la durée réelle d'une session et le signalement d'un profil.
 - **Nettoyage** : une seule migration. Les décisions des phases et des audits sont réunies dans un seul document, les
   modèles des domaines illustrés de schémas.
 

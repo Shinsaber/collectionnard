@@ -17,8 +17,8 @@
   to its account there, display name and bio included, even after the account is deleted, for the period stated
   below: the decision must remain justifiable. To enforce the rules and answer reports (legitimate interest,
   obligations of the host).
-- **Security**: technical logs (IP address, date, requested page, result) and rate limits. To protect the service
-  (legitimate interest).
+- **Security**: technical logs (IP address, date, requested page, result, browser and system announced by your
+  device) and rate limits. To protect the service (legitimate interest).
 - **Username of a deleted account**: reserved, so that no other member takes it and passes themselves off as its
   former holder (legitimate interest).
 - **Identification of content authors**: for each content created, changed or deleted (changes to the catalogue
@@ -32,8 +32,9 @@ No data is sold, used for advertising or profiling, or subject to an automated d
 ## Recipients
 
 The data is hosted by [host], in the European Union; none leaves it. Other members only see what your visibility
-settings show them. Searches in open sources (Wikidata, BnF, MusicBrainz, TVmaze) are made by the server: they send
-neither your identity nor your IP address.
+settings show them. An anonymous review stays nameless to them; if it is reported, moderators and admins see its
+author. Searches in open sources (Wikidata, BnF, MusicBrainz, TVmaze) are made by the server: they send neither your
+identity nor your IP address.
 
 ## Retention periods
 
@@ -68,5 +69,5 @@ risk is notified to the CNIL within 72 hours, and you are informed if the risk i
 The site sets no audience measurement or advertising cookie, and loads no resource from another site. It keeps on
 your device only what the service needs: your session, your preferences and, if you ask for it, the offline copy of
 your collections. Your session lives in a cookie, `__Secure-colec_refresh`, that only the server reads (HttpOnly) and
-that only keeps you signed in: 30 days at most, erased when you sign out. These storages are exempt from consent; the
-full list follows.
+that only keeps you signed in: it expires after 30 days without a visit, each visit restarting that period, and
+signing out erases it. These storages are exempt from consent; the full list follows.

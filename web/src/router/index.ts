@@ -369,10 +369,6 @@ router.beforeEach(async (to) => {
   }
   if (!pending && to.name === "accept-terms") return { name: "dashboard" };
 
-  if (to.meta.catalog && !auth.canEditCatalog) {
-    return { name: "dashboard" };
-  }
-
   if (to.meta.moderation && !auth.canModerate) {
     return { name: "dashboard" };
   }

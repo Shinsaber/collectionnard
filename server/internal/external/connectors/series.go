@@ -2,18 +2,20 @@ package connectors
 
 import (
 	"context"
+	"errors"
 	"regexp"
 	"sort"
 	"strconv"
 	"strings"
 
+	"github.com/shinsaber/colec/internal/external"
 	"github.com/shinsaber/colec/internal/external/bnf"
 	"github.com/shinsaber/colec/internal/external/tvmaze"
 	"github.com/shinsaber/colec/internal/external/wikidata"
 	"github.com/shinsaber/colec/internal/model"
 )
 
-// Series profile (P3-6, docs/domaines/series.md): a TV series on Wikidata, its
+// Series profile (docs/domaines/series.md): a TV series on Wikidata, its
 // broadcasters, seasons and episodes (TVmaze for the seasons Wikidata leaves
 // without episodes); its box sets at the BnF (video records found by title or
 // EAN), linked to the episodes of the seasons they contain (200 $h).
@@ -249,7 +251,12 @@ func (p *planner) addSeries(ctx context.Context, qid string) (string, error) {
 
 	// Seasons without episodes on Wikidata: TVmaze, found by the IMDb id of the series.
 	if imdb, _ := e.Text(pIMDb); imdb != "" && (len(seasonIDs) == 0 || len(withEpisodes) < len(seasonIDs)) {
-		if err := p.tvmazeEpisodes(ctx, series, imdb, seasonKeys, withEpisodes); err != nil && !IsNotFound(err) {
+		switch err := p.tvmazeEpisodes(ctx, series, imdb, seasonKeys, withEpisodes); {
+		case err == nil, IsNotFound(err):
+		case ctx.Err() == nil && errors.Is(err, external.ErrUnavailable):
+			// TVmaze only completes Wikidata: the plan goes on without it, and says so.
+			p.unavailable = append(p.unavailable, "tvmaze")
+		default:
 			return "", err
 		}
 	}

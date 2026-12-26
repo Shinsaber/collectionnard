@@ -16,5 +16,4 @@ export default {
   myCollections: "Mes collections",
   seeCollections: "Gérer",
   noCollections: "Aucune collection pour l'instant.",
-  statsUnavailable: "Statistiques indisponibles",
 };

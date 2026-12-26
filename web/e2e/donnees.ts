@@ -10,7 +10,7 @@ export const CLIENT = { "X-Colec-Client": "1" };
 export const AUTH_DIR = fileURLToPath(new URL(".auth/", import.meta.url));
 export const DATA_FILE = `${AUTH_DIR}donnees.json`;
 
-/** Fichier de session (jetons dans localStorage) d'un compte du seed. */
+/** État du navigateur (compte et langue dans localStorage, aucun jeton) d'un compte du seed. */
 export const session = (username: "admin" | "shinsaber") =>
   `${AUTH_DIR}${username}.json`;
 

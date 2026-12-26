@@ -31,7 +31,7 @@ impersonation, spoilers not marked as such, and any attempt to harm the service 
 
 ## Moderation
 
-- Any member can report a review, a comment or an article; anyone can report illegal content (see the
+- Any member can report a review, a comment, an article or a profile; anyone can report illegal content (see the
   [legal notice](/legal/notice)).
 - Reports are examined by moderators, without automated decisions. Content that breaks these rules or is manifestly
   illegal is hidden, and its author is told: the notification leads to the statement of the decision (reason, ground —

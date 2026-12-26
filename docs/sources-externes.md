@@ -108,8 +108,10 @@ Le serveur interroge les sources lui-même, jamais le navigateur.
 - **Délais** : 20 s par appel à une source, 2 min pour toute une requête (recherche, aperçu ou import).
 - **Réponses** : 20 Mio au plus, gardées 15 min en mémoire (256 réponses au plus). L'aperçu puis l'import d'une même
   sélection n'interrogent donc les sources qu'une fois.
-- **Source injoignable** : 502 `external_unavailable`, sans résultat partiel. Seules exceptions : le détail d'un artiste
-  MusicBrainz, facultatif, et une série inconnue de TVmaze.
+- **Source injoignable** : 502 `external_unavailable`, sans résultat partiel. Exceptions : le détail d'un artiste
+  MusicBrainz, facultatif, et TVmaze, qui ne fait que compléter Wikidata. Une série qu'elle ne connaît pas ne change
+  rien ; en panne, elle est nommée dans `unavailable_sources` et l'aperçu avertit que des épisodes manquent. Un import
+  qui a retenu un de ses épisodes reçoit, lui, le 502.
 
 | Source | Adresse | Écart entre deux requêtes | Nouvel essai |
 | --- | --- | --- | --- |

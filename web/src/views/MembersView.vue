@@ -10,8 +10,9 @@
         <FriendsPanel />
       </ElTabPane>
       <ElTabPane :label="t('sharing.members.directory')" name="directory" lazy>
+        <LoadError v-if="loadError" :error="loadError" @retry="loadDirectory" />
         <AppSpinner
-          v-if="members.loading.value && members.data.value.length === 0"
+          v-else-if="members.loading.value && members.data.value.length === 0"
         />
         <p
           v-else-if="members.data.value.length === 0"
@@ -58,19 +59,18 @@
 <script setup lang="ts">
 // Membres : mes amis (P7-2) et l'annuaire des profils ouverts aux membres ou publics (P4-2). L'onglet suit
 // `?tab=` pour qu'un lien ouvre directement l'annuaire.
-import { computed, watch } from "vue";
+import { computed, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
 import { memberApi } from "@/api/client";
-import { useNotify } from "@/composables/useNotify";
 import { usePagination } from "@/composables/usePagination";
 import AppSpinner from "@/components/common/AppSpinner.vue";
+import LoadError from "@/components/common/LoadError.vue";
 import PageHeader from "@/components/common/PageHeader.vue";
 import FriendsPanel from "@/components/account/FriendsPanel.vue";
 import UserAvatar from "@/components/account/UserAvatar.vue";
 
 const { t } = useI18n();
-const { notifyError } = useNotify();
 const route = useRoute();
 const router = useRouter();
 const tab = computed({
@@ -83,9 +83,17 @@ const members = usePagination((params: Record<string, unknown>) =>
   memberApi.list(params),
 );
 
+/** Échec du chargement, montré à la place de la liste (audit U-027). */
+const loadError = ref<unknown>(null);
+
+function loadDirectory() {
+  loadError.value = null;
+  members.load().catch((e) => (loadError.value = e));
+}
+
 function onPage(p: number) {
   members.goToPage(p);
-  members.load().catch((e) => notifyError(e));
+  loadDirectory();
 }
 
 // L'annuaire se charge à la première ouverture de son onglet, pas sous « Amis » ; après un échec, la suivante
@@ -94,12 +102,9 @@ let directoryLoaded = false;
 watch(
   tab,
   (v) => {
-    if (v !== "directory" || directoryLoaded) return;
+    if (v !== "directory" || (directoryLoaded && !loadError.value)) return;
     directoryLoaded = true;
-    members.load().catch((e) => {
-      directoryLoaded = false;
-      notifyError(e);
-    });
+    loadDirectory();
   },
   { immediate: true },
 );

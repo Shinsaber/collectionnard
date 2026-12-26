@@ -7,6 +7,7 @@
     </PageHeader>
 
     <AppSpinner v-if="loading" />
+    <LoadError v-else-if="loadError" :error="loadError" @retry="retry" />
     <div v-else class="flex flex-col gap-4">
       <section
         v-for="d in list"
@@ -114,6 +115,7 @@ import { useNotify } from "@/composables/useNotify";
 import { useConfirmDialog } from "@/composables/useConfirmDialog";
 import { useMetaTypes } from "@/stores/metaTypes";
 import AppSpinner from "@/components/common/AppSpinner.vue";
+import LoadError from "@/components/common/LoadError.vue";
 import PageHeader from "@/components/common/PageHeader.vue";
 import DomainReport from "@/components/admin/DomainReport.vue";
 import type { DomainInfo, DomainInstallReport } from "@/api/types";
@@ -127,6 +129,8 @@ const metaTypes = useMetaTypes();
 
 const list = ref<DomainInfo[]>([]);
 const loading = ref(true);
+/** Échec du chargement, montré à la place de la liste (audit U-027). */
+const loadError = ref<unknown>(null);
 const busy = ref<string | null>(null);
 const reports = reactive<Record<string, DomainInstallReport>>({});
 
@@ -148,13 +152,19 @@ function actionLabel(d: DomainInfo): string {
 }
 
 async function load() {
+  loadError.value = null;
   try {
     list.value = await domainApi.list();
   } catch (e) {
-    notifyError(e, t("admin.domains.failed"));
+    loadError.value = e;
   } finally {
     loading.value = false;
   }
+}
+
+function retry() {
+  loading.value = true;
+  load();
 }
 
 /** Le rapport s'affiche sous le domaine sans être lu : il est annoncé (audit U-056). */

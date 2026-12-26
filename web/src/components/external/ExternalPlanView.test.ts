@@ -116,6 +116,18 @@ describe("ExternalPlanView", () => {
     );
   });
 
+  // Origine : relecture de la documentation de la 1.0. L'aperçu se fait sans TVmaze quand elle ne répond pas.
+  it("dit la source d'appoint qui n'a pas répondu", async () => {
+    const w = await mountPlan();
+    expect(w.find('[data-test="plan-unavailable"]').exists()).toBe(false);
+    await w.setProps({
+      plan: { ...dragonBallPlan, unavailable_sources: ["tvmaze"] },
+    });
+    const alert = w.get('[data-test="plan-unavailable"]');
+    expect(alert.find('[role="alert"]').exists()).toBe(true);
+    expect(alert.text()).toContain("TVmaze ne répond pas");
+  });
+
   // Version 1.0, lot 8e.
   it("montre la collection d'éditeur avec les premiers numéros de ses tomes", async () => {
     const w = await mountPlan([]);

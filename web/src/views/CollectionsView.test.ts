@@ -269,11 +269,22 @@ describe("CollectionsView", () => {
     expect(router.currentRoute.value.path).toBe("/collections/c7");
   });
 
-  it("signale une liste indisponible", async () => {
-    api.list.mockRejectedValue(new Error("réseau"));
+  // Audit U-027 : un échec s'affichait « Aucune collection », avec l'invitation à en créer une.
+  it("une liste qui ne se charge pas ne passe pas pour vide ; « Réessayer » recharge", async () => {
+    api.list.mockRejectedValueOnce(new Error("réseau"));
+    api.list.mockResolvedValue(
+      page([collection("c1", "Mes mangas", ownership, 3)]),
+    );
     const { w } = await mountView();
-    expect(message()).toContain("Chargement impossible");
-    expect(w.find('[role="status"]').exists()).toBe(false);
+    expect(w.get('[data-test="load-error"]').text()).toContain(
+      "Chargement impossible",
+    );
+    expect(w.text()).not.toContain("Aucune collection");
+    expect(w.text()).not.toContain("0 collection");
+    await w.get('[data-test="load-retry"]').trigger("click");
+    await flushPromises();
+    expect(w.find('[data-test="load-error"]').exists()).toBe(false);
+    expect(w.findAll("ul > li")).toHaveLength(1);
   });
 
   it("charge quand même la liste si les types de collection manquent", async () => {

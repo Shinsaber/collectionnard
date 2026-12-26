@@ -723,8 +723,8 @@ func TestCSPNamesNoThirdParty(t *testing.T) {
 }
 
 // G15 — Phase 8, lot 0: every cookie the server sets is declared, with its
-// purpose, in testdata/cookies.txt, which the privacy policy repeats. None
-// today: the tokens live in the browser storage (registry web/src/lib/storage.ts).
+// purpose, in testdata/cookies.txt, which the privacy policy repeats. One
+// today: the refresh token (__Secure-colec_refresh).
 // A cookie is an http.Cookie literal with a literal name; a Set-Cookie header
 // written by hand would escape the list.
 func TestCookiesAreDeclared(t *testing.T) {

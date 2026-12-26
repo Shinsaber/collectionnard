@@ -125,11 +125,11 @@ func (h *Handler) Router() chi.Router {
 	// Textes légaux (Phase 8) : lus par tous, sans jeton.
 	r.Get("/api/v1/legal/{kind}", h.GetLegalDocument)
 
-	// Public, rate-limited per IP (LOGIN_RATE_LIMIT per minute), with two separate
+	// Public, rate-limited per IP (LOGIN_RATE_LIMIT per minute), with three separate
 	// counters: the routes that take credentials or one-time tokens (credential
-	// stuffing, token guessing), and the session routes every device calls each
-	// ACCESS_TOKEN_TTL — so that refreshes never eat the login budget, nor the
-	// reverse (audit S-002).
+	// stuffing, token guessing), the reports of visitors, and the session routes every
+	// device calls each ACCESS_TOKEN_TTL — so that refreshes never eat the login
+	// budget, nor the reverse (audit S-002).
 	// A route that opens a session requires the client header (audit S-015); the login counts its attempts by
 	// username too (audit S-016, Login).
 	credentialLimiter := middleware.NewRateLimiter(h.Config.LoginRateLimit, time.Minute)
@@ -243,7 +243,7 @@ func (h *Handler) Router() chi.Router {
 		r.Get("/api/v1/me/friend-links", h.ListFriendLinks)
 		r.Post("/api/v1/me/friend-links", h.CreateFriendLink)
 		r.Delete("/api/v1/me/friend-links/{id}", h.DeleteFriendLink)
-		// Jeton en paramètre ou dans le corps, jamais dans le chemin : les journaux gardent le chemin (audit S-010).
+		// Jeton dans l'en-tête X-Token ou dans le corps, jamais dans l'adresse : les journaux la gardent (audit S-010).
 		r.Get("/api/v1/friend-links", h.GetFriendLink)
 		r.Post("/api/v1/friend-links/accept", h.AcceptFriendLink)
 

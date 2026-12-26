@@ -7,7 +7,6 @@ export default {
     nameTaken: "Ce nom est déjà pris par un autre type.",
     technicalNameHelp:
       "Utilisé par l'API et les données (anglais, sans accents). Le nom affiché en français et en anglais se règle dans « Affichage ».",
-    loadFailed: "Chargement impossible",
     created: "Type créé",
     updated: "Type modifié",
     deleted: "Type supprimé",
@@ -144,7 +143,6 @@ export default {
       "Appliquer « {name} » sur cette instance ? Les types modifiés localement gardent leurs modifications.",
     done: "Domaine « {name} » appliqué",
     simulated: "Simulation du domaine « {name} » terminée",
-    failed: "Domaines indisponibles",
     reportTitle: "Simulation : v{from} → v{to}",
     reportTitleNew: "Simulation : installation de la v{to}",
     outcome: {
@@ -330,6 +328,10 @@ export default {
       new: "Nouveau",
       update: "À compléter",
       unchanged: "À jour",
+    },
+    unavailableSources: {
+      tvmaze:
+        "TVmaze ne répond pas : les épisodes des saisons qui n'en ont pas sur Wikidata manquent à cet aperçu. Refaites-le plus tard pour les ajouter.",
     },
     notes: {
       reprint: "Même numéro",

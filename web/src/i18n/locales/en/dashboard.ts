@@ -17,7 +17,6 @@ const en: typeof fr = {
   myCollections: "My collections",
   seeCollections: "Manage",
   noCollections: "No collections yet.",
-  statsUnavailable: "Statistics unavailable",
 };
 
 export default en;

@@ -127,7 +127,8 @@ connecteurs est décrit dans [sources-externes.md](../sources-externes.md) ; voi
    « L'intégrale de la série » toutes. Le disque et le rang de chaque épisode restent à saisir.
 3. **Épisodes manquants** : TVmaze est interrogé si la série a un identifiant IMDb et qu'une saison entière n'a pas
    d'épisode sur Wikidata. Une saison inconnue de Wikidata est créée depuis TVmaze. Une saison partielle n'est pas
-   complétée ; les épisodes spéciaux sont écartés.
+   complétée ; les épisodes spéciaux sont écartés. Si TVmaze ne répond pas, l'aperçu se fait avec Wikidata seul et dit
+   que ces épisodes manquent : le refaire plus tard les ajoute.
 4. **Coffret choisi seul** : la série est retrouvée sur Wikidata si son libellé français ou anglais est le titre du
    coffret.
 5. **Rapprochement** : la série par QID ou ARK ; une saison et un épisode par l'identifiant de leur source (QID ou

@@ -1,7 +1,7 @@
 // Codes lus sur la page « Scanner » (audit U-030) : gardés dans `sessionStorage`, la liste survit à l'ouverture d'une
 // fiche ou des sources externes, et au rechargement de l'onglet. « Vider la liste » la retire ; la déconnexion et la
-// fin de session l'effacent avec les autres données du compte sur l'appareil (`clearOfflineData`). Stockage
-// indisponible (navigation privée, quota) : la liste vit le temps de la page.
+// fin de session l'effacent (`clearScanEntries`, appelé par `stores/auth.ts`). Stockage indisponible (navigation
+// privée, quota) : la liste vit le temps de la page.
 import type { Item, ItemCollectionMembership } from "@/api/types";
 import { readStored, removeStored, writeStored } from "@/lib/storage";
 
