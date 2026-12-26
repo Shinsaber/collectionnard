@@ -555,19 +555,23 @@ Pièges :
 ### Avis acceptés
 
 La CI lance `npm audit --audit-level=high`. Un avis sous ce seuil, sans correctif publié, est accepté quand il ne touche
-que l'outillage. Rien de ce tableau n'est embarqué dans l'application. Mesure du 2026-12-22 :
+que l'outillage. **Aucun avis ouvert au 2026-12-26.**
 
-| Paquet | Avis | Chemin |
-| --- | --- | --- |
-| minimatch 7.0.0 à 11.0.7 | GHSA-g3hv-75wg-m249 (modéré, déni de service par motif), GHSA-c859-jr93-m5j4 (`minimatch.escape()`) | editorconfig, glob |
-| glob 9.0.0 à 14.0.5 | GHSA-3g3m-2fjr-6pw4 (modéré), GHSA-qxr8-q827-836c (motifs `ignore`) | @vue/test-utils → js-beautify ; vite-plugin-pwa → workbox-build |
+- Quand un paquet garde une dépendance vulnérable dont le correctif existe, `overrides` (`package.json`) impose la
+  version corrigée. Une entrée se retire dès que le paquet qui la demande a suivi :
 
+  | Imposé | Avis corrigés | Demandé par |
+  | --- | --- | --- |
+  | `glob` ≥ 14.0.6 | GHSA-3g3m-2fjr-6pw4, GHSA-qxr8-q827-836c | js-beautify (de @vue/test-utils), workbox-build (de vite-plugin-pwa) |
+  | `minimatch` ≥ 11.0.8, pour editorconfig seul | GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4 | editorconfig (de js-beautify) |
+
+- Jamais `minimatch` pour tous les paquets : `filelist` a besoin de la 5, dont l'interface diffère.
+- Sous `NODE_ENV=production`, `npm audit` ne regarde pas l'outillage et répond « 0 » : ajouter `--include=dev`.
 - Avis retirés par GitHub : deepmerge ≤ 4.3.1 (faible, GHSA-gcqx-w48m-w2h4) et picomatch ≤ 4.0.7 (élevé,
   GHSA-fc5q-39xc-vjpf, ReDoS, hors du bundle). Le mainteneur a accepté le risque du second le 2026-11-18 : republié, il
   reste accepté. Mettre picomatch à jour dès qu'une version corrigée paraît.
-- À réévaluer à chaque audit. `npm audit fix` est permis ; **jamais `npm audit fix --force`** : essayé à blanc le
-  2026-12-22, il rétrograderait vite-plugin-pwa 1.3.0 en 1.1.0, workbox 7.4.1 en 7.3.0 et @vue/test-utils 2.6.0 en
-  2.4.11.
+- À réévaluer à chaque audit. `npm audit fix` est permis ; **jamais `npm audit fix --force`**, qui rétrograde
+  vite-plugin-pwa et @vue/test-utils (essayé à blanc le 2026-12-22).
 
 ## 18. Avant de finir
 
@@ -578,7 +582,7 @@ nix develop -c npm run type-check
 nix develop -c npm run test:coverage   # npm test pendant le développement
 nix develop -c npm run build
 nix develop -c npm run budget
-nix develop -c npm audit --audit-level=high
+nix develop -c npm audit --audit-level=high --include=dev
 nix develop -c npm run lint:openapi    # si api/openapi.yaml a changé
 ```
 

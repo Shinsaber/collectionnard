@@ -74,7 +74,8 @@ if [ $RAPIDE = 0 ]; then
   run npm-test web sh -c 'npx vitest run --coverage --coverage.reporter=text-summary --coverage.reporter=json-summary --coverage.reportsDirectory="$0" && node scripts/coverage-ratchet.mjs "$0/coverage-summary.json"' "$OUT/web-coverage"
   run npm-build web npm run build
 fi
-run npm-audit web npm audit --audit-level=high
+# --include=dev : sous NODE_ENV=production, npm audit laisserait de côté l'outillage, sans le dire.
+run npm-audit web npm audit --audit-level=high --include=dev
 run npm-outdated web npm outdated
 run npm-licences web node -e '
 const fs=require("fs");const p=require("./package.json");
@@ -92,6 +93,8 @@ for (const [k,v] of Object.entries({...p.dependencies})) {
   for f in web/tests/untested.json web/tests/oversized.json web/tests/fixtures-missing.json web/tests/pagination.json web/tests/row-selection.json web/tests/a11y-known.json; do
     [ -f "$f" ] && printf '%5d  %s\n' "$(node -e 'console.log(Object.keys(require(process.argv[1])).length)' "$ROOT/$f")" "$f"
   done
+  # Couples de jetons sous leur seuil de contraste (G10) : la liste est une clé du fichier, à côté des couples déclarés.
+  [ -f web/tests/contrast-pairs.json ] && printf '%5d  %s\n' "$(node -e 'console.log(Object.keys(require(process.argv[1]).exceptions).length)' "$ROOT/web/tests/contrast-pairs.json")" "web/tests/contrast-pairs.json (exceptions)"
   [ -f web/tests/single-points.json ] && node -e '
     for (const [k, v] of Object.entries(require(process.argv[1]))) console.log(String(Object.keys(v).length).padStart(5) + "  web/tests/single-points.json (" + k + ")")' "$ROOT/web/tests/single-points.json"
   [ -f web/e2e/connus.json ] && node -e '

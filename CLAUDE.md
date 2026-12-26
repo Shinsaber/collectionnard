@@ -168,8 +168,8 @@ Production : README « Mise en production ».
    - `web/` : `lint`, `lint:openapi` si la spec change, `format:check`, `type-check`, `test:coverage`, `build`,
      `budget`, et `e2e` dès qu'une vue, un composant ou `main.css` change ;
    - avant le dernier commit, **audits CVE des deux côtés**, même sans changement de dépendance : `govulncheck ./...` et
-     `npm audit --audit-level=high`. Corriger ce qui a un correctif non cassant ; consigner dans `web/CLAUDE.md` ce qui
-     est accepté.
+     `npm audit --audit-level=high --include=dev`. Corriger ce qui a un correctif non cassant ; consigner dans
+     `web/CLAUDE.md` ce qui est accepté.
 
    La CI (`.github/workflows/ci.yml`) rejoue ces étapes.
 5. **Documentation** : une fonctionnalité livrée met à jour `docs/versions.md`, `docs/conception.md` § 8 et le document

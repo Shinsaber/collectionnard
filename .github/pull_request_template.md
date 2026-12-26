@@ -17,4 +17,4 @@ Politique de tests : `docs/tests.md`. Cocher, ou écrire « sans objet » et pou
 - [ ] **Migration** : un nouveau fichier, jamais une migration appliquée modifiée ; toute rupture est signalée.
 - [ ] **Documentation** : le document du sujet, `docs/decisions.md` si une décision est prise ou changée,
       `docs/versions.md`, `docs/conception.md` § 8 et les `CLAUDE.md` concernés.
-- [ ] **Audits CVE** des deux côtés avant le dernier commit : `govulncheck ./...` et `npm audit --audit-level=high`.
+- [ ] **Audits CVE** des deux côtés avant le dernier commit : `govulncheck ./...` et `npm audit --audit-level=high --include=dev`.
