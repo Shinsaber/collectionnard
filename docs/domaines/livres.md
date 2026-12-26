@@ -254,5 +254,7 @@ Ce que les données réelles ont appris :
 - **L'œuvre de chaque édition** se lit dans la notice d'œuvre, puis l'auteur (par identifiant, car les translittérations
   diffèrent), puis le titre. Un livre d'un autre auteur est une autre œuvre : *Métro Paris 2033*, dans l'univers de
   *Métro 2033*.
+- **L'année d'un roman créé depuis la BnF reste vide** : la notice date l'édition, pas la première publication. Folio
+  2013 pour *L'Étranger*, paru en 1942.
 - **Un arc narratif rassemblé reste un roman** : *Métro Paris 2033* est un roman en trois tomes, comme la BnF le décrit,
   et non une saga de trois romans.

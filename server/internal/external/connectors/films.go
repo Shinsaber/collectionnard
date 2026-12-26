@@ -362,8 +362,11 @@ func parseVideo(r *bnf.Record) video {
 	if len(v.media) == 0 && len(extents) > 0 && extents[0] != "" {
 		v.media = []videoMedium{{format: "other"}}
 	}
-	if c := strings.TrimSpace(r.Get("215", "c")); strings.HasPrefix(c, "16/9") || strings.HasPrefix(c, "4/3") {
-		v.aspectRatio = c[:4]
+	physical := strings.TrimSpace(r.Get("215", "c"))
+	for _, ratio := range []string{"16/9", "4/3"} {
+		if strings.HasPrefix(physical, ratio) {
+			v.aspectRatio = ratio
+		}
 	}
 	if start, _ := bnf.Years(r.Get("100", "a")); start > 0 {
 		v.year = start

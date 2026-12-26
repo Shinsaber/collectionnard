@@ -24,6 +24,8 @@ leurs sauvegardes ne se restaurent pas ([exploitation](exploitation.md), § 6).
   protégée du CSRF, rôle `colec_app` du serveur, restauration à côté puis permutation, conteneurs sans capacité, nom
   d'un compte supprimé réservé un an, écritures refusées tant que de nouvelles conditions attendent, export du compte en
   flux.
+- **Corrections** : une notice de film au format « 4/3 » ne fait plus échouer l'aperçu ; la session d'un compte supprimé
+  perd son cookie au renouvellement.
 - **Nettoyage** : une seule migration. Les décisions des phases et des audits sont réunies dans un seul document, les
   modèles des domaines illustrés de schémas.
 

@@ -98,6 +98,10 @@ func TestNovelPlacement_SagaIsNotUniverse(t *testing.T) {
 	if relation(plan, "wikidata:"+cycleAbsurd, other) != nil {
 		t.Error("another novel in the cycle of the first")
 	}
+	// The record dates the edition (2011), not the first publication (2005): the year of the novel stays empty.
+	if a := attrs(t, nodeByKey(t, plan, other).Attributes); a["release_year"] != nil || a["start_year"] != nil {
+		t.Errorf("year of a novel read from its edition: %v", a)
+	}
 	universe := "universe:l etranger"
 	if relation(plan, universe, other) == nil || relation(plan, universe, "wikidata:"+etranger) == nil {
 		t.Errorf("universes = %v", nodesOf(plan, model.NodeUniverse))

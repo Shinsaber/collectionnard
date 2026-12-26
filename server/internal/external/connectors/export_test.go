@@ -26,6 +26,9 @@ func VideoMedia(r *bnf.Record) (formats []any, discs int, label string) {
 	return v.formats(), v.discs, v.label()
 }
 
+// VideoAspectRatio exposes the aspect ratio parseVideo reads of a record.
+func VideoAspectRatio(r *bnf.Record) string { return parseVideo(r).aspectRatio }
+
 // TextLanguages exposes the languages of the text of a record.
 func TextLanguages(r *bnf.Record) []any { return textLanguages(r) }
 

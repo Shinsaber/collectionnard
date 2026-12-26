@@ -251,9 +251,6 @@ func (p *planner) existingWork(ctx context.Context, id uuid.UUID) (string, error
 func (p *planner) newWork(set *bnf.Record, ark string, typeID uuid.UUID, title string) string {
 	lang := recordLanguage(set)
 	attrs := map[string]any{"title": map[string]any{lang: title}, "sources": p.sources("bnf")}
-	if y, _ := bnf.Years(set.Get("100", "a")); y > 0 {
-		attrs["start_year"] = y
-	}
 	if len(set.All("101", "c")) == 0 && set.Get("101", "a") != "" {
 		attrs["original_language"] = lang // not a translation
 	}
@@ -266,6 +263,9 @@ func (p *planner) newWork(set *bnf.Record, ark string, typeID uuid.UUID, title s
 			attrs["external_ids"] = map[string]any{"bnf_ark": works[0]}
 			keys = append(bnfKeys(works[0]), keys...)
 		}
+	} else if y, _ := bnf.Years(set.Get("100", "a")); y > 0 {
+		// Not for a novel: its year is the first publication, the record only dates the edition.
+		attrs["start_year"] = y
 	}
 	work := p.add(&node{
 		key: "work:" + typeID.String() + ":" + fold(title), role: model.NodeWork, typeID: typeID, attrs: attrs,

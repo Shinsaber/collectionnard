@@ -112,6 +112,7 @@ func (h *Handler) Refresh(w http.ResponseWriter, r *http.Request) {
 	user, err := h.Store.GetUserByID(r.Context(), userID)
 	if err != nil {
 		if errors.Is(err, store.ErrNotFound) {
+			clearRefreshCookie(w)
 			respondError(w, http.StatusUnauthorized, "unauthorized", "unknown user")
 			return
 		}

@@ -221,3 +221,21 @@ func TestVideoSeveralMedia(t *testing.T) {
 		}
 	}
 }
+
+// Le format d'image ouvre la zone 215 $c, seul ou suivi d'autres mentions. « 4/3 » seul arrêtait l'aperçu par une
+// panique (relecture de la documentation, 2026-12-26).
+func TestVideoAspectRatio(t *testing.T) {
+	for value, want := range map[string]string{
+		"4/3":                  "4/3",
+		"4/3, coul.":           "4/3",
+		"16/9":                 "16/9",
+		" 16/9 compatible 4/3": "16/9",
+		"coul.":                "",
+		"":                     "",
+	} {
+		rec := &bnf.Record{Fields: []bnf.Field{{Tag: "215", Subfields: []bnf.Subfield{{Code: "c", Value: value}}}}}
+		if got := connectors.VideoAspectRatio(rec); got != want {
+			t.Errorf("%q : %q, want %q", value, got, want)
+		}
+	}
+}

@@ -289,8 +289,7 @@ func TestRefresh_ClosedSessions(t *testing.T) {
 	} {
 		srv := testutil.NewTestServer(mock)
 		resp := postSession(t, srv, "/api/v1/auth/refresh", "whatever", false)
-		if c := cookieOf(resp); resp.StatusCode != http.StatusUnauthorized ||
-			(name != "compte supprimé" && (c == nil || c.MaxAge >= 0)) {
+		if c := cookieOf(resp); resp.StatusCode != http.StatusUnauthorized || c == nil || c.MaxAge >= 0 {
 			t.Errorf("%s: %d, cookie %+v", name, resp.StatusCode, c)
 		}
 		srv.Close()

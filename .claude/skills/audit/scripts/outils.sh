@@ -70,7 +70,8 @@ run npm-format web npm run format:check
 run npm-type-check web npm run type-check
 if [ $RAPIDE = 0 ]; then
   # Tests, gardes et couverture face aux planchers de scripts/coverage-floors.mjs (rapport dans la sortie, pas sur disque).
-  run npm-test web npm run test:coverage -- --coverage.reporter=text-summary --coverage.reportsDirectory="$OUT/web-coverage"
+  # Les deux étapes de `npm run test:coverage`, à part : des options passées à ce script iraient au cliquet seul.
+  run npm-test web sh -c 'npx vitest run --coverage --coverage.reporter=text-summary --coverage.reporter=json-summary --coverage.reportsDirectory="$0" && node scripts/coverage-ratchet.mjs "$0/coverage-summary.json"' "$OUT/web-coverage"
   run npm-build web npm run build
 fi
 run npm-audit web npm audit --audit-level=high
