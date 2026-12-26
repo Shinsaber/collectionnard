@@ -196,10 +196,15 @@ describe("UsersView", () => {
     api.remove.mockResolvedValue(undefined);
     const w = await mountView();
     const buttons = w.findAll('[data-test="delete-user"]');
-    expect(buttons.map((b) => b.attributes("aria-label"))).toEqual([
-      "Supprimer le compte de lou",
-    ]);
-    await buttons[0]!.trigger("click");
+    // Le sien reste en place, grisé, pour garder les lignes alignées (retour du mainteneur du 2026-12-26).
+    expect(buttons).toHaveLength(2);
+    const own = buttons.find((b) => b.attributes("disabled") !== undefined)!;
+    expect(own.attributes("aria-label")).toBe("Supprimer le compte de admin");
+    expect(own.attributes("title")).toContain("Mon profil");
+    const other = buttons.find((b) => b !== own)!;
+    expect(other.attributes("aria-label")).toBe("Supprimer le compte de lou");
+    expect(other.attributes("title")).toBeUndefined();
+    await other.trigger("click");
     await flushPromises();
     expect(document.querySelector(".el-message-box")?.textContent).toContain(
       "Supprimer le compte de lou ?",
@@ -208,7 +213,7 @@ describe("UsersView", () => {
     expect(api.remove).not.toHaveBeenCalled();
 
     api.list.mockResolvedValue(page([admin]));
-    await buttons[0]!.trigger("click");
+    await other.trigger("click");
     await answer(true);
     await vi.waitFor(() => expect(api.remove).toHaveBeenCalledWith("a2"));
     await flushPromises();

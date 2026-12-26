@@ -64,6 +64,30 @@
       />
       {{ t("admin.external.edition.translations", { n: translationCount }) }}
     </div>
+    <!-- Limite du serveur, dite avant d'être atteinte ; collée en haut de l'écran : la liste peut être longue. -->
+    <p
+      v-if="hits?.length || modelValue.length > 0"
+      class="sticky top-(--sticky-top) z-10 mb-2 flex items-baseline gap-3 rounded-lg px-3 py-2 text-sm"
+      :class="full ? 'bg-tint text-tint-ink' : 'bg-bar text-ink'"
+      role="status"
+      data-sticky-count
+      data-test="edition-count"
+    >
+      <strong class="shrink-0 font-mono"
+        >{{ modelValue.length }} / {{ MAX }}</strong
+      >
+      <span>
+        <i v-if="full" class="pi pi-info-circle mr-1" aria-hidden="true"></i>
+        {{
+          t(
+            full ? "admin.external.edition.full" : "admin.external.edition.max",
+            {
+              max: MAX,
+            },
+          )
+        }}
+      </span>
+    </p>
     <ElTable
       v-if="hits"
       :data="shownHits"
@@ -72,16 +96,15 @@
       :empty-text="t('admin.external.edition.none')"
       data-test="edition-hits"
     >
-      <ElTableColumn width="50" align="center">
+      <ElTableColumn width="50" align="center" class-name="touch-cell">
         <template #header>
           <span class="sr-only">{{ t("admin.external.choose") }}</span>
         </template>
         <template #default="{ row }">
           <ElCheckbox
+            class="mr-0! justify-center pointer-coarse:min-w-11"
             :model-value="isChosen(row as ExternalEditionHit)"
-            :disabled="
-              !isChosen(row as ExternalEditionHit) && modelValue.length >= MAX
-            "
+            :disabled="!isChosen(row as ExternalEditionHit) && full"
             :aria-label="
               t('admin.external.edition.choose', {
                 name: (row as ExternalEditionHit).title,
@@ -118,6 +141,7 @@
         </template>
       </ElTableColumn>
       <ElTableColumn
+        v-if="!isMobile"
         :label="t(`admin.external.connectors.${connector}.publishers`)"
         min-width="140"
       >
@@ -126,17 +150,19 @@
         </template>
       </ElTableColumn>
       <ElTableColumn
+        v-if="!isMobile"
         prop="start_year"
         :label="t('admin.external.edition.year')"
         width="80"
       />
-      <ElTableColumn width="50" align="center">
+      <ElTableColumn width="50" align="center" class-name="touch-cell">
         <template #header>
           <span class="sr-only">{{ t("admin.external.openSource") }}</span>
         </template>
         <template #default="{ row }">
           <a
             :href="(row as ExternalEditionHit).source_url"
+            class="inline-flex size-6 items-center justify-center pointer-coarse:size-11"
             target="_blank"
             rel="noopener noreferrer"
             :aria-label="t('admin.external.openSource')"
@@ -145,9 +171,6 @@
         </template>
       </ElTableColumn>
     </ElTable>
-    <p v-if="modelValue.length >= MAX" class="text-xs text-muted mt-2">
-      {{ t("admin.external.edition.max") }}
-    </p>
   </section>
 </template>
 
@@ -161,6 +184,7 @@ import { useLang } from "@/composables/useLang";
 import { languageName } from "@/lib/schema";
 import { externalApi } from "@/api/client";
 import { useAnnounce } from "@/composables/useAnnounce";
+import { MOBILE_QUERY, useMediaQuery } from "@/composables/useMediaQuery";
 import { useNotify } from "@/composables/useNotify";
 import type { ExternalEditionHit } from "@/api/types";
 import RemovableTag from "@/components/common/RemovableTag.vue";
@@ -190,7 +214,9 @@ const { lang } = useLang();
 const { notifyError } = useNotify();
 const { announce } = useAnnounce();
 const inputId = useId();
+const isMobile = useMediaQuery(MOBILE_QUERY);
 
+const full = computed(() => props.modelValue.length >= MAX);
 const mode = ref<"title" | "code">("title");
 const query = ref("");
 const hits = ref<ExternalEditionHit[] | null>(null);
@@ -239,9 +265,10 @@ const shownHits = computed(() =>
     : (hits.value ?? []).filter((e) => !isTranslation(e)),
 );
 
-/** Détails d'une édition : langue, collection et ISBN (romans) ; artiste, supports, pays, référence et code-barres (musique). */
+/** Détails d'une édition : sur téléphone éditeurs et année, qui n'ont plus leur colonne ; langue, collection et ISBN (romans) ; artiste, supports, pays, référence et code-barres (musique). */
 function details(e: ExternalEditionHit): string {
   return [
+    ...(isMobile.value ? [e.publishers.join(", "), e.start_year] : []),
     e.artist,
     e.format,
     e.country,

@@ -5,7 +5,7 @@ import { mkdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { test, type Page } from "@playwright/test";
 import { connecter, donnees, session, type Donnees } from "./donnees";
-import { ouvrirApercu, ouvrirOeuvre } from "./sources";
+import { ouvrirApercu, ouvrirLimite, ouvrirOeuvre } from "./sources";
 
 const etiquette = (process.env.CAPTURES ?? "courant").replace(
   /[^\p{L}\p{N}_-]/gu,
@@ -40,6 +40,20 @@ const SCENES: Scene[] = [
     nom: "collection",
     compte: "shinsaber",
     chemin: (d) => `/collections/${d.collectionId}`,
+  },
+  {
+    nom: "selection-de-lots",
+    compte: "shinsaber",
+    chemin: (d) => `/collections/${d.collectionId}`,
+    ouvrir: async (page) => {
+      await page.locator('[data-test="toolbar-select"]').click();
+    },
+  },
+  {
+    nom: "editions-limite",
+    compte: "admin",
+    chemin: () => "/admin/external-import",
+    ouvrir: ouvrirLimite,
   },
   {
     // Regroupement par parent, un groupe ouvert (version 1.0, lot 6).

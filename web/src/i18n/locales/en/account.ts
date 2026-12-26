@@ -113,6 +113,7 @@ const en: typeof fr = {
     resetLinkFor: "Reset link for {name}",
     delete: "Delete",
     deleteFor: "Delete the account of {name}",
+    deleteSelf: "Your own account is deleted from “My profile”.",
     deleteConfirm:
       "Delete the account of {name}? Their reviews, comments and articles are erased, their username and email address kept for five years (an obligation of the host), their username reserved for a year. This cannot be undone.",
     deleted: "Account of {name} deleted.",

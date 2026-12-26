@@ -42,3 +42,23 @@ export async function ouvrirOeuvre(page: Page): Promise<void> {
   await page.getByRole("radio", { name: "Une nouvelle œuvre" }).check();
   await page.locator('.el-dialog input[id$="-title"]').waitFor();
 }
+
+/** Quatorze éditions trouvées, dix cochées : la limite est atteinte (retour du mainteneur du 2026-12-26). */
+export async function ouvrirLimite(page: Page): Promise<void> {
+  await page.route("**/api/v1/external/bd-manga/editions?*", (r) =>
+    r.fulfill({
+      json: Array.from({ length: 14 }, (_, i) => ({
+        id: `ark:/12148/cb${i}`,
+        title: `Dragon Ball, édition ${i + 1}`,
+        publishers: ["Glénat"],
+        start_year: 1993 + i,
+        source_url: `https://catalogue.bnf.fr/ark:/12148/cb${i}`,
+      })),
+    }),
+  );
+  await page.locator("section input[type=text]").last().fill("dragon ball");
+  await page.keyboard.press("Enter");
+  const cases = page.locator('[data-test="edition-hits"] tbody .el-checkbox');
+  for (let i = 0; i < 10; i++) await cases.nth(i).click();
+  await page.getByText("Limite atteinte").waitFor();
+}

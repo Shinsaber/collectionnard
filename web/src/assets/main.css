@@ -256,8 +256,8 @@ html.dark .el-button--primary {
       --sticky-top: calc(3.75rem + env(safe-area-inset-top));
     }
   }
-  /* En-tête collé d'un groupe déplié : ce que le clavier amène à l'écran s'arrête dessous. */
-  html:has([data-sticky-group]) {
+  /* En-tête collé d'un groupe déplié, compteur des éditions choisies : ce que le clavier amène à l'écran s'arrête dessous. */
+  html:has([data-sticky-group], [data-sticky-count]) {
     scroll-padding-top: calc(var(--sticky-top) + 6.5rem);
   }
 
@@ -414,9 +414,13 @@ html:not(.dark) .el-button--danger:not(.is-text, .is-link, .is-plain) {
 }
 /* Vignettes (ItemCover) dans un tableau : la cellule d'Element Plus coupe ce qui
    dépasse, on lui laisse la place de l'ombre. */
-/* Case à cocher d'une ligne : la cible de 44 px remplit la cellule, sans la marge qui la rognait. */
+/* Case à cocher d'une ligne : écartée du bord de la carte, la cible de 44 px remplit le reste de la cellule. */
 .el-table .select-cell.el-table__cell > .cell {
-  padding: 0 4px;
+  padding: 0 0 0 16px;
+}
+/* Case ou lien seul dans une colonne de 50 px : la place d'une cible de 44 px. */
+.el-table .touch-cell.el-table__cell > .cell {
+  padding: 0 3px;
 }
 .el-table td.cover-cell > .cell {
   padding-block: 6px 10px;

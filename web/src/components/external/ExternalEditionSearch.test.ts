@@ -176,7 +176,44 @@ describe("ExternalEditionSearch", () => {
     await search(w, "dragon ball");
     expect((checkbox(w, 0).element as HTMLInputElement).disabled).toBe(false);
     expect((checkbox(w, 1).element as HTMLInputElement).disabled).toBe(true);
-    expect(w.text()).toContain("10 éditions au plus");
+    const count = w.find('[data-test="edition-count"]');
+    expect(count.text()).toContain("10 / 10");
+    expect(count.text()).toContain("Limite atteinte");
+  });
+
+  // Retour du mainteneur du 2026-12-26 : la limite se lit avant de l'atteindre, au-dessus de la liste.
+  it("montre la limite et le nombre d'éditions choisies dès les premiers résultats", async () => {
+    api.searchEditions.mockResolvedValue([glenat, perfect]);
+    const w = await mountSearch({ modelValue: [glenat] });
+    await search(w, "dragon ball");
+    const count = w.find('[data-test="edition-count"]');
+    expect(count.text()).toContain("1 / 10");
+    expect(count.text()).toContain("10 éditions au plus par import");
+    expect(count.text()).not.toContain("Limite atteinte");
+    expect(
+      count.element.compareDocumentPosition(
+        w.find('[data-test="edition-hits"]').element,
+      ) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  // Retour du mainteneur du 2026-12-26 : le tableau dépassait du téléphone, le lien vers la source était rogné.
+  it("sur téléphone, montre éditeurs et année sous le titre, sans leurs colonnes", async () => {
+    const media = vi.spyOn(window, "matchMedia").mockImplementation(
+      (query) =>
+        ({
+          matches: query.includes("767.98"),
+          media: query,
+          addEventListener: () => {},
+          removeEventListener: () => {},
+        }) as unknown as MediaQueryList,
+    );
+    api.searchEditions.mockResolvedValue([glenat]);
+    const w = await mountSearch();
+    await search(w, "dragon ball");
+    expect(rows(w)[0]!.findAll("td")).toHaveLength(3);
+    expect(rows(w)[0]!.text()).toContain("Glénat · 1993");
+    media.mockRestore();
   });
 
   it("masque les traductions par défaut, et les montre à la demande", async () => {

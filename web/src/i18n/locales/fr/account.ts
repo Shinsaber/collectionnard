@@ -114,6 +114,7 @@ export default {
     resetLinkFor: "Lien de réinitialisation pour {name}",
     delete: "Supprimer",
     deleteFor: "Supprimer le compte de {name}",
+    deleteSelf: "Votre compte se supprime depuis « Mon profil ».",
     deleteConfirm:
       "Supprimer le compte de {name} ? Ses avis, commentaires et articles sont effacés, son nom et son adresse gardés cinq ans (obligation de l'hébergeur), son nom réservé un an. Cette action ne s'annule pas.",
     deleted: "Compte de {name} supprimé.",

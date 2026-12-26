@@ -13,7 +13,7 @@
       >
         <ElTableColumn
           v-if="selection?.active"
-          width="52"
+          width="60"
           class-name="select-cell"
           label-class-name="select-cell"
         >

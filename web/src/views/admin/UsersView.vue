@@ -78,12 +78,13 @@
               <i class="pi pi-key mr-2" aria-hidden="true"></i>
               {{ t("account.users.resetLink") }}
             </ElButton>
-            <!-- Phase 8 : son propre compte se supprime depuis « Mon profil ». -->
+            <!-- Phase 8 : son propre compte se supprime depuis « Mon profil » ; grisé ici, les lignes restent alignées. -->
             <ElButton
-              v-if="u.id !== auth.user?.id"
               size="small"
               type="danger"
               plain
+              :disabled="isSelf(u)"
+              :title="isSelf(u) ? t('account.users.deleteSelf') : undefined"
               :loading="deleting === u.id"
               :aria-label="t('account.users.deleteFor', { name: u.username })"
               data-test="delete-user"
