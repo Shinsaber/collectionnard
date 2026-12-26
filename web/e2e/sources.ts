@@ -3,8 +3,8 @@
 import type { Page } from "@playwright/test";
 import { COMIC, freaksPlan } from "../tests/fixtures/freaks-plan";
 
-/** De la page « Sources externes » à l'aperçu à cocher. */
-export async function ouvrirApercu(page: Page): Promise<void> {
+/** Une œuvre trouvée et choisie. */
+export async function ouvrirOeuvres(page: Page): Promise<void> {
   await page.route("**/api/v1/external/bd-manga/works?*", (r) =>
     r.fulfill({
       json: [
@@ -23,14 +23,19 @@ export async function ouvrirApercu(page: Page): Promise<void> {
   await page.route("**/api/v1/external/bd-manga/editions?*", (r) =>
     r.fulfill({ json: [] }),
   );
-  await page.route("**/api/v1/external/bd-manga/preview", (r) =>
-    r.fulfill({ json: freaksPlan }),
-  );
   await page
     .getByPlaceholder("Titre de la série, ex. Dragon Ball")
     .fill("freaks squeele");
   await page.keyboard.press("Enter");
   await page.locator('[data-test="work-hits"] input[type="radio"]').check();
+}
+
+/** De la page « Sources externes » à l'aperçu à cocher. */
+export async function ouvrirApercu(page: Page): Promise<void> {
+  await page.route("**/api/v1/external/bd-manga/preview", (r) =>
+    r.fulfill({ json: freaksPlan }),
+  );
+  await ouvrirOeuvres(page);
   await page.getByRole("button", { name: "Aperçu de l'import" }).click();
   await page.locator('[data-test="external-plan"]').waitFor();
 }

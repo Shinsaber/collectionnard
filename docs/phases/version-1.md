@@ -416,6 +416,8 @@ republiée est une autre Édition**, et un Univers réunit les œuvres.
   (D. Gloukhovski), et l'import en faisait une édition. Le connecteur `novels` range maintenant chaque édition : notice d'œuvre
   BnF, puis auteur (par identifiant, jamais par nom : les translittérations diffèrent), puis titre ; dans le doute, l'œuvre
   choisie. L'univers vient de Wikidata (`P8345`, ou `P1434` : univers de fiction du récit) ; un cycle (Saga) ne vaut pas univers.
+  *Métro Paris 2033* reste un roman en trois tomes, comme la BnF le décrit : un arc narratif rassemblé, pas une Saga de trois
+  romans (décision du mainteneur du 2026-12-26).
 - **Recherche** : Wikidata classe certaines BD en « série de livres » ; elles sont trouvées quand leur description parle de BD,
   de comics ou de manga. Un livre hors de toute série (*Masiko*, une intégrale) se trouve par son ISBN.
 - **Limite** : la BnF ne dit pas quelles séries sont dérivées, et un même titre peut cacher un roman (« Freaks squeele »,

@@ -6,7 +6,12 @@ import { expect, test, type Page as Onglet } from "@playwright/test";
 import { connecter, donnees, session, type Donnees } from "./donnees";
 import { mesurer } from "./mesures";
 import { axe } from "./axe";
-import { ouvrirApercu, ouvrirLimite, ouvrirOeuvre } from "./sources";
+import {
+  ouvrirApercu,
+  ouvrirLimite,
+  ouvrirOeuvre,
+  ouvrirOeuvres,
+} from "./sources";
 
 const connus = JSON.parse(
   readFileSync(new URL("connus.json", import.meta.url), "utf8"),
@@ -329,6 +334,12 @@ const PAGES: Page[] = [
     chemin: () => "/admin/external-import",
     compte: "admin",
     ouvrir: ouvrirApercu,
+  },
+  {
+    nom: "œuvres trouvées",
+    chemin: () => "/admin/external-import",
+    compte: "admin",
+    ouvrir: ouvrirOeuvres,
   },
   {
     nom: "éditions, limite atteinte",

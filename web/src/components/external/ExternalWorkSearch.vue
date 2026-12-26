@@ -16,6 +16,7 @@
         clearable
       />
       <ElButton
+        class="shrink-0"
         native-type="submit"
         type="primary"
         :loading="loading"
@@ -76,33 +77,44 @@
                 type="info"
                 class="ml-2"
                 >{{ t("admin.external.inCatalog") }}</ElTag
+              ><span
+                v-if="isMobile && details(row as ExternalWorkHit)"
+                class="block text-xs text-muted"
+                >{{ details(row as ExternalWorkHit) }}</span
               ></span
             >
           </label>
         </template>
       </ElTableColumn>
       <ElTableColumn
+        v-if="!isMobile"
         prop="description"
         :label="t('admin.external.work.description')"
         min-width="200"
       />
       <ElTableColumn
+        v-if="!isMobile"
         prop="start_year"
         :label="t('admin.external.work.year')"
         width="80"
       />
-      <ElTableColumn :label="t('admin.external.work.type')" width="100">
+      <ElTableColumn
+        v-if="!isMobile"
+        :label="t('admin.external.work.type')"
+        width="100"
+      >
         <template #default="{ row }">
           {{ typeName((row as ExternalWorkHit).item_type_id) }}
         </template>
       </ElTableColumn>
-      <ElTableColumn width="50" align="center">
+      <ElTableColumn width="50" align="center" class-name="touch-cell">
         <template #header>
           <span class="sr-only">{{ t("admin.external.openSource") }}</span>
         </template>
         <template #default="{ row }">
           <a
             :href="(row as ExternalWorkHit).source_url"
+            class="inline-flex size-6 items-center justify-center pointer-coarse:size-11"
             target="_blank"
             rel="noopener noreferrer"
             :aria-label="t('admin.external.openSource')"
@@ -122,6 +134,7 @@ import { useI18n } from "vue-i18n";
 import { externalApi } from "@/api/client";
 import { useLang } from "@/composables/useLang";
 import { useAnnounce } from "@/composables/useAnnounce";
+import { MOBILE_QUERY, useMediaQuery } from "@/composables/useMediaQuery";
 import { useNotify } from "@/composables/useNotify";
 import { useMetaTypes } from "@/stores/metaTypes";
 import { typeTitle } from "@/lib/schema";
@@ -142,6 +155,7 @@ const { notifyError } = useNotify();
 const { announce } = useAnnounce();
 const metaTypes = useMetaTypes();
 const inputId = useId();
+const isMobile = useMediaQuery(MOBILE_QUERY);
 
 const query = ref("");
 const hits = ref<ExternalWorkHit[] | null>(null);
@@ -152,6 +166,13 @@ function typeName(id: string): string {
     metaTypes.itemTypes.find((it) => it.id === id),
     lang.value,
   );
+}
+
+/** Sur téléphone, ce que disent les colonnes retirées. */
+function details(hit: ExternalWorkHit): string {
+  return [hit.start_year, typeName(hit.item_type_id), hit.description]
+    .filter(Boolean)
+    .join(" · ");
 }
 
 async function search() {

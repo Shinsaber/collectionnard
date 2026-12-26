@@ -81,6 +81,28 @@ describe("ExternalWorkSearch", () => {
     expect(w.find('[data-test="work-hits"]').exists()).toBe(false);
   });
 
+  // Retour du mainteneur du 2026-12-26 : même défaut que les éditions, le tableau dépassait du téléphone.
+  it("sur téléphone, montre année, type et description sous le nom, sans leurs colonnes", async () => {
+    const media = vi.spyOn(window, "matchMedia").mockImplementation(
+      (query) =>
+        ({
+          matches: query.includes("767.98"),
+          media: query,
+          addEventListener: () => {},
+          removeEventListener: () => {},
+        }) as unknown as MediaQueryList,
+    );
+    api.searchWorks.mockResolvedValue([dragonBall, dragonBallSuper]);
+    const w = await mountSearch();
+    await search(w, "dragon ball");
+    expect(rows(w)[0]!.findAll("td")).toHaveLength(2);
+    expect(rows(w)[0]!.text()).toContain(
+      "1984 · Manga · série de manga d'Akira Toriyama",
+    );
+    expect(rows(w)[1]!.text()).toContain("2015 · Manga");
+    media.mockRestore();
+  });
+
   it("liste les œuvres trouvées avec le titre de leur type et l'étiquette « Déjà en base »", async () => {
     api.searchWorks.mockResolvedValue([dragonBall, dragonBallSuper]);
     const w = await mountSearch();

@@ -5,7 +5,12 @@ import { mkdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { test, type Page } from "@playwright/test";
 import { connecter, donnees, session, type Donnees } from "./donnees";
-import { ouvrirApercu, ouvrirLimite, ouvrirOeuvre } from "./sources";
+import {
+  ouvrirApercu,
+  ouvrirLimite,
+  ouvrirOeuvre,
+  ouvrirOeuvres,
+} from "./sources";
 
 const etiquette = (process.env.CAPTURES ?? "courant").replace(
   /[^\p{L}\p{N}_-]/gu,
@@ -48,6 +53,12 @@ const SCENES: Scene[] = [
     ouvrir: async (page) => {
       await page.locator('[data-test="toolbar-select"]').click();
     },
+  },
+  {
+    nom: "oeuvres-trouvees",
+    compte: "admin",
+    chemin: () => "/admin/external-import",
+    ouvrir: ouvrirOeuvres,
   },
   {
     nom: "editions-limite",
