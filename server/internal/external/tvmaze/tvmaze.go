@@ -1,15 +1,13 @@
 // Package tvmaze reads the TVmaze API (JSON, no key). Its data is under CC BY-SA:
 // TVmaze is credited in `sources` and by a link to the show; summaries and
 // images are never read. The client spaces its requests (at least 20 calls per
-// 10 seconds are allowed) and tries once more after a 429.
+// 10 seconds are allowed) and tries once more after a refusal.
 package tvmaze
 
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
-	"net/http"
 	"net/url"
 	"strconv"
 	"time"
@@ -20,8 +18,12 @@ import (
 // DefaultBaseURL is the public API.
 const DefaultBaseURL = "https://api.tvmaze.com"
 
-// Spacing between two requests to api.tvmaze.com.
-const Spacing = 550 * time.Millisecond
+// Spacing between two requests to api.tvmaze.com: a lookup by IMDb identifier is redirected to the show, so that three
+// requests of a preview make four calls, 19 in 10 seconds at most. A refused request asks for « a few seconds ».
+const (
+	Spacing    = 700 * time.Millisecond
+	retryDelay = 3 * time.Second
+)
 
 // ShowURL is the public page of a show (attribution link).
 func ShowURL(id int) string { return "https://www.tvmaze.com/shows/" + strconv.Itoa(id) }
@@ -29,12 +31,14 @@ func ShowURL(id int) string { return "https://www.tvmaze.com/shows/" + strconv.I
 type Client struct {
 	Fetch   *external.Client
 	BaseURL string
+	// RetryDelay is the pause before the second try of a refused request, without Retry-After.
+	RetryDelay time.Duration
 }
 
 // New returns a client of api.tvmaze.com; it sets the spacing of fetch for that host.
 func New(fetch *external.Client) *Client {
 	fetch.Throttle("api.tvmaze.com", Spacing)
-	return &Client{Fetch: fetch, BaseURL: DefaultBaseURL}
+	return &Client{Fetch: fetch, BaseURL: DefaultBaseURL, RetryDelay: retryDelay}
 }
 
 type Show struct {
@@ -91,11 +95,7 @@ func (c *Client) Episodes(ctx context.Context, show int) ([]Episode, error) {
 }
 
 func (c *Client) get(ctx context.Context, path string, out any) error {
-	body, err := c.Fetch.Get(ctx, c.BaseURL+path)
-	var status *external.StatusError
-	if errors.As(err, &status) && status.Code == http.StatusTooManyRequests {
-		body, err = c.Fetch.Get(ctx, c.BaseURL+path) // rate limit: one more try, after the spacing
-	}
+	body, err := c.Fetch.GetRetry(ctx, c.BaseURL+path, c.RetryDelay)
 	if err != nil {
 		return err
 	}

@@ -310,13 +310,14 @@ racine, et [`docs/domaines/commun.md`](../docs/domaines/commun.md) pour le vocab
 - **Droits** : recherche, éditions, aperçu et proposition sont ouverts à tout membre connecté ; seul l'import direct est
   réservé aux admins et contributeurs.
 - **Client commun** (`external.Client`) : User-Agent, délai, taille maximale, cache de 15 min, espacement par hôte
-  (`Throttle`). 404 → `ErrNotFound`, autre statut → `StatusError`.
+  (`Throttle`). 404 → `ErrNotFound`, autre statut → `StatusError`. `GetRetry` réessaie une fois, au délai que demande la
+  source (`Retry-After`).
 
 | Source | Écart entre deux requêtes | Nouvel essai |
 | --- | --- | --- |
-| `wikidata` | 0,2 s | une fois après un 429 |
-| `musicbrainz` | 1,1 s | une fois après un 503 |
-| `tvmaze` | 0,55 s | une fois après un 429 |
+| `wikidata` | 0,35 s, une requête à la fois (`OneAtATime`) | une fois après un 429 ou un 503, 5 s plus tard |
+| `musicbrainz` | 1,1 s | une fois après un 429 ou un 503 |
+| `tvmaze` | 0,7 s | une fois après un 429 ou un 503, 3 s plus tard |
 | `bnf` (SRU UNIMARC) | aucun | aucun |
 
 - **Profils** (`connectors/`) : `bd-manga`, `novels`, `music`, `films`, `series`, `games`. Chacun implémente

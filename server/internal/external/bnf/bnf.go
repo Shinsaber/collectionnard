@@ -1,6 +1,6 @@
 // Package bnf queries the general catalogue of the Bibliothèque nationale de
 // France through its SRU API (UNIMARC records). The descriptive metadata is
-// under the Licence Ouverte (Etalab): reuse must cite the source and the
+// under the Licence Ouverte (Etalab): the BnF asks to cite the source and the
 // retrieval date.
 package bnf
 

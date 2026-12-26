@@ -146,10 +146,10 @@ npm run dev
 | `UPLOAD_STORAGE_QUOTA` | `1073741824` | Octets qu'un compte (hors admin) peut stocker en tout (1 Gio ; 413 `storage_quota` au-delà) |
 | `UPLOAD_PURGE_INTERVAL` | `24h` | Période de la purge des images que rien ne référence (délai de grâce : 24 h) ; `0` : seulement le bouton Administration → Images |
 | `MAX_IMPORT_SIZE` | `20971520` | Taille maximale d'un fichier d'import du catalogue ou d'une collection (octets) |
-| `EXTERNAL_USER_AGENT` | `Collectionnard/1.0 (+URL du dépôt)` | User-Agent envoyé à Wikidata, à la BnF, à MusicBrainz et à TVmaze (leurs règles demandent un nom et un contact) |
+| `EXTERNAL_USER_AGENT` | `Collectionnard/1.0 (+URL du dépôt)` | User-Agent envoyé à Wikidata, à la BnF, à MusicBrainz et à TVmaze (Wikimedia et MusicBrainz demandent un nom et un contact, TVmaze le recommande) |
 | `PROPOSAL_QUOTA` | `5` | Propositions en attente par membre (+1 par proposition acceptée, plafond 50) ; contributeurs et admins sans quota |
 | `MEMBER_INVITES` | `false` | `true` : les membres peuvent aussi créer des invitations (sinon les admins seulement) |
-| `CATALOG_LICENSE` | vide | Licence des contributions au catalogue (`CC0-1.0`, `CC-BY-4.0` ou `CC-BY-SA-4.0`), écrite dans l'export du catalogue ; elle doit être celle des textes légaux de l'instance |
+| `CATALOG_LICENSE` | vide | Licence des contributions au catalogue (`CC0-1.0`, `CC-BY-4.0` ou `CC-BY-SA-4.0`), écrite dans l'export du catalogue ; elle doit être celle des textes légaux de l'instance. Avec des données de TVmaze (CC BY-SA 4.0, partage à l'identique), seule `CC-BY-SA-4.0` convient |
 | `LOG_FORMAT` | `json` | `text` pour des journaux lisibles en développement |
 | `LOG_LEVEL` | `info` | `debug`, `info`, `warn` ou `error` |
 | `LOG_DIR` | vide | Dossier des journaux du serveur, un fichier par jour (`server-AAAA-MM-JJ.log`) ; vide : sortie standard. `docker-compose.prod.yml` le règle sur `/var/log/colec`, dans le volume `logs` |
@@ -188,7 +188,7 @@ nix develop -c npm run type-check
 nix develop -c npm run test:coverage      # tests, tests de garde et planchers (`npm test` : sans couverture)
 nix develop -c npm run build
 nix develop -c npm run budget             # taille du bundle, après le build
-nix develop -c npm audit --audit-level=high
+nix develop -c npm audit --audit-level=high --include=dev
 nix develop -c npm audit signatures
 # Mise en page et parcours dans un navigateur : pile jetable, lancée et arrêtée par la commande
 nix develop .#e2e -c npm run e2e

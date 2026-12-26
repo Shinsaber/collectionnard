@@ -1,8 +1,8 @@
 # Sources de données externes
 
-Licences et conditions d'utilisation vérifiées aux dates indiquées (BD / manga le 2026-10-11, les autres domaines le
-2026-10-17). Elles évoluent : **les revérifier avant tout import massif ou toute intégration**. Ce document n'est pas
-un avis juridique.
+Licences et conditions d'utilisation relues en ligne le 2026-12-26 ; les constats des connecteurs gardent leur date. Une
+page qui refuse la lecture automatique est signalée. Elles évoluent : **les revérifier avant tout import massif ou
+toute intégration**. Ce document n'est pas un avis juridique.
 
 **Règle du projet** (décision du 2026-10-16) : sources **ouvertes uniquement**. Une clé d'API gratuite est acceptable,
 pas des conditions propriétaires ou non commerciales. Voir [décisions, § 3](decisions.md#3-domaines-et-imports).
@@ -88,7 +88,7 @@ flowchart TD
 
 ### Provenance et liens
 
-Le champ `sources` de chaque item importé garde la source et la date de récupération, ce que demande la Licence Ouverte.
+Le champ `sources` de chaque item importé garde la source et la date de récupération, ce que demande la BnF.
 Une source déjà notée garde sa première date.
 
 Chaque item reçoit aussi, dans son champ « Liens » (`x-widget: links`), les adresses des fiches qui ont servi :
@@ -115,10 +115,18 @@ Le serveur interroge les sources lui-même, jamais le navigateur.
 
 | Source | Adresse | Écart entre deux requêtes | Nouvel essai |
 | --- | --- | --- | --- |
-| Wikidata | `www.wikidata.org/w/api.php` | 0,2 s | Un, 3 s après un 429 |
+| Wikidata | `www.wikidata.org/w/api.php` | 0,35 s, une requête à la fois | Un, après un 429 ou un 503, 5 s plus tard |
 | BnF | `catalogue.bnf.fr/api/SRU` | Aucun | Aucun |
-| MusicBrainz | `musicbrainz.org/ws/2` | 1,1 s | Un, après un 503 |
-| TVmaze | `api.tvmaze.com` | 0,55 s | Un, après un 429 |
+| MusicBrainz | `musicbrainz.org/ws/2` | 1,1 s | Un, après un 429 ou un 503 |
+| TVmaze | `api.tvmaze.com` | 0,7 s | Un, après un 429 ou un 503, 3 s plus tard |
+
+Le délai demandé par la source (`Retry-After`) remplace ces attentes ; au-delà de 30 s, l'appel échoue aussitôt. Pendant
+l'attente, personne n'interroge cette source.
+
+- **Wikimedia** : un client sans compte, au User-Agent conforme, a droit depuis 2026 à [200 requêtes par
+  minute](https://www.mediawiki.org/wiki/Wikimedia_APIs/Rate_limits), chiffre annoncé comme provisoire. La [politique des
+  robots](https://wikitech.wikimedia.org/wiki/Robot_policy) demande une requête à la fois, et moins de 5 par seconde.
+- **BnF** : aucune limite publiée trouvée.
 
 ### Limites
 
@@ -153,14 +161,14 @@ Modèle et correspondance des champs : [livres](domaines/livres.md).
 | Open Library                 | Aucun droit revendiqué, pas de licence nommée                 | Livres par ISBN ; manga inégal                                              | ⏸ Complément éventuel   |
 | AniList                      | CGU propriétaires                                             | Très bon sur le manga                                                       | ❌ Incompatible         |
 | Comic Vine                   | CGU propriétaires, non commercial                             | Comics                                                                      | ❌ Écarté               |
-| MangaUpdates (Baka-Updates)  | Conditions non trouvées                                       | Manga                                                                       | ❌ Pas de base légale   |
+| MangaUpdates (Baka-Updates)  | Règles d'usage de l'API, sans licence ouverte                 | Manga                                                                       | ❌ Écarté               |
 | MyAnimeList                  | CGU propriétaires                                             | Manga / anime                                                               | ❌ Non étudié en détail |
 
 ### Sources retenues
 
 #### Wikidata
 
-- **Licence** : les données structurées (espaces principal, Property, Lexeme) sont sous CC0 ; le texte
+- **Licence** : les données structurées (espaces principal, Property, Lexeme et EntitySchema) sont sous CC0 ; le texte
   libre des autres espaces est sous CC BY-SA 4.0.
   [Wikidata:Licensing](https://www.wikidata.org/wiki/Wikidata:Licensing)
 - **Attention** : les extraits d'articles **Wikipédia** sont sous CC BY-SA, pas CC0. Ne reprendre que les
@@ -276,7 +284,7 @@ Modèle et correspondance des champs : [musique](domaines/musique.md).
 | ----------------- | ------------------------------------------------------------------------------------ | -------------- |
 | MusicBrainz       | Données de base **CC0** ; tags, genres associés, notes, annotations : CC BY-NC-SA 3.0 | ✅ Retenue      |
 | Cover Art Archive | Aucune licence affichée (« use at your own risk », respecter les droits)               | ❌ Pas d'images |
-| Discogs           | Exports mensuels CC0 ; API : données « CC0 » et « restreintes », conditions non lisibles (403) | ⏸ À revoir    |
+| Discogs           | Exports mensuels CC0 ; API : données « CC0 » et « restreintes » | ⏸ Exports seulement |
 
 - **MusicBrainz** : [licence des données](https://musicbrainz.org/doc/About/Data_License) ; données de base
   ([liste](https://musicbrainz.org/doc/MusicBrainz_Database)) : zones, artistes, événements, genres, instruments,
@@ -289,7 +297,8 @@ Modèle et correspondance des champs : [musique](domaines/musique.md).
   envois, comme les couvertures des livres.
 - **Discogs** : exports mensuels sous CC0, API gratuite avec enregistrement de l'application ; les
   [conditions de l'API](https://support.discogs.com/hc/en-us/articles/360009334593) distinguent données CC0 et données
-  restreintes (page inaccessible le 2026-10-17) : à relire avant tout usage.
+  restreintes. D'après un extrait de cette page, qui refuse la lecture automatique : ni transmission à un tiers, ni usage
+  commercial, ni affichage de plus de six heures. Seuls les exports CC0 conviendraient.
 
 ### Connecteur `music` (MusicBrainz, 2026-10-17)
 
@@ -346,8 +355,8 @@ ouvertes, choix du mainteneur). Modèle et correspondance des champs : [vidéo](
 
 - **Requêtes** : film par `wbgetentities` (générique : une entité par personne, puis leurs noms et prénoms, et la
   nationalité de chacun par `wbgetclaims`) ; éditions par `bib.work2bib` de la notice d'œuvre `P268`, à défaut par le
-  titre du film. Un aperçu film + une édition coûte une vingtaine de requêtes Wikidata : au moins 4 s avec
-  l'espacement de 0,2 s (≈ 3 s mesurées le 2026-10-17, avant lui).
+  titre du film. Un aperçu film + une édition coûte une vingtaine de requêtes Wikidata : au moins 7 s avec
+  l'espacement de 0,35 s (≈ 3 s mesurées le 2026-10-17, avant lui).
 - **Édition seule** (scan du code-barres) : la notice d'œuvre de l'édition (500 `$3`, ex. `14404106` → `14404106q` avec
   le caractère de contrôle) est cherchée sur Wikidata par `haswbstatement:P268=14404106q`, limitée aux classes de films.
   À défaut, le film est créé depuis la notice BnF (titre 500 `$a`, langue originale 101 `$c`, générique 7XX `$4`). Une
@@ -385,8 +394,8 @@ Modèle et correspondance des champs : [séries](domaines/series.md) ; coffrets 
   n'a aucun épisode sur Wikidata. Une saison qui en a un seul n'est pas complétée. Une saison inconnue de Wikidata est
   alors créée depuis TVmaze.
 - **Coût** : la série, ses saisons, puis épisodes, diffuseurs et personnes par lots de 50 entités. Un aperçu de Breaking
-  Bad (62 épisodes) prenait ≈ 4 s le 2026-10-17, avant l'espacement de 0,2 s ; TVmaze ajoute trois requêtes (série par
-  IMDb, saisons, épisodes).
+  Bad (62 épisodes) prenait ≈ 4 s le 2026-10-17, avant tout espacement ; TVmaze ajoute quatre requêtes (série par
+  IMDb et sa redirection, saisons, épisodes).
 - **Coffrets** : sans notice d'œuvre, ils sont cherchés par titre, puis filtrés sur le titre exact de la série (200
   `$a`, libellé français ou anglais, sans casse ni accents). Une notice de coffret peut ne pas être typée vidéo (guide
   vide, « 21 DVD vidéo ») : elle est reconnue à son support.
@@ -413,7 +422,8 @@ Modèle et correspondance des champs : [jeux vidéo](domaines/jeux-video.md).
 | libretro-database | CC BY-SA 4.0 (dépôt GitHub) ; données en partie issues de No-Intro / Redump         | ⏸ Plus tard (hors France) |
 | IGDB (Twitch)     | API gratuite en usage non commercial, contrat Twitch ; aucune licence ouverte       | ❌ Écartée             |
 | RAWG              | Clé gratuite, lien obligatoire, redistribution interdite, payant au-delà d'un seuil | ❌ Écartée             |
-| MobyGames, TheGamesDB | Conditions non lisibles (pages en JavaScript) ; API MobyGames payante à notre connaissance | ❌ Non retenues |
+| MobyGames         | [API payante](https://www.mobygames.com/api/subscribe/), dès 9,99 $ par mois en usage non commercial (lu en extrait) | ❌ Écartée |
+| TheGamesDB        | Conditions des données non trouvées                                                 | ❌ Non retenue         |
 
 - **Wikidata** : Breath of the Wild (`Q17185964`) porte plateformes `P400`, développeurs `P178`, éditeur `P123`, genres
   `P136`, modes `P404`, série `P179`, PEGI `P908` (PEGI 3 `Q14915512`, 7 `Q14915514`, 12 `Q14915515`, 16 `Q14915516`, 18
@@ -469,9 +479,10 @@ Modèle et correspondance des champs : [jeux vidéo](domaines/jeux-video.md).
 - **Licence** : toutes les parties de la GCD, sauf mention contraire, sous **CC BY-SA 4.0**, schéma de base et
   format de distribution compris. Conséquence : toute donnée qui en dérive doit rester sous CC BY-SA, avec
   attribution. [comics.org](https://www.comics.org/)
-- **Accès** : exports CSV / JSON par page de listing (identifiants de clés étrangères seulement, sans relations
-  many-to-many) ; un dump SQLite sans images serait proposé sur `comics.org/download/` (information lue dans la
-  documentation d'un outil tiers, [gcd-talker](https://pypi.org/project/gcd-talker/), non vérifiée sur le site).
+- **Accès** : [API v2](https://github.com/GrandComicsDatabase/gcd-django/wiki/API) en lecture seule (30 requêtes par
+  heure et par adresse sans compte, 2 000 par jour avec) ; exports CSV / JSON par page de listing (identifiants de clés
+  étrangères seulement, sans relations many-to-many) ; [dump complet](https://docs.comics.org/wiki/Data_Distribution)
+  avec un compte, en MySQL (lu en extrait), et en SQLite d'après [gcd-talker](https://pypi.org/project/gcd-talker/).
 - **Usage envisagé** : comics US (séries, numéros, crédits détaillés), si le projet accepte le partage à
   l'identique pour ces données.
 
@@ -491,5 +502,6 @@ Modèle et correspondance des champs : [jeux vidéo](domaines/jeux-video.md).
   [Terms of use](https://docs.anilist.co/guide/terms-of-use)
 - **Comic Vine** : strictement non commercial, 200 requêtes par ressource et par heure.
   [API](https://comicvine.gamespot.com/api)
-- **MangaUpdates** : aucune condition d'utilisation des données trouvée ; ne pas stocker leurs données sans
-  autorisation écrite. Leur identifiant reste accessible via Wikidata (`P11149`).
+- **MangaUpdates** : l'API a des [règles d'usage](https://api.mangaupdates.com/openapi.yaml) (User-Agent avec contact,
+  source citée, environ 2 recherches par seconde, copie en masse interdite), mais aucune licence ouverte sur les
+  données : ne pas les stocker sans autorisation écrite. Leur identifiant reste accessible via Wikidata (`P11149`).

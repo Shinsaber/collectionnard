@@ -51,8 +51,8 @@ type Config struct {
 	// UploadPurgeInterval is the period of the automatic purge of the uploads
 	// nothing references (UPLOAD_PURGE_INTERVAL); 0 leaves only the admin button.
 	UploadPurgeInterval time.Duration
-	// ExternalUserAgent identifies the server to the external sources (Wikidata, BnF):
-	// their policies ask for a name and a contact (URL or e-mail).
+	// ExternalUserAgent identifies the server to the external sources: Wikimedia and
+	// MusicBrainz ask for a name and a contact (URL or e-mail).
 	ExternalUserAgent string
 	// CatalogLicense is the SPDX identifier of the licence of the contributions to the
 	// shared catalogue (CATALOG_LICENSE, Phase 8), written in the catalogue export; ""
@@ -65,8 +65,8 @@ type Config struct {
 	LogRetention time.Duration
 }
 
-// CatalogLicenses are the licences CATALOG_LICENSE accepts: open ones, compatible with
-// the data of the external sources (CC0 for Wikidata and MusicBrainz, CC BY-SA for TVmaze).
+// CatalogLicenses are the open licences CATALOG_LICENSE accepts. Only CC-BY-SA-4.0 suits a
+// catalogue that holds data of TVmaze (CC BY-SA 4.0, share-alike).
 var CatalogLicenses = []string{"CC0-1.0", "CC-BY-4.0", "CC-BY-SA-4.0"}
 
 // Load reads the configuration from the environment. DATABASE_URL and

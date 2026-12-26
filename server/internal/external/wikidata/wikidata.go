@@ -5,9 +5,7 @@ package wikidata
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
-	"net/http"
 	"net/url"
 	"regexp"
 	"strconv"
@@ -35,17 +33,18 @@ func IsQID(s string) bool { return qidRE.MatchString(s) }
 // EntityURL is the public page of an entity.
 func EntityURL(id string) string { return "https://www.wikidata.org/wiki/" + id }
 
-// Spacing between two requests to www.wikidata.org, and pause after a 429: a
-// burst of requests is refused (seen on 2026-12-23).
+// Rules of Wikimedia for an unauthenticated client (docs/sources-externes.md): at most
+// 200 requests a minute, one at a time; after a 429 or a 503, the delay of Retry-After,
+// or at least five seconds without one.
 const (
-	Spacing    = 200 * time.Millisecond
-	retryDelay = 3 * time.Second
+	Spacing    = 350 * time.Millisecond
+	retryDelay = 5 * time.Second
 )
 
 type Client struct {
 	Fetch   *external.Client
 	BaseURL string
-	// RetryDelay is the pause before the second try of a request refused by a 429.
+	// RetryDelay is the pause before the second try of a refused request, without Retry-After.
 	RetryDelay time.Duration
 
 	// sitelinks: Wikipedia articles of the entities read with their claims (QID → site → URL).
@@ -62,6 +61,7 @@ func (c *Client) Sitelinks(id string) map[string]string {
 
 func New(fetch *external.Client) *Client {
 	fetch.Throttle("www.wikidata.org", Spacing)
+	fetch.OneAtATime("www.wikidata.org")
 	return &Client{Fetch: fetch, BaseURL: DefaultBaseURL, RetryDelay: retryDelay}
 }
 
@@ -194,17 +194,7 @@ func (c *Client) StringClaims(ctx context.Context, id, property string) ([]strin
 }
 
 func (c *Client) get(ctx context.Context, q url.Values, v any) error {
-	u := c.BaseURL + "?" + q.Encode()
-	body, err := c.Fetch.Get(ctx, u)
-	var status *external.StatusError
-	if errors.As(err, &status) && status.Code == http.StatusTooManyRequests {
-		select {
-		case <-ctx.Done():
-			return err
-		case <-time.After(c.RetryDelay):
-		}
-		body, err = c.Fetch.Get(ctx, u)
-	}
+	body, err := c.Fetch.GetRetry(ctx, c.BaseURL+"?"+q.Encode(), c.RetryDelay)
 	if err != nil {
 		return err
 	}
