@@ -25,7 +25,7 @@
   included), the IP address, date and type of operation; the same for each change of email address, with the former
   address, and of password; for a closed account, its username, email address and the
   hash of its last password. Legal obligation of the host (French LCEN, article 6; decrees no. 2021-1362 and
-  2021-1363): this data is disclosed only at the request of a judicial authority.
+  2026-920): this data is disclosed only at the request of a judicial authority.
 
 No data is sold, used for advertising or profiling, or subject to an automated decision.
 

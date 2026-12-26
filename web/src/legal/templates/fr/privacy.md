@@ -25,7 +25,7 @@
   catalogue comprises), l'adresse IP, la date et la nature de l'opération ; de même pour chaque changement d'adresse
   électronique, avec l'ancienne adresse, et de mot de passe ; d'un compte fermé, le nom d'utilisateur,
   l'adresse électronique et l'empreinte du dernier mot de passe. Obligation légale de l'hébergeur (LCEN, article 6 ;
-  décrets n° 2021-1362 et 2021-1363) : ces données ne sont communiquées que sur réquisition de l'autorité judiciaire.
+  décrets n° 2021-1362 et 2026-920) : ces données ne sont communiquées que sur réquisition de l'autorité judiciaire.
 
 Aucune donnée n'est vendue, utilisée pour de la publicité ou du profilage, ni soumise à une décision automatisée.
 

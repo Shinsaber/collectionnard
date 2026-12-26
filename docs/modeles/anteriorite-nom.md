@@ -53,4 +53,5 @@ marques publiques.
 classes] ; options : changer de nom, consulter un conseil en propriété industrielle, demander un accord.]
 
 Déposer soi-même la marque n'est pas nécessaire pour l'utiliser ; cela protège le nom contre un dépôt ultérieur par
-un autre (INPI : dépôt en ligne, une à trois classes, [tarif en vigueur à vérifier]).
+un autre (INPI : dépôt en ligne, 190 € pour une classe et 40 € par classe de plus, d'après un tarif du 2 juillet 2026
+à confirmer sur inpi.fr).

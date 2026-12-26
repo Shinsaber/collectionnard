@@ -659,6 +659,14 @@ Ce qui reste avant d'ouvrir une instance au public est dans [cadre-legal.md](cad
 
 ### À trancher
 
+- **Mot de passe d'un compte fermé** (décision 14, relue le 2026-12-26) : l'obligation légale ne couvre pas son
+  empreinte ([cadre-legal.md](cadre-legal.md) § 2.4). L'effacer à la fermeture, ou lui trouver un autre fondement.
+- **Nom d'utilisateur d'un compte fermé** (décision 13, relue le même jour) : c'est un identifiant, gardé un an
+  (article 3), pas une donnée d'identité civile. Seule l'adresse électronique va à cinq ans.
+- **Règlement extrajudiciaire des litiges** : le modèle des conditions le propose, alors que l'article 19 du DSA en
+  dispense une micro-entreprise. Le retirer, ou s'y engager.
+- **`CATALOG_LICENSE`** accepte CC0 et CC BY, qui ne conviennent pas à un catalogue contenant des données de TVmaze
+  (CC BY-SA 4.0).
 - **Collections publiques non tracées** : leur nom, leur description et les notes d'un exemplaire sont des contenus mis
   en ligne, hors de la décision 16.
 - **Compte désactivé sans export** : le titulaire ne peut plus télécharger ses données et l'admin n'a pas d'export d'un

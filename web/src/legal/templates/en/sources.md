@@ -14,7 +14,7 @@ Part of the records comes from open databases; each record names its sources and
 - [Wikidata](https://www.wikidata.org): structured data under the
   [CC0](https://creativecommons.org/publicdomain/zero/1.0/) licence.
 - [Bibliothèque nationale de France](https://data.bnf.fr) (general catalogue, legal deposit):
-  [Licence Ouverte / Open Licence](https://www.etalab.gouv.fr/licence-ouverte-open-licence/), source "BnF" and
+  [Licence Ouverte / Open Licence](https://data.bnf.fr/fr/licence), source "BnF" and
   retrieval date.
 - [MusicBrainz](https://musicbrainz.org): core data under the
   [CC0](https://creativecommons.org/publicdomain/zero/1.0/) licence.

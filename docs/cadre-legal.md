@@ -85,7 +85,10 @@ Ce que l'application détient et fait aujourd'hui, au regard des obligations du 
 - **Droits** : accès et portabilité (art. 15 et 20 : export du compte), rectification (profil, e-mail), effacement
   (art. 17 : suppression du compte), opposition et limitation (à la main, sur demande au contact). Réponse sous un mois.
 - **Registre des activités de traitement** (art. 30) : l'exemption des structures de moins de 250 personnes ne vaut
-  pas pour un traitement régulier ; la CNIL en propose un modèle simplifié.
+  pas pour un traitement régulier ; la CNIL en propose un modèle simplifié. Un règlement européen signé le 16 décembre
+  2026 (« Omnibus IV ») porte ce seuil à 1 000 personnes, sauf risque élevé, vingt jours après sa publication au Journal
+  officiel, attendue au 2026-12-26. Le registre deviendra sans doute facultatif ; on le garde, comme inventaire et comme
+  preuve.
 - **Violation de données** (art. 33 et 34) : notification à la CNIL sous 72 heures en cas de risque, registre des
   violations, information des membres si le risque est élevé ; procédure écrite.
 - Ni délégué à la protection des données (pas de suivi à grande échelle) ni analyse d'impact a priori (pas de donnée
@@ -101,7 +104,7 @@ Ce que l'application détient et fait aujourd'hui, au regard des obligations du 
   répond que s'il a eu connaissance d'un contenu manifestement illicite sans le retirer promptement.
 - **DSA** (règlement (UE) 2022/2065). Les obligations propres aux plateformes en ligne (section 3 : réclamations
   internes, signaleurs de confiance, mesures contre les abus) ne s'appliquent pas aux micro et petites entreprises
-  (art. 19), ni les rapports de transparence (art. 15). Restent, pour tout hébergeur :
+  (art. 19, sauf l'article 24, § 3), ni les rapports de transparence (art. 15). Restent, pour tout hébergeur :
   - art. 11 et 12 : un point de contact électronique pour les autorités et pour les utilisateurs, langues indiquées ;
   - art. 14 : des conditions d'utilisation qui décrivent, en termes clairs, les restrictions et la modération (règles,
     procédure, outils, recours) ;
@@ -111,20 +114,29 @@ Ce que l'application détient et fait aujourd'hui, au regard des obligations du 
   - art. 17 : un exposé des motifs à l'auteur de tout contenu restreint ou compte suspendu : faits, fondement (règle
     des conditions d'utilisation ou illégalité), voies de recours ;
   - art. 18 : signaler aux autorités tout soupçon d'infraction qui menace la vie ou la sécurité de personnes.
+- **LCEN, art. 6** (rédaction de la loi SREN de 2024 ; modifié depuis par la loi du 24 août 2026, à relire sur
+  Légifrance) : informer promptement les autorités des infractions que l'article énumère (abus sexuels sur mineurs,
+  terrorisme, haine, harcèlement…), dès qu'elles sont signalées à l'hébergeur (IV). La liste est plus large que celle de
+  l'article 18 du DSA. Y manquer, comme manquer à cet article 18 ou à la conservation des données d'identification (V),
+  est puni d'un an d'emprisonnement et de 250 000 € d'amende.
 - Le DSA vise les services « normalement fournis contre rémunération » : un service gratuit et non commercial pourrait
   en sortir. Ces obligations coûtent peu au regard de la modération existante (I-1) : on les applique.
-- **Conservation des données d'identification** (LCEN, art. 6 ; décrets n° 2021-1362 et 2021-1363 du 20 octobre
-  2021) : un hébergeur conserve de quoi identifier l'auteur d'un contenu. Le décret n° 2021-1362, relu le 2026-11-23 sur
-  sa publication au Journal officiel du 21 octobre 2021 (version consolidée à vérifier sur Légifrance), ne demande que
+- **Conservation des données d'identification** (LCEN, art. 6, V ; décret n° 2021-1362 du 20 octobre 2021 et injonction
+  annuelle) : un hébergeur conserve de quoi identifier l'auteur d'un contenu. Le décret n° 2021-1362, relu le 2026-11-23
+  sur sa publication au Journal officiel du 21 octobre 2021 (version consolidée à vérifier sur Légifrance), ne demande que
   ce que l'hébergeur collecte (art. 8) :
   - **identité civile**, dont les adresses e-mail (art. 2, 3°) : **cinq ans** après la fin du contrat ;
-  - identifiant, pseudonymes, données qui vérifient le mot de passe dans leur dernière version (art. 3) : **un an**
-    après la clôture du compte ;
+  - identifiant, pseudonymes et données qui servent à vérifier ou modifier le mot de passe (art. 3) : **un an** après la
+    clôture du compte. Ces dernières sont les moyens de récupérer le compte, **pas** le mot de passe ni une donnée
+    d'authentification ([Conseil d'État, 30 juin 2023, n°
+    459724](https://www.conseil-etat.fr/fr/arianeweb/CE/decision/2023-06-30/459724), point 11) : les décisions 13 et 14
+    sont à revoir ([decisions.md](decisions.md) § 12) ;
   - pour chaque opération de création d'un contenu, l'identifiant de la connexion à son origine et les protocoles
     employés (art. 5, 2°) : **un an** ; le port source n'est exigé que des fournisseurs d'accès (art. 5, 1°, c) ;
-  - en cas d'injonction du Premier ministre (le décret n° 2021-1363 en est une, d'un an, renouvelée depuis par d'autres
-    décrets, à vérifier), l'identifiant du contenu, la nature de l'opération, sa date et l'identifiant de son auteur
-    (art. 6) : **un an** ;
+  - en cas d'injonction du Premier ministre, renouvelée chaque année depuis le décret n° 2021-1363 (en vigueur : décret
+    n° 2026-920 du 30 septembre 2026, pour un an à compter du 21 octobre 2026 ; à revoir chaque automne, avec la
+    politique de confidentialité), l'identifiant du contenu, la nature de l'opération, sa date et l'identifiant de son
+    auteur (art. 6) : **un an** ;
   - une « création » comprend la création initiale, les modifications et les suppressions (art. 7).
 
   Cette conservation l'emporte sur l'effacement (RGPD art. 17.3.b) : données isolées, lecture réservée, purge à
@@ -194,7 +206,10 @@ Le réglage du serveur a sa propre liste ([exploitation.md](exploitation.md) § 
 - [ ] **Audit** : un `/audit tout` juste avant l'ouverture.
 - [ ] **Lecteurs d'écran** : un passage réel sur les parcours principaux ([decisions.md](decisions.md) § 12).
 
-## 5. Sources (consultées le 2026-11-19)
+## 5. Sources (consultées le 2026-11-19, relues le 2026-12-26)
+
+Légifrance, EUR-Lex et Dalloz refusent la lecture automatique : leurs textes n'ont été relus qu'à travers d'autres
+sources, et restent à ouvrir à la main.
 
 - CNIL, [Cookies et traceurs : que dit la loi ?](https://cnil.fr/fr/cookies-traceurs-que-dit-la-loi) et
   [questions-réponses sur les lignes directrices modificatives et la
@@ -212,4 +227,9 @@ Le réglage du serveur a sa propre liste ([exploitation.md](exploitation.md) § 
 - [Règlement (UE) 2022/2065 (DSA)](https://eur-lex.europa.eu/eli/reg/2022/2065/oj), articles 11 à 19.
 - Décrets n° [2021-1362](https://www.dalloz-actualite.fr/document/decr-n-2021-1362-20-oct-2021-jo-21-oct) et
   [2021-1363](https://www.dalloz-actualite.fr/document/decr-n-2021-1363-20-oct-2021-jo-21-oct) du 20 octobre 2021
-  (données à conserver par les hébergeurs, durée d'un an). Texte officiel à relire sur Légifrance.
+  (données à conserver par les hébergeurs, durée d'un an). Texte officiel à relire sur Légifrance. Injonction en
+  vigueur : [décret n° 2026-920](https://www.weblex.fr/weblex-actualite/donnees-numeriques-nouvelle-reconduction-d-une-obligation-de-conservation).
+- [Loi SREN](https://www.assemblee-nationale.fr/dyn/16/textes/l16t0286_texte-adopte-provisoire), article 48 : articles
+  1er-1, 1er-2 et 6 de la LCEN.
+- Règlement « Omnibus IV » : [procédure
+  2025/0130(COD)](https://oeil.europarl.europa.eu/oeil/en/procedure-file?reference=2025/0130(COD)).

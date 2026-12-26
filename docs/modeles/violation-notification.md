@@ -80,6 +80,6 @@ copie cachée, et se résume sur l'accueil si l'instance répond. Clair, sans ja
 > one; be wary of messages claiming to come from [instance name] that ask for your password: we never do].
 >
 > For any question, or to exercise your rights over your data, reply to this message. You can also lodge a complaint
-> with the CNIL (www.cnil.fr/en/complaints).
+> with the CNIL (www.cnil.fr/fr/plaintes, in French).
 >
 > [Signature: the [instance name] team]

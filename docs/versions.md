@@ -30,8 +30,12 @@ leurs sauvegardes ne se restaurent pas ([exploitation](exploitation.md), § 6).
   lieu de paraître vide. L'éditeur de type ne s'ouvre plus vierge sur un type illisible, « Bien reçu » ne propose plus
   de retirer un cadeau faute de connaître les collections, et la fiche d'un item ne propose plus de donner un premier
   avis quand le sien est illisible.
+- **Sources externes** : les limites publiées par Wikimedia en 2026 sont tenues (moins de 200 requêtes par minute, une à
+  la fois), et le délai qu'une source demande après un refus est respecté. Un aperçu de film ou de série est un peu plus
+  long.
 - **Textes légaux** : les modèles disent le navigateur gardé dans les journaux, l'auteur d'un avis anonyme montré à la
-  modération s'il est signalé, la durée réelle d'une session et le signalement d'un profil.
+  modération s'il est signalé, la durée réelle d'une session et le signalement d'un profil. Leurs références sont
+  relues : l'injonction de conservation en vigueur est le décret n° 2026-920.
 - **Nettoyage** : une seule migration. Les décisions des phases et des audits sont réunies dans un seul document, les
   modèles des domaines illustrés de schémas.
 
