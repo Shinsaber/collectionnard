@@ -360,7 +360,7 @@ func (s *PgStore) listReports(ctx context.Context, where string, args ...any) ([
 
 // recapCounts: the counts of a ModerationRecap for the member whose id is the
 // SQL expression id: reviews hidden by the moderation, and reports a moderator
-// dismissed. A report closed with its target (no handler, migration 029) is
+// dismissed. A report closed with its target (no handler) is
 // not a decision against the reporter.
 func recapCounts(id string) string {
 	return `(SELECT count(*) FROM moderation_log WHERE target_author_id = ` + id + ` AND action = 'hide'

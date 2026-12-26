@@ -1,0 +1,84 @@
+# Journal des versions
+
+Ce que chaque version a apporté, de la plus récente à la première. Le détail et les raisons sont dans les documents de
+phases ; le code des lots, dans l'historique git.
+
+## 1.0.0 — en cours
+
+Branche `version-1`, ouverte le 2026-12-22 ([plan](phases/version-1.md)). **Part d'une base vide** : le serveur refuse
+une base des versions 0.x, et leurs sauvegardes ne se restaurent pas ([exploitation](exploitation.md), § 6).
+
+- **Types remis à plat** : vocabulaire commun à tous les domaines ; paquet `common` (univers, sagas, personnes, éditeurs,
+  collections d'éditeur) ; toujours un volume pour un livre, même un roman ; numéro d'un épisode sur le lien, autres
+  ordres d'épisodes ; formats multiples d'une édition musicale ou vidéo ; un seul type de jeu, avec ses extensions et
+  ses nouvelles versions.
+- **Livres** : plusieurs ISBN et langues par édition ; un tome et son collector comptent pour une place ; à l'import, le
+  choix de l'œuvre de chaque édition et de l'univers.
+- **Collections** : ajout et actions groupés, regroupement par parent avec les manquants à compléter ou à souhaiter.
+- **Catalogue** : fusion de doublons par un admin, types masqués par défaut, tri des titres dans la langue du lecteur.
+- **Avis** : critères facultatifs.
+- **Ergonomie** : « retour » du navigateur ferme la fenêtre ouverte, aide sous les champs, toutes les pages contrôlées
+  dans un navigateur.
+- **Nettoyage** : une seule migration, documents de phases condensés, ce journal.
+
+## Entre la 0.9.0 et la 1.0
+
+- **Lecture de texte** (2026-12-21) : un texte imprimé lu sur une photo, dans le navigateur, sans service tiers
+  ([mobile](phases/mobile.md), M6).
+- **Audit du 2026-12-21** ([rapport](audits/2026-12-21.md)) : 34 constats, tous corrigés le 2026-12-22. Compte relu à
+  chaque requête, connexion protégée du CSRF, rôle `colec_app` du serveur, restauration à côté puis permutation,
+  conteneurs sans capacité, nom d'un compte supprimé réservé un an, écritures refusées tant que de nouvelles conditions
+  attendent, export du compte en flux.
+
+## 0.9.0 — 2026-12-20
+
+**Ouverture au public**, Phase 8 ([décisions et lots](phases/ouverture-publique.md)) : textes légaux édités en base et
+acceptés, export et suppression du compte, traces d'identification et durées de conservation, signalement par toute
+personne, exposé des motifs et contestation, profils signalables, refresh token en cookie `HttpOnly`, limites des
+lectures publiques, accueil des visiteurs, guide d'exploitation avec sauvegarde et restauration.
+
+## 0.8.0 — 2026-11-19
+
+- **Audit du 2026-11-11** ([correctifs](phases/correctifs-audit-2026-11.md)) : couverture et tests de garde en CI, un
+  blocage ne lève plus l'anonymat, extension `x-sort`, modération plus fiable, contrat d'API vérifié.
+- **Audit d'ergonomie du 2026-11-14** ([correctifs](phases/correctifs-ux-2026-11.md)) : 58 constats corrigés. Ajout d'un
+  item en étapes, cibles de 44 px au toucher, focus et annonces, état des pages dans l'URL, contrôles Playwright et
+  axe-core.
+
+## 0.7.0 — 2026-11-11
+
+**Exemplaires, amis, prêts et cadeaux**, Phase 7 ([document](phases/exemplaires.md)) : lots avec quantité, collections
+spécialisées, amis et visibilité « amis », prêts et rappels, cadeaux réservés sans que le propriétaire le sache, remise
+confirmée.
+
+## 0.6.0 — 2026-11-07
+
+**Interactions**, Phase 6 ([document](phases/interactions.md)) : avis à critères, signalements et modération, réactions,
+commentaires, articles, recommandations et blocage.
+
+## 0.5.0 — 2026-11-02
+
+Documentation réunie dans `docs/`, licence MIT, premier audit et durcissement ([rapport](audits/2026-11-01.md)),
+dépendances suivies par Dependabot.
+
+## 0.4.0 — 2026-10-29, et 0.4.1 — 2026-11-01
+
+**Mobile**, Phase 5 ([document](phases/mobile.md)) : photo de couverture et recadrage, redressement de la perspective,
+scanner de codes-barres et page « Scanner », photos d'un exemplaire. La 0.4.1 apporte la caméra dans l'application, la
+loupe, la rotation et la visionneuse.
+
+## 0.3.0 — 2026-10-25
+
+**Social**, Phase 4 ([document](phases/social.md)) : comptes sur invitation, profils, statistiques, visibilité et partage,
+historique du catalogue, propositions et notifications. Fiche d'un item refondue pour la lisibilité.
+
+## 0.2.0 — 2026-10-17
+
+**Sources externes**, Phase 3 ([sources](sources-externes.md)) : domaines installables, connecteurs BD / Manga, romans,
+musique, films, séries et jeux vidéo.
+
+## 0.1.0 — 2026-10-16
+
+Première version étiquetée : le MVP (Phase 1), sa remise à niveau (Phase 1.5), puis multilingue, recherche avancée,
+import et export, domaine BD / Manga (Phase 2), identité graphique « Étiquette » et
+[évolutions du socle](phases/evolutions-socle.md) (images, types acceptés par une collection, consultation hors ligne).

@@ -26,7 +26,7 @@ func scanUser(row pgx.Row, extra ...any) (*model.User, error) {
 	return &u, nil
 }
 
-// GetUserByUsername ignores case (migration 004: unique index on lower(username)).
+// GetUserByUsername ignores case (unique index on lower(username)).
 func (s *PgStore) GetUserByUsername(ctx context.Context, username string) (*model.User, string, error) {
 	var passwordHash string
 	u, err := scanUser(s.pool.QueryRow(ctx,
@@ -52,7 +52,7 @@ func (s *PgStore) GetUserPasswordHash(ctx context.Context, id uuid.UUID) (string
 }
 
 // CreateUser adds an account (command `colec-server create-user`). A username
-// already taken, whatever its case (migration 004), or reserved (audit S-023),
+// already taken, whatever its case, or reserved (audit S-023),
 // or an email in use gives ErrConflict.
 func (s *PgStore) CreateUser(ctx context.Context, username, email, passwordHash, role string) (*model.User, error) {
 	tx, err := s.pool.Begin(ctx)

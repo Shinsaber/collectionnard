@@ -12,7 +12,7 @@ import (
 )
 
 // GetItemHistory lists the writes of an item and of the relations it is the
-// source or target of (written by the triggers of migration 010), newest
+// source or target of (written by triggers), newest
 // first, plus its creation. Authors are left as UserID: the handler resolves
 // them for the reader.
 func (s *PgStore) GetItemHistory(ctx context.Context, itemID uuid.UUID) (*model.ItemHistory, error) {

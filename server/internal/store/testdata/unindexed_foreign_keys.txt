@@ -4,7 +4,7 @@
 #
 # Une ligne par écart connu : « table.colonne → table référencée | raison ». La liste ne fait que diminuer : créer
 # l'index oblige à retirer la ligne (le garde échoue sinon), en ajouter une est une décision du mainteneur.
-# État à la pose du garde (lot C, 2026-11-11), après les six index de la migration 029.
+# État à la pose du garde (lot C, 2026-11-11).
 
 # Jonction de méta-types : quelques dizaines de lignes, parcourues à la suppression d'un type (admin, rare).
 collection_item_types.item_type_id → item_types                      | jonction courte, parcourue à la suppression d'un type d'item

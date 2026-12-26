@@ -324,7 +324,7 @@ func TestImportCollection_Errors(t *testing.T) {
 	}
 }
 
-// Migration 006: a collection type limited to some item types refuses new items
+// Lot E3: a collection type limited to some item types refuses new items
 // of other types, keeps those already in the collection, and round-trips its list.
 func TestCollectionType_AllowedItemTypes(t *testing.T) {
 	// A database of its own: the restriction stays out of the other tests, and

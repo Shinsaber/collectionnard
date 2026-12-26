@@ -37,7 +37,8 @@ case $args in
 "config --services") printf 'postgres\nmigrate\nserver\nweb\n' ;;
 *pg_restore*) cat >/dev/null; [[ ${STUB_FAIL:-} == pg_restore ]] && exit 1 ;;
 *"-xf -"*) cat >/dev/null; [[ ${STUB_FAIL:-} == tar ]] && exit 1 ;;
-*-AtF*) echo "migration 41" ;;
+*schema_version*) [[ ${STUB_FAIL:-} == before1 ]] && echo t || echo f ;;
+*-AtF*) echo "migration 1" ;;
 esac
 exit 0
 `
@@ -128,7 +129,8 @@ func TestRestoreRefusesAnUnknownSnapshotFirst(t *testing.T) {
 // Audit S-018 : une sauvegarde illisible laisse l'instance intacte ; ce qui a été restauré à côté part, l'instance
 // redémarre.
 func TestRestoreUndoesWhatItRestoredBeside(t *testing.T) {
-	for fail, step := range map[string]string{"pg_restore": "pg_restore", "tar": "-xf -", "dump": "restic dump"} {
+	for fail, step := range map[string]string{"pg_restore": "pg_restore", "tar": "-xf -", "dump": "restic dump",
+		"before1": "schema_version"} { // version 1.0, lot 9: a backup of a 0.x version
 		r := runScript(t, "restauration.sh", "REMPLACER\n", fail, []string{"--remplacer"})
 		if r.err == nil {
 			t.Errorf("%s fails: no error\n%s", fail, r.out)

@@ -41,7 +41,7 @@ func buildItemQuery(f ItemFilters) (*itemQuery, error) {
 		q.add("i.item_type_id = " + q.arg(*f.ItemTypeID))
 	}
 	if ts := itemquery.TSQuery(f.Search); ts != "" {
-		// f_unaccent / search_tsv: migration 003.
+		// f_unaccent / search_tsv: db/migrations/001_init.sql.
 		q.tsquery = fmt.Sprintf("to_tsquery('simple', f_unaccent(%s))", q.arg(ts))
 		q.add("i.search_tsv @@ " + q.tsquery)
 	}

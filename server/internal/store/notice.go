@@ -9,7 +9,7 @@ import (
 	"github.com/shinsaber/colec/internal/model"
 )
 
-// Notices of illegal content from anyone (Phase 8, lot 4, migration 035).
+// Notices of illegal content from anyone (Phase 8, lot 4).
 
 // CreateNotice stores a notice; only the hash of its follow-up token is kept.
 func (s *PgStore) CreateNotice(ctx context.Context, in model.NoticeCreate, tokenHash string) error {

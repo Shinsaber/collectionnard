@@ -107,7 +107,7 @@ npm run dev
 | Variable                | Défaut                               | Rôle                                                                                                                                                                                                            |
 | ----------------------- | ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `DATABASE_URL`          | **requis**                           | DSN PostgreSQL                                                                                                                                                                                                  |
-| `POSTGRES_APP_PASSWORD` | —                                    | Lu par `colec-server migrate` : mot de passe donné au rôle `colec_app` (migration 041, audit S-021), ni superutilisateur ni propriétaire des tables, avec lequel le serveur se connecte ; vide : le rôle reste fermé |
+| `POSTGRES_APP_PASSWORD` | —                                    | Lu par `colec-server migrate` : mot de passe donné au rôle `colec_app` (audit S-021), ni superutilisateur ni propriétaire des tables, avec lequel le serveur se connecte ; vide : le rôle reste fermé |
 | `JWT_SECRET`            | **requis**                           | Clé HS256 des access tokens, 32 caractères minimum ; un secret écrit dans le dépôt (shell Nix, exemple ci-dessus) est refusé avec `TRUSTED_PROXY=true` |
 | `ACCESS_TOKEN_TTL`      | `15m`                                | Durée de vie des access tokens JWT (format Go) ; le compte est relu à chaque requête : désactivation, rôle et nouveau mot de passe agissent sans attendre l'échéance                                           |
 | `REFRESH_TOKEN_TTL`     | `720h`                               | Durée de vie des refresh tokens (rotation à chaque utilisation)                                                                                                                                                 |
@@ -181,7 +181,7 @@ lui-même :
 
 ```bash
 cd server                             # préfixer par `nix develop -c` hors du shell Nix
-go run . migrate                      # applique les migrations en attente (table schema_version)
+go run . migrate                      # applique les migrations en attente (table schema_migrations)
 SEED_ON_EMPTY=true go run . migrate   # idem, puis les seeds si la table users est vide
 SEED_ON_EMPTY=true go run . seed      # applique les seeds sans condition (dev ; refusé sans la variable : admin/admin)
 # Seeds : db/seed.sql, db/seed_bd_manga.sql, db/seed_music.sql, db/seed_video.sql puis db/seed_games.sql ; SEED_FILE=a.sql,b.sql pour une autre liste
@@ -222,7 +222,8 @@ docker compose -f docker-compose.prod.yml run --rm server colec-server install-d
 ```
 
 Publier une version : `git tag v1.0.0 && git push origin v1.0.0`. Mettre à jour le serveur : `pull` puis `up -d`
-(les migrations s'appliquent au démarrage). Après une mise à jour, la page « Domaines » signale les paquets
+(les migrations s'appliquent au démarrage). **Une instance 0.x ne se met pas à jour en 1.0** : le serveur refuse sa base
+et demande de repartir d'une base vide ([docs/exploitation.md](docs/exploitation.md), § 6). Après une mise à jour, la page « Domaines » signale les paquets
 à mettre à jour ; la mise à jour **fusionne** : les types modifiés sur l'instance gardent leurs modifications, seuls
 les ajouts du paquet (champs, valeurs, libellés) sont appliqués.
 
@@ -291,17 +292,18 @@ emplacement).
 | [docs/phases/mobile.md](docs/phases/mobile.md)                                               | Phase 5 : photo de couverture, redressement et recadrage, scanner de codes-barres, page « Scanner », retours v0.4.0, lecture de texte (M6) |
 | [docs/phases/interactions.md](docs/phases/interactions.md)                                   | Phase 6 (livrée en test) : avis à critères, modération et réactions, commentaires, articles, recommandations et blocage |
 | [docs/phases/exemplaires.md](docs/phases/exemplaires.md)                                     | Phase 7 (close le 2026-11-08, P7-4b et P7-4c le 2026-11-10) : exemplaires multiples, amis, prêts, cadeaux réservés              |
-| [docs/phases/correctifs-audit-2026-11.md](docs/phases/correctifs-audit-2026-11.md)           | Correctifs de l'audit du 2026-11-11 (lots 0 et A à G livrés) : décisions prises, lots 0 et A à G, test de chaque constat |
-| [docs/phases/correctifs-ux-2026-11.md](docs/phases/correctifs-ux-2026-11.md)                 | Correctifs de l'audit d'ergonomie du 2026-11-14 (lots 0 à 7 livrés) : décisions prises, lots 0 à 7, test de chaque constat |
+| [docs/phases/correctifs-audit-2026-11.md](docs/phases/correctifs-audit-2026-11.md) | Correctifs de l'audit du 2026-11-11 (livrés) : décisions du mainteneur et règles qui en restent |
+| [docs/phases/correctifs-ux-2026-11.md](docs/phases/correctifs-ux-2026-11.md) | Correctifs de l'audit d'ergonomie du 2026-11-14 (livrés) : décisions du mainteneur et règles qui en restent |
 | [docs/phases/ouverture-publique.md](docs/phases/ouverture-publique.md) | Phase 8 (décisions prises les 2026-11-20 et 2026-11-23) : ouverture au public — état des lieux, obligations légales (traceurs, mentions légales, RGPD, DSA), décisions du mainteneur, lots 0 à 7 |
 | [docs/exploitation.md](docs/exploitation.md) | Exploitation d'une instance publique : déploiement d'exemple (`docker-compose.prod.yml`, `deploy/`) et règles qui valent pour tout déploiement : TLS et HSTS, durcissement des conteneurs et rôle `colec_app`, sauvegardes (bonnes pratiques : 3-2-1-1-0, hors d'atteinte du serveur, durée totale) et restauration essayée, surveillance, mises à jour, réquisitions, demandes des membres, violation de données |
 | [docs/modeles/](docs/modeles/) | Modèles des documents internes, à remplir hors du dépôt : registre des traitements, registre et notification des violations, réponses aux demandes, réquisitions, hébergeur, antériorité du nom |
 | [docs/tests.md](docs/tests.md)                                                               | Politique de tests : niveaux, planchers de couverture, tests de non-régression, tests de garde                          |
-| [docs/phases/version-1.md](docs/phases/version-1.md) | Version 1.0 (ouverte le 2026-12-22) : remise à plat des types, vocabulaire commun, ordres d'épisodes, ajout groupé, regroupement par parent, fusion de doublons, lots 0 à 10 |
+| [docs/versions.md](docs/versions.md) | Journal des versions : ce que chaque version a apporté |
+| [docs/phases/version-1.md](docs/phases/version-1.md) | Version 1.0 : décisions, vocabulaire commun, modèle visé, lots 0 à 10 |
 | [docs/idées.md](docs/idées.md)                                                               | Pistes pour plus tard : comparaison de collections, suivi, collections à plusieurs…             |
 | [docs/audits/suivi.md](docs/audits/suivi.md)                                                 | Audits récurrents (`/audit`, lecture seule) : suivi des constats à identifiant stable et rapports datés `AAAA-MM-DD.md` |
 | [api/openapi.yaml](api/openapi.yaml)                                                         | Spécification OpenAPI 3.1, **source de vérité de l'API**                                                                |
-| [db/migrations/001_init.sql](db/migrations/001_init.sql)                                     | Schéma de base de données commenté (les suivantes dans `db/migrations/`)                                                                 |
+| [db/migrations/001_init.sql](db/migrations/001_init.sql)                                     | Schéma de base de données de la 1.0, commenté                                                                 |
 | [CLAUDE.md](CLAUDE.md), [server/CLAUDE.md](server/CLAUDE.md), [web/CLAUDE.md](web/CLAUDE.md) | Règles de travail, checklists et organisation du code (backend Go, frontend Vue)                                        |
 
 ---
@@ -319,7 +321,7 @@ collectionnard/
 │   ├── domaines/           # Modèles de données : livres, musique, video, jeux-video
 │   ├── audits/             # Audits récurrents : suivi.md (constats) et rapports datés
 │   ├── modeles/            # Modèles des documents internes de l'exploitant (registres, réponses), remplis hors du dépôt
-│   └── phases/             # Notes de conception : evolutions-socle, social, mobile
+│   └── phases/             # Décisions et raisons de chaque phase
 ├── docker-compose.yml      # Développement : 4 services (postgres, migrate, server, web)
 ├── docker-compose.prod.yml # Production : images ghcr.io, sans seed
 ├── deploy/                 # Exploitation : sauvegarde et restauration (restic), minuteur systemd (docs/exploitation.md)
@@ -330,7 +332,7 @@ collectionnard/
 ├── api/
 │   └── openapi.yaml        # Spécification OpenAPI 3.1 (référence API)
 ├── db/
-│   ├── migrations/         # Migrations SQL tern (001_init.sql = schéma complet, puis une migration par évolution)
+│   ├── migrations/         # Migrations SQL tern (001_init.sql = schéma de la 1.0, puis une migration par évolution)
 │   ├── seed.sql            # Démo : comptes de dev, Breaking Bad (séries TV, épisodes atteints par la saison et par le DVD)
 │   ├── seed_bd_manga.sql   # Démo BD / Manga / Romans (Dragon Ball, Astérix, L'Étranger ; Wikidata / BnF)
 │   ├── seed_music.sql      # Démo Musique (Discovery de Daft Punk ; MusicBrainz)

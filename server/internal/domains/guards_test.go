@@ -74,11 +74,7 @@ var mayNameTypes = []string{
 	"internal/testutil/",
 }
 
-// lastNamingMigration is the last migration allowed to name the types of a
-// package: 013 renamed them before the packages existed (audit C-018).
-const lastNamingMigration = 13
-
-var migrationNumber = regexp.MustCompile(`^(\d+)_`)
+var migrationNumber = regexp.MustCompile(`^\d+_`)
 
 func TestNothingHardCoded(t *testing.T) {
 	names, ids := map[string]bool{}, map[string]string{}
@@ -159,17 +155,13 @@ func TestNothingHardCoded(t *testing.T) {
 	}
 
 	migrations, err := filepath.Glob("../../../db/migrations/*.sql")
-	if err != nil || len(migrations) < lastNamingMigration {
+	if err != nil || len(migrations) == 0 {
 		t.Fatalf("migrations: %d files, %v", len(migrations), err)
 	}
 	for _, path := range migrations {
 		base := filepath.Base(path)
-		m := migrationNumber.FindStringSubmatch(base)
-		if m == nil {
+		if !migrationNumber.MatchString(base) {
 			t.Fatalf("%s: migration without a number", base)
-		}
-		if n, _ := strconv.Atoi(m[1]); n <= lastNamingMigration {
-			continue
 		}
 		raw, err := os.ReadFile(path)
 		if err != nil {

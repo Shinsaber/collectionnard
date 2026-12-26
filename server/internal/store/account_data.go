@@ -10,7 +10,7 @@ import (
 	"github.com/shinsaber/colec/internal/model"
 )
 
-// Rights of a member on their data (Phase 8, lot 2, migration 033): changing
+// Rights of a member on their data (Phase 8, lot 2): changing
 // the email, exporting the account, deleting it. What becomes of each column
 // that names a member is declared in testdata/personal_data.txt (guard G16).
 
@@ -173,7 +173,7 @@ func exportSection(ctx context.Context, tx pgx.Tx, sec accountSection, id uuid.U
 	return rows.Err()
 }
 
-// ghostUsername is the « membre supprimé » account (migration 033): outside the
+// ghostUsername is the « membre supprimé » account: outside the
 // format of a username, it cannot be registered; without a usable password, it
 // cannot sign in.
 const ghostUsername = "~deleted"
@@ -277,10 +277,10 @@ func (s *PgStore) DeleteAccount(ctx context.Context, id uuid.UUID, erase, byAdmi
 	return tx.Commit(ctx)
 }
 
-// Reserved usernames (audit S-023, migration 040; decision of the maintainer of 2026-12-22): the username of a
+// Reserved usernames (audit S-023; decision of the maintainer of 2026-12-22): the username of a
 // deleted account stays out of reach for model.RetainReservedName, its former holder included, whom nothing
 // recognises (no address is ever verified). An admin frees it (ReleaseUsername). Compared without case, like the
-// uniqueness of the accounts (migration 004).
+// uniqueness of the accounts.
 
 // refuseReservedName gives ErrConflict when username is reserved. Called after the INSERT into users, in its
 // transaction: a deletion of the same name running at that moment has committed before the INSERT went through (the

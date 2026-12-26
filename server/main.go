@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/shinsaber/colec/config"
+	"github.com/shinsaber/colec/internal/dbmigrate"
 	"github.com/shinsaber/colec/internal/handler"
 	"github.com/shinsaber/colec/internal/logfile"
 	"github.com/shinsaber/colec/internal/middleware"
@@ -120,7 +121,11 @@ func serve() {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
-	// Database
+	// Database: one of a 0.x version is refused (version 1.0, lot 9)
+	if err := dbmigrate.CheckBase(ctx, cfg.DatabaseURL); err != nil {
+		slog.Error("database", "err", err)
+		os.Exit(1)
+	}
 	pgStore, err := store.NewPgStore(ctx, cfg.DatabaseURL)
 	if err != nil {
 		slog.Error("database", "err", err)

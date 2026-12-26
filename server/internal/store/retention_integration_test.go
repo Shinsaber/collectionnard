@@ -141,7 +141,7 @@ func TestPurgeExpired(t *testing.T) {
 			VALUES ($1, 'https://example.org', 'other', 'x', 'dismissed', 'x', $2, $2)`, "notice_"+tag, ago(age))
 	}
 	exec(`INSERT INTO notices (token_hash, url, category, explanation, created_at) VALUES ('notice_open', 'https://example.org', 'other', 'x', $1)`, ago(900))
-	// Le journal de modération ne se purge jamais en deçà de deux ans de la date réelle (audit S-021, migration 041) :
+	// Le journal de modération ne se purge jamais en deçà de deux ans de la date réelle (audit S-021) :
 	// l'entrée échue l'est aussi bien de la date du test que d'aujourd'hui.
 	for tag, age := range map[string]int{"old": 1200, "kept": 700} {
 		exec(`INSERT INTO moderation_log (action, target_kind, target_id, reason, created_at) VALUES ('hide', 'review', gen_random_uuid(), $1, $2)`, tag, ago(age))

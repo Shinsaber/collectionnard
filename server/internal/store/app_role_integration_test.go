@@ -16,11 +16,11 @@ import (
 	"github.com/shinsaber/colec/internal/store"
 )
 
-// Audit S-021 : le serveur se connecte avec un rôle ni superutilisateur ni propriétaire des tables (migration 041). Il
+// Audit S-021 : le serveur se connecte avec un rôle ni superutilisateur ni propriétaire des tables. Il
 // lit et écrit les données, mais ne peut ni effacer ni réécrire le journal de modération hors de sa purge à deux ans,
 // ni toucher au schéma, ni lancer un programme sur le serveur de la base.
 
-// appRole is the role of the server (migration 041, dbmigrate.AppRole).
+// appRole is the role of the server (dbmigrate.AppRole).
 const appRole = "colec_app"
 
 // asAppRole gives the URL of the same database, the session taking the role of the server from its start (a
@@ -61,7 +61,7 @@ func TestAppRoleGrants(t *testing.T) {
 		t.Errorf("role %s: superuser %v, may create in public %v", appRole, super, createSchema)
 	}
 
-	only := map[string]string{"moderation_log": "SELECT,INSERT", "schema_version": "SELECT"}
+	only := map[string]string{"moderation_log": "SELECT,INSERT", "schema_migrations": "SELECT"}
 	rows, err := conn.Query(ctx, `SELECT c.relname, pg_get_userbyid(c.relowner),
 		concat_ws(',',
 			CASE WHEN has_table_privilege($1, c.oid, 'SELECT') THEN 'SELECT' END,
@@ -169,7 +169,7 @@ func TestAppRoleLimits(t *testing.T) {
 			`ALTER TABLE users ADD COLUMN ar_extra int`,
 			`DROP TABLE notifications`,
 			`COPY (SELECT 1) TO PROGRAM 'true'`,
-			`UPDATE schema_version SET version = version`,
+			`UPDATE schema_migrations SET version = version`,
 			`ALTER ROLE ` + appRole + ` SUPERUSER`,
 		} {
 			if _, err := app.Exec(ctx, sql); !refused(err) {

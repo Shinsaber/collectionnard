@@ -17,7 +17,6 @@ import (
 	"fmt"
 	"net/url"
 	"os"
-	"path/filepath"
 	"reflect"
 	"slices"
 	"strings"
@@ -164,29 +163,6 @@ func createDatabase(t *testing.T, name, template string) string {
 	u, _ := url.Parse(baseURL)
 	u.Path = "/" + name
 	return u.String()
-}
-
-// migrationsBefore copies the migrations numbered below version into a
-// directory: an instance deployed before the migration under test.
-func migrationsBefore(t *testing.T, version string) string {
-	t.Helper()
-	dir := t.TempDir()
-	files, err := filepath.Glob(filepath.Join(migrationsDir, "*.sql"))
-	if err != nil || len(files) == 0 {
-		t.Fatalf("migrations: %d files, %v", len(files), err)
-	}
-	for _, f := range files {
-		if base := filepath.Base(f); base < version {
-			raw, err := os.ReadFile(f)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if err := os.WriteFile(filepath.Join(dir, base), raw, 0o600); err != nil {
-				t.Fatal(err)
-			}
-		}
-	}
-	return dir
 }
 
 // seededStore gives a test a copy of the seeded database of its own, for a
@@ -542,7 +518,7 @@ func TestUserByUsername_CaseInsensitive(t *testing.T) {
 		}
 	}
 
-	// Migration 004: two accounts differing only by case are refused.
+	// Two accounts differing only by case are refused.
 	u, _ := url.Parse(baseURL)
 	u.Path = "/" + testDBName
 	conn, err := pgx.Connect(ctx, u.String())
@@ -657,7 +633,7 @@ func TestItemTypes_DisplayOrder(t *testing.T) {
 		}
 		return out
 	}
-	// Seed values (migration 005 / seed.sql): main types first, bulky ones last.
+	// Seed values (domain packages): main types first, bulky ones last.
 	want := []string{"Series", "VideoRelease", "Season", "EpisodeOrder", "Broadcaster", "Episode"}
 	seedOnly := slices.DeleteFunc(names(), func(n string) bool { return !slices.Contains(want, n) })
 	if got := seedOnly; !slices.Equal(got, want) {
@@ -844,7 +820,7 @@ func TestCreateUser(t *testing.T) {
 	if got, _, err := s.GetUserByUsername(ctx, "newcomer"); err != nil || got.ID != u.ID {
 		t.Errorf("lookup: %+v, %v", got, err)
 	}
-	// Same name in another case, or same email: conflict (migration 004).
+	// Same name in another case, or same email: conflict.
 	if _, err := s.CreateUser(ctx, "NEWCOMER", "other@example.org", "hash", "user"); !errors.Is(err, store.ErrConflict) {
 		t.Errorf("case duplicate: %v", err)
 	}
@@ -1549,7 +1525,7 @@ func TestRecommendationsAndBlocks(t *testing.T) {
 	}
 }
 
-// P7-1 (migration 020): an item may form several lots of a collection, which
+// P7-1: an item may form several lots of a collection, which
 // split and merge; every write addresses a lot within its collection.
 func TestCollectionLots(t *testing.T) {
 	three := 3
@@ -1656,7 +1632,7 @@ func TestCollectionLots_SearchAndPhotos(t *testing.T) {
 	}
 }
 
-// P7-1b (migration 021): a collection narrows its item types and keeps its
+// P7-1b: a collection narrows its item types and keeps its
 // default sort; both round-trip through the collection export.
 func TestCollectionSettings(t *testing.T) {
 	ownership := uuid.MustParse("d0000000-0000-0000-0000-000000000001")

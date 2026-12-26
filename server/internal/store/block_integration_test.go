@@ -7,8 +7,6 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
-	"github.com/shinsaber/colec/internal/dbmigrate"
 	"github.com/shinsaber/colec/internal/model"
 	"github.com/shinsaber/colec/internal/store"
 )
@@ -49,53 +47,6 @@ func TestGetFriendRequest(t *testing.T) {
 	}
 	if _, err := s.GetFriendRequest(ctx, c.ID, req.ID); !errors.Is(err, store.ErrNotFound) {
 		t.Errorf("amitié acceptée : %v", err)
-	}
-}
-
-// Migration 028 removes the blocks made from a content that did not name its
-// author (they acted on what the author signed) and keeps the blocks by name;
-// turning them into blocks by name would have named the author.
-// Audit S-008
-func TestMigration028_DropsAnonymousBlocks(t *testing.T) {
-	dbURL := createDatabase(t, "colec_test_migration_028", "")
-	// An instance deployed before the lot: migrations up to 027.
-	if err := dbmigrate.Migrate(ctx, dbURL, migrationsBefore(t, "028")); err != nil {
-		t.Fatal(err)
-	}
-	conn, err := pgx.Connect(ctx, dbURL)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = conn.Close(ctx) }()
-	member := func(username string) (id uuid.UUID) {
-		t.Helper()
-		if err := conn.QueryRow(ctx, `INSERT INTO users (username, email, password, role) VALUES ($1, $2, 'x', 'user')
-			RETURNING id`, username, username+"@example.org").Scan(&id); err != nil {
-			t.Fatal(err)
-		}
-		return id
-	}
-	blocker, anonymous, named := member("m28_a"), member("m28_b"), member("m28_c")
-	if _, err := conn.Exec(ctx, `INSERT INTO user_blocks (blocker_id, blocked_id, anonymous) VALUES ($1, $2, true), ($1, $3, false)`,
-		blocker, anonymous, named); err != nil {
-		t.Fatal(err)
-	}
-
-	if err := dbmigrate.Migrate(ctx, dbURL, migrationsDir); err != nil {
-		t.Fatal(err)
-	}
-	rows, err := conn.Query(ctx, `SELECT blocked_id FROM user_blocks WHERE blocker_id = $1`, blocker)
-	if err != nil {
-		t.Fatal(err)
-	}
-	left, err := pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
-	if err != nil || len(left) != 1 || left[0] != named {
-		t.Errorf("blocages restants : %v %v (attendu le seul blocage par nom)", left, err)
-	}
-	var columns int
-	if err := conn.QueryRow(ctx, `SELECT count(*) FROM information_schema.columns
-		WHERE table_name = 'user_blocks' AND column_name = 'anonymous'`).Scan(&columns); err != nil || columns != 0 {
-		t.Errorf("colonne anonymous : %d %v", columns, err)
 	}
 }
 

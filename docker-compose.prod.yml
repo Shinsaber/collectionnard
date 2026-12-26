@@ -47,7 +47,7 @@ services:
       retries: 5
 
   # Applique les migrations puis se termine (jamais de seed en production).
-  # Le propriétaire des tables migre ; il ouvre au serveur son propre rôle, colec_app (audit S-021, migration 041),
+  # Le propriétaire des tables migre ; il ouvre au serveur son propre rôle, colec_app (audit S-021),
   # ni superutilisateur ni propriétaire, avec POSTGRES_APP_PASSWORD.
   migrate:
     image: ghcr.io/shinsaber/collectionnard-server:${COLEC_VERSION:-latest}

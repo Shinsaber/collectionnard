@@ -314,7 +314,7 @@ type CollectionItem struct {
 	Gifts []GiftReservation `json:"gifts,omitempty"`
 }
 
-// MaxQuantity bounds the copies of a lot (CHECK of migration 020).
+// MaxQuantity bounds the copies of a lot (CHECK of collection_items).
 const MaxQuantity = 100000
 
 type CollectionItemAdd struct {

@@ -31,7 +31,7 @@ par `colec-server migrate`, qui ouvre au serveur le rôle `colec_app` (« Rôle 
 | `identifier` | Champs `x-identifier` d'un schéma (texte ou liste de textes, premier niveau ou un niveau dans un objet) et leurs valeurs (`Values`) : doublons (`POST /items/duplicates`, P4-3b) |
 | `csvexport`  | Mise à plat CSV des attributs (colonnes depuis le schéma, i18n-text → `clé.langue`, BOM, anti-injection de formules) |
 | `dbmigrate`  | Migrations tern (`db/migrations`) + seeds de démonstration (`SEED_FILE` : liste séparée par des virgules ; défaut `seed.sql`, `seed_bd_manga.sql`, `seed_music.sql`, `seed_video.sql` puis `seed_games.sql`), précédés de l'installation des paquets de domaine : sous-commandes `colec-server migrate` / `seed` / `install-domain` (`cmd.go`) ; `EnableAppRole` (`approle.go`) donne au rôle `colec_app` le mot de passe `POSTGRES_APP_PASSWORD`, en empreinte SCRAM-SHA-256 calculée en Go (le mot de passe ne passe jamais en clair dans une requête) |
-| `domains`    | Paquets de domaine embarqués (`packages/*.json`, types au format de l'import) et plan d'installation : `Merge3` (référence / local / paquet ; les modifications locales sont gardées, seuls les ajouts du paquet sont fusionnés). `requires` : paquets requis (ex. `books` → `common`, qui porte Universe, Saga, Person, Publisher et PublisherCollection ; ses relations vers les œuvres se complètent à l'installation des autres paquets), installés d'abord dans la même transaction (`Requirements`, rapport `required`). `removals` : propriétés retirées par une version (`removal.go`, valeurs effacées par `store/domain_removal.go`, compte dans `removed` du rapport). Le store écrit par l'import et garde les copies de référence (`meta_type_origins`, migration 007) |
+| `domains`    | Paquets de domaine embarqués (`packages/*.json`, types au format de l'import) et plan d'installation : `Merge3` (référence / local / paquet ; les modifications locales sont gardées, seuls les ajouts du paquet sont fusionnés). `requires` : paquets requis (ex. `books` → `common`, qui porte Universe, Saga, Person, Publisher et PublisherCollection ; ses relations vers les œuvres se complètent à l'installation des autres paquets), installés d'abord dans la même transaction (`Requirements`, rapport `required`). `removals` : propriétés retirées par une version (`removal.go`, valeurs effacées par `store/domain_removal.go`, compte dans `removed` du rapport). Le store écrit par l'import et garde les copies de référence (`meta_type_origins`) |
 | `external`   | Sources ouvertes : client HTTP commun (User-Agent, délai, taille max, cache 15 min, espacement par hôte `Throttle`, 404 → `ErrNotFound`, `StatusError`), `wikidata/` (recherche par classe, entités, `wbgetclaims` ; 0,2 s entre deux requêtes, 429 retenté une fois), `bnf/` (SRU UNIMARC, ARK + caractère de contrôle, ISBN), `musicbrainz/` (JSON `ws/2`, 1,1 s entre deux requêtes, 503 retenté une fois, jamais tags ni genres), `tvmaze/` (CC BY-SA, 0,55 s entre deux requêtes, 429 retenté une fois, ni résumés ni images), `NormalizeBarcode` (EAN / UPC) ; connecteurs `connectors/` (un profil par sorte : `bd-manga`, `novels`, `music`, `films`, `series`, `games` ; recherche d'éditions BnF des films, séries et jeux par le squelette commun `editions.go` (`editionSearch`) ; œuvre de chaque édition et univers des profils `bd-manga` et `novels` dans `placement.go` (`belongs` : titre pour une BD ; notice d'œuvre, auteur puis titre pour un roman ; choix `placements` / `universe` de la requête, version 1.0, lot 8d) ; collections d'éditeur dans `collections.go` (zone 410 seule, jamais 225 ; lot 8e) ; correspondance par identifiant, puis par nom ; une personne se cherche aussi parmi les artistes et inversement, par identifiant seul (`matchPeople`, le nœud prend alors le type trouvé) ; liens des fiches sources ajoutés à chaque item (`links.go` : Wikidata, Wikipédia fr / en, BnF, MusicBrainz, TVmaze, IMDb ; fusion par URL) ; types du domaine trouvés par identifiant du paquet puis nom technique, rapprochement du catalogue, champs vides seulement, sortie au format de `POST /import`) ; `connectors/connectorstest` = sources simulées (réponses enregistrées dans `testdata/`) + catalogue en mémoire |
 
 ## Erreurs et réponses
@@ -58,7 +58,7 @@ par `colec-server migrate`, qui ouvre au serveur le rôle `colec_app` (« Rôle 
   schéma, opérateur adapté au type, valeurs typées) ; le store n'injecte jamais une clé dans le SQL (`attributes -> $n::text`).
   Un texte par langue (`i18n-text`) se trie dans la langue du lecteur : `readerLang(r)` (`handler/lang.go`, en-tête
   `Accept-Language` envoyé par le front), posée dans `itemquery.Sort.Lang`, repli sur les autres langues.
-  Plein texte : colonne générée `search_tsv` + `f_unaccent` (migration 003, extension `unaccent`).
+  Plein texte : colonne générée `search_tsv` + `f_unaccent` (extension `unaccent`).
 - Import (`store/export.go`) : une transaction, un savepoint par entité (toutes les erreurs du fichier sont listées),
   upsert `ON CONFLICT (id) … WHERE IS DISTINCT FROM … RETURNING (xmax = 0)` → créé / mis à jour / inchangé ; rollback si
   erreur ou `dry_run`. Toute nouvelle table du catalogue doit être ajoutée à l'export **et** à l'import.
@@ -76,7 +76,7 @@ par `colec-server migrate`, qui ouvre au serveur le rôle `colec_app` (« Rôle 
   `X-Token` (`TokenHeader`), **jamais** dans le chemin ni en paramètre de requête, que le journal d'erreurs de nginx
   écrit en entier (Phase 8 lot 5 ; garde `TestNoSecretInPathNorLogs`, qui lit aussi la spec). Un jeton qu'on accepte ou
   qu'on consomme va dans le corps.
-- Durcissement (Phase 8 lot 5, migration 038) : chaque membre garde au plus `model.MaxNotifications` notifications
+- Durcissement (Phase 8 lot 5) : chaque membre garde au plus `model.MaxNotifications` notifications
   (`CreateNotifications` retire les plus anciennes) ; `moderation_log` est en ajout seul, par déclencheur et par les
   droits de `colec_app` (seules la mise à `NULL` d'un compte supprimé, faite par la clé étrangère avec les droits du
   propriétaire, et la purge de `RunRetention`, par la fonction `purge_moderation_log`, passent) : **une règle de purge
@@ -86,12 +86,12 @@ par `colec-server migrate`, qui ouvre au serveur le rôle `colec_app` (« Rôle 
   `uploadFiles` (`handler/upload_files.go`, verrou en mémoire sans appel à la base) : un envoi refusé n'efface son fichier
   que si aucun autre envoi ne l'a réutilisé depuis (audit Q-030). Lectures publiques bornées par adresse IP dans nginx (zone `public_reads`, garde
   `TestNginxLimitsPublicReads`) : **une nouvelle route publique** entre dans la `location` de cette zone.
-- Rôle de la base (audit S-021, migration 041) : le serveur se connecte avec `colec_app`, ni superutilisateur ni
+- Rôle de la base (audit S-021) : le serveur se connecte avec `colec_app`, ni superutilisateur ni
   propriétaire des tables, que `migrate` (le propriétaire, qui a `CREATEROLE`) ouvre avec `POSTGRES_APP_PASSWORD` ; les
   deux fichiers compose et la pile de Playwright (`web/e2e/stack.sh`) le font (garde
   `TestComposeConnectsTheServerWithItsRole`). Il lit et écrit les lignes de toute table (privilèges par défaut : une
   table nouvelle les reçoit), sans `CREATE` sur le schéma ni `TRUNCATE` ; `moderation_log` en `SELECT, INSERT`,
-  `schema_version` en `SELECT`. **Rien de ce que fait le serveur ne demande d'être propriétaire** : une opération qui
+  `schema_migrations` en `SELECT`. **Rien de ce que fait le serveur ne demande d'être propriétaire** : une opération qui
   le demande passe par une fonction `SECURITY DEFINER` au `search_path` fixé et bornée en SQL (`purge_moderation_log`)
   ; une table qui doit rester en ajout seul retire ses droits dans sa migration et entre dans `TestAppRoleGrants`
   (`store/app_role_integration_test.go`, qui prend le rôle par l'option `-crole=colec_app` et vérifie aussi ce qui est
@@ -104,7 +104,7 @@ par `colec-server migrate`, qui ouvre au serveur le rôle `colec_app` (« Rôle 
   fond s'ajoute à la liste passée à `runServer` et surveille le contexte qu'elle reçoit.
 - Erreurs comparées par `errors.Is` / `errors.As`, jamais par `==` ni par assertion de type : le linter
   `errorlint` le vérifie (audit Q-023).
-- Textes légaux (`handler/legal.go`, `store/legal.go`, Phase 8, migrations 031 et 032 ; sortes `legal_notice`, `terms`,
+- Textes légaux (`handler/legal.go`, `store/legal.go`, Phase 8 ; sortes `legal_notice`, `terms`,
   `privacy`, `sources`) : une version par publication
   (`PublishLegalDocument`, numéro calculé dans l'`INSERT`, deux publications simultanées → 409 `conflict`), lecture
   publique sans jeton ; les conditions qui `requires_acceptance` posent `pending_terms_version` sur `/auth/me` et les
@@ -115,12 +115,12 @@ par `colec-server migrate`, qui ouvre au serveur le rôle `colec_app` (« Rôle 
   les lectures restent permises (audit S-026, décision du mainteneur du 2026-12-22). **Toute écriture connectée nomme
   `terms_pending` dans son 403** (réponse `TermsPending`, ou phrase ajoutée à son 403 ; garde
   `TestSpecDeclaresTermsPending`).
-- Conservation (`handler/retention.go`, `store/retention.go`, Phase 8 lots 3 et 7, migrations 034, 039 et 042 ; décret
+- Conservation (`handler/retention.go`, `store/retention.go`, Phase 8 lots 3 et 7 ; décret
   n° 2021-1362) : `h.trace(r, userID, op, action, ref)` après le succès de toute création, modification ou suppression
   d'un contenu (compte, profil, avis, commentaire, article, proposition, image ; item et relation par un contributeur
   ou un admin) — **un nouveau contenu public, ou une nouvelle écriture d'un contenu tracé, ajoute son appel**, avec sa
   nature (`model.TraceCreate`, `TraceUpdate`, `TraceDelete`) ; de même tout changement d'un identifiant du compte
-  (audit C-026, migration 042 : `TraceEmail`, `TracePassword`, `TracePasswordReset` par un lien), l'adresse remplacée
+  (audit C-026 : `TraceEmail`, `TracePassword`, `TracePasswordReset` par un lien), l'adresse remplacée
   gardée dans la trace (`h.recordTrace`, `Trace.PreviousEmail`, décision du mainteneur du 2026-12-22) ; un import qui écrit le catalogue passe par `traceImport`
   (origine : `catalog`, `external:<connecteur>`, `proposal:<id>`). `RecordTrace` lit le nom du compte dans `users`, ou
   dans `closed_accounts` quand il vient de se supprimer. `RunRetention` (quotidien) : `retentionRules` (une règle par
@@ -128,7 +128,7 @@ par `colec-server migrate`, qui ouvre au serveur le rôle `colec_app` (« Rôle 
   son mot de passe un an, nom réservé 365 jours) puis les journaux de `LOG_DIR` (`logfile.Purge`). Le journal va dans `LOG_DIR` par
   `internal/logfile.Daily` quand il est posé (`main.go`). La trace s'écrit sous un contexte détaché de la requête
   (`context.WithoutCancel`, borné à `traceTimeout`) : un client qui coupe la connexion ne l'efface pas (audit Q-026).
-- Droits sur ses données (`handler/account_data.go`, `store/account_data.go`, Phase 8 lot 2, migration 033) : export
+- Droits sur ses données (`handler/account_data.go`, `store/account_data.go`, Phase 8 lot 2) : export
   écrit à mesure qu'il se lit (`store.AccountWriter`, `handler/account_export.go` ; délai d'écriture de 3 min, connexion
   coupée sur une erreur en cours d'envoi ; audit Q-028) (`accountSections`, une requête par table,
   `to_jsonb(t) - COALESCE(secrets, '{}')` — **jamais `- NULL`**, qui vide la ligne —, historique sans ses instantanés
@@ -173,18 +173,18 @@ par `colec-server migrate`, qui ouvre au serveur le rôle `colec_app` (« Rôle 
   en une transaction (invitation verrouillée `FOR UPDATE`). Désactiver un compte, changer ou réinitialiser son mot de
   passe révoque ses refresh tokens, et ses jetons d'accès dès la requête suivante : la désactivation est relue par
   `Authenticate`, un nouveau mot de passe pose `sessions_valid_after` (`sessionCut`, horloge du serveur coupée à la
-  seconde comme `iat` ; migration 043, audit S-022) ; `Login` / `Refresh` refusent un compte désactivé (401
+  seconde comme `iat`, audit S-022) ; `Login` / `Refresh` refusent un compte désactivé (401
   `account_disabled`).
   Désactiver exige un motif (`disabled_reason`, 422 sinon ; Phase 8 lot 4b), que `Login` donne dans `details.reason`
   une fois le mot de passe vérifié, jamais avant.
   `UpdateUser` verrouille les admins et refuse de retirer le dernier actif (`store.ErrLastAdmin` → 409 `last_admin`).
-  Noms réservés (audit S-023, migration 040, décision du mainteneur du 2026-12-22) : le nom d'un compte supprimé reste
+  Noms réservés (audit S-023, décision du mainteneur du 2026-12-22) : le nom d'un compte supprimé reste
   dans `reserved_usernames` un an (`model.RetainReservedName`), pour tous, ancien titulaire compris ;
   `RegisterWithInvitation` et `CreateUser` le vérifient après leur `INSERT` (`refuseReservedName`, 409
   `account_exists`), ce qui ferme la course avec une suppression simultanée ; un admin le libère
   (`DELETE /reserved-usernames/{username}`, écrit au journal).
   Toute colonne qui référence un envoi (comme `users.avatar`) doit figurer dans `ReferencedUploads` (purge des images).
-- Historique du catalogue (P4-3a, migration 010) : des déclencheurs PostgreSQL écrivent `item_history` /
+- Historique du catalogue (P4-3a) : des déclencheurs PostgreSQL écrivent `item_history` /
   `relation_history` à chaque écriture d'un item ou d'une relation. Toute transaction qui écrit dans le catalogue
   s'ouvre par `s.begin(ctx)` (pas `s.pool.Begin`) pour transmettre l'acteur du contexte (`store.WithActor`, posé
   par le middleware `withActor` ; `store.WithOrigin(ctx, store.OriginImport…)` pour préciser l'origine). Rôles :
@@ -213,19 +213,19 @@ par `colec-server migrate`, qui ouvre au serveur le rôle `colec_app` (« Rôle 
   (`reviewShownTo` : ni le sien, ni une note seule, ni un avis masqué ; 404 sinon), jamais à son propre contenu (403
   `own_content`). `ModerateReview` masque / rétablit / classe dans une transaction avec son entrée de `moderation_log`
   (ajout seul, copie du contenu) ; un avis masqué sort des listes, des moyennes et du profil public, son auteur le voit
-  avec le motif. Un signalement ne survit pas à sa cible : des déclencheurs (migration 029) le ferment quand l'avis,
+  avec le motif. Un signalement ne survit pas à sa cible : des déclencheurs le ferment quand l'avis,
   l'article ou le commentaire est supprimé (cascade d'un item comprise) ou devient une trace ; clos ainsi
   (`dismissed`, `handled_by` vide), il ne compte pas chez le signaleur (`ModerationRecap`, audit Q-013). Les réactions ne modèrent jamais. Écritures sociales limitées par heure et par compte (`handler/rate.go` :
   avis 60, signalements 20, réactions 300, commentaires 120, articles 10, réservations 60, prêts à un membre 120 ;
   recommandations, demandes d'ami et liens d'ami 20 par jour ; admins exemptés ; 429 `rate_limited`).
-- Signalements de visiteurs (`handler/notice.go`, `store/notice.go`, Phase 8 lot 4a, migration 035 ; DSA art. 16) :
+- Signalements de visiteurs (`handler/notice.go`, `store/notice.go`, Phase 8 lot 4a ; DSA art. 16) :
   table `notices`, à part de `reports` (notifiant hors compte, cible = adresse). Routes publiques derrière le limiteur
   des routes d'authentification ; `POST /notices` exige un défi `pow` résolu (`GET /notices/challenge`, clé dérivée de
   `JWT_SECRET`, 400 `challenge_failed`) ; nom et e-mail facultatifs pour `child_abuse` seulement. Une adresse (IPv4, ou /64 d'une IPv6) envoie au plus `noticeDailyLimit` (10) signalements reçus par jour (`noticesDaily`, compté une fois le formulaire et le défi acceptés), sans plafond global, qu'un robot atteindrait pour fermer le canal à tous ; un défi émis avant le démarrage du serveur est refusé (audit S-024, décision du mainteneur du 2026-12-22). Lien de suivi : jeton
   `newToken` montré une fois, hash seul gardé, lu dans l'en-tête `X-Token` par `GET /notices/status` (jamais dans le chemin ni la requête). Décision
   par la modération (`DecideNotice`, état gardé en SQL, 409 `notice_state`), motifs obligatoires ; `open_notices` dans
   `GET /moderation/count`. Le motif `illegal` des membres passe en tête de la file (`ListModerationQueue`).
-- Exposé des motifs et contestations (`handler/appeal.go`, `store/appeal.go`, Phase 8 lot 4b, migration 036 ; DSA
+- Exposé des motifs et contestations (`handler/appeal.go`, `store/appeal.go`, Phase 8 lot 4b ; DSA
   art. 17 et 20) : un masquage exige un fondement (`model.ModerationGrounds` : `terms`, `illegal`), écrit au journal
   et dans la notification avec le contenu visé (`target_kind`, `target_id`). L'auteur lit le dernier masquage de son
   contenu (`ModerationDecisionOf`, sans le nom du modérateur ni du décideur) et le conteste tant qu'il est masqué (une
@@ -234,7 +234,7 @@ par `colec-server migrate`, qui ouvre au serveur le rôle `colec_app` (« Rôle 
   `moderation_state` ; jamais par l'auteur (403 `own_content`) ni par le modérateur qui a masqué, sauf un admin (403
   `own_decision`). Un rétablissement direct clôt la contestation ouverte. `open_appeals` dans `GET /moderation/count`.
 - Profils signalés (`store/profile_moderation.go`, `hideProfileSQL` / `restoreProfileSQL` de `store/moderation.go`,
-  Phase 8 lot 4c, migration 037 ; décision du mainteneur : mise à l'écart réversible) : un profil se signale par son
+  Phase 8 lot 4c ; décision du mainteneur : mise à l'écart réversible) : un profil se signale par son
   nom (`ReportCreate.Username`, l'identifiant d'un compte n'est jamais public), seulement s'il montre au lecteur plus
   que son nom. Masquer **déplace** nom affiché, présentation et avatar dans `hidden_profiles` (vidés dans `users` : aucune
   lecture du store n'a de filtre à porter) ; `UpdateProfile` écrit dans la copie tant qu'elle existe ;
@@ -261,13 +261,13 @@ par `colec-server migrate`, qui ouvre au serveur le rôle `colec_app` (« Rôle 
   « Un membre ») ; `withoutBlockers` avant une notification qui nomme l'émetteur (fil de commentaires nommé, rappel
   de prêt à l'emprunteur), pas avant une notification « Un membre ». Tout nouveau contenu ou nouvelle notification
   suit cette règle : masquer un contenu non nommé désignerait son auteur.
-- Lots (P7-1, migration 020) : une ligne de `collection_items` est un lot de `quantity` exemplaires ; un item peut former
+- Lots (P7-1) : une ligne de `collection_items` est un lot de `quantity` exemplaires ; un item peut former
   plusieurs lots d'une collection. Toute route d'écriture adresse le lot par son identifiant **dans** sa collection
   (`/collections/{collectionId}/lots/{lotId}`, `ownCollection(w, r, "collectionId")`) ; `POST …/items` crée toujours un lot.
   Scission et fusion en transaction (`FOR UPDATE`, lots verrouillés dans l'ordre des id), `ErrInvalidQuantity` / `ErrNotMergeable`
   → 422 ; la fusion réunit les photos des galeries (`galleryKeys`, `mergeGalleries`). Liste d'une collection : la recherche du
   catalogue (`buildItemQuery`, `parseItemSearch` avec ses propres champs de tri, `lotOrderBy`) + `multiple`. Types acceptés
-  (P7-1b, migration 021) : `collection_item_types` resserre `collection_type_item_types` (`Collection.AcceptedItemTypes`,
+  (P7-1b) : `collection_item_types` resserre `collection_type_item_types` (`Collection.AcceptedItemTypes`,
   contrôle à l'ajout et à l'import) ; une collection spécialisée (`SpecializedType`) trie et filtre par attribut sans
   `item_type_id` ; `default_sort` vérifié par `checkCollectionSettings` (422 `invalid_sort`), appliqué sans `sort` par
   `applyDefaultSort`, pages publiques comprises, ignoré s'il ne s'applique plus. Statistiques pondérées par la quantité (`collstats.Entry.Quantity`) ; `item_count` = items distincts, `copy_count` =
@@ -280,7 +280,7 @@ par `colec-server migrate`, qui ouvre au serveur le rôle `colec_app` (« Rôle 
   départ vers un type non `x-lendable` (`ErrLotLent` → 409 `lot_lent`) ; un lot qui quitte une liste `x-reservable` laisse
   ses réservations (offrant prévenu) et vaut réception de ses remises. `POST /items/collections` : lots du lecteur pour
   une liste d'items.
-- Regroupement par parent (`handler/collection_groups.go`, `store/collection_groups.go`, version 1.0 lot 6, migration 044) :
+- Regroupement par parent (`handler/collection_groups.go`, `store/collection_groups.go`, version 1.0 lot 6) :
   un parent est la source d'une relation `x-completeness`, le regroupement est le **type** des parents (`group_by`, réglage de
   la collection ou paramètre, `none` pour la liste simple), jamais un nom. `…/groups` liste les groupes (`respondGroups`,
   rangés par libellé dans la langue du lecteur), la liste des lots prend `parent=<id>` ou `parent=none&group_by=<type>`
@@ -288,14 +288,14 @@ par `colec-server migrate`, qui ouvre au serveur le rôle `colec_app` (« Rôle 
   leur complétude. Un groupe et les statistiques comptent des **places** (`compositionPlaces`, lot 8b) : les enfants d'un même
   type au même rang complet en partagent une ; pendant front : `placeOf` et `missingPlaces` de `lib/batch.ts`. Un regroupement sans objet répond `group_by: null`. Les trois lectures (`/collections/{id}`,
   `/public/collections/{id}`, `/share`) partagent ce code : une option ajoutée à l'une l'est aux trois.
-- Fusion de doublons (`handler/item_merge.go`, `store/item_merge.go`, version 1.0 lot 7, migration 045) : `MergeItems` déplace vers
+- Fusion de doublons (`handler/item_merge.go`, `store/item_merge.go`, version 1.0 lot 7) : `MergeItems` déplace vers
   l'item gardé tout ce qui référence l'autre, en une transaction (les deux items verrouillés dans l'ordre des id ; `dry_run`
   l'annule). **Toute nouvelle colonne qui référence `items` y est traitée** et entre dans `MergedReferences` (garde
   `TestMergeCoversItemReferences`, intégration). L'historique garde l'acteur (origine `merge`) ; `item_merges` garde l'ancienne
   adresse : `GET /items/{id}` y répond 404 `item_merged` (`details.merged_into`), et les imports passent par `mergedItems` pour ne
   pas recréer le doublon. Le compte rendu ne dit rien des cadeaux réservés. Suivre une fusion ne change pas la date de
   modification d'un avis, d'un article ou d'un lot (déclencheurs `WHEN` : `item_id` inchangé).
-- Amis (`handler/friend.go`, `store/friend.go`, P7-2, migrations 022–023) : une ligne par paire (`friendships_pair`), demande par
+- Amis (`handler/friend.go`, `store/friend.go`, P7-2) : une ligne par paire (`friendships_pair`), demande par
   nom réservée aux profils visibles du demandeur (sinon 404, comme un nom inconnu : rien à deviner), liens d'ami à usage
   unique pour les autres (`friend_links`, hash seul, `UseFriendLink` en transaction ; jeton dans l'en-tête `X-Token` de
   `GET /friend-links` ou dans le corps de `POST /friend-links/accept`, **jamais dans un chemin**, que les journaux
@@ -307,7 +307,7 @@ par `colec-server migrate`, qui ouvre au serveur le rôle `colec_app` (« Rôle 
 - Rang des relations (`x-sort`, audit C-008) : `model.SortKeys` / `CheckSortKeys` (une à trois propriétés numériques du
   schéma, contrôlées à l'écriture d'un type, à l'import et à l'installation d'un paquet, 422 sinon) ; le tri SQL de
   `store/relation.go` (`sortKeysOrder`) lit les clés dans le schéma de chaque ligne, sans interpolation.
-- Prêts (`handler/loan.go`, `store/loan.go`, P7-3, migration 024) : seulement sur un lot d'une collection `x-lendable`
+- Prêts (`handler/loan.go`, `store/loan.go`, P7-3) : seulement sur un lot d'une collection `x-lendable`
   (`model.IsLendable`, 422 `not_lendable`), par son propriétaire (`ownLot`, `ownLoan` : 404 pour tout autre, emprunteur
   compris). Emprunteur ami (`viewer.FriendOf`, sinon 422 `borrower_not_friend`) ou simple nom ; `borrower_name` toujours
   figé. Tout ce qui touche la quantité prêtée verrouille le lot (`FOR UPDATE`) et compare `lentCopies` (création,
@@ -319,7 +319,7 @@ par `colec-server migrate`, qui ouvre au serveur le rôle `colec_app` (« Rôle 
   cadeaux dont le lot est parti, cadeaux bientôt échus) passent par `remindEach` : un envoi en échec est journalisé
   sans retenir les suivants, chaque élément est marqué dès son rappel parti, un passage prend au plus
   `reminderBatch` lignes (audit Q-018). Les prêts d'un lot sont paginés (`ListLotLoans`, audit Q-020).
-- Cadeaux réservés (`handler/gift.go`, `store/gift.go`, P7-4, migrations 025–027) : une réservation **non remise n'est
+- Cadeaux réservés (`handler/gift.go`, `store/gift.go`, P7-4) : une réservation **non remise n'est
   jamais lue pour le propriétaire de la liste** — ni ses listes, exports, statistiques ou copie hors ligne ; seules les
   remises (`given`, P7-4b) lui sont jointes (`withGivenGifts` → `GivenGifts`), et `ownerGift` répond 404 à toute autre.
   Remise (`HandOverReservation`, notifie `gift_given`), confirmation (`ReceiveGift` : le lot perd les exemplaires, nouveau
@@ -402,4 +402,5 @@ Trois niveaux :
   Un champ `XxxFn` non renseigné fait renvoyer `store.ErrNotFound` par défaut : ne définir
   que les fonctions utiles au cas testé. Fixtures prêtes : `SampleItemType()`, `SampleItem()`,
   `AdminUser()`, `RegularUser()`.
-  Les requêtes SQL complexes se testent à la main via `db/queries_test.sql` contre la base Docker.
+  `db/queries_test.sql` montre en SQL ce que le modèle permet de demander ; `TestDemonstrationQueries` (intégration) en exécute
+  chaque requête sur le seed.

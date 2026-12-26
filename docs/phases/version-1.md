@@ -265,7 +265,7 @@ Décision du mainteneur du 2026-12-23 : la liste du catalogue montre les œuvres
 Livré le 2026-12-23, avec ces choix :
 
 - On regroupe par **type de parent** (« Par : Édition »), toutes relations de composition confondues. Le choix par défaut d'une
-  collection (`group_by`, migration 044) se règle avec son tri ; le lecteur peut en changer, l'adresse de la page le retient.
+  collection (`group_by`) se règle avec son tri ; le lecteur peut en changer, l'adresse de la page le retient.
 - Les groupes sont rangés par ordre alphabétique de leur libellé, dans la langue du lecteur ; les lots d'un groupe suivent le
   rang du lien (`x-sort`), et les lots sans parent, à la fin, le tri de la collection.
 - Une recherche choisit les groupes et les lots montrés, jamais la complétude : « 30 sur 42 » reste vrai pendant qu'on filtre.
@@ -320,7 +320,7 @@ Livré le 2026-12-23, avec ces choix :
   prévenu par une notification (`review_merged`). L'avis retiré part avec ses commentaires.
 - **Propositions en cours** : réécrites pour viser la fiche gardée, instantané de départ compris.
 - **Cadeaux réservés** : ils suivent, mais l'aperçu ne les compte pas, l'admin pouvant être le destinataire de la surprise.
-- **Ancienne adresse** (`item_merges`, migration 045) : elle mène à la fiche gardée, même après plusieurs fusions. Un fichier
+- **Ancienne adresse** (`item_merges`) : elle mène à la fiche gardée, même après plusieurs fusions. Un fichier
   exporté avant la fusion ne recrée pas le doublon : ses relations et ses lots vont à la fiche gardée. L'export du catalogue
   ne contient pas ces redirections.
 - **Historique** : la fiche gardée montre la fusion et ce que disait le doublon. Une fusion ne s'annule pas.
@@ -464,8 +464,8 @@ retrouver les livres d'une collection ni de les compter.
 | **8c — Langues** (livré le 2026-12-25) | Plusieurs langues par édition, dites dans son libellé et choisies par leur nom. |
 | **8d — Univers et séries dérivées** (livré le 2026-12-25) | Œuvre de chaque édition choisie dans l'aperçu d'un import, univers proposé. |
 | **8e — Collections d'éditeur** (livré le 2026-12-25) | Une fiche et une relation à la place de deux textes, regroupement, import BnF. |
-| **9 — Nettoyage** | Migrations réunies en une seule, documents de phases condensés, historique de `CLAUDE.md` sorti vers un journal des versions. |
+| **9 — Nettoyage** (livré le 2026-12-26) | Migrations réunies en une seule, base 0.x refusée, documents de phases condensés, [journal des versions](../versions.md) à la place de l'historique de `CLAUDE.md`. |
 | **10 — Sortie** | `/audit tout`, correctifs, v1.0.0. |
 
 Des lots 1 à 9, une base existante peut devenir incohérente à chaque changement de type : la recréer (`pg-reset`,
-`docker compose down -v`). Au lot 9, le serveur doit refuser une base d'avant la 1.0 avec un message clair.
+`docker compose down -v`). Depuis le lot 9, le serveur refuse une base d'avant la 1.0 avec un message clair.

@@ -766,7 +766,7 @@ export interface BatchResult {
   count: number;
 }
 
-/** Bornes de `quantity` (CHECK de la migration 020). */
+/** Bornes de `quantity` (CHECK de `collection_items`). */
 export const MAX_QUANTITY = 100000;
 
 // ---------- Item Collection Membership ----------

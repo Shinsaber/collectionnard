@@ -27,7 +27,7 @@ users.disabled_reason         | motif d'une désactivation (lot 4b), montré au 
 users.updated_at              | supprimée ; exportée
 users.terms_version           | copiée dans closed_accounts, cinq ans, preuve de l'acceptation des conditions (décision 6) ; exportée
 users.terms_accepted_at       | copiée dans closed_accounts, cinq ans, preuve de l'acceptation des conditions (décision 6) ; exportée
-users.sessions_valid_after    | date avant laquelle les jetons d'accès du compte sont refusés, posée par un nouveau mot de passe (audit S-022, migration 043) ; supprimée ; exportée
+users.sessions_valid_after    | date avant laquelle les jetons d'accès du compte sont refusés, posée par un nouveau mot de passe (audit S-022) ; supprimée ; exportée
 users.ghost                   | vrai pour le seul compte « membre supprimé », qui reçoit les contributions anonymisées ; jamais exporté
 
 # Identifiants d'un compte fermé (décision 6 ; décret n° 2021-1362, décisions du 2026-11-23) : nom et e-mail cinq ans
@@ -42,7 +42,7 @@ closed_accounts.terms_accepted_at | gardée cinq ans, preuve de l'acceptation de
 closed_accounts.closed_at         | gardée cinq ans ; jamais exportée (compte fermé)
 closed_accounts.closed_by_admin   | gardé cinq ans ; jamais exporté (compte fermé)
 
-# Nom d'un compte supprimé, réservé pour que personne ne le reprenne (audit S-023, migration 040 ; décision du
+# Nom d'un compte supprimé, réservé pour que personne ne le reprenne (audit S-023 ; décision du
 # 2026-12-22) : table à part de closed_accounts, autre finalité ; le nom seul, sans lien vers le compte.
 reserved_usernames.username       | nom en minuscules, réservé un an puis purgé (RunRetention), libérable par un admin ; jamais exporté (compte fermé)
 reserved_usernames.reserved_at    | date de la suppression du compte, purgée avec le nom ; jamais exportée (compte fermé)

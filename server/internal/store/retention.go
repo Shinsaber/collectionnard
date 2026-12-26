@@ -58,7 +58,7 @@ var retentionRules = []retentionRule{
 	{"friend_links", model.RetainSpentLink, `DELETE FROM friend_links WHERE expires_at < $1`},
 	{"share_links", model.RetainSpentLink, `DELETE FROM share_links WHERE revoked_at < $1`},
 	{"reports", model.RetainClosedReport, `DELETE FROM reports WHERE status <> 'open' AND COALESCE(handled_at, created_at) < $1`},
-	// The role of the server may not delete from the moderation log (audit S-021, migration 041): its purge runs with
+	// The role of the server may not delete from the moderation log (audit S-021): its purge runs with
 	// the rights of the owner of the table, never more recent than two years.
 	{"moderation_log", model.RetainModerationLog, `SELECT purge_moderation_log($1)`},
 	{"notices", model.RetainClosedReport, `DELETE FROM notices WHERE status <> 'open' AND decided_at < $1`},

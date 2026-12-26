@@ -1773,7 +1773,7 @@ components:
         updated_at:
           type: string
           format: date-time
-          description: Dernière modification des attributs (migration 002).
+          description: Dernière modification des attributs.
 
     ItemRelationCreate:
       type: object
@@ -7619,7 +7619,7 @@ paths:
         attributs (objets i18n-text compris, toutes langues), hors URLs d'images. Chaque mot est
         cherché en préfixe (`break` trouve « Breaking »), tous les mots sont requis, casse et
         accents sont ignorés (`integrale` trouve « Intégrale »). La ponctuation sépare les mots.
-        Index : colonne générée `search_tsv` + GIN (migration 003).
+        Index : colonne générée `search_tsv` + GIN.
 
         **Filtres par attribut** (`attr.<clé>[.<opérateur>]`) — exigent `item_type_id` : la clé doit
         exister dans le JSON Schema du type et l'opérateur convenir à son type, sinon 400.
