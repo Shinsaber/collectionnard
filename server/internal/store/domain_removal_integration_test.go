@@ -14,7 +14,7 @@ import (
 )
 
 // A property a package takes away leaves its four kinds of types and the values
-// of their instances, once (audit C-018; docs/phases/version-1.md, lot 1).
+// of their instances, once (audit C-018; docs/decisions.md § 1).
 func TestInstallDomain_Removals(t *testing.T) {
 	st := freshStore(t, "colec_test_domain_removals")
 	ids := map[string]uuid.UUID{}

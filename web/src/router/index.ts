@@ -165,7 +165,7 @@ const router = createRouter({
           component: () => import("@/views/GraphView.vue"),
           props: true,
         },
-        // ── Scanner (docs/phases/mobile.md, M3) ──
+        // ── Scanner (docs/decisions.md § 8, M3) ──
         {
           path: "scan",
           name: "scan",

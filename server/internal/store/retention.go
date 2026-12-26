@@ -41,7 +41,7 @@ type retentionRule struct {
 	query string
 }
 
-// retentionRules are the durations of the decision 7 (docs/phases/ouverture-publique.md § 3), one rule per kind of
+// retentionRules are the durations of the decision 7 (docs/cadre-legal.md § 3), one rule per kind of
 // row; a row still in use (an open report, a link not yet expired) is never touched.
 var retentionRules = []retentionRule{
 	{"content_traces", model.RetainIdentification, `DELETE FROM content_traces WHERE created_at < $1`},

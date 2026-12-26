@@ -16,7 +16,7 @@ import (
 	"github.com/shinsaber/colec/internal/store"
 )
 
-// Reports, moderation and reactions (I-1, docs/phases/interactions.md). The
+// Reports, moderation and reactions (I-1, docs/decisions.md § 6). The
 // admins and the moderators handle the reports; every action goes to the
 // journal; a reaction never sends a review to the moderation.
 

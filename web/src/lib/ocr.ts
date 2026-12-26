@@ -1,4 +1,4 @@
-// Lecture de texte dans le navigateur (lot M6, docs/phases/mobile.md). tesseract.js se charge à la demande ; son
+// Lecture de texte dans le navigateur (lot M6, docs/decisions.md § 8). tesseract.js se charge à la demande ; son
 // worker, son cœur wasm et les modèles sont servis par l'application (scripts/ocr-assets.mjs, sous `__OCR_BASE__`) :
 // par défaut, il les prendrait sur un CDN que la CSP bloque, et la photo ne quitte jamais l'appareil. Ni IndexedDB
 // (`cacheMethod: "none"`, rien à déclarer au registre des stockages : le cache HTTP garde les fichiers) ni worker en

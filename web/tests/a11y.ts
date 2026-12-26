@@ -1,5 +1,5 @@
 // Contrôle d'accessibilité automatique des tests de montage (axe-core ; décision 2 de l'audit d'ergonomie du
-// 2026-11-14, docs/tests.md § 4). jsdom ne calcule ni mise en page ni couleur rendue : les règles qui en dépendent
+// 2026-11-14, docs/tests.md § 1). jsdom ne calcule ni mise en page ni couleur rendue : les règles qui en dépendent
 // sont coupées ; le garde des contrastes (G10) et les contrôles de Playwright (web/e2e) les remplacent.
 import axe from "axe-core";
 import { expect } from "vitest";

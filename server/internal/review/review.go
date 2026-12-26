@@ -1,4 +1,4 @@
-// Package review holds the rules of a review (I-0, docs/phases/interactions.md):
+// Package review holds the rules of a review (I-0, docs/decisions.md § 6):
 // the shape of a ReviewType schema, the computed rating, and the fixed limits.
 package review
 

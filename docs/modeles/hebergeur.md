@@ -2,7 +2,7 @@
 
 L'éditeur non professionnel d'un service peut ne publier que le nom et l'adresse de son hébergeur, **à condition de
 lui avoir transmis ses éléments d'identification** (LCEN, art. 1-1, II depuis la loi SREN, numérotation à vérifier
-sur Légifrance ; décision 1 de [`ouverture-publique.md`](../phases/ouverture-publique.md)). Un compte client d'OVH
+sur Légifrance ; décision 1 de [`decisions.md`](../decisions.md) § 11). Un compte client d'OVH
 ouvert à son identité réelle vaut en principe transmission ; ce message le fait confirmer par écrit. Garder la
 réponse avec le registre des traitements, **hors du dépôt**.
 
@@ -28,5 +28,5 @@ réponse avec le registre des traitements, **hors du dépôt**.
 > [Nom, prénoms]
 
 Après la réponse : la dater dans le registre des traitements (sous-traitants), et la refaire à chaque changement de
-serveur, de compte ou d'adresse. Si l'instance cesse d'être non professionnelle (publicité, affiliation, vente ; un appel aux
-dons est à vérifier), l'anonymat tombe : les mentions légales doivent alors nommer l'éditeur.
+serveur, de compte ou d'adresse. Si l'instance cesse d'être non professionnelle (publicité, affiliation,
+vente ; un appel aux dons est à vérifier), l'anonymat tombe : les mentions légales doivent alors nommer l'éditeur.

@@ -64,7 +64,7 @@ func TestForeignKeysAreIndexed(t *testing.T) {
 // G16 — every column that names a member (a foreign key to users, the columns of users itself, of closed_accounts,
 // content_traces and reserved_usernames, which outlive the account) is declared in testdata/personal_data.txt with
 // what becomes of it when the account is deleted and whether the account export carries it (Phase 8,
-// docs/phases/ouverture-publique.md, lots 0 and 2). A table added with a reference to a member fails here until its
+// docs/decisions.md § 10). A table added with a reference to a member fails here until its
 // fate is written; the declared ON DELETE rule is read from the schema, so changing it changes the line. A target
 // without foreign key (target_id beside a target_kind), which may name an account (a reported profile, lot 4c), is
 // declared as well (audit C-024).

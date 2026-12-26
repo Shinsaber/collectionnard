@@ -13,7 +13,7 @@ import (
 )
 
 // Retention (Phase 8, lot 3): identification traces and durations of the
-// decision 7 (docs/phases/ouverture-publique.md § 3).
+// decision 7 (docs/cadre-legal.md § 3).
 
 // RetentionInterval: the retention task runs once a day.
 const RetentionInterval = 24 * time.Hour

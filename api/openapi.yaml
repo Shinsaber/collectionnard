@@ -11,13 +11,14 @@ info:
 
     ### Concepts clés
 
-    Le modèle repose sur 3 niveaux d'attributs dynamiques :
+    Le modèle repose sur quatre méta-types, qui portent des attributs dynamiques :
 
     | Méta-type | Rôle | Instances |
     |---|---|---|
     | **ItemType** | Définit le schéma d'un item (ex: "Série", "Épisode") | **Item** |
     | **RelationType** | Définit un lien entre items + contraintes source→target | **ItemRelation** |
     | **CollectionType** | Définit le contexte d'ajout à une collection (ex: "Ownership") | **CollectionItem** |
+    | **ReviewType** | Définit les critères notés d'un avis (ex: scénario, dessin) | **Review** |
 
     Chaque méta-type contient un champ `attributes_schema` qui est un **JSON Schema standard**
     (draft 2020-12). Les instances portent un champ `attributes` (JSONB) validé contre ce schéma
@@ -32,14 +33,17 @@ info:
     ### Authentification
 
     L'API utilise des **JWT Bearer tokens** de courte durée (défaut 15 min) accompagnés d'un
-    **refresh token** à rotation. Obtenez le couple via `POST /auth/login`, envoyez l'access
-    token dans le header `Authorization: Bearer <token>`, renouvelez-le avec `POST /auth/refresh`
-    et révoquez le refresh token avec `POST /auth/logout`.
+    **refresh token** à rotation, posé dans le cookie `__Secure-colec_refresh` qu'aucun script ne lit.
+    `POST /auth/login` ouvre la session et rend l'access token, à envoyer dans le header
+    `Authorization: Bearer <token>` ; `POST /auth/refresh` le renouvelle ; `POST /auth/logout` ferme la
+    session. Ces trois routes exigent l'en-tête `X-Colec-Client`.
 
     ### Rôles
 
-    - **admin** : crée/modifie les types, items et relations (structuration du catalogue)
-    - **user** : consulte le catalogue, gère ses propres collections
+    - **admin** : gère les types, les comptes et l'instance ; écrit et supprime dans le catalogue
+    - **contributor** : écrit dans le catalogue, sans supprimer d'item, et décide des propositions
+    - **moderator** : traite les contenus signalés, les contestations et les articles à valider
+    - **user** : consulte le catalogue, gère ses propres collections, propose des modifications
 
     ### Pagination
 
@@ -74,16 +78,16 @@ tags:
     description: |
       Comptes et profils (Phase 4, P4-0) : profil et mot de passe de l'utilisateur courant, invitations à usage
       unique (admin, ou membre si `MEMBER_INVITES`), gestion des comptes et liens de réinitialisation par un admin
-      (sans envoi d'e-mail). Voir `docs/phases/social.md`.
+      (sans envoi d'e-mail). Voir `docs/decisions.md` § 5.
   - name: ItemTypes
     description: |
-      **Admin uniquement.** Gestion des types d'items. Un ItemType définit le schéma
+      Types d'items (écriture : admin). Un ItemType définit le schéma
       d'attributs (JSON Schema) que devront respecter tous les items de ce type.
 
       Exemples de types : "Série", "Épisode", "DVD", "Livre", "Personne", "Studio".
   - name: RelationTypes
     description: |
-      **Admin uniquement.** Gestion des types de relations entre items.
+      Types de relations entre items (écriture : admin).
       Un RelationType définit :
       - Les **contraintes source→target** : quels ItemTypes peuvent être liés
         (ex: `broadcast_on` ne peut lier que Series→Broadcaster)
@@ -94,7 +98,7 @@ tags:
       de relation pertinents lors de la création d'un lien.
   - name: CollectionTypes
     description: |
-      **Admin uniquement.** Gestion des types de collections. Un CollectionType
+      Types de collections (écriture : admin). Un CollectionType
       définit la **sémantique** d'une collection et le schéma d'attributs contextuels
       que l'utilisateur renseigne quand il ajoute un item à sa collection.
 
@@ -265,32 +269,22 @@ tags:
       utilisateurs ne font pas partie de l'export du catalogue.
   - name: External
     description: |
-      Recherche et aperçu : tout compte connecté ; import direct : admins et contributeurs ; un membre propose
-      la sélection (`/propose`, P4-3b). Récupération depuis des sources ouvertes, un connecteur par sorte de
-      collection (`/external/{connector}/…`, liste : `GET /external/connectors`) : `bd-manga` (manga, BD) et
-      `novels` (romans : roman, cycle et auteurs sur Wikidata ; éditions BnF de sa notice d'œuvre, traducteurs,
-      illustrateurs et préfaciers) et `music` (CD, vinyles : album, éditions, pistes, artistes et labels sur
-      **MusicBrainz**, données de base CC0 ; ni genres ni tags, sous licence non commerciale ; une requête par
-      seconde ; types des paquets `music` et `common`, rapprochés par MBID, labels aussi par nom) et `films` (film, générique et cinq premiers
-      interprètes sur **Wikidata**, éditions vidéo DVD / Blu-ray / VHS du dépôt légal à la **BnF** par sa notice d'œuvre ou par
-      EAN ; une édition seule retrouve son film ; types des paquets `video` et `common`) et `series` (série, diffuseurs, saisons et
-      épisodes sur **Wikidata**, complétés par **TVmaze** — CC BY-SA, sans clé — pour les saisons sans épisodes ; coffrets à la
-      **BnF** par titre ou EAN, reliés aux épisodes des saisons qu'ils contiennent ; types des paquets `tv`, `video`, `common`).
-      Connecteur `games` : jeu, saga, équipe, jeu d'origine, sociétés et plateformes (rattachées à leur constructeur) sur **Wikidata**, éditions
-      françaises du dépôt légal à la **BnF** par titre ou EAN, une édition seule retrouve son jeu ; types des paquets `games` et
-      `common`.
-      Connecteur `bd-manga` :
-      œuvres, univers et auteurs sur **Wikidata** (CC0), éditions françaises et tomes sur la **BnF**
-      (Licence Ouverte : source et date de récupération écrites dans `sources`). Parcours :
-      recherche (`works`, `editions`) → aperçu (`preview`) → simulation puis import (`import`,
-      même rapport que `POST /import`).
+      Récupération depuis des sources ouvertes, un connecteur par sorte de collection (`/external/{connector}/…`,
+      liste : `GET /external/connectors`). Recherche et aperçu : tout compte connecté ; import direct : admins et
+      contributeurs ; un membre propose la sélection (`/propose`).
 
-      Le connecteur écrit dans les types du domaine BD / Manga, trouvés par nom technique (`Manga`,
-      `Comic`, `Universe`, `Edition`, `Volume`, `Person`, `Publisher` ; relations `contains_work`,
-      `credited`, `published_as`, `published_by`, `contains_volume`) : s'il en manque, 409
-      `connector_unavailable`. Les items déjà présents (même QID Wikidata, ARK BnF, ISBN, ou nom
-      d'éditeur sans casse ni accents) gardent leurs valeurs : la source ne remplit que les champs
-      vides. Source injoignable : 502 `external_unavailable`.
+      | Connecteur | Contenu | Sources |
+      |---|---|---|
+      | `bd-manga` | Manga, BD, comics : œuvre, univers, auteurs, éditions et tomes | Wikidata, BnF |
+      | `novels` | Romans : roman, cycle, univers, auteurs, éditions, traducteurs, illustrateurs, préfaciers | Wikidata, BnF |
+      | `music` | Albums, éditions, pistes, artistes, labels | MusicBrainz (données de base CC0) |
+      | `films` | Films, générique, éditions vidéo | Wikidata, BnF |
+      | `series` | Séries, diffuseurs, saisons, épisodes, coffrets reliés à leurs épisodes | Wikidata, TVmaze (CC BY-SA), BnF |
+      | `games` | Jeux, sagas, équipe, sociétés, plateformes, éditions | Wikidata, BnF |
+
+      Le parcours, les règles de rapprochement et les limites : `docs/sources-externes.md`. Un item existant n'est
+      complété que dans ses champs vides. Paquet de domaine absent : 409 `connector_unavailable` ; source injoignable :
+      502 `external_unavailable`.
   - name: Domains
     description: |
       **Admin uniquement.** Paquets de domaine (types d'une sorte de collection : séries TV, livres…)
@@ -3623,7 +3617,7 @@ components:
           type: string
           description: Identifiant à la source (QID Wikidata, MBID du groupe de parutions) — le `work` d'une sélection.
           example: Q15051307
-        wikidata_id: { type: string, example: Q15051307, description: Connecteurs livres seulement (= `id`). }
+        wikidata_id: { type: string, example: Q15051307, description: "Même valeur que `id` ; absent pour `music`." }
         label: { type: string, description: "Libellé Wikidata (fr, à défaut en), titre de l'album." }
         description: { type: string, description: "Album : artiste crédité et types (« Radiohead · Album »)." }
         item_type_id:
@@ -3648,7 +3642,7 @@ components:
           type: string
           description: Identifiant à la source (ARK BnF, MBID de la parution) — l'un des `editions` d'une sélection.
           example: "ark:/12148/cb343384394"
-        bnf_ark: { type: string, example: "ark:/12148/cb343384394", description: Connecteurs livres seulement (= `id`). }
+        bnf_ark: { type: string, example: "ark:/12148/cb343384394", description: "Même valeur que `id` ; absent pour `music`." }
         title: { type: string }
         publishers: { type: array, items: { type: string }, description: "Éditeurs, ou labels d'une parution." }
         artist: { type: string, description: Musique — artiste crédité (recherche par titre ou code-barres). }
@@ -3762,7 +3756,7 @@ components:
         note:
           type: string
           enum: [reprint, variant, no_number]
-          description: "`reprint` un autre tome de l'édition a le même numéro sous un autre titre, `variant` version à part d'un tome (collector, édition limitée…), `no_number` numéro absent de la notice (0 proposé)."
+          description: "`reprint` un autre tome de l'édition a le même numéro sous un autre titre, `variant` version à part d'un tome (collector, édition limitée…), `no_number` numéro absent de la notice, à saisir."
     ExternalRelation:
       type: object
       required: [relation_type_id, from, to, attributes]
@@ -10283,8 +10277,9 @@ paths:
       summary: Rechercher une œuvre
       description: |
         Recherche par titre, meilleure correspondance d'abord (20 au plus) : `bd-manga` parmi les séries de
-        manga, séries de bande dessinée, romans graphiques, comic strips, webtoons… (classes Wikidata) ; `novels`
-        parmi les romans ; `music` parmi les groupes de parutions MusicBrainz (titre ou artiste).
+        manga, séries de bande dessinée, romans graphiques, comic strips, webtoons… (classes Wikidata) ; `novels`,
+        `films`, `series` et `games` parmi les romans, films, séries et jeux vidéo de Wikidata ; `music` parmi les
+        groupes de parutions MusicBrainz (titre ou artiste).
       operationId: searchExternalWorks
       parameters:
         - name: q
@@ -10316,7 +10311,7 @@ paths:
       description: |
         Par titre (`q` : `bd-manga` index `bib.serialtitle`, `novels` index `bib.title`, 50 notices au plus,
         hors vidéos et sons), par ISBN d'un tome (`isbn`, ISBN-10 / 13 ou EAN, tirets acceptés) : l'édition
-        qui contient ce tome, ou par **œuvre Wikidata** (`work`, connecteur `novels`) : les éditions de la
+        qui contient ce tome, ou par **œuvre** (`work`, QID Wikidata, connecteur `novels`) : les éditions de la
         notice d'œuvre BnF du roman (`P268`, index `bib.work2bib`, 150 au plus, éditions françaises
         d'abord). Connecteur `music` : par titre (index `release`), par **code-barres** (`barcode`, EAN / UPC
         avec clé de contrôle valide) ou par album (`work`, MBID du groupe de parutions : ses parutions, 100 au
@@ -10342,11 +10337,11 @@ paths:
           schema: { type: string, example: "978-2-87695-205-8" }
         - name: barcode
           in: query
-          description: Code-barres d'une parution (connecteur `music`), espaces et tirets acceptés.
+          description: Code-barres d'une édition (`music`, `films`, `series`, `games`), espaces et tirets acceptés.
           schema: { type: string, example: "634904078126" }
         - name: work
           in: query
-          description: Œuvre — QID Wikidata du roman (`novels`), MBID du groupe de parutions (`music`).
+          description: Œuvre — QID Wikidata (`novels`, `films`, `series`, `games`), MBID du groupe de parutions (`music`).
           schema: { type: string, maxLength: 200, example: Q163297 }
       responses:
         "200":
@@ -10370,11 +10365,13 @@ paths:
       tags: [External]
       summary: Aperçu des items proposés
       description: |
-        Récupère l'œuvre (titre, années, public, nombre de tomes VO…), son univers (`P8345`) et ses
-        auteurs (`P50` auteur, `P58` scénariste, `P110` dessinateur → `roles`) sur Wikidata ; pour
-        chaque édition, ses éditeurs et tous ses tomes (numéro, titre, ISBN, pages, prix en euros) à
-        la BnF. Chaque nœud est rapproché du catalogue (statut `new` / `update` / `unchanged`).
-        Les réimpressions (même numéro) et les tomes sans numéro ne sont pas sélectionnés par défaut.
+        Lit l'œuvre et les éditions choisies dans les sources du connecteur, et propose des items et des
+        relations. Sans œuvre choisie, le connecteur cherche celle de l'édition. Chaque nœud est rapproché du
+        catalogue (statut `new` / `update` / `unchanged`).
+
+        Livres : une notice au même numéro et au même titre qu'un tome est une réimpression, son ISBN rejoint ce
+        tome. Un même numéro sous un autre titre, une version à part et un tome sans numéro sont proposés
+        décochés (`note`).
       operationId: previewExternal
       requestBody:
         required: true

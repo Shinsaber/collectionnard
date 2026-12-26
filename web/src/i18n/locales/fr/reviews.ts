@@ -1,4 +1,4 @@
-// Avis sur un item (I-0, docs/phases/interactions.md).
+// Avis sur un item (I-0, docs/decisions.md § 6).
 export default {
   tab: "Avis",
   outOfTen: "{rating} sur 10",

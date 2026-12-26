@@ -472,7 +472,7 @@ describe("G18 — saisie d'un dialogue gardée", () => {
   });
 });
 
-// Phase 8, lot 0 (docs/phases/ouverture-publique.md § 2.1) : tout ce que l'application garde sur l'appareil est déclaré
+// Phase 8, lot 0 (docs/cadre-legal.md § 2.1) : tout ce que l'application garde sur l'appareil est déclaré
 // dans le registre `lib/storage.ts`, que la politique de confidentialité liste, et tout y est exempté de consentement.
 // Un stockage hors du registre échapperait à l'information ; un traceur soumis au consentement demanderait un bandeau.
 describe("G13 — stockages du navigateur déclarés", () => {

@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { CLIENT, donnees } from "./donnees";
 
-// Parcours de bout en bout (Phase 8, lot 6 ; docs/tests.md § 8) : ce que font un nouveau membre et un visiteur, de
+// Parcours de bout en bout (Phase 8, lot 6 ; docs/tests.md § 1) : ce que font un nouveau membre et un visiteur, de
 // l'invitation à la suppression du compte, sur la pile jetable (`stack.sh`). Une fois, au bureau : la mise en page
 // est l'affaire de layout.spec.ts.
 

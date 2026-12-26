@@ -1,7 +1,7 @@
 package domains
 
 // G17, the shared vocabulary of the packages (docs/tests.md § 4,
-// docs/phases/version-1.md « Vocabulaire commun »): a notion has the same key
+// docs/domaines/commun.md « Vocabulaire commun »): a notion has the same key
 // and the same shape in every package.
 
 import (

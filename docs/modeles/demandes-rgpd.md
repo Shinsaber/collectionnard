@@ -60,6 +60,8 @@ base, et l'écrire au registre.
 >
 > [Signature]
 
+Le nom d'utilisateur ne se change pas dans l'application, ni par le membre ni par un admin.
+
 ## Effacement
 
 Compte actif : renvoyer vers la suppression, qui est immédiate. Compte désactivé : l'admin le supprime (Administration
@@ -77,8 +79,8 @@ Compte actif : renvoyer vers la suppression, qui est immédiate. Compte désacti
 > sont gardés cinq ans, l'empreinte de votre mot de passe et les traces d'identification de vos publications un an,
 > sans être utilisés à d'autres fins ; ils ne sont communiqués que sur réquisition de l'autorité judiciaire. Vos
 > données disparaissent des sauvegardes au bout de trente jours. Vos contributions au catalogue partagé restent, sans
-> votre nom. Votre nom d'utilisateur reste réservé un an, pour que personne ne le prenne : si vous revenez, demandez-nous
-> de le libérer.
+> votre nom. Votre nom d'utilisateur reste réservé un an, pour que personne ne le prenne : si vous revenez,
+> demandez-nous de le libérer.
 >
 > [Signature]
 

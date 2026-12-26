@@ -43,7 +43,7 @@ export interface User {
   updated_at: string;
 }
 
-// ---------- Comptes, invitations, profils (P4-0, docs/phases/social.md) ----------
+// ---------- Comptes, invitations, profils (P4-0, docs/decisions.md § 5) ----------
 export interface UserUpdate {
   role?: Role;
   disabled?: boolean;
@@ -184,7 +184,7 @@ export interface RelationTypeUpdate {
   attributes_schema?: Record<string, unknown>;
 }
 
-// ---------- ReviewType et avis (I-0, docs/phases/interactions.md) ----------
+// ---------- ReviewType et avis (I-0, docs/decisions.md § 6) ----------
 export interface ReviewType {
   id: string;
   name: string;
@@ -1464,7 +1464,7 @@ export interface ConnectorInfo {
   edition_code: "isbn" | "barcode";
 }
 
-// ---------- Textes légaux (Phase 8, lot 1 : docs/phases/ouverture-publique.md) ----------
+// ---------- Textes légaux (Phase 8, lot 1 : docs/decisions.md § 11) ----------
 export type LegalKind = "legal_notice" | "terms" | "privacy" | "sources";
 
 /** Une version publiée : Markdown par langue de l'interface (au moins une). */

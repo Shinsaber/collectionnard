@@ -1,4 +1,4 @@
-// Registre des stockages du navigateur (Phase 8, lot 0 : docs/phases/ouverture-publique.md § 2.1). Tout ce que
+// Registre des stockages du navigateur (Phase 8, lot 0 : docs/cadre-legal.md § 2.1). Tout ce que
 // l'application garde sur l'appareil y est déclaré, avec le motif qui l'exempte de consentement : authentification,
 // choix de l'utilisateur, service qu'il a demandé. La politique de confidentialité le liste (lot 1). Le garde G13
 // (`conventions.test.ts`) refuse tout accès à un stockage hors de ce fichier et des deux modules hors ligne, tout nom

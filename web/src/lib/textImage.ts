@@ -1,4 +1,4 @@
-// Préparation d'une zone de texte avant sa lecture (lot M6, docs/phases/mobile.md) : pur, sans canvas, testé sur des
+// Préparation d'une zone de texte avant sa lecture (lot M6, docs/decisions.md § 8) : pur, sans canvas, testé sur des
 // images de synthèse. Correction d'éclairage de l'essai du 2026-12-21 : un seul canal, inversé quand le fond est sombre
 // (décidé sur la médiane de la luminance, dominée par le fond : la moyenne, tirée par les reflets, se trompait), divisé
 // par une copie très floue de lui-même (le fond devient uniforme : ombre, reflet), puis contraste étiré. Sur un fond

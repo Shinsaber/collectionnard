@@ -2,11 +2,11 @@
 description: Faire le point sur la roadmap (docs/conception.md § 8) et proposer la prochaine étape
 ---
 
-Lis la section « Phases de développement » de `docs/conception.md` (§ 8) et, selon le sujet, les modèles de `docs/domaines/` et les notes de `docs/phases/`.
+Lis « Phases de développement » de `docs/conception.md` (§ 8), « Points ouverts et reports » de `docs/decisions.md` (§ 12), `docs/idées.md` et, selon le sujet, les modèles de `docs/domaines/`.
 Compare avec l'état réel du code (`api/openapi.yaml`, `server/internal/handler`, `web/src/views`) :
 
-1. Les cases cochées sont-elles vraiment livrées ? Y a-t-il du code livré non coché ?
-2. Les écarts entre la doc et l'implémentation (ex. AttributeDefinition vs JSON Schema, TODO déjà traités).
+1. Ce qui est dit livré l'est-il vraiment ? Y a-t-il du code livré que la documentation ne dit pas ?
+2. Les écarts entre la doc et l'implémentation (points ouverts déjà traités, décisions que le code ne suit plus).
 3. Propose 2 ou 3 prochaines tâches concrètes, découpées en étapes, avec leur impact (BDD, API, front).
 
 Ne modifie aucun fichier ; à la fin, propose les mises à jour de doc à faire.

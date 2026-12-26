@@ -2,8 +2,8 @@
 
 Avant de mettre le nom en avant (instance publique, domaine, application installable), vérifier qu'aucun droit
 antérieur ne le couvre pour des services voisins : une marque enregistrée, une dénomination sociale, un nom de domaine
-ou un nom d'application déjà utilisés ([`ouverture-publique.md`](../phases/ouverture-publique.md) § 2.5). Une
-recherche faite par soi-même ne vaut pas avis d'un conseil en propriété industrielle ; elle dit s'il y a un obstacle
+ou un nom d'application déjà utilisés ([`cadre-legal.md`](../cadre-legal.md) § 2.5). Une recherche
+faite par soi-même ne vaut pas avis d'un conseil en propriété industrielle ; elle dit s'il y a un obstacle
 visible. Garder ce fichier rempli dans le dépôt est possible : il ne nomme personne d'autre que les titulaires de
 marques publiques.
 

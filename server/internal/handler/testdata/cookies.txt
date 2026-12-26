@@ -1,4 +1,4 @@
-# Cookies posés par le serveur (garde G15, Phase 8 lot 0 : docs/phases/ouverture-publique.md § 2.1). Une ligne par
+# Cookies posés par le serveur (garde G15, Phase 8 lot 0 : docs/cadre-legal.md § 2.1). Une ligne par
 # cookie : « nom | finalité, durée et motif de l'exemption de consentement ». La politique de confidentialité les
 # reprend. Un cookie soumis au consentement (mesure d'audience, publicité) n'a pas sa place ici : il demanderait un
 # bandeau. Ajouter une ligne est une décision du mainteneur ; une ligne que le code ne pose plus fait échouer le garde.

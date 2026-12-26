@@ -1,4 +1,4 @@
-# Carte des données qui nomment un membre (garde G16, Phase 8 lot 0 : docs/phases/ouverture-publique.md § 4).
+# Carte des données qui nomment un membre (garde G16, Phase 8 lot 0 : docs/decisions.md § 10).
 # Une ligne par colonne : toute clé étrangère vers users, avec sa règle ON DELETE telle que le schéma la porte, et
 # toute colonne de users. Après la barre : ce qu'elle devient à la suppression du compte (décisions 5 à 7 du
 # 2026-11-20, mises en œuvre aux lots 2 et 3), puis si l'export du compte la contient.

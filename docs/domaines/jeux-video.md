@@ -1,88 +1,119 @@
-# Collections de jeux vidéo — Modèle de données
+# Jeux vidéo — Modèle de données
 
-Phase 3, lot P3-7 (2026-10-17), remis à plat au lot 4 de la version 1.0 (2026-12-23). Paquet de domaine `games` (`server/internal/domains/packages/games.json`), requiert
-`common` (personnes et sociétés). Sources de la V1 : **Wikidata** (le jeu, ses plateformes, ses sociétés) et **BnF** (les
-éditions françaises du dépôt légal). La V1 se concentre sur les éditions françaises (choix du mainteneur) ;
-libretro-database (CC BY-SA, éditions par plateforme et région, numéros de série) est une piste pour la suite.
+Paquet **`games`** ([`games.json`](../../server/internal/domains/packages/games.json)), au-dessus de
+[`common`](commun.md). Connecteur `games` : Wikidata pour le jeu, ses plateformes et ses sociétés, BnF pour les éditions
+françaises du dépôt légal. Données de démonstration : [`db/seed_games.sql`](../../db/seed_games.sql) (Mario Kart 8
+Deluxe).
+
+## Graphe
+
+```mermaid
+flowchart LR
+    saga["Saga"]
+    game["Jeu"]
+    other["Autre jeu : extension, remaster, remake"]
+    release["Édition de jeu"]
+    platform["Plateforme"]
+    company["Société"]
+    person["Personne ou artiste"]
+
+    saga -->|"contains_work"| game
+    game -->|"extended_by, reworked_as"| other
+    game -->|"credited"| person
+    game -->|"game_released_as"| release
+    game -->|"on_platform"| platform
+    release -->|"on_platform"| platform
+    game -->|"published_by"| company
+    release -->|"published_by"| company
+    platform -->|"published_by, manufacturer"| company
+```
+
+Une collection « mes jeux Switch » se lit dans le graphe, sans champ « console » recopié :
+
+```mermaid
+flowchart LR
+    mk8["Mario Kart 8"]
+    deluxe["Mario Kart 8 Deluxe"]
+    cart["Mario Kart 8 Deluxe, cartouche"]
+    switch["Nintendo Switch"]
+    nintendo["Nintendo"]
+    mk8 -->|"reworked_as"| deluxe
+    deluxe -->|"game_released_as"| cart
+    cart -->|"on_platform"| switch
+    switch -->|"published_by, manufacturer"| nintendo
+```
 
 ## Décisions de conception
 
-- **Jeu** (`Game`) = l'œuvre (Mario Kart 8), toutes plateformes et éditions confondues.
-- **Édition de jeu** (`GameRelease`) = l'objet possédé : la cartouche Switch « Mario Kart 8 Deluxe », le disque Wii U, un
-  code de téléchargement… (support, code-barres, zone, mention d'édition, PEGI, langues). C'est elle qu'on met en collection.
-- **Extensions, remasters, remakes** : des jeux comme les autres, reliés à l'original (`extended_by`, `reworked_as`) ; leur
-  nature est un champ du jeu (`kind`), pour le filtrer (choix du mainteneur, 2026-12-23).
-- **Compilation** : plusieurs jeux `game_released_as` la même édition, avec leur rang.
-- **Plateforme** (`Platform`) = un item, **rattaché à la société qui la fabrique** (choix du mainteneur) : Nintendo
-  Switch `published_by` Nintendo {manufacturer}. Une collection « mes jeux Switch » se lit dans le graphe.
-- **Sociétés** (développeur, éditeur, distributeur, constructeur) : type `Publisher` du paquet `common` (affiché
-  « Société » depuis la phase 3), partagé avec les livres et la vidéo — le même Nintendo édite le jeu et fabrique la console.
-- Pas d'images reprises (jaquettes et photos non libres) : les images restent des envois.
-
-```
-Jeu ──game_released_as ──▶ Édition de jeu ──on_platform ──▶ Plateforme ──published_by {manufacturer} ──▶ Société
- ├── on_platform ──▶ Plateforme                     └── published_by {publisher, distributor} ──▶ Société
- ├── published_by {developer, publisher} ──▶ Société
- ├── credited {director, writer, composer…} ──▶ Personne ou Artiste
- ├── extended_by ──▶ Jeu (extension)
- └── reworked_as ──▶ Jeu (remaster, remake, version enrichie…)
-Saga ──contains_work {order} ──▶ Jeu
-```
+- **Un jeu est une œuvre**, toutes plateformes et éditions confondues.
+- **Une édition de jeu est l'objet possédé** : une cartouche, un disque, un code de téléchargement.
+- **Extensions, remasters et remakes sont des jeux comme les autres**, reliés à l'original. Leur nature est un champ du
+  jeu (`kind`), pour le filtrer ; la relation ne la répète pas.
+- **Une compilation** est une édition atteinte par plusieurs jeux, `order` donnant leur rang.
+- **Une plateforme est un item rattaché à la société qui la fabrique.** Le même Nintendo édite le jeu et fabrique la
+  console.
+- **Un seul support par édition** (`format`), à la différence de la vidéo et de la musique.
+- **Éditions françaises seulement** à l'import : c'est ce que la BnF décrit. libretro-database est une piste pour les
+  autres.
+- Aucune jaquette n'est reprise d'une source.
 
 ## ItemTypes
 
-| Type          | UUID     | Attributs |
-| ------------- | -------- | --------- |
-| `Game`        | `b…0040` | `title`* (texte par langue), `original_title`, `kind` (original, expansion, enhanced, remaster, remake, port, compilation), `release_year`, `genres` (30 genres), `game_modes` (solo, multijoueur, coopératif, écran partagé, joueur contre joueur), `pegi` (3, 7, 12, 16, 18), `description` (texte par langue), `images` (jaquette) |
-| `GameRelease` | `b…0041` | `title`* (texte par langue), `format` (cartridge, optical_disc, card, download_code, digital, other), `region` (pal, ntsc_u, ntsc_j, region_free, other), `edition`, `release_year`, `release_date`, `pegi`, `barcode` (liste : un par réédition), `languages`, `notes`, `back_cover` (texte au dos, `x-third-party` : hors de la licence du catalogue, lu en photo, M6), `images` (recto, verso, support) |
-| `Platform`    | `b…0042` | `name`*, `kind` (home_console, handheld, hybrid, computer, mobile, arcade, other), `release_year`, `discontinued_year`, `images` (photo) |
+En gras, les attributs requis. Les attributs présents partout sont décrits dans [commun.md](commun.md).
 
-`external_ids` : `wikidata` et `bnf_ark` (jeu), `bnf_ark` (édition), `wikidata` (plateforme). `sources` :
-`[{ source: wikidata|bnf|manual, retrieved_at }]`.
+| Type | UUID | Attributs |
+| --- | --- | --- |
+| `Game` | `b…0040` | **`title`**, `original_title`, `kind` (`original`, `expansion`, `enhanced`, `remaster`, `remake`, `port`, `compilation`), `release_year`, `genres`, `game_modes` (`single_player`, `multiplayer`, `cooperative`, `split_screen`, `pvp`), `pegi` (3, 7, 12, 16, 18), `description`, `images` (jaquette) |
+| `GameRelease` | `b…0041` | **`title`**, `format` (`cartridge`, `optical_disc`, `card`, `download_code`, `digital`, `other`), `region` (`pal`, `ntsc_u`, `ntsc_j`, `region_free`, `other`), `edition`, `release_year`, `release_date`, `pegi`, `barcode`, `languages`, `notes`, `back_cover`, `images` (recto, verso, support) |
+| `Platform` | `b…0042` | **`name`**, `kind` (`home_console`, `handheld`, `hybrid`, `computer`, `mobile`, `arcade`, `other`), `release_year`, `discontinued_year`, `images` (photo) |
+
+Le jeu porte les identifiants `wikidata` et `bnf_ark` ; l'édition, `bnf_ark` ; la plateforme, `wikidata`.
 
 ## RelationTypes
 
-| Nom                | UUID     | Source → Cible                       | Attributs |
-| ------------------ | -------- | ------------------------------------ | --------- |
-| `game_released_as` | `c…0040` | Jeu → Édition de jeu                 | `order` (rang dans une compilation) |
-| `on_platform`      | `c…0041` | Jeu / Édition de jeu → Plateforme    | — |
-| `extended_by`      | `c…0042` | Jeu → Jeu                            | — |
-| `reworked_as`      | `c…0043` | Jeu → Jeu                            | — (la nature est sur la cible) |
-| `published_by`      | `c…0031` | Jeu / Édition / Plateforme → Société | `roles`* (developer, publisher, distributor, manufacturer) |
+| Nom | UUID | Source → Cible | Attributs du lien |
+| --- | --- | --- | --- |
+| `game_released_as` | `c…0040` | Jeu → Édition de jeu | `order` (rang dans une compilation) |
+| `on_platform` | `c…0041` | Jeu, Édition de jeu → Plateforme | — |
+| `extended_by` | `c…0042` | Jeu → Jeu (extension) | — |
+| `reworked_as` | `c…0043` | Jeu → Jeu (remaster, remake, portage…) | — |
+| `published_by` (`common`) | `c…0031` | Jeu, Édition de jeu, Plateforme → Société | **`roles`** : `developer`, `publisher`, `distributor`, `manufacturer` |
+| `credited` (`common`) | `c…0030` | Jeu → Personne ou Artiste | **`roles`** : `director`, `writer`, `composer`… |
 
 ## Sources
 
-Vérifié le 2026-10-17 (voir [`docs/sources-externes.md`](../sources-externes.md)).
+Licences et accès : [sources-externes.md](../sources-externes.md).
 
-| Élément             | Wikidata (CC0)                                                                     | BnF (Licence Ouverte)                               |
-| ------------------- | ---------------------------------------------------------------------------------- | --------------------------------------------------- |
-| Jeu                 | `P31` jeu vidéo (`Q7889`), libellés, `P577`, `P136` genres, `P404` modes, `P908` PEGI | 500 `$a` (titre de l'œuvre, `$q` plateforme)     |
-| Sociétés du jeu     | `P178` développeur, `P123` éditeur                                                 | 712 `$4` : 635 développement, 650 édition, 310 distribution, 630 production |
-| Équipe, saga        | `P57` réalisation, `P58` scénario, `P86` musique ; `P179` vers une série de jeux (`Q7058673`) | — |
-| Extensions, reprises | `P8646` extension de, `P144` basé sur (seulement vers un jeu) ; nature par `P31` : extension `Q209163`, contenu téléchargeable `Q1066707`, remaster `Q65963104`, remake `Q4393107`, compilation `Q16070115` | — |
-| Plateformes         | `P400` ; plateforme : `P176` fabricant, `P571` / `P2669` dates, `P31` classe        | 215 : « 1 cartouche (Nintendo Switch) », « 1 cartouche Super Nintendo » |
-| Édition             | —                                                                                  | 073 EAN, 200 titre et mention, 215 support, 101 langues, 230 « Jeu multimédia », 300 notes |
+| Élément | Wikidata (CC0) | BnF (Licence Ouverte) |
+| --- | --- | --- |
+| Jeu | `P31` jeu vidéo (`Q7889`), libellés, `P577` date, `P136` genres, `P404` modes, `P908` PEGI | — |
+| Sociétés du jeu | `P178` développeur, `P123` éditeur | 712 `$4` : 635 développement, 650 édition, 310 distribution ; à défaut 210 ou 214 `$c` |
+| Équipe, saga | `P57` réalisation, `P58` scénario, `P86` musique ; `P179` vers une série de jeux (`Q7058673`) | — |
+| Extensions, reprises | `P8646` extension de, `P144` basé sur (seulement vers un jeu) ; nature lue en `P31` | — |
+| Plateformes | `P400` ; pour chacune, `P176` fabricants (trois au plus), `P571` (à défaut `P577`) et `P2669` dates, `P31` classe | 215 : « 1 cartouche (Nintendo Switch) » ; à défaut 500 `$q` |
+| Édition | — | 073 EAN, 200 titre, 205 mention, 215 support et matériel (`$e`), 101 langues, 300 notes « Contient… » |
+
+Classes lues en `P31` : extension `Q209163`, contenu téléchargeable `Q1066707`, remaster `Q65963104`, remake `Q4393107`,
+compilation `Q16070115`. Une notice est retenue si sa zone 230 commence par « Jeu », si sa zone 608 dit « jeu vidéo »,
+ou, sans type, si son support est celui d'un jeu. Restent à saisir : `region`, `release_date` et le PEGI d'une édition,
+et la nature `original` d'un jeu.
 
 ## Import (connecteur `games`)
 
-Page admin « Sources externes », sorte de collection « Jeux vidéo » (`/external/games/*`) :
+Page « Sources externes », sorte de collection « Jeux vidéo » (`/external/games/*`). Le parcours commun est décrit dans
+[sources-externes.md](../sources-externes.md) ; voici ce qui est propre aux jeux.
 
-1. **Jeu** cherché sur Wikidata (`P31` jeu vidéo) ; une fois choisi, ses **éditions françaises** sont listées depuis la
-   BnF (notices titrées comme lui : « Mario kart 8 : deluxe » pour Mario Kart 8 Deluxe, pas le Mario Kart 8 de la Wii U),
-   les plus récentes d'abord. Une édition se trouve aussi par **code-barres** (EAN ; la BnF a parfois perdu le zéro
-   initial d'un UPC : les deux formes sont cherchées).
-2. **Aperçu** : jeu (titres, nature, année, genres, modes, PEGI), saga, équipe, jeu d'origine d'une
-   extension ou d'un remaster, sociétés (`published_by` : développeur, éditeur), plateformes
-   (`on_platform`) chacune **rattachée à son constructeur** (`published_by` {manufacturer}), éditions (support, EAN, année,
-   langues, contenu), leur plateforme (lue dans la notice : « 1 cartouche (Nintendo Switch) » ; pour une notice brève sans
-   plateforme, celle du jeu s'il n'en a qu'une) et leurs sociétés (712 : éditeur, distributeur, développeur).
-3. **Une même société** n'est proposée qu'une fois : « Nintendo co. » de la BnF rejoint le « Nintendo » de Wikidata (nom
-   comparé sans suffixe juridique) ; « Nintendo France » reste une société à part.
-4. **Édition choisie seule** (code-barres) : son jeu est retrouvé sur Wikidata par le titre de la notice.
-5. **Rapprochement** : QID ou ARK, sociétés et plateformes aussi par nom (sans casse ni accents).
+1. **Recherche** d'un jeu sur Wikidata. Ses **éditions françaises** viennent de la BnF, des plus récentes aux plus
+   anciennes : seulement les notices dont le titre contient le sien, 150 au plus. Une édition se trouve aussi par
+   code-barres ; la BnF a parfois perdu le zéro initial d'un UPC, les deux formes sont donc cherchées.
+2. **Aperçu** : le jeu, sa saga, son équipe (dix personnes au plus), son jeu d'origine, ses sociétés, ses plateformes
+   rattachées à leur constructeur, et ses éditions. La plateforme d'une édition est lue dans la notice ; à défaut, c'est
+   celle du jeu s'il n'en a qu'une. Une plateforme inconnue de Wikidata est créée au nom lu dans la notice.
+3. **Une même société** n'est proposée qu'une fois : le « Nintendo co. » de la BnF rejoint le « Nintendo » de Wikidata,
+   le nom étant comparé sans suffixe juridique. « Nintendo France » reste une société à part.
+4. **Édition choisie seule** : son jeu est retrouvé sur Wikidata si son libellé est le titre de la notice.
+5. **Rapprochement** : QID ou ARK ; sociétés et plateformes aussi par nom, sans casse ni accents.
 
-Exemple : `db/seed_games.sql` (Mario Kart 8 Deluxe, la Switch et Nintendo, deux éditions françaises, le Mario Kart 8 d'origine).
-
-Limites de la V1 : éditions françaises seulement (BnF) ; libretro-database (CC BY-SA : éditions par région, numéros de
-série) pour une V2 ; pas de voix (souvent des dizaines). Wikidata ne dit pas toujours qu'un jeu est un
-remaster (*The Last of Us Remastered* n'y est que « jeu vidéo ») : le lien à l'original est repris, la nature reste à saisir.
+**Limites.** Les voix ne sont pas reprises : elles sont souvent des dizaines. Wikidata ne dit pas toujours qu'un jeu est
+un remaster (*The Last of Us Remastered* n'y est que « jeu vidéo ») : le lien à l'original est repris, la nature reste à
+saisir.

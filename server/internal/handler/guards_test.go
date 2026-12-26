@@ -672,7 +672,7 @@ func TestReferrerPolicySendsNoPath(t *testing.T) {
 	}
 }
 
-// G14 — Phase 8, lot 0 (docs/phases/ouverture-publique.md § 2.1): the browser
+// G14 — Phase 8, lot 0 (docs/cadre-legal.md § 2.1): the browser
 // calls no third party, so no visitor's address leaves for another site and no
 // consent banner is needed. The policy of nginx names no origin but its own, and
 // index.html loads nothing from elsewhere (the dev server sends no policy).
@@ -703,7 +703,7 @@ func TestCSPNamesNoThirdParty(t *testing.T) {
 				directives[fields[0]] = true
 				for _, src := range fields[1:] {
 					if !slices.Contains(allowed, src) {
-						t.Errorf("%s : %s autorise %s, une origine tierce (consentement à revoir : docs/phases/ouverture-publique.md § 2.1)", file, fields[0], src)
+						t.Errorf("%s : %s autorise %s, une origine tierce (consentement à revoir : docs/cadre-legal.md § 2.1)", file, fields[0], src)
 					}
 				}
 			}

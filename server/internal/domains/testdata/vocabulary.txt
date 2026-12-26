@@ -1,4 +1,4 @@
-# Vocabulaire commun des paquets (garde G17, docs/tests.md § 4, docs/phases/version-1.md) : une notion porte la même
+# Vocabulaire commun des paquets (garde G17, docs/tests.md § 4, docs/domaines/commun.md) : une notion porte la même
 # clé et la même forme dans tous les paquets.
 #
 # Une ligne par écart connu : « paquet/type.clé : écart | lot qui le corrige ». La liste ne fait que diminuer :

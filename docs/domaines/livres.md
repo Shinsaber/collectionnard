@@ -1,283 +1,258 @@
-# Collections livres (BD, manga, romans) — Modèle de données
+# Livres : BD, manga, romans — Modèle de données
 
-Paquet de domaine **`books`** ([`books.json`](../../server/internal/domains/packages/books.json)), au-dessus du paquet
-commun **`common`** ([`common.json`](../../server/internal/domains/packages/common.json)). Modèle remis à plat pour la
-version 1.0 ([`docs/phases/version-1.md`](../phases/version-1.md), lot 2, 2026-12-23). Données de démonstration :
-[`db/seed_bd_manga.sql`](../../db/seed_bd_manga.sql).
-
-## Décisions de conception
-
-- **On possède toujours un Tome.** Une Édition décrit une publication (langue, format) ; l'ISBN, le
-  prix, les pages et la date sont ceux du livre qu'on tient, donc du Tome. Un roman en un volume a une édition d'**un seul
-  tome**. Ajout groupé, scanner et regroupement n'ont ainsi qu'un type à connaître.
-- **Manga et BD restent deux types**, aux champs alignés : seuls `demographic` et les valeurs de `sub_type` diffèrent.
-- **Univers et Saga sont communs** à tous les domaines, et facultatifs : une franchise réunit livres, films, séries et jeux.
-- **Une relation par notion** : `credited` vers les personnes, `published_by` vers les sociétés. `roles` est un tableau :
-  une personne cumule plusieurs rôles sur une même relation (unicité `(type, source, cible)` d'`item_relations`).
-- **Le rang est sur le lien.** `Volume.number` s'affiche (« 12. Titre »), `contains_volume.order` trie. Corriger l'un ne
-  corrige pas l'autre : l'aide du champ le dit.
-- **Une réimpression n'est pas un autre tome** : son ISBN s'ajoute à celui du tome. Un **collector** a sa propre fiche, au même
-  rang de la même édition : les deux occupent une seule place, que l'un ou l'autre remplit. Une autre publication (perfect,
-  poche, intégrale) est une autre Édition.
-- **Une édition par langue** : une traduction publiée à part est une autre Édition de la même œuvre ; un livre bilingue est
-  une seule Édition à plusieurs langues. La langue est dans le libellé de l'édition (« Dune · Anglais »).
-- **Une collection d'éditeur est une fiche** (`PublisherCollection` : Folio, la Pléiade, Label 619), qui contient des tomes ; le
-  numéro est sur le lien, facultatif, et un tome peut être dans plusieurs collections. Une gamme comme « Shonen » n'en est
-  pas une : c'est la catégorie du manga (`demographic`).
-- **Une autre histoire est une autre œuvre** : une série dérivée (*Freaks' Squeele : Rouge*) est une BD à part, pas une édition de
-  la série principale ; un Univers les réunit. L'import propose l'œuvre de chaque édition et l'univers, à corriger au besoin.
-- **Un tome porte un numéro ou un titre** (`anyOf` à la racine de son schéma) : une intégrale n'a pas de numéro, un tome de
-  manga n'a souvent pas de titre. Libellés dans l'ordre : `{number}. {title}`, `{title}`, `#{number}`,
-  chacun suivi de la variante quand il y en a une (« 1. Romance Dawn · Collector »).
-- **CollectionType « Lecture »** (tome en cours, progression) : piste, non planifiée ; Possession, Wishlist et Visionnage
-  suffisent aujourd'hui.
-
----
+Paquet **`books`** ([`books.json`](../../server/internal/domains/packages/books.json)), au-dessus de
+[`common`](commun.md). Connecteurs `bd-manga` et `novels` : Wikidata pour l'œuvre, BnF pour les éditions et les tomes.
+Données de démonstration : [`db/seed_bd_manga.sql`](../../db/seed_bd_manga.sql) (Dragon Ball, Astérix, L'Étranger, Les
+Misérables).
 
 ## Graphe
 
+```mermaid
+flowchart LR
+    universe["Univers"]
+    saga["Saga"]
+    work["Manga, BD ou roman"]
+    adapted["Autre œuvre : film, série, jeu…"]
+    edition["Édition"]
+    volume["Tome"]
+    person["Personne"]
+    company["Société"]
+    pubcol["Collection d'éditeur"]
+
+    universe -->|"contains_saga"| saga
+    universe -->|"contains_work"| work
+    saga -->|"contains_work"| work
+    work -->|"adapted_as"| adapted
+    work -->|"credited"| person
+    work -->|"published_as"| edition
+    edition -->|"credited, traducteur…"| person
+    edition -->|"published_by"| company
+    edition -->|"contains_volume"| volume
+    volume -->|"credited, couverture"| person
+    pubcol -->|"contains_publication"| volume
+    pubcol -->|"published_by"| company
 ```
-Univers ── contains_saga {order} ──▶ Saga
-Univers / Saga ── contains_work {order} ──▶ Manga / BD / Roman (et Film, Série, Jeu)
 
-Manga / BD / Roman
-├── credited {roles} ──▶ Personne
-├── adapted_as {adaptation_type} ──▶ Manga / BD / Roman / Film / Série / Jeu
-└── published_as ──▶ Édition
-                     ├── published_by {roles} ──▶ Société
-                     ├── credited {roles: translator…} ──▶ Personne
-                     └── contains_volume {order} ──▶ Tome ── credited {roles: cover_artist} ──▶ Personne
+### Exemple : Dragon Ball
 
-Collection d'éditeur ── contains_publication {order} ──▶ Tome (et Édition vidéo)
-└── published_by {roles} ──▶ Société
+```mermaid
+flowchart LR
+    u["Dragon Ball, univers"]
+    s1["Saga de l'Enfance"]
+    s2["Dragon Ball Super, saga"]
+    m1["Dragon Ball, manga"]
+    m2["Dragon Ball Super, manga"]
+    anime["Dragon Ball, série"]
+    ed["Édition française de 1993"]
+    t1["1. Sangoku"]
+    t2["2. Kamehameha"]
+    glenat["Glénat"]
+    toriyama["Akira Toriyama"]
+    toyotaro["Toyotarō"]
+
+    u -->|"order 1"| s1
+    u -->|"order 2"| s2
+    s1 -->|"contains_work"| m1
+    s2 -->|"contains_work"| m2
+    m1 -->|"credited, author"| toriyama
+    m2 -->|"credited, writer"| toriyama
+    m2 -->|"credited, artist"| toyotaro
+    m1 -->|"adapted_as, anime"| anime
+    m1 -->|"published_as"| ed
+    ed -->|"published_by, publisher"| glenat
+    ed -->|"order 1"| t1
+    ed -->|"order 2"| t2
 ```
 
----
+La même personne relie les deux mangas. C'est le tome qu'on met en collection.
+
+## Décisions de conception
+
+- **On possède toujours un tome.** L'édition décrit une publication (langue, format). L'ISBN, le prix, les pages et la
+  date sont ceux du livre qu'on tient, donc du tome. Un roman en un volume a une édition d'**un seul tome**. L'ajout
+  groupé, le scanner et le regroupement n'ont ainsi qu'un type à connaître.
+- **Manga et BD sont deux types**, aux champs alignés : seuls `demographic` et les valeurs de `sub_type` diffèrent.
+- **Une autre histoire est une autre œuvre.** Une série dérivée (*Freaks' Squeele : Rouge*) est une BD à part, pas une
+  édition de la série principale ; un univers les réunit.
+- **Le rang est sur le lien.** `Volume.number` s'affiche (« 12. Titre »), `contains_volume.order` trie. Corriger l'un ne
+  corrige pas l'autre : l'aide du champ le dit.
+- **Un tome porte un numéro ou un titre.** Une intégrale n'a pas de numéro, un tome de manga n'a souvent pas de titre.
+  Le libellé prend le premier gabarit complet : « 12. Titre », « Titre », « #12 », suivi de la variante s'il y en a une
+  (« 1. Romance Dawn · Collector »).
+- **Une collection d'éditeur est une fiche** (Folio, la Pléiade, Label 619). Le numéro y est facultatif, sur le lien, et
+  un tome peut être dans plusieurs collections. Une gamme comme « Shonen » n'en est pas une : c'est la catégorie du
+  manga.
+
+### Réimpression, collector ou autre édition ?
+
+```mermaid
+flowchart TD
+    q1{"Même histoire ?"}
+    q2{"Même publication : même éditeur, format et langue ?"}
+    q3{"Une version particulière ? Collector, tirage limité, autre couverture"}
+    work["Une autre œuvre, réunie par un univers"]
+    edition["Une autre édition, avec ses propres tomes"]
+    variant["Un autre tome, au même rang, avec sa variante"]
+    isbn["Le même tome : son ISBN s'ajoute à la liste"]
+    q1 -->|"non"| work
+    q1 -->|"oui"| q2
+    q2 -->|"non"| edition
+    q2 -->|"oui"| q3
+    q3 -->|"oui"| variant
+    q3 -->|"non, simple réimpression"| isbn
+```
+
+- Le tome et son collector occupent **une seule place** : l'un ou l'autre la remplit dans « 30 tomes sur 42 ».
+- **Une édition par langue publiée.** Une traduction est une autre édition de la même œuvre. Un livre bilingue est une
+  seule édition à plusieurs langues.
+- Le tirage de **mon exemplaire** se note dans la collection (`printing`), pas sur le tome.
 
 ## ItemTypes
 
-Tous portent aussi `images` (galerie), `links`, `external_ids` et `sources`. Le paquet fait foi pour les contraintes.
+En gras, les attributs requis. Les attributs présents partout sont décrits dans [commun.md](commun.md).
 
-### Paquet `common`
-
-| Type | Attributs (requis en gras) |
-| --- | --- |
-| `Universe` (Univers) | **`title`**, `description` |
-| `Saga` | **`title`**, `description` ; avis « Avis de saga » (histoire, cohérence). Son rang dépend de l'univers : il est sur `contains_saga` |
-| `Person` (Personne) | **`last_name`**, `first_name`, `native_name`, `nationality` (ISO 3166-1), `birth_date`, `biography` ; jamais d'avis |
-| `Publisher` (Société) | **`name`**, `country` (ISO 3166-1), `website`, `description` : éditeur, studio, constructeur |
-| `PublisherCollection` (Collection d'éditeur) | **`name`**, `website`, `description` ; masquée par défaut dans le catalogue, sans avis |
-
-### Œuvres : `Manga`, `Comic` (BD), `Novel` (Roman)
+### Œuvres : `Manga` (`b…0012`), `Comic` (BD, `b…0013`), `Novel` (Roman, `b…0018`)
 
 | Attribut | Types | Description |
 | --- | --- | --- |
 | **`title`** | tous | Titre par langue |
-| `original_title`, `original_language` | tous | Titre en VO ; code ISO 639 |
+| `original_title`, `original_language` | tous | Titre en version originale ; code ISO 639 |
 | `description` | tous | Écrite à la main, ou description Wikidata (CC0) |
-| `genres` | tous | Liste propre à la BD et au manga, une autre aux romans |
+| `genres` | tous | Une liste pour la BD et le manga, une autre pour les romans |
 | `sub_type` | Manga | `manga`, `manhwa`, `manhua`, `webtoon` |
 | `sub_type` | BD | `franco_belge`, `comic`, `graphic_novel`, `strip` |
 | `demographic` | Manga | `shonen`, `shojo`, `seinen`, `josei`, `kodomo` |
 | `status` | Manga, BD | `ongoing`, `completed`, `on_hold`, `cancelled` |
 | `start_year`, `end_year` | Manga, BD | Une œuvre qui dure |
-| `original_volume_count` | Manga, BD | Nombre de tomes en VO |
+| `original_volume_count` | Manga, BD | Nombre de tomes en version originale |
 | `form` | Roman | `novel`, `novella`, `short_stories`, `essay`, `play`, `poetry` |
 | `release_year` | Roman | Année de première publication |
 
-### Édition (`Edition`)
+### Édition : `Edition` (`b…0014`)
 
-**`title`**, **`languages`** (une ou plusieurs, ISO 639), `format` (`tankobon`, `large_format`, `pocket`, `hardcover`, `paperback`,
-`perfect`, `deluxe`, `collector`, `omnibus`, `album`), `status` (les états d'une
-œuvre, plus `out_of_print`), `volume_count`, `start_year`, `end_year`.
+| Attribut | Description |
+| --- | --- |
+| **`title`** | Titre par langue |
+| **`languages`** | Une langue ou plusieurs. Elles sont dans le libellé : « Dune · Anglais » |
+| `format` | `tankobon`, `large_format`, `pocket`, `hardcover`, `paperback`, `perfect`, `deluxe`, `collector`, `omnibus`, `album` |
+| `status` | Les états d'une œuvre, plus `out_of_print` |
+| `volume_count`, `start_year`, `end_year` | Taille et dates de la publication |
 
-### Tome (`Volume`)
+### Tome : `Volume` (`b…0015`)
 
 | Attribut | Type | Description |
 | --- | --- | --- |
 | `number` | nombre | Numéro imprimé, décimal permis (10,5) ; **numéro ou titre requis** |
-| `title` | i18n-text | Titre du tome ; pour un roman, celui du roman |
+| `title` | texte par langue | Titre du tome ; pour un roman, celui du roman |
 | `subtitle` | texte | Sous-titre |
-| `variant` | enum | `collector`, `limited_edition`, `alternate_cover`, `other` ; vide pour la version courante |
-| `variant_details` | texte | Ce qui distingue la version : « couverture de Boichi », « exclusivité Fnac » |
-| `isbn` | liste de textes, `x-identifier` | ISBN-13, chiffres seuls ; un par réimpression, le premier est le principal |
+| `variant` | choix | `collector`, `limited_edition`, `alternate_cover`, `other` ; vide pour la version courante |
+| `variant_details` | texte | Ce qui distingue la version : « couverture de Boichi » |
+| `isbn` | liste, `x-identifier` | ISBN-13, chiffres seuls ; un par réimpression, le premier est le principal |
 | `release_date`, `release_year` | date ; entier | La BnF ne donne que l'année |
 | `page_count`, `retail_price` | entier ; nombre | Prix catalogue en euros |
-| `back_cover` | i18n-text, `x-third-party` | Quatrième de couverture : texte de l'éditeur, hors de la licence du catalogue (lot M6) |
-
----
+| `back_cover` | texte par langue, `x-third-party` | Quatrième de couverture : texte de l'éditeur, hors de la licence du catalogue |
 
 ## RelationTypes
 
-| Nom | Paquet | Source → Cible | Attributs du lien |
+| Nom | UUID | Source → Cible | Attributs du lien |
 | --- | --- | --- | --- |
-| `contains_saga` | `common` | Univers → Saga | `order` |
-| `contains_work` | `common` | Univers, Saga → Manga, BD, Roman, Film, Série, Jeu | `order` ; `x-completeness` |
-| `credited` | `common` | Manga, BD, Roman, Édition, Tome, Film, Série → Personne | **`roles`**, `character`, `order` |
-| `published_by` | `common` | Édition, Édition vidéo, Collection d'éditeur, Jeu, Édition de jeu, Plateforme → Société | **`roles`** : `publisher`, `distributor`, `developer`, `manufacturer` |
-| `adapted_as` | `common` | Une œuvre → une autre (les six types) | `adaptation_type` : `anime`, `live_action`, `ova` |
-| `published_as` | `books` | Manga, BD, Roman → Édition | — |
-| `contains_publication` | `common` | Collection d'éditeur → Tome, Édition vidéo | `order` (numéro imprimé, facultatif) ; `x-completeness` |
-| `contains_volume` | `books` | Édition → Tome | `order` (décimal) ; `x-completeness` |
+| `published_as` | `c…0013` | Manga, BD, Roman → Édition | — |
+| `contains_volume` | `c…0015` | Édition → Tome | `order` (rang, décimal permis) ; complétude |
 
-Rôles de `credited` employés par les livres : `author`, `writer`, `artist`, `inker`, `colorist`, `letterer`,
-`cover_artist`, `illustrator`, `translator`, `preface`. Une relation dont tous les types d'un bout manquent (paquet non
-installé) est laissée de côté, puis complétée à l'installation du paquet qui les apporte.
+Les autres relations du graphe viennent de [`common`](commun.md#relationtypes). Rôles de `credited` employés par les
+livres : `author`, `writer`, `artist`, `inker`, `colorist`, `letterer`, `cover_artist`, `illustrator`, `translator`,
+`preface`.
 
----
+## Sources de référence
 
-## Sources de référence : Wikidata et BnF
+Deux bases ouvertes, à licence compatible avec la reprise des données dans le catalogue. Licences, accès et sources
+écartées : [sources-externes.md](../sources-externes.md).
 
-Décision (2026-10-11) : le domaine s'appuie sur deux bases ouvertes, à licence compatible avec la reprise des
-données dans le catalogue. Le détail des licences, des accès et des sources écartées ou gardées pour plus
-tard (GCD, Open Library, AniList…) est dans [`docs/sources-externes.md`](../sources-externes.md).
+| Niveau du graphe | Source | Licence |
+| --- | --- | --- |
+| Univers, œuvre, personne, société | **Wikidata** | CC0, aucune obligation |
+| Édition, tome, éditeur (par son nom) ; œuvre et personne, quand Wikidata ne les a pas | **BnF** | Licence Ouverte : citer la source et la date |
 
-| Niveau du graphe                                   | Source       | Licence                                         |
-| -------------------------------------------------- | ------------ | ----------------------------------------------- |
-| Univers, Manga, BD, Personne, Maison d'édition     | **Wikidata** | CC0 (aucune obligation)                         |
-| Édition, Tome (+ autorités Personne / Éditeur)     | **BnF**      | Licence Ouverte : citer la source et la date    |
-
-Le schéma reste **le nôtre** : on ne calque pas le modèle d'une source. Chaque item garde simplement de quoi
-retrouver sa fiche d'origine : c'est la clé de rapprochement du connecteur (Phase 3, ci-dessous).
-
-### Attributs communs (tous les ItemTypes du domaine)
-
-| Attribut       | Type   | Description                                                                                       |
-| -------------- | ------ | ------------------------------------------------------------------------------------------------- |
-| `external_ids` | object | `{ "wikidata": "Q…", "bnf_ark": "ark:/12148/…" }` — chaque clé optionnelle, `additionalProperties: false` |
-| `sources`      | array  | Provenance : `[{ "source": "bnf", "retrieved_at": "2026-10-11" }]` (`source` : enum `wikidata`, `bnf`, `manual`) — obligatoire pour la BnF (attribution) |
-
-- Motifs de validation : `wikidata` → `^Q[1-9][0-9]*$` ; `bnf_ark` → `^ark:/12148/[a-z0-9]+$`.
-- Les identifiants d'autres bases (MangaUpdates `P11149`, MyAnimeList `P4087`, AniList `P8731`, Comic Vine
-  `P5905`) ne sont **pas** stockés : ils se retrouvent à la demande via le QID Wikidata.
-- `isbn` est un attribut propre du Tome (identifiant métier `x-identifier` ; lu au scanner depuis la Phase 5, lot M2).
-- Ni les textes Wikipédia (CC BY-SA) ni les images (licences propres, couvertures protégées) ne sont repris :
-  `description` / `biography` sont écrites à la main ou reprises des **descriptions** Wikidata (CC0) ; les
-  images restent des uploads.
+- Chaque item garde de quoi retrouver sa fiche d'origine (`external_ids`) et sa provenance (`sources`).
+- Les identifiants d'autres bases (MangaUpdates, MyAnimeList, AniList, Comic Vine) ne sont pas stockés : ils se
+  retrouvent par le QID Wikidata.
+- Ni les textes de Wikipédia (CC BY-SA) ni les images ne sont repris.
 
 ### Correspondance des champs
 
-**Manga / BD ← Wikidata** (classes : `Q21198342` série de manga, `Q14406742` série de bande dessinée,
-`Q725377` roman graphique)
+**Manga et BD ← Wikidata**
 
-| Attribut / relation             | Wikidata                                                                    |
-| ------------------------------- | --------------------------------------------------------------------------- |
-| `title` (i18n)                  | libellés fr / en (ou `P1476` titre)                                         |
-| `original_title`                | `P1559` nom dans la langue d'origine, ou libellé ja                         |
-| `start_year` / `end_year`       | `P571` création ou `P577` date de publication / `P582` date de fin           |
-| `original_volume_count`         | `P2635` nombre de parties                                                   |
-| `demographic`, `genres`         | `P136` genre, ce que notre liste connaît (table `comicGenres`)              |
-| `original_language`             | `P407` langue de l'œuvre ; à défaut, celle du genre (manga, manhwa, manhua) |
-| pays                            | `P495` pays d'origine                                                       |
-| `credited {roles}`              | `P50` auteur → `author`, `P58` scénariste → `writer`, `P110` illustrateur → `artist` |
-| `contains_work` (Univers)       | `P8345` franchise médiatique (`Q196600`)                                    |
-| `adapted_as`                    | `P4969` œuvre dérivée / `P144` basé sur                                     |
-| éditeur d'origine               | `P123` éditeur                                                              |
-| `external_ids.bnf_ark`          | `P268` identifiant BnF (quand Wikidata le connaît)                          |
+| Attribut ou relation | Wikidata |
+| --- | --- |
+| `title` | Libellés fr et en |
+| `original_title` | `P1476` titre, s'il n'est ni en français ni en anglais ; sinon `P1559`, puis le libellé dans la langue du pays |
+| `start_year` | `P580` début, puis `P571` création, puis `P577` publication |
+| `end_year`, `status` | `P582` fin ; l'œuvre est alors « terminée » |
+| `original_volume_count` | `P2635` nombre de parties, compté en tomes (`Q1238720`) |
+| `sub_type` | `P31` classe, à défaut `P495` pays |
+| `demographic` | `P2360` public visé |
+| `genres` | `P136` genre, pour ce que notre liste connaît |
+| `original_language` | `P407` langue de l'œuvre ; à défaut, celle du pays (`P495`), puis celle de `sub_type` |
+| `credited` | `P50` auteur → `author`, `P58` scénariste → `writer`, `P110` illustrateur → `artist` |
+| `contains_work` depuis un univers | `P8345` franchise, la première |
+| `external_ids.bnf_ark` | `P268` identifiant BnF |
 
-**Personne ← Wikidata** (`Q5`), complétée par l'autorité BnF : `last_name` `P734`, `first_name` `P735`,
-`native_name` `P1559`, `nationality` `P27`, `birth_date` `P569`, `external_ids.bnf_ark` `P268`.
+**Personne ← Wikidata** : `last_name` `P734`, `first_name` `P735`, `native_name` `P1559`, `nationality` `P27`,
+`birth_date` `P569` (date complète seulement), `biography` description, `external_ids` : `P268` BnF et `P434`
+MusicBrainz.
 
-**Maison d'édition ← Wikidata** (`Q2085381`) : `name` (libellé), `country` `P17`/`P495`, `website` `P856`,
-`external_ids.bnf_ark` `P268`.
+**Roman ← Wikidata** : classes œuvre littéraire et roman ; `P50` auteur, `P577` date (à défaut `P571`), `P407` langue,
+`P136` genre, `P7937` forme, `P179` partie de la série (→ Saga, rang `P1545`), `P8345` puis `P1434` (→ Univers).
 
-**Édition / Tome ← BnF** (API SRU, voir `docs/sources-externes.md`) : un Tome = une notice bibliographique
-(`bib.persistentid` → `bnf_ark`, recherche par `bib.fuzzyIsbn`) ; une Édition = la collection éditoriale ou
-l'ensemble multivolume qui regroupe ces notices (`bib.col2bib`, `bib.ens2bib`). Champs du Tome : `isbn`,
-`title` / `subtitle`, `number` (numéro dans la série), `release_year`, `page_count`, `retail_price`,
-collection d'éditeur et numéro (zone 410 → relation `contains_publication`), éditeur (→ relation `published_by` de l'Édition, rôle `publisher`). Zones vérifiées sur des notices réelles pour le connecteur
-(2026-10-11, après le changement de modèle de catalogage de juin 2026) : voir « Import depuis les sources ».
+**Édition et tome ← BnF** : un tome est une notice bibliographique ; une édition est l'ensemble multivolume ou la
+collection éditoriale qui regroupe ces notices. Zones lues : ISBN et reliure (010), titre et numéro (200), année (100),
+langues (101), mention d'édition (205), éditeur (210 / 214), pages, prix, collection d'éditeur (410), contributeurs (700
+à 702, `$4`). Traducteur (730), illustrateur (440) et préfacier (080) ne sont repris que pour les romans.
 
-### Import depuis les sources (Phase 3)
+## Import
 
-Connecteur [`server/internal/external/connectors`](../../server/internal/external/connectors) (identifiant `bd-manga`), page admin
-« Sources externes » (`/admin/external-import`, choix de la sorte de collection), API `/external/bd-manga/*` (voir `api/openapi.yaml`, tag `External`). Le connecteur
-trouve les types du domaine par **identifiant des paquets `books` et `common`**, à défaut par **nom technique** (`Manga`, `Comic`, `Universe`, `Edition`, `Volume`, `Person`,
-`Publisher` ; `contains_work`, `credited`, `published_as`, `published_by`, `contains_volume`) et répond 409
-`connector_unavailable` s'il en manque un ; les attributs proposés sont ajustés au schéma (clé ou valeur d'enum
-absente du schéma : ignorée).
+Page « Sources externes », sortes de collection « BD / manga » (`/external/bd-manga/*`) et « Romans »
+(`/external/novels/*`). Le parcours commun est décrit dans [sources-externes.md](../sources-externes.md) ; voici ce qui
+est propre aux livres.
 
-| Étape      | Ce qui se passe                                                                                                          |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------ |
-| Recherche  | Œuvre par titre sur Wikidata (classes série de manga, série de BD, roman graphique, comic strip, webtoon…) ; éditions BnF par titre (`bib.serialtitle`) ou par ISBN d'un tome (`bib.fuzzyIsbn` → zone 461 ou 410 du tome) |
-| Aperçu     | Œuvre + univers (`P8345`) + auteurs (`P50` → `author`, `P58` → `writer`, `P110` → `artist`, une relation par personne) ; pour chaque édition : notice d'ensemble, éditeurs (210 / 214 `$c`), tomes (`bib.ens2bib` **ou** `bib.col2bib`) |
-| Rapprochement | Item existant du même type par `external_ids.wikidata`, `external_ids.bnf_ark`, `isbn` (tomes) ou `name` sans casse ni accents (éditeurs) : ses valeurs sont gardées, seuls les champs vides (et les langues manquantes d'un texte i18n) sont remplis, `sources` gagne l'entrée de la source ; une relation existante est réutilisée, ses rôles ne changent pas |
-| Correction | Avant la simulation, chaque nœud peut être corrigé avec le formulaire de son type (ex. numéro d'un tome) : `overrides` (clé → attributs complets) remplace la proposition, l'ordre d'un tome dans son édition suit son numéro corrigé ; un nœud corrigé est coché |
-| Import     | Les nœuds cochés passent par `POST /import` (tout ou rien, `dry_run` pour la simulation) ; les tags des items existants sont conservés ; une relation est écrite si chaque extrémité est cochée ou déjà en base |
+### BD et manga (connecteur `bd-manga`)
 
-Limites constatées sur les données réelles (2026-10-11) :
+- **Recherche** : l'œuvre par titre sur Wikidata ; les éditions par titre à la BnF, ou par l'ISBN d'un tome.
+- **Aperçu** : l'œuvre, son univers et ses auteurs ; pour chaque édition, ses éditeurs et ses tomes.
+- **L'œuvre de chaque édition** est proposée et se change. Dans l'ordre : celle que l'édition a déjà au catalogue ;
+  l'œuvre choisie, quand les titres concordent ; sinon une nouvelle œuvre au titre de l'édition. Les mots d'édition
+  (« perfect », « intégrale »…) ne comptent pas dans la comparaison.
+- **L'univers** est proposé quand Wikidata en donne un, ou dès que l'aperçu compte plusieurs œuvres. Il se change ou se
+  retire.
+- **Rapprochement** : QID, ARK, ISBN pour un tome, nom pour un éditeur, titre pour une œuvre tirée d'une notice BnF. Une
+  personne se cherche aussi parmi les artistes, par identifiant.
 
-- Les tomes d'une même édition peuvent porter le même numéro. Même titre : une réimpression, son ISBN rejoint le tome le plus
-  ancien. Mention « collector », « limitée » ou « couverture alternative » (zones 205 `$a`, 200 `$e`) : une version à part,
-  décochée. Autre titre (un coffret) : décoché, marqué « même numéro ».
-- Les albums anciens rattachés à une **collection éditoriale** (zone 410, ex. « Une aventure d'Astérix le Gaulois »)
-  n'ont souvent **pas de numéro** : ils sont proposés décochés, sans numéro ni rang, à compléter dans l'aperçu.
-- Une notice d'édition sans tome mais avec un ISBN (album hors série) donne l'édition et son **seul tome**.
-- **Collection d'éditeur** (lot 8e de la version 1.0) : proposée quand la notice renvoie à la sienne (zone 410 `$0`) ; la mention
-  225, souvent le nom de la série, ne compte pas. Un livre seul y entre avec ou sans numéro ; les tomes d'une série, et un
-  manga, seulement s'ils y ont un numéro à eux, différent de celui du tome.
-- La BnF ne donne que l'année de publication : `release_year` est rempli, `release_date` (date complète) non. Les prix en francs
-  sont ignorés, seuls les prix en euros alimentent `retail_price`.
-- Non repris pour l'instant : sagas (pas d'équivalent Wikidata), adaptations (`adapted_as`), traducteurs et autres
-  contributeurs BnF (zones 700-702), format et statut des éditions, images.
+Ce que les données réelles ont appris :
 
----
+- **Deux notices au même numéro.** Même titre : une réimpression, son ISBN rejoint le tome le plus ancien. Mention
+  « collector », « limitée » ou « couverture alternative » : une version à part, décochée. Autre titre (un coffret) :
+  décoché, marqué « même numéro ».
+- **Les albums anciens d'une collection éditoriale** (« Une aventure d'Astérix le Gaulois ») n'ont souvent pas de numéro :
+  ils sont proposés décochés, à compléter dans l'aperçu.
+- **Une notice sans tome mais avec un ISBN** (album hors série) donne l'édition et son seul tome.
+- **Collection d'éditeur** : proposée quand la notice renvoie à la sienne (zone 410). La mention 225, souvent le nom de
+  la série, ne compte pas. Un livre seul y entre avec ou sans numéro. Les tomes d'une série n'y entrent que s'ils y ont
+  un numéro à eux : relier cent tomes à un label sans numéro n'apprend rien.
+- **Prix** : seuls les prix en euros sont repris.
+- **Non repris** : sagas, adaptations, traducteurs, format et statut des éditions, images.
+- **La BnF ne dit pas quelles séries sont dérivées**, et un même titre peut cacher un roman : l'aperçu se relit.
 
-## Romans
+### Romans (connecteur `novels`)
 
-Décision du 2026-10-16 : les romans réutilisent le domaine livre avec un type d'œuvre dédié, `Novel`. Depuis la 1.0, un roman
-en un volume suit le même chemin que la BD (Roman → Édition → Tome) ; « Les Misérables » en trois volumes a trois tomes.
-
-### Import depuis les sources (connecteur `novels`, P3-3)
-
-Page « Sources externes », choix « Romans » (API `/external/novels/*`). Le roman se cherche sur Wikidata ; une fois
-choisi, **toutes ses éditions BnF** s'affichent (notice d'œuvre BnF, `bib.work2bib`), françaises d'abord, les traductions
-derrière un interrupteur ; recherche aussi par titre ou ISBN. Aperçu : roman (forme, genres, langue et titre originaux,
-année), cycle (Saga, ordre), univers, auteurs ; pour chaque édition, ses tomes, éditeurs, traducteurs, illustrateurs et
-préfaciers (`credited` de l'édition). Une notice sans tomes donne l'édition **et son seul tome**, qui porte le titre, l'ISBN,
-les pages, le prix et l'année ; les deux gardent le même ARK. L'œuvre de chaque édition et l'univers se vérifient et se changent
-dans l'aperçu, comme pour la BD : un livre d'un autre auteur est une autre œuvre (*Métro Paris 2033*, dans l'univers de
-*Métro 2033*). Même rapprochement et même import que la BD. Exemples réels dans
-`db/seed_bd_manga.sql` (§ 8).
-
-### Sources
-
-Les mêmes que pour la BD, licences vérifiées le 2026-10-11 (`docs/sources-externes.md`) :
-
-| Niveau                                 | Source       | Correspondance                                                                 |
-| -------------------------------------- | ------------ | ------------------------------------------------------------------------------ |
-| Roman, Saga (cycle), Personne, Éditeur | **Wikidata** | Classes `Q7725634` œuvre littéraire, `Q8261` roman, `Q1667921` série de romans (→ Saga) ; `P50` auteur, `P577` date, `P407` langue, `P136` genre, `P179` partie de la série (→ Saga, ordre `P1545`) |
-| Édition, Tome, traducteur              | **BnF**      | Notice bibliographique d'une monographie (une Édition et son seul Tome) ; ensemble multivolume (zone 461) → Édition + Tomes ; zones 700-702 `$4` (code de fonction : traducteur 730…) → `credited` de l'Édition ; 410 → Collection d'éditeur, numéro du Tome sur le lien |
-
-Validé en codant le connecteur (P3-3, 2026-10-17) : classes Wikidata (`Q7725634` + `P7937`), index `bib.work2bib`, codes de
-fonction des contributeurs et pièges rencontrés sont consignés dans [`docs/sources-externes.md`](../sources-externes.md) § « Romans ».
-
----
-
-## CollectionTypes (paquet `collections`)
-
-| CollectionType | Usage livres | Items typiques |
-| --- | --- | --- |
-| **Possession** | état, prix d'achat, date d'acquisition | Tome |
-| **Wishlist** | priorité, budget | Tome |
-| **Visionnage** | date, progression | Œuvre (lecture) |
-
----
-
-## Exemple : Dragon Ball
-
-```
-"Dragon Ball" (Univers)
-├── contains_saga {order:1} ──▶ "Saga de l'Enfance"
-│     └── contains_work ──▶ "Dragon Ball" (Manga, shōnen, 1984-1995, 42 tomes en VO)
-│           ├── credited {roles: [author]} ──▶ Akira Toriyama
-│           ├── published_as ──▶ "Dragon Ball" (Édition fr, tankōbon)
-│           │     ├── published_by {roles: [publisher]} ──▶ Glénat
-│           │     ├── contains_volume {order:1} ──▶ Tome 1
-│           │     └── contains_volume {order:2} ──▶ Tome 2 …
-│           └── adapted_as {adaptation_type: anime} ──▶ "Dragon Ball" (Série)
-└── contains_saga {order:2} ──▶ "Dragon Ball Super"
-      └── contains_work ──▶ "Dragon Ball Super" (Manga, shōnen, 2015-)
-            ├── credited {roles: [writer]} ──▶ Akira Toriyama (la même personne)
-            └── credited {roles: [artist]} ──▶ Toyotarō
-```
+- **Recherche** : le roman sur Wikidata, puis **ses éditions** par sa notice d'œuvre BnF (150 notices au plus ; sans
+  notice d'œuvre, recherche par titre). Les françaises viennent d'abord,
+  les traductions derrière un interrupteur. Recherche aussi par titre ou ISBN.
+- **Aperçu** : le roman, son cycle (saga), son univers et ses auteurs ; pour chaque édition, ses tomes, éditeurs,
+  traducteurs, illustrateurs et préfaciers.
+- **Une notice sans tomes** donne l'édition et son seul tome, qui porte le titre, l'ISBN, les pages, le prix et l'année.
+  Les deux gardent le même ARK.
+- **L'œuvre de chaque édition** se lit dans la notice d'œuvre, puis l'auteur (par identifiant, car les translittérations
+  diffèrent), puis le titre. Un livre d'un autre auteur est une autre œuvre : *Métro Paris 2033*, dans l'univers de
+  *Métro 2033*.
+- **Un arc narratif rassemblé reste un roman** : *Métro Paris 2033* est un roman en trois tomes, comme la BnF le décrit,
+  et non une saga de trois romans.

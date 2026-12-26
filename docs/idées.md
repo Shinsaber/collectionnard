@@ -1,50 +1,55 @@
 # Idées et pistes futures
 
-Pistes notées en cours de conception mais **pas retenues pour la phase en cours** : à reprendre quand une phase les
-raffinera (elles passent alors dans le document de la phase, et sortent d'ici). Chaque piste indique d'où elle vient.
-Les reports propres à une phase livrée restent dans son document (sections « Reporté » de
-[`phases/social.md`](phases/social.md) et « Plus tard » de [`phases/mobile.md`](phases/mobile.md)).
+Des pistes notées en chemin, **pas décidées**. Une piste retenue quitte ce document : la décision va dans
+[decisions.md](decisions.md), et la fonction dans la documentation de son sujet. Ce qu'une décision ou une vérification
+attend est dans [decisions.md](decisions.md) § 12.
 
-## Interactions entre utilisateurs
-
-Issues de l'exploration de la Phase 6 ([`phases/interactions.md`](phases/interactions.md)), 2026-11-02.
-
-| Piste                                     | Idée                                                                                                                                                                                                                                              | Remarques                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Prêts entre membres**                   | **Retenu en Phase 7** ([`phases/exemplaires.md`](phases/exemplaires.md)). « Mon DVD est chez Camille depuis le 3 mars » : l'emprunteur est notifié, rappel, historique des prêts, drapeau sur l'exemplaire.                                       | Très « collectionneur », peu de modération. Porte sur un `CollectionItem` (l'exemplaire), pas sur l'item. Un emprunteur hors instance (simple nom) doit rester possible. Mutualisable avec les cadeaux réservés (rattachement au lot, contrepartie membre ou nom libre, période, historique, rappels par une tâche périodique) ; deux tables distinctes, la visibilité étant opposée. Suppose les exemplaires multiples.   |
-| **Réserver un cadeau**                    | **Retenu en Phase 7** ([`phases/exemplaires.md`](phases/exemplaires.md)). Dans la liste de souhaits d'un autre, marquer « je l'offre » sans que le propriétaire le voie.                                                                          | S'appuie sur les listes partagées (P4-2). Le propriétaire ne doit jamais voir la réservation, même par l'API ; visible des autres lecteurs pour éviter les doublons. Jamais en lecture anonyme ni par un lien de partage (le propriétaire pourrait s'y voir). Sur une instance publique, réservation limitée aux **amis** (niveau de visibilité `friends`, relation réciproque) : lot à part, qui touche `privacy.Levels`. |
-| **Rappel des cadeaux remis**              | Rappeler au propriétaire, au bout de quelques jours, un cadeau remis qu'il n'a ni confirmé (« Bien reçu ») ni refusé.                                                                                                                             | Écarté de P7-4b le 2026-11-10 : la remise reste visible sur son lot, en attente. S'ajouterait à `RunReminders`.                                                                                                                                                                                                                                                                                                            |
-| **Exemplaires multiples**                 | **Retenu en Phase 7** ([`phases/exemplaires.md`](phases/exemplaires.md)). Posséder 5 fois la même carte : une ligne de collection par **lot** d'exemplaires identiques, avec une quantité ; un état ou une finition différents font un autre lot. | Prérequis des prêts, cadeaux et échanges (2 cartes sur 5). Rupture : `UNIQUE (collection_id, item_id)` levée, routes adressées par l'identifiant du lot, import / export, statistiques (somme des quantités), hors ligne. Types concernés marqués par des extensions (`x-lendable`, `x-reservable`, paquet `collections` v5). Piste du 2026-11-07.                                                                         |
-| **Comparer deux collections**             | « Ce qu'on a en commun », « ce qu'il a et que je n'ai pas ».                                                                                                                                                                                      | Rien à modérer : un calcul sur ce qui est déjà visible du lecteur (filtre `privacy`).                                                                                                                                                                                                                                                                                                                                      |
-| **Suivre un membre**                      | Fil d'activité : ajouts, avis, articles des membres suivis.                                                                                                                                                                                       | Réutilise les notifications ; attention au bruit : regroupé (résumé quotidien) et réglable par sorte d'événement.                                                                                                                                                                                                                                                                                                          |
-| **Collections à plusieurs propriétaires** | Une collection de foyer ou de famille, gérée à plusieurs.                                                                                                                                                                                         | Changement de modèle profond : une collection a aujourd'hui un seul `user_id`. Rôles par collection (propriétaire, éditeur, lecteur).                                                                                                                                                                                                                                                                                      |
-| **Échanges**                              | Exemplaires « à échanger », correspondances avec les listes de souhaits des autres, messagerie entre membres.                                                                                                                                     | Déjà reportés à la Phase 4 ([`phases/social.md`](phases/social.md) « Reporté : échanges »). Les prêts et la messagerie en partagent une partie : à raffiner ensemble.                                                                                                                                                                                                                                                      |
-
-## Avis et modération
-
-| Piste                                     | Idée                                                                                                                                                         | Remarques                                                                                                                                          |
-| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Détection des mots injurieux**          | Signaler d'office à la modération un avis ou un commentaire contenant des termes injurieux.                                                                  | Après la modération humaine (I-1). Listes de mots par langue ; jamais de masquage automatique sans relecture.                                      |
-| **Spoiler en ligne**                      | Masquer un passage seulement (`\|\|texte\|\|`) plutôt que l'avis entier.                                                                                     | Extension du rendu Markdown d'I-0.                                                                                                                 |
-| **Note d'exécution par plateforme**       | Sur la fiche d'un jeu, une moyenne par console (« Switch 8,2 · PS5 9,1 ») tirée des avis qui précisent leur édition (`context_item_id`, puis `on_platform`). | Regroupe les éditions d'une même plateforme, donc atteint plus vite le seuil de 5 notes. Ne porte que sur les avis signés qui précisent l'édition. |
-| **Notes remontées dans le graphe**        | Moyenne d'une saison déduite de ses épisodes, d'une série de ses tomes.                                                                                      | Écartée en V1 : la moyenne des parties n'est pas la note du tout. Peut s'appuyer sur `x-completeness`.                                             |
-| **Aperçu des articles**                   | Titre et image Open Graph récupérés pour un article partagé sur une fiche.                                                                                   | Requête sortante vers une URL fournie par un utilisateur : garde-fous SSRF (adresses privées refusées, taille, délai).                             |
-| **Regrouper les signalements d'une même page** | Dans l'onglet « Visiteurs » de la modération, réunir les signalements ouverts qui visent la même adresse, et décider une fois pour tous. | Audit S-024 du 2026-12-21, décision du 2026-12-22 : à faire si la file se remplit de doublons. Regrouper à l'affichage, jamais fusionner les lignes : chaque notifiant garde son accusé de réception, son lien de suivi et la décision (DSA, art. 16 et 17), et son explication peut apporter quelque chose. |
-
-## Ergonomie
-
-Issues de l'[audit d'ergonomie du 2026-11-14](audits/2026-11-14.md) et de son
-[plan de correction](phases/correctifs-ux-2026-11.md), décisions du 2026-11-15.
-
-| Piste                                             | Idée                                                                                                                                                                                                                                                                                             | Remarques                                                                                                                                                                                                                                   |
-| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Dimension « ergonomie » de `/audit`**           | Une checklist `ergonomie` pour le skill `/audit` (`.claude/skills/audit/checklists/`), tirée de la grille du rapport du 2026-11-14 et des pièges d'Element Plus qu'il relève (lignes de tableau hors du clavier, petites variantes, popover en infobulle).                                       | Attend la fin de l'essai des skills d'ergonomie (décision 1). Le préfixe `U-` et la dimension sont déjà dans [`audits/suivi.md`](audits/suivi.md).                                                                                          |
-| **Sorties d'une recherche d'ajout sans résultat** | Quand la recherche du dialogue d'ajout à une collection ne trouve rien : « Chercher dans tous les types » si la collection en limite, et « Créer cet item » pour qui peut écrire dans le catalogue (`ItemEditDialog` prérempli par le texte ou le code), puis retour à l'ajout avec l'item créé. | Écartée du lot 3 (décision 7) : le dialogue en étapes affiche le message seul, le scanner reste à côté de la recherche. Un membre sans droit d'écriture proposerait l'item (`ItemEditDialog` en mode `propose`), comme la page « Scanner ». |
-
-## Après la 1.0
-
-Écartées de la [version 1.0](phases/version-1.md) le 2026-12-22.
+## Entre membres
 
 | Piste | Idée | Remarques |
 | --- | --- | --- |
-| **Import CSV d'une collection** | Reprendre une liste tenue dans un tableur ou une autre application. | Seul le JSON se réimporte aujourd'hui. À concevoir quand les membres diront d'où ils viennent : rapprochement par ISBN ou code-barres, choix des colonnes, lignes non trouvées. |
+| **Échanges** | Exemplaires « à échanger », correspondances avec les listes d'envies des autres, messagerie entre membres | Les bases existent : profils, visibilité, lots, amis. « 3 de ces 5 à échanger » est un état de lot |
+| **Comparer deux collections** | « Ce qu'on a en commun », « ce qu'il a et que je n'ai pas » | Rien à modérer : un calcul sur ce qui est déjà visible du lecteur |
+| **Suivre un membre** | Fil d'activité : ajouts, avis, articles des membres suivis | Réutilise les notifications. Attention au bruit : à regrouper et à régler par sorte d'événement |
+| **Collections à plusieurs propriétaires** | Une collection de foyer, gérée à plusieurs | Changement de modèle profond : une collection a un seul `user_id`. Demande des rôles par collection |
+| **Rappel des cadeaux remis** | Rappeler au propriétaire un cadeau remis qu'il n'a ni confirmé ni refusé | Écarté le 2026-11-10 : la remise reste visible sur son lot. S'ajouterait à `RunReminders` |
+| **Mise en sourdine** | Ne plus voir un membre sans le bloquer | |
+
+## Avis et modération
+
+| Piste | Idée | Remarques |
+| --- | --- | --- |
+| **Détection des mots injurieux** | Signaler d'office un avis ou un commentaire aux termes injurieux | Listes de mots par langue ; jamais de masquage sans relecture |
+| **Spoiler en ligne** | Masquer un passage (`\|\|texte\|\|`) plutôt que l'avis entier | Extension du rendu Markdown |
+| **Note par plateforme** | Sur la fiche d'un jeu, une moyenne par console, tirée des avis qui précisent leur édition | Ne porte que sur les avis signés qui précisent l'édition |
+| **Notes remontées dans le graphe** | Moyenne d'une saison déduite de ses épisodes | Écartée : la moyenne des parties n'est pas la note du tout |
+| **Aperçu des articles** | Titre et image Open Graph récupérés depuis le lien | Requête vers une adresse fournie par un membre : refuser les adresses privées, borner taille et délai |
+| **Regrouper les signalements d'une même page** | Réunir les signalements de visiteurs qui visent la même adresse, et décider une fois pour tous | À faire si la file se remplit de doublons (audit S-024). Regrouper à l'affichage, jamais fusionner les lignes : chaque notifiant garde son accusé, son lien de suivi et sa décision |
+| **Masquer un contenu pour soi** | « Masquer cet avis », sans bloquer personne | À reprendre si le signalement ne suffit pas |
+| **Page publique d'un item** | Ouvrir la fiche d'un item et ses avis aux visiteurs | L'API sert déjà les avis aux visiteurs |
+
+## Collections et imports
+
+| Piste | Idée | Remarques |
+| --- | --- | --- |
+| **Import CSV d'une collection** | Reprendre une liste tenue dans un tableur ou une autre application | Écarté de la 1.0. À concevoir quand les membres diront d'où ils viennent : rapprochement par ISBN, choix des colonnes, lignes non trouvées |
+| **Type de collection « Lecture »** | Tome en cours, progression | Possession, envies et visionnage suffisent aujourd'hui |
+| **Domaine des cartes à collectionner** | Scryfall pour Magic, TCGdex pour Pokémon | Licences à vérifier. Leur texte imprimé serait un champ `x-third-party` |
+| **Autres sources** | Open Library, Grand Comics Database, libretro-database | État et licences dans [sources-externes.md](sources-externes.md) |
+
+## Mobile
+
+| Piste | Idée | Remarques |
+| --- | --- | --- |
+| **Recadrer une image déjà en galerie** | Reprendre le recadrage après coup | Simple à ajouter |
+| **Lire un titre** | Préremplir la recherche depuis une couverture sans code-barres | L'essai du 2026-12-21 ne le rend pas prometteur : les polices de titre sont mal lues |
+| **QR code des liens** | Passer un lien de partage ou d'ami d'un écran à l'autre | Une bibliothèque de plus ; la feuille de partage du téléphone suffit souvent |
+| **Scan d'étagère** | Plusieurs codes dans une même image | `BarcodeDetector` sait déjà les rendre |
+
+## Ergonomie et outillage
+
+| Piste | Idée | Remarques |
+| --- | --- | --- |
+| **Dimension « ergonomie » de `/audit`** | Une checklist pour le skill, tirée de l'audit du 2026-11-14 et des pièges d'Element Plus | Attend la fin de l'essai des skills d'ergonomie |
+| **Sorties d'une recherche d'ajout sans résultat** | « Chercher dans tous les types » et « Créer cet item », puis retour à l'ajout avec l'item créé | Un membre sans droit d'écriture proposerait l'item, comme sur la page « Scanner » |
+| **Enregistrement en deux étapes** | Formulaire, liste des modifications, validation | Éviterait qu'une valeur hors bornes soit ramenée à sa borne sans avertir |
