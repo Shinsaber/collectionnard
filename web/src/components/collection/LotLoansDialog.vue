@@ -8,6 +8,7 @@
     @closed="changed && emit('changed')"
   >
     <AppSpinner v-if="loading" />
+    <LoadError v-else-if="error" inset :error="error" @retry="load" />
     <p v-else-if="loans.length === 0" class="text-sm text-muted">
       {{ t("loans.noneLot") }}
     </p>
@@ -44,9 +45,10 @@
 import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { loanApi } from "@/api/client";
-import { useNotify } from "@/composables/useNotify";
+import { useLoad } from "@/composables/useLoad";
 import { usePagination } from "@/composables/usePagination";
 import AppSpinner from "@/components/common/AppSpinner.vue";
+import LoadError from "@/components/common/LoadError.vue";
 import LoanCard from "@/components/loans/LoanCard.vue";
 import type { CollectionItem, Loan } from "@/api/types";
 
@@ -60,13 +62,11 @@ const emit = defineEmits<{ changed: [] }>();
 const visible = defineModel<boolean>("visible", { required: true });
 
 const { t } = useI18n();
-const { notifyError } = useNotify();
 const {
   data: loans,
   total,
   page,
   perPage,
-  loading,
   load: fetchPage,
   goToPage,
 } = usePagination<Loan>((params) =>
@@ -95,19 +95,15 @@ function open() {
   load();
 }
 
-async function load() {
+const { loading, error, load } = useLoad(async () => {
   if (!props.lot) return;
-  try {
+  await fetchPage();
+  // Dernier prêt de la page supprimé : on revient à la précédente.
+  if (loans.value.length === 0 && page.value > 1) {
+    goToPage(page.value - 1);
     await fetchPage();
-    // Dernier prêt de la page supprimé : on revient à la précédente.
-    if (loans.value.length === 0 && page.value > 1) {
-      goToPage(page.value - 1);
-      await fetchPage();
-    }
-  } catch (e) {
-    notifyError(e);
   }
-}
+});
 
 function onPage(p: number) {
   goToPage(p);

@@ -13,6 +13,7 @@
         {{ t("gifts.owner.receiveHelp", { n: gift.quantity }, gift.quantity) }}
       </p>
       <AppSpinner v-if="loading" />
+      <LoadError v-else-if="error" inset :error="error" @retry="open" />
       <ElRadioGroup
         v-else
         v-model="target"
@@ -54,7 +55,7 @@
       <ElButton
         type="primary"
         :loading="saving"
-        :disabled="loading"
+        :disabled="loading || !!error"
         data-test="receive-submit"
         @click="submit"
         >{{ t("gifts.owner.submit") }}</ElButton
@@ -70,10 +71,12 @@ import { collectionApi, giftApi } from "@/api/client";
 import { useLang } from "@/composables/useLang";
 import { useCloseGuard } from "@/composables/useCloseGuard";
 import { useDirty } from "@/composables/useDirty";
+import { useLoad } from "@/composables/useLoad";
 import { useNotify } from "@/composables/useNotify";
 import { acceptedTypeIds } from "@/lib/collections";
 import { isLendable, typeTitle, type Schema } from "@/lib/schema";
 import AppSpinner from "@/components/common/AppSpinner.vue";
+import LoadError from "@/components/common/LoadError.vue";
 import DynamicForm from "@/components/common/DynamicForm.vue";
 import type { Collection, GiftReservation } from "@/api/types";
 
@@ -96,7 +99,6 @@ const { lang } = useLang();
 const { notifyError, notifySuccess } = useNotify();
 
 const collections = ref<Collection[]>([]);
-const loading = ref(false);
 const target = ref<string>(REMOVE_ONLY);
 const attributes = ref<Record<string, unknown>>({});
 
@@ -130,18 +132,18 @@ const targetSchema = computed(
       ?.attributes_schema as Schema | undefined,
 );
 
+// Sans mes collections, rien ne se valide : seul « le retirer » resterait proposé (audit U-027).
+const { loading, error, load } = useLoad(async () => {
+  collections.value = [];
+  target.value = REMOVE_ONLY;
+  collections.value = (await collectionApi.list({ per_page: 100 })).data;
+  target.value = targets.value[0]?.id ?? REMOVE_ONLY;
+});
+
 async function open() {
   attributes.value = {};
-  loading.value = true;
-  try {
-    collections.value = (await collectionApi.list({ per_page: 100 })).data;
-    target.value = targets.value[0]?.id ?? REMOVE_ONLY;
-  } catch (e) {
-    notifyError(e);
-  } finally {
-    loading.value = false;
-    markClean();
-  }
+  await load();
+  markClean();
 }
 
 async function submit() {

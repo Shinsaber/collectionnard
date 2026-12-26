@@ -1,3 +1,4 @@
+import { expectLoadErrorThenRetry } from "../../../tests/loadError";
 import { flushPromises, mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import ElementPlus, { ElSlider } from "element-plus";
@@ -281,5 +282,35 @@ describe("ReviewSection", () => {
     );
     await w.find('[data-test="review-edit"]').trigger("click");
     expect(w.find('[data-test="review-criteria-form"]').exists()).toBe(true);
+  });
+
+  // Audit U-027 : un échec passait pour un état vide, sous un message éphémère.
+  it("des avis qui ne se chargent pas : l'échec est dit, « Réessayer » recharge", async () => {
+    api.list.mockResolvedValue({ data: [review()], total: 1 });
+    api.list.mockRejectedValueOnce(new Error("réseau"));
+    const w = await mountSection();
+    await expectLoadErrorThenRetry(w.element, "Pas encore d'avis");
+    expect(w.text()).toContain("camille");
+  });
+
+  // Audit U-027 : son propre avis illisible, la section proposait d'en donner un premier, qui l'aurait remplacé.
+  it("mon avis illisible : l'échec est dit, sans proposer d'en donner un", async () => {
+    api.mine.mockResolvedValue(review({ id: "r0" }));
+    api.mine.mockRejectedValueOnce(new Error("réseau"));
+    const w = await mountSection();
+    expect(w.find('[data-test="review-write"]').exists()).toBe(false);
+    await expectLoadErrorThenRetry(w.element, "Donner mon avis");
+    expect(w.find('[data-test="review-mine"]').exists()).toBe(true);
+  });
+
+  it("d'une fiche à l'autre, mon avis précédent ne reste pas affiché", async () => {
+    api.mine.mockResolvedValueOnce(review({ id: "r0" }));
+    api.mine.mockRejectedValueOnce(new Error("réseau"));
+    const w = await mountSection();
+    expect(w.find('[data-test="review-mine"]').exists()).toBe(true);
+    await w.setProps({ itemId: "i2" });
+    await flushPromises();
+    expect(w.find('[data-test="review-mine"]').exists()).toBe(false);
+    expect(w.find('[data-test="load-error"]').exists()).toBe(true);
   });
 });

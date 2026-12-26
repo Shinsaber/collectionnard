@@ -1,3 +1,4 @@
+import { expectLoadErrorThenRetry } from "../../../tests/loadError";
 import { flushPromises, mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import ElementPlus from "element-plus";
@@ -192,5 +193,23 @@ describe("NotificationBell", () => {
     expect(links[1]!.textContent).toContain(
       "Votre contestation a été rejetée : Injure confirmée.",
     );
+  });
+
+  // Audit U-027 : un échec passait pour un état vide, sous un message éphémère.
+  it("ouverte sans réponse du serveur, dit l'échec ; « Réessayer » recharge et garde le focus dans le panneau", async () => {
+    const answer = await api.list();
+    api.list.mockRejectedValue(new Error("réseau"));
+    const w = await mountBell("user");
+    await w.find('[data-test="notification-bell"]').trigger("click");
+    const panel = () =>
+      document.querySelector('[data-test="notification-panel"]')!;
+    await vi.waitFor(() =>
+      expect(panel().querySelector('[data-test="load-error"]')).not.toBeNull(),
+    );
+    api.list.mockResolvedValue(answer);
+    await expectLoadErrorThenRetry(panel(), "Aucune notification.");
+    expect(panel().textContent).toContain("dominique a accepté « Tome 3 »");
+    expect(panel().contains(document.activeElement)).toBe(true);
+    w.unmount();
   });
 });

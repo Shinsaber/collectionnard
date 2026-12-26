@@ -7,6 +7,7 @@ import type { Collection } from "@/api/types";
 import { DEFAULT_LOT_SORT, emptyLotQuery, lotQueryParams } from "@/lib/lots";
 import { useAnnounce } from "./useAnnounce";
 import { useGrouping } from "./useGrouping";
+import { useLoad } from "./useLoad";
 import { useLotQueryUrl } from "./useLotQueryUrl";
 import { useNotify } from "./useNotify";
 import { usePagination } from "./usePagination";
@@ -44,14 +45,19 @@ export function useCollectionLots(
   );
   const version = ref(0);
 
+  /** Page de lots : son échec se dit à la place de la liste, pas des lots d'autres critères (audit U-027). */
+  const { error, load: loadList } = useLoad(() => list.load());
+
   async function load() {
     if (grouping.current.value) version.value++;
-    else await list.load();
+    else await loadList();
   }
-  const failed = (e: unknown) => notifyError(e, t("collections.loadFailed"));
 
   /** Sans les choix de regroupement, la liste simple reste lisible. */
-  const loadGrouping = () => grouping.refresh().catch(failed);
+  const loadGrouping = () =>
+    grouping
+      .refresh()
+      .catch((e: unknown) => notifyError(e, t("collections.loadFailed")));
 
   /** Premier chargement : ce que dit l'URL. */
   async function start() {
@@ -65,12 +71,10 @@ export function useCollectionLots(
   function onFilter() {
     url.write();
     list.goToPage(1);
-    load()
-      .then(() => {
-        if (!grouping.current.value)
-          announce(t("collections.toolbar.results", list.total.value));
-      })
-      .catch(failed);
+    void load().then(() => {
+      if (!grouping.current.value && !error.value)
+        announce(t("collections.toolbar.results", list.total.value));
+    });
   }
 
   /** Collection modifiée : son tri, son regroupement et ses types acceptés s'appliquent. */
@@ -87,13 +91,13 @@ export function useCollectionLots(
   function onPageChange(p: number) {
     url.page.value = p;
     list.goToPage(p);
-    list.load().catch(failed);
+    void loadList();
   }
 
   /** Après un ajout, un retrait ou une modification : un item peut amener un nouveau parent. */
   async function reload() {
     await loadGrouping();
-    await load().catch(failed);
+    await load();
   }
 
   const loadLots = (params: Record<string, unknown>) =>
@@ -106,6 +110,8 @@ export function useCollectionLots(
     search,
     filtered,
     list,
+    error,
+    loadList,
     grouping,
     version,
     start,

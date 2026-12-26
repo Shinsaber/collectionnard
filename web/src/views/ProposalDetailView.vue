@@ -1,12 +1,13 @@
 <template>
   <AppSpinner v-if="loading" />
-  <p
-    v-else-if="!proposal"
-    class="rounded-2xl bg-surface p-6 text-muted shadow-card"
-  >
-    {{ t("proposals.notFound") }}
-  </p>
-  <div v-else class="flex max-w-4xl flex-col gap-6">
+  <LoadError
+    v-else-if="loadError"
+    :error="loadError"
+    :not-found-text="t('proposals.notFound')"
+    :back="{ to: '/proposals', label: t('proposals.title') }"
+    @retry="load"
+  />
+  <div v-else-if="proposal" class="flex max-w-4xl flex-col gap-6">
     <RouterLink
       to="/proposals"
       class="-mb-2 inline-flex items-center gap-1.5 text-sm font-semibold text-link pointer-coarse:min-h-11"
@@ -181,6 +182,7 @@ import { computed, onMounted, ref, useId, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { proposalApi } from "@/api/client";
 import { useLang } from "@/composables/useLang";
+import { useLoad } from "@/composables/useLoad";
 import { useNotify } from "@/composables/useNotify";
 import { useConfirmDialog } from "@/composables/useConfirmDialog";
 import type { InputInstance } from "element-plus";
@@ -188,6 +190,7 @@ import { useAuthStore } from "@/stores/auth";
 import { useMetaTypes } from "@/stores/metaTypes";
 import { resolvePayload, statusClass, type Side } from "@/lib/proposals";
 import AppSpinner from "@/components/common/AppSpinner.vue";
+import LoadError from "@/components/common/LoadError.vue";
 import PageHeader from "@/components/common/PageHeader.vue";
 import ProposalChanges from "@/components/proposals/ProposalChanges.vue";
 import ProposalConflicts from "@/components/proposals/ProposalConflicts.vue";
@@ -211,7 +214,6 @@ const comment = ref("");
 const commentError = ref("");
 const commentInput = ref<InputInstance | null>(null);
 watch(comment, () => (commentError.value = ""));
-const loading = ref(true);
 const busy = ref(false);
 
 const isAuthor = computed(
@@ -236,29 +238,24 @@ function date(iso: string): string {
   return new Date(iso).toLocaleDateString(lang.value, { dateStyle: "medium" });
 }
 
-async function load() {
-  loading.value = true;
-  try {
-    const [p] = await Promise.all([
-      proposalApi.get(props.id),
-      metaTypes.loadItemTypes(),
-      metaTypes.loadRelationTypes(),
-    ]);
-    proposal.value = p;
-    payload.value = p.payload ? structuredClone(p.payload) : null;
-    choices.value = {};
-    conflicts.value =
-      canModerate.value && p.kind === "catalog"
-        ? await proposalApi.conflicts(p.id)
-        : [];
-  } catch (e) {
-    proposal.value = null;
-    const status = (e as { response?: { status?: number } })?.response?.status;
-    if (status !== 404) notifyError(e);
-  } finally {
-    loading.value = false;
-  }
-}
+const {
+  loading,
+  error: loadError,
+  load,
+} = useLoad(async () => {
+  const [p] = await Promise.all([
+    proposalApi.get(props.id),
+    metaTypes.loadItemTypes(),
+    metaTypes.loadRelationTypes(),
+  ]);
+  proposal.value = p;
+  payload.value = p.payload ? structuredClone(p.payload) : null;
+  choices.value = {};
+  conflicts.value =
+    canModerate.value && p.kind === "catalog"
+      ? await proposalApi.conflicts(p.id)
+      : [];
+});
 
 async function run(fn: () => Promise<Proposal>, message: string) {
   busy.value = true;

@@ -1,3 +1,4 @@
+import { expectLoadErrorThenRetry } from "../../../tests/loadError";
 import { flushPromises, mount } from "@vue/test-utils";
 import ElementPlus from "element-plus";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -97,5 +98,17 @@ describe("ReceivedGiftsPanel", () => {
       expect.objectContaining({ id: "g1" }),
     );
     expect(api.received).toHaveBeenCalledTimes(4);
+  });
+
+  // Audit U-027 : un échec passait pour un état vide, sous un message éphémère.
+  it("des cadeaux qui ne se chargent pas : l'échec est dit, « Réessayer » recharge", async () => {
+    api.received.mockRejectedValueOnce(new Error("réseau"));
+    const w = await mountPanel();
+    await expectLoadErrorThenRetry(
+      w.element.parentElement ?? w.element,
+      "Aucun cadeau",
+    );
+    expect(w.find('[data-test="gifts-to-confirm"]').exists()).toBe(true);
+    expect(w.find('[data-test="gifts-received"]').exists()).toBe(true);
   });
 });

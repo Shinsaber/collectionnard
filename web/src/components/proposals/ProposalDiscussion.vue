@@ -3,7 +3,8 @@
     <h2 class="text-lg font-extrabold tracking-tight">
       {{ t("proposals.discussion.title") }}
     </h2>
-    <p v-if="comments.length === 0" class="text-sm text-muted">
+    <LoadError v-if="error" :error="error" @retry="load" />
+    <p v-else-if="!loading && comments.length === 0" class="text-sm text-muted">
       {{ t("proposals.discussion.empty") }}
     </p>
     <ol v-else class="flex flex-col gap-2">
@@ -57,7 +58,9 @@ import { onMounted, ref, useId } from "vue";
 import { useI18n } from "vue-i18n";
 import { proposalApi } from "@/api/client";
 import { useLang } from "@/composables/useLang";
+import { useLoad } from "@/composables/useLoad";
 import { useNotify } from "@/composables/useNotify";
+import LoadError from "@/components/common/LoadError.vue";
 import UserAvatar from "@/components/account/UserAvatar.vue";
 import type { ProposalComment } from "@/api/types";
 
@@ -72,13 +75,9 @@ const comments = ref<ProposalComment[]>([]);
 const body = ref("");
 const sending = ref(false);
 
-async function load() {
-  try {
-    comments.value = await proposalApi.comments(props.proposalId);
-  } catch (e) {
-    notifyError(e);
-  }
-}
+const { loading, error, load } = useLoad(async () => {
+  comments.value = await proposalApi.comments(props.proposalId);
+});
 
 async function send() {
   sending.value = true;

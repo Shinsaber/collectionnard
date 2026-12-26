@@ -1,3 +1,4 @@
+import { expectLoadErrorThenRetry } from "../../../tests/loadError";
 import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
 import ElementPlus from "element-plus";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -157,10 +158,11 @@ describe("BlocksCard", () => {
     expect(w.text()).toContain("zoe");
   });
 
-  it("signale l'échec du chargement", async () => {
-    api.list.mockRejectedValue(new Error("réseau"));
+  // Audit U-027 : un échec passait pour un état vide, sous un message éphémère.
+  it("une liste qui ne se charge pas le dit ; « Réessayer » recharge", async () => {
+    api.list.mockRejectedValueOnce(new Error("réseau"));
     const w = await mountCard();
-    expect(body().querySelector(".el-message--error")).not.toBeNull();
-    expect(w.text()).toContain("Vous n'avez bloqué personne.");
+    await expectLoadErrorThenRetry(w.element, "Vous n'avez bloqué personne.");
+    expect(w.findAll('[data-test="block"]')).toHaveLength(3);
   });
 });

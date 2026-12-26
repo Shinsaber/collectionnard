@@ -7,6 +7,7 @@
     @open="load"
   >
     <AppSpinner v-if="loading" />
+    <LoadError v-else-if="error" inset :error="error" @retry="load" />
     <p v-else-if="others.length === 0" class="text-sm italic text-muted">
       {{ t("collections.lots.noOtherLot") }}
     </p>
@@ -66,9 +67,11 @@ import { computed, ref, useId } from "vue";
 import { useI18n } from "vue-i18n";
 import { collectionApi, itemApi } from "@/api/client";
 import { useLang } from "@/composables/useLang";
+import { useLoad } from "@/composables/useLoad";
 import { useNotify } from "@/composables/useNotify";
 import { lotSummary, lotsIn } from "@/lib/lots";
 import AppSpinner from "@/components/common/AppSpinner.vue";
+import LoadError from "@/components/common/LoadError.vue";
 import type { Schema } from "@/lib/schema";
 import type { CollectionItem, ItemCollectionMembership } from "@/api/types";
 
@@ -85,7 +88,6 @@ const { lang } = useLang();
 const { notifyError, notifySuccess } = useNotify();
 const name = useId();
 const lots = ref<ItemCollectionMembership[]>([]);
-const loading = ref(false);
 const into = ref("");
 const saving = ref(false);
 
@@ -94,22 +96,15 @@ const others = computed(() =>
   lots.value.filter((l) => l.lot_id !== props.lot?.id),
 );
 
-async function load() {
+const { loading, error, load } = useLoad(async () => {
   into.value = "";
   lots.value = [];
   if (!props.lot) return;
-  loading.value = true;
-  try {
-    lots.value = lotsIn(
-      await itemApi.collections(props.lot.item_id),
-      props.collectionId,
-    );
-  } catch (e) {
-    notifyError(e);
-  } finally {
-    loading.value = false;
-  }
-}
+  lots.value = lotsIn(
+    await itemApi.collections(props.lot.item_id),
+    props.collectionId,
+  );
+});
 
 async function merge() {
   if (!props.lot || !into.value) return;

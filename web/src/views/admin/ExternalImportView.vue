@@ -48,7 +48,16 @@
       retrouve les résultats et la saisie sans relancer Wikidata / la BnF. « Nouvel import »
       la remonte à neuf (clé).
     -->
-    <div v-show="step === 0" :key="searchKey" class="space-y-4">
+    <LoadError
+      v-if="sourcesError"
+      :error="sourcesError"
+      @retry="loadConnectors"
+    />
+    <div
+      v-show="step === 0 && !sourcesError"
+      :key="searchKey"
+      class="space-y-4"
+    >
       <ExternalWorkSearch v-model="work" :connector="connector" />
       <ExternalEditionSearch
         v-model="editions"
@@ -164,6 +173,7 @@ import { useAuthStore } from "@/stores/auth";
 import { computed, nextTick, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { externalApi } from "@/api/client";
+import { useConnectors } from "@/composables/useConnectors";
 import { useLang } from "@/composables/useLang";
 import { useNotify } from "@/composables/useNotify";
 import { importedCandidates } from "@/lib/batch";
@@ -183,10 +193,10 @@ import ExternalEditionSearch from "@/components/external/ExternalEditionSearch.v
 import ExternalPlanView from "@/components/external/ExternalPlanView.vue";
 import BatchAddDialog from "@/components/collection/BatchAddDialog.vue";
 import ImportReportView from "@/components/common/ImportReportView.vue";
+import LoadError from "@/components/common/LoadError.vue";
 import PageHeader from "@/components/common/PageHeader.vue";
 import { MOBILE_QUERY, useMediaQuery } from "@/composables/useMediaQuery";
 import type {
-  ConnectorInfo,
   ExternalEditionHit,
   ExternalImportReport,
   ExternalImportRequest,
@@ -227,26 +237,17 @@ const overrides = ref<Overrides>({});
 const placements = usePlacements();
 const report = ref<ExternalImportReport | null>(null);
 const busy = ref(false);
-// Connecteur courant ; la liste vient du serveur (seuls les connecteurs embarqués).
-const connectors = ref<ConnectorInfo[]>([]);
-const connector = ref("bd-manga");
-const info = computed(() =>
-  connectors.value.find((c) => c.id === connector.value),
-);
+const {
+  connectors,
+  connector,
+  info,
+  error: sourcesError,
+  load: loadConnectors,
+} = useConnectors();
 watch(connector, () => restart());
 
 onMounted(() => {
-  externalApi
-    .connectors()
-    .then((list) => {
-      connectors.value = list;
-      const wanted = route.query.connector;
-      if (typeof wanted === "string" && list.some((c) => c.id === wanted))
-        connector.value = wanted;
-      else if (list.length && !list.some((c) => c.id === connector.value))
-        connector.value = list[0]!.id;
-    })
-    .catch((e: unknown) => notifyError(e));
+  loadConnectors();
   // Types et relations : libellés des nœuds et des rôles.
   Promise.all([metaTypes.loadItemTypes(), metaTypes.loadRelationTypes()]).catch(
     (e: unknown) => notifyError(e),

@@ -1,3 +1,4 @@
+import { expectLoadErrorThenRetry } from "../../../tests/loadError";
 import { flushPromises, mount } from "@vue/test-utils";
 import ElementPlus from "element-plus";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -172,4 +173,18 @@ describe("FriendsPanel", () => {
       false,
     );
   });
+
+  // Audit U-027 : un échec passait pour un état vide, sous un message éphémère.
+  it.each(["list", "requests"] as const)(
+    "des amis ou des demandes qui ne se chargent pas (%s) : l'échec est dit, « Réessayer » recharge",
+    async (call) => {
+      api[call].mockRejectedValueOnce(new Error("réseau"));
+      const w = await mountView();
+      await expectLoadErrorThenRetry(w.element, "Pas encore d'amis");
+      expect(w.findAll('[data-test="friend"]')).toHaveLength(2);
+      expect(w.find('[data-test="friend-requests-received"]').exists()).toBe(
+        true,
+      );
+    },
+  );
 });

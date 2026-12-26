@@ -1,3 +1,4 @@
+import { expectLoadErrorThenRetry } from "../../../tests/loadError";
 import { flushPromises, mount } from "@vue/test-utils";
 import ElementPlus from "element-plus";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -103,5 +104,13 @@ describe("AddToCollectionDialog (P7-1)", () => {
       attributes: {},
       quantity: 1,
     });
+  });
+
+  // Audit U-027 : un échec passait pour un état vide, sous un message éphémère.
+  it("des collections qui ne se chargent pas : l'échec est dit, « Réessayer » recharge", async () => {
+    api.list.mockRejectedValueOnce(new Error("réseau"));
+    await open();
+    await expectLoadErrorThenRetry(document.body, "Aucune ");
+    expect(document.querySelectorAll('input[type="radio"]')).toHaveLength(2);
   });
 });

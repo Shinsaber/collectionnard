@@ -1,3 +1,4 @@
+import { expectLoadErrorThenRetry } from "../../../tests/loadError";
 import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import ElementPlus, { ElMessageBox } from "element-plus";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -253,7 +254,7 @@ describe("PendingArticles", () => {
     expect(lastTotal(w)).toBe(20);
   });
 
-  it("garde la liste quand une décision échoue, et signale une erreur de chargement", async () => {
+  it("garde la liste quand une décision échoue", async () => {
     api.pendingArticles.mockResolvedValueOnce(page(articles(1), 1));
     api.reviewArticle.mockRejectedValue(new Error("refusé"));
     const w = await mountList();
@@ -262,12 +263,19 @@ describe("PendingArticles", () => {
     expect(api.pendingArticles).toHaveBeenCalledTimes(1);
     expect(refresh).not.toHaveBeenCalled();
     expect(w.findAll('[data-test="pending-article"]')).toHaveLength(1);
+  });
 
-    api.pendingArticles.mockReset().mockRejectedValue(new Error("réseau"));
-    const failed = await mountList();
-    expect(failed.find('[data-test="pending-articles-none"]').exists()).toBe(
-      true,
+  // Audit U-027 : un échec passait pour un état vide, sous un message éphémère.
+  it("des articles qui ne se chargent pas : l'échec est dit, « Réessayer » recharge", async () => {
+    api.pendingArticles.mockResolvedValue(page(articles(2), 2));
+    api.pendingArticles.mockRejectedValueOnce(new Error("réseau"));
+    const w = await mountList();
+    expect(w.emitted("total")).toBeUndefined();
+    await expectLoadErrorThenRetry(
+      w.element.parentElement ?? w.element,
+      "Aucun article en attente.",
     );
-    expect(failed.emitted("total")).toBeUndefined();
+    expect(w.findAll('[data-test="pending-article"]')).toHaveLength(2);
+    expect(lastTotal(w)).toBe(2);
   });
 });

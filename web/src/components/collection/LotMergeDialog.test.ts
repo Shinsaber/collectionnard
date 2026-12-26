@@ -1,3 +1,4 @@
+import { expectLoadErrorThenRetry } from "../../../tests/loadError";
 import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
 import ElementPlus from "element-plus";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -126,12 +127,13 @@ describe("LotMergeDialog", () => {
     expect(submit().disabled).toBe(true);
   });
 
-  it("signale l'échec du chargement des lots", async () => {
-    api.collections.mockRejectedValue(new Error("réseau"));
+  // Audit U-027 : un échec passait pour un état vide, sous un message éphémère.
+  it("des lots qui ne se chargent pas : l'échec est dit, « Réessayer » recharge", async () => {
+    api.collections.mockRejectedValueOnce(new Error("réseau"));
     await openDialog();
-    expect(body().querySelector(".el-message--error")).not.toBeNull();
-    expect(options()).toHaveLength(0);
     expect(submit().disabled).toBe(true);
+    await expectLoadErrorThenRetry(body(), "ne forme aucun autre lot");
+    expect(options()).toHaveLength(2);
   });
 
   it("signale le refus de la fusion et garde le dialogue ouvert", async () => {

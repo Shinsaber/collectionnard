@@ -99,9 +99,8 @@
       <h2 class="text-lg font-extrabold tracking-tight">
         {{ t("friends.list") }}
       </h2>
-      <AppSpinner
-        v-if="friends.loading.value && friends.data.value.length === 0"
-      />
+      <AppSpinner v-if="loading && friends.data.value.length === 0" />
+      <LoadError v-else-if="error" :error="error" @retry="reload" />
       <p
         v-else-if="friends.data.value.length === 0"
         class="rounded-2xl bg-surface p-5 text-muted shadow-card"
@@ -165,9 +164,11 @@ import { useI18n } from "vue-i18n";
 import { extractApiError, friendApi } from "@/api/client";
 import { useConfirmDialog } from "@/composables/useConfirmDialog";
 import { useLang } from "@/composables/useLang";
+import { useLoad } from "@/composables/useLoad";
 import { useNotify } from "@/composables/useNotify";
 import { usePagination } from "@/composables/usePagination";
 import AppSpinner from "@/components/common/AppSpinner.vue";
+import LoadError from "@/components/common/LoadError.vue";
 import BlockButton from "@/components/review/BlockButton.vue";
 import FriendLinksCard from "./FriendLinksCard.vue";
 import UserAvatar from "./UserAvatar.vue";
@@ -203,17 +204,17 @@ const requestGroups = computed(() =>
 const name = (f: Friendship) => f.user.display_name || f.user.username;
 const day = (iso: string) => new Date(iso).toLocaleDateString(lang.value);
 
-async function reload() {
-  try {
-    const [, pending] = await Promise.all([
-      friends.load(),
-      friendApi.requests({ per_page: 100 }),
-    ]);
-    requests.value = pending.data;
-  } catch (e) {
-    notifyError(e);
-  }
-}
+const {
+  loading,
+  error,
+  load: reload,
+} = useLoad(async () => {
+  const [, pending] = await Promise.all([
+    friends.load(),
+    friendApi.requests({ per_page: 100 }),
+  ]);
+  requests.value = pending.data;
+});
 
 const username = ref("");
 const inviting = ref(false);
@@ -283,7 +284,7 @@ async function remove(f: Friendship) {
 
 function onPage(p: number) {
   friends.goToPage(p);
-  friends.load().catch(notifyError);
+  reload();
 }
 
 onMounted(reload);

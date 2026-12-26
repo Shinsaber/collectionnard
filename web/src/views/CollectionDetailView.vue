@@ -79,7 +79,13 @@
           @added="afterChange"
         />
         <template v-else>
+          <LoadError
+            v-if="lots.error.value"
+            :error="lots.error.value"
+            @retry="lots.loadList"
+          />
           <CollectionItemList
+            v-else
             v-bind="listProps"
             :items="items.data.value"
             :empty-text="

@@ -7,8 +7,10 @@
     @update:model-value="$emit('update:visible', $event)"
   >
     <div class="flex flex-col gap-5">
+      <AppSpinner v-if="loading" />
+      <LoadError v-else-if="error" inset :error="error" @retry="load" />
       <p
-        v-if="availableCollections.length === 0"
+        v-else-if="availableCollections.length === 0"
         class="text-sm italic text-muted"
       >
         {{ t("items.addToCollection.empty") }}
@@ -70,11 +72,14 @@ import { useI18n } from "vue-i18n";
 import { collectionApi } from "@/api/client";
 import { useCloseGuard } from "@/composables/useCloseGuard";
 import { useDirty } from "@/composables/useDirty";
+import { useLoad } from "@/composables/useLoad";
 import { useNotify } from "@/composables/useNotify";
 import type { Schema } from "@/lib/schema";
 import { addCopies, lotsIn, type LotTarget } from "@/lib/lots";
 import { acceptsType } from "@/lib/collections";
+import AppSpinner from "@/components/common/AppSpinner.vue";
 import DynamicForm from "@/components/common/DynamicForm.vue";
+import LoadError from "@/components/common/LoadError.vue";
 import CollectionRadioList from "@/components/collection/CollectionRadioList.vue";
 import LotTargetPicker from "@/components/collection/LotTargetPicker.vue";
 import type { Collection, Item, ItemCollectionMembership } from "@/api/types";
@@ -137,20 +142,20 @@ const selectedSchema = computed(() => {
   );
 });
 
+const { loading, error, load } = useLoad(async () => {
+  collections.value = [];
+  collections.value = (await collectionApi.list({ per_page: 100 })).data;
+});
+
 watch(
   () => props.visible,
-  async (open) => {
+  (open) => {
     if (!open) return;
     selectedCollectionId.value = null;
     attrs.value = {};
     quantity.value = 1;
     markClean();
-    try {
-      collections.value = (await collectionApi.list({ per_page: 100 })).data;
-    } catch (e) {
-      collections.value = [];
-      notifyError(e, t("items.addToCollection.collectionsUnavailable"));
-    }
+    load();
   },
 );
 

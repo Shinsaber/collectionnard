@@ -4,6 +4,7 @@
     data-test="comment-thread"
   >
     <AppSpinner v-if="loading" />
+    <LoadError v-else-if="error" inset :error="error" @retry="load" />
     <template v-else>
       <p v-if="comments.length === 0" class="text-sm text-muted">
         {{ t("reviews.comments.none") }}
@@ -202,8 +203,10 @@ import { useI18n } from "vue-i18n";
 import { commentApi } from "@/api/client";
 import { useConfirmDialog } from "@/composables/useConfirmDialog";
 import { useLang } from "@/composables/useLang";
+import { useLoad } from "@/composables/useLoad";
 import { useNotify } from "@/composables/useNotify";
 import AppSpinner from "@/components/common/AppSpinner.vue";
+import LoadError from "@/components/common/LoadError.vue";
 import ReportDialog from "./ReportDialog.vue";
 import BlockButton from "./BlockButton.vue";
 import MarkdownBody from "./MarkdownBody.vue";
@@ -233,7 +236,6 @@ const { notifyError } = useNotify();
 const comments = ref<Comment[]>([]);
 const total = ref(0);
 const page = ref(1);
-const loading = ref(true);
 const body = ref("");
 const sending = ref(false);
 const closed = ref(props.target.comments_closed ?? false);
@@ -255,26 +257,18 @@ const editingId = ref<string | null>(null);
 const editBody = ref("");
 const reportingId = ref<string | null>(null);
 
-async function load() {
-  loading.value = true;
-  try {
-    const res = await commentApi.list(props.targetKind, props.target.id, {
-      page: page.value,
-      per_page: PER_PAGE,
-    });
-    comments.value = res.data;
-    total.value = res.total;
-    emit(
-      "count",
-      res.data.filter((c) => !c.hidden_at && !c.deleted_at && !c.blocked)
-        .length,
-    );
-  } catch (e) {
-    notifyError(e);
-  } finally {
-    loading.value = false;
-  }
-}
+const { loading, error, load } = useLoad(async () => {
+  const res = await commentApi.list(props.targetKind, props.target.id, {
+    page: page.value,
+    per_page: PER_PAGE,
+  });
+  comments.value = res.data;
+  total.value = res.total;
+  emit(
+    "count",
+    res.data.filter((c) => !c.hidden_at && !c.deleted_at && !c.blocked).length,
+  );
+});
 
 async function send() {
   sending.value = true;

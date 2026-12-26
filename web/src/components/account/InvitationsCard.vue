@@ -55,7 +55,8 @@
       </ElButton>
     </form>
 
-    <p v-if="list.length === 0" class="text-sm text-muted">
+    <LoadError v-if="error" inset :error="error" @retry="load" />
+    <p v-else-if="!loading && list.length === 0" class="text-sm text-muted">
       {{ t("account.invitations.none") }}
     </p>
     <ul
@@ -111,8 +112,10 @@ import { onMounted, ref, useId } from "vue";
 import { useI18n } from "vue-i18n";
 import { invitationApi } from "@/api/client";
 import { useLang } from "@/composables/useLang";
+import { useLoad } from "@/composables/useLoad";
 import { useNotify } from "@/composables/useNotify";
 import { useConfirmDialog } from "@/composables/useConfirmDialog";
+import LoadError from "@/components/common/LoadError.vue";
 import OneTimeLinkDialog from "./OneTimeLinkDialog.vue";
 import type { Invitation, Role } from "@/api/types";
 
@@ -155,13 +158,9 @@ function badge(inv: Invitation): string {
   return "bg-accent text-accent-ink";
 }
 
-async function load() {
-  try {
-    list.value = await invitationApi.list();
-  } catch (e) {
-    notifyError(e);
-  }
-}
+const { loading, error, load } = useLoad(async () => {
+  list.value = await invitationApi.list();
+});
 
 async function create() {
   creating.value = true;

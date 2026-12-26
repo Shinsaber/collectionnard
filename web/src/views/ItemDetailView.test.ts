@@ -8,6 +8,7 @@ import { useLang } from "@/composables/useLang";
 import type { Item } from "@/api/types";
 import fixtures from "../../tests/fixtures/seed-schemas.json";
 import { answerConfirm } from "../../tests/messageBox";
+import ItemCollectionsCard from "@/components/item/ItemCollectionsCard.vue";
 import ItemDetailView from "./ItemDetailView.vue";
 
 const api = vi.hoisted(() => ({
@@ -308,6 +309,32 @@ describe("ItemDetailView — en-tête A2", () => {
       expect.objectContaining({ part_of: true }),
     );
     expect(w.find('[data-test="part-of"]').text()).toContain("Kana");
+  });
+
+  // Audit U-027 : la fiche précédente restait affichée, sous l'adresse de celle qui ne se charge pas.
+  it("d'une fiche à une autre qui ne se charge pas : l'échec est dit, sans la fiche précédente", async () => {
+    api.relations.mockResolvedValue(page([]));
+    const w = await mountDetail({ name: "Glénat" });
+    expect(w.find("h1").text()).toBe("Glénat");
+    api.get.mockRejectedValueOnce(new Error("réseau"));
+    await w.setProps({ id: "e0000000-0000-0000-0000-000000000502" });
+    await flushPromises();
+    expect(w.find("h1").exists()).toBe(false);
+    expect(w.find('[data-test="load-error"]').exists()).toBe(true);
+  });
+
+  // Audit U-027 : un échec comptait « 0 » et proposait l'ajout, comme si l'item n'était dans aucune collection.
+  it("mes collections qui ne se chargent pas : l'onglet ne compte pas 0, la carte reçoit l'échec et recharge", async () => {
+    api.relations.mockResolvedValue(page([]));
+    api.collections.mockRejectedValueOnce(new Error("réseau"));
+    const w = await mountDetail({ name: "Glénat" });
+    const card = () => w.findComponent(ItemCollectionsCard);
+    expect(card().props("error")).toBeInstanceOf(Error);
+    expect(w.text()).not.toContain("Dans vos collections · 0");
+    card().vm.$emit("retry");
+    await flushPromises();
+    expect(card().props("error")).toBeNull();
+    expect(w.text()).toContain("Dans vos collections ·");
   });
 
   it("déduit l'appartenance des relations x-completeness et ouvre l'onglet des collections", async () => {

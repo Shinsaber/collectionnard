@@ -1,3 +1,4 @@
+import { expectLoadErrorThenRetry } from "../../../tests/loadError";
 import { flushPromises, mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import ElementPlus from "element-plus";
@@ -149,5 +150,16 @@ describe("ItemHistoryCard", () => {
     await flushPromises();
     expect(api.revert).toHaveBeenCalledWith("i1", 1);
     expect(w.emitted("reverted")).toBeTruthy();
+  });
+
+  // Audit U-027 : un échec laissait l'onglet vide, sous un message éphémère.
+  it("un historique qui ne se charge pas : l'échec est dit, « Réessayer » recharge", async () => {
+    api.history.mockRejectedValueOnce(new Error("réseau"));
+    const w = await mountCard("user");
+    await expectLoadErrorThenRetry(
+      w.element,
+      "Aucune modification enregistrée.",
+    );
+    expect(w.findAll("ol > li")).toHaveLength(2);
   });
 });

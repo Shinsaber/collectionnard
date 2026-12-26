@@ -1,24 +1,23 @@
-// Collections de l'utilisateur qui contiennent un item (fiche, onglet « Dans vos collections ») : un échec se dit et
-// laisse la liste vide, la fiche reste affichée.
-import { ref } from "vue";
-import { useI18n } from "vue-i18n";
+// Collections de l'utilisateur qui contiennent un item (fiche, onglet « Dans vos collections ») : un échec se dit dans
+// l'onglet (audit U-027), la fiche reste affichée.
+import { computed, ref } from "vue";
 import { itemApi } from "@/api/client";
-import { useNotify } from "@/composables/useNotify";
+import { collectionCount } from "@/lib/lots";
 import type { ItemCollectionMembership } from "@/api/types";
+import { useLoad } from "./useLoad";
 
 export function useItemCollections() {
-  const { t } = useI18n();
-  const { notifyError } = useNotify();
   const memberships = ref<ItemCollectionMembership[]>([]);
+  const count = computed(() => collectionCount(memberships.value));
 
-  async function load(itemId: string) {
+  const { error, load } = useLoad(async (itemId: string) => {
     try {
       memberships.value = await itemApi.collections(itemId);
     } catch (e) {
       memberships.value = [];
-      notifyError(e, t("items.detail.collectionsUnavailable"));
+      throw e;
     }
-  }
+  });
 
-  return { memberships, load };
+  return { memberships, count, error, load };
 }

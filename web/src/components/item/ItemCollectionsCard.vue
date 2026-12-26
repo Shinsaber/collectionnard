@@ -50,7 +50,9 @@
         />
       </div>
     </article>
+    <LoadError v-if="error" :error="error" @retry="emit('retry')" />
     <button
+      v-else
       type="button"
       class="flex min-h-13 items-center gap-3 rounded-2xl border-[1.5px] border-dashed border-dash px-4.5 py-3 text-left text-sm text-muted hover:border-primary hover:text-link"
       @click="emit('add')"
@@ -77,12 +79,18 @@ import {
   typeTitle,
 } from "@/lib/schema";
 import type { Schema } from "@/lib/schema";
+import LoadError from "@/components/common/LoadError.vue";
 import GalleryThumbs from "@/components/common/GalleryThumbs.vue";
 import type { ItemCollectionMembership } from "@/api/types";
 
-/** `bare` : sans titre (dans l'onglet « Dans mes collections » de la fiche). */
-defineProps<{ memberships: ItemCollectionMembership[]; bare?: boolean }>();
-const emit = defineEmits<{ add: [] }>();
+defineProps<{
+  memberships: ItemCollectionMembership[];
+  /** Échec du chargement, montré à la place des collections (audit U-027). */
+  error?: unknown;
+  /** Sans titre (dans l'onglet « Dans mes collections » de la fiche). */
+  bare?: boolean;
+}>();
+const emit = defineEmits<{ add: []; retry: [] }>();
 
 const { t } = useI18n();
 const { lang } = useLang();

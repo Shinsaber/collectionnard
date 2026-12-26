@@ -78,8 +78,10 @@
         </template>
       </ReviewCard>
     </div>
+    <!-- Avis illisible : en proposer un premier remplacerait celui qui existe peut-être (audit U-027). -->
+    <LoadError v-else-if="mineError" :error="mineError" @retry="loadMine" />
     <ElButton
-      v-else
+      v-else-if="!mineLoading"
       type="primary"
       class="self-start"
       data-test="review-write"
@@ -127,6 +129,7 @@
       >
     </div>
     <AppSpinner v-if="loading" />
+    <LoadError v-else-if="error" :error="error" @retry="loadList" />
     <template v-else>
       <p
         v-if="reviews.length === 0"
@@ -172,10 +175,12 @@ import { useI18n } from "vue-i18n";
 import { reviewApi } from "@/api/client";
 import { useConfirmDialog } from "@/composables/useConfirmDialog";
 import { useLang } from "@/composables/useLang";
+import { useLoad } from "@/composables/useLoad";
 import { useNotify } from "@/composables/useNotify";
 import { fieldLabel, itemLabel, type Schema } from "@/lib/schema";
 import { contextLabel } from "@/lib/reviews";
 import AppSpinner from "@/components/common/AppSpinner.vue";
+import LoadError from "@/components/common/LoadError.vue";
 import ReviewCard from "./ReviewCard.vue";
 import ReviewForm from "./ReviewForm.vue";
 import ReviewStars from "./ReviewStars.vue";
@@ -228,26 +233,22 @@ const contextLabelText = computed(() =>
     t("reviews.form.contextDefault"),
   ),
 );
-const loading = ref(true);
 
-async function loadList() {
-  loading.value = true;
-  try {
-    const res = await reviewApi.list(props.itemId, {
-      page: page.value,
-      per_page: PER_PAGE,
-      sort: sort.value,
-      lang: myLangOnly.value ? lang.value : undefined,
-      context_item_id: contextFilter.value ?? undefined,
-    });
-    reviews.value = res.data;
-    total.value = res.total;
-  } catch (e) {
-    notifyError(e);
-  } finally {
-    loading.value = false;
-  }
-}
+const {
+  loading,
+  error,
+  load: loadList,
+} = useLoad(async () => {
+  const res = await reviewApi.list(props.itemId, {
+    page: page.value,
+    per_page: PER_PAGE,
+    sort: sort.value,
+    lang: myLangOnly.value ? lang.value : undefined,
+    context_item_id: contextFilter.value ?? undefined,
+  });
+  reviews.value = res.data;
+  total.value = res.total;
+});
 
 function reload() {
   page.value = 1;
@@ -259,13 +260,14 @@ function onPage(p: number) {
   loadList();
 }
 
-async function loadMine() {
-  try {
-    mine.value = await reviewApi.mine(props.itemId);
-  } catch (e) {
-    notifyError(e);
-  }
-}
+const {
+  loading: mineLoading,
+  error: mineError,
+  load: loadMine,
+} = useLoad(async () => {
+  mine.value = null;
+  mine.value = await reviewApi.mine(props.itemId);
+});
 
 function onSaved(review: Review) {
   mine.value = review;

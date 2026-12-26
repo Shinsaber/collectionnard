@@ -145,7 +145,7 @@ Fournisseur **istanbul** de Vitest, sur `src/**/*.{ts,vue}` hors `*.test.ts`. Va
 
 | Périmètre | Instructions | Branches | Fonctions | Lignes |
 | --- | --- | --- | --- | --- |
-| Ensemble | **86 %** | **85 %** | **79 %** | **87 %** |
+| Ensemble | **86 %** | **85 %** | **79 %** | **89 %** |
 | `src/lib/**` (lecture des schémas, règles du front) | **92 %** | **89 %** | **94 %** | **94 %** |
 
 **Pourquoi istanbul et pas v8.** Le fournisseur v8 compte pour zéro instruction un fichier qu'aucun test ne charge : une

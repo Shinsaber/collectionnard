@@ -35,7 +35,7 @@ dans les commentaires du code et des tests.
 - **Un seul point d'appel HTTP** : `api/client.ts`. Pas d'`axios` dans une vue ou un composant.
 - **Aucun texte d'interface en dur** : une clé dans `i18n/locales/fr/` **et** dans `en/`.
 - **Aucune couleur Tailwind brute** ni variante `dark:` : seulement les utilitaires sémantiques de `main.css`.
-- **Aucune erreur silencieuse** : `notifyError(e)` pour une action, `LoadError` pour un chargement de page.
+- **Aucune erreur silencieuse** : `notifyError(e)` pour une action, `LoadError` pour un chargement.
 - **Un `.vue` ne dépasse pas 400 lignes** : extraire un composant ou un composable au-delà (garde G6).
 - **Tout nouveau code arrive avec ses tests**, dans le même commit.
 
@@ -117,6 +117,7 @@ des champs, sans connaître le type. Le serveur valide de nouveau tout ce qu'il 
 | Langue, thème | `useLang`, `useTheme` |
 | Validation d'un schéma, rang suivant | `useSchemaValidation`, `useNextRank` |
 | Relations d'une fiche | `useItemRelations`, `useRelationActions`, `useSubRelations`, `useParts` |
+| Chargement d'un bloc (attente, échec) | `useLoad`, avec `common/LoadError` |
 | Lots d'une collection | `useCollectionLots`, `useGrouping`, `useLotSelection` |
 
 ## 4. Données, API et session
@@ -158,8 +159,11 @@ des champs, sans connaître le type. Le serveur valide de nouveau tout ce qu'il 
 
 - Action : `notifyError(e)` affiche le message de l'API, 413 d'un envoi compris. Un `catch` sans message se justifie par
   un commentaire (partage annulé, simple aide à la saisie).
-- **Chargement de page** : `common/LoadError` (alerte, « Réessayer », « introuvable » sur un 404) à la place du contenu,
-  jamais un toast suivi d'un état vide, qui ferait croire qu'il n'y a rien (U-027).
+- **Chargement** d'une page, d'un onglet, d'une carte ou d'un dialogue : `common/LoadError` (alerte, « Réessayer »,
+  « introuvable » sur un 404) à la place du contenu, jamais un toast suivi d'un état vide, qui ferait croire qu'il n'y a
+  rien (U-027). `useLoad` porte l'attente et l'échec ; `inset` retire le fond et l'ombre dans une carte ou un dialogue.
+  Un formulaire qui dépend du chargement ne s'ouvre pas et ne se valide pas en cas d'échec.
+- Le test d'un chargement passe par `tests/loadError.ts` : échec montré, état vide absent, « Réessayer » recharge.
 
 ## 5. Schémas, libellés et formulaires
 
@@ -466,7 +470,7 @@ npx prettier --write tests/fixtures/seed-schemas.json
 ### Couverture
 
 - Planchers dans `../scripts/coverage-floors.mjs`, en instructions / branches / fonctions / lignes : ensemble
-  86 / 85 / 79 / 87 %, `src/lib/**` 92 / 89 / 94 / 94 %. Ils ne baissent pas sans décision du mainteneur.
+  86 / 85 / 79 / 89 %, `src/lib/**` 92 / 89 / 94 / 94 %. Ils ne baissent pas sans décision du mainteneur.
 - `npm run test:coverage` les vérifie, puis lance le cliquet : une mesure qui dépasse son plancher de 2 points échoue.
   Le relever à l'entier sous la mesure, dans le même commit (Q-027).
 - Le fournisseur est **istanbul** : v8 compte pour zéro les fichiers qu'aucun test ne charge.

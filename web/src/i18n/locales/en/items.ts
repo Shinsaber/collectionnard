@@ -71,7 +71,6 @@ const en: typeof fr = {
     confirmDeleteRelation: "Delete the relation with “{label}”?",
     relationDeleted: "Relation deleted",
     relationsUnavailable: "Relations unavailable",
-    collectionsUnavailable: "Collections unavailable",
     notFound: "Item not found",
     information: "Information",
     dataSources: "Licence and sources of this data",
@@ -124,7 +123,6 @@ const en: typeof fr = {
     collection: "Collection",
     contextAttributes: "Contextual attributes",
     added: "Item added to the collection",
-    collectionsUnavailable: "Collections unavailable",
   },
   relationCreate: {
     title: "Create a relation",

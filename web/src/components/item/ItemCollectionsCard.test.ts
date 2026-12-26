@@ -142,4 +142,14 @@ describe("ItemCollectionsCard — titre", () => {
     expect(w.get("h2").classes()).toEqual(["sr-only"]);
     expect(w.get("h2").text()).toBe("Dans vos collections");
   });
+
+  // Audit U-027 : un échec passait pour un état vide, sous un message éphémère.
+  it("un échec se dit à la place de « pas encore dans une collection », et demande à réessayer", async () => {
+    const w = mountCard([]);
+    expect(w.text()).toContain("Pas encore dans une de vos collections");
+    await w.setProps({ error: new Error("réseau") });
+    expect(w.text()).not.toContain("Pas encore dans une de vos collections");
+    await w.get('[data-test="load-retry"]').trigger("click");
+    expect(w.emitted("retry")).toHaveLength(1);
+  });
 });

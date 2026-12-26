@@ -26,7 +26,10 @@ leurs sauvegardes ne se restaurent pas ([exploitation](exploitation.md), § 6).
   flux.
 - **Corrections** : une notice de film au format « 4/3 » ne fait plus échouer l'aperçu, ni une panne de TVmaze celui
   d'une série ; une société de jeux garde l'identifiant de sa notice BnF ; la session d'un compte supprimé perd son
-  cookie au renouvellement ; une liste qui ne se charge pas le dit, avec « Réessayer », au lieu de paraître vide.
+  cookie au renouvellement ; une liste, un onglet ou un dialogue qui ne se charge pas le dit, avec « Réessayer », au
+  lieu de paraître vide. L'éditeur de type ne s'ouvre plus vierge sur un type illisible, « Bien reçu » ne propose plus
+  de retirer un cadeau faute de connaître les collections, et la fiche d'un item ne propose plus de donner un premier
+  avis quand le sien est illisible.
 - **Textes légaux** : les modèles disent le navigateur gardé dans les journaux, l'auteur d'un avis anonyme montré à la
   modération s'il est signalé, la durée réelle d'une session et le signalement d'un profil.
 - **Nettoyage** : une seule migration. Les décisions des phases et des audits sont réunies dans un seul document, les

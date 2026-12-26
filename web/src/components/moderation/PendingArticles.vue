@@ -1,5 +1,6 @@
 <template>
   <AppSpinner v-if="loading && articles.length === 0" />
+  <LoadError v-else-if="error" :error="error" @retry="load" />
   <p
     v-else-if="articles.length === 0"
     ref="empty"
@@ -78,12 +79,14 @@ import { focusItem } from "@/lib/focus";
 import { moderationApi } from "@/api/client";
 import { useConfirmDialog } from "@/composables/useConfirmDialog";
 import { useLang } from "@/composables/useLang";
+import { useLoad } from "@/composables/useLoad";
 import { useNotify } from "@/composables/useNotify";
 import { usePagination } from "@/composables/usePagination";
 import { useReasonPrompt } from "@/composables/useReasonPrompt";
 import { useNotificationsStore } from "@/stores/notifications";
 import { itemLabel } from "@/lib/schema";
 import AppSpinner from "@/components/common/AppSpinner.vue";
+import LoadError from "@/components/common/LoadError.vue";
 import type { Article } from "@/api/types";
 
 const emit = defineEmits<{ total: [n: number] }>();
@@ -101,24 +104,19 @@ const {
   total,
   page,
   perPage,
-  loading,
   load: fetchPage,
   goToPage,
 } = usePagination<Article>((params) => moderationApi.pendingArticles(params));
 
-async function load() {
-  try {
+const { loading, error, load } = useLoad(async () => {
+  await fetchPage();
+  // Dernier article de la page décidé : on revient à la précédente.
+  if (articles.value.length === 0 && page.value > 1) {
+    goToPage(page.value - 1);
     await fetchPage();
-    // Dernier article de la page décidé : on revient à la précédente.
-    if (articles.value.length === 0 && page.value > 1) {
-      goToPage(page.value - 1);
-      await fetchPage();
-    }
-    emit("total", total.value);
-  } catch (e) {
-    notifyError(e);
   }
-}
+  emit("total", total.value);
+});
 
 function onPage(p: number) {
   goToPage(p);

@@ -1,3 +1,4 @@
+import { expectLoadErrorThenRetry } from "../../../tests/loadError";
 import { flushPromises, mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import ElementPlus from "element-plus";
@@ -146,6 +147,17 @@ describe("TypeEditorView", () => {
     expect(document.activeElement).toBe(name.element);
     expect(document.querySelector(".el-message--error")).toBeNull();
     w.unmount();
+  });
+
+  // Audit U-027 : le formulaire s'ouvrait vide sur un type existant ; l'enregistrer aurait écrasé le type.
+  it("un type qui ne se charge pas : l'échec est dit, sans formulaire, « Réessayer » recharge", async () => {
+    api.get.mockResolvedValue(volume);
+    api.get.mockRejectedValueOnce(new Error("réseau"));
+    const { w } = await mountEditor("b15");
+    expect(w.find("input").exists()).toBe(false);
+    expect(button(w, "Enregistrer")).toBeUndefined();
+    await expectLoadErrorThenRetry(document.body, "Nouveau type");
+    expect(w.find("h1").text()).toBe("Tome");
   });
 });
 

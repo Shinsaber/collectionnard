@@ -1,3 +1,4 @@
+import { expectLoadErrorThenRetry } from "../../../tests/loadError";
 import { flushPromises, mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import { useAuthStore } from "@/stores/auth";
@@ -350,6 +351,24 @@ describe("ExternalImportView", () => {
       'Radiohead · 2×12" Vinyl · GB · NODATA 02 · 724385522918',
     );
     expect(hits).toContain("Parlophone");
+  });
+
+  // Audit U-027 : sans la liste des connecteurs, la page n'offrait plus que les BD et mangas, sans le dire.
+  it("des sources qui ne se chargent pas : l'échec est dit, « Réessayer » recharge", async () => {
+    api.connectors.mockRejectedValueOnce(new Error("réseau"));
+    const w = mount(ExternalImportView, {
+      global: { plugins: [ElementPlus] },
+      attachTo: document.body,
+    });
+    await flushPromises();
+    expect(w.findComponent({ name: "ExternalWorkSearch" }).isVisible()).toBe(
+      false,
+    );
+    await expectLoadErrorThenRetry(w.element, "Aucune source");
+    expect(w.findComponent({ name: "ExternalWorkSearch" }).isVisible()).toBe(
+      true,
+    );
+    w.unmount();
   });
 });
 

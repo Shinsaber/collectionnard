@@ -34,8 +34,9 @@
       </p>
     </div>
 
+    <LoadError v-if="error" :error="error" @retry="load" />
     <p
-      v-if="history && history.entries.length === 0"
+      v-else-if="history && history.entries.length === 0"
       class="rounded-2xl bg-surface p-5 text-sm text-muted shadow-card"
     >
       {{ t("history.none") }}
@@ -96,7 +97,7 @@
       </li>
     </ol>
     <ElButton
-      v-if="history && history.entries.length > LIMIT"
+      v-if="!error && history && history.entries.length > LIMIT"
       text
       class="self-start"
       @click="all = !all"
@@ -107,7 +108,7 @@
           : t("history.showAll", { n: history.entries.length })
       }}
     </ElButton>
-    <p v-if="history?.truncated" class="text-xs text-muted">
+    <p v-if="!error && history?.truncated" class="text-xs text-muted">
       {{ t("history.truncated") }}
     </p>
   </section>
@@ -121,12 +122,14 @@ import { computed, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { itemApi } from "@/api/client";
 import { useLang } from "@/composables/useLang";
+import { useLoad } from "@/composables/useLoad";
 import { useNotify } from "@/composables/useNotify";
 import { useConfirmDialog } from "@/composables/useConfirmDialog";
 import { useAuthStore } from "@/stores/auth";
 import { useMetaTypes } from "@/stores/metaTypes";
 import { fieldLabel, fieldValue, typeTitle, type Schema } from "@/lib/schema";
 import { changeKind, changedFields, latestItemVersion } from "@/lib/history";
+import LoadError from "@/components/common/LoadError.vue";
 import type { HistoryEntry, Item, ItemHistory } from "@/api/types";
 
 const LIMIT = 10;
@@ -222,17 +225,13 @@ function canRevert(e: HistoryEntry): boolean {
   );
 }
 
-async function load() {
-  try {
-    const [h] = await Promise.all([
-      itemApi.history(props.item.id),
-      metaTypes.loadRelationTypes(),
-    ]);
-    history.value = h;
-  } catch (e) {
-    notifyError(e);
-  }
-}
+const { error, load } = useLoad(async () => {
+  const [h] = await Promise.all([
+    itemApi.history(props.item.id),
+    metaTypes.loadRelationTypes(),
+  ]);
+  history.value = h;
+});
 
 async function revert(e: HistoryEntry) {
   const ok = await confirm({

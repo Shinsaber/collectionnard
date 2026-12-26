@@ -60,7 +60,11 @@
         data-test="to-moderate"
         >{{ t("notifications.toModerate", store.toModerate) }}</RouterLink
       >
-      <p v-if="store.items.length === 0" class="text-sm text-muted">
+      <LoadError v-if="error" inset :error="error" @retry="retry" />
+      <p
+        v-else-if="!loading && store.items.length === 0"
+        class="text-sm text-muted"
+      >
         {{ t("notifications.none") }}
       </p>
       <ul v-else class="flex flex-col">
@@ -92,9 +96,11 @@ import { computed, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute } from "vue-router";
 import { useLang } from "@/composables/useLang";
+import { useLoad } from "@/composables/useLoad";
 import { useNotify } from "@/composables/useNotify";
 import { useNotificationsStore } from "@/stores/notifications";
 import { formatDay } from "@/lib/loans";
+import LoadError from "@/components/common/LoadError.vue";
 import type { AppNotification } from "@/api/types";
 
 const { t } = useI18n();
@@ -117,8 +123,16 @@ function focusables(): HTMLElement[] {
   ];
 }
 
+const { loading, error, load } = useLoad(() => store.refresh());
+
+/** « Réessayer » disparaît avec l'échec : le focus reste dans le panneau. */
+function retry() {
+  panel.value?.focus();
+  load();
+}
+
 function onOpened() {
-  store.refresh().catch(notifyError);
+  load();
   (focusables()[0] ?? panel.value)?.focus();
 }
 

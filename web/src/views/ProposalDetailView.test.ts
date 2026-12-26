@@ -1,3 +1,4 @@
+import { expectLoadErrorThenRetry } from "../../tests/loadError";
 import { flushPromises, mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import ElementPlus from "element-plus";
@@ -21,7 +22,10 @@ vi.mock("@/api/client", () => ({
   itemTypeApi: { list: () => Promise.resolve({ data: [], total: 0 }) },
   relationTypeApi: { list: () => Promise.resolve({ data: [], total: 0 }) },
   collectionTypeApi: { list: vi.fn() },
-  extractApiError: (e: { message?: string }) => ({ message: e.message ?? "" }),
+  extractApiError: (e: { code?: string; message?: string }) => ({
+    code: e.code,
+    message: e.message ?? "",
+  }),
 }));
 
 const proposal: Proposal = {
@@ -114,6 +118,24 @@ describe("ProposalDetailView", () => {
     w.unmount();
     w = await mountAs("autre", "user");
     expect(w.find('[data-test="moderation"]').exists()).toBe(false);
+  });
+
+  // Audit U-027 : une panne s'affichait « n'existe pas ou n'est pas visible ».
+  it("une panne n'est pas « introuvable » : elle se dit, et « Réessayer » recharge", async () => {
+    api.get.mockRejectedValueOnce(new Error("réseau"));
+    const w = await mountAs("camille", "user");
+    await expectLoadErrorThenRetry(
+      w.element.parentElement ?? w.element,
+      "Cette proposition n'existe pas",
+    );
+    expect(w.text()).toContain("Corriger le tome");
+  });
+
+  it("une proposition inconnue ou invisible reste « introuvable »", async () => {
+    api.get.mockRejectedValue({ code: "not_found", message: "not found" });
+    const w = await mountAs("camille", "user");
+    expect(w.text()).toContain("Cette proposition n'existe pas");
+    expect(w.find('[data-test="load-retry"]').exists()).toBe(false);
   });
 });
 

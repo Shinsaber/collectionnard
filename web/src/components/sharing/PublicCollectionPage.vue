@@ -62,6 +62,7 @@
           :load-lots="loadItems"
           :version="version"
         />
+        <LoadError v-else-if="listError" :error="listError" @retry="loadList" />
         <CollectionItemList
           v-else
           v-bind="listProps"
@@ -108,6 +109,7 @@ import { useI18n } from "vue-i18n";
 import { useLang } from "@/composables/useLang";
 import { usePageTitle } from "@/composables/usePageTitle";
 import { useGrouping } from "@/composables/useGrouping";
+import { useLoad } from "@/composables/useLoad";
 import { useNotify } from "@/composables/useNotify";
 import { usePagination } from "@/composables/usePagination";
 import { useAuthStore } from "@/stores/auth";
@@ -157,6 +159,8 @@ const tab = ref<"items" | "stats">("items");
 const items = usePagination((params: Record<string, unknown>) =>
   props.loadItems(params),
 );
+/** Page de lots, après le premier chargement : son échec se dit à la place de la liste (audit U-027). */
+const { error: listError, load: loadList } = useLoad(() => items.load());
 // Regroupement par parent (version 1.0, lot 6) : celui de la collection, ou celui du lecteur.
 const grouping = useGrouping((p) => props.loadGroups(p), ref(""));
 const version = ref(0);
@@ -208,11 +212,11 @@ const listProps = computed(() => ({
 /** Regroupement changé, réservation faite : les groupes se relisent, ou la liste. */
 function reload() {
   version.value++;
-  if (!grouping.current.value) items.load().catch((e) => notifyError(e));
+  if (!grouping.current.value) loadList();
 }
 
 function onPage(p: number) {
   items.goToPage(p);
-  items.load().catch((e) => notifyError(e));
+  loadList();
 }
 </script>

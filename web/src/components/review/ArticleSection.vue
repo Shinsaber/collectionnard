@@ -81,6 +81,7 @@
     </form>
 
     <AppSpinner v-if="loading" />
+    <LoadError v-else-if="error" :error="error" @retry="load" />
     <template v-else>
       <p
         v-if="articles.length === 0"
@@ -119,9 +120,11 @@ import { articleApi } from "@/api/client";
 import { useAuthStore } from "@/stores/auth";
 import { useConfirmDialog } from "@/composables/useConfirmDialog";
 import { useLang } from "@/composables/useLang";
+import { useLoad } from "@/composables/useLoad";
 import { useNotify } from "@/composables/useNotify";
 import { LANGS, LANG_FLAGS, LANG_NAMES } from "@/i18n/langs";
 import AppSpinner from "@/components/common/AppSpinner.vue";
+import LoadError from "@/components/common/LoadError.vue";
 import ArticleCard from "./ArticleCard.vue";
 import type { Article, ArticleWrite } from "@/api/types";
 
@@ -140,7 +143,6 @@ const uid = useId();
 const articles = ref<Article[]>([]);
 const total = ref(0);
 const page = ref(1);
-const loading = ref(true);
 const editing = ref(false);
 const editingId = ref<string | null>(null);
 const saving = ref(false);
@@ -151,22 +153,15 @@ const form = reactive<ArticleWrite>({
   lang: lang.value,
 });
 
-async function load() {
-  loading.value = true;
-  try {
-    const res = await articleApi.list(props.itemId, {
-      page: page.value,
-      per_page: PER_PAGE,
-    });
-    articles.value = res.data;
-    total.value = res.total;
-    emit("count", res.total);
-  } catch (e) {
-    notifyError(e);
-  } finally {
-    loading.value = false;
-  }
-}
+const { loading, error, load } = useLoad(async () => {
+  const res = await articleApi.list(props.itemId, {
+    page: page.value,
+    per_page: PER_PAGE,
+  });
+  articles.value = res.data;
+  total.value = res.total;
+  emit("count", res.total);
+});
 
 function startNew() {
   Object.assign(form, { title: "", url: "", message: "", lang: lang.value });

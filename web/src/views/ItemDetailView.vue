@@ -1,6 +1,6 @@
 <template>
   <AppSpinner v-if="loading" />
-  <div v-else-if="item" class="flex flex-col gap-7">
+  <div v-else-if="item && !loadError" class="flex flex-col gap-7">
     <ItemBreadcrumb :item="item" :title="title" />
 
     <!-- En-tête : couverture, type et collections, titre, appartenance, tags, actions -->
@@ -49,12 +49,11 @@
             @click="openTab('collections')"
           >
             {{
-              itemCollections.length
-                ? t(
-                    "items.detail.inCollections",
-                    collectionCount(itemCollections),
-                  )
-                : t("items.detail.inNoCollection")
+              mine.error
+                ? t("items.detail.inYourCollections")
+                : mine.count
+                  ? t("items.detail.inCollections", mine.count)
+                  : t("items.detail.inNoCollection")
             }}
           </button>
         </div>
@@ -163,12 +162,14 @@
         </ElTabPane>
         <ElTabPane
           name="collections"
-          :label="`${t('items.detail.inYourCollections')} · ${collectionCount(itemCollections)}`"
+          :label="`${t('items.detail.inYourCollections')} · ${mine.error ? '?' : mine.count}`"
         >
           <ItemCollectionsCard
             bare
-            :memberships="itemCollections"
+            :memberships="mine.memberships"
+            :error="mine.error"
             @add="addToCollectionVisible = true"
+            @retry="mine.load(item.id)"
           />
         </ElTabPane>
         <ElTabPane
@@ -214,8 +215,8 @@
     <AddToCollectionDialog
       v-model:visible="addToCollectionVisible"
       :item="item"
-      :memberships="itemCollections"
-      @added="loadCollections(item.id)"
+      :memberships="mine.memberships"
+      @added="mine.load(item.id)"
     />
     <RelationCreateDialog
       v-model:visible="relationActions.createVisible"
@@ -282,7 +283,6 @@ import ItemHistoryCard from "@/components/item/ItemHistoryCard.vue";
 import ItemAttributes from "@/components/item/ItemAttributes.vue";
 import ItemMoreMenu from "@/components/item/ItemMoreMenu.vue";
 import AddToCollectionDialog from "@/components/item/AddToCollectionDialog.vue";
-import { collectionCount } from "@/lib/lots";
 import RelationCreateDialog from "@/components/item/RelationCreateDialog.vue";
 import RelationEditDialog from "@/components/item/RelationEditDialog.vue";
 import RelationTree from "@/components/item/RelationTree.vue";
@@ -311,8 +311,8 @@ const {
   load: fetchRelations,
   remove: forgetRelation,
 } = useItemRelations();
-const { memberships: itemCollections, load: loadCollections } =
-  useItemCollections();
+// Mes collections qui contiennent l'item.
+const mine = reactive(useItemCollections());
 // Notes du premier bloc et compteur des actualités (composables/useItemReviews).
 const reviews = reactive(useItemReviews());
 const loading = ref(true);
@@ -378,7 +378,7 @@ async function loadItem(id: string) {
     const [i] = await Promise.all([itemApi.get(id), fetchRelations(id)]);
     item.value = i;
     historyVersion.value++;
-    loadCollections(id);
+    mine.load(id);
     reviews.load(id);
   } catch (e) {
     // Fiche fusionnée dans une autre : son ancienne adresse y mène.

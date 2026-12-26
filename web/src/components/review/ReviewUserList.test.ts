@@ -1,3 +1,4 @@
+import { expectLoadErrorThenRetry } from "../../../tests/loadError";
 import { flushPromises, mount } from "@vue/test-utils";
 import ElementPlus from "element-plus";
 import { createPinia, setActivePinia } from "pinia";
@@ -165,9 +166,18 @@ describe("ReviewUserList", () => {
     expect(w.findAll('[data-test="review-user-item"]')).toHaveLength(2);
   });
 
-  it("signale une liste impossible à charger", async () => {
-    const w = await mountList(vi.fn().mockRejectedValue(new Error("réseau")));
-    expect(document.body.querySelector(".el-message--error")).not.toBeNull();
-    expect(w.text()).toContain("Vous n'avez pas encore écrit d'avis.");
+  // Audit U-027 : un échec passait pour un état vide, sous un message éphémère.
+  it("des avis qui ne se chargent pas : l'échec est dit, « Réessayer » recharge", async () => {
+    const w = await mountList(
+      vi
+        .fn()
+        .mockRejectedValueOnce(new Error("réseau"))
+        .mockResolvedValue(page([review("r1")])),
+    );
+    await expectLoadErrorThenRetry(
+      document.body,
+      "Vous n'avez pas encore écrit d'avis.",
+    );
+    expect(w.findAll('[data-test="review-user-item"]')).toHaveLength(1);
   });
 });

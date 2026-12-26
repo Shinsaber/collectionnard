@@ -1,3 +1,4 @@
+import { expectLoadErrorThenRetry } from "../../../tests/loadError";
 import { flushPromises, mount } from "@vue/test-utils";
 import ElementPlus from "element-plus";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -92,6 +93,16 @@ describe("FriendLinksCard", () => {
     await flushPromises();
     expect(document.querySelector('[data-test="one-time-link"]')).toBeNull();
     expect(api.list).toHaveBeenCalledTimes(1);
+    w.unmount();
+  });
+
+  // Audit U-027 : un échec passait pour un état vide, sous un message éphémère.
+  it("des liens qui ne se chargent pas : l'échec est dit, « Réessayer » recharge", async () => {
+    api.list.mockResolvedValue([link()]);
+    api.list.mockRejectedValueOnce(new Error("réseau"));
+    const w = await mountCard();
+    await expectLoadErrorThenRetry(w.element, "Aucun lien");
+    expect(w.findAll('[data-test="friend-link"]')).toHaveLength(1);
     w.unmount();
   });
 });

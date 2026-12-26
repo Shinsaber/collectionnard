@@ -1,3 +1,4 @@
+import { expectLoadErrorThenRetry } from "../../../tests/loadError";
 import { flushPromises, mount } from "@vue/test-utils";
 import ElementPlus from "element-plus";
 import { createPinia, setActivePinia } from "pinia";
@@ -257,11 +258,13 @@ describe("ArticleSection", () => {
     expect(api.list).toHaveBeenCalledTimes(1);
   });
 
-  it("signale une liste impossible à charger", async () => {
-    api.list.mockRejectedValue(new Error("réseau"));
+  // Audit U-027 : un échec passait pour un état vide, sous un message éphémère.
+  it("des articles qui ne se chargent pas : l'échec est dit, « Réessayer » recharge", async () => {
+    api.list.mockRejectedValueOnce(new Error("réseau"));
     const w = await mountSection();
-    expect(document.body.querySelector(".el-message--error")).not.toBeNull();
-    expect(w.text()).toContain("Pas encore d'article sur cette fiche.");
     expect(w.emitted("count")).toBeUndefined();
+    await expectLoadErrorThenRetry(w.element, "Pas encore d'article");
+    expect(w.text()).toContain("Saison 2 annoncée");
+    expect(w.emitted("count")).toEqual([[1]]);
   });
 });

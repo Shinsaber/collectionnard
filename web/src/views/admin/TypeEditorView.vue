@@ -1,5 +1,13 @@
 <template>
   <AppSpinner v-if="loading" />
+  <!-- Jamais de formulaire vierge sur un type existant : l'enregistrer l'écraserait (audit U-027). -->
+  <LoadError
+    v-else-if="loadError"
+    :error="loadError"
+    :not-found-text="t('admin.shared.notFound')"
+    :back="{ to: back, label: t(cfg.listTitleKey) }"
+    @retry="load"
+  />
   <div v-else>
     <RouterLink
       :to="back"
@@ -84,6 +92,7 @@
 import { computed, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { onBeforeRouteLeave, useRoute, useRouter } from "vue-router";
+import { useLoad } from "@/composables/useLoad";
 import { useNotify } from "@/composables/useNotify";
 import { useConfirmDialog } from "@/composables/useConfirmDialog";
 import { useLang } from "@/composables/useLang";
@@ -91,6 +100,7 @@ import { useMetaTypes } from "@/stores/metaTypes";
 import { typeTitle } from "@/lib/schema";
 import { extractApiError } from "@/api/client";
 import AppSpinner from "@/components/common/AppSpinner.vue";
+import LoadError from "@/components/common/LoadError.vue";
 import PageHeader from "@/components/common/PageHeader.vue";
 import SchemaBuilder from "@/components/common/SchemaBuilder.vue";
 import TypeIdentityCard from "@/components/admin/TypeIdentityCard.vue";
@@ -115,7 +125,6 @@ const back = computed(() => ({
   path: cfg.value.listPath,
   query: route.query.from ? { page: route.query.from } : {},
 }));
-const loading = ref(true);
 const saving = ref(false);
 const form = ref<TypeForm>(formOf());
 const builderRef = ref<InstanceType<typeof SchemaBuilder> | null>(null);
@@ -150,17 +159,18 @@ const title = computed(
     ) || t("admin.shared.newType"),
 );
 
+const {
+  loading,
+  error: loadError,
+  load: loadType,
+} = useLoad(async () => {
+  const type = props.id ? await cfg.value.get(props.id) : null;
+  form.value = formOf(type);
+  builderRef.value?.resetFromSchema(form.value.attributes_schema);
+});
+
 async function load() {
-  loading.value = true;
-  try {
-    const type = props.id ? await cfg.value.get(props.id) : null;
-    form.value = formOf(type);
-    builderRef.value?.resetFromSchema(form.value.attributes_schema);
-  } catch (e) {
-    notifyError(e, t("admin.shared.notFound"));
-  } finally {
-    loading.value = false;
-  }
+  await loadType();
   // Le constructeur normalise le schéma à l'ouverture : l'instantané suit ce premier rendu.
   setTimeout(() => {
     saved.value = JSON.stringify(form.value);

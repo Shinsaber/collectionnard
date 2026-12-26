@@ -75,7 +75,6 @@ export default {
     confirmDeleteRelation: "Supprimer la relation avec « {label} » ?",
     relationDeleted: "Relation supprimée",
     relationsUnavailable: "Relations indisponibles",
-    collectionsUnavailable: "Collections indisponibles",
     notFound: "Item introuvable",
     information: "Informations",
     dataSources: "Licence et sources de ces données",
@@ -132,7 +131,6 @@ export default {
     collection: "Collection",
     contextAttributes: "Attributs contextuels",
     added: "Item ajouté à la collection",
-    collectionsUnavailable: "Collections indisponibles",
   },
   // Création d'une relation (RelationCreateDialog)
   relationCreate: {

@@ -1,3 +1,4 @@
+import { expectLoadErrorThenRetry } from "../../../tests/loadError";
 import { flushPromises, mount } from "@vue/test-utils";
 import ElementPlus from "element-plus";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -178,11 +179,13 @@ describe("LotLoansDialog", () => {
     w.unmount();
   });
 
-  it("signale une erreur de chargement sans casser le dialogue", async () => {
-    api.listLot.mockRejectedValue(new Error("réseau"));
+  // Audit U-027 : un échec passait pour un état vide, sous un message éphémère.
+  it("des prêts qui ne se chargent pas : l'échec est dit, « Réessayer » recharge", async () => {
+    api.listLot.mockResolvedValue(page(loans(1), 1));
+    api.listLot.mockRejectedValueOnce(new Error("réseau"));
     const w = await openDialog();
-    expect(cards()).toHaveLength(0);
-    expect(body().textContent).toContain("Aucun prêt pour ce lot.");
+    await expectLoadErrorThenRetry(body(), "Aucun prêt pour ce lot.");
+    expect(cards()).toHaveLength(1);
     w.unmount();
   });
 });

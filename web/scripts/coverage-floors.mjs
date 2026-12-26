@@ -9,12 +9,12 @@
 // 84 / 81 / 75 / 85, branches de src/lib 87. Lot D de l'audit du 2026-12-21 (2026-12-22) : branches 83, lignes 87,
 // src/lib instructions 92 et lignes 94 ; lot E (tests du store d'authentification et des relations de la fiche) :
 // instructions 86, fonctions 77. Version 1.0, lot 5 (2026-12-23) : branches de src/lib 89, fonctions 94 ;
-// lot 8b (2026-12-25) : branches 85 ; lot 8c (même jour) : fonctions 79.
+// lot 8b (2026-12-25) : branches 85 ; lot 8c (même jour) : fonctions 79. Chargements en échec (2026-12-26) : lignes 89.
 export const coverageFloors = {
   statements: 86,
   branches: 85,
   functions: 79,
-  lines: 87,
+  lines: 89,
   "src/lib/**": {
     statements: 92,
     branches: 89,

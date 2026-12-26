@@ -1,3 +1,4 @@
+import { expectLoadErrorThenRetry } from "../../../tests/loadError";
 import { flushPromises, mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import ElementPlus from "element-plus";
@@ -163,5 +164,20 @@ describe("PublicCollectionPage", () => {
     } as AxiosResponse);
     const w = await mountPage(() => Promise.reject(notFound));
     expect(w.find('[data-test="public-not-found"]').exists()).toBe(true);
+  });
+
+  // Audit U-027 : les lots de la page précédente restaient affichés, avec un message éphémère.
+  it("une page de lots qui ne se charge pas : l'échec est dit à sa place, « Réessayer » recharge", async () => {
+    const w = await mountPage(() => Promise.resolve(col));
+    const loadItems = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("réseau"))
+      .mockResolvedValue(page);
+    await w.setProps({ loadItems });
+    w.findComponent({ name: "ElPagination" }).vm.$emit("current-change", 2);
+    await flushPromises();
+    expect(w.text()).not.toContain("Amélie");
+    await expectLoadErrorThenRetry(w.element, "Cette collection est vide.");
+    expect(w.text()).toContain("Amélie");
   });
 });

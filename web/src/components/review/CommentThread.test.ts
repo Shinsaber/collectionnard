@@ -1,3 +1,4 @@
+import { expectLoadErrorThenRetry } from "../../../tests/loadError";
 import { flushPromises, mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import ElementPlus from "element-plus";
@@ -213,5 +214,15 @@ describe("CommentThread (I-2)", () => {
     await flushPromises();
     expect(w.find('[data-test="comment-form"]').exists()).toBe(false);
     expect(w.find('[data-test="comment-report"]').exists()).toBe(false);
+  });
+
+  // Audit U-027 : un échec passait pour un état vide, sous un message éphémère.
+  it("un fil qui ne se charge pas : l'échec est dit, « Réessayer » recharge", async () => {
+    api.list.mockResolvedValue({ data: [comment({})], total: 1 });
+    api.list.mockRejectedValueOnce(new Error("réseau"));
+    const w = mountThread();
+    await flushPromises();
+    await expectLoadErrorThenRetry(w.element, "Pas encore de commentaire.");
+    expect(w.findAll('[data-test="comment"]')).toHaveLength(1);
   });
 });

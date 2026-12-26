@@ -1,3 +1,4 @@
+import { expectLoadErrorThenRetry } from "../../tests/loadError";
 import { flushPromises, mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import ElementPlus, { ElPagination, ElTabs } from "element-plus";
@@ -430,5 +431,27 @@ describe("CollectionDetailView — état dans l'URL", () => {
     w.findComponent(ElTabs).vm.$emit("update:modelValue", "items");
     await flushPromises();
     expect(lastRouter.currentRoute.value.query).toEqual({});
+  });
+
+  it("les premiers lots ne se chargent pas : la collection ne paraît pas vide", async () => {
+    api.listItems.mockRejectedValueOnce(new Error("réseau"));
+    const w = await mountDetail();
+    await expectLoadErrorThenRetry(w.element, "Cette collection est vide.");
+    expect(w.findComponent(CollectionItemList).exists()).toBe(true);
+  });
+
+  // Audit U-027 : sous de nouveaux critères, les lots des précédents restaient affichés, avec un message éphémère.
+  it("une page de lots qui ne se charge pas : l'échec est dit à sa place, « Réessayer » recharge", async () => {
+    const w = await mountDetail();
+    api.listItems.mockRejectedValueOnce(new Error("réseau"));
+    w.findComponent(ElPagination).vm.$emit("current-change", 3);
+    await flushPromises();
+    expect(w.findComponent(CollectionItemList).exists()).toBe(false);
+    await expectLoadErrorThenRetry(w.element, "Cette collection est vide.");
+    expect(w.findComponent(CollectionItemList).exists()).toBe(true);
+    expect(api.listItems).toHaveBeenLastCalledWith(
+      "c1",
+      expect.objectContaining({ page: 3 }),
+    );
   });
 });

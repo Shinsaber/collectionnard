@@ -1,3 +1,4 @@
+import { expectLoadErrorThenRetry } from "../../../tests/loadError";
 import { flushPromises, mount } from "@vue/test-utils";
 import ElementPlus from "element-plus";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -112,10 +113,11 @@ describe("ProposalDiscussion", () => {
     expect(w.emitted("posted")).toBeUndefined();
   });
 
-  it("signale un fil impossible à charger", async () => {
-    api.comments.mockRejectedValue(new Error("réseau"));
+  // Audit U-027 : un échec passait pour un état vide, sous un message éphémère.
+  it("un fil qui ne se charge pas : l'échec est dit, « Réessayer » recharge", async () => {
+    api.comments.mockRejectedValueOnce(new Error("réseau"));
     const w = await mountDiscussion();
-    expect(document.body.querySelector(".el-message--error")).not.toBeNull();
-    expect(w.text()).toContain("Aucun message.");
+    await expectLoadErrorThenRetry(w.element, "Aucun message.");
+    expect(w.findAll("li")).toHaveLength(2);
   });
 });

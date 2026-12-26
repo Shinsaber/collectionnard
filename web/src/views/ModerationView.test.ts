@@ -887,8 +887,9 @@ describe("ModerationView", () => {
     api.pendingArticles.mockRejectedValue(new Error("réseau"));
     const w = await mountView();
     await openTab(w, "Articles à valider");
-    expect(errorShown()).toContain("réseau");
-    expect(w.find('[data-test="pending-articles-none"]').exists()).toBe(true);
+    // Audit U-027 : l'échec se dit dans l'onglet, sans « aucun article ».
+    expect(w.find('[data-test="load-error"]').text()).toContain("réseau");
+    expect(w.find('[data-test="pending-articles-none"]').exists()).toBe(false);
     w.unmount();
   });
 
