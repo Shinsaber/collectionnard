@@ -130,7 +130,7 @@ l'intégration. Valeurs : `server/coverage-floors.txt`.
 | Ensemble | **86 %** |
 | `internal/handler` | **84 %** |
 | `internal/store` | **84 %** |
-| `internal/external/connectors` | **85 %** |
+| `internal/external/connectors` | **87 %** |
 | `internal/dbmigrate` | **75 %** |
 | `config` | **71 %** |
 | Chacun des autres paquets de `internal/`, un nouveau compris | **90 %** |

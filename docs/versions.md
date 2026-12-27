@@ -30,6 +30,10 @@ leurs sauvegardes ne se restaurent pas ([exploitation](exploitation.md), § 6).
   lieu de paraître vide. L'éditeur de type ne s'ouvre plus vierge sur un type illisible, « Bien reçu » ne propose plus
   de retirer un cadeau faute de connaître les collections, et la fiche d'un item ne propose plus de donner un premier
   avis quand le sien est illisible.
+- **Import de séries** : une mini-série a ses épisodes au lieu d'une saison par épisode ; un épisode sans saison va en
+  saison 0 ; TVmaze complète les saisons partielles ; une saison ou un épisode venus de l'autre source ne sont plus créés
+  en double.
+- **Import de BD** : une œuvre créée depuis la BnF ne reçoit plus l'année de l'édition.
 - **Sources externes** : les limites publiées par Wikimedia en 2026 sont tenues (moins de 200 requêtes par minute, une à
   la fois), et le délai qu'une source demande après un refus est respecté. Un aperçu de film ou de série est un peu plus
   long.

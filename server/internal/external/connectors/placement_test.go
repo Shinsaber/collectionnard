@@ -76,8 +76,11 @@ func TestPlacement_SpinOffsAreWorks(t *testing.T) {
 	if relation(plan, freaksKey, rougeKey) != nil {
 		t.Error("« Rouge » is still an edition of the selected work")
 	}
-	if a := attrs(t, nodeByKey(t, plan, rouge).Attributes); a["start_year"] != 2013.0 || a["original_language"] != "fr" {
-		t.Errorf("new work = %v", a)
+	if a := attrs(t, nodeByKey(t, plan, rouge).Attributes); a["start_year"] != nil || a["original_language"] != "fr" {
+		t.Errorf("new work = %v: the record dates the edition, not the work", a)
+	}
+	if e := attrs(t, nodeByKey(t, plan, rougeKey).Attributes); e["start_year"] != 2013.0 {
+		t.Errorf("the edition keeps its year: %v", e)
 	}
 
 	universe := nodeByKey(t, plan, universeKey)

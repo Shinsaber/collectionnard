@@ -222,6 +222,8 @@ est propre aux livres.
 - **L'œuvre de chaque édition** est proposée et se change. Dans l'ordre : celle que l'édition a déjà au catalogue ;
   l'œuvre choisie, quand les titres concordent ; sinon une nouvelle œuvre au titre de l'édition. Les mots d'édition
   (« perfect », « intégrale »…) ne comptent pas dans la comparaison.
+- **L'année de début d'une œuvre créée depuis la BnF reste vide**, comme pour un roman : la notice date l'édition.
+  Glénat 1993 pour *Dragon Ball*, paru en 1984. L'édition, elle, garde son année.
 - **L'univers** est proposé quand Wikidata en donne un, ou dès que l'aperçu compte plusieurs œuvres. Il se change ou se
   retire.
 - **Rapprochement** : QID, ARK, ISBN pour un tome, nom pour un éditeur, titre pour une œuvre tirée d'une notice BnF. Une

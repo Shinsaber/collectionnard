@@ -122,6 +122,8 @@ const (
 	NoteReprint  = "reprint"   // another record of the edition has the same number, under another title
 	NoteVariant  = "variant"   // a collector, a limited edition… of a volume
 	NoteNoNumber = "no_number" // volume without a number in the BnF record
+	// NoteNumbering: episode whose number is another one's in the catalogue, or in a season the sources number differently.
+	NoteNumbering = "numbering"
 )
 
 // ExternalPlan is what the sources propose for a selection, matched against

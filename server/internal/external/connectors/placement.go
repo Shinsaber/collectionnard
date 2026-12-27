@@ -246,7 +246,9 @@ func (p *planner) existingWork(ctx context.Context, id uuid.UUID) (string, error
 	return p.existingNode(ctx, id, model.NodeWork, p.isPlacedWork)
 }
 
-// newWork adds a work described by the record of its edition, with its creators.
+// newWork adds a work described by the record of its edition, with its creators; without
+// its year: the record only dates the edition, a translation or a reissue (decision of the
+// maintainer of 2026-12-27).
 // Two editions of the same title share it.
 func (p *planner) newWork(set *bnf.Record, ark string, typeID uuid.UUID, title string) string {
 	lang := recordLanguage(set)
@@ -263,9 +265,6 @@ func (p *planner) newWork(set *bnf.Record, ark string, typeID uuid.UUID, title s
 			attrs["external_ids"] = map[string]any{"bnf_ark": works[0]}
 			keys = append(bnfKeys(works[0]), keys...)
 		}
-	} else if y, _ := bnf.Years(set.Get("100", "a")); y > 0 {
-		// Not for a novel: its year is the first publication, the record only dates the edition.
-		attrs["start_year"] = y
 	}
 	work := p.add(&node{
 		key: "work:" + typeID.String() + ":" + fold(title), role: model.NodeWork, typeID: typeID, attrs: attrs,

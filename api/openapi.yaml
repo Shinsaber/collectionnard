@@ -3750,13 +3750,13 @@ components:
           description: "`new` créé, `update` item existant dont des champs vides seront remplis, `unchanged` rien à ajouter."
         selected:
           type: boolean
-          description: Sélection par défaut (faux pour une réimpression ou un tome sans numéro).
+          description: Sélection par défaut (faux pour une réimpression, un tome sans numéro ou un épisode au numéro incertain).
         parent: { type: string, description: Clé du nœud dont il dépend (affichage en arbre). }
         source_url: { type: string, description: "Adresse de la fiche source ; vide pour un item du catalogue et pour un univers proposé." }
         note:
           type: string
-          enum: [reprint, variant, no_number]
-          description: "`reprint` un autre tome de l'édition a le même numéro sous un autre titre, `variant` version à part d'un tome (collector, édition limitée…), `no_number` numéro absent de la notice, à saisir."
+          enum: [reprint, variant, no_number, numbering]
+          description: "`reprint` un autre tome de l'édition a le même numéro sous un autre titre, `variant` version à part d'un tome (collector, édition limitée…), `no_number` numéro absent de la notice, à saisir, `numbering` épisode dont le numéro est déjà celui d'un autre, ou d'une saison que les sources numérotent autrement."
     ExternalRelation:
       type: object
       required: [relation_type_id, from, to, attributes]

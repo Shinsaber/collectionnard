@@ -325,11 +325,12 @@ racine, et [`docs/domaines/commun.md`](../docs/domaines/commun.md) pour le vocab
 - **Seul endroit qui connaît son domaine** : un profil trouve ses types par identifiant du paquet, puis par nom
   technique, et signale ceux qui manquent (409 `connector_unavailable`).
 - **Rapprochement** : par identifiant, puis par nom. Une personne se cherche aussi parmi les artistes, et inversement,
-  par identifiant seul (`matchPeople`). La source ne remplit que les champs vides.
+  par identifiant seul (`matchPeople`) ; une saison ou un épisode, par son numéro (`matchByNumber`). La source ne
+  remplit que les champs vides.
 - **Écriture** par `Store.ImportCatalog`, jamais directe.
 - **Fichiers communs** : `editions.go` (recherche d'éditions à la BnF), `placement.go` (œuvre de chaque édition et
   univers, BD et romans), `collections.go` (collections d'éditeur : zone 410 seule, jamais 225), `links.go` (liens des
-  fiches sources, fusionnés par URL).
+  fiches sources, fusionnés par URL). `series_seasons.go` range les épisodes d'une série.
 - **Ce qu'on ne prend pas** : tags et genres de MusicBrainz, résumés et images de TVmaze.
 - **Erreurs** : `InputError` → 400, entité inconnue → 404, source injoignable → 502 `external_unavailable`.
 - **Tests sans réseau** : `connectorstest.NewSources(t)` et les réponses enregistrées de `connectors/testdata/`.

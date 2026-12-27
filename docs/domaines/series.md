@@ -54,7 +54,7 @@ flowchart LR
 - **Le numéro d'un épisode est sur le lien seulement.** Il dépend de la saison qui le contient. Sur l'item, « 5. Titre »
   s'afficherait au rang 2 d'une saison DVD. Le libellé d'un épisode est donc son titre.
 - **L'ordre de référence est la première diffusion**, directement sous la série. La saison 0 réunit les épisodes
-  spéciaux.
+  spéciaux, et ceux dont aucune source ne dit la saison.
 - **Un autre ordre est un item** (`EpisodeOrder`) qui possède ses propres saisons, avec leur nom et leur image. Il mène
   aux mêmes épisodes.
 - **Deux relations vers l'épisode.** Seule `contains_episode` compte dans la complétude : un épisode possédé ne compte
@@ -110,8 +110,8 @@ Licences et accès : [sources-externes.md](../sources-externes.md).
 | --- | --- | --- | --- |
 | Série | `P31` série télévisée (six classes), `P580` début (à défaut `P577`), `P582` fin, qui rend la série « terminée », `P2437` saisons, `P1113` épisodes, `P495` pays, `P364` langue, `P345` IMDb, `P8600` TVmaze, `P136` genres | `lookup/shows?imdb=` : état de parution, si TVmaze est interrogé | — |
 | Diffuseurs | `P449` diffuseur d'origine, de la série et de ses saisons ; années en `P580` / `P582` ; pays `P17` | — | — |
-| Saisons | `P527` de la série (rang `P1545`), 60 au plus ; année, `P1113` épisodes | `shows/{id}/seasons` | — |
-| Épisodes | `P527` de la saison (rang `P1545`), libellés fr et en, `P577` date, `P2047` durée | `shows/{id}/episodes`, titres anglais | — |
+| Saisons | `P527` de la série (rang `P1545`) de classe saison (télévisée, d'anime, de web-série), 60 au plus ; année, `P1113` épisodes | `shows/{id}/seasons` | — |
+| Épisodes | `P527` de la saison (rang `P1545`), ou de la série elle-même ; libellés fr et en, `P577` date, `P2047` durée | `shows/{id}/episodes`, titres anglais | — |
 | Générique | `P170` création, `P161` interprétation | — | — |
 | Coffrets | — | — | Notices vidéo, par titre ou EAN ; saisons lues en 200 `$h`, `$i` et `$e` |
 
@@ -124,13 +124,32 @@ connecteurs est décrit dans [sources-externes.md](../sources-externes.md) ; voi
    saison 1 »), ou trouvés par titre ou code-barres.
 2. **Aperçu** : la série, ses diffuseurs, ses saisons et leurs épisodes, les créateurs et dix premiers interprètes, le
    coffret et son éditeur. Le coffret est lié à chaque épisode de ses saisons : « Saison finale » désigne la dernière,
-   « L'intégrale de la série » toutes. Le disque et le rang de chaque épisode restent à saisir.
-3. **Épisodes manquants** : TVmaze est interrogé si la série a un identifiant IMDb et qu'une saison entière n'a pas
-   d'épisode sur Wikidata. Une saison inconnue de Wikidata est créée depuis TVmaze. Une saison partielle n'est pas
-   complétée ; les épisodes spéciaux sont écartés. Si TVmaze ne répond pas, l'aperçu se fait avec Wikidata seul et dit
-   que ces épisodes manquent : le refaire plus tard les ajoute.
-4. **Coffret choisi seul** : la série est retrouvée sur Wikidata si son libellé français ou anglais est le titre du
+   « L'intégrale de la série » toutes, sauf la saison 0. Le disque et le rang de chaque épisode restent à saisir.
+3. **Épisodes sans saison** : Wikidata donne souvent à la série elle-même ses épisodes, surtout pour une mini-série. Ils
+   vont en saison 1 si la série n'a pas de vraie saison, en saison 0 sinon ; mais dans leur saison, quand TVmaze la
+   connaît. Un film ou une série dérivée, « partie » de la série eux aussi, sont écartés.
+4. **Épisodes manquants** : TVmaze est interrogé si la série a un identifiant IMDb, sauf quand Wikidata a tous les
+   épisodes qu'il annonce (`P1113`) pour chacune de ses saisons. Il n'ajoute que les numéros absents, et les saisons que
+   Wikidata ne connaît pas ; ses épisodes spéciaux sont écartés. Si les deux sources numérotent une saison autrement,
+   ces ajouts sont décochés, marqués « numéro à vérifier ». Si TVmaze ne répond pas, l'aperçu se fait avec Wikidata seul
+   et dit que des épisodes peuvent manquer : le refaire plus tard les ajoute.
+
+```mermaid
+flowchart TD
+    part["Partie d'une série sur Wikidata"] --> kind{"Sa classe ?"}
+    kind -->|"saison"| season["Saison, avec ses épisodes"]
+    kind -->|"épisode"| known{"TVmaze connaît<br/>sa saison ?"}
+    kind -->|"film, série, autre"| out["Écartée"]
+    known -->|"oui"| its["Dans cette saison"]
+    known -->|"non"| real{"La série a de<br/>vraies saisons ?"}
+    real -->|"non"| one["Saison 1"]
+    real -->|"oui"| zero["Saison 0"]
+```
+
+5. **Coffret choisi seul** : la série est retrouvée sur Wikidata si son libellé français ou anglais est le titre du
    coffret.
-5. **Rapprochement** : la série par QID ou ARK ; une saison et un épisode par l'identifiant de leur source (QID ou
-   TVmaze) ; un coffret par ARK ; un diffuseur par son QID, sinon par son nom. L'identifiant IMDb ne sert pas à
+6. **Rapprochement** : la série par QID ou ARK ; une saison par l'identifiant de sa source (QID ou TVmaze), sinon par son
+   numéro dans la série ; un épisode par cet identifiant, sinon par son numéro dans la saison **et** sa date (à un jour
+   près) ou son titre. Un épisode dont le numéro est pris par un autre est décoché, marqué « numéro à vérifier ».
+   Un coffret se rapproche par ARK ; un diffuseur par son QID, sinon par son nom. L'identifiant IMDb ne sert pas à
    rapprocher.

@@ -116,6 +116,20 @@ describe("ExternalPlanView", () => {
     );
   });
 
+  // Décision du 2026-12-27 : un épisode au numéro incertain est décoché, et dit pourquoi.
+  it("signale un numéro à vérifier", async () => {
+    const w = await mountPlan();
+    await w.setProps({
+      plan: {
+        ...dragonBallPlan,
+        nodes: dragonBallPlan.nodes.map((n) =>
+          n.note ? { ...n, note: "numbering" as const } : n,
+        ),
+      },
+    });
+    expect(rowOf(w, "2. Dragon Ball").text()).toContain("Numéro à vérifier");
+  });
+
   // Origine : relecture de la documentation de la 1.0. L'aperçu se fait sans TVmaze quand elle ne répond pas.
   it("dit la source d'appoint qui n'a pas répondu", async () => {
     const w = await mountPlan();

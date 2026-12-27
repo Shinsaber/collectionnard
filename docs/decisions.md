@@ -178,6 +178,13 @@ Les modèles sont décrits dans [domaines/](domaines/). Voici ce qui les expliqu
   accès et les sources écartées sont dans [sources-externes.md](sources-externes.md).
 - **Le schéma reste le nôtre** : on ne calque pas le modèle d'une source.
 - **Rapprocher par identifiant** avant tout. Un artiste ou une personne n'est jamais rapproché par son nom.
+- **Une saison se rapproche aussi par son numéro, un épisode par son numéro et sa date ou son titre** (2026-12-27) : deux
+  sources décrivent la même série, et l'épisode de l'une revenait en double chez l'autre. Le numéro seul ne suffit pas
+  pour un épisode : dans le doute, il est proposé décoché.
+- **Un épisode sans saison** va en saison 1 si la série n'a pas de vraie saison, en saison 0 sinon (2026-12-27).
+- **TVmaze complète une saison partielle**, et plus seulement une saison vide (2026-12-27).
+- **Une œuvre créée depuis une notice BnF n'a pas d'année** (2026-12-27) : la notice date l'édition, et aucun import ne
+  corrige ensuite une année fausse.
 - **Un item déjà au catalogue n'est complété que dans ses champs vides.** L'import passe en tout ou rien, après une
   simulation.
 - **L'œuvre de chaque édition et l'univers sont proposés**, à vérifier dans l'aperçu. Aucune source ne dit de façon sûre
@@ -682,6 +689,8 @@ Ce qui reste avant d'ouvrir une instance au public est dans [cadre-legal.md](cad
 - La page d'un item n'est pas ouverte aux visiteurs : ils lisent les avis depuis un profil.
 - Un signalement clos par la suppression de son contenu ne laisse pas de trace au journal de modération.
 - Aucun connecteur ne remplit un ordre d'épisodes ni une adaptation (`adapted_as`).
+- Un épisode importé en saison 0, que Wikidata range plus tard dans sa saison, se retrouve dans les deux : un import
+  ajoute des liens, il n'en retire pas.
 
 ### Reporté
 

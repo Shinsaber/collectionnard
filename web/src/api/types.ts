@@ -1360,7 +1360,7 @@ export interface ExternalNode {
   parent?: string;
   /** Vide pour un item du catalogue et pour un univers proposé. */
   source_url: string;
-  note?: "reprint" | "variant" | "no_number";
+  note?: "reprint" | "variant" | "no_number" | "numbering";
 }
 
 export interface ExternalRelation {

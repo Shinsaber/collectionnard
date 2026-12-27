@@ -246,7 +246,7 @@ export default {
       series: {
         title: "Séries",
         intro:
-          "Recherchez une série sur Wikidata : ses diffuseurs, ses saisons et ses épisodes sont proposés (TVmaze complète les saisons sans épisodes sur Wikidata). Ses coffrets DVD et Blu-ray sont listés depuis la BnF, ou trouvés par leur code-barres, puis reliés aux épisodes qu'ils contiennent. Simulez puis validez. Les éléments déjà présents gardent leurs valeurs : seuls leurs champs vides sont complétés.",
+          "Recherchez une série sur Wikidata : ses diffuseurs, ses saisons et ses épisodes sont proposés (TVmaze ajoute ceux que Wikidata n'a pas). Ses coffrets DVD et Blu-ray sont listés depuis la BnF, ou trouvés par leur code-barres, puis reliés aux épisodes qu'ils contiennent. Simulez puis validez. Les éléments déjà présents gardent leurs valeurs : seuls leurs champs vides sont complétés.",
         workTitle: "Série (Wikidata)",
         workPlaceholder: "Titre de la série, ex. Breaking Bad",
         editionTitle: "Coffrets (BnF)",
@@ -331,12 +331,13 @@ export default {
     },
     unavailableSources: {
       tvmaze:
-        "TVmaze ne répond pas : les épisodes des saisons qui n'en ont pas sur Wikidata manquent à cet aperçu. Refaites-le plus tard pour les ajouter.",
+        "TVmaze ne répond pas : des épisodes absents de Wikidata peuvent manquer à cet aperçu. Refaites-le plus tard pour les ajouter.",
     },
     notes: {
       reprint: "Même numéro",
       variant: "Version à part",
       no_number: "Sans numéro",
+      numbering: "Numéro à vérifier",
     },
     edit: {
       button: "Corriger {name}",

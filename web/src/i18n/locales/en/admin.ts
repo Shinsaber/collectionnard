@@ -245,7 +245,7 @@ const en: typeof fr = {
       series: {
         title: "Series",
         intro:
-          "Search a series on Wikidata: its broadcasters, seasons and episodes are proposed (TVmaze fills in the seasons without episodes on Wikidata). Its DVD and Blu-ray box sets are listed from the BnF, or found by barcode, then linked to the episodes they contain. Simulate, then confirm. Items already in the catalogue keep their values: only their empty fields are filled in.",
+          "Search a series on Wikidata: its broadcasters, seasons and episodes are proposed (TVmaze adds those Wikidata lacks). Its DVD and Blu-ray box sets are listed from the BnF, or found by barcode, then linked to the episodes they contain. Simulate, then confirm. Items already in the catalogue keep their values: only their empty fields are filled in.",
         workTitle: "Series (Wikidata)",
         workPlaceholder: "Series title, e.g. Breaking Bad",
         editionTitle: "Box sets (BnF)",
@@ -330,12 +330,13 @@ const en: typeof fr = {
     },
     unavailableSources: {
       tvmaze:
-        "TVmaze is not answering: the episodes of the seasons that have none on Wikidata are missing from this preview. Run it again later to add them.",
+        "TVmaze is not answering: episodes Wikidata lacks may be missing from this preview. Run it again later to add them.",
     },
     notes: {
       reprint: "Same number",
       variant: "Other version",
       no_number: "No number",
+      numbering: "Check the number",
     },
     edit: {
       button: "Correct {name}",

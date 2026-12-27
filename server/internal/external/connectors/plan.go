@@ -289,8 +289,7 @@ func (p *planner) matchItems(ctx context.Context) error {
 		}
 	}
 
-	owner := map[uuid.UUID]string{} // item id → key of the node that owns it
-	kept := p.nodes[:0]
+	taken := map[uuid.UUID]bool{}
 	for _, n := range p.nodes {
 		for _, k := range n.keys {
 			if it := found[groupOf(n, k)][k.value]; it != nil {
@@ -298,9 +297,18 @@ func (p *planner) matchItems(ctx context.Context) error {
 				if k.typeID != uuid.Nil {
 					p.becomes(n, k.typeID)
 				}
+				taken[it.ID] = true
 				break
 			}
 		}
+	}
+	if err := p.matchByNumber(ctx, taken); err != nil {
+		return err
+	}
+
+	owner := map[uuid.UUID]string{} // item id → key of the node that owns it
+	kept := p.nodes[:0]
+	for _, n := range p.nodes {
 		if n.existing != nil {
 			if first, ok := owner[n.existing.ID]; ok {
 				p.alias[n.key] = first

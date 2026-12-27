@@ -19,7 +19,7 @@ pas des conditions propriétaires ou non commerciales. Voir [décisions, § 3](d
 | Films (`video`) | `films` | Wikidata (CC0) | Le film et son générique |
 | | | BnF (Licence Ouverte) | Les éditions vidéo, leurs éditeurs et collections ; à défaut, le film et son générique |
 | Séries (`tv`) | `series` | Wikidata (CC0) | La série, ses diffuseurs, saisons, épisodes, créateurs et interprètes |
-| | | TVmaze (CC BY-SA) | Les épisodes des saisons qui n'en ont aucun sur Wikidata, l'état de parution |
+| | | TVmaze (CC BY-SA) | Les épisodes que Wikidata n'a pas, l'état de parution |
 | | | BnF (Licence Ouverte) | Les coffrets, reliés aux épisodes des saisons qu'ils contiennent |
 | Jeux vidéo (`games`) | `games` | Wikidata (CC0) | Le jeu, sa saga, son équipe, son jeu d'origine, ses sociétés, ses plateformes et leurs constructeurs |
 | | | BnF (Licence Ouverte) | Les éditions françaises, leurs sociétés et leur plateforme |
@@ -141,7 +141,7 @@ l'attente, personne n'interroge cette source.
 | Tomes lus par édition | 1 000 |
 | Pistes par parution | 1 000 ; au-delà, l'aperçu est refusé |
 | Interprètes (films, séries) | 10 proposés, les 5 premiers cochés |
-| Saisons d'une série | 60 |
+| Saisons d'une série ; parties lues sur Wikidata | 60 ; 600 |
 | Équipe d'un jeu ; constructeurs d'une plateforme | 10 ; 3 |
 | Artistes d'un album lus en détail | 5 |
 
@@ -390,9 +390,15 @@ Modèle et correspondance des champs : [séries](domaines/series.md) ; coffrets 
 - **Couverture Wikidata** : Breaking Bad, Kaamelott (459 épisodes), Lupin ont tous leurs épisodes ; Le Bureau des
   légendes et Dix pour cent n'en ont aucun (50 et 24 épisodes repris de TVmaze), Engrenages un seul sur 75. La durée
   `P2047` est parfois fausse (un épisode de Kaamelott de trois minutes noté 174 minutes) : reprise telle quelle.
-- **Recours à TVmaze** : seulement si la série a un identifiant IMDb (`P345`) et qu'une de ses saisons, ou elle-même,
-  n'a aucun épisode sur Wikidata. Une saison qui en a un seul n'est pas complétée. Une saison inconnue de Wikidata est
-  alors créée depuis TVmaze.
+- **Parties d'une série** (2026-12-27) : `P527` donne environ 92 % de saisons pour une série télévisée, mais plus de
+  80 % d'épisodes pour une mini-série ; s'y mêlent films, personnes et séries dérivées. Seules comptent les classes de
+  saison (`Q3464665`, `Q100269041` anime, `Q61704031` web-série) et d'épisode (`Q21191270`, `Q102364578` et
+  `Q106845592` anime, `Q116048824` animation).
+- **Recours à TVmaze** : si la série a un identifiant IMDb (`P345`), sauf quand chacune de ses saisons a sur Wikidata
+  autant d'épisodes que `P1113` en annonce. Sur 5 143 saisons qui ont un total et des épisodes, 375 sont incomplètes ;
+  5 102 autres ont des épisodes sans total.
+- **Même épisode chez les deux sources** : au même numéro, 306 des 308 épisodes datés des deux côtés ont la même date
+  (Breaking Bad, The Office, Le Trône de fer). Monogatari, découpé autrement par TVmaze, est proposé décoché.
 - **Coût** : la série, ses saisons, puis épisodes, diffuseurs et personnes par lots de 50 entités. Un aperçu de Breaking
   Bad (62 épisodes) prenait ≈ 4 s le 2026-10-17, avant tout espacement ; TVmaze ajoute quatre requêtes (série par
   IMDb et sa redirection, saisons, épisodes).

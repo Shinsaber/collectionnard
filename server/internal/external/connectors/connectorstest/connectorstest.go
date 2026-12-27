@@ -353,12 +353,13 @@ func (c *Catalog) GetItem(_ context.Context, id uuid.UUID) (*model.Item, error) 
 	return nil, external.ErrNotFound
 }
 
-// ListItemRelations returns the relations of an item with their source.
+// ListItemRelations returns the relations of an item with both ends.
 func (c *Catalog) ListItemRelations(ctx context.Context, id uuid.UUID, typeID *uuid.UUID) ([]model.ItemRelation, error) {
 	var out []model.ItemRelation
 	for _, r := range c.Relations {
 		if (r.SourceItemID == id || r.TargetItemID == id) && (typeID == nil || r.RelationTypeID == *typeID) {
 			r.SourceItem, _ = c.GetItem(ctx, r.SourceItemID)
+			r.TargetItem, _ = c.GetItem(ctx, r.TargetItemID)
 			out = append(out, r)
 		}
 	}
