@@ -101,7 +101,7 @@ démarrage.
 | `UPLOAD_STORAGE_QUOTA` | 1 Gio | Par compte en tout, admins exemptés |
 | `UPLOAD_PURGE_INTERVAL` | 24h | Purge des images inutilisées ; `0` la désactive |
 | `EXTERNAL_USER_AGENT` | `DefaultExternalUserAgent` | User-Agent envoyé aux sources externes |
-| `CATALOG_LICENSE` | vide | Licence écrite dans l'export du catalogue : `CC0-1.0`, `CC-BY-4.0` ou `CC-BY-SA-4.0` |
+| `CATALOG_LICENSE` | vide | Licence écrite dans l'export du catalogue : `CC-BY-SA-4.0`, ou rien |
 | `LOG_DIR` | vide | Vide : sortie standard ; sinon un fichier par jour |
 | `LOG_RETENTION_DAYS` | 183 | Durée des fichiers de `LOG_DIR` |
 | `LOG_FORMAT`, `LOG_LEVEL` | json, info | `LOG_FORMAT=text` en développement |
@@ -179,9 +179,9 @@ l'image) et décrite dans le README, sinon le garde `config/deploy_test.go` éch
   `refuseReservedName` le vérifie **après** l'`INSERT`, ce qui ferme la course avec une suppression simultanée.
 - **Compte « membre supprimé »** (`users.ghost`, `ensureGhost`) : il porte les contributions anonymisées. **Toute
   nouvelle requête qui liste ou adresse un compte ajoute `NOT ghost`.**
-- **Suppression** (`DeleteAccount`) : identifiants copiés dans `closed_accounts`, nom réservé, contributions anonymisées
-  ou effacées, puis `DELETE FROM users` et les règles du schéma. Elle s'écrit au journal (`account deleted`) pour être
-  refaite après une restauration ([`docs/exploitation.md`](../docs/exploitation.md)).
+- **Suppression** (`DeleteAccount`) : identifiants copiés dans `closed_accounts` (jamais le mot de passe), nom réservé,
+  contributions anonymisées ou effacées, puis `DELETE FROM users` et les règles du schéma. Elle s'écrit au
+  journal (`account deleted`) pour être refaite après une restauration ([`docs/exploitation.md`](../docs/exploitation.md)).
 
 ## Données personnelles et traces
 

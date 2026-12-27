@@ -3419,7 +3419,7 @@ components:
           description: Informatif, ignoré à l'import.
         license:
           type: string
-          enum: [CC0-1.0, CC-BY-4.0, CC-BY-SA-4.0]
+          enum: [CC-BY-SA-4.0]
           description: |
             Licence des données du catalogue (`CATALOG_LICENSE`, Phase 8) ; absente quand l'instance n'en déclare
             aucune. Les données reprises de sources ouvertes gardent la leur, nommée avec sa date dans l'attribut
@@ -4449,8 +4449,8 @@ paths:
         des avis, commentaires, articles et réactions : effacés (un commentaire garde sa place vide dans son fil), ou,
         à faux, anonymisés — rattachés au compte « membre supprimé », toujours comptés dans les moyennes, sans rien qui
         les relie entre eux. Les contributions au catalogue restent sans auteur ; les signalements restent à la
-        modération ; le nom d'utilisateur et l'e-mail du compte sont gardés cinq ans, l'empreinte de son mot de passe un an
-        (obligation de l'hébergeur, décret n° 2021-1362) ; le nom reste en outre réservé un an, pour que personne ne le
+        modération ; l'e-mail du compte est gardé cinq ans, son nom d'utilisateur un an (obligation de l'hébergeur, décret
+        n° 2021-1362), son mot de passe n'est pas gardé ; le nom reste en outre réservé un an, pour que personne ne le
         reprenne (audit S-023) ; le reste part avec lui.
         Les sessions sont closes. Permise même quand une nouvelle version des conditions attend d'être acceptée : qui
         les refuse peut partir (`TermsPending`, audit S-026).
@@ -5168,8 +5168,8 @@ paths:
       description: |
         **Admin uniquement** (Phase 8, lot 2) : supprime un compte et **efface** ses avis, commentaires (réduits à leur
         place vide dans leur fil) et articles ; ses signalements restent à la modération, sous le compte « membre
-        supprimé ». Son nom d'utilisateur et son e-mail sont gardés cinq ans, l'empreinte de son mot de passe un an (obligation
-        de l'hébergeur), son nom reste réservé un an (audit S-023), le reste part avec lui (collections,
+        supprimé ». Son e-mail est gardé cinq ans, son nom d'utilisateur un an (obligation de l'hébergeur), ce nom reste
+        réservé un an (audit S-023), le reste part avec lui (mot de passe, collections,
         lots, prêts, cadeaux réservés, amis, notifications…). Un admin supprime son propre compte par `DELETE /me`.
       operationId: deleteUser
       parameters:

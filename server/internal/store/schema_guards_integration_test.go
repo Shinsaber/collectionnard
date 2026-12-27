@@ -104,12 +104,11 @@ func TestPersonalDataIsMapped(t *testing.T) {
 // map got wrong once (audit C-024: « gardé un an » for a name and an e-mail kept five years).
 func TestClosedAccountColumnsReferToClosedAccounts(t *testing.T) {
 	conn := schemaConn(t)
-	// Same name in both tables, plus the two the copy renames.
+	// Same name in both tables, plus the id, which the copy renames.
 	rows, err := conn.Query(ctx, `
 		SELECT 'users.' || u.column_name FROM information_schema.columns u
 		JOIN information_schema.columns c ON c.table_schema = 'public' AND c.table_name = 'closed_accounts'
-			AND c.column_name = CASE u.column_name WHEN 'id' THEN 'user_id' WHEN 'password' THEN 'password_hash'
-				ELSE u.column_name END
+			AND c.column_name = CASE u.column_name WHEN 'id' THEN 'user_id' ELSE u.column_name END
 		WHERE u.table_schema = 'public' AND u.table_name = 'users'
 		ORDER BY 1`)
 	if err != nil {

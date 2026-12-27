@@ -20,7 +20,7 @@ export default {
     restored: "The content has been restored since.",
     openItem: "Open the item",
     redress:
-      "You can contest this decision below: another moderator, or an admin, examines it again. You can also turn to a certified out-of-court dispute settlement body, or to the courts.",
+      "You can contest this decision below: another moderator, or an admin, examines it again. You can also turn to the courts.",
     unknown: "No moderation decision concerns this content.",
   },
   appeal: {

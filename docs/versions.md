@@ -35,9 +35,14 @@ leurs sauvegardes ne se restaurent pas ([exploitation](exploitation.md), § 6).
   long.
 - **Textes légaux** : les modèles disent le navigateur gardé dans les journaux, l'auteur d'un avis anonyme montré à la
   modération s'il est signalé, la durée réelle d'une session et le signalement d'un profil. Leurs références sont
-  relues : l'injonction de conservation en vigueur est le décret n° 2026-920.
-- **Nettoyage** : une seule migration. Les décisions des phases et des audits sont réunies dans un seul document, les
-  modèles des domaines illustrés de schémas.
+  relues : l'injonction de conservation en vigueur est le décret n° 2026-920. Ils ne citent plus que la justice comme
+  recours extérieur.
+- **Compte fermé** : son mot de passe n'est plus gardé, son nom d'utilisateur ne l'est plus qu'un an ; seule l'adresse
+  électronique reste cinq ans.
+- **Licence du catalogue** : `CATALOG_LICENSE` n'accepte plus que `CC-BY-SA-4.0`. Le serveur refuse de démarrer avec
+  `CC0-1.0` ou `CC-BY-4.0`.
+- **Nettoyage** : une seule migration. Les décisions des phases et des audits sont réunies dans un
+  seul document, les modèles des domaines illustrés de schémas.
 
 ## 0.9.0 — 2026-12-20
 

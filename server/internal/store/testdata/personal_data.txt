@@ -12,10 +12,10 @@
 
 # Le compte lui-même.
 users.id                      | copié dans closed_accounts (user_id), qui le garde cinq ans (décision 6) ; exporté
-users.username                | copié dans closed_accounts, cinq ans, et réservé un an dans reserved_usernames ; exporté
+users.username                | copié dans closed_accounts, un an, et réservé un an dans reserved_usernames ; exporté
 users.email                   | copiée dans closed_accounts, cinq ans, lecture en base seule (décision 6) ; une adresse remplacée reste un an dans content_traces.previous_email (audit C-026) ; exportée
 users.created_at              | copiée dans closed_accounts, cinq ans ; exportée
-users.password                | empreinte bcrypt copiée dans closed_accounts (password_hash), effacée un an après la fermeture ; jamais exporté
+users.password                | empreinte bcrypt supprimée avec le compte (décision 14) ; jamais exporté
 users.role                    | supprimé ; exporté
 users.display_name            | supprimé ; exporté
 users.bio                     | supprimée ; exportée
@@ -30,12 +30,11 @@ users.terms_accepted_at       | copiée dans closed_accounts, cinq ans, preuve d
 users.sessions_valid_after    | date avant laquelle les jetons d'accès du compte sont refusés, posée par un nouveau mot de passe (audit S-022) ; supprimée ; exportée
 users.ghost                   | vrai pour le seul compte « membre supprimé », qui reçoit les contributions anonymisées ; jamais exporté
 
-# Identifiants d'un compte fermé (décision 6 ; décret n° 2021-1362, décisions du 2026-11-23) : nom et e-mail cinq ans
-# (identité civile), empreinte du mot de passe un an ; sans clé étrangère, le compte n'existant plus.
+# Identifiants d'un compte fermé (décision 6 ; décret n° 2021-1362, décisions 13 et 14) : e-mail cinq ans (identité
+# civile), nom d'utilisateur un an ; sans clé étrangère, le compte n'existant plus.
 closed_accounts.user_id           | gardé cinq ans après la fermeture (RunRetention) ; jamais exporté (compte fermé)
-closed_accounts.username          | gardé cinq ans après la fermeture, ce qui relie l'e-mail au compte ; jamais exporté (compte fermé)
+closed_accounts.username          | effacé un an après la fermeture (art. 3) ; jamais exporté (compte fermé)
 closed_accounts.email             | gardée cinq ans après la fermeture (art. 2), lecture en base seule ; jamais exportée (compte fermé)
-closed_accounts.password_hash     | empreinte du dernier mot de passe, effacée un an après la fermeture (art. 3) ; jamais exportée
 closed_accounts.created_at        | gardée cinq ans après la fermeture ; jamais exportée (compte fermé)
 closed_accounts.terms_version     | gardée cinq ans, preuve de l'acceptation des conditions ; jamais exportée (compte fermé)
 closed_accounts.terms_accepted_at | gardée cinq ans, preuve de l'acceptation des conditions ; jamais exportée (compte fermé)

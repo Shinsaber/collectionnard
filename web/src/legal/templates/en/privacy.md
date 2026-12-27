@@ -23,9 +23,8 @@
   former holder (legitimate interest).
 - **Identification of content authors**: for each content created, changed or deleted (changes to the catalogue
   included), the IP address, date and type of operation; the same for each change of email address, with the former
-  address, and of password; for a closed account, its username, email address and the
-  hash of its last password. Legal obligation of the host (French LCEN, article 6; decrees no. 2021-1362 and
-  2026-920): this data is disclosed only at the request of a judicial authority.
+  address, and of password; for a closed account, its username and email address. Legal obligation of the
+  host (French LCEN, article 6; decrees no. 2021-1362 and 2026-920): this data is disclosed only at the request of a judicial authority.
 
 No data is sold, used for advertising or profiling, or subject to an automated decision.
 
@@ -41,8 +40,9 @@ identity nor your IP address.
 - Account and content: as long as the account exists. When it is deleted, your reviews, comments and articles are
   erased or anonymised, as you choose; your catalogue contributions remain, without your name.
 - Traces of the creation, change or deletion of content, of a change of email address (former address included) or
-  of password, hash of the password of a closed account: one year.
-- Username and email address of a closed account: five years (civil identity, decree no. 2021-1362, article 2).
+  of password, username of a closed account: one year.
+- Email address of a closed account: five years (civil identity, decree no. 2021-1362, article 2). Its password is not
+  kept.
 - Username of a deleted account, reserved: one year (an administrator can release it sooner, at the request of its
   former holder).
 - Technical logs: six months.

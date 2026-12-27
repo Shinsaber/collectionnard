@@ -39,8 +39,7 @@ nuire au service ou à ses membres.
   manifestement illicite est masqué, et son auteur en est averti : la notification mène à l'exposé de la décision
   (motif, fondement — règle de ces conditions ou contenu illicite —, voies de recours).
 - Vous pouvez contester une décision depuis cet exposé (« Contester ») : un autre modérateur, ou un administrateur, la
-  réexamine et vous répond. Vous pouvez aussi saisir un organe de règlement extrajudiciaire des litiges certifié, ou
-  la justice.
+  réexamine et vous répond. Vous pouvez aussi saisir la justice.
 - En cas de manquements graves ou répétés, un compte peut être désactivé ; son titulaire en lit le motif à la
   connexion.
 - Un contenu qui laisse craindre une infraction menaçant la vie ou la sécurité de personnes est transmis aux

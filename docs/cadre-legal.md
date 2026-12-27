@@ -129,8 +129,8 @@ Ce que l'application détient et fait aujourd'hui, au regard des obligations du 
   - identifiant, pseudonymes et données qui servent à vérifier ou modifier le mot de passe (art. 3) : **un an** après la
     clôture du compte. Ces dernières sont les moyens de récupérer le compte, **pas** le mot de passe ni une donnée
     d'authentification ([Conseil d'État, 30 juin 2023, n°
-    459724](https://www.conseil-etat.fr/fr/arianeweb/CE/decision/2023-06-30/459724), point 11) : les décisions 13 et 14
-    sont à revoir ([decisions.md](decisions.md) § 12) ;
+    459724](https://www.conseil-etat.fr/fr/arianeweb/CE/decision/2023-06-30/459724), point 11) : l'empreinte part avec le
+    compte (décision 14) ;
   - pour chaque opération de création d'un contenu, l'identifiant de la connexion à son origine et les protocoles
     employés (art. 5, 2°) : **un an** ; le port source n'est exigé que des fournisseurs d'accès (art. 5, 1°, c) ;
   - en cas d'injonction du Premier ministre, renouvelée chaque année depuis le décret n° 2021-1363 (en vigueur : décret
@@ -175,7 +175,7 @@ non expiré.
 | Compte actif et ce qu'il contient | Tant que le compte existe | Contrat |
 | Compte inactif | Pas de suppression automatique : aucun moyen de prévenir le membre (pas d'e-mail) | À revoir avec un SMTP |
 | Compte désactivé par la modération | Jusqu'à sa suppression par un admin, ou par une demande d'effacement du membre (RGPD), reçue au contact puisqu'il ne peut plus se connecter | Intérêt légitime |
-| Identifiants d'un compte fermé (nom, e-mail, dates) | 5 ans après la fermeture ; empreinte du mot de passe : 1 an (décisions 13 et 14) | Obligation légale (LCEN) |
+| Identifiants d'un compte fermé | Adresse électronique et dates : 5 ans après la fermeture ; nom d'utilisateur : 1 an (décision 13) ; mot de passe : effacé avec le compte (décision 14) | Obligation légale (LCEN) |
 | Nom réservé d'un compte supprimé | 1 an ([decisions.md](decisions.md) § 10) | Intérêt légitime (usurpation) |
 | Traces de création, modification ou suppression (IP, date, nature) | 1 an (366 jours : un jour bissextile ne l'écourte pas) | Obligation légale (LCEN) |
 | Journaux d'accès (nginx, serveur) | 6 mois, appliqués par le compose ; hors Docker, consigne du README (CNIL : de six mois à un an) | Intérêt légitime (sécurité) |

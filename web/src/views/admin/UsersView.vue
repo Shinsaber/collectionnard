@@ -235,7 +235,7 @@ async function resetLink(u: User) {
   }
 }
 
-/** Phase 8, lot 2 : ses avis, commentaires et articles sont effacés, son nom et son e-mail gardés cinq ans (lot 7). */
+/** Phase 8, lot 2 : ses avis, commentaires et articles sont effacés, son e-mail gardé cinq ans, son nom un an. */
 const deleting = ref<string | null>(null);
 async function remove(u: User) {
   const name = u.username;

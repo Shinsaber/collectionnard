@@ -134,9 +134,12 @@ func TestLoad_CatalogLicense(t *testing.T) {
 	if cfg, err = Load(); err != nil || cfg.CatalogLicense != "CC-BY-SA-4.0" {
 		t.Errorf("set: %v %+v", err, cfg)
 	}
-	t.Setenv("CATALOG_LICENSE", "MIT")
-	if _, err := Load(); err == nil || !strings.Contains(err.Error(), "CATALOG_LICENSE") {
-		t.Errorf("MIT is not a licence of the catalogue: %v", err)
+	// Decision of the maintainer of 2026-12-27: CC0 and CC BY do not suit data of TVmaze (CC BY-SA 4.0).
+	for _, refused := range []string{"CC0-1.0", "CC-BY-4.0", "MIT"} {
+		t.Setenv("CATALOG_LICENSE", refused)
+		if _, err := Load(); err == nil || !strings.Contains(err.Error(), "CATALOG_LICENSE") {
+			t.Errorf("%s is not a licence of the catalogue: %v", refused, err)
+		}
 	}
 }
 

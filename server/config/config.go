@@ -8,7 +8,6 @@ import (
 	"os"
 	"slices"
 	"strconv"
-	"strings"
 	"time"
 )
 
@@ -65,9 +64,9 @@ type Config struct {
 	LogRetention time.Duration
 }
 
-// CatalogLicenses are the open licences CATALOG_LICENSE accepts. Only CC-BY-SA-4.0 suits a
-// catalogue that holds data of TVmaze (CC BY-SA 4.0, share-alike).
-var CatalogLicenses = []string{"CC0-1.0", "CC-BY-4.0", "CC-BY-SA-4.0"}
+// catalogLicenseID is the only licence CATALOG_LICENSE accepts (decision 11): a more permissive
+// one does not suit a catalogue that holds data of TVmaze (CC BY-SA 4.0, share-alike).
+const catalogLicenseID = "CC-BY-SA-4.0"
 
 // Load reads the configuration from the environment. DATABASE_URL and
 // JWT_SECRET have no default: a misconfigured deployment must fail to start
@@ -223,8 +222,8 @@ func Load() (*Config, error) {
 	}
 
 	catalogLicense := os.Getenv("CATALOG_LICENSE")
-	if catalogLicense != "" && !slices.Contains(CatalogLicenses, catalogLicense) {
-		return nil, fmt.Errorf("invalid CATALOG_LICENSE: %q (one of %s, or empty)", catalogLicense, strings.Join(CatalogLicenses, ", "))
+	if catalogLicense != "" && catalogLicense != catalogLicenseID {
+		return nil, fmt.Errorf("invalid CATALOG_LICENSE: %q (%s, or empty)", catalogLicense, catalogLicenseID)
 	}
 
 	return &Config{

@@ -45,9 +45,9 @@ type retentionRule struct {
 // row; a row still in use (an open report, a link not yet expired) is never touched.
 var retentionRules = []retentionRule{
 	{"content_traces", model.RetainIdentification, `DELETE FROM content_traces WHERE created_at < $1`},
-	// Décret n° 2021-1362 (lot 7): the password a year, the username and e-mail five.
-	{"closed_accounts_password", model.RetainIdentification,
-		`UPDATE closed_accounts SET password_hash = NULL WHERE password_hash IS NOT NULL AND closed_at < $1`},
+	// Décret n° 2021-1362 (decision 13): the username a year, the e-mail five.
+	{"closed_accounts_username", model.RetainIdentification,
+		`UPDATE closed_accounts SET username = NULL WHERE username IS NOT NULL AND closed_at < $1`},
 	{"closed_accounts", model.RetainCivilIdentity, `DELETE FROM closed_accounts WHERE closed_at < $1`},
 	{"reserved_usernames", model.RetainReservedName, `DELETE FROM reserved_usernames WHERE reserved_at < $1`},
 	{"notifications_read", model.RetainReadNotification, `DELETE FROM notifications WHERE read_at < $1`},

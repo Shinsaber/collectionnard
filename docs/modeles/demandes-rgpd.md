@@ -75,12 +75,12 @@ Compte actif : renvoyer vers la suppression, qui est immédiate. Compte désacti
 >
 > [Compte désactivé :] Votre compte a été supprimé le [date], avec vos avis, commentaires et articles.
 >
-> Comme la loi le demande à l'hébergeur (décret n° 2021-1362), votre nom d'utilisateur et votre adresse électronique
-> sont gardés cinq ans, l'empreinte de votre mot de passe et les traces d'identification de vos publications un an,
-> sans être utilisés à d'autres fins ; ils ne sont communiqués que sur réquisition de l'autorité judiciaire. Vos
-> données disparaissent des sauvegardes au bout de trente jours. Vos contributions au catalogue partagé restent, sans
-> votre nom. Votre nom d'utilisateur reste réservé un an, pour que personne ne le prenne : si vous revenez,
-> demandez-nous de le libérer.
+> Comme la loi le demande à l'hébergeur (décret n° 2021-1362), votre adresse électronique est gardée cinq ans, votre nom
+> d'utilisateur et les traces d'identification de vos publications un an, sans être utilisés à d'autres fins ; ils ne
+> sont communiqués que sur réquisition de l'autorité judiciaire. Votre mot de passe n'est pas gardé. Vos données
+> disparaissent des sauvegardes au bout de trente jours. Vos contributions au catalogue partagé restent, sans votre nom.
+> Votre nom d'utilisateur reste réservé un an, pour que personne ne le prenne : si vous revenez, demandez-nous de le
+> libérer.
 >
 > [Signature]
 

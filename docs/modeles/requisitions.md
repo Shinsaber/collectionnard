@@ -15,8 +15,8 @@ demande elle-même, qui cite le sien.
 
 - **Authenticité** : la demande vient-elle bien de son auteur ? Rappeler le service par un numéro trouvé ailleurs que
   dans la demande ; se méfier d'une « réquisition » arrivée d'une adresse électronique ordinaire et pressante.
-- **Périmètre** : ne fournir que ce qui est demandé, sur la période demandée ; les traces remontent à un an, les
-  comptes fermés à cinq.
+- **Périmètre** : ne fournir que ce qui est demandé, sur la période demandée ; les traces et le nom d'utilisateur
+  d'un compte fermé remontent à un an, son adresse électronique à cinq.
 - **Délai** : celui que fixe la demande ; une heure pour une injonction de retrait d'un contenu terroriste (règlement
   (UE) 2021/784, à vérifier), 24 heures pour un retrait demandé par l'autorité administrative (LCEN, art. 6-1, à
   vérifier).

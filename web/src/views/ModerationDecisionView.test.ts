@@ -66,7 +66,9 @@ describe("ModerationDecisionView", () => {
     );
     expect(card.text()).toContain("sans traitement automatisé");
     expect(card.text()).toContain("Un livre écrit par un idiot.");
-    expect(card.text()).toContain("règlement extrajudiciaire");
+    // Décision du 2026-12-27 : ni l'article 21 du DSA ni l'instance n'offrent d'organe extrajudiciaire.
+    expect(card.text()).toContain("saisir la justice");
+    expect(card.text()).not.toContain("extrajudiciaire");
     expect(w.get('[data-test="decision-state"]').text()).toBe(
       "Le contenu est toujours masqué.",
     );

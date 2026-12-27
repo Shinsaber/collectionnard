@@ -149,7 +149,7 @@ npm run dev
 | `EXTERNAL_USER_AGENT` | `Collectionnard/1.0 (+URL du dépôt)` | User-Agent envoyé à Wikidata, à la BnF, à MusicBrainz et à TVmaze (Wikimedia et MusicBrainz demandent un nom et un contact, TVmaze le recommande) |
 | `PROPOSAL_QUOTA` | `5` | Propositions en attente par membre (+1 par proposition acceptée, plafond 50) ; contributeurs et admins sans quota |
 | `MEMBER_INVITES` | `false` | `true` : les membres peuvent aussi créer des invitations (sinon les admins seulement) |
-| `CATALOG_LICENSE` | vide | Licence des contributions au catalogue (`CC0-1.0`, `CC-BY-4.0` ou `CC-BY-SA-4.0`), écrite dans l'export du catalogue ; elle doit être celle des textes légaux de l'instance. Avec des données de TVmaze (CC BY-SA 4.0, partage à l'identique), seule `CC-BY-SA-4.0` convient |
+| `CATALOG_LICENSE` | vide | Licence des contributions au catalogue, écrite dans l'export du catalogue ; elle doit être celle des textes légaux de l'instance. Seule `CC-BY-SA-4.0` est acceptée : c'est celle des données de TVmaze (partage à l'identique) |
 | `LOG_FORMAT` | `json` | `text` pour des journaux lisibles en développement |
 | `LOG_LEVEL` | `info` | `debug`, `info`, `warn` ou `error` |
 | `LOG_DIR` | vide | Dossier des journaux du serveur, un fichier par jour (`server-AAAA-MM-JJ.log`) ; vide : sortie standard. `docker-compose.prod.yml` le règle sur `/var/log/colec`, dans le volume `logs` |

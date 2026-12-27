@@ -599,7 +599,8 @@ logiciel est libre et d'autres peuvent l'installer : ce qui est propre à une in
 
 ### Décisions numérotées
 
-Citées dans le code comme « Phase 8, décision N ». Les douze premières sont du 2026-11-20, les suivantes du 2026-11-23.
+Citées dans le code comme « Phase 8, décision N ». Les douze premières sont du 2026-11-20, les suivantes du 2026-11-23 ;
+les 13 et 14 ont été revues le 2026-12-27.
 
 | N° | Sujet | Décision |
 | --- | --- | --- |
@@ -613,10 +614,10 @@ Citées dans le code comme « Phase 8, décision N ». Les douze premières sont
 | 8 | Textes légaux | Édités par un admin dans l'application, en Markdown, versionnés. Publier des conditions demande leur nouvelle acceptation, sauf correction de forme |
 | 9 | Signalement par un visiteur | Formulaire public, suivi par un lien à jeton |
 | 10 | Moteurs de recherche | `noindex` sur toutes les pages ; à rouvrir avec l'inscription libre |
-| 11 | Licence du catalogue | CC BY-SA 4.0, compatible avec les sources. Elle exclut les images, les textes d'éditeurs, les avis, commentaires, articles et profils |
+| 11 | Licence du catalogue | CC BY-SA 4.0, compatible avec les sources. Elle exclut les images, les textes d'éditeurs, les avis, commentaires, articles et profils. `CATALOG_LICENSE` n'en accepte pas d'autre (2026-12-27) : CC0 et CC BY ne conviennent pas aux données de TVmaze |
 | 12 | Refresh token | Cookie `__Secure-`, `HttpOnly; Secure; SameSite=Strict`, limité à `/api/v1/auth`, accepté avec un en-tête propre à l'application |
-| 13 | E-mail d'un compte fermé | Gardé cinq ans avec le nom d'utilisateur (décret n° 2021-1362, art. 2) |
-| 14 | Mot de passe d'un compte fermé | Empreinte gardée un an, jamais lue par une route (art. 3) |
+| 13 | E-mail et nom d'un compte fermé | E-mail gardé cinq ans (identité civile, décret n° 2021-1362, art. 2), nom d'utilisateur un an (identifiant, art. 3) |
+| 14 | Mot de passe d'un compte fermé | Rien n'est gardé : l'empreinte part avec le compte. L'obligation de l'article 3 ne la vise pas (Conseil d'État, 30 juin 2023, n° 459724) |
 | 15 | Port source | Non relevé : exigé des seuls fournisseurs d'accès (art. 5) |
 | 16 | Opérations tracées | Créations, modifications et suppressions, catalogue compris. S'y ajoutent les changements d'adresse et de mot de passe (2026-12-22) |
 
@@ -634,7 +635,9 @@ Citées dans le code comme « Phase 8, décision N ». Les douze premières sont
 - **Anti-robot du signalement public** : une preuve de travail, sans tiers ni cookie. Le vrai frein est la limite de dix
   signalements par jour et par adresse, **sans plafond global** (2026-12-22, audit S-024) : un robot l'atteindrait
   exprès et fermerait le canal à tous.
-- **La contestation est offerte** bien que l'article 19 du DSA en dispense une micro-entreprise.
+- **La contestation est offerte** bien que l'article 19 du DSA en dispense une micro-entreprise. Le règlement
+  extrajudiciaire des litiges (art. 21), dont il la dispense aussi, ne l'est pas : les textes ne citent que la justice
+  (2026-12-27).
 - **Plafond de stockage** : 1 Gio d'images par compte, admins exemptés.
 - **500 notifications par membre** au plus : les plus anciennes partent à chaque nouvelle.
 - **Le déploiement fourni n'est qu'un exemple** ; toutes les bonnes pratiques de sauvegarde sont documentées
@@ -659,14 +662,6 @@ Ce qui reste avant d'ouvrir une instance au public est dans [cadre-legal.md](cad
 
 ### À trancher
 
-- **Mot de passe d'un compte fermé** (décision 14, relue le 2026-12-26) : l'obligation légale ne couvre pas son
-  empreinte ([cadre-legal.md](cadre-legal.md) § 2.4). L'effacer à la fermeture, ou lui trouver un autre fondement.
-- **Nom d'utilisateur d'un compte fermé** (décision 13, relue le même jour) : c'est un identifiant, gardé un an
-  (article 3), pas une donnée d'identité civile. Seule l'adresse électronique va à cinq ans.
-- **Règlement extrajudiciaire des litiges** : le modèle des conditions le propose, alors que l'article 19 du DSA en
-  dispense une micro-entreprise. Le retirer, ou s'y engager.
-- **`CATALOG_LICENSE`** accepte CC0 et CC BY, qui ne conviennent pas à un catalogue contenant des données de TVmaze
-  (CC BY-SA 4.0).
 - **Collections publiques non tracées** : leur nom, leur description et les notes d'un exemplaire sont des contenus mis
   en ligne, hors de la décision 16.
 - **Compte désactivé sans export** : le titulaire ne peut plus télécharger ses données et l'admin n'a pas d'export d'un

@@ -20,7 +20,7 @@ export default {
     restored: "Le contenu a été rétabli depuis.",
     openItem: "Voir la fiche",
     redress:
-      "Vous pouvez contester cette décision ci-dessous : un autre modérateur, ou un administrateur, la réexamine. Vous pouvez aussi saisir un organe de règlement extrajudiciaire des litiges certifié, ou la justice.",
+      "Vous pouvez contester cette décision ci-dessous : un autre modérateur, ou un administrateur, la réexamine. Vous pouvez aussi saisir la justice.",
     unknown: "Aucune décision de modération ne concerne ce contenu.",
   },
   appeal: {

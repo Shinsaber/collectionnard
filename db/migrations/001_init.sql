@@ -137,13 +137,12 @@ CREATE TABLE hidden_profiles (
 CREATE INDEX idx_hidden_profiles_hidden_by ON hidden_profiles (hidden_by) WHERE hidden_by IS NOT NULL;
 
 -- Identification d'un compte fermé, obligation de l'hébergeur (LCEN ; décret n° 2021-1362), lue sur réquisition
--- seulement : nom et e-mail cinq ans, empreinte du dernier mot de passe un an. Sans clé étrangère : le compte n'existe
--- plus. Purgée par RunRetention.
+-- seulement : e-mail cinq ans avec la ligne, nom d'utilisateur un an (NULL ensuite) ; jamais le mot de passe, que la loi
+-- ne vise pas. Sans clé étrangère : le compte n'existe plus. Purgée par RunRetention.
 CREATE TABLE closed_accounts (
     user_id           UUID PRIMARY KEY,
-    username          VARCHAR(100) NOT NULL,
+    username          VARCHAR(100),
     email             VARCHAR(255) NOT NULL,
-    password_hash     VARCHAR(255),
     created_at        TIMESTAMPTZ  NOT NULL,
     terms_version     INTEGER,
     terms_accepted_at TIMESTAMPTZ,

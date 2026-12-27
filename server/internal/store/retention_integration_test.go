@@ -4,6 +4,7 @@ package store_test
 
 import (
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -70,10 +71,38 @@ func TestRecordTrace(t *testing.T) {
 	if !slices.Equal(got, want) {
 		t.Errorf("traces: %v, want %v", got, want)
 	}
-	// Décret n° 2021-1362, art. 3, 3° : l'empreinte du dernier mot de passe suit le compte fermé.
-	var hash string
-	if err := conn.QueryRow(ctx, `SELECT password_hash FROM closed_accounts WHERE user_id = $1`, gone.ID).Scan(&hash); err != nil || hash == "" {
-		t.Errorf("password of the closed account: %q %v", hash, err)
+}
+
+// Décision 14, revue le 2026-12-27 : l'empreinte du mot de passe part avec le compte, rien ne la garde.
+func TestDeleteAccountKeepsNoPassword(t *testing.T) {
+	url := createDatabase(t, "colec_test_closed_password", seedDBName)
+	st, err := store.NewPgStore(ctx, url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(st.Close)
+	conn, err := pgx.Connect(ctx, url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = conn.Close(ctx) })
+	gone := member(t, st, "sansmotdepasse", model.RoleUser)
+	const hash = "$2a$10$empreinte.reconnaissable"
+	if _, err := conn.Exec(ctx, `UPDATE users SET password = $2 WHERE id = $1`, gone.ID, hash); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.DeleteAccount(ctx, gone.ID, false, false); err != nil {
+		t.Fatal(err)
+	}
+	var row string
+	if err := conn.QueryRow(ctx, `SELECT to_jsonb(c)::text FROM closed_accounts c WHERE user_id = $1`, gone.ID).Scan(&row); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(row, hash) {
+		t.Errorf("the closed account keeps the hash of the password: %s", row)
+	}
+	if !strings.Contains(row, gone.Username) || !strings.Contains(row, gone.Email) {
+		t.Errorf("the closed account must keep the username and the e-mail: %s", row)
 	}
 }
 
@@ -113,14 +142,13 @@ func TestPurgeExpired(t *testing.T) {
 		exec(`INSERT INTO reports (target_kind, target_id, reporter_id, reason, details, status, handled_at, created_at)
 			VALUES ('review', gen_random_uuid(), $1, 'spam', $2, 'dismissed', $3, $3)`, u.ID, "closed_"+tag, ago(age))
 	}
-	// Décret n° 2021-1362 (lot 7) : l'empreinte du mot de passe d'un compte fermé part au bout d'un an, la ligne au
-	// bout de cinq.
+	// Décret n° 2021-1362 (décision 13, revue le 2026-12-27) : le nom d'utilisateur d'un compte fermé part au bout d'un
+	// an (art. 3), la ligne et son adresse au bout de cinq (art. 2).
 	for tag, age := range map[string]int{"old": 1900, "kept": 1800} {
-		exec(`INSERT INTO closed_accounts (user_id, username, email, created_at, closed_at) VALUES (gen_random_uuid(), $1, $1, $2, $2)`, tag, ago(age))
+		exec(`INSERT INTO closed_accounts (user_id, username, email, created_at, closed_at) VALUES (gen_random_uuid(), NULL, $1, $2, $2)`, tag, ago(age))
 	}
-	for tag, age := range map[string]int{"hash_old": 400, "hash_kept": 300} {
-		exec(`INSERT INTO closed_accounts (user_id, username, email, password_hash, created_at, closed_at)
-			VALUES (gen_random_uuid(), $1, $1, 'h', $2, $2)`, tag, ago(age))
+	for tag, age := range map[string]int{"name_old": 400, "name_kept": 300} {
+		exec(`INSERT INTO closed_accounts (user_id, username, email, created_at, closed_at) VALUES (gen_random_uuid(), $1, $1, $2, $2)`, tag, ago(age))
 	}
 	// Un an se compte en 366 jours (lot 7) : une trace d'un an moins un jour bissextile n'est pas encore échue.
 	exec(`INSERT INTO content_traces (user_id, username, operation, content_ref, created_at) VALUES ($1, 'x', 'review', 'leap', $2)`,
@@ -160,7 +188,7 @@ func TestPurgeExpired(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, rule := range []string{"content_traces", "closed_accounts_password", "closed_accounts", "notifications_read", "notifications_unread",
+	for _, rule := range []string{"content_traces", "closed_accounts_username", "closed_accounts", "notifications_read", "notifications_unread",
 		"invitations_expired", "invitations_used", "password_resets", "friend_links", "share_links", "reports", "moderation_log", "notices", "moderation_appeals"} {
 		if purged[rule] != 1 {
 			t.Errorf("%s: %d rows deleted, want 1 (%v)", rule, purged[rule], purged)
@@ -176,9 +204,10 @@ func TestPurgeExpired(t *testing.T) {
 	}
 	for sql, want := range map[string]int{
 		`SELECT count(*) FROM content_traces WHERE content_ref IN ('kept', 'leap')`:               2,
-		`SELECT count(*) FROM closed_accounts WHERE username = 'kept'`:                            1,
-		`SELECT count(*) FROM closed_accounts WHERE password_hash IS NOT NULL`:                    1,
-		`SELECT count(*) FROM closed_accounts WHERE username = 'hash_old'`:                        1,
+		`SELECT count(*) FROM closed_accounts`:                                                    3,
+		`SELECT count(*) FROM closed_accounts WHERE email IN ('kept', 'name_old')`:                2,
+		`SELECT count(*) FROM closed_accounts WHERE username = 'name_kept'`:                       1,
+		`SELECT count(*) FROM closed_accounts WHERE username IS NOT NULL`:                         1,
 		`SELECT count(*) FROM notifications WHERE kind IN ('read_kept', 'unread_kept')`:           2,
 		`SELECT count(*) FROM invitations WHERE token_hash IN ('used_kept', 'expired_kept')`:      2,
 		`SELECT count(*) FROM password_resets WHERE token_hash = 'reset_kept'`:                    1,
