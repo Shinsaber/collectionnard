@@ -32,6 +32,8 @@ leurs sauvegardes ne se restaurent pas ([exploitation](exploitation.md), § 6).
   avis quand le sien est illisible.
 - **Animations** : l'anneau des statistiques et le graphe d'un item suivent, eux aussi, le réglage « réduire les
   animations » du système.
+- **Application installée plus légère** : 2,8 Mo gardés sur l'appareil au lieu de 4. Une page restée ouverte pendant une
+  mise à jour propose de recharger quand il lui manque un fichier, au lieu de ne rien faire.
 - **Import de séries** : une mini-série a ses épisodes au lieu d'une saison par épisode ; un épisode sans saison va en
   saison 0 ; TVmaze complète les saisons partielles ; une saison ou un épisode venus de l'autre source ne sont plus créés
   en double.

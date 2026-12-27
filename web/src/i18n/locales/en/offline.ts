@@ -4,6 +4,8 @@ const en: typeof fr = {
   update: {
     title: "New version",
     message: "A new version of Collectionnard is available.",
+    missing:
+      "This part of the application could not be loaded: a new version has probably been published. Reload the page to continue; anything not saved will be lost.",
     reload: "Reload",
     later: "Later",
   },

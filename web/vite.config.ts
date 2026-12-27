@@ -7,6 +7,7 @@ import { fileURLToPath, URL } from "node:url";
 import { ocrAssets } from "./scripts/ocr-assets.mjs";
 import { previewCsp } from "./scripts/preview-csp.mjs";
 import { coverageFloors } from "./scripts/coverage-floors.mjs";
+import { precacheIgnores } from "./scripts/precache-ignores.mjs";
 
 export default defineConfig({
   plugins: [
@@ -23,7 +24,8 @@ export default defineConfig({
     VitePWA({
       registerType: "prompt",
       injectRegister: false,
-      includeAssets: ["favicon.svg", "apple-touch-icon.png"],
+      // Icônes et favicon : `globPatterns` les prend déjà ; ajoutés aussi d'ici, ils étaient listés deux fois.
+      includeManifestIcons: false,
       manifest: {
         name: "Collectionnard",
         short_name: "Collectionnard",
@@ -54,17 +56,8 @@ export default defineConfig({
           // Lecteur de codes-barres (lot M2) : le wasm de zxing est servi et précaché ici, pas par un CDN.
           "**/*.wasm",
         ],
-        // Police SVG de primeicons : repli pour d'anciens navigateurs, 342 kB inutiles au précache (audit Q-021).
-        // Lecture de texte (lot M6) : 15 Mo de fichiers, dont un cœur et un modèle (≈ 2 Mo compressés en français)
-        // chargés au premier usage ; jamais hors ligne (le catalogue ne se modifie pas sans réseau), le cache HTTP les garde.
-        // Le module de tesseract.js qui les charge (60 ko) suit la même règle : précaché, il ne lirait rien hors ligne.
-        // Éditeur de types (version 1.0, lot 7) : page d'admin qui ne fait rien sans l'API, 50 ko pour tous les membres.
-        globIgnores: [
-          "**/primeicons-*.svg",
-          "**/assets/ocr/**",
-          "**/assets/tesseract.esm.min-*.js",
-          "**/assets/TypeEditorView-*.js",
-        ],
+        // Ce qui ne sert pas hors ligne et pèse lourd, avec ses raisons (audit Q-021).
+        globIgnores: precacheIgnores,
         navigateFallback: "/index.html",
         navigateFallbackDenylist: [/^\/api\//],
         cleanupOutdatedCaches: true,

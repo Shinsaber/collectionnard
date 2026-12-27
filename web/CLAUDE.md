@@ -408,6 +408,9 @@ des champs, sans connaître le type. Le serveur valide de nouveau tout ce qu'il 
 
 - `pwa.ts` et `VitePWA` (`vite.config.ts`) : le service worker garde l'application seule, **aucune réponse de l'API**.
   La mise à jour est proposée, jamais imposée. nginx sert `sw.js` et le manifeste en `no-cache`.
+- `missingFile.ts` : un fichier hors du précache peut avoir disparu du serveur après un déploiement. L'application
+  propose alors de recharger ; elle active d'abord le nouveau service worker, l'ancien resservirait l'ancienne page.
+  Sans réponse du serveur, elle dit « Serveur injoignable ».
 - La copie de `GET /me/offline` vit dans IndexedDB (`stores/offline.ts`, `lib/offlineDb.ts`). Elle s'efface à la
   déconnexion et quand le serveur ferme la session, pas sur une coupure de réseau. La copie d'un autre compte est
   ignorée et effacée (S-012).
@@ -533,8 +536,11 @@ Pièges :
 
 ### Budget du bundle
 
-- `npm run budget`, après `npm run build` : chargement initial ≤ 265 KiB gzip, précache ≤ 4 100 KiB, fiche d'un item
-  sans markdown-it. Hors du précache : police SVG de primeicons, lecture de texte, éditeur de types.
+- `npm run budget`, après `npm run build` : chargement initial ≤ 265 KiB gzip, précache ≤ 3 000 KiB, fiche d'un item
+  sans markdown-it.
+- Hors du précache : ce que liste `scripts/precache-ignores.mjs` (statistiques, graphe, avis et articles, recadrage,
+  import externe, lecture de texte, éditeur de types, police SVG). Le budget échoue si l'un d'eux est renommé ou
+  revient. Une page lourde qui ne sert pas hors ligne s'y ajoute.
 
 ### Installation
 

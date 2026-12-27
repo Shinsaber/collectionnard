@@ -3,6 +3,8 @@ export default {
   update: {
     title: "Nouvelle version",
     message: "Une nouvelle version de Collectionnard est disponible.",
+    missing:
+      "Cette partie de l'application n'a pas pu être chargée : une nouvelle version a sans doute été publiée. Rechargez la page pour continuer ; ce qui n'est pas enregistré sera perdu.",
     reload: "Recharger",
     later: "Plus tard",
   },

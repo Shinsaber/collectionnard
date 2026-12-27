@@ -126,3 +126,25 @@ test("un visiteur signale un contenu illicite et suit son signalement", async ({
     "En attente d'examen",
   );
 });
+
+// Un onglet resté ouvert pendant un déploiement demande un fichier que le serveur n'a plus : la page ne s'ouvrait pas,
+// sans rien dire (2026-12-27, `src/missingFile.ts`).
+test("un fichier disparu du serveur propose de recharger, puis la page s'ouvre", async ({
+  page,
+}) => {
+  const morceau = "**/assets/MarkdownBody-*.js";
+  await page.goto("/welcome");
+  await page.route(morceau, (route) => route.fulfill({ status: 404 }));
+  const lien = page.locator('a[href="/legal/privacy"]').first();
+  await lien.click();
+  const boite = page.locator(".el-message-box");
+  await expect(boite).toContainText("une nouvelle version");
+  await page.unroute(morceau);
+  await boite.getByRole("button", { name: "Recharger" }).click();
+  await expect(boite).toHaveCount(0);
+  await lien.click();
+  await expect(page).toHaveURL(/\/legal\/privacy/);
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Confidentialité" }),
+  ).toBeVisible();
+});

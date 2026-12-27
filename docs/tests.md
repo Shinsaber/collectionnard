@@ -305,7 +305,7 @@ Sauf mention contraire, dans `web/src/conventions.test.ts`, avec des listes dans
 | Jetons des liens publics | Le client les envoie dans l'en-tête `X-Token`, ni dans le chemin ni dans la requête | `web/src/api/linkTokens.test.ts` |
 | Accessibilité des composants | Les violations d'axe-core d'un composant passé à `expectAccessible` sont celles de `a11y-known.json` (§ 1) | `web/tests/a11y.ts` |
 | Écarts de mise en page | Ceux que relève le navigateur sont ceux de `connus.json`, par projet (§ 1) | `web/e2e/layout.spec.ts` |
-| Budget du bundle | Chargement initial (265 KiB gzip) et précache (4 100 KiB) sous leurs plafonds ; police SVG de primeicons hors du précache ; la fiche d'un item n'embarque pas markdown-it (Q-021, Q-032) | `web/scripts/bundle-budget.mjs` |
+| Budget du bundle | Chargement initial (265 KiB gzip) et précache (3 000 KiB) sous leurs plafonds ; aucun fichier précaché deux fois ; police SVG de primeicons et morceaux de `web/scripts/precache-ignores.mjs` hors du précache, et toujours présents dans le bundle ; la fiche d'un item n'embarque pas markdown-it (Q-021, Q-032) | `web/scripts/bundle-budget.mjs` |
 
 Un garde qui lit du code a lui-même des cas qui le voient échouer (« détection des gardes », `…FindsMisuses`) : un garde
 qui ne trouve jamais rien ne protège pas.

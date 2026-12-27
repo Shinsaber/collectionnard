@@ -484,6 +484,9 @@ Besoin : en magasin, sans réseau, savoir si l'on possède déjà un item.
   session est fermée, pas quand le réseau manque, et ne se relit que pour le compte qui l'a écrite.
 - Seules les vignettes des items du membre sont gardées, sous un plafond réglable (50 Mo par défaut).
 - Une nouvelle version de l'application est proposée, jamais imposée.
+- **Le service worker ne garde pas les gros morceaux inutiles hors ligne** (2026-12-27) : statistiques, graphe, avis et
+  articles, recadrage, import externe. Chaque membre les téléchargeait à chaque version sans pouvoir s'en servir sans
+  réseau. Les petites pages restent gardées : elles s'ouvrent plus vite et survivent à un déploiement. Plafond : 3 000 KiB.
 
 ## 9. Ergonomie et accessibilité
 
