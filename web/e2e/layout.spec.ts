@@ -64,6 +64,18 @@ const PAGES: Page[] = [
   },
   { nom: "fiche", chemin: (d) => `/items/${d.itemId}`, compte: "shinsaber" },
   {
+    // Un tome possédé du seed, avec son état, son prix et sa date.
+    nom: "fiche, dans vos collections",
+    chemin: () => "/items/e0000000-0000-0000-0000-000000000109",
+    compte: "shinsaber",
+    ouvrir: async (onglet) => {
+      await onglet.getByRole("tab", { name: /^Dans vos collections/ }).click();
+      await expect(
+        onglet.getByRole("link", { name: "Mes mangas" }),
+      ).toBeVisible();
+    },
+  },
+  {
     nom: "membres",
     chemin: () => "/members",
     compte: "shinsaber",

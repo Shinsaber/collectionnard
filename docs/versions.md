@@ -30,6 +30,8 @@ leurs sauvegardes ne se restaurent pas ([exploitation](exploitation.md), § 6).
   lieu de paraître vide. L'éditeur de type ne s'ouvre plus vierge sur un type illisible, « Bien reçu » ne propose plus
   de retirer un cadeau faute de connaître les collections, et la fiche d'un item ne propose plus de donner un premier
   avis quand le sien est illisible.
+- **Fiche d'un item** : l'onglet « Dans vos collections » est plus compact, les détails d'un exemplaire se suivent sur
+  une ligne.
 - **Animations** : l'anneau des statistiques et le graphe d'un item suivent, eux aussi, le réglage « réduire les
   animations » du système.
 - **Application installée plus légère** : 2,8 Mo gardés sur l'appareil au lieu de 4. Une page restée ouverte pendant une

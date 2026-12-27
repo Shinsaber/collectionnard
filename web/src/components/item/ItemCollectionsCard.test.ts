@@ -87,8 +87,8 @@ describe("ItemCollectionsCard", () => {
       .map((d) => [d.find("dt").text(), d.find("dd").text()]);
     // Ordre du schéma ; la date non renseignée et la galerie n'y sont pas.
     expect(rows).toEqual([
-      ["État physique", "Très bon"],
-      ["Prix d'achat (unitaire)", "12,5"],
+      ["État physique :", "Très bon"],
+      ["Prix d'achat (unitaire) :", "12,5"],
     ]);
     expect(article.text()).toContain("Photos de l'exemplaire");
     expect(
