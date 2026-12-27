@@ -7,6 +7,7 @@ import { createMemoryHistory, createRouter } from "vue-router";
 import { useLang } from "@/composables/useLang";
 import type { GraphResponse } from "@/api/types";
 import fixtures from "../../tests/fixtures/seed-schemas.json";
+import { setReducedMotion } from "../../tests/reducedMotion";
 import GraphView from "./GraphView.vue";
 
 const api = vi.hoisted(() => ({
@@ -35,6 +36,8 @@ interface FakeCy {
   edges: FakeElement[];
   taps: { selector?: string; handler: Tap }[];
   destroyed: boolean;
+  /** Disposition demandée : le graphe se place-t-il en s'animant ? */
+  animate: boolean;
   /** L'instance rendue par `cytoscape()` : cible d'un « tap » sur le fond. */
   self?: unknown;
 }
@@ -50,7 +53,10 @@ vi.mock("cytoscape", () => {
       },
     };
   }
-  const factory = (opts: { elements: { data: Record<string, unknown> }[] }) => {
+  const factory = (opts: {
+    elements: { data: Record<string, unknown> }[];
+    layout: { animate: boolean };
+  }) => {
     const all = opts.elements.map((e) => ({ data: { ...e.data } }));
     const state: FakeCy = {
       elements: all,
@@ -60,6 +66,7 @@ vi.mock("cytoscape", () => {
       edges: all.filter((e) => "source" in e.data).map((e) => element(e.data)),
       taps: [],
       destroyed: false,
+      animate: opts.layout.animate,
     };
     cyto.instances.push(state);
     const cy = {
@@ -205,6 +212,20 @@ describe("GraphView", () => {
     ).toEqual(["Édition", "Tome"]);
 
     expect(w.find(".el-alert").exists()).toBe(false);
+    w.unmount();
+  });
+
+  // Audit U-057, repris le 2026-12-27 : le graphe se plaçait en s'animant, quel que soit le réglage du système.
+  it("se place d'emblée quand le système demande de réduire les animations", async () => {
+    api.graph.mockResolvedValue(graph());
+    const free = await mountView();
+    expect(lastCy().animate).toBe(true);
+    free.w.unmount();
+
+    const restore = setReducedMotion(true);
+    const { w } = await mountView();
+    restore();
+    expect(lastCy().animate).toBe(false);
     w.unmount();
   });
 

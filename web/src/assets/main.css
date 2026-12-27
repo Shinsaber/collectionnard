@@ -556,7 +556,7 @@ html:not(.dark) .el-button--danger:not(.is-text, .is-link, .is-plain) {
   « Réduire les animations » du système (audit U-057) : transitions et animations ramenées à presque rien, celles
   d'Element Plus comprises (dialogues, feuilles, messages), comme le glissé et le balayage de la visionneuse. Elles se
   terminent toujours, donc un composant qui attend leur fin se ferme encore. Défilement doux de la fiche et
-  animation des graphiques : `prefersReducedMotion()`.
+  animation des graphiques et du graphe : `prefersReducedMotion()`.
 */
 @media (prefers-reduced-motion: reduce) {
   *,

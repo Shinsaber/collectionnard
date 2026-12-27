@@ -118,6 +118,7 @@ import { itemApi } from "@/api/client";
 import { useAuthStore } from "@/stores/auth";
 import { useMetaTypes } from "@/stores/metaTypes";
 import { useLang } from "@/composables/useLang";
+import { prefersReducedMotion } from "@/composables/useMediaQuery";
 import { useNotify } from "@/composables/useNotify";
 import {
   fieldLabel,
@@ -320,7 +321,8 @@ function renderGraph(graph: GraphResponse) {
     style: currentStyle(),
     layout: {
       name: "cose",
-      animate: true,
+      // « Réduire les animations » du système : les nœuds sont à leur place d'emblée (audit U-057).
+      animate: !prefersReducedMotion(),
       animationDuration: 500,
       idealEdgeLength: () => 180,
       nodeRepulsion: () => 8000,

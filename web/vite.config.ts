@@ -98,6 +98,10 @@ export default defineConfig({
     // Un jsdom par worker plutôt que par fichier (52 créations ≈ la moitié du temps de la suite),
     // en gardant l'isolation par fichier (audit Q-010).
     pool: "vmThreads",
+    // Un worker qui dépasse ce tas est remplacé avant le fichier suivant : chaque contexte de vmThreads laisse des
+    // modules en mémoire. Le plafond par défaut suit la mémoire de la machine, pas celle d'un conteneur : la suite
+    // montait à plus de 6 Go, le noyau figeait les threads pour écrire en swap, et un test au hasard dépassait ses 5 s.
+    vmMemoryLimit: "800MB",
     include: ["src/**/*.test.ts"],
     setupFiles: ["tests/setup.ts"],
     // Vitest rend vide tout CSS importé, `?raw` compris ; le garde des contrastes (G10) lit les jetons de main.css.

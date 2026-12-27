@@ -30,6 +30,8 @@ leurs sauvegardes ne se restaurent pas ([exploitation](exploitation.md), § 6).
   lieu de paraître vide. L'éditeur de type ne s'ouvre plus vierge sur un type illisible, « Bien reçu » ne propose plus
   de retirer un cadeau faute de connaître les collections, et la fiche d'un item ne propose plus de donner un premier
   avis quand le sien est illisible.
+- **Animations** : l'anneau des statistiques et le graphe d'un item suivent, eux aussi, le réglage « réduire les
+  animations » du système.
 - **Import de séries** : une mini-série a ses épisodes au lieu d'une saison par épisode ; un épisode sans saison va en
   saison 0 ; TVmaze complète les saisons partielles ; une saison ou un épisode venus de l'autre source ne sont plus créés
   en double.

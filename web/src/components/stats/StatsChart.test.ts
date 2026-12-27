@@ -1,6 +1,8 @@
 import { flushPromises, mount } from "@vue/test-utils";
+import { getInstanceByDom } from "echarts/core";
 import { describe, expect, it } from "vitest";
 import { expectAccessible } from "../../../tests/a11y";
+import { setReducedMotion } from "../../../tests/reducedMotion";
 import StatsChart from "./StatsChart.vue";
 
 describe("StatsChart", () => {
@@ -54,4 +56,32 @@ describe("StatsChart", () => {
     await expectAccessible(w, "StatsChart");
     w.unmount();
   });
+
+  // Audit U-057, repris le 2026-12-27 : barres et courbe suivaient le réglage du système, l'anneau s'animait toujours.
+  it.each(["bar", "line", "pie"] as const)(
+    "« %s » : sans animation quand le système demande de les réduire",
+    async (kind) => {
+      const animated = (reduce: boolean) => {
+        const restore = setReducedMotion(reduce);
+        const w = mount(StatsChart, {
+          props: {
+            kind,
+            title: "État",
+            labels: ["Neuf", "Bon"],
+            values: [3, 1],
+          },
+          attachTo: document.body,
+        });
+        const chart = getInstanceByDom(
+          w.get('[role="img"]').element as HTMLElement,
+        )!;
+        const { animation } = chart.getOption();
+        w.unmount();
+        restore();
+        return animation;
+      };
+      expect(animated(true)).toBe(false);
+      expect(animated(false)).toBe(true);
+    },
+  );
 });

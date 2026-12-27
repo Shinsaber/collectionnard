@@ -145,9 +145,12 @@ function option(): echarts.EChartsCoreOption {
     borderColor: c.line,
     textStyle: { color: c.ink },
   };
+  // « Réduire les animations » du système : le graphique est posé d'emblée, quelle que soit sa forme (audit U-057).
+  const animation = !prefersReducedMotion();
   if (props.kind === "pie") {
     return {
       color: c.palette,
+      animation,
       tooltip,
       series: [
         {
@@ -179,8 +182,7 @@ function option(): echarts.EChartsCoreOption {
   };
   return {
     color: c.palette,
-    // « Réduire les animations » du système : courbes et barres posées d'emblée (audit U-057).
-    animation: !prefersReducedMotion(),
+    animation,
     tooltip,
     grid: { left: 8, right: 16, top: 16, bottom: 8 },
     xAxis: props.horizontal ? value : category,

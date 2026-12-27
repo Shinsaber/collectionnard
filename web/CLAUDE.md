@@ -294,7 +294,7 @@ des champs, sans connaître le type. Le serveur valide de nouveau tout ce qu'il 
 - **Titres** : un `h2` par panneau. Une carte montrée dans un onglet de la fiche (`bare`) garde le sien en `sr-only`
   (U-046).
 - **Mouvement** : `main.css` coupe transitions (0 s, jamais 0,01 ms, U-076) et animations sous `prefers-reduced-motion`.
-  En JavaScript, interroger `prefersReducedMotion()` (U-057).
+  En JavaScript (défilement, graphiques, graphe), interroger `prefersReducedMotion()` (U-057).
 - **Dessins** : un graphique a son résumé et ses valeurs dans un tableau replié (U-037) ; le graphe Cytoscape a sa liste
   de nœuds `GraphNodeList`, seule accessible au clavier et au lecteur d'écran (U-033).
 

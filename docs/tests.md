@@ -179,6 +179,10 @@ nix develop -c npm run test:coverage
 - `covercheck` échoue en nommant le périmètre, sa mesure et son plancher. Il échoue aussi sur un paquet sans plancher et
   sur une ligne du fichier qui ne correspond plus à rien.
 - `coverage-ratchet.mjs` échoue aussi sur un motif qui ne désigne aucun fichier.
+- **Mémoire de la suite du front.** `vmMemoryLimit` (`web/vite.config.ts`) remplace un worker dont le tas dépasse
+  800 Mo. Sans lui, la suite montait à plus de 6 Go : dans un conteneur plafonné, elle passait en swap et un test pris
+  au hasard échouait en « timed out in 5000ms ». Devant cette erreur sur un test rapide, regarder la mémoire avant
+  d'allonger le délai.
 - `go tool cover -func` compte tout le module, `main` et support de test compris : son total diffère de celui de
   `covercheck`.
 
