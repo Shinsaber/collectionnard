@@ -91,10 +91,10 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import { onBeforeRouteLeave, useRoute, useRouter } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
 import { useLoad } from "@/composables/useLoad";
 import { useNotify } from "@/composables/useNotify";
-import { useConfirmDialog } from "@/composables/useConfirmDialog";
+import { useLeaveGuard } from "@/composables/useLeaveGuard";
 import { useLang } from "@/composables/useLang";
 import { useMetaTypes } from "@/stores/metaTypes";
 import { typeTitle } from "@/lib/schema";
@@ -116,7 +116,6 @@ const { lang } = useLang();
 const router = useRouter();
 const route = useRoute();
 const { notifyError, notifySuccess, notifyWarning } = useNotify();
-const { confirm } = useConfirmDialog();
 const metaTypes = useMetaTypes();
 
 const cfg = computed(() => TYPE_KINDS[props.kind]);
@@ -209,14 +208,7 @@ async function save() {
   }
 }
 
-onBeforeRouteLeave(async () => {
-  if (!dirty.value || saving.value) return true;
-  return confirm({
-    message: t("admin.shared.leaveConfirm"),
-    confirmText: t("admin.shared.leave"),
-    danger: true,
-  });
-});
+useLeaveGuard(() => dirty.value && !saving.value);
 
 onMounted(() => {
   if (props.kind === "item")

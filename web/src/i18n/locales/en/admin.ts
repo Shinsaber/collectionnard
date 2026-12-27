@@ -14,8 +14,6 @@ const en: typeof fr = {
     notFound: "Type not found",
     identity: "Type identity",
     unsaved: "Unsaved changes",
-    leaveConfirm: "Leave without saving your changes?",
-    leave: "Leave",
     fieldCount: "no fields | {n} field | {n} fields",
     typeCount: "no types | {n} type | {n} types",
     kinds: {

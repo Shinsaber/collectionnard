@@ -73,6 +73,7 @@ const en: typeof fr = {
     title: "My profile",
     subtitle: "Account {username} · {email}",
     section: "Profile",
+    security: "Security",
     avatarChoose: "Choose an avatar",
     avatarRemove: "Remove the avatar",
     saved: "Profile saved",

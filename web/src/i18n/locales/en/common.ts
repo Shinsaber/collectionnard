@@ -15,6 +15,12 @@ const en: typeof fr = {
     message: "Close without finishing? What you chose or entered will be lost.",
     close: "Close",
   },
+  // Page quittée avec une saisie non enregistrée (useLeaveGuard).
+  leaveGuard: {
+    message: "Leave without saving your changes?",
+    leave: "Leave",
+    unsaved: "Unsaved changes",
+  },
   confirm: "Confirm",
   confirmation: "Confirmation",
   cover: "Cover",

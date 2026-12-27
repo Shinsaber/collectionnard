@@ -72,6 +72,7 @@ export default {
     title: "Mon profil",
     subtitle: "Compte {username} · {email}",
     section: "Profil",
+    security: "Sécurité",
     avatarChoose: "Choisir un avatar",
     avatarRemove: "Retirer l'avatar",
     saved: "Profil enregistré",

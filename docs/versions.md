@@ -32,6 +32,9 @@ leurs sauvegardes ne se restaurent pas ([exploitation](exploitation.md), § 6).
   avis quand le sien est illisible.
 - **Fiche d'un item** : l'onglet « Dans vos collections » est plus compact, les détails d'un exemplaire se suivent sur
   une ligne.
+- **Mon compte** : la page est en onglets (profil, avis, sécurité, données, invitations). Quitter la page ou fermer
+  l'onglet avec un profil modifié pose la question, et changer de mot de passe n'efface plus cette saisie. L'éditeur de
+  types et les textes légaux préviennent aussi quand on ferme ou recharge l'onglet.
 - **Animations** : l'anneau des statistiques et le graphe d'un item suivent, eux aussi, le réglage « réduire les
   animations » du système.
 - **Application installée plus légère** : 2,8 Mo gardés sur l'appareil au lieu de 4. Une page restée ouverte pendant une

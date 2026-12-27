@@ -14,6 +14,12 @@ export default {
     message: "Fermer sans terminer ? Ce qui a été choisi ou saisi sera perdu.",
     close: "Fermer",
   },
+  // Page quittée avec une saisie non enregistrée (useLeaveGuard).
+  leaveGuard: {
+    message: "Quitter sans enregistrer les modifications ?",
+    leave: "Quitter",
+    unsaved: "Modifications non enregistrées",
+  },
   confirm: "Confirmer",
   confirmation: "Confirmation",
   cover: "Couverture",

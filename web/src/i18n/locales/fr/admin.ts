@@ -14,8 +14,6 @@ export default {
     notFound: "Type introuvable",
     identity: "Identité du type",
     unsaved: "Modifications non enregistrées",
-    leaveConfirm: "Quitter sans enregistrer les modifications ?",
-    leave: "Quitter",
     fieldCount: "aucun champ | {n} champ | {n} champs",
     typeCount: "aucun type | {n} type | {n} types",
     kinds: {

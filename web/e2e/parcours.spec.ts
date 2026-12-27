@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { CLIENT, donnees } from "./donnees";
+import { CLIENT, connecter, donnees, session } from "./donnees";
 
 // Parcours de bout en bout (Phase 8, lot 6 ; docs/tests.md § 1) : ce que font un nouveau membre et un visiteur, de
 // l'invitation à la suppression du compte, sur la pile jetable (`stack.sh`). Une fois, au bureau : la mise en page
@@ -74,7 +74,7 @@ test("un membre invité s'inscrit, range un item, donne son avis, exporte puis s
   );
 
   // Ses données : l'export, puis la suppression du compte, mot de passe saisi (décision 5).
-  await page.goto("/profile");
+  await page.goto("/profile?tab=data");
   const telechargement = page.waitForEvent("download");
   await page.locator('[data-test="export-account"]').click();
   const fichier = await telechargement;
@@ -147,4 +147,46 @@ test("un fichier disparu du serveur propose de recharger, puis la page s'ouvre",
   await expect(
     page.getByRole("heading", { level: 1, name: "Confidentialité" }),
   ).toBeVisible();
+});
+
+// Retours d'essai du 2026-12-28 : un avatar choisi se voyait déjà, et quitter la page le perdait sans rien dire.
+test.describe("profil modifié, non enregistré", () => {
+  test.use({ storageState: session("shinsaber") });
+
+  test("lien, retour et rechargement préviennent, et la saisie reste", async ({
+    page,
+  }) => {
+    await connecter(page, "shinsaber");
+    await page.goto("/");
+    await page.locator('a[href="/profile"]:visible').first().click();
+    const nom = page.locator('[data-test="profile-form"] input[id$="-name"]');
+    await nom.fill("Nom jamais enregistré");
+    const boite = page.locator(".el-message-box");
+    const rester = async () => {
+      await expect(boite).toContainText("Quitter sans enregistrer");
+      await boite.getByRole("button", { name: "Annuler" }).click();
+      await expect(boite).toHaveCount(0);
+      await expect(page).toHaveURL(/\/profile/);
+      await expect(nom).toHaveValue("Nom jamais enregistré");
+    };
+
+    await page.locator('a[href="/items"]:visible').first().click();
+    await rester();
+    await page.evaluate(() => window.history.back());
+    await rester();
+
+    // Rechargement : la question est celle du navigateur ; la refuser garde la page.
+    const question = page.waitForEvent("dialog");
+    await page.evaluate(() => {
+      setTimeout(() => window.location.reload(), 0);
+    });
+    const dialogue = await question;
+    expect(dialogue.type()).toBe("beforeunload");
+    await dialogue.dismiss();
+    await expect(nom).toHaveValue("Nom jamais enregistré");
+
+    await page.locator('a[href="/items"]:visible').first().click();
+    await boite.getByRole("button", { name: "Quitter" }).click();
+    await expect(page).toHaveURL(/\/items/);
+  });
 });

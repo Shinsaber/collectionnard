@@ -109,6 +109,7 @@ des champs, sans connaître le type. Le serveur valide de nouveau tout ce qu'il 
 | Message d'erreur ou de succès | `useNotify` |
 | Confirmation, motif demandé | `useConfirmDialog` (promesse booléenne), `useReasonPrompt` (`askReason`, `askHide`) |
 | Fermeture d'un dialogue de saisie | `useCloseGuard` |
+| Page quittée avec une saisie non enregistrée | `useLeaveGuard` (changement de page, fermeture et rechargement de l'onglet) |
 | État gardé dans l'URL | `useQueryState` ; `useLotQueryUrl` pour les lots d'une collection |
 | Liste paginée par le serveur | `usePagination` (20 par page) |
 | Bouton « Enregistrer » grisé sans modification | `useDirty` |
