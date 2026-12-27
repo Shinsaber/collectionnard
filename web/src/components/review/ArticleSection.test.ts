@@ -20,6 +20,7 @@ vi.mock("@/api/client", () => ({
   extractApiError: () => ({ message: "" }),
 }));
 
+import { testRouter } from "../../../tests/router";
 import ArticleSection from "./ArticleSection.vue";
 
 function article(over: Partial<Article> = {}): Article {
@@ -54,7 +55,7 @@ async function mountSection(role: Role = "user") {
   const w = mount(ArticleSection, {
     props: { itemId: "i1" },
     global: {
-      plugins: [ElementPlus],
+      plugins: [ElementPlus, testRouter()],
       stubs: { RouterLink: { template: "<a><slot /></a>" } },
     },
     attachTo: document.body,

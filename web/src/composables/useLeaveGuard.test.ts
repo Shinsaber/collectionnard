@@ -19,6 +19,17 @@ async function mountPage(message?: () => string) {
           template: "<div />",
         },
       },
+      {
+        path: "/fiche/:id",
+        component: {
+          // Deux saisies ouvertes sur la même page (un avis et un commentaire).
+          setup() {
+            useLeaveGuard(() => dirty.value);
+            useLeaveGuard(() => dirty.value);
+          },
+          template: "<div />",
+        },
+      },
       { path: "/ailleurs", component: { template: "<div />" } },
     ],
   });
@@ -62,6 +73,26 @@ describe("useLeaveGuard", () => {
     );
     // La page quittée ne retient plus le navigateur.
     expect(closes()).toBe(true);
+    w.unmount();
+  });
+
+  it("d'une fiche à l'autre, demande aussi, et une seule fois pour toutes les saisies", async () => {
+    const { w, router } = await mountPage();
+    await router.push("/fiche/a");
+    await flushPromises();
+    dirty.value = true;
+    void router.push("/fiche/b");
+    await answerConfirm(false);
+    expect(router.currentRoute.value.path).toBe("/fiche/a");
+
+    const asked = vi.spyOn(ElMessageBox, "confirm");
+    void router.push("/fiche/b");
+    await answerConfirm(true);
+    await vi.waitFor(() =>
+      expect(router.currentRoute.value.path).toBe("/fiche/b"),
+    );
+    expect(asked).toHaveBeenCalledOnce();
+    asked.mockRestore();
     w.unmount();
   });
 

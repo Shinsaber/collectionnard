@@ -68,6 +68,12 @@ test("un membre invité s'inscrit, range un item, donne son avis, exporte puis s
   await page
     .locator('textarea[data-test="review-body-input"]')
     .fill("Une série qui tient jusqu'au bout.");
+  // Un lien suivi par mégarde : la question se pose, et l'avis commencé reste.
+  await page.locator('a[href="/items"]:visible').first().click();
+  const boite = page.locator(".el-message-box");
+  await expect(boite).toContainText("Quitter sans enregistrer");
+  await boite.getByRole("button", { name: "Annuler" }).click();
+  await expect(boite).toHaveCount(0);
   await page.locator('[data-test="review-save"]').click();
   await expect(page.locator('[data-test="review-mine"]')).toContainText(
     "tient jusqu'au bout",

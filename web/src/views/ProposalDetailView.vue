@@ -181,7 +181,9 @@
 import { computed, onMounted, ref, useId, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { proposalApi } from "@/api/client";
+import { formSnapshot } from "@/composables/useDirty";
 import { useLang } from "@/composables/useLang";
+import { useLeaveGuard } from "@/composables/useLeaveGuard";
 import { useLoad } from "@/composables/useLoad";
 import { useNotify } from "@/composables/useNotify";
 import { useConfirmDialog } from "@/composables/useConfirmDialog";
@@ -257,11 +259,23 @@ const {
       : [];
 });
 
+/** Contenu corrigé (par l'auteur ou un modérateur) ou commentaire de décision, pas encore envoyés. */
+const dirty = computed(
+  () =>
+    !busy.value &&
+    !loading.value &&
+    !final.value &&
+    ((canModerate.value && comment.value.trim() !== "") ||
+      formSnapshot(payload.value) !== formSnapshot(proposal.value?.payload)),
+);
+useLeaveGuard(() => dirty.value);
+
 async function run(fn: () => Promise<Proposal>, message: string) {
   busy.value = true;
   try {
     proposal.value = await fn();
     notifySuccess(message);
+    comment.value = "";
     await load();
   } catch (e) {
     notifyError(e);
@@ -340,5 +354,11 @@ async function decide(kind: "changes" | "reject") {
 }
 
 onMounted(load);
-watch(() => props.id, load);
+watch(
+  () => props.id,
+  () => {
+    comment.value = "";
+    void load();
+  },
+);
 </script>

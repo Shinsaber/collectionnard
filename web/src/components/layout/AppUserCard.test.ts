@@ -172,6 +172,16 @@ describe("AppUserCard", () => {
     expect(offline.snapshot).toBeNull();
   });
 
+  // Une saisie non enregistrée retient la page (useLeaveGuard) : la session se fermait quand même derrière elle.
+  it("départ refusé : la session reste ouverte", async () => {
+    const { w, router } = await mountCard();
+    router.beforeEach(() => false);
+    await w.get('[data-test="logout"]').trigger("click");
+    await flushPromises();
+    expect(router.currentRoute.value.path).toBe("/collections");
+    expect(api.logout).not.toHaveBeenCalled();
+  });
+
   it("se déconnecte localement même si le serveur ne répond pas", async () => {
     api.logout.mockRejectedValue(new Error("réseau"));
     openSession("access-1", "u1");

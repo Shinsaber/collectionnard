@@ -16,6 +16,7 @@ vi.mock("@/stores/notifications", () => ({
   useNotificationsStore: () => ({ refresh }),
 }));
 
+import { testRouter } from "../../../tests/router";
 import AppealsPanel from "./AppealsPanel.vue";
 
 const appeal = (over: Partial<Appeal> = {}): Appeal => ({
@@ -58,7 +59,10 @@ async function mountPanel(username = "alex", role: Role = "moderator") {
     updated_at: "",
   };
   const w = mount(AppealsPanel, {
-    global: { plugins: [ElementPlus], stubs: { RouterLink: true } },
+    global: {
+      plugins: [ElementPlus, testRouter()],
+      stubs: { RouterLink: true },
+    },
     attachTo: document.body,
   });
   await flushPromises();

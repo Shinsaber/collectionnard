@@ -14,6 +14,7 @@ import {
   stripComments,
   tinyText,
   unguardedDialogs,
+  unguardedPageForm,
   withoutReason,
 } from "../tests/conventions";
 import { expectAccessible } from "../tests/a11y";
@@ -469,6 +470,29 @@ describe("G18 — saisie d'un dialogue gardée", () => {
       found,
       "G18 — dialogue de saisie sans :before-close : useCloseGuard (web/CLAUDE.md, « Dialogues »)",
     ).toEqual([]);
+  });
+});
+
+describe("G19 — rédaction dans une page gardée", () => {
+  // Retours d'essai du 2026-12-28 : quitter la page perdait sans rien demander un profil modifié, un avis, un article,
+  // un commentaire, une contestation ou un signalement en cours de rédaction.
+  it("un formulaire de page où l'on rédige appelle useLeaveGuard", () => {
+    const found = [...appCode].flatMap(([path, code]) =>
+      path.endsWith(".vue") && unguardedPageForm(code) ? [path] : [],
+    );
+    expect(
+      found,
+      "G19 — texte long dans un formulaire de page : useLeaveGuard (web/CLAUDE.md, « Dialogues »)",
+    ).toEqual([]);
+  });
+
+  it("reconnaît un formulaire à garder", () => {
+    const form = '<form><ElInput type="textarea" /></form>';
+    expect(unguardedPageForm(form)).toBe(true);
+    expect(unguardedPageForm(`${form} useLeaveGuard(() => x)`)).toBe(false);
+    // Dans un dialogue, c'est G18 ; sans formulaire, le champ est celui d'un parent.
+    expect(unguardedPageForm(`<ElDialog>${form}</ElDialog>`)).toBe(false);
+    expect(unguardedPageForm('<ElInput type="textarea" />')).toBe(false);
   });
 });
 

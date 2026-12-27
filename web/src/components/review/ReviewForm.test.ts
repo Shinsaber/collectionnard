@@ -13,6 +13,7 @@ vi.mock("@/api/client", () => ({
   extractApiError: () => ({ message: "" }),
 }));
 
+import { testRouter } from "../../../tests/router";
 import ReviewForm from "./ReviewForm.vue";
 
 // Critères du type d'avis `ComicReview` du paquet `books` (les types d'avis ne sont pas dans la fixture).
@@ -80,7 +81,7 @@ function mountForm(
       contextLabelText: "Lu dans",
       ...props,
     },
-    global: { plugins: [ElementPlus] },
+    global: { plugins: [ElementPlus, testRouter()] },
     attachTo: document.body,
   });
 }

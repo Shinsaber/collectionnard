@@ -18,6 +18,7 @@ const en: typeof fr = {
   // Page quittée avec une saisie non enregistrée (useLeaveGuard).
   leaveGuard: {
     message: "Leave without saving your changes?",
+    unsent: "Leave without sending this text? It will be lost.",
     leave: "Leave",
     unsaved: "Unsaved changes",
   },

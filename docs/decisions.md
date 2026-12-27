@@ -515,6 +515,8 @@ Citées dans le code comme « décision N de l'audit d'ergonomie ».
 - Une seule action d'administration tourne à la fois, et rien ne s'enregistre pendant l'envoi d'une image.
 - Un dialogue de saisie demande confirmation avant de perdre ce qui est saisi (G18). Un lien montré une seule fois la
   demande tant qu'il n'est pas copié.
+- Une saisie commencée dans une page (profil, avis, article, commentaire, signalement, décision, import) pose la même
+  question avant de changer de page ou de fiche, et avant de fermer l'onglet (G19).
 - **« Retour » ferme la fenêtre ouverte** au lieu de quitter la page (2026-12-23), et pose d'abord la question si une
   saisie serait perdue. Tout passe par `lib/overlayBack.ts` ; un nouveau dialogue n'a rien à faire.
 

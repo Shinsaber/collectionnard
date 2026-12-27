@@ -152,7 +152,7 @@
       <ElButton v-if="existing" type="danger" plain @click="emit('remove')">
         {{ t("common.delete") }}
       </ElButton>
-      <ElButton @click="emit('cancel')">{{ t("common.cancel") }}</ElButton>
+      <ElButton @click="guard.close()">{{ t("common.cancel") }}</ElButton>
       <ElButton
         type="primary"
         native-type="submit"
@@ -170,7 +170,10 @@ import { computed, ref, useId } from "vue";
 import { useI18n } from "vue-i18n";
 import { reviewApi } from "@/api/client";
 import { useAuthStore } from "@/stores/auth";
+import { useCloseGuard } from "@/composables/useCloseGuard";
+import { useDirty } from "@/composables/useDirty";
 import { useLang } from "@/composables/useLang";
+import { useLeaveGuard } from "@/composables/useLeaveGuard";
 import { useNotify } from "@/composables/useNotify";
 import { LANGS, LANG_FLAGS, LANG_NAMES, isLang } from "@/i18n/langs";
 import {
@@ -241,6 +244,22 @@ const contextItemId = ref<string | null>(
   props.existing?.context_item_id ?? null,
 );
 const saving = ref(false);
+
+const { dirty } = useDirty(() => [
+  mode.value,
+  rating.value,
+  criteria.value,
+  body.value,
+  spoiler.value,
+  reviewLang.value,
+  visibility.value,
+  contextItemId.value,
+]);
+const guard = useCloseGuard(
+  () => dirty.value,
+  () => emit("cancel"),
+);
+useLeaveGuard(() => dirty.value);
 
 async function save() {
   if (mode.value === "criteria" && average.value === null) {

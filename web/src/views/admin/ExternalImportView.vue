@@ -175,6 +175,7 @@ import { useI18n } from "vue-i18n";
 import { externalApi } from "@/api/client";
 import { useConnectors } from "@/composables/useConnectors";
 import { useLang } from "@/composables/useLang";
+import { useLeaveGuard } from "@/composables/useLeaveGuard";
 import { useNotify } from "@/composables/useNotify";
 import { importedCandidates } from "@/lib/batch";
 import { useConfirmDialog } from "@/composables/useConfirmDialog";
@@ -255,6 +256,7 @@ onMounted(() => {
 });
 
 const hasSelection = computed(() => !!work.value || editions.value.length > 0);
+useLeaveGuard(() => step.value < 3 && hasSelection.value && !busy.value);
 
 function request(withSelection: boolean): ExternalImportRequest {
   return {

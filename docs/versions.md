@@ -35,6 +35,11 @@ leurs sauvegardes ne se restaurent pas ([exploitation](exploitation.md), § 6).
 - **Mon compte** : la page est en onglets (profil, avis, sécurité, données, invitations). Quitter la page ou fermer
   l'onglet avec un profil modifié pose la question, et changer de mot de passe n'efface plus cette saisie. L'éditeur de
   types et les textes légaux préviennent aussi quand on ferme ou recharge l'onglet.
+- **Textes commencés** : un avis, un article, un commentaire, un message sur une proposition, un signalement, un recours
+  ou une réponse de modération ne se perd plus sans question quand on annule, change de page ou ferme l'onglet ; une
+  sélection d'import non plus. Un fil de commentaires replié garde le texte commencé. Répondre « Annuler » à la question
+  posée par « Se déconnecter » garde la session ouverte, et la page d'une décision de modération suit la notification
+  ouverte ensuite.
 - **Animations** : l'anneau des statistiques et le graphe d'un item suivent, eux aussi, le réglage « réduire les
   animations » du système.
 - **Application installée plus légère** : 2,8 Mo gardés sur l'appareil au lieu de 4. Une page restée ouverte pendant une

@@ -58,6 +58,7 @@ import { onMounted, ref, useId } from "vue";
 import { useI18n } from "vue-i18n";
 import { proposalApi } from "@/api/client";
 import { useLang } from "@/composables/useLang";
+import { useLeaveGuard } from "@/composables/useLeaveGuard";
 import { useLoad } from "@/composables/useLoad";
 import { useNotify } from "@/composables/useNotify";
 import LoadError from "@/components/common/LoadError.vue";
@@ -74,6 +75,10 @@ const id = useId();
 const comments = ref<ProposalComment[]>([]);
 const body = ref("");
 const sending = ref(false);
+useLeaveGuard(
+  () => body.value.trim() !== "",
+  () => t("common.leaveGuard.unsent"),
+);
 
 const { loading, error, load } = useLoad(async () => {
   comments.value = await proposalApi.comments(props.proposalId);

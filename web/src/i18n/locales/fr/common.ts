@@ -17,6 +17,7 @@ export default {
   // Page quittée avec une saisie non enregistrée (useLeaveGuard).
   leaveGuard: {
     message: "Quitter sans enregistrer les modifications ?",
+    unsent: "Quitter sans envoyer ce texte ? Il sera perdu.",
     leave: "Quitter",
     unsaved: "Modifications non enregistrées",
   },

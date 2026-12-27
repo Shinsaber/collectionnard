@@ -54,6 +54,19 @@ describe("ModerationDecisionView", () => {
   });
   afterEach(() => ElMessage.closeAll());
 
+  // D'une notification à l'autre, la page reste montée : elle montrait encore la première décision.
+  it("change de décision avec l'adresse, sans garder la contestation commencée", async () => {
+    api.decision.mockResolvedValue(decision());
+    const w = await mountView();
+    await w.get("textarea").setValue("Pour la première décision");
+    api.decision.mockResolvedValue(decision({ reason: "Hors sujet" }));
+    await w.setProps({ kind: "comment", id: "c9" });
+    await flushPromises();
+    expect(api.decision).toHaveBeenLastCalledWith("comment", "c9");
+    expect(w.get('[data-test="decision"]').text()).toContain("Hors sujet");
+    expect((w.get("textarea").element as HTMLTextAreaElement).value).toBe("");
+  });
+
   it("expose les motifs : motif, fondement, décision humaine, copie, recours", async () => {
     api.decision.mockResolvedValue(decision());
     const w = await mountView();

@@ -18,6 +18,7 @@ vi.mock("@/api/client", () => ({
   extractApiError: () => ({ message: "" }),
 }));
 
+import { testRouter } from "../../../tests/router";
 import CommentThread from "./CommentThread.vue";
 
 const review = {
@@ -56,7 +57,7 @@ function mountThread(
 ) {
   return mount(CommentThread, {
     props: { target: review, canWrite: true, ...props },
-    global: { plugins: [ElementPlus] },
+    global: { plugins: [ElementPlus, testRouter()] },
   });
 }
 

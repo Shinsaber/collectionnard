@@ -44,9 +44,19 @@ const page = <T>(data: T[]) => ({
   total_pages: 1,
 });
 // Pas de routeur monté : la page lit `?code=` / `?connector=` (M3) et pousse vers la fiche importée.
+/** Garde de sortie posée par la page (useLeaveGuard). */
+const leave = vi.hoisted(() => ({
+  guard: null as ((to: object, from: object) => Promise<boolean>) | null,
+}));
 vi.mock("vue-router", () => ({
   useRoute: () => ({ query: {} }),
-  useRouter: () => ({ push: vi.fn() }),
+  useRouter: () => ({
+    push: vi.fn(),
+    beforeEach: (guard: typeof leave.guard) => {
+      leave.guard = guard;
+      return () => undefined;
+    },
+  }),
 }));
 vi.mock("@/api/client", () => ({
   externalApi: api,
@@ -77,8 +87,9 @@ vi.mock("@/api/client", () => ({
   },
   collectionTypeApi: { list: async () => page([]) },
 }));
+const confirm = vi.hoisted(() => vi.fn(async (_: object) => true));
 vi.mock("@/composables/useConfirmDialog", () => ({
-  useConfirmDialog: () => ({ confirm: async () => true }),
+  useConfirmDialog: () => ({ confirm }),
 }));
 
 const work: ExternalWorkHit = {
@@ -132,6 +143,50 @@ describe("ExternalImportView", () => {
     Object.values(api).forEach((m) => m.mockReset());
     await useLang().setLang("fr");
     await nextTick();
+  });
+
+  // Une sélection se perdait sans prévenir en quittant la page (lot « saisies gardées », version 1.0).
+  it("une sélection en cours demande avant de quitter, plus après l'import", async () => {
+    api.searchWorks.mockResolvedValue([work]);
+    api.searchEditions.mockResolvedValue([edition]);
+    api.preview.mockResolvedValue(dragonBallPlan);
+    api.importSelection.mockImplementation(
+      async (_connector: string, _req: unknown, dryRun: boolean) =>
+        report(dryRun),
+    );
+    const w = mount(ExternalImportView, {
+      global: {
+        plugins: [ElementPlus],
+        stubs: { RouterLink: true, BatchAddDialog: true },
+      },
+    });
+    await flushPromises();
+    const go = () => leave.guard!({ path: "/items" }, { path: "/import" });
+    expect(await go()).toBe(true); // rien de choisi : rien à perdre
+
+    await w.findAll("input")[0]!.setValue("dragon ball");
+    await w.findAll("form")[0]!.trigger("submit");
+    await flushPromises();
+    await w
+      .get('[data-test="work-hits"] tbody tr input[type="radio"]')
+      .setValue();
+    await flushPromises();
+    confirm.mockClear();
+    confirm.mockResolvedValueOnce(false);
+    expect(await go()).toBe(false);
+    expect(confirm).toHaveBeenCalledOnce();
+
+    await w
+      .find('[data-test="edition-hits"] input[type="checkbox"]')
+      .setValue(true);
+    for (const name of ["Aperçu", "Simuler", "Importer"]) {
+      await button(w, name).trigger("click");
+      await flushPromises();
+    }
+    confirm.mockClear();
+    expect(await go()).toBe(true); // importé : plus rien à perdre
+    expect(confirm).not.toHaveBeenCalled();
+    w.unmount();
   });
 
   it("recherche, aperçu, simulation puis import de la sélection", async () => {

@@ -234,3 +234,12 @@ export function unguardedDialogs(source: string): string[] {
     })
     .map((block) => /:title="([^"]*)"/.exec(block)?.[1] ?? "sans titre");
 }
+
+/** Un texte long se rédige dans un `<form>` de la page (hors dialogue, que garde G18), sans `useLeaveGuard`. */
+export function unguardedPageForm(source: string): boolean {
+  const page = source.replace(/<ElDialog\b[\s\S]*?<\/ElDialog>/g, "");
+  const writes = [...page.matchAll(/<form\b[\s\S]*?<\/form>/g)].some(([form]) =>
+    /\btype="textarea"/.test(form),
+  );
+  return writes && !/\buseLeaveGuard\(/.test(source);
+}

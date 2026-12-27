@@ -65,9 +65,12 @@
               >
               <span class="ml-auto flex gap-1">
                 <template v-if="c.mine">
-                  <ElButton text size="small" @click="startEdit(c)">{{
-                    t("common.edit")
-                  }}</ElButton>
+                  <ElButton
+                    text
+                    size="small"
+                    @click="editGuard.beforeClose(() => startEdit(c))"
+                    >{{ t("common.edit") }}</ElButton
+                  >
                   <ElButton
                     text
                     size="small"
@@ -117,7 +120,7 @@
                 :aria-label="t('reviews.comments.editLabel')"
               />
               <div class="flex justify-end gap-2">
-                <ElButton size="small" @click="editingId = null">{{
+                <ElButton size="small" @click="editGuard.close()">{{
                   t("common.cancel")
                 }}</ElButton>
                 <ElButton size="small" type="primary" native-type="submit">{{
@@ -201,8 +204,10 @@
 import { computed, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { commentApi } from "@/api/client";
+import { useCloseGuard } from "@/composables/useCloseGuard";
 import { useConfirmDialog } from "@/composables/useConfirmDialog";
 import { useLang } from "@/composables/useLang";
+import { useLeaveGuard } from "@/composables/useLeaveGuard";
 import { useLoad } from "@/composables/useLoad";
 import { useNotify } from "@/composables/useNotify";
 import AppSpinner from "@/components/common/AppSpinner.vue";
@@ -255,6 +260,15 @@ const closedLabel = computed(() =>
 );
 const editingId = ref<string | null>(null);
 const editBody = ref("");
+/** Texte du commentaire avant sa modification. */
+let editedBody = "";
+const editDirty = () =>
+  editingId.value !== null && editBody.value !== editedBody;
+const editGuard = useCloseGuard(editDirty, () => (editingId.value = null));
+useLeaveGuard(
+  () => body.value.trim() !== "" || editDirty(),
+  () => t("common.leaveGuard.unsent"),
+);
 const reportingId = ref<string | null>(null);
 
 const { loading, error, load } = useLoad(async () => {
@@ -290,7 +304,7 @@ const isTrace = (c: Comment) =>
 
 function startEdit(c: Comment) {
   editingId.value = c.id;
-  editBody.value = c.body;
+  editBody.value = editedBody = c.body;
 }
 
 async function saveEdit(c: Comment) {

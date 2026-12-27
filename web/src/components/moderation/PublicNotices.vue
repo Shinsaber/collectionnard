@@ -104,6 +104,7 @@ import { noticeApi } from "@/api/client";
 import type { Notice, NoticeDecision } from "@/api/types";
 import { useAnnounce } from "@/composables/useAnnounce";
 import { useLang } from "@/composables/useLang";
+import { useLeaveGuard } from "@/composables/useLeaveGuard";
 import { useNotify } from "@/composables/useNotify";
 import { usePagination } from "@/composables/usePagination";
 import { useNotificationsStore } from "@/stores/notifications";
@@ -138,6 +139,10 @@ const {
     drafts[n.id] ??= { status: "actioned", decision: "" };
   return res;
 });
+useLeaveGuard(
+  () => Object.values(drafts).some((d) => d.decision.trim() !== ""),
+  () => t("common.leaveGuard.unsent"),
+);
 const saving = ref<string | null>(null);
 const loadError = ref<unknown>(null);
 
@@ -171,6 +176,7 @@ async function decide(n: Notice) {
       decision: drafts[n.id]!.decision.trim(),
     });
     Object.assign(n, decided);
+    drafts[n.id]!.decision = "";
     notifySuccess(t("notices.moderation.saved"));
     announce(t("notices.moderation.saved"));
     void notifications.refresh();

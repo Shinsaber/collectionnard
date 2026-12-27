@@ -234,6 +234,10 @@ des champs, sans connaître le type. Le serveur valide de nouveau tout ce qu'il 
 - Actions dans `#footer` : bouton texte « Annuler », puis bouton principal.
 - Un dialogue de saisie porte `:before-close` par `useCloseGuard` (garde G18), qui sert aussi « Annuler ». Son troisième
   argument pose une question propre (lien montré une seule fois, U-019).
+- Une saisie hors dialogue (profil, avis, article, commentaire, signalement, import…) se garde par `useLeaveGuard`
+  (garde G19) : changement de page ou de fiche, fermeture ou rechargement de l'onglet. Un texte à envoyer passe le
+  message `common.leaveGuard.unsent`, et son « Annuler » passe par `useCloseGuard`. Le composant exige un routeur dans
+  ses tests (`tests/router.ts`).
 - Un dialogue ouvert depuis un autre dialogue, un onglet ou une barre fixe prend `append-to-body` : sinon il reste dans
   le plan de son parent et son pied passe sous la barre d'onglets.
 - Les étapes d'un dialogue ou d'un import déplacent le focus sur le titre de la nouvelle étape.
@@ -496,6 +500,7 @@ entrée inutile ou sans raison fait échouer le garde ; en ajouter une est une d
 | G12 | Aucun `text-[Npx]` sous 11 px hors d'une icône ; 12 px pour du contenu, 11 px pour une étiquette en capitales | aucune |
 | G13 | Tout stockage passe par le registre ; `offlineDb.ts` et `offlineCovers.ts` y prennent leurs noms | aucune |
 | G18 | Un dialogue de saisie porte `:before-close` | aucune |
+| G19 | Un formulaire de page avec une zone de texte appelle `useLeaveGuard` | aucune |
 | Node | Même version majeure dans `Dockerfile`, `@types/node` et le Node des tests (C-011) | aucune |
 | Playwright | `@playwright/test` à la version du Chromium de nixpkgs | aucune |
 | Imports | Rien hors de `web/`, seul contexte de l'image du front ; `import.meta.glob` n'est pas contrôlé | aucune |

@@ -14,6 +14,7 @@ vi.mock("@/stores/notifications", () => ({
   useNotificationsStore: () => ({ refresh }),
 }));
 
+import { testRouter } from "../../../tests/router";
 import PublicNotices from "./PublicNotices.vue";
 
 const notice = (over: Partial<Notice> = {}): Notice => ({
@@ -37,7 +38,10 @@ const page = (data: Notice[], total = data.length, p = 1) => ({
 
 async function mountList() {
   const w = mount(PublicNotices, {
-    global: { plugins: [ElementPlus], stubs: { RouterLink: true } },
+    global: {
+      plugins: [ElementPlus, testRouter()],
+      stubs: { RouterLink: true },
+    },
     attachTo: document.body,
   });
   await flushPromises();

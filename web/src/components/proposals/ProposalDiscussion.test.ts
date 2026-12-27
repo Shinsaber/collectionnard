@@ -10,6 +10,7 @@ vi.mock("@/api/client", () => ({
   extractApiError: () => ({ message: "" }),
 }));
 
+import { testRouter } from "../../../tests/router";
 import ProposalDiscussion from "./ProposalDiscussion.vue";
 
 function comment(over: Partial<ProposalComment> = {}): ProposalComment {
@@ -26,7 +27,7 @@ function comment(over: Partial<ProposalComment> = {}): ProposalComment {
 async function mountDiscussion(canWrite = true) {
   const w = mount(ProposalDiscussion, {
     props: { proposalId: "p1", canWrite },
-    global: { plugins: [ElementPlus] },
+    global: { plugins: [ElementPlus, testRouter()] },
     attachTo: document.body,
   });
   await flushPromises();
