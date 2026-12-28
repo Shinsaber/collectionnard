@@ -183,13 +183,13 @@ func TestPreview_ExistingItemsKeepTheirValues(t *testing.T) {
 		t.Errorf("credited = %+v: existing relation reused, existing roles kept", r)
 	}
 
-	// The import keeps the tags of the existing item and reuses the ids.
+	// The file says nothing of the tags, which the import then keeps, and reuses the ids.
 	keys := []string{"wikidata:" + dragonBall, "wikidata:Q208582"}
 	file, ids, err := src.Connector(cat).Build(context.Background(), model.ExternalImportRequest{Work: dragonBall, Selected: keys})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(file.Items) != 2 || file.Items[0].ID != workID || !slices.Equal(file.Items[0].Tags, []string{"culte"}) {
+	if len(file.Items) != 2 || file.Items[0].ID != workID || file.Items[0].Tags != nil {
 		t.Errorf("items = %+v", file.Items)
 	}
 	if len(file.Relations) != 1 || file.Relations[0].ID != relID {

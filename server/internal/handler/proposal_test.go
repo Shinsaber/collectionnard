@@ -21,6 +21,8 @@ type world struct {
 	current   map[uuid.UUID]json.RawMessage // current attributes of catalog items
 	dryRuns   int
 	importErr bool
+	tags      map[uuid.UUID][]string // current tags of catalog items
+	origin    string                 // origin the dry run was made under
 	applied   *model.CatalogExport
 	actor     store.Actor
 	waiting   int
@@ -66,8 +68,9 @@ func newWorld() (*world, *testutil.MockStore) {
 		WithdrawProposalFn: func(_ context.Context, id uuid.UUID) (*model.Proposal, error) {
 			return move(id, []string{model.ProposalDraft, model.ProposalPending, model.ProposalChangesRequested}, model.ProposalWithdrawn)
 		},
-		ImportCatalogFn: func(_ context.Context, _ *model.CatalogExport, dryRun bool) (*model.ImportReport, error) {
+		ImportCatalogFn: func(ctx context.Context, _ *model.CatalogExport, dryRun bool) (*model.ImportReport, error) {
 			wd.dryRuns++
+			wd.origin = store.ActorFrom(ctx).Origin
 			rep := model.NewImportReport(dryRun)
 			if wd.importErr {
 				rep.Errors = append(rep.Errors, model.ImportError{Entity: model.EntityItems, Message: "invalid"})
@@ -75,7 +78,7 @@ func newWorld() (*world, *testutil.MockStore) {
 			return rep, nil
 		},
 		EntitySnapshotFn: func(_ context.Context, items, _ []uuid.UUID) (*model.ProposalBase, error) {
-			b := &model.ProposalBase{Items: map[uuid.UUID]json.RawMessage{}, Relations: map[uuid.UUID]json.RawMessage{}}
+			b := &model.ProposalBase{Items: map[uuid.UUID]json.RawMessage{}, Relations: map[uuid.UUID]json.RawMessage{}, Tags: wd.tags}
 			for _, id := range items {
 				if a, ok := wd.current[id]; ok {
 					b.Items[id] = a
@@ -336,5 +339,77 @@ func TestProposal_NoMetaTypeInPayload(t *testing.T) {
 	}
 	if wd.applied != nil || wd.proposals[p.ID].Status != model.ProposalPending {
 		t.Errorf("rien ne doit être importé : %+v, état %s", wd.applied, wd.proposals[p.ID].Status)
+	}
+}
+
+// Audit S-031: what a proposal changes is shown to its reviewer: the tags changed since are a conflict, the ends of its
+// relations have a name, and the dry run of the submission follows the rules of the acceptance.
+func TestProposal_TagsAndLinkedItems(t *testing.T) {
+	wd, mock := newWorld()
+	existing, linked := uuid.New(), uuid.New()
+	mock.ItemRefsFn = func(_ context.Context, ids []uuid.UUID, lang string) ([]model.ProposalItemRef, error) {
+		if !slices.Equal(ids, []uuid.UUID{linked}) || lang != "fr" {
+			t.Errorf("named: %v %s", ids, lang)
+		}
+		return []model.ProposalItemRef{{ID: linked, Label: "Hachette"}}, nil
+	}
+	srv := testutil.NewTestServer(mock)
+	defer srv.Close()
+	wd.current[existing] = json.RawMessage(`{"titre":"Avant"}`)
+	wd.tags = map[uuid.UUID][]string{existing: {"bd"}}
+
+	propose := func(tags any) string {
+		t.Helper()
+		payload := payloadFor(existing, `{"titre":"Avant"}`)
+		if tags != nil {
+			payload["items"].([]map[string]any)[0]["tags"] = tags
+		}
+		payload["relations"] = []map[string]any{{"id": uuid.New(), "relation_type_id": uuid.New(), "source_item_id": linked,
+			"target_item_id": existing, "attributes": map[string]any{}}}
+		status, code, p := create(t, srv, testutil.UserToken(), map[string]any{"kind": "catalog", "title": "x", "payload": payload, "submit": true})
+		if status != http.StatusCreated {
+			t.Fatalf("submit: %d %s", status, code)
+		}
+		return "/api/v1/proposals/" + p.ID.String()
+	}
+	tagged, silent := propose([]string{" Humour"}), propose(nil)
+	if wd.origin != store.OriginProposal {
+		t.Errorf("dry run under the origin %q", wd.origin)
+	}
+	_, _, raw := callJSON(t, srv, http.MethodGet, tagged, testutil.ContributorToken(), nil)
+	var p model.Proposal
+	if err := json.Unmarshal(raw, &p); err != nil || len(p.LinkedItems) != 1 || p.LinkedItems[0].Label != "Hachette" {
+		t.Errorf("linked items: %s", raw)
+	}
+
+	conflicts := func(path string) []model.ProposalConflict {
+		t.Helper()
+		var out []model.ProposalConflict
+		if _, _, raw := callJSON(t, srv, http.MethodGet, path+"/conflicts", testutil.ContributorToken(), nil); json.Unmarshal(raw, &out) != nil {
+			t.Fatalf("conflicts: %s", raw)
+		}
+		return out
+	}
+	if c := conflicts(tagged); len(c) != 0 {
+		t.Errorf("nothing changed since: %+v", c)
+	}
+	wd.tags = map[uuid.UUID][]string{existing: {"bd", "gaulois"}}
+	c := conflicts(tagged)
+	if len(c) != 1 || c[0].ID != existing || c[0].Tags == nil || !slices.Equal(c[0].Tags.Base, []string{"bd"}) ||
+		!slices.Equal(c[0].Tags.Current, []string{"bd", "gaulois"}) || !slices.Equal(c[0].Tags.Proposed, []string{"humour"}) {
+		t.Errorf("tags changed since: %+v", c)
+	}
+	if status, code, _ := callJSON(t, srv, http.MethodPost, tagged+"/accept", testutil.ContributorToken(), nil); status != http.StatusConflict || code != "proposal_conflict" {
+		t.Errorf("accept: %d %s", status, code)
+	}
+	if c := conflicts(silent); len(c) != 0 {
+		t.Errorf("a proposal that says nothing of the tags: %+v", c)
+	}
+
+	mock.ItemRefsFn = func(context.Context, []uuid.UUID, string) ([]model.ProposalItemRef, error) {
+		return nil, store.ErrNotFound
+	}
+	if status, _, _ := callJSON(t, srv, http.MethodGet, tagged, testutil.ContributorToken(), nil); status != http.StatusNotFound {
+		t.Errorf("store error: %d", status)
 	}
 }

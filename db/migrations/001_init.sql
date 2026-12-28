@@ -8,6 +8,8 @@
 -- db/migrations/NNN_description.sql. Une table nouvelle suit les règles de server/CLAUDE.md : un index par clé étrangère,
 -- une ligne dans la carte des données personnelles si elle nomme un membre.
 --
+-- Irréversible : pas de bloc « down ». Revenir en arrière, c'est repartir d'une base vide ou restaurer une sauvegarde.
+--
 -- Modèle : docs/conception.md. Les attributs dynamiques sont en JSONB, validés par le serveur contre le JSON Schema du
 -- méta-type. Aucun type n'est créé ici : ils viennent des paquets de domaine (server/internal/domains/packages).
 --
@@ -305,8 +307,6 @@ CREATE TABLE item_relations (
 );
 CREATE INDEX idx_relations_source ON item_relations (source_item_id);
 CREATE INDEX idx_relations_target ON item_relations (target_item_id);
-CREATE INDEX idx_relations_type   ON item_relations (relation_type_id);
-CREATE INDEX idx_relations_attrs  ON item_relations USING GIN (attributes);
 CREATE TRIGGER trg_item_relations_updated_at
     BEFORE UPDATE ON item_relations FOR EACH ROW EXECUTE FUNCTION update_updated_at();
 
@@ -385,7 +385,8 @@ DECLARE
     rec items%ROWTYPE;
 BEGIN
     IF TG_OP = 'DELETE' THEN rec := OLD; ELSE rec := NEW; END IF;
-    IF TG_OP = 'UPDATE' AND OLD.attributes IS NOT DISTINCT FROM NEW.attributes THEN
+    IF TG_OP = 'UPDATE' AND OLD.attributes IS NOT DISTINCT FROM NEW.attributes
+       AND OLD.item_type_id = NEW.item_type_id THEN
         RETURN NULL;
     END IF;
     INSERT INTO item_history (item_id, version, item_type_id, user_id, origin, origin_ref, before, after)
@@ -408,7 +409,7 @@ DECLARE
 BEGIN
     IF TG_OP = 'DELETE' THEN rec := OLD; ELSE rec := NEW; END IF;
     IF TG_OP = 'UPDATE' AND OLD.attributes IS NOT DISTINCT FROM NEW.attributes
-       AND OLD.source_item_id = NEW.source_item_id AND OLD.target_item_id = NEW.target_item_id THEN
+       AND OLD.relation_type_id = NEW.relation_type_id AND OLD.source_item_id = NEW.source_item_id AND OLD.target_item_id = NEW.target_item_id THEN
         RETURN NULL;
     END IF;
     INSERT INTO relation_history (relation_id, version, relation_type_id, source_item_id, target_item_id,
@@ -433,7 +434,8 @@ CREATE TRIGGER item_relations_history AFTER INSERT OR UPDATE OR DELETE ON item_r
 -- =============================================================================
 
 -- `catalog` : items et relations au format de l'import (`payload`), avec l'état des entités modifiées à la soumission
--- (`base`, `{"items": {id: attributs}, "relations": {id: attributs}}`) : une entité changée depuis est un conflit.
+-- (`base`, `{"items": {id: attributs}, "relations": {id: attributs}, "tags": {id: [étiquettes]}}`) : une entité changée
+-- depuis est un conflit.
 -- `schema_suggestion` et `report` ne portent qu'un texte, un signalement de fiche visant un item (`item_id`).
 CREATE TABLE proposals (
     id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -494,7 +496,6 @@ CREATE TABLE collections (
     updated_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
     UNIQUE (user_id, name)
 );
-CREATE INDEX idx_collections_user ON collections (user_id);
 CREATE INDEX idx_collections_type ON collections (collection_type_id);
 CREATE INDEX collections_visibility_idx ON collections (user_id, visibility);
 CREATE INDEX idx_collections_group_by ON collections (group_by);
@@ -522,7 +523,6 @@ CREATE TABLE collection_items (
 );
 CREATE INDEX idx_collection_items_collection ON collection_items (collection_id, item_id);
 CREATE INDEX idx_collection_items_item ON collection_items (item_id);
-CREATE INDEX idx_collection_items_attrs ON collection_items USING GIN (attributes);
 -- Changer d'item n'est pas modifier : ce qui suit une fusion de fiches garde sa date (de même pour les avis et articles).
 CREATE TRIGGER trg_collection_items_updated_at
     BEFORE UPDATE ON collection_items FOR EACH ROW
@@ -708,9 +708,11 @@ CREATE INDEX idx_reviews_item ON reviews (item_id, created_at DESC);
 CREATE INDEX idx_reviews_review_type ON reviews (review_type_id);
 CREATE INDEX idx_reviews_context ON reviews (context_item_id) WHERE context_item_id IS NOT NULL;
 CREATE INDEX idx_reviews_hidden_by ON reviews (hidden_by) WHERE hidden_by IS NOT NULL;
+-- La date d'un avis est celle de son auteur : ni la modération, ni la fermeture du fil, ni une fusion ne la changent
+-- (la fusion garde le dernier avis écrit).
 CREATE TRIGGER trg_reviews_updated_at
-    BEFORE UPDATE ON reviews FOR EACH ROW
-    WHEN (OLD.item_id = NEW.item_id) EXECUTE FUNCTION update_updated_at();
+    BEFORE UPDATE OF review_type_id, criteria, rating, body, spoiler, lang, visibility ON reviews
+    FOR EACH ROW EXECUTE FUNCTION update_updated_at();
 
 -- Une réaction donne une intention ou une émotion ; elle n'envoie jamais un avis en modération.
 CREATE TABLE review_reactions (
@@ -720,7 +722,6 @@ CREATE TABLE review_reactions (
     created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
     PRIMARY KEY (review_id, user_id, kind)
 );
-CREATE INDEX review_reactions_kind ON review_reactions (review_id, kind);
 CREATE INDEX idx_review_reactions_user ON review_reactions (user_id);
 
 -- Nouvelle d'une œuvre relayée par un membre : un titre, un lien, un mot. L'article d'un membre attend d'être validé ;
@@ -749,9 +750,10 @@ CREATE INDEX item_articles_author ON item_articles (author_id);
 CREATE INDEX item_articles_pending ON item_articles (created_at) WHERE status = 'pending';
 CREATE INDEX idx_item_articles_hidden_by ON item_articles (hidden_by) WHERE hidden_by IS NOT NULL;
 CREATE INDEX idx_item_articles_reviewed_by ON item_articles (reviewed_by) WHERE reviewed_by IS NOT NULL;
+-- Comme pour un avis : valider, masquer ou fermer le fil n'est pas modifier.
 CREATE TRIGGER trg_item_articles_updated_at
-    BEFORE UPDATE ON item_articles FOR EACH ROW
-    WHEN (OLD.item_id = NEW.item_id) EXECUTE FUNCTION update_updated_at();
+    BEFORE UPDATE OF title, url, message, lang ON item_articles
+    FOR EACH ROW EXECUTE FUNCTION update_updated_at();
 
 -- Fil à plat d'un avis ou d'un article. Retirer un message sans trace changerait le sens des réponses : un commentaire
 -- supprimé par son auteur garde sa place (`deleted_at`, texte effacé), sauf s'il était le dernier.

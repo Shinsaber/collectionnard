@@ -288,6 +288,12 @@ func (m *itemMerger) retarget(ctx context.Context, p *model.CatalogExport, base 
 		}
 		delete(base.Items, m.retired)
 	}
+	if tags, ok := base.Tags[m.retired]; ok {
+		if !both {
+			base.Tags[m.kept] = tags
+		}
+		delete(base.Tags, m.retired)
+	}
 	return nil
 }
 

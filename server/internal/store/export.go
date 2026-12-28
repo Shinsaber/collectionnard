@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"sort"
 	"strings"
@@ -92,7 +93,9 @@ func (s *PgStore) ExportCatalog(ctx context.Context) (*model.CatalogExport, erro
 	out.Items, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (model.ExportItem, error) {
 		var it model.ExportItem
 		err := r.Scan(&it.ID, &it.ItemTypeID, &it.Attributes)
-		it.Tags = tags[it.ID]
+		if it.Tags = tags[it.ID]; it.Tags == nil {
+			it.Tags = []string{} // an import of this file removes the tags added since
+		}
 		return it, err
 	})
 	if err != nil {
@@ -242,6 +245,11 @@ type importer struct {
 	s              *PgStore
 	tx             pgx.Tx
 	rep            *model.ImportReport
+	// proposal: the payload comes from a proposal (origin of the actor). It changes attributes and tags, and creates;
+	// the type of an item and the type or the ends of a relation are not its to change (audit S-031).
+	proposal bool
+	// retyped: index in the file of the existing items whose type changed, for checkRetyped.
+	retyped map[uuid.UUID]int
 }
 
 func (s *PgStore) ImportCatalog(ctx context.Context, cat *model.CatalogExport, dryRun bool) (*model.ImportReport, error) {
@@ -266,7 +274,7 @@ func (s *PgStore) importCatalog(ctx context.Context, cat *model.CatalogExport, d
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 
-	im := &importer{s: s, tx: tx, rep: rep}
+	im := &importer{s: s, tx: tx, rep: rep, proposal: ActorFrom(ctx).Origin == OriginProposal, retyped: map[uuid.UUID]int{}}
 	steps := []func(context.Context) error{
 		func(ctx context.Context) error { return im.reviewTypes(ctx, cat.ReviewTypes) },
 		func(ctx context.Context) error {
@@ -279,6 +287,7 @@ func (s *PgStore) importCatalog(ctx context.Context, cat *model.CatalogExport, d
 		func(ctx context.Context) error { return im.reviewTypeContexts(ctx, cat.ReviewTypes) },
 		func(ctx context.Context) error { return im.items(ctx, cat.Items) },
 		func(ctx context.Context) error { return im.relations(ctx, cat.Relations) },
+		im.checkRetyped,
 	}
 	for _, step := range steps {
 		if err := step(ctx); err != nil {
@@ -680,6 +689,10 @@ func (im *importer) items(ctx context.Context, list []model.ExportItem) error {
 	if err != nil {
 		return err
 	}
+	types, err := itemTypesOf(ctx, im.tx, ids)
+	if err != nil {
+		return err
+	}
 	const sql = `
 		INSERT INTO items (id, item_type_id, attributes) VALUES ($1, $2, $3)
 		ON CONFLICT (id) DO UPDATE SET item_type_id = EXCLUDED.item_type_id, attributes = EXCLUDED.attributes
@@ -697,6 +710,11 @@ func (im *importer) items(ctx context.Context, list []model.ExportItem) error {
 			if !found {
 				return 0, rowError("unknown item_type_id " + it.ItemTypeID.String())
 			}
+			current, exists := types[it.ID]
+			retyped := exists && current != it.ItemTypeID
+			if retyped && im.proposal {
+				return 0, rowError("a proposal does not change the type of an existing item")
+			}
 			attrs := emptyObject(it.Attributes)
 			if err := validateAttrs(schema, attrs); err != nil {
 				return 0, err
@@ -704,6 +722,12 @@ func (im *importer) items(ctx context.Context, list []model.ExportItem) error {
 			o, err := upsert(ctx, tx, sql, it.ID, it.ItemTypeID, attrs)
 			if err != nil {
 				return 0, err
+			}
+			if retyped {
+				im.retyped[it.ID] = i
+			}
+			if it.Tags == nil {
+				return o, nil // the file says nothing of the tags: they stay
 			}
 			changed, err := im.s.replaceItemTags(ctx, tx, it.ID, it.Tags)
 			if err != nil {
@@ -724,17 +748,50 @@ func (im *importer) items(ctx context.Context, list []model.ExportItem) error {
 	return nil
 }
 
+// itemTypesOf returns the type of each of the given items that exists.
+func itemTypesOf(ctx context.Context, tx pgx.Tx, ids []uuid.UUID) (map[uuid.UUID]uuid.UUID, error) {
+	rows, err := tx.Query(ctx, `SELECT id, item_type_id FROM items WHERE id = ANY($1)`, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[uuid.UUID]uuid.UUID{}
+	for rows.Next() {
+		var id, t uuid.UUID
+		if err := rows.Scan(&id, &t); err != nil {
+			return nil, err
+		}
+		out[id] = t
+	}
+	return out, rows.Err()
+}
+
+// checkRetyped refuses a change of type that leaves the item in a relation its new type does not allow: the relations
+// of the file are checked one by one, the others only here.
+func (im *importer) checkRetyped(ctx context.Context) error {
+	if len(im.retyped) == 0 {
+		return nil
+	}
+	ids := slices.Collect(maps.Keys(im.retyped))
+	misfits, err := uuidColumn(ctx, im.tx, `
+		SELECT DISTINCT i.id FROM items i JOIN item_relations r ON i.id IN (r.source_item_id, r.target_item_id)
+		WHERE i.id = ANY($1) AND NOT CASE WHEN r.source_item_id = i.id
+			THEN EXISTS (SELECT 1 FROM relation_type_sources s WHERE s.relation_type_id = r.relation_type_id AND s.item_type_id = i.item_type_id)
+			ELSE EXISTS (SELECT 1 FROM relation_type_targets t WHERE t.relation_type_id = r.relation_type_id AND t.item_type_id = i.item_type_id)
+		END ORDER BY i.id`, ids)
+	if err != nil {
+		return err
+	}
+	for _, id := range misfits {
+		im.rep.Fail(model.EntityItems, im.retyped[id], &id, "the new item type is not allowed by an existing relation of the item")
+	}
+	return nil
+}
+
 // replaceItemTags makes the tag set of an item exactly names (normalised like
 // upsertItemTags), reporting whether it changed.
 func (s *PgStore) replaceItemTags(ctx context.Context, tx pgx.Tx, itemID uuid.UUID, names []string) (bool, error) {
-	want := make([]string, 0, len(names))
-	for _, n := range names {
-		if n = strings.ToLower(strings.TrimSpace(n)); n != "" {
-			want = append(want, n)
-		}
-	}
-	sort.Strings(want)
-	want = slices.Compact(want)
+	want := model.CleanTags(names)
 
 	rows, err := tx.Query(ctx, `
 		SELECT t.name FROM item_tags it JOIN tags t ON t.id = it.tag_id
@@ -797,6 +854,25 @@ func (im *importer) relationRules(ctx context.Context) (map[uuid.UUID]*relationR
 	return out, nil
 }
 
+// relationEnds returns the type, source and target of each of the given relations that exists.
+func relationEnds(ctx context.Context, tx pgx.Tx, ids []uuid.UUID) (map[uuid.UUID][3]uuid.UUID, error) {
+	rows, err := tx.Query(ctx, `SELECT id, relation_type_id, source_item_id, target_item_id FROM item_relations WHERE id = ANY($1)`, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[uuid.UUID][3]uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		var e [3]uuid.UUID
+		if err := rows.Scan(&id, &e[0], &e[1], &e[2]); err != nil {
+			return nil, err
+		}
+		out[id] = e
+	}
+	return out, rows.Err()
+}
+
 func (im *importer) relations(ctx context.Context, list []model.ExportRelation) error {
 	if len(list) == 0 {
 		return nil
@@ -813,21 +889,16 @@ func (im *importer) relations(ctx context.Context, list []model.ExportRelation) 
 	if err != nil {
 		return err
 	}
-	itemTypes := map[uuid.UUID]uuid.UUID{}
-	rows, err := im.tx.Query(ctx, `SELECT id, item_type_id FROM items`)
+	itemTypes, err := itemTypesOf(ctx, im.tx, append(ends, slices.Collect(maps.Values(merged))...))
 	if err != nil {
 		return err
 	}
-	for rows.Next() {
-		var id, t uuid.UUID
-		if err := rows.Scan(&id, &t); err != nil {
-			rows.Close()
-			return err
-		}
-		itemTypes[id] = t
+	ids := make([]uuid.UUID, len(list))
+	for i, rel := range list {
+		ids[i] = rel.ID
 	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
+	stored, err := relationEnds(ctx, im.tx, ids)
+	if err != nil {
 		return err
 	}
 
@@ -853,6 +924,10 @@ func (im *importer) relations(ctx context.Context, list []model.ExportRelation) 
 					return unchanged, err
 				}
 				rel = moved
+			}
+			ends := [3]uuid.UUID{rel.RelationTypeID, rel.SourceItemID, rel.TargetItemID}
+			if current, exists := stored[rel.ID]; exists && current != ends && im.proposal {
+				return 0, rowError("a proposal does not change the type nor the ends of an existing relation")
 			}
 			r := rules[rel.RelationTypeID]
 			if r == nil {

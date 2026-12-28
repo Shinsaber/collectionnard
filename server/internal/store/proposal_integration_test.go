@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -130,5 +131,111 @@ func TestNotificationsStore(t *testing.T) {
 	}
 	if _, _, unread, _ = st.ListNotifications(ctx, b.ID, model.Pagination{Page: 1, PerPage: 20}); unread != 1 {
 		t.Errorf("other account: %d unread", unread)
+	}
+}
+
+// Audit S-031: what the review screen does not offer, a proposal does not do. It never changes the type of an item,
+// nor the type or the ends of a relation, and tags it does not speak of stay.
+func TestProposalKeepsTypesEndsAndTags(t *testing.T) {
+	st := seededStore(t, "colec_test_proposal_scope")
+	admin, err := st.CreateUser(ctx, "scope", "scope@example.org", "x", model.RoleAdmin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	serie, err := st.GetItem(ctx, itemSerie)
+	if err != nil || len(serie.Tags) != 3 {
+		t.Fatalf("seed: %v %+v", err, serie)
+	}
+	other, err := st.CreateItemType(ctx, model.ItemTypeCreate{Name: "Other", AttributesSchema: json.RawMessage(`{"type":"object"}`)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rels, err := st.ListItemRelations(ctx, itemSerie, nil)
+	if err != nil || len(rels) < 2 {
+		t.Fatalf("seed relations: %v %d", err, len(rels))
+	}
+	rel := rels[0]
+	asIs := func() model.ExportRelation {
+		return model.ExportRelation{ID: rel.ID, RelationTypeID: rel.RelationTypeID, SourceItemID: rel.SourceItemID,
+			TargetItemID: rel.TargetItemID, Attributes: rel.Attributes}
+	}
+	moved := asIs()
+	moved.SourceItemID, moved.TargetItemID = rel.TargetItemID, rel.SourceItemID
+	file := func(items []model.ExportItem, rels ...model.ExportRelation) *model.CatalogExport {
+		return &model.CatalogExport{Format: model.CatalogFormat, Version: model.ExportVersion, Items: items, Relations: rels}
+	}
+	pctx := store.WithActor(ctx, store.Actor{UserID: admin.ID, Origin: store.OriginProposal, Ref: "p"})
+
+	rep, err := st.ImportCatalog(pctx, file([]model.ExportItem{{ID: itemSerie, ItemTypeID: other.ID, Attributes: serie.Attributes}}), false)
+	if err != nil || rep.Applied || len(rep.Errors) != 1 || !strings.Contains(rep.Errors[0].Message, "type of an existing item") {
+		t.Errorf("type of an item: %v %+v", err, rep)
+	}
+	rep, err = st.ImportCatalog(pctx, file(nil, moved), false)
+	if err != nil || rep.Applied || len(rep.Errors) != 1 || !strings.Contains(rep.Errors[0].Message, "ends of an existing relation") {
+		t.Errorf("ends of a relation: %v %+v", err, rep)
+	}
+
+	// Same attributes, no word of the tags: nothing changes. An empty list removes them.
+	rep, err = st.ImportCatalog(pctx, file([]model.ExportItem{{ID: itemSerie, ItemTypeID: serie.ItemTypeID, Attributes: serie.Attributes}}, asIs()), false)
+	if err != nil || !rep.Applied || counts(rep, model.EntityItems).Unchanged != 1 || counts(rep, model.EntityRelations).Unchanged != 1 {
+		t.Errorf("unchanged: %v %+v", err, rep)
+	}
+	if it, _ := st.GetItem(ctx, itemSerie); len(it.Tags) != 3 {
+		t.Errorf("tags absent from the payload are kept: %v", it.Tags)
+	}
+	snap, err := st.EntitySnapshot(ctx, []uuid.UUID{itemSerie}, nil)
+	if err != nil || !slices.Equal(snap.Tags[itemSerie], []string{"crime", "drama", "thriller"}) {
+		t.Errorf("snapshot of the tags: %v %+v", err, snap)
+	}
+	if rep, err = st.ImportCatalog(pctx, file([]model.ExportItem{{ID: itemSerie, ItemTypeID: serie.ItemTypeID, Attributes: serie.Attributes, Tags: []string{}}}), false); err != nil || !rep.Applied {
+		t.Fatalf("empty list: %v %+v", err, rep)
+	}
+	if it, _ := st.GetItem(ctx, itemSerie); len(it.Tags) != 0 {
+		t.Errorf("an empty list removes the tags: %v", it.Tags)
+	}
+}
+
+// Audit S-031: an admin may change a type by an import; the history says so, and the relations must still fit.
+func TestImportCatalog_TypeChange(t *testing.T) {
+	st := freshStore(t, "colec_test_type_change")
+	schema := json.RawMessage(`{"type":"object"}`)
+	from, _ := st.CreateItemType(ctx, model.ItemTypeCreate{Name: "From", AttributesSchema: schema})
+	to, _ := st.CreateItemType(ctx, model.ItemTypeCreate{Name: "To", AttributesSchema: schema})
+	link, err := st.CreateRelationType(ctx, model.RelationTypeCreate{Name: "link", AttributesSchema: schema,
+		SourceItemTypeIDs: []uuid.UUID{from.ID, to.ID}, TargetItemTypeIDs: []uuid.UUID{from.ID}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, _ := st.CreateItem(ctx, model.ItemCreate{ItemTypeID: from.ID, Attributes: json.RawMessage(`{"n":1}`)})
+	b, _ := st.CreateItem(ctx, model.ItemCreate{ItemTypeID: from.ID, Attributes: json.RawMessage(`{"n":2}`)})
+	if _, err := st.CreateRelation(ctx, model.ItemRelationCreate{RelationTypeID: link.ID, SourceItemID: a.ID, TargetItemID: b.ID}); err != nil {
+		t.Fatal(err)
+	}
+	retype := func(it *model.Item) *model.ImportReport {
+		t.Helper()
+		rep, err := st.ImportCatalog(store.WithActor(ctx, store.Actor{Origin: store.OriginImport}), &model.CatalogExport{
+			Format: model.CatalogFormat, Version: model.ExportVersion,
+			Items: []model.ExportItem{{ID: it.ID, ItemTypeID: to.ID, Attributes: it.Attributes}}}, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return rep
+	}
+	if rep := retype(b); rep.Applied || len(rep.Errors) != 1 || !strings.Contains(rep.Errors[0].Message, "relation") {
+		t.Errorf("a target that no longer fits its relation: %+v", rep)
+	}
+	if rep := retype(a); !rep.Applied {
+		t.Fatalf("a source that still fits: %+v", rep)
+	}
+	h, err := st.GetItemHistory(ctx, a.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e := h.Entries[0]
+	if e.Kind != "item" || e.Version != 2 || e.TypeChange == nil || e.TypeChange.From != from.ID || e.TypeChange.To != to.ID {
+		t.Errorf("history of a type change: %+v", e)
+	}
+	if h.Created == nil || h.Created.TypeChange != nil {
+		t.Errorf("creation: %+v", h.Created)
 	}
 }

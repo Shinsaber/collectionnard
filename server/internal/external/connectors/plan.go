@@ -489,10 +489,7 @@ func (p *planner) catalog(selected []string, overrides map[string]json.RawMessag
 		}
 		it := model.ExportItem{ItemTypeID: n.typeID, Attributes: mustJSON(attrs)}
 		if n.existing != nil {
-			it.ID = n.existing.ID
-			for _, t := range n.existing.Tags {
-				it.Tags = append(it.Tags, t.Name) // the import replaces the tags: keep them
-			}
+			it.ID = n.existing.ID // no Tags: the import keeps those of the item
 		} else {
 			it.ID = uuid.New()
 			ids[n.key] = it.ID

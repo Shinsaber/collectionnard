@@ -18,15 +18,16 @@ import (
 func (s *PgStore) GetItemHistory(ctx context.Context, itemID uuid.UUID) (*model.ItemHistory, error) {
 	rows, err := s.pool.Query(ctx, `
 		SELECT 'item', item_id, version, origin, origin_ref, user_id, before, after,
-		       NULL::uuid, NULL::uuid, NULL::uuid, created_at, id
+		       NULL::uuid, NULL::uuid, NULL::uuid, created_at, id,
+		       item_type_id, lag(item_type_id) OVER (ORDER BY version)
 		FROM item_history WHERE item_id = $1
 		UNION ALL
 		SELECT 'relation', relation_id, version, origin, origin_ref, user_id, before, after,
-		       relation_type_id, source_item_id, target_item_id, created_at, id
+		       relation_type_id, source_item_id, target_item_id, created_at, id, NULL::uuid, NULL::uuid
 		FROM relation_history WHERE source_item_id = $1 OR target_item_id = $1
 		UNION ALL -- duplicates merged into this item: what they said when they left
 		SELECT 'merged', h.item_id, h.version, h.origin, h.origin_ref, h.user_id, h.before, h.after,
-		       NULL::uuid, NULL::uuid, NULL::uuid, h.created_at, h.id
+		       NULL::uuid, NULL::uuid, NULL::uuid, h.created_at, h.id, NULL::uuid, NULL::uuid
 		FROM item_merges m JOIN item_history h ON h.item_id = m.retired_id AND h.after IS NULL
 		WHERE m.kept_id = $1
 		ORDER BY 12 DESC, 13 DESC
@@ -47,7 +48,7 @@ func (s *PgStore) GetItemHistory(ctx context.Context, itemID uuid.UUID) (*model.
 	}
 	rows, err = s.pool.Query(ctx, `
 		SELECT 'item', item_id, version, origin, origin_ref, user_id, before, after,
-		       NULL::uuid, NULL::uuid, NULL::uuid, created_at, id
+		       NULL::uuid, NULL::uuid, NULL::uuid, created_at, id, item_type_id, NULL::uuid
 		FROM item_history WHERE item_id = $1 AND version = 1`, itemID)
 	if err != nil {
 		return nil, err
@@ -64,10 +65,13 @@ func (s *PgStore) GetItemHistory(ctx context.Context, itemID uuid.UUID) (*model.
 
 func scanHistory(row pgx.CollectableRow) (model.HistoryEntry, error) {
 	var e model.HistoryEntry
-	var relType, source, target *uuid.UUID
+	var relType, source, target, itemType, previousType *uuid.UUID
 	var id int64
 	err := row.Scan(&e.Kind, &e.EntityID, &e.Version, &e.Origin, &e.OriginRef, &e.UserID, &e.Before, &e.After,
-		&relType, &source, &target, &e.CreatedAt, &id)
+		&relType, &source, &target, &e.CreatedAt, &id, &itemType, &previousType)
+	if itemType != nil && previousType != nil && *itemType != *previousType {
+		e.TypeChange = &model.HistoryTypeChange{From: *previousType, To: *itemType}
+	}
 	if relType != nil && source != nil && target != nil {
 		e.Relation = &model.HistoryRelation{RelationTypeID: *relType, SourceItemID: *source, TargetItemID: *target}
 	}

@@ -83,6 +83,8 @@ les citent.
 
 - Toute écriture d'un item ou d'une relation laisse un instantané complet, dans la même transaction. Des déclencheurs
   PostgreSQL s'en chargent, quel que soit le chemin de l'écriture.
+- **Un changement de type compte comme une écriture** (seul un import d'admin en fait) : l'historique dit l'ancien type et le
+  nouveau. Les étiquettes ne sont pas historisées.
 - Revenir à une version antérieure est une écriture comme une autre : elle est historisée, et vérifiée contre le schéma
   actuel du type.
 - **L'attribution se calcule à la lecture.** L'historique garde le compte, pas un nom. Un profil rendu privé ou un
@@ -116,7 +118,11 @@ stateDiagram-v2
   par un signalement.
 - **La charge se lit en liste blanche** : items et relations seulement. Un champ non classé est refusé, donc un champ
   ajouté à l'export du catalogue ne passe jamais par défaut. Le contrôle est refait à l'acceptation.
-- **Conflits** : le serveur garde l'état des fiches à la soumission. Le modérateur tranche champ par champ une fiche
+- **Une proposition ne change ni le type d'un item existant, ni le type ou les extrémités d'une relation existante**
+  (S-031). Le relecteur voit tout ce qu'il accepte : champs, étiquettes, relations avec leurs deux fiches.
+- **Des étiquettes absentes sont gardées**, dans une proposition comme dans un import ; une liste vide les retire.
+- **Conflits** : le serveur garde l'état des fiches à la soumission. Les étiquettes changées des deux côtés se réunissent
+  d'elles-mêmes. Le modérateur tranche champ par champ une fiche
   changée depuis (départ, actuel, proposé).
 - L'acceptation et l'écriture se font dans une seule transaction, créditée à l'**auteur** de la proposition.
 - **Un quota** protège la file : `PROPOSAL_QUOTA` propositions en attente (5 par défaut), plus une par proposition

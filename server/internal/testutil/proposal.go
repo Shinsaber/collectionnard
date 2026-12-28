@@ -88,6 +88,13 @@ func (m *MockStore) EntitySnapshot(ctx context.Context, itemIDs, relationIDs []u
 	return &model.ProposalBase{Items: map[uuid.UUID]json.RawMessage{}, Relations: map[uuid.UUID]json.RawMessage{}}, nil
 }
 
+func (m *MockStore) ItemRefs(ctx context.Context, ids []uuid.UUID, lang string) ([]model.ProposalItemRef, error) {
+	if m.ItemRefsFn != nil {
+		return m.ItemRefsFn(ctx, ids, lang)
+	}
+	return nil, nil
+}
+
 func (m *MockStore) ListProposalComments(ctx context.Context, proposalID uuid.UUID) ([]model.ProposalComment, error) {
 	if m.ListProposalCommentsFn != nil {
 		return m.ListProposalCommentsFn(ctx, proposalID)

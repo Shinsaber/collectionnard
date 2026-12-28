@@ -940,6 +940,8 @@ export interface HistoryEntry {
     source_item_id: string;
     target_item_id: string;
   };
+  /** Type de l'item changé par cette écriture (un import). */
+  type_change?: { from: string; to: string };
   created_at: string;
 }
 
@@ -1022,7 +1024,10 @@ export interface Proposal {
   base?: {
     items?: Record<string, Record<string, unknown>>;
     relations?: Record<string, Record<string, unknown>>;
+    tags?: Record<string, string[]>;
   };
+  /** Fiches du catalogue que la charge relie sans les modifier (lecture d'une proposition seulement). */
+  linked_items?: ProposalItemRef[];
   item_id?: string;
   author: Owner;
   author_disabled?: boolean;
@@ -1033,6 +1038,12 @@ export interface Proposal {
   updated_at: string;
   submitted_at?: string;
   decided_at?: string;
+}
+
+export interface ProposalItemRef {
+  id: string;
+  item_type_id: string;
+  label: string;
 }
 
 export interface ProposalQuota {
@@ -1062,6 +1073,14 @@ export interface ProposalConflict {
   base: Record<string, unknown> | null;
   current: Record<string, unknown> | null;
   proposed: Record<string, unknown> | null;
+  /** Étiquettes changées depuis la soumission, quand la proposition en donne. */
+  tags?: TagConflict;
+}
+
+export interface TagConflict {
+  base: string[];
+  current: string[];
+  proposed: string[];
 }
 
 export interface ProposalComment {

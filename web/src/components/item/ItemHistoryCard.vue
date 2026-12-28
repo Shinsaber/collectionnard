@@ -82,6 +82,14 @@
           class="text-sm text-link"
           >{{ t("history.otherItem") }}</RouterLink
         >
+        <p v-if="e.type_change" class="text-sm" data-test="type-change">
+          <span class="text-muted">{{ t("history.type") }}</span>
+          <del class="ml-3 text-muted">{{
+            itemTypeTitle(e.type_change.from)
+          }}</del>
+          →
+          <ins class="no-underline">{{ itemTypeTitle(e.type_change.to) }}</ins>
+        </p>
         <dl
           v-if="changedFields(e.before, e.after).length"
           class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-sm"
@@ -199,6 +207,11 @@ function relationTitle(e: HistoryEntry): string {
   return typeTitle(rt, lang.value) || t("history.relation");
 }
 
+function itemTypeTitle(id: string): string {
+  const it = metaTypes.itemTypes.find((x) => x.id === id);
+  return typeTitle(it, lang.value) || t("history.empty");
+}
+
 function otherEnd(e: HistoryEntry): string {
   const r = e.relation!;
   return r.source_item_id === props.item.id
@@ -229,6 +242,7 @@ const { error, load } = useLoad(async () => {
   const [h] = await Promise.all([
     itemApi.history(props.item.id),
     metaTypes.loadRelationTypes(),
+    metaTypes.loadItemTypes(),
   ]);
   history.value = h;
 });

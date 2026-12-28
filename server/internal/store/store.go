@@ -335,6 +335,8 @@ type Store interface {
 	ProposalQuotaUsage(ctx context.Context, authorID uuid.UUID) (waiting, accepted, today int, err error)
 	CountProposalsToReview(ctx context.Context, reviewerID uuid.UUID) (int, error)
 	EntitySnapshot(ctx context.Context, itemIDs, relationIDs []uuid.UUID) (*model.ProposalBase, error)
+	// ItemRefs names the given items that exist, in the language lang.
+	ItemRefs(ctx context.Context, ids []uuid.UUID, lang string) ([]model.ProposalItemRef, error)
 	ListProposalComments(ctx context.Context, proposalID uuid.UUID) ([]model.ProposalComment, error)
 	CreateProposalComment(ctx context.Context, proposalID, authorID uuid.UUID, body string) (*model.ProposalComment, error)
 

@@ -11,6 +11,7 @@ export default {
   showLess: "Réduire",
   item: "Fiche",
   relation: "Relation",
+  type: "Type",
   kinds: {
     created: "Création",
     deleted: "Suppression",

@@ -35,6 +35,7 @@ export default {
   created: "Nouvel item",
   updated: "Modification",
   relations: "Relations ({n})",
+  newRelation: "Nouvelle relation",
   noChange: "Aucun champ changé.",
   editEntry: "Corriger",
   actions: {
@@ -55,6 +56,7 @@ export default {
     done: "Décision enregistrée.",
   },
   conflicts: {
+    tags: "Étiquettes, les deux côtés réunis :",
     title: "Conflits",
     help: "Ces fiches ont changé depuis la proposition : choisissez la valeur à garder pour chaque champ modifié des deux côtés.",
     current: "Actuel",

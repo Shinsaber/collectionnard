@@ -73,6 +73,7 @@
       v-if="payload"
       v-model:payload="payload"
       :base="proposal.base"
+      :linked="proposal.linked_items"
       :editable="authorCanEdit || canModerate"
     />
     <ProposalConflicts

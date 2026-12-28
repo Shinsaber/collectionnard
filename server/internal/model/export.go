@@ -75,7 +75,8 @@ type ExportItem struct {
 	ID         uuid.UUID       `json:"id"`
 	ItemTypeID uuid.UUID       `json:"item_type_id"`
 	Attributes json.RawMessage `json:"attributes"`
-	Tags       []string        `json:"tags,omitempty"`
+	// Tags: nil (absent) says nothing of the tags, which an import then keeps; an empty list removes them.
+	Tags []string `json:"tags,omitzero"`
 }
 
 type ExportRelation struct {

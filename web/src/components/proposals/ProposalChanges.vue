@@ -40,7 +40,7 @@
           </ElButton>
         </div>
         <dl
-          v-if="changes(it).length"
+          v-if="changes(it).length || tags(it)"
           class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-sm"
         >
           <template v-for="c in changes(it)" :key="c.key">
@@ -55,16 +55,27 @@
               <ins class="no-underline">{{ show(it, c.key, c.after) }}</ins>
             </dd>
           </template>
+          <template v-if="tags(it)">
+            <dt class="text-muted">{{ t("items.editDialog.tags") }}</dt>
+            <dd class="min-w-0 break-words" data-test="proposal-tags">
+              <template v-if="base?.items?.[it.id]">
+                <del class="text-muted">{{ list(tags(it)!.before) }}</del>
+                →
+              </template>
+              <ins class="no-underline">{{ list(tags(it)!.after) }}</ins>
+            </dd>
+          </template>
         </dl>
         <p v-else class="text-sm text-muted">{{ t("proposals.noChange") }}</p>
       </li>
     </ul>
-    <p
+    <ProposalRelations
       v-if="payload.relations?.length"
-      class="rounded-2xl bg-surface p-4 text-sm text-muted shadow-card"
-    >
-      {{ t("proposals.relations", { n: payload.relations.length }) }}
-    </p>
+      :payload="payload"
+      :relations="payload.relations"
+      :base="base"
+      :linked="linked"
+    />
 
     <ElDialog
       v-model="dialog"
@@ -92,7 +103,7 @@
 
 <script setup lang="ts">
 // Changements d'une proposition `catalog` : items créés ou modifiés (différences avec l'instantané de
-// départ), relations ; correction d'un item avant envoi (auteur) ou avant acceptation (modérateur).
+// départ, étiquettes comprises), relations ; correction d'un item avant envoi (auteur) ou avant acceptation (modérateur).
 import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useLang } from "@/composables/useLang";
@@ -107,12 +118,20 @@ import {
   type Schema,
 } from "@/lib/schema";
 import { changedFields } from "@/lib/history";
+import { tagsChange } from "@/lib/proposals";
 import DynamicForm from "@/components/common/DynamicForm.vue";
-import type { PayloadItem, Proposal, ProposalPayload } from "@/api/types";
+import ProposalRelations from "./ProposalRelations.vue";
+import type {
+  PayloadItem,
+  Proposal,
+  ProposalItemRef,
+  ProposalPayload,
+} from "@/api/types";
 
 const props = defineProps<{
   payload: ProposalPayload;
   base?: Proposal["base"];
+  linked?: ProposalItemRef[];
   editable?: boolean;
 }>();
 const emit = defineEmits<{ "update:payload": [value: ProposalPayload] }>();
@@ -131,6 +150,12 @@ function label(it: PayloadItem): string {
 }
 function changes(it: PayloadItem) {
   return changedFields(props.base?.items?.[it.id] ?? null, it.attributes);
+}
+function tags(it: PayloadItem) {
+  return tagsChange(it, props.base);
+}
+function list(names: string[]): string {
+  return names.join(", ") || "—";
 }
 function show(it: PayloadItem, key: string, v: unknown): string {
   if (v === undefined || v === null) return "—";

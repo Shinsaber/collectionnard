@@ -256,9 +256,39 @@ func (h *Handler) CreateProposal(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) GetProposal(w http.ResponseWriter, r *http.Request) {
-	if p, ok := h.loadProposal(w, r); ok {
-		respondJSON(w, http.StatusOK, p)
+	p, ok := h.loadProposal(w, r)
+	if !ok {
+		return
 	}
+	if ids := linkedItems(p.Payload); len(ids) > 0 {
+		var err error
+		if p.LinkedItems, err = h.Store.ItemRefs(r.Context(), ids, readerLang(r)); err != nil {
+			handleStoreError(w, r, err)
+			return
+		}
+	}
+	respondJSON(w, http.StatusOK, p)
+}
+
+// linkedItems lists the ends of the relations of a payload that are not among its items.
+func linkedItems(p *model.CatalogExport) []uuid.UUID {
+	if p == nil {
+		return nil
+	}
+	known := map[uuid.UUID]bool{}
+	for _, it := range p.Items {
+		known[it.ID] = true
+	}
+	var out []uuid.UUID
+	for _, rel := range p.Relations {
+		for _, id := range []uuid.UUID{rel.SourceItemID, rel.TargetItemID} {
+			if !known[id] {
+				known[id] = true
+				out = append(out, id)
+			}
+		}
+	}
+	return out
 }
 
 func (h *Handler) UpdateProposal(w http.ResponseWriter, r *http.Request) {
@@ -316,7 +346,9 @@ func (h *Handler) submit(w http.ResponseWriter, r *http.Request, p *model.Propos
 			respondError(w, http.StatusBadRequest, "bad_request", "the proposal changes nothing")
 			return
 		}
-		rep, err := h.Store.ImportCatalog(r.Context(), p.Payload, true)
+		// The origin puts the import under the rules of a proposal, as at the acceptance.
+		ctx := store.WithOrigin(r.Context(), store.OriginProposal, p.ID.String())
+		rep, err := h.Store.ImportCatalog(ctx, p.Payload, true)
 		if err != nil {
 			handleStoreError(w, r, err)
 			return
@@ -447,6 +479,21 @@ func (h *Handler) conflicts(r *http.Request, p *model.Proposal, payload *model.C
 	}
 	check("item", p.Base.Items, cur.Items, proposedItems)
 	check("relation", p.Base.Relations, cur.Relations, proposedRels)
+	for _, it := range payload.Items {
+		base, known := p.Base.Tags[it.ID]
+		current, exists := cur.Tags[it.ID]
+		if it.Tags == nil || !known || !exists || slices.Equal(base, current) {
+			continue // the proposal does not touch the tags, or nobody else did
+		}
+		tags := &model.TagConflict{Base: base, Current: current, Proposed: model.CleanTags(it.Tags)}
+		i := slices.IndexFunc(out, func(c model.ProposalConflict) bool { return c.Kind == "item" && c.ID == it.ID })
+		if i < 0 {
+			out = append(out, model.ProposalConflict{Kind: "item", ID: it.ID,
+				Base: p.Base.Items[it.ID], Current: cur.Items[it.ID], Proposed: it.Attributes})
+			i = len(out) - 1
+		}
+		out[i].Tags = tags
+	}
 	return out, nil
 }
 

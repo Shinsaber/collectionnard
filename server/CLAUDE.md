@@ -256,6 +256,9 @@ Obligations et durées : [`docs/cadre-legal.md`](../docs/cadre-legal.md) § 2 et
 - Une transaction, un savepoint par entité : le rapport liste toutes les erreurs du fichier. Annulation si erreur ou
   `dry_run`.
 - L'upsert distingue créé, mis à jour et inchangé : `ON CONFLICT … WHERE … IS DISTINCT FROM … RETURNING (xmax = 0)`.
+- **Étiquettes** : `tags` absent, elles sont gardées ; vide, elles sont retirées. L'export les écrit toujours.
+- **Changer le type d'un item** : permis à l'import d'un admin, refusé si une relation de l'item n'admet pas le nouveau
+  type (`checkRetyped`).
 - **Une nouvelle table du catalogue entre dans l'export et dans l'import.** Un champ ajouté à `model.CatalogExport` se
   classe aussi dans `payloadRules` ([Propositions](#propositions)).
 - Les relations de contexte d'un type d'avis s'écrivent après les types de relation (`reviewTypeContexts`).
@@ -273,7 +276,8 @@ Obligations et durées : [`docs/cadre-legal.md`](../docs/cadre-legal.md) § 2 et
 - `item_merges` garde l'ancienne adresse : `GET /items/{id}` y répond 404 `item_merged` avec `details.merged_into`. Les
   imports passent par `mergedItems` pour ne pas recréer le doublon.
 - Le compte rendu ne dit rien des cadeaux réservés. Suivre une fusion ne change pas la date de modification d'un avis,
-  d'un article ou d'un lot.
+  d'un article ou d'un lot. Celle d'un avis ou d'un article ne suit que ce que son auteur écrit (déclencheurs
+  `UPDATE OF`, Q-038) : une nouvelle colonne de leur contenu s'ajoute à la liste.
 
 ## Propositions
 
@@ -287,6 +291,10 @@ Obligations et durées : [`docs/cadre-legal.md`](../docs/cadre-legal.md) § 2 et
 - **Contenu** : items et relations seulement. `payloadRules` classe chaque champ de `model.CatalogExport` (gardé,
   écarté, refusé par 422 `proposal_meta_types`) ; un champ non classé est refusé (S-009). Le contrôle se fait à la
   création, à la modification et à l'acceptation, charge enregistrée comprise.
+- **Portée** (S-031) : sous l'origine `proposal`, l'import refuse de changer le type d'un item, ou le type et les
+  extrémités d'une relation. La simulation de la soumission prend cette origine, pour les mêmes règles qu'à
+  l'acceptation.
+- `GET /proposals/{id}` nomme dans `linked_items` les fiches que la charge relie sans les modifier.
 - Un membre a `PROPOSAL_QUOTA` propositions en attente, plus une par proposition acceptée (50 au plus), et crée 20
   propositions par 24 h (409 `proposal_quota`).
 

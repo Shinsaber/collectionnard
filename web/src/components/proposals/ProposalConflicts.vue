@@ -59,6 +59,11 @@
           </ElRadio>
         </ElRadioGroup>
       </div>
+      <!-- Des étiquettes ne s'opposent pas : les ajouts et les retraits des deux côtés s'appliquent. -->
+      <p v-if="c.tags" class="text-sm" data-test="merged-tags">
+        <span class="text-muted">{{ t("proposals.conflicts.tags") }}</span>
+        {{ mergeTags(c.tags).join(", ") || "—" }}
+      </p>
     </div>
   </section>
 </template>
@@ -71,7 +76,7 @@ import { useI18n } from "vue-i18n";
 import { useLang } from "@/composables/useLang";
 import { useMetaTypes } from "@/stores/metaTypes";
 import { fieldLabel, fieldValue, itemLabel, type Schema } from "@/lib/schema";
-import { conflictFields, type Side } from "@/lib/proposals";
+import { conflictFields, mergeTags, type Side } from "@/lib/proposals";
 import type { ProposalConflict, ProposalPayload } from "@/api/types";
 
 const props = defineProps<{

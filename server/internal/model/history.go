@@ -36,6 +36,12 @@ type HistoryRelation struct {
 	TargetItemID   uuid.UUID `json:"target_item_id"`
 }
 
+// HistoryTypeChange tells that the write changed the type of the item.
+type HistoryTypeChange struct {
+	From uuid.UUID `json:"from"`
+	To   uuid.UUID `json:"to"`
+}
+
 // HistoryEntry is one write of an item or of one of its relations.
 type HistoryEntry struct {
 	Kind      string           `json:"kind"` // item | relation | merged (HistoryMerged)
@@ -48,7 +54,9 @@ type HistoryEntry struct {
 	Before    json.RawMessage  `json:"before"`
 	After     json.RawMessage  `json:"after"`
 	Relation  *HistoryRelation `json:"relation,omitempty"`
-	CreatedAt time.Time        `json:"created_at"`
+	// TypeChange: entries of kind item whose type is not the one of the version before.
+	TypeChange *HistoryTypeChange `json:"type_change,omitempty"`
+	CreatedAt  time.Time          `json:"created_at"`
 }
 
 // MaxHistory caps ItemHistory.Entries.

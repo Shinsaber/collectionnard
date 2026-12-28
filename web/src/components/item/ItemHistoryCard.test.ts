@@ -11,7 +11,16 @@ import ItemHistoryCard from "./ItemHistoryCard.vue";
 const api = vi.hoisted(() => ({ history: vi.fn(), revert: vi.fn() }));
 vi.mock("@/api/client", () => ({
   itemApi: api,
-  itemTypeApi: { list: vi.fn() },
+  itemTypeApi: {
+    list: () =>
+      Promise.resolve({
+        data: [
+          { id: "t0", name: "Series", attributes_schema: {} },
+          { id: "t1", name: "Volume", attributes_schema: {} },
+        ],
+        total: 2,
+      }),
+  },
   relationTypeApi: { list: () => Promise.resolve({ data: [], total: 0 }) },
   collectionTypeApi: { list: vi.fn() },
   extractApiError: () => ({ message: "" }),
@@ -113,6 +122,26 @@ describe("ItemHistoryCard", () => {
     expect(first.find("del").text()).toBe("A");
     expect(first.find("ins").text()).toBe("B");
     expect(w.find('[data-test="revert-1"]').exists()).toBe(false);
+  });
+
+  // Audit S-031 : un import peut changer le type d'une fiche ; l'historique ne le disait pas.
+  it("dit qu'une écriture a changé le type de la fiche", async () => {
+    api.history.mockResolvedValue({
+      ...history,
+      entries: [
+        entry({
+          version: 2,
+          origin: "import",
+          before: { title: "A" },
+          type_change: { from: "t0", to: "t1" },
+        }),
+        entry({}),
+      ],
+    });
+    const w = await mountCard("user");
+    const changes = w.findAll('[data-test="type-change"]');
+    expect(changes).toHaveLength(1);
+    expect(changes[0]!.text()).toMatch(/Type\s*Series\s*→\s*Volume/);
   });
 
   // Version 1.0, lot 7 : la fiche retirée garde sa trace dans l'historique de celle qui l'a remplacée.

@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/shinsaber/colec/internal/label"
 	"github.com/shinsaber/colec/internal/model"
 )
 
@@ -249,9 +250,9 @@ func (s *PgStore) CountProposalsToReview(ctx context.Context, reviewerID uuid.UU
 }
 
 // EntitySnapshot returns the current attributes of the given items and
-// relations that exist (absent ids: created by the proposal, or deleted).
+// relations, and the tags of the items, that exist (absent ids: created by the proposal, or deleted).
 func (s *PgStore) EntitySnapshot(ctx context.Context, itemIDs, relationIDs []uuid.UUID) (*model.ProposalBase, error) {
-	out := &model.ProposalBase{Items: map[uuid.UUID]json.RawMessage{}, Relations: map[uuid.UUID]json.RawMessage{}}
+	out := &model.ProposalBase{Items: map[uuid.UUID]json.RawMessage{}, Relations: map[uuid.UUID]json.RawMessage{}, Tags: map[uuid.UUID][]string{}}
 	for _, q := range []struct {
 		sql string
 		ids []uuid.UUID
@@ -280,7 +281,35 @@ func (s *PgStore) EntitySnapshot(ctx context.Context, itemIDs, relationIDs []uui
 			return nil, err
 		}
 	}
+	tags, err := s.getItemsTags(ctx, itemIDs)
+	if err != nil {
+		return nil, err
+	}
+	for id := range out.Items {
+		names := make([]string, 0, len(tags[id]))
+		for _, t := range tags[id] {
+			names = append(names, t.Name)
+		}
+		out.Tags[id] = model.CleanTags(names)
+	}
 	return out, nil
+}
+
+// ItemRefs names the given items that exist, in the language lang.
+func (s *PgStore) ItemRefs(ctx context.Context, ids []uuid.UUID, lang string) ([]model.ProposalItemRef, error) {
+	rows, err := s.pool.Query(ctx, `
+		SELECT i.id, i.item_type_id, i.attributes, it.attributes_schema
+		FROM items i JOIN item_types it ON it.id = i.item_type_id WHERE i.id = ANY($1) ORDER BY i.id`, ids)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (model.ProposalItemRef, error) {
+		var ref model.ProposalItemRef
+		var attrs, schema json.RawMessage
+		err := row.Scan(&ref.ID, &ref.ItemTypeID, &attrs, &schema)
+		ref.Label = label.Render(schema, attrs, lang)
+		return ref, err
+	})
 }
 
 // --- Discussion ---

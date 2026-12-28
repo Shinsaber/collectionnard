@@ -8,7 +8,7 @@ U-076 sont clos : [`docs/decisions.md`](../decisions.md) § 13 et § 14.
 
 | Id | Gravité | Titre | Où | Ouvert le | État | Suite |
 | -- | ------- | ----- | -- | --------- | ---- | ----- |
-| S-031 | moyenne | Proposition : type d'un item, étiquettes et relations changés sans que rien ne le montre | [store/export.go:687](../../server/internal/store/export.go#L687) | 2026-12-28 | ouvert | |
+| S-031 | moyenne | Proposition : type d'un item, étiquettes et relations changés sans que rien ne le montre | [store/export.go:687](../../server/internal/store/export.go#L687) | 2026-12-28 | corrigé | Lot A ; `TestProposalKeepsTypesEndsAndTags`, `TestImportCatalog_TypeChange`, `TestProposal_TagsAndLinkedItems`, `ProposalRelations.test.ts` |
 | S-032 | moyenne | Attributs d'un lot sans borne de taille, relus par des anonymes | [handler/collection_batch.go:59](../../server/internal/handler/collection_batch.go#L59) | 2026-12-28 | ouvert | |
 | S-033 | moyenne | Sources externes : aucune limite par compte, créneau perdu par une requête abandonnée | [external/client.go:147](../../server/internal/external/client.go#L147) | 2026-12-28 | ouvert | |
 | S-034 | moyenne | Import de collection : travail non borné, une connexion tenue de bout en bout | [store/collection_import.go:225](../../server/internal/store/collection_import.go#L225) | 2026-12-28 | ouvert | |
@@ -23,7 +23,7 @@ U-076 sont clos : [`docs/decisions.md`](../decisions.md) § 13 et § 14.
 | S-043 | basse | L'essai de restauration réussit même si l'archive des images est illisible | [deploy/restauration.sh:86](../../deploy/restauration.sh#L86) | 2026-12-28 | ouvert | |
 | S-044 | basse | Erreurs 404 et 502 des fichiers servies « immutable » pour un an | [web/nginx.conf:47](../../web/nginx.conf#L47) | 2026-12-28 | ouvert | |
 | S-045 | basse | Le compose de développement ouvre `admin` / `admin` sur toutes les interfaces | [docker-compose.yml:88](../../docker-compose.yml#L88) | 2026-12-28 | ouvert | |
-| Q-038 | moyenne | Modérer un avis change sa date : une fusion supprime alors le mauvais avis | [migrations/001_init.sql:711](../../db/migrations/001_init.sql#L711) | 2026-12-28 | ouvert | |
+| Q-038 | moyenne | Modérer un avis change sa date : une fusion supprime alors le mauvais avis | [migrations/001_init.sql:711](../../db/migrations/001_init.sql#L711) | 2026-12-28 | corrigé | Lot A ; `TestReviewDate_OnlyItsAuthorChangesIt` |
 | Q-039 | moyenne | « Quitter » sans effet et « retour » ignoré quand une saisie est gardée | [lib/overlayBack.ts:62](../../web/src/lib/overlayBack.ts#L62) | 2026-12-28 | ouvert | |
 | Q-040 | moyenne | Requêtes concurrentes : la réponse la plus lente écrase la bonne | [composables/usePagination.ts:16](../../web/src/composables/usePagination.ts#L16) | 2026-12-28 | ouvert | |
 | Q-041 | moyenne | Changer de collection garde les détails saisis pour la précédente | [item/AddToCollectionDialog.vue:127](../../web/src/components/item/AddToCollectionDialog.vue#L127) | 2026-12-28 | ouvert | |
@@ -37,9 +37,9 @@ U-076 sont clos : [`docs/decisions.md`](../decisions.md) § 13 et § 14.
 | Q-049 | basse | Acceptation d'une proposition : conflits contrôlés hors transaction | [handler/proposal.go:507](../../server/internal/handler/proposal.go#L507) | 2026-12-28 | ouvert | |
 | Q-050 | basse | Un brouillon reciblé par une fusion peut écraser la fiche gardée | [store/item_merge.go:243](../../server/internal/store/item_merge.go#L243) | 2026-12-28 | ouvert | |
 | Q-051 | basse | Écritures concurrentes : interblocage sur les étiquettes, 500 à la suppression | [store/item.go:254](../../server/internal/store/item.go#L254) | 2026-12-28 | ouvert | |
-| Q-052 | basse | Chaque import de relations lit toute la table `items` | [store/export.go:817](../../server/internal/store/export.go#L817) | 2026-12-28 | ouvert | |
+| Q-052 | basse | Chaque import de relations lit toute la table `items` | [store/export.go:817](../../server/internal/store/export.go#L817) | 2026-12-28 | corrigé | Lot A : `itemTypesOf` ne lit que les extrémités du fichier |
 | Q-053 | basse | Film absent de Wikidata : chemin d'import jamais exécuté par les tests | [connectors/films.go:599](../../server/internal/external/connectors/films.go#L599) | 2026-12-28 | ouvert | |
-| Q-054 | basse | `001_init.sql` : irréversible sans le dire, cinq index peu utiles | [migrations/001_init.sql:497](../../db/migrations/001_init.sql#L497) | 2026-12-28 | ouvert | |
+| Q-054 | basse | `001_init.sql` : irréversible sans le dire, cinq index peu utiles | [migrations/001_init.sql:497](../../db/migrations/001_init.sql#L497) | 2026-12-28 | corrigé | Lot A : cinq index retirés, irréversibilité écrite |
 | Q-055 | basse | Import externe : changer de source pendant un aperçu en cours | [admin/ExternalImportView.vue:248](../../web/src/views/admin/ExternalImportView.vue#L248) | 2026-12-28 | ouvert | |
 | Q-056 | basse | Éditeur de type : « non enregistré » avant la fin du chargement | [admin/TypeEditorView.vue:138](../../web/src/views/admin/TypeEditorView.vue#L138) | 2026-12-28 | ouvert | |
 | Q-057 | basse | Un attribut oui / non s'affiche « true » ou « false » | [lib/schema.ts:659](../../web/src/lib/schema.ts#L659) | 2026-12-28 | ouvert | |
@@ -68,4 +68,4 @@ U-076 sont clos : [`docs/decisions.md`](../decisions.md) § 13 et § 14.
 
 | Date | Commit | Périmètre | Rapport | Nouveaux | Corrigés |
 | ---- | ------ | --------- | ------- | -------- | -------- |
-| 2026-12-28 | 6ac89d7 | tout | [rapport](2026-12-28.md) | 55 | 0 |
+| 2026-12-28 | 6ac89d7 | tout | [rapport](2026-12-28.md) | 55 | 4 |

@@ -515,9 +515,14 @@ components:
       required: [salt, hash, max, expires, signature]
       properties:
         salt: { type: string }
-        hash: { type: string, description: SHA-256 hexadécimal de `salt` suivi du nombre cherché. }
+        hash:
+          {
+            type: string,
+            description: SHA-256 hexadécimal de `salt` suivi du nombre cherché.,
+          }
         max: { type: integer }
-        expires: { type: integer, description: "Fin de validité, en secondes Unix." }
+        expires:
+          { type: integer, description: "Fin de validité, en secondes Unix." }
         signature: { type: string }
 
     NoticeCategory:
@@ -525,18 +530,49 @@ components:
       description: |
         Nature du contenu illicite : incitation à la haine ou à la violence, harcèlement ou menaces, diffamation ou
         injure, abus sexuels sur mineurs, terrorisme, contrefaçon, atteinte à la vie privée, autre.
-      enum: [hate, harassment, defamation, child_abuse, terrorism, intellectual_property, privacy, other]
+      enum:
+        [
+          hate,
+          harassment,
+          defamation,
+          child_abuse,
+          terrorism,
+          intellectual_property,
+          privacy,
+          other,
+        ]
 
     NoticeCreate:
       type: object
       required: [url, category, explanation, good_faith, challenge]
       properties:
-        url: { type: string, format: uri, maxLength: 2000, description: Adresse de la page du contenu. }
+        url:
+          {
+            type: string,
+            format: uri,
+            maxLength: 2000,
+            description: Adresse de la page du contenu.,
+          }
         category: { $ref: "#/components/schemas/NoticeCategory" }
         explanation: { type: string, minLength: 10, maxLength: 5000 }
-        name: { type: string, maxLength: 200, description: "Requis, sauf pour `child_abuse`." }
-        email: { type: string, format: email, description: "Requis, sauf pour `child_abuse`." }
-        good_faith: { type: boolean, enum: [true], description: Déclaration de bonne foi. }
+        name:
+          {
+            type: string,
+            maxLength: 200,
+            description: "Requis, sauf pour `child_abuse`.",
+          }
+        email:
+          {
+            type: string,
+            format: email,
+            description: "Requis, sauf pour `child_abuse`.",
+          }
+        good_faith:
+          {
+            type: boolean,
+            enum: [true],
+            description: Déclaration de bonne foi.,
+          }
         challenge:
           allOf:
             - $ref: "#/components/schemas/PowChallenge"
@@ -548,7 +584,11 @@ components:
       type: object
       required: [token]
       properties:
-        token: { type: string, description: "Jeton du lien de suivi, montré cette seule fois." }
+        token:
+          {
+            type: string,
+            description: "Jeton du lien de suivi, montré cette seule fois.",
+          }
 
     NoticeStatus:
       type: object
@@ -594,7 +634,13 @@ components:
       type: object
       required: [reason, ground]
       properties:
-        reason: { type: string, minLength: 1, maxLength: 500, description: "Motif, montré à l'auteur." }
+        reason:
+          {
+            type: string,
+            minLength: 1,
+            maxLength: 500,
+            description: "Motif, montré à l'auteur.",
+          }
         ground: { $ref: "#/components/schemas/ModerationGround" }
 
     ModerationDecision:
@@ -604,13 +650,23 @@ components:
       properties:
         target_kind: { type: string, enum: [review, comment, article, profile] }
         target_id: { type: string, format: uuid }
-        item_id: { type: string, format: uuid, description: "Fiche du contenu, absente s'il a été supprimé." }
-        hidden: { type: boolean, description: Encore masqué ; seul un contenu masqué se conteste. }
+        item_id:
+          {
+            type: string,
+            format: uuid,
+            description: "Fiche du contenu, absente s'il a été supprimé.",
+          }
+        hidden:
+          {
+            type: boolean,
+            description: Encore masqué ; seul un contenu masqué se conteste.,
+          }
         reason: { type: string }
         ground:
           allOf: [{ $ref: "#/components/schemas/ModerationGround" }]
           description: Absent pour un masquage antérieur au lot 4b.
-        excerpt: { type: string, description: Copie du contenu au moment du masquage. }
+        excerpt:
+          { type: string, description: Copie du contenu au moment du masquage. }
         decided_at: { type: string, format: date-time }
         appeal: { $ref: "#/components/schemas/Appeal" }
 
@@ -632,7 +688,11 @@ components:
         target_id: { type: string, format: uuid }
         message: { type: string }
         status: { type: string, enum: [open, upheld, overturned] }
-        decision: { type: string, description: "Motifs de la décision, lus par l'auteur." }
+        decision:
+          {
+            type: string,
+            description: "Motifs de la décision, lus par l'auteur.",
+          }
         decided_at: { type: string, format: date-time }
         created_at: { type: string, format: date-time }
         author: { $ref: "#/components/schemas/ReviewAuthor" }
@@ -659,7 +719,12 @@ components:
       properties:
         id: { type: string, format: uuid }
         role: { type: string, enum: [admin, contributor, moderator, user] }
-        note: { type: string, maxLength: 255, description: "Mémo de l'auteur (« pour Camille »)." }
+        note:
+          {
+            type: string,
+            maxLength: 255,
+            description: "Mémo de l'auteur (« pour Camille »).",
+          }
         created_by: { type: string, format: uuid }
         created_by_username: { type: string }
         expires_at: { type: string, format: date-time }
@@ -701,7 +766,13 @@ components:
       required: [token, username, email, password]
       properties:
         token: { type: string, description: Jeton de l'invitation. }
-        username: { type: string, minLength: 2, maxLength: 100, pattern: "^[A-Za-z0-9_.-]+$" }
+        username:
+          {
+            type: string,
+            minLength: 2,
+            maxLength: 100,
+            pattern: "^[A-Za-z0-9_.-]+$",
+          }
         email: { type: string, format: email }
         password: { type: string, minLength: 8 }
         terms_version:
@@ -725,7 +796,11 @@ components:
       minProperties: 1
       propertyNames: { enum: [fr, en] }
       additionalProperties: { type: string, minLength: 1, maxLength: 100000 }
-      example: { fr: "## Éditeur\n\nParticulier, à titre non professionnel.", en: "## Publisher\n\nAn individual." }
+      example:
+        {
+          fr: "## Éditeur\n\nParticulier, à titre non professionnel.",
+          en: "## Publisher\n\nAn individual.",
+        }
 
     LegalDocument:
       type: object
@@ -753,7 +828,12 @@ components:
       type: object
       required: [version]
       properties:
-        version: { type: integer, minimum: 1, description: Version des conditions d'utilisation acceptée. }
+        version:
+          {
+            type: integer,
+            minimum: 1,
+            description: Version des conditions d'utilisation acceptée.,
+          }
     ResetLink:
       type: object
       description: Lien de réinitialisation du mot de passe, montré cette seule fois (`/reset-password?token=…`).
@@ -1184,7 +1264,18 @@ components:
 
     Review:
       type: object
-      required: [id, item_id, rating, body, spoiler, lang, visibility, created_at, updated_at]
+      required:
+        [
+          id,
+          item_id,
+          rating,
+          body,
+          spoiler,
+          lang,
+          visibility,
+          created_at,
+          updated_at,
+        ]
       properties:
         id:
           type: string
@@ -1235,7 +1326,8 @@ components:
           description: Nombre de chaque réaction (`interesting`, `tempting`, `funny`, `disapprove`).
         my_reactions:
           type: array
-          items: { type: string, enum: [interesting, tempting, funny, disapprove] }
+          items:
+            { type: string, enum: [interesting, tempting, funny, disapprove] }
         comment_count:
           type: integer
           description: Commentaires visibles du fil (I-2).
@@ -1299,7 +1391,16 @@ components:
 
     ReviewSummary:
       type: object
-      required: [enabled, count, rating, min_ratings, note_only_count, criteria, context_items]
+      required:
+        [
+          enabled,
+          count,
+          rating,
+          min_ratings,
+          note_only_count,
+          criteria,
+          context_items,
+        ]
       properties:
         enabled:
           type: boolean
@@ -1331,7 +1432,21 @@ components:
 
     Article:
       type: object
-      required: [id, item_id, mine, title, url, message, lang, status, comment_count, comments_closed, created_at, updated_at]
+      required:
+        [
+          id,
+          item_id,
+          mine,
+          title,
+          url,
+          message,
+          lang,
+          status,
+          comment_count,
+          comments_closed,
+          created_at,
+          updated_at,
+        ]
       properties:
         id: { type: string, format: uuid }
         item_id: { type: string, format: uuid }
@@ -1339,14 +1454,24 @@ components:
           $ref: "#/components/schemas/ReviewAuthor"
         mine: { type: boolean }
         title: { type: string, maxLength: 200 }
-        url: { type: string, format: uri, maxLength: 2000, description: "Adresse http(s), jamais récupérée par le serveur." }
+        url:
+          {
+            type: string,
+            format: uri,
+            maxLength: 2000,
+            description: "Adresse http(s), jamais récupérée par le serveur.",
+          }
         message: { type: string, maxLength: 1000 }
         lang: { type: string, enum: [fr, en] }
         status:
           type: string
           enum: [pending, published, rejected]
           description: "L'article d'un membre attend la validation d'un modérateur ; les admins et modérateurs publient directement."
-        reject_reason: { type: string, description: Motif d'un refus (son auteur seulement). }
+        reject_reason:
+          {
+            type: string,
+            description: Motif d'un refus (son auteur seulement).,
+          }
         hidden_at: { type: string, format: date-time }
         hidden_reason: { type: string }
         comment_count: { type: integer }
@@ -1367,7 +1492,17 @@ components:
 
     Comment:
       type: object
-      required: [id, target_kind, target_id, target_author, mine, body, created_at, updated_at]
+      required:
+        [
+          id,
+          target_kind,
+          target_id,
+          target_author,
+          mine,
+          body,
+          created_at,
+          updated_at,
+        ]
       properties:
         id: { type: string, format: uuid }
         target_kind: { type: string, enum: [review, article] }
@@ -1504,7 +1639,11 @@ components:
       type: object
       required: [username]
       properties:
-        username: { type: string, description: "Nom d'utilisateur exact du membre invité." }
+        username:
+          {
+            type: string,
+            description: "Nom d'utilisateur exact du membre invité.",
+          }
 
     CommentBody:
       type: object
@@ -1538,7 +1677,18 @@ components:
 
     Report:
       type: object
-      required: [id, target_kind, target_id, reason, details, status, reporter_id, reporter_dismissed, created_at]
+      required:
+        [
+          id,
+          target_kind,
+          target_id,
+          reason,
+          details,
+          status,
+          reporter_id,
+          reporter_dismissed,
+          created_at,
+        ]
       properties:
         id: { type: string, format: uuid }
         target_kind: { type: string }
@@ -1593,7 +1743,17 @@ components:
 
     ModerationLogEntry:
       type: object
-      required: [id, action, target_kind, target_id, reason, excerpt, still_hidden, created_at]
+      required:
+        [
+          id,
+          action,
+          target_kind,
+          target_id,
+          reason,
+          excerpt,
+          still_hidden,
+          created_at,
+        ]
       properties:
         id: { type: string, format: uuid }
         action: { type: string, enum: [hide, restore, dismiss] }
@@ -1608,7 +1768,8 @@ components:
         ground:
           allOf: [{ $ref: "#/components/schemas/ModerationGround" }]
           description: Fondement d'un masquage (lot 4b) ; absent pour les autres actions.
-        excerpt: { type: string, description: Copie du contenu au moment de l'action. }
+        excerpt:
+          { type: string, description: Copie du contenu au moment de l'action. }
         still_hidden: { type: boolean }
         created_at: { type: string, format: date-time }
 
@@ -1658,7 +1819,10 @@ components:
             Exemple pour une Série : `{"title": {"fr": "Breaking Bad"}, "start_year": 2008, "end_year": 2013}`
           example:
             title: { fr: Breaking Bad }
-            description: { fr: Un professeur de chimie se tourne vers la fabrication de méthamphétamine. }
+            description:
+              {
+                fr: Un professeur de chimie se tourne vers la fabrication de méthamphétamine.,
+              }
             start_year: 2008
             end_year: 2013
         tags:
@@ -1978,7 +2142,19 @@ components:
       description: |
         Réservation de cadeau (P7-4). `giver` : l'offrant, nommé aux autres amis du propriétaire ; `note` : la sienne,
         à lui seul. Dans `/me/gifts` : `owner` (pour qui) et `item` ; `left_list` quand le lot a quitté la liste.
-      required: [id, item_id, quantity, status, expires_at, expired, mine, left_list, created_at, updated_at]
+      required:
+        [
+          id,
+          item_id,
+          quantity,
+          status,
+          expires_at,
+          expired,
+          mine,
+          left_list,
+          created_at,
+          updated_at,
+        ]
       properties:
         id: { type: string, format: uuid }
         lot_id: { type: string, format: uuid }
@@ -2051,7 +2227,19 @@ components:
         simple nom, ou un compte disparu) ; `borrower_name` est toujours présent, figé au moment du prêt. `owner` n'est
         donné qu'à l'emprunteur, `note` et `collection_name` qu'au propriétaire ; `item` dans `/me/loans` et
         `/me/borrowings`.
-      required: [id, lot_id, collection_id, quantity, borrower_name, lent_at, overdue, note, created_at, updated_at]
+      required:
+        [
+          id,
+          lot_id,
+          collection_id,
+          quantity,
+          borrower_name,
+          lent_at,
+          overdue,
+          note,
+          created_at,
+          updated_at,
+        ]
       properties:
         id: { type: string, format: uuid }
         lot_id: { type: string, format: uuid }
@@ -2082,7 +2270,8 @@ components:
         quantity: { type: integer, minimum: 1, maximum: 100000, default: 1 }
         borrower_username: { type: string }
         borrower_name: { type: string, maxLength: 100 }
-        lent_at: { type: string, format: date, description: "Absent : aujourd'hui." }
+        lent_at:
+          { type: string, format: date, description: "Absent : aujourd'hui." }
         due_at: { type: string, format: date }
         note: { type: string, maxLength: 500 }
 
@@ -2092,7 +2281,8 @@ components:
       required: [quantity]
       properties:
         quantity: { type: integer, minimum: 1, maximum: 100000 }
-        lent_at: { type: string, format: date, description: "Absent : inchangé." }
+        lent_at:
+          { type: string, format: date, description: "Absent : inchangé." }
         due_at: { type: string, format: date }
         returned_at: { type: string, format: date }
         note: { type: string, maxLength: 500 }
@@ -2680,7 +2870,19 @@ components:
       type: object
       description: |
         Statistiques d'une collection, déduites du schéma de son CollectionType (aucune clé codée en dur).
-      required: [collection_id, total_items, items_by_type, numbers, distributions, timelines, added, completeness, completeness_truncated, item_types]
+      required:
+        [
+          collection_id,
+          total_items,
+          items_by_type,
+          numbers,
+          distributions,
+          timelines,
+          added,
+          completeness,
+          completeness_truncated,
+          item_types,
+        ]
       properties:
         collection_id: { type: string, format: uuid }
         total_items:
@@ -2741,7 +2943,15 @@ components:
     MeStats:
       type: object
       description: Statistiques de toutes les collections de l'utilisateur connecté.
-      required: [total_collections, total_entries, distinct_items, items_by_type, collections, added]
+      required:
+        [
+          total_collections,
+          total_entries,
+          distinct_items,
+          items_by_type,
+          collections,
+          added,
+        ]
       properties:
         total_collections: { type: integer }
         total_entries:
@@ -2787,7 +2997,8 @@ components:
       description: |
         Collection lue par un autre que son propriétaire (page publique, lien de partage). Le schéma du
         CollectionType a perdu ses champs cachés (propriétés, `x-order`, `required`, `x-labels`).
-      required: [id, name, collection_type, item_count, owner, visibility, created_at]
+      required:
+        [id, name, collection_type, item_count, owner, visibility, created_at]
       properties:
         id: { type: string, format: uuid }
         name: { type: string }
@@ -2867,8 +3078,23 @@ components:
 
     ItemMergeReport:
       type: object
-      required: [dry_run, kept_id, retired_id, attributes, conflicts, relations_moved, relations_merged, relations_removed,
-        lots, reviews_moved, reviews_removed, articles, recommendations, proposals]
+      required:
+        [
+          dry_run,
+          kept_id,
+          retired_id,
+          attributes,
+          conflicts,
+          relations_moved,
+          relations_merged,
+          relations_removed,
+          lots,
+          reviews_moved,
+          reviews_removed,
+          articles,
+          recommendations,
+          proposals,
+        ]
       properties:
         dry_run: { type: boolean }
         kept_id: { type: string, format: uuid }
@@ -2897,7 +3123,11 @@ components:
           description: Avis retirés, leur auteur en ayant un plus récent sur l'autre item.
         articles: { type: integer }
         recommendations: { type: integer }
-        proposals: { type: integer, description: Signalements et propositions en cours qui visent désormais l'item gardé. }
+        proposals:
+          {
+            type: integer,
+            description: Signalements et propositions en cours qui visent désormais l'item gardé.,
+          }
 
     HistoryEntry:
       type: object
@@ -2937,6 +3167,13 @@ components:
             relation_type_id: { type: string, format: uuid }
             source_item_id: { type: string, format: uuid }
             target_item_id: { type: string, format: uuid }
+        type_change:
+          type: object
+          description: Type de l'item changé par cette écriture (`kind` = `item`, par un import).
+          required: [from, to]
+          properties:
+            from: { type: string, format: uuid }
+            to: { type: string, format: uuid }
         created_at: { type: string, format: date-time }
 
     ItemHistory:
@@ -2967,21 +3204,37 @@ components:
       description: |
         Proposition d'un membre (P4-3b). `catalog` : items et relations au format de l'import du catalogue ;
         `schema_suggestion` / `report` : un texte (`description`), un signalement visant un item.
-      required: [id, kind, status, title, author, comment_count, created_at, updated_at]
+      required:
+        [id, kind, status, title, author, comment_count, created_at, updated_at]
       properties:
         id: { type: string, format: uuid }
         kind: { type: string, enum: [catalog, schema_suggestion, report] }
         status:
           type: string
-          enum: [draft, pending, changes_requested, accepted, rejected, withdrawn]
+          enum:
+            [draft, pending, changes_requested, accepted, rejected, withdrawn]
         title: { type: string, maxLength: 200 }
         description: { type: string }
         payload:
           $ref: "#/components/schemas/CatalogExport"
         base:
           type: object
-          description: "Instantané des entités existantes modifiées, à la soumission (`items`, `relations` : id → attributs)."
+          description: |
+            Instantané des entités existantes modifiées, à la soumission (`items`, `relations` : id → attributs ;
+            `tags` : id de l'item → noms de ses étiquettes).
           additionalProperties: true
+        linked_items:
+          type: array
+          description: |
+            Items du catalogue que la charge relie sans les modifier, nommés dans la langue du lecteur. Seulement dans
+            `GET /proposals/{id}`.
+          items:
+            type: object
+            required: [id, item_type_id, label]
+            properties:
+              id: { type: string, format: uuid }
+              item_type_id: { type: string, format: uuid }
+              label: { type: string }
         item_id: { type: string, format: uuid }
         author:
           $ref: "#/components/schemas/Owner"
@@ -2999,7 +3252,8 @@ components:
 
     ProposalQuota:
       type: object
-      required: [unlimited, waiting, limit, accepted, base, max, today, daily_limit]
+      required:
+        [unlimited, waiting, limit, accepted, base, max, today, daily_limit]
       properties:
         unlimited:
           type: boolean
@@ -3061,8 +3315,21 @@ components:
         kind: { type: string, enum: [item, relation] }
         id: { type: string, format: uuid }
         base: { type: [object, "null"], additionalProperties: true }
-        current: { type: [object, "null"], additionalProperties: true, description: "`null` : supprimée depuis." }
+        current:
+          {
+            type: [object, "null"],
+            additionalProperties: true,
+            description: "`null` : supprimée depuis.",
+          }
         proposed: { type: [object, "null"], additionalProperties: true }
+        tags:
+          type: object
+          description: Étiquettes de l'item changées depuis la soumission, quand la charge en donne.
+          required: [base, current, proposed]
+          properties:
+            base: { type: array, items: { type: string } }
+            current: { type: array, items: { type: string } }
+            proposed: { type: array, items: { type: string } }
 
     ProposalComment:
       type: object
@@ -3093,7 +3360,11 @@ components:
         field:
           type: string
           description: Chemin du champ, `isbn` ou `external_ids.wikidata`.
-        value: { type: string, description: "Valeur commune ; d'une liste, la première." }
+        value:
+          {
+            type: string,
+            description: "Valeur commune ; d'une liste, la première.",
+          }
         item:
           $ref: "#/components/schemas/Item"
 
@@ -3110,7 +3381,14 @@ components:
         id: { type: string, format: uuid }
         kind:
           type: string
-          enum: [proposal_accepted, proposal_rejected, proposal_changes_requested, proposal_comment, review_merged]
+          enum:
+            [
+              proposal_accepted,
+              proposal_rejected,
+              proposal_changes_requested,
+              proposal_comment,
+              review_merged,
+            ]
         payload:
           type: object
           additionalProperties: true
@@ -3269,7 +3547,16 @@ components:
     OfflineSnapshot:
       type: object
       description: Copie hors ligne des collections de l'utilisateur (`GET /me/offline`).
-      required: [generated_at, user, item_types, collection_types, collections, items, entries]
+      required:
+        [
+          generated_at,
+          user,
+          item_types,
+          collection_types,
+          collections,
+          items,
+          entries,
+        ]
       properties:
         generated_at: { type: string, format: date-time }
         user:
@@ -3296,9 +3583,11 @@ components:
           type: array
           items:
             type: object
-            required: [id, collection_id, item_id, quantity, attributes, added_at]
+            required:
+              [id, collection_id, item_id, quantity, attributes, added_at]
             properties:
-              id: { type: string, format: uuid, description: Identifiant du lot. }
+              id:
+                { type: string, format: uuid, description: Identifiant du lot. }
               collection_id: { type: string, format: uuid }
               item_id: { type: string, format: uuid }
               quantity: { type: integer }
@@ -3307,7 +3596,20 @@ components:
 
     DomainInfo:
       type: object
-      required: [id, title, description, package_version, requires, status, modified_locally, item_types, relation_types, collection_types, review_types]
+      required:
+        [
+          id,
+          title,
+          description,
+          package_version,
+          requires,
+          status,
+          modified_locally,
+          item_types,
+          relation_types,
+          collection_types,
+          review_types,
+        ]
       properties:
         id: { type: string, example: books }
         title:
@@ -3317,12 +3619,17 @@ components:
         description:
           type: object
           additionalProperties: { type: string }
-        package_version: { type: integer, description: Version du paquet embarqué. }
+        package_version:
+          { type: integer, description: Version du paquet embarqué. }
         requires:
           type: array
           items: { type: string }
           description: Paquets requis (types utilisés par ses relations, ex. `common` pour `books`), installés avant lui.
-        installed_version: { type: integer, description: Version installée (absente si jamais installé). }
+        installed_version:
+          {
+            type: integer,
+            description: Version installée (absente si jamais installé).,
+          }
         status:
           type: string
           enum: [not_installed, up_to_date, update_available]
@@ -3338,7 +3645,11 @@ components:
         dry_run: { type: boolean }
         applied: { type: boolean }
         domain: { type: string }
-        from_version: { type: integer, description: Version installée avant (absente à la première installation). }
+        from_version:
+          {
+            type: integer,
+            description: Version installée avant (absente à la première installation).,
+          }
         to_version: { type: integer }
         required:
           type: array
@@ -3354,7 +3665,8 @@ components:
             properties:
               entity:
                 type: string
-                enum: [item_types, collection_types, relation_types, review_types]
+                enum:
+                  [item_types, collection_types, relation_types, review_types]
               id: { type: string, format: uuid }
               name: { type: string }
               outcome:
@@ -3405,7 +3717,16 @@ components:
         Catalogue complet (format `collectionnard.catalog`, version 1) : méta-types, items (avec
         les noms de leurs tags) et relations, chaque liste triée par `id` pour des diffs stables.
         Sans horodatage par entité ni données d'utilisateur. Accepté tel quel par `POST /import`.
-      required: [format, version, item_types, relation_types, collection_types, items, relations]
+      required:
+        [
+          format,
+          version,
+          item_types,
+          relation_types,
+          collection_types,
+          items,
+          relations,
+        ]
       properties:
         format:
           type: string
@@ -3490,7 +3811,7 @@ components:
               tags:
                 type: array
                 items: { type: string }
-                description: Noms des tags ; à l'import, remplace l'ensemble des tags de l'item.
+                description: "Noms des tags ; à l'import, remplace ceux de l'item (absent : gardés ; vide : retirés)."
         relations:
           type: array
           items:
@@ -3545,7 +3866,17 @@ components:
             properties:
               entity:
                 type: string
-                enum: [file, item_types, collection_types, relation_types, review_types, items, relations, collection]
+                enum:
+                  [
+                    file,
+                    item_types,
+                    collection_types,
+                    relation_types,
+                    review_types,
+                    items,
+                    relations,
+                    collection,
+                  ]
               index:
                 type: integer
                 description: Position dans la liste (0-based), -1 pour une erreur de fichier.
@@ -3599,9 +3930,20 @@ components:
                   Identifiant du lot (P7-1). À l'import, un lot de la collection cible portant cet identifiant est mis à
                   jour ; absent (fichier antérieur), le lot est rapproché par item.
               item_id: { type: string, format: uuid }
-              item_type: { type: string, description: Nom technique de l'ItemType. }
-              quantity: { type: integer, minimum: 1, default: 1, description: "Exemplaires du lot (absent : 1)." }
-              label: { type: string, description: Libellé (`x-label`) dans la langue `lang`. }
+              item_type:
+                { type: string, description: Nom technique de l'ItemType. }
+              quantity:
+                {
+                  type: integer,
+                  minimum: 1,
+                  default: 1,
+                  description: "Exemplaires du lot (absent : 1).",
+                }
+              label:
+                {
+                  type: string,
+                  description: Libellé (`x-label`) dans la langue `lang`.,
+                }
               item_attributes: { type: object, additionalProperties: true }
               attributes:
                 type: object
@@ -3617,9 +3959,22 @@ components:
           type: string
           description: Identifiant à la source (QID Wikidata, MBID du groupe de parutions) — le `work` d'une sélection.
           example: Q15051307
-        wikidata_id: { type: string, example: Q15051307, description: "Même valeur que `id` ; absent pour `music`." }
-        label: { type: string, description: "Libellé Wikidata (fr, à défaut en), titre de l'album." }
-        description: { type: string, description: "Album : artiste crédité et types (« Radiohead · Album »)." }
+        wikidata_id:
+          {
+            type: string,
+            example: Q15051307,
+            description: "Même valeur que `id` ; absent pour `music`.",
+          }
+        label:
+          {
+            type: string,
+            description: "Libellé Wikidata (fr, à défaut en), titre de l'album.",
+          }
+        description:
+          {
+            type: string,
+            description: "Album : artiste crédité et types (« Radiohead · Album »).",
+          }
         item_type_id:
           type: string
           format: uuid
@@ -3642,20 +3997,47 @@ components:
           type: string
           description: Identifiant à la source (ARK BnF, MBID de la parution) — l'un des `editions` d'une sélection.
           example: "ark:/12148/cb343384394"
-        bnf_ark: { type: string, example: "ark:/12148/cb343384394", description: "Même valeur que `id` ; absent pour `music`." }
+        bnf_ark:
+          {
+            type: string,
+            example: "ark:/12148/cb343384394",
+            description: "Même valeur que `id` ; absent pour `music`.",
+          }
         title: { type: string }
-        publishers: { type: array, items: { type: string }, description: "Éditeurs, ou labels d'une parution." }
-        artist: { type: string, description: Musique — artiste crédité (recherche par titre ou code-barres). }
-        format: { type: string, description: "Musique — supports : « CD », « 2×12\" Vinyl », « 2×CD + DVD-Video »." }
-        country: { type: string, description: "Musique — pays de parution (ISO 3166-1, XE Europe, XW monde)." }
+        publishers:
+          {
+            type: array,
+            items: { type: string },
+            description: "Éditeurs, ou labels d'une parution.",
+          }
+        artist:
+          {
+            type: string,
+            description: Musique — artiste crédité (recherche par titre ou code-barres).,
+          }
+        format:
+          {
+            type: string,
+            description: 'Musique — supports : « CD », « 2×12" Vinyl », « 2×CD + DVD-Video ».',
+          }
+        country:
+          {
+            type: string,
+            description: "Musique — pays de parution (ISO 3166-1, XE Europe, XW monde).",
+          }
         barcode: { type: string }
-        catalog_number: { type: string, description: Musique — référence catalogue du label. }
+        catalog_number:
+          { type: string, description: Musique — référence catalogue du label. }
         start_year: { type: integer }
         languages:
           type: array
           items: { type: string }
           description: Langues du texte, plusieurs pour un livre bilingue (ISO 639-1, sinon code BnF à trois lettres) ; absentes si indéterminées.
-        collection: { type: string, description: "Collection éditoriale et numéro : « Folio 2 »." }
+        collection:
+          {
+            type: string,
+            description: "Collection éditoriale et numéro : « Folio 2 ».",
+          }
         isbn: { type: string, description: Édition en un volume seulement. }
         existing_item_id: { type: string, format: uuid }
         source_url: { type: string, format: uri }
@@ -3690,7 +4072,8 @@ components:
             Œuvre de chaque édition (`bd-manga` et `novels`) : clé du nœud de l'édition → choix. Sans choix, l'aperçu
             propose l'œuvre que l'édition a déjà au catalogue, sinon `work` quand la notice concorde (titre ; pour un
             roman, notice d'œuvre, auteur puis titre), sinon une nouvelle œuvre du titre de l'édition.
-          additionalProperties: { $ref: "#/components/schemas/ExternalPlacement" }
+          additionalProperties:
+            { $ref: "#/components/schemas/ExternalPlacement" }
         universe:
           type: object
           description: |
@@ -3732,14 +4115,25 @@ components:
         Item proposé. `attributes` est ce qui serait écrit : les valeurs existantes complétées par la
         source. Un nœud non sélectionné n'est pas écrit ; une relation est écrite quand chacune de ses
         extrémités est sélectionnée ou déjà dans le catalogue.
-      required: [key, role, item_type_id, attributes, status, selected, source_url]
+      required:
+        [key, role, item_type_id, attributes, status, selected, source_url]
       properties:
         key:
           type: string
           description: Identifiant du nœud (`wikidata:Q…`, `bnf:cb…`, `publisher:<nom>`, `work:…`, `universe:…`, `item:<id>`).
         role:
           type: string
-          enum: [work, universe, person, edition, season, publisher, collection, volume]
+          enum:
+            [
+              work,
+              universe,
+              person,
+              edition,
+              season,
+              publisher,
+              collection,
+              volume,
+            ]
           description: Vocabulaire du connecteur ; `season` = saison d'une série (ses épisodes ont le rôle `volume`), `universe` = aussi la diffusion d'une série.
         item_type_id: { type: string, format: uuid }
         attributes: { type: object, additionalProperties: true }
@@ -3751,8 +4145,16 @@ components:
         selected:
           type: boolean
           description: Sélection par défaut (faux pour une réimpression, un tome sans numéro ou un épisode au numéro incertain).
-        parent: { type: string, description: Clé du nœud dont il dépend (affichage en arbre). }
-        source_url: { type: string, description: "Adresse de la fiche source ; vide pour un item du catalogue et pour un univers proposé." }
+        parent:
+          {
+            type: string,
+            description: Clé du nœud dont il dépend (affichage en arbre).,
+          }
+        source_url:
+          {
+            type: string,
+            description: "Adresse de la fiche source ; vide pour un item du catalogue et pour un univers proposé.",
+          }
         note:
           type: string
           enum: [reprint, variant, no_number, numbering]
@@ -3765,20 +4167,40 @@ components:
         from: { type: string, description: Clé du nœud source. }
         to: { type: string, description: Clé du nœud cible. }
         attributes: { type: object, additionalProperties: true }
-        existing_id: { type: string, format: uuid, description: Relation déjà présente (réutilisée). }
+        existing_id:
+          {
+            type: string,
+            format: uuid,
+            description: Relation déjà présente (réutilisée).,
+          }
     ExternalPlan:
       type: object
       required: [retrieved_at, nodes, relations]
       properties:
-        retrieved_at: { type: string, format: date, description: Date de récupération (écrite dans `sources`). }
-        nodes: { type: array, items: { $ref: "#/components/schemas/ExternalNode" } }
-        relations: { type: array, items: { $ref: "#/components/schemas/ExternalRelation" } }
+        retrieved_at:
+          {
+            type: string,
+            format: date,
+            description: Date de récupération (écrite dans `sources`).,
+          }
+        nodes:
+          { type: array, items: { $ref: "#/components/schemas/ExternalNode" } }
+        relations:
+          {
+            type: array,
+            items: { $ref: "#/components/schemas/ExternalRelation" },
+          }
         placement:
           type: object
           description: Présent quand l'œuvre de chaque édition et l'univers se choisissent (`placements`, `universe`).
           required: [work_type_ids, universe_type_id]
           properties:
-            work_type_ids: { type: array, items: { type: string, format: uuid }, description: Types possibles d'une œuvre. }
+            work_type_ids:
+              {
+                type: array,
+                items: { type: string, format: uuid },
+                description: Types possibles d'une œuvre.,
+              }
             universe_type_id: { type: string, format: uuid }
         unavailable_sources:
           type: array
@@ -3822,7 +4244,8 @@ components:
     UploadPurgeReport:
       type: object
       description: Résultat de `POST /uploads/purge`.
-      required: [dry_run, applied, files, total_size, referenced, recent, grace_hours]
+      required:
+        [dry_run, applied, files, total_size, referenced, recent, grace_hours]
       properties:
         dry_run: { type: boolean }
         applied:
@@ -4567,8 +4990,18 @@ paths:
         état actuel, et sa dernière contestation. Ni le modérateur ni le décideur de la contestation ne sont nommés.
       operationId: getModerationDecision
       parameters:
-        - { name: kind, in: path, required: true, schema: { type: string, enum: [review, comment, article, profile] } }
-        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - {
+            name: kind,
+            in: path,
+            required: true,
+            schema: { type: string, enum: [review, comment, article, profile] },
+          }
+        - {
+            name: id,
+            in: path,
+            required: true,
+            schema: { type: string, format: uuid },
+          }
       responses:
         "200":
           description: La décision.
@@ -4597,8 +5030,18 @@ paths:
         admin, réexamine la décision. Une contestation ouverte au plus par contenu ; 20 écritures par heure.
       operationId: createAppeal
       parameters:
-        - { name: kind, in: path, required: true, schema: { type: string, enum: [review, comment, article, profile] } }
-        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - {
+            name: kind,
+            in: path,
+            required: true,
+            schema: { type: string, enum: [review, comment, article, profile] },
+          }
+        - {
+            name: id,
+            in: path,
+            required: true,
+            schema: { type: string, format: uuid },
+          }
       requestBody:
         required: true
         content:
@@ -4667,7 +5110,11 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
-              example: { error: terms_outdated, message: a newer version of the terms must be accepted }
+              example:
+                {
+                  error: terms_outdated,
+                  message: a newer version of the terms must be accepted,
+                }
         "413": { $ref: "#/components/responses/PayloadTooLarge" }
         "500": { $ref: "#/components/responses/InternalError" }
   # ===========================================================================
@@ -4734,7 +5181,8 @@ paths:
                   value:
                     error: account_disabled
                     message: this account is disabled
-                    details: { reason: Harcèlement répété de plusieurs membres. }
+                    details:
+                      { reason: Harcèlement répété de plusieurs membres. }
         "403":
           description: "En-tête `X-Colec-Client` absent (`forbidden`) : une requête qu'un autre site aurait pu forger."
           content:
@@ -4903,7 +5351,11 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
-              example: { error: weak_password, message: "password: 8 characters minimum" }
+              example:
+                {
+                  error: weak_password,
+                  message: "password: 8 characters minimum",
+                }
         "401":
           description: Invitation inconnue, utilisée, expirée ou retirée (`invalid_invitation`).
           content:
@@ -4922,7 +5374,11 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
-              example: { error: account_exists, message: username or email already in use }
+              example:
+                {
+                  error: account_exists,
+                  message: username or email already in use,
+                }
         "413": { $ref: "#/components/responses/PayloadTooLarge" }
         "429": { $ref: "#/components/responses/TooManyRequests" }
         "500": { $ref: "#/components/responses/InternalError" }
@@ -5078,7 +5534,12 @@ paths:
       description: Son auteur ou un admin ; une invitation déjà utilisée ne peut plus être retirée (409).
       operationId: deleteInvitation
       parameters:
-        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - {
+            name: id,
+            in: path,
+            required: true,
+            schema: { type: string, format: uuid },
+          }
       responses:
         "204": { description: Invitation retirée. }
         "401": { $ref: "#/components/responses/Unauthorized" }
@@ -5089,7 +5550,8 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
-              example: { error: invitation_used, message: invitation already used }
+              example:
+                { error: invitation_used, message: invitation already used }
         "500": { $ref: "#/components/responses/InternalError" }
 
   /users:
@@ -5127,7 +5589,12 @@ paths:
         admin ; le dernier admin actif ne peut pas être rétrogradé ni désactivé (409 `last_admin`).
       operationId: updateUser
       parameters:
-        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - {
+            name: id,
+            in: path,
+            required: true,
+            schema: { type: string, format: uuid },
+          }
       requestBody:
         required: true
         content:
@@ -5152,9 +5619,17 @@ paths:
               schema: { $ref: "#/components/schemas/Error" }
               examples:
                 self:
-                  value: { error: self_lockout, message: an admin cannot disable or demote themself }
+                  value:
+                    {
+                      error: self_lockout,
+                      message: an admin cannot disable or demote themself,
+                    }
                 last:
-                  value: { error: last_admin, message: the last active admin cannot be disabled or demoted }
+                  value:
+                    {
+                      error: last_admin,
+                      message: the last active admin cannot be disabled or demoted,
+                    }
         "422":
           description: Désactivation sans motif, ou motif de plus de 1 000 caractères (`validation_error`).
           content:
@@ -5173,7 +5648,12 @@ paths:
         lots, prêts, cadeaux réservés, amis, notifications…). Un admin supprime son propre compte par `DELETE /me`.
       operationId: deleteUser
       parameters:
-        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - {
+            name: id,
+            in: path,
+            required: true,
+            schema: { type: string, format: uuid },
+          }
       responses:
         "204":
           description: Compte supprimé.
@@ -5205,7 +5685,12 @@ paths:
         d'e-mail). Les liens précédents du compte non utilisés sont annulés.
       operationId: createResetLink
       parameters:
-        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - {
+            name: id,
+            in: path,
+            required: true,
+            schema: { type: string, format: uuid },
+          }
       responses:
         "201":
           description: Lien créé.
@@ -5229,7 +5714,12 @@ paths:
         connaît celui qu'on lui demande.
       operationId: releaseUsername
       parameters:
-        - { name: username, in: path, required: true, schema: { type: string, maxLength: 100 } }
+        - {
+            name: username,
+            in: path,
+            required: true,
+            schema: { type: string, maxLength: 100 },
+          }
       responses:
         "204":
           description: Nom libéré.
@@ -6100,10 +6590,23 @@ paths:
                 type: object
                 required: [count, pending_articles, open_notices, open_appeals]
                 properties:
-                  count: { type: integer, description: Contenus signalés à traiter. }
-                  pending_articles: { type: integer, description: Articles en attente de validation (I-3). }
-                  open_notices: { type: integer, description: Signalements de visiteurs en attente de décision (Phase 8). }
-                  open_appeals: { type: integer, description: Contestations de masquage en attente de décision (Phase 8). }
+                  count:
+                    { type: integer, description: Contenus signalés à traiter. }
+                  pending_articles:
+                    {
+                      type: integer,
+                      description: Articles en attente de validation (I-3).,
+                    }
+                  open_notices:
+                    {
+                      type: integer,
+                      description: Signalements de visiteurs en attente de décision (Phase 8).,
+                    }
+                  open_appeals:
+                    {
+                      type: integer,
+                      description: Contestations de masquage en attente de décision (Phase 8).,
+                    }
 
   /moderation/queue:
     get:
@@ -6142,7 +6645,12 @@ paths:
         (plus anciens en tête), puis les décidés (plus récents en tête). `status` restreint à un état.
       operationId: listNotices
       parameters:
-        - { name: status, in: query, required: false, schema: { type: string, enum: [open, actioned, dismissed] } }
+        - {
+            name: status,
+            in: query,
+            required: false,
+            schema: { type: string, enum: [open, actioned, dismissed] },
+          }
         - $ref: "#/components/parameters/page"
         - $ref: "#/components/parameters/per_page"
       responses:
@@ -6174,7 +6682,12 @@ paths:
         `dismissed`, et les motifs que le notifiant lira par son lien de suivi.
       operationId: decideNotice
       parameters:
-        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - {
+            name: id,
+            in: path,
+            required: true,
+            schema: { type: string, format: uuid },
+          }
       requestBody:
         required: true
         content:
@@ -6221,7 +6734,12 @@ paths:
         à un état.
       operationId: listAppeals
       parameters:
-        - { name: status, in: query, required: false, schema: { type: string, enum: [open, upheld, overturned] } }
+        - {
+            name: status,
+            in: query,
+            required: false,
+            schema: { type: string, enum: [open, upheld, overturned] },
+          }
         - $ref: "#/components/parameters/page"
         - $ref: "#/components/parameters/per_page"
       responses:
@@ -6254,7 +6772,12 @@ paths:
         sont notifiés à l'auteur.
       operationId: decideAppeal
       parameters:
-        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - {
+            name: id,
+            in: path,
+            required: true,
+            schema: { type: string, format: uuid },
+          }
       requestBody:
         required: true
         content:
@@ -7756,7 +8279,10 @@ paths:
               item_type_id: b0000000-0000-0000-0000-000000000001
               attributes:
                 title: { fr: Breaking Bad }
-                description: { fr: Un professeur de chimie se tourne vers la fabrication de méthamphétamine. }
+                description:
+                  {
+                    fr: Un professeur de chimie se tourne vers la fabrication de méthamphétamine.,
+                  }
                 start_year: 2008
                 end_year: 2013
               tags: [drame, thriller, crime]
@@ -8279,7 +8805,11 @@ paths:
                   type: Series
                   label: Breaking Bad
                   attributes:
-                    { title: { fr: Breaking Bad }, start_year: 2008, end_year: 2013 }
+                    {
+                      title: { fr: Breaking Bad },
+                      start_year: 2008,
+                      end_year: 2013,
+                    }
                   depth: 0
                 nodes:
                   - id: e0000000-0000-0000-0000-000000000050
@@ -8295,7 +8825,8 @@ paths:
                   - id: e0000000-0000-0000-0000-000000000003
                     type: Season
                     label: Saison 1
-                    attributes: { title: { fr: Saison 1 }, number: 1, release_year: 2008 }
+                    attributes:
+                      { title: { fr: Saison 1 }, number: 1, release_year: 2008 }
                     depth: 1
                   - id: e0000000-0000-0000-0000-000000000010
                     type: Episode
@@ -8730,7 +9261,11 @@ paths:
             schema:
               $ref: "#/components/schemas/CollectionItemsAdd"
             example:
-              item_ids: [e0000000-0000-0000-0000-000000000020, e0000000-0000-0000-0000-000000000021]
+              item_ids:
+                [
+                  e0000000-0000-0000-0000-000000000020,
+                  e0000000-0000-0000-0000-000000000021,
+                ]
               attributes:
                 condition: new
               quantity: 1
@@ -8791,7 +9326,11 @@ paths:
             schema:
               $ref: "#/components/schemas/CollectionLotsUpdate"
             example:
-              lot_ids: [e0000000-0000-0000-0000-000000000020, e0000000-0000-0000-0000-000000000021]
+              lot_ids:
+                [
+                  e0000000-0000-0000-0000-000000000020,
+                  e0000000-0000-0000-0000-000000000021,
+                ]
               attributes:
                 condition: good
       responses:
@@ -8826,7 +9365,6 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
 
-
   /collections/{collectionId}/lots/batch/move:
     parameters:
       - name: collectionId
@@ -8857,7 +9395,11 @@ paths:
             schema:
               $ref: "#/components/schemas/CollectionLotsMove"
             example:
-              lot_ids: [e0000000-0000-0000-0000-000000000020, e0000000-0000-0000-0000-000000000021]
+              lot_ids:
+                [
+                  e0000000-0000-0000-0000-000000000020,
+                  e0000000-0000-0000-0000-000000000021,
+                ]
               collection_id: f0000000-0000-0000-0000-000000000001
               attributes: {}
       responses:
@@ -8901,7 +9443,6 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
 
-
   /collections/{collectionId}/lots/batch/remove:
     parameters:
       - name: collectionId
@@ -8925,7 +9466,11 @@ paths:
             schema:
               $ref: "#/components/schemas/CollectionLotsRemove"
             example:
-              lot_ids: [e0000000-0000-0000-0000-000000000020, e0000000-0000-0000-0000-000000000021]
+              lot_ids:
+                [
+                  e0000000-0000-0000-0000-000000000020,
+                  e0000000-0000-0000-0000-000000000021,
+                ]
       responses:
         "413":
           $ref: "#/components/responses/PayloadTooLarge"
@@ -8964,7 +9509,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
-
 
   /collections/{collectionId}/lots/{lotId}:
     parameters:
@@ -11016,7 +11560,11 @@ paths:
             schema:
               $ref: "#/components/schemas/ItemIDs"
             example:
-              item_ids: [e0000000-0000-0000-0000-000000000020, e0000000-0000-0000-0000-000000000021]
+              item_ids:
+                [
+                  e0000000-0000-0000-0000-000000000020,
+                  e0000000-0000-0000-0000-000000000021,
+                ]
       responses:
         "413":
           $ref: "#/components/responses/PayloadTooLarge"
@@ -11090,7 +11638,19 @@ paths:
           schema: { type: string, enum: [mine, review], default: mine }
         - name: status
           in: query
-          schema: { type: string, enum: [draft, pending, changes_requested, accepted, rejected, withdrawn] }
+          schema:
+            {
+              type: string,
+              enum:
+                [
+                  draft,
+                  pending,
+                  changes_requested,
+                  accepted,
+                  rejected,
+                  withdrawn,
+                ],
+            }
         - $ref: "#/components/parameters/page"
         - $ref: "#/components/parameters/per_page"
       responses:
@@ -11118,7 +11678,8 @@ paths:
       summary: Créer une proposition
       description: |
         Brouillon, ou soumise si `submit`. Une charge `catalog` ne contient que des items et des relations
-        (422 `proposal_meta_types` sinon) ; elle est vérifiée par une simulation d'import à la soumission
+        (422 `proposal_meta_types` sinon), sans changer le type d'un item existant, ni le type ou les extrémités d'une
+        relation existante (422 `proposal_invalid`) ; elle est vérifiée par une simulation d'import à la soumission
         (422 `proposal_invalid` avec le rapport). Quota de propositions en attente (409 `proposal_quota`).
       operationId: createProposal
       requestBody:

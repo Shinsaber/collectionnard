@@ -409,3 +409,52 @@ func TestImportAfterMerge(t *testing.T) {
 		t.Errorf("copies of the kept item: %d, want 2", n)
 	}
 }
+
+// Audit Q-038: the date of a review is the one of its author. Moderating it, closing its thread or following the edition
+// it names does not change it, so a merge keeps the review written last.
+func TestReviewDate_OnlyItsAuthorChangesIt(t *testing.T) {
+	st := freshStore(t, "colec_test_review_date")
+	c := newMergeCatalog(t, st)
+	admin, _ := st.CreateUser(ctx, unique("adm"), unique("a")+"@example.org", "x", model.RoleAdmin)
+	ann, _ := st.CreateUser(ctx, unique("ann"), unique("n")+"@example.org", "x", model.RoleUser)
+	write := func(item uuid.UUID, body string) *model.Review {
+		t.Helper()
+		rv, err := st.PutReview(ctx, item, ann.ID, model.ReviewWrite{Rating: 5, Body: body, Lang: "fr", Visibility: "public", ContextItemID: &c.other})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return rv
+	}
+	old := write(c.retired, "old")
+	recent := write(c.kept, "recent")
+	article, err := st.CreateArticle(ctx, c.kept, ann.ID, model.ArticleWrite{Title: "t", URL: "https://example.org", Lang: "fr"}, "published")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, action := range []string{model.ModerationHide, model.ModerationRestore, model.ModerationHide} {
+		for kind, id := range map[string]uuid.UUID{model.ReportTargetReview: old.ID, model.ReportTargetArticle: article.ID} {
+			if _, err := st.Moderate(ctx, kind, id, admin.ID, action, "reason", model.GroundTerms); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	if err := st.SetReviewCommentsClosed(ctx, old.ID, ann.ID, true); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := st.GetArticle(ctx, article.ID); err != nil || !got.UpdatedAt.Equal(article.UpdatedAt) {
+		t.Errorf("article: %v, %s then %s", err, article.UpdatedAt, got.UpdatedAt)
+	}
+	if got, err := st.GetReview(ctx, old.ID); err != nil || !got.UpdatedAt.Equal(old.UpdatedAt) {
+		t.Errorf("review: %v, %s then %s", err, old.UpdatedAt, got.UpdatedAt)
+	}
+	if _, err := st.MergeItems(ctx, c.kept, model.ItemMerge{ItemID: c.retired}, noCheck); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := st.GetReview(ctx, recent.ID); err != nil || got.Body != "recent" {
+		t.Errorf("the merge keeps the review written last: %v %+v", err, got)
+	}
+	if rv := write(c.kept, "again"); !rv.UpdatedAt.After(recent.UpdatedAt) {
+		t.Errorf("its author changes it: %s then %s", recent.UpdatedAt, rv.UpdatedAt)
+	}
+}

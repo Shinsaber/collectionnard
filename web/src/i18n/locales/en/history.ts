@@ -13,6 +13,7 @@ const en: typeof fr = {
   showLess: "Show less",
   item: "Record",
   relation: "Relation",
+  type: "Type",
   kinds: {
     created: "Creation",
     deleted: "Deletion",

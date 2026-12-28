@@ -2,6 +2,8 @@ package model
 
 import (
 	"encoding/json"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -22,33 +24,36 @@ const (
 )
 
 // ProposalBase is the snapshot of the existing entities a catalog proposal
-// changes, taken at submission (id → attributes).
+// changes, taken at submission (id → attributes, id → sorted tag names).
 type ProposalBase struct {
 	Items     map[uuid.UUID]json.RawMessage `json:"items"`
 	Relations map[uuid.UUID]json.RawMessage `json:"relations"`
+	Tags      map[uuid.UUID][]string        `json:"tags"`
 }
 
 // Proposal is a member's proposal: catalog change, field suggestion or report.
 type Proposal struct {
-	ID             uuid.UUID      `json:"id"`
-	Kind           string         `json:"kind"`
-	Status         string         `json:"status"`
-	Title          string         `json:"title"`
-	Description    *string        `json:"description,omitempty"`
-	Payload        *CatalogExport `json:"payload,omitempty"`
-	Base           *ProposalBase  `json:"base,omitempty"`
-	ItemID         *uuid.UUID     `json:"item_id,omitempty"`
-	AuthorID       uuid.UUID      `json:"-"`
-	Author         Owner          `json:"author"`
-	AuthorDisabled bool           `json:"author_disabled,omitempty"`
-	ReviewerID     *uuid.UUID     `json:"-"`
-	Reviewer       *Owner         `json:"reviewer,omitempty"`
-	ReviewComment  *string        `json:"review_comment,omitempty"`
-	CommentCount   int            `json:"comment_count"`
-	CreatedAt      time.Time      `json:"created_at"`
-	UpdatedAt      time.Time      `json:"updated_at"`
-	SubmittedAt    *time.Time     `json:"submitted_at,omitempty"`
-	DecidedAt      *time.Time     `json:"decided_at,omitempty"`
+	ID          uuid.UUID      `json:"id"`
+	Kind        string         `json:"kind"`
+	Status      string         `json:"status"`
+	Title       string         `json:"title"`
+	Description *string        `json:"description,omitempty"`
+	Payload     *CatalogExport `json:"payload,omitempty"`
+	Base        *ProposalBase  `json:"base,omitempty"`
+	// LinkedItems names the ends of the proposed relations that are not in the payload (GET /proposals/{id} only).
+	LinkedItems    []ProposalItemRef `json:"linked_items,omitempty"`
+	ItemID         *uuid.UUID        `json:"item_id,omitempty"`
+	AuthorID       uuid.UUID         `json:"-"`
+	Author         Owner             `json:"author"`
+	AuthorDisabled bool              `json:"author_disabled,omitempty"`
+	ReviewerID     *uuid.UUID        `json:"-"`
+	Reviewer       *Owner            `json:"reviewer,omitempty"`
+	ReviewComment  *string           `json:"review_comment,omitempty"`
+	CommentCount   int               `json:"comment_count"`
+	CreatedAt      time.Time         `json:"created_at"`
+	UpdatedAt      time.Time         `json:"updated_at"`
+	SubmittedAt    *time.Time        `json:"submitted_at,omitempty"`
+	DecidedAt      *time.Time        `json:"decided_at,omitempty"`
 }
 
 // Final tells whether the proposal can no longer change.
@@ -85,6 +90,34 @@ type ProposalConflict struct {
 	Base     json.RawMessage `json:"base"`
 	Current  json.RawMessage `json:"current"`
 	Proposed json.RawMessage `json:"proposed"`
+	// Tags: the tags of the item changed since, and the proposal gives some.
+	Tags *TagConflict `json:"tags,omitempty"`
+}
+
+// TagConflict holds the three states of the tags of an item.
+type TagConflict struct {
+	Base     []string `json:"base"`
+	Current  []string `json:"current"`
+	Proposed []string `json:"proposed"`
+}
+
+// ProposalItemRef names an item of the catalogue a proposal links without changing it.
+type ProposalItemRef struct {
+	ID         uuid.UUID `json:"id"`
+	ItemTypeID uuid.UUID `json:"item_type_id"`
+	Label      string    `json:"label"`
+}
+
+// CleanTags returns the names as the catalogue stores them: lowercased, trimmed, sorted, each once.
+func CleanTags(names []string) []string {
+	out := make([]string, 0, len(names))
+	for _, n := range names {
+		if n = strings.ToLower(strings.TrimSpace(n)); n != "" {
+			out = append(out, n)
+		}
+	}
+	slices.Sort(out)
+	return slices.Compact(out)
 }
 
 // ProposalComment is one message of a proposal discussion.

@@ -133,6 +133,26 @@ describe("ProposalChanges", () => {
     expect(w.text()).not.toContain("Relations");
   });
 
+  // Audit S-031 : une proposition effaçait des étiquettes sans que l'écran le dise.
+  it("montre les étiquettes ajoutées ou retirées, et se tait quand la proposition n'en dit rien", () => {
+    const item = { id: "e-v1", item_type_id: volume.id, attributes: before };
+    const tagged = {
+      items: { "e-v1": before },
+      tags: { "e-v1": ["bd", "humour"] },
+    };
+    const change = (tags?: string[]) =>
+      mountChanges({
+        payload: { items: [{ ...item, tags }] },
+        base: tagged,
+      }).find('[data-test="proposal-tags"]');
+    expect(change([]).text()).toMatch(/bd, humour\s*→\s*—/);
+    expect(change(["BD ", "humour", "gaulois"]).text()).toMatch(
+      /→\s*bd, gaulois, humour/,
+    );
+    expect(change(["humour", "bd"]).exists()).toBe(false);
+    expect(change(undefined).exists()).toBe(false);
+  });
+
   it("corrige un item et émet la charge modifiée", async () => {
     const w = mountChanges({ editable: true });
     await w.find('[data-test="edit-entry-1"]').trigger("click");
