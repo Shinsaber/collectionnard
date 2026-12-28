@@ -343,12 +343,7 @@ Le projet avance par lots. L'apport de chaque version est dans [versions.md](ver
 | 6 — Avis, modération, commentaires, recommandations | 0.6.0 | livrée |
 | 7 — Exemplaires, amis, prêts, cadeaux | 0.7.0 | livrée |
 | 8 — Ouverture au public | 0.9.0 | livrée |
-| Version 1.0 — Remise à plat du socle | 1.0.0 | en cours |
-
-### Ce qui reste pour la 1.0
-
-- [x] Audit complet (`/audit tout`) et ses correctifs, clos le 2026-12-28
-- [ ] Étiquette `v1.0.0`
+| Version 1.0 — Remise à plat du socle | 1.0.0 | livrée |
 
 ### Ensuite
 

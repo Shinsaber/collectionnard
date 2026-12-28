@@ -284,6 +284,7 @@ Dans les tableaux, les chemins Go partent de `server/internal/`, sauf mention co
 | Scripts de sauvegarde et de restauration | Les scripts de `deploy/`, rejoués par bash avec des doubles de restic et de compose. La restauration cherche ses instantanés avant tout, restaure à côté, défait ce qu'elle a restauré sur un échec, ne permute qu'après lecture ; l'essai efface sa copie ; la sauvegarde laisse la purge à une autre machine si on le demande (S-018, S-019) | `server/config/deploy_scripts_test.go` |
 | Notices des modules Go | Tout module compilé dans le serveur a un fichier de licence, que la construction de l'image réunit | `tools/notices` (`TestEveryModuleOfTheServerHasALicence`) |
 | Renvois aux décisions | Un fichier qui cite « décision N » dit de quelle section de [decisions.md](decisions.md) : § 9, 11 et 13 numérotent chacune depuis 1 (C-042) | `server/config/decision_refs_test.go` |
+| Numéro de version | `docs/versions.md` (premier titre), `web/package.json`, `web/package-lock.json` et la spec annoncent la même version ; l'étiquette git donne celle des images | `server/config/version_test.go` |
 | `errors.Is` | Aucune comparaison d'erreur par `==`, aucune assertion de type sur une erreur (Q-023) | `errorlint` dans `server/.golangci.yml` |
 
 ### Front

@@ -197,10 +197,8 @@ Production : README « Mise en production ».
 
 ## Où en est le projet
 
-Phases 1 à 8 livrées dans `main` ; dernière étiquette v0.9.0. Histoire : [docs/versions.md](docs/versions.md).
+**Version 1.0.0** (2026-12-28) : phases 1 à 8, puis remise à plat du socle. Elle part d'une base vide. Histoire :
+[docs/versions.md](docs/versions.md).
 
-**Version 1.0**, branche `version-1` : lots 0 à 10 livrés, audit du 2026-12-28 clos. Reste l'étiquette v1.0.0. La 1.0
-part d'une base vide.
-
-Encore ouverts, hors 1.0 : [docs/decisions.md](docs/decisions.md) § 12 (vérifications à la main, reports) et
+Encore ouverts : [docs/decisions.md](docs/decisions.md) § 12 (vérifications à la main, reports) et
 [docs/cadre-legal.md](docs/cadre-legal.md) § 4 (avant d'ouvrir une instance au public).

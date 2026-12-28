@@ -3,10 +3,10 @@
 Ce que chaque version a apporté, de la plus récente à la première. Les raisons des choix sont dans
 [decisions.md](decisions.md) ; le détail du code, dans l'historique git.
 
-## 1.0.0 — en cours
+## 1.0.0 — 2026-12-28
 
-Branche `version-1`, ouverte le 2026-12-22. **Part d'une base vide** : le serveur refuse une base des versions 0.x, et
-leurs sauvegardes ne se restaurent pas ([exploitation](exploitation.md), § 6).
+**Part d'une base vide** : le serveur refuse une base des versions 0.x, et leurs sauvegardes ne se restaurent pas
+([exploitation](exploitation.md), § 6).
 
 - **Types remis à plat** : vocabulaire commun à tous les domaines ; paquet `common` (univers, sagas, personnes,
   éditeurs, collections d'éditeur) ; toujours un tome pour un livre, même un roman ; numéro d'un épisode sur le lien,

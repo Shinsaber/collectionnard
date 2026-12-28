@@ -857,8 +857,8 @@ Les commentaires du code et des tests citent des lots et des constats. Ce tablea
 
 - `6e6a6cb`, sur `main` : les rapports d'audit et les notes des phases 4 à 8, dans leur version longue ;
 - `57f57c4`, étiquette `archive-docs-0.9` : le plan de la 1.0, les notes condensées et le suivi complet, jusqu'à U-076 ;
-- `7612551`, sur `version-1` : le rapport et le suivi de l'audit du 2026-12-28, de S-031, Q-038 et C-029 à S-045,
-  Q-063 et C-042.
+- `7612551`, étiquette `archive-audit-2026-12-28` : le rapport et le suivi de l'audit du 2026-12-28,
+  de S-031, Q-038 et C-029 à S-045, Q-063 et C-042.
 
 ```bash
 git show 57f57c4:docs/audits/suivi.md | grep S-008     # un constat : titre, emplacement, correctif
