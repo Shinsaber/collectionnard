@@ -333,6 +333,37 @@ describe("LoansView", () => {
     w.unmount();
   });
 
+  // Audit C-035 : seul l'onglet était dans l'adresse.
+  it("lit et garde la page et « tous » dans l'adresse", async () => {
+    loans.borrowings.mockResolvedValue(page([loan()], 45, 2));
+    const w = await mountAt("/loans?tab=borrowed&all=true&page=2");
+    expect(loans.borrowings).toHaveBeenCalledExactlyOnceWith({
+      page: 2,
+      per_page: 20,
+    });
+    await w.get('[data-test="loans-all"] input').setValue(false);
+    await flushPromises();
+    expect(router.currentRoute.value.query).toEqual({ tab: "borrowed" });
+    expect(loans.borrowings).toHaveBeenCalledTimes(2);
+    expect(loans.borrowings).toHaveBeenLastCalledWith({
+      page: 1,
+      per_page: 20,
+      status: "active",
+    });
+    w.unmount();
+  });
+
+  it("garde la page des cadeaux reçus dans l'adresse, à part", async () => {
+    gifts.received.mockResolvedValue(page([], 45, 2));
+    const w = await mountAt("/loans?tab=received&rpage=2");
+    expect(gifts.received).toHaveBeenCalledWith({
+      page: 2,
+      per_page: 20,
+      status: "received",
+    });
+    w.unmount();
+  });
+
   it("dit qu'il n'y a rien, onglet par onglet", async () => {
     loans.borrowings.mockResolvedValue(page([]));
     gifts.mine.mockResolvedValue(page([]));

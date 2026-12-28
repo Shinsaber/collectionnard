@@ -52,7 +52,6 @@
           v-model="grouping.selected.value"
           class="mb-4"
           :options="grouping.options.value"
-          @update:model-value="reload"
         />
         <CollectionGroups
           v-if="grouping.current.value"
@@ -77,7 +76,7 @@
           :total="items.total.value"
           :page-size="items.perPage.value"
           :current-page="items.page.value"
-          @current-change="onPage"
+          @current-change="items.goToPage"
         />
       </ElTabPane>
       <ElTabPane :label="t('stats.tab')" name="stats" lazy>
@@ -104,7 +103,7 @@
 // Collection lue par un autre que son propriétaire (P4-2), en lecture seule : page publique
 // ou lien de partage selon les fonctions de chargement. Les champs cachés sont déjà retirés
 // par le serveur (schéma et attributs) : rien n'est filtré ici.
-import { computed, defineAsyncComponent, onMounted, ref } from "vue";
+import { computed, defineAsyncComponent, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useLang } from "@/composables/useLang";
 import { usePageTitle } from "@/composables/usePageTitle";
@@ -112,6 +111,7 @@ import { useGrouping } from "@/composables/useGrouping";
 import { useLoad } from "@/composables/useLoad";
 import { useNotify } from "@/composables/useNotify";
 import { usePagination } from "@/composables/usePagination";
+import { useQueryState } from "@/composables/useQueryState";
 import { useAuthStore } from "@/stores/auth";
 import { itemLabel, typeTitle, type Schema } from "@/lib/schema";
 import AppSpinner from "@/components/common/AppSpinner.vue";
@@ -155,14 +155,21 @@ usePageTitle(() => collection.value?.name);
 const loading = ref(true);
 /** Échec du chargement, montré à la place de la page (audit U-027). */
 const loadError = ref<unknown>(null);
-const tab = ref<"items" | "stats">("items");
-const items = usePagination((params: Record<string, unknown>) =>
-  props.loadItems(params),
+// Onglet, page et regroupement dans l'adresse : le retour d'une fiche les retrouve (audit C-035). La page est aussi
+// celle des groupes (`CollectionGroups`).
+const tab = useQueryState<"items" | "stats">("tab", "items");
+const page = useQueryState("page", 1);
+const items = usePagination(
+  (params: Record<string, unknown>) => props.loadItems(params),
+  { page },
 );
 /** Page de lots, après le premier chargement : son échec se dit à la place de la liste (audit U-027). */
 const { error: listError, load: loadList } = useLoad(() => items.load());
 // Regroupement par parent (version 1.0, lot 6) : celui de la collection, ou celui du lecteur.
-const grouping = useGrouping((p) => props.loadGroups(p), ref(""));
+const grouping = useGrouping(
+  (p) => props.loadGroups(p),
+  useQueryState("group", ""),
+);
 const version = ref(0);
 const schema = computed(
   () =>
@@ -209,14 +216,20 @@ const listProps = computed(() => ({
   onReserve: openReserve,
 }));
 
-/** Regroupement changé, réservation faite : les groupes se relisent, ou la liste. */
+/** Réservation faite : les groupes se relisent, ou la liste. */
 function reload() {
   version.value++;
   if (!grouping.current.value) loadList();
 }
 
-function onPage(p: number) {
-  items.goToPage(p);
-  loadList();
-}
+watch(
+  () => grouping.current.value?.id,
+  () => {
+    if (!loading.value) page.value = 1;
+  },
+);
+// Les groupes chargent leurs pages eux-mêmes.
+watch([page, () => grouping.current.value?.id], ([, type]) => {
+  if (!type) loadList();
+});
 </script>

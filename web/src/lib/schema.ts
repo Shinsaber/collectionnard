@@ -2,6 +2,7 @@
 // l'affichage. Pendant Go de server/internal/label : les deux implémentations
 // de `renderLabel` doivent rester alignées.
 
+import { i18n } from "@/i18n";
 import { DEFAULT_LANG, LANGS, type Lang } from "@/i18n/langs";
 
 export { LANGS, type Lang };
@@ -654,7 +655,7 @@ export function enumLabel(
 
 /**
  * Valeur d'affichage d'un attribut connaissant son schéma : libellé d'enum
- * (`x-enum-labels`, y compris pour un tableau de valeurs), sinon `displayValue`.
+ * (`x-enum-labels`, y compris pour un tableau de valeurs), oui ou non pour un booléen, sinon `displayValue`.
  */
 export function fieldValue(
   schema: Schema | null | undefined,
@@ -674,8 +675,14 @@ export function fieldValue(
     if (typeof value === "string") return enumLabel(schema, key, value, lang);
   }
   const prop = properties(schema)[key];
-  // Décimaux et dates mis en forme selon la langue (affichage seulement : les libellés
+  // Booléens, décimaux et dates mis en forme selon la langue (affichage seulement : les libellés
   // x-label gardent displayValue, aligné sur Go). Les entiers restent bruts (années, numéros).
+  if (typeof value === "boolean")
+    return i18n.global.t(
+      value ? "common.yes" : "common.no",
+      {},
+      { locale: lang },
+    );
   if (prop?.type === "number" && typeof value === "number") {
     return value.toLocaleString(lang, {
       maximumFractionDigits: 2,

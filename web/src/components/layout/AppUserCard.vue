@@ -25,7 +25,7 @@
           type="button"
           class="flex h-11 w-full items-center justify-center gap-1 rounded-lg bg-soft font-mono text-xs font-medium text-ink"
           :title="t('layout.language')"
-          :aria-label="`${lang.toUpperCase()}, ${t('layout.language')} : ${langNames[lang]}`"
+          :aria-label="`${lang.toUpperCase()}, ${t('common.labelled', { label: t('layout.language'), value: langNames[lang] })}`"
         >
           {{ lang.toUpperCase() }}
           <i class="pi pi-angle-down text-[10px]" aria-hidden="true"></i>

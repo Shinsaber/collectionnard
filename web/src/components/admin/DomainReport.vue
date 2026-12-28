@@ -26,7 +26,12 @@
         v-for="(n, outcome) in counts"
         :key="outcome"
         class="mr-2 font-normal text-muted"
-        >{{ t(`admin.domains.outcome.${outcome}`) }} : {{ n }}</span
+        >{{
+          t("common.labelled", {
+            label: t(`admin.domains.outcome.${outcome}`),
+            value: n,
+          })
+        }}</span
       >
     </p>
     <div

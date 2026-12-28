@@ -33,9 +33,11 @@ const label = computed(() => {
   const names = hidden.value.map((it) => typeTitle(it, lang.value));
   if (names.length <= NAMED + 1)
     return t("items.list.showUnlisted", { types: names.join(", ") });
-  return t("items.list.showUnlistedMore", {
-    types: names.slice(0, NAMED).join(", "),
-    count: names.length - NAMED,
-  });
+  const count = names.length - NAMED;
+  return t(
+    "items.list.showUnlistedMore",
+    { types: names.slice(0, NAMED).join(", "), count },
+    count,
+  );
 });
 </script>

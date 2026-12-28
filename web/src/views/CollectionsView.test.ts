@@ -72,7 +72,7 @@ const page = <T>(data: T[]) => ({
   total_pages: 1,
 });
 
-async function mountView() {
+async function mountView(path = "/collections") {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
@@ -80,7 +80,7 @@ async function mountView() {
       { path: "/collections/:id", component: { template: "<div />" } },
     ],
   });
-  await router.push("/collections");
+  await router.push(path);
   const w = mount(CollectionsView, {
     global: { plugins: [ElementPlus, router] },
     attachTo: document.body,
@@ -195,6 +195,36 @@ describe("CollectionsView", () => {
       "Collection 24",
       "Collection 25",
     ]);
+  });
+
+  // Audit C-035 : page et filtre étaient perdus au retour d'une collection.
+  it("lit et garde le type et la page dans l'adresse", async () => {
+    api.list.mockResolvedValue({
+      ...page([collection("c1", "Mes DVD", ownership, 1)]),
+      total: 45,
+      total_pages: 3,
+    });
+    const { w, router } = await mountView(
+      `/collections?type=${ownership.id}&page=2`,
+    );
+    expect(api.list).toHaveBeenCalledExactlyOnceWith({
+      page: 2,
+      per_page: 20,
+      collection_type_id: ownership.id,
+    });
+    await pick(w, 0, "Liste d'envies");
+    expect(router.currentRoute.value.query).toEqual({ type: wishlist.id });
+    expect(api.list).toHaveBeenCalledTimes(2);
+    w.findComponent({ name: "ElPagination" }).vm.$emit("current-change", 3);
+    await flushPromises();
+    expect(router.currentRoute.value.query).toEqual({
+      type: wishlist.id,
+      page: "3",
+    });
+    w.findAllComponents(ElSelect)[0]!.vm.$emit("update:modelValue", undefined);
+    await flushPromises();
+    expect(router.currentRoute.value.query).toEqual({});
+    expect(api.list).toHaveBeenLastCalledWith({ page: 1, per_page: 20 });
   });
 
   it("sans collection, invite à en créer une", async () => {

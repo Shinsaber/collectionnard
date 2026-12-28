@@ -14,10 +14,14 @@
     >
       <p>
         {{
-          t("moderation.recap", {
-            recent: history.recap.hidden_90d,
-            total: history.recap.hidden_total,
-          })
+          t(
+            "moderation.recap",
+            {
+              recent: history.recap.hidden_90d,
+              total: history.recap.hidden_total,
+            },
+            history.recap.hidden_90d,
+          )
         }}
         ·
         {{

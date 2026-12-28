@@ -62,9 +62,12 @@
         <RouterLink
           v-if="parent && linkItems"
           :to="`/items/${parent.id}`"
+          :aria-label="
+            t('common.labelled', { label: t('groups.open'), value: label })
+          "
           class="inline-flex items-center gap-1.5 self-start text-sm font-semibold text-link pointer-coarse:min-h-11"
         >
-          {{ t("groups.open") }}<span class="sr-only"> : {{ label }}</span>
+          {{ t("groups.open") }}
           <i class="pi pi-arrow-right text-xs" aria-hidden="true"></i>
         </RouterLink>
         <CollectionItemList

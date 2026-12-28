@@ -6,12 +6,13 @@ import { expectAccessible } from "../../../tests/a11y";
 import { answerConfirm, confirmMessage } from "../../../tests/messageBox";
 import ExternalConnectorPicker from "./ExternalConnectorPicker.vue";
 
-function mountPicker(dirty = false) {
+function mountPicker(dirty = false, busy = false) {
   return mount(ExternalConnectorPicker, {
     props: {
       connectors: [{ id: "bd-manga" }, { id: "music" }] as ConnectorInfo[],
       modelValue: "bd-manga",
       dirty,
+      busy,
     },
     global: { plugins: [ElementPlus] },
     attachTo: document.body,
@@ -32,6 +33,13 @@ describe("ExternalConnectorPicker", () => {
     await flushPromises();
     expect(confirmMessage()).toBeNull();
     expect(w.emitted("update:modelValue")).toEqual([["music"]]);
+  });
+
+  // Audit Q-055 : changer de source pendant l'aperçu l'affichait avec les textes de la nouvelle.
+  it("ne se change pas pendant un calcul", async () => {
+    const w = mountPicker(false, true);
+    expect(w.get("fieldset").attributes("disabled")).toBeDefined();
+    await expectAccessible(w, "ExternalConnectorPicker occupé");
   });
 
   // Audit U-060 : une pastille touchée perdait recherche, sélection et corrections sans prévenir.

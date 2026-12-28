@@ -258,6 +258,19 @@ describe("i18n : objets multilingues, enums, noms de types", () => {
     },
   };
 
+  // Audit Q-057 : « true » ou « false » s'affichait tel quel, hors des paires et des listes.
+  it("fieldValue dit un booléen par Oui ou Non", () => {
+    const schema = { properties: { color: { type: "boolean" } } };
+    expect(fieldValue(schema, "color", true, "fr")).toBe("Oui");
+    expect(fieldValue(schema, "color", false, "fr")).toBe("Non");
+    expect(fieldValue(schema, "color", true, "en")).toBe("Yes");
+    expect(fieldValue(schema, "color", false, "en")).toBe("No");
+    // Un libellé x-label garde la valeur brute, comme pour une date : le serveur fait de même.
+    expect(
+      renderLabel({ ...schema, "x-label": "{color}" }, { color: true }),
+    ).toBe("true");
+  });
+
   it("enumLabel / fieldValue traduisent les valeurs d'enum", () => {
     expect(enumLabel(schema, "type", "tv", "en")).toBe("TV");
     expect(enumLabel(schema, "type", "tv", "fr")).toBe("Télévision");

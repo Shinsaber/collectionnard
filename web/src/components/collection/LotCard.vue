@@ -67,7 +67,9 @@
           :key="key"
           :class="nested ? 'rounded-xl bg-soft px-2 py-0.5 *:inline' : 'flex'"
         >
-          <dt class="mr-1 text-muted">{{ fieldLabel(schema, key, lang) }} :</dt>
+          <dt class="mr-1 text-muted">
+            {{ t("common.colon", { label: fieldLabel(schema, key, lang) }) }}
+          </dt>
           <dd class="font-medium">{{ valueOf(key) }}</dd>
         </div>
       </dl>
@@ -83,7 +85,12 @@
       v-if="nested && !readonly && !selection?.active"
       type="button"
       class="row-action hidden! self-center md:flex!"
-      :aria-label="`${t('collections.detail.editAttributes')} : ${label}`"
+      :aria-label="
+        t('common.labelled', {
+          label: t('collections.detail.editAttributes'),
+          value: label,
+        })
+      "
       data-test="lot-edit"
       @click="emit('command', 'edit')"
     >

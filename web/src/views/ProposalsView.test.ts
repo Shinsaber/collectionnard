@@ -237,6 +237,31 @@ describe("ProposalsView", () => {
     w.unmount();
   });
 
+  // Audit C-035 : `?scope=review` se lisait sans jamais s'écrire ; après chaque fiche, « Mes propositions », page 1.
+  it("garde la file et la page dans l'adresse, et les confie à la fiche ouverte", async () => {
+    api.list.mockResolvedValue(page([proposal({ id: "p9" })], 45, 2));
+    const w = await mountAs("contributor", "/proposals?scope=review&page=2");
+    expect(api.list).toHaveBeenCalledExactlyOnceWith({
+      page: 2,
+      per_page: 20,
+      scope: "review",
+    });
+    expect(w.get('[data-test="proposals"] a').attributes("href")).toBe(
+      "/proposals/p9?scope=review&page=2",
+    );
+    await openTab(w, "Mes propositions");
+    expect(w.vm.$route.query).toEqual({});
+    expect(api.list).toHaveBeenCalledTimes(2);
+    expect(api.list).toHaveBeenLastCalledWith({
+      page: 1,
+      per_page: 20,
+      scope: "mine",
+    });
+    await openTab(w, "À relire");
+    expect(w.vm.$route.query).toEqual({ scope: "review" });
+    w.unmount();
+  });
+
   it("pagine : la page suivante se charge dans la même file", async () => {
     api.list.mockImplementation(({ page: p }: { page: number }) =>
       Promise.resolve(

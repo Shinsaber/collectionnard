@@ -116,7 +116,7 @@
       <ElInput
         :id="`${uid}-enum`"
         :model-value="(field.enum ?? []).join(', ')"
-        placeholder="new, good, poor"
+        :placeholder="t('schema.example', { v: 'new, good, poor' })"
         @update:model-value="set('enum', parseEnum(String($event ?? '')))"
       />
       <SchemaEnumLabels

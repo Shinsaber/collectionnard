@@ -24,7 +24,7 @@ leurs sauvegardes ne se restaurent pas ([exploitation](exploitation.md), § 6).
   protégée du CSRF, rôle `colec_app` du serveur, restauration à côté puis permutation, conteneurs sans capacité, nom
   d'un compte supprimé réservé un an, écritures refusées tant que de nouvelles conditions attendent, export du compte en
   flux.
-- **Audit du 2026-12-28** (lots A à F) :
+- **Audit du 2026-12-28** (lots A à G) :
   - une proposition ne change plus le type d'un item ni les extrémités d'une relation, et l'écran de relecture montre les
     étiquettes et chaque relation ; des étiquettes absentes d'un import sont gardées ;
   - modérer un avis ne change plus sa date, donc une fusion garde bien le dernier avis écrit ;
@@ -52,7 +52,15 @@ leurs sauvegardes ne se restaurent pas ([exploitation](exploitation.md), § 6).
   - la spécification de l'API dit ce que le serveur fait : champs toujours présents, 29 sortes de notification et leur
     contenu, paramètres d'export, droits de chaque route, exemples au vocabulaire actuel. Rien ne change à l'usage ;
   - la politique de confidentialité proposée nomme tout ce qui est gardé d'un compte fermé. Une instance qui a déjà
-    publié la sienne la complète à la main.
+    publié la sienne la complète à la main ;
+  - les propositions, les collections, les prêts et cadeaux, les membres, les recommandations, les comptes et une
+    collection partagée gardent leur onglet, leur filtre et leur page dans l'adresse : revenir d'une fiche ou recharger
+    les retrouve ;
+  - au-delà de 100 collections, amis, membres ou demandes, un choix ou une liste les montre tous ;
+  - un booléen se lit « Oui » ou « Non » au lieu de `true` ou `false` ; les comptes à 1 s'accordent, et l'anglais n'a plus
+    d'espace avant les deux-points ;
+  - ce qui se saisit pendant l'enregistrement du profil est gardé, la source d'un import ne change plus pendant un
+    aperçu, et quitter l'éditeur d'un type en cours de chargement ne demande plus rien.
 - **Corrections** : une notice de film au format « 4/3 » ne fait plus échouer l'aperçu, ni une panne de TVmaze celui
   d'une série ; une société de jeux garde l'identifiant de sa notice BnF ; la session d'un compte supprimé perd son
   cookie au renouvellement ; une liste, un onglet ou un dialogue qui ne se charge pas le dit, avec « Réessayer », au

@@ -172,6 +172,17 @@ describe("ItemHistoryCard", () => {
     expect(w.find('[data-test="attribution"]').text()).toContain("un membre");
   });
 
+  // Audit C-036 : la fiche rendue par le retour déclenchait une seconde lecture.
+  it("un retour relit l'historique une fois", async () => {
+    const w = await mountCard("contributor");
+    api.history.mockClear();
+    await w.get('[data-test="revert-1"]').trigger("click");
+    await vi.waitFor(() => expect(w.emitted("reverted")).toBeTruthy());
+    await w.setProps({ item: { ...item } });
+    await flushPromises();
+    expect(api.history).toHaveBeenCalledTimes(1);
+  });
+
   it("un contributeur revient à une version antérieure (pas à la dernière)", async () => {
     const w = await mountCard("contributor");
     expect(w.find('[data-test="revert-2"]').exists()).toBe(false);

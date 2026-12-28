@@ -31,11 +31,15 @@
     </div>
     <p class="mt-4 text-[13px] text-muted" role="status">
       {{
-        t("offline.coversUsage", {
-          count: usage.count,
-          size: formatBytes(usage.size, lang),
-          limit: formatBytes(settings.limitMb * MB, lang),
-        })
+        t(
+          "offline.coversUsage",
+          {
+            count: usage.count,
+            size: formatBytes(usage.size, lang),
+            limit: formatBytes(settings.limitMb * MB, lang),
+          },
+          usage.count,
+        )
       }}
       <template v-if="storage !== null">
         · {{ t("offline.storageUsage", { size: formatBytes(storage, lang) }) }}

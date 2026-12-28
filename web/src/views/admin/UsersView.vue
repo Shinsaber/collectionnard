@@ -9,19 +9,15 @@
     <section class="rounded-2xl bg-surface p-5 shadow-card">
       <!-- Une ligne par compte, qui passe à la ligne sur un écran étroit : un tableau y laissait ses actions hors de
            vue (version 1.0, lot 8). -->
-      <LoadError
-        v-if="loadError"
-        :error="loadError"
-        @retry="load(wantedPage)"
-      />
+      <LoadError v-if="loadError" :error="loadError" @retry="load" />
       <ul
         v-else
-        v-loading="loading"
+        v-loading="list.loading.value"
         class="flex flex-col divide-y divide-line"
         data-test="users"
       >
         <li
-          v-for="u in users"
+          v-for="u in list.data.value"
           :key="u.id"
           class="flex flex-wrap items-center gap-x-5 gap-y-3 py-3.5"
           data-test="user-row"
@@ -102,13 +98,13 @@
         </li>
       </ul>
       <ElPagination
-        v-if="total > perPage"
+        hide-on-single-page
         class="mt-4"
         layout="prev, pager, next"
-        :total="total"
-        :page-size="perPage"
+        :total="list.total.value"
+        :page-size="list.perPage.value"
         :current-page="page"
-        @current-change="(p: number) => load(p)"
+        @current-change="list.goToPage"
       />
     </section>
 
@@ -128,12 +124,15 @@
 <script setup lang="ts">
 // Comptes de l'instance (admin, P4-0) : rôle, activation, lien de réinitialisation ; invitations ; noms réservés des
 // comptes supprimés (audit S-023).
-import { onMounted, ref } from "vue";
+import { onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { userApi } from "@/api/client";
 import { useAuthStore } from "@/stores/auth";
 import { useNotify } from "@/composables/useNotify";
 import { useConfirmDialog } from "@/composables/useConfirmDialog";
+import { useLoad } from "@/composables/useLoad";
+import { usePagination } from "@/composables/usePagination";
+import { useQueryState } from "@/composables/useQueryState";
 import { useReasonPrompt } from "@/composables/useReasonPrompt";
 import LoadError from "@/components/common/LoadError.vue";
 import PageHeader from "@/components/common/PageHeader.vue";
@@ -149,15 +148,15 @@ const { notifyError, notifySuccess } = useNotify();
 const { confirm } = useConfirmDialog();
 const { askReason } = useReasonPrompt();
 
-const users = ref<User[]>([]);
-const total = ref(0);
-const page = ref(1);
-const perPage = 50;
-const loading = ref(true);
+// Page dans l'adresse (audit C-035).
+const page = useQueryState("page", 1);
+const list = usePagination(
+  (params: Record<string, unknown>) => userApi.list(params),
+  { page },
+);
+list.perPage.value = 50;
 /** Échec du chargement, montré à la place de la liste (audit U-027). */
-const loadError = ref<unknown>(null);
-/** Page demandée : `page` ne change qu'une fois chargée. */
-const wantedPage = ref(1);
+const { error: loadError, load } = useLoad(() => list.load());
 const link = ref("");
 const linkFor = ref("");
 const linkExpires = ref<string | undefined>();
@@ -165,22 +164,6 @@ const linkExpires = ref<string | undefined>();
 /** Un admin ne peut ni se désactiver ni se retirer le rôle admin (le serveur le refuse aussi). */
 function isSelf(u: User): boolean {
   return u.id === auth.user?.id;
-}
-
-async function load(p = page.value) {
-  loading.value = true;
-  loadError.value = null;
-  wantedPage.value = p;
-  try {
-    const res = await userApi.list({ page: p, per_page: perPage });
-    users.value = res.data;
-    total.value = res.total;
-    page.value = p;
-  } catch (e) {
-    loadError.value = e;
-  } finally {
-    loading.value = false;
-  }
 }
 
 /**
@@ -212,7 +195,7 @@ async function update(u: User, change: UserUpdate) {
   }
   try {
     const updated = await userApi.update(u.id, change);
-    users.value = users.value.map((x) => (x.id === u.id ? updated : x));
+    list.data.value = list.data.value.map((x) => (x.id === u.id ? updated : x));
     notifySuccess(t("account.users.saved", { name: u.username }));
   } catch (e) {
     notifyError(e);
@@ -249,9 +232,7 @@ async function remove(u: User) {
   try {
     await userApi.delete(u.id);
     notifySuccess(t("account.users.deleted", { name }));
-    await load(
-      users.value.length === 1 && page.value > 1 ? page.value - 1 : page.value,
-    );
+    await load();
   } catch (e) {
     notifyError(e);
   } finally {
@@ -259,5 +240,6 @@ async function remove(u: User) {
   }
 }
 
-onMounted(() => load(1));
+watch(page, load);
+onMounted(load);
 </script>

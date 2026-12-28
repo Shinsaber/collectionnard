@@ -2,6 +2,7 @@ import { ElMessage } from "element-plus";
 import { extractApiError } from "@/api/client";
 import { isSessionExpired } from "@/api/session";
 import { i18n } from "@/i18n";
+import { labelled } from "@/lib/labelled";
 
 /**
  * Notifications uniformes (ElMessage, sans provider). `notifyError(e)` affiche l'erreur
@@ -16,7 +17,7 @@ export function useNotify() {
     const { message } = extractApiError(e);
     ElMessage({
       type: "error",
-      message: message && message !== title ? `${title} : ${message}` : title,
+      message: message && message !== title ? labelled(title, message) : title,
       duration: 5000,
       showClose: true,
     });
@@ -29,7 +30,7 @@ export function useNotify() {
   function notifySuccess(summary: string, detail?: string) {
     ElMessage({
       type: "success",
-      message: detail ? `${summary} : ${detail}` : summary,
+      message: detail ? labelled(summary, detail) : summary,
       duration: 3000,
     });
   }

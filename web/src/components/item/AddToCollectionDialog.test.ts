@@ -75,6 +75,17 @@ describe("AddToCollectionDialog (P7-1)", () => {
     api.updateLot.mockResolvedValue({});
   });
 
+  // Audit Q-058 : la liste s'arrêtait à 100 collections, sans le dire.
+  it("propose aussi les collections de la deuxième page", async () => {
+    api.list.mockImplementation(async ({ page = 1 }: { page?: number }) => ({
+      data: page === 1 ? [cards] : [wishlist],
+      total_pages: 2,
+    }));
+    await open();
+    expect(document.querySelectorAll('input[type="radio"]')).toHaveLength(2);
+    expect(document.body.textContent).toContain("Envies");
+  });
+
   it("propose une collection qui contient déjà l'item, et demande quel lot augmenter", async () => {
     const w = await open();
     await choose("c1");

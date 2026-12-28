@@ -257,7 +257,7 @@ watch(
 
 // Œuvre choisie : toutes ses éditions (roman : notice d'œuvre BnF ; album : parutions MusicBrainz), sans saisie.
 watch(
-  () => [props.work, props.byWork] as const,
+  [() => props.work, () => props.byWork] as const,
   ([work, byWork]) => {
     if (!work || !byWork) return;
     if (props.suggestion) query.value = props.suggestion;

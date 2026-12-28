@@ -90,7 +90,7 @@ describe("RecommendDialog", () => {
     toInput().dispatchEvent(new Event("focus"));
     await type(toInput(), "lo");
     await vi.waitFor(() => expect(suggestions()).toHaveLength(2));
-    expect(api.members).toHaveBeenCalledWith({ per_page: 100 });
+    expect(api.members).toHaveBeenCalledWith({ page: 1, per_page: 100 });
     // Par le nom d'utilisateur ou le nom affiché ; jamais soi-même.
     expect(suggestions()).toEqual(["Louise lou", "Loïc loic"]);
     // Compté après coup : la recherche différée d'un test précédent peut encore appeler l'API.

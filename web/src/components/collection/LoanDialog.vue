@@ -143,6 +143,7 @@
 import { computed, ref, useId } from "vue";
 import { useI18n } from "vue-i18n";
 import { friendApi, loanApi } from "@/api/client";
+import { fetchAll } from "@/lib/fetchAll";
 import { useCloseGuard } from "@/composables/useCloseGuard";
 import { useDirty } from "@/composables/useDirty";
 import { useLoad } from "@/composables/useLoad";
@@ -201,7 +202,7 @@ const {
   error: friendsError,
   load: loadFriends,
 } = useLoad(async () => {
-  const { data } = await friendApi.list({ per_page: 100 });
+  const data = await fetchAll(friendApi.list);
   return () => {
     friends.value = data;
     mode.value = data.length ? "friend" : "name";

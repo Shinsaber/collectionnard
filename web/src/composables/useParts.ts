@@ -1,6 +1,7 @@
 // Parties d'un item (tomes, saisons, pistes) et ce que j'en possède : ajout groupé depuis sa fiche (version 1.0,
 // lot 5), manquants d'un groupe (lot 6).
 import { itemApi } from "@/api/client";
+import { fetchAll } from "@/lib/fetchAll";
 import {
   MAX_BATCH,
   type Item,
@@ -41,15 +42,11 @@ export function useParts() {
       metaTypes.relationTypes,
       item.item_type_id,
     )) {
-      for (let page = 1, pages = 1; page <= pages; page++) {
-        const res = await itemApi.relations(item.id, {
-          relation_type_id: type.id,
-          page,
-          per_page: 100,
-        });
-        pages = res.total_pages ?? 1;
-        all.push(...(res.data ?? []));
-      }
+      all.push(
+        ...(await fetchAll((page) =>
+          itemApi.relations(item.id, { relation_type_id: type.id, ...page }),
+        )),
+      );
     }
     return partsOf(
       all.map((r) => withTypes(r, itemTypes, relationTypes)),

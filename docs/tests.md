@@ -146,7 +146,7 @@ Fournisseur **istanbul** de Vitest, sur `src/**/*.{ts,vue}` hors `*.test.ts`. Va
 | Périmètre | Instructions | Branches | Fonctions | Lignes |
 | --- | --- | --- | --- | --- |
 | Ensemble | **88 %** | **85 %** | **79 %** | **89 %** |
-| `src/lib/**` (lecture des schémas, règles du front) | **94 %** | **91 %** | **94 %** | **96 %** |
+| `src/lib/**` (lecture des schémas, règles du front) | **94 %** | **91 %** | **96 %** | **96 %** |
 
 **Pourquoi istanbul et pas v8.** Le fournisseur v8 compte pour zéro instruction un fichier qu'aucun test ne charge : une
 vue ajoutée sans test ne ferait pas baisser le taux. Istanbul la compte à 0 %.
@@ -300,10 +300,13 @@ Sauf mention contraire, dans `web/src/conventions.test.ts`, avec des listes dans
 | G12 — aucun texte sous 11 px | Aucun `text-[Npx]` sous 11 px hors d'une icône `<i>` : 12 px pour du contenu, 11 px pour une étiquette en capitales (U-044) | |
 | G18 — fermeture confirmée | Un `ElDialog` qui contient une saisie porte `:before-close`, mots de passe exceptés : sans lui, une saisie se perd sans question (U-067) | |
 | G19 — sortie de page confirmée | Un `<form>` hors dialogue qui contient une zone de texte appelle `useLeaveGuard` : sans lui, changer de page ou fermer l'onglet perd le texte sans question | |
+| Sources d'un `watch` | Plusieurs sources passent en tableau, `watch([() => a, () => b])` : un getter qui rend un tableau en rend un neuf à chaque fois et rappelle pour rien (C-036) | |
+| Deux-points | « libellé : valeur » vient de `common.labelled` ou `common.colon` : l'espace qui précède les deux-points est propre au français (Q-061) | |
+| Listes entières | `lib/fetchAll.ts` est seul à demander 100 lignes à la fois : ailleurs, la liste s'arrêterait là sans le dire (Q-058) | |
 | Imports hors de `web/` | Aucun import relatif de `web/src` ne sort de `web/`, seul contexte de l'image du front | |
 | Version de Node | Même version majeure pour l'image (`web/Dockerfile`), `@types/node` et le Node qui lance les tests (C-011) | |
 | Version de Playwright | `@playwright/test` est épinglé sur la version de nixpkgs, sinon il cherche un Chromium que le shell n'a pas | |
-| Catalogues i18n | Mêmes clés en `fr` et en `en`, aucun texte vide ; chaque clé du catalogue français est citée par le code | `web/src/i18n/i18n.test.ts` |
+| Catalogues i18n | Mêmes clés en `fr` et en `en`, aucun texte vide ; chaque clé du catalogue français est citée par le code ; aucun texte à compte variable n'écrit « (s) » (Q-061) | `web/src/i18n/i18n.test.ts` |
 | Composants Element Plus | La liste enregistrée correspond aux gabarits ; la directive `v-loading` reste installée tant qu'un gabarit l'emploie | `web/src/plugins/elementPlus.test.ts` |
 | Titre de chaque page | Toute route nommée a son titre `layout.titles.<nom>` (U-026) | `web/src/router/index.test.ts` |
 | Jetons des liens publics | Le client les envoie dans l'en-tête `X-Token`, ni dans le chemin ni dans la requête | `web/src/api/linkTokens.test.ts` |

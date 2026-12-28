@@ -51,11 +51,12 @@ const page = (data: Recommendation[], total = data.length, p = 1) => ({
   total_pages: Math.ceil(total / 20),
 });
 
-async function mountView() {
+async function mountView(path = "/recommendations") {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [{ path: "/:any(.*)*", component: { template: "<div />" } }],
   });
+  await router.push(path);
   const w = mount(RecommendationsView, {
     global: { plugins: [ElementPlus, router] },
     attachTo: document.body,
@@ -235,6 +236,18 @@ describe("RecommendationsView", () => {
     const w = await mountView();
     expect(errorShown()).toContain("refusé");
     expect(w.findAll('[data-test="recommendation"]')).toHaveLength(2);
+    w.unmount();
+  });
+
+  // Audit C-035 : la page se perdait au retour d'une fiche ; vidée par un retrait, elle mène à la précédente.
+  it("lit la page dans l'adresse, et revient à la dernière quand elle est dépassée", async () => {
+    api.mine.mockImplementation(({ page: p }: { page: number }) =>
+      Promise.resolve(page(p === 2 ? [reco({})] : [], 21, p)),
+    );
+    const w = await mountView("/recommendations?page=3");
+    expect(api.mine.mock.calls.map(([p]) => p.page)).toEqual([3, 2]);
+    expect(w.vm.$route.query).toEqual({ page: "2" });
+    expect(w.findAll('[data-test="recommendation"]')).toHaveLength(1);
     w.unmount();
   });
 

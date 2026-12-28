@@ -6,7 +6,7 @@
     :title="
       edition
         ? t('admin.external.placement.workTitle', {
-            name: nodeTitle(edition, lang),
+            name: nodeLabel(edition, metaTypes.itemTypes, lang),
           })
         : t('admin.external.placement.universeTitle')
     "
@@ -101,7 +101,7 @@ import { useI18n } from "vue-i18n";
 import { useCloseGuard } from "@/composables/useCloseGuard";
 import { useDirty } from "@/composables/useDirty";
 import { useLang } from "@/composables/useLang";
-import { nodeTitle, placementOf, workOf } from "@/lib/externalPlan";
+import { nodeLabel, nodeTitle, placementOf, workOf } from "@/lib/externalPlan";
 import { typeTitle } from "@/lib/schema";
 import { useMetaTypes } from "@/stores/metaTypes";
 import ItemSearchPicker from "@/components/collection/ItemSearchPicker.vue";
@@ -180,7 +180,7 @@ const options = computed(() => {
   return [
     ...nodes.map((n) => ({
       value: n.key,
-      label: nodeTitle(n, lang.value),
+      label: nodeLabel(n, metaTypes.itemTypes, lang.value),
       type: typeTitle(
         metaTypes.itemTypes.find((it) => it.id === n.item_type_id),
         lang.value,

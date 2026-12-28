@@ -174,6 +174,31 @@ describe("MembersView", () => {
     w.unmount();
   });
 
+  // Audit C-035 : la page de l'annuaire, et celle des amis, se perdaient au retour d'un profil.
+  it("lit et garde la page de chaque liste dans l'adresse", async () => {
+    members.list.mockResolvedValue(page([profile({})], 45, 2));
+    const w = await mountAt("/members?tab=directory&page=2");
+    expect(members.list).toHaveBeenCalledExactlyOnceWith({
+      page: 2,
+      per_page: 20,
+    });
+    w.findAllComponents({ name: "ElPagination" })
+      .find((p) => p.props("currentPage") === 2)!
+      .vm.$emit("current-change", 3);
+    await flushPromises();
+    expect(router.currentRoute.value.query).toEqual({
+      tab: "directory",
+      page: "3",
+    });
+    expect(members.list).toHaveBeenCalledTimes(2);
+    w.unmount();
+
+    friends.list.mockResolvedValue(page([], 45, 3));
+    const other = await mountAt("/members?fpage=3");
+    expect(friends.list).toHaveBeenCalledWith({ page: 3, per_page: 20 });
+    other.unmount();
+  });
+
   it("pagine l'annuaire : la page suivante se charge", async () => {
     members.list.mockImplementation(({ page: p }: { page: number }) =>
       Promise.resolve(

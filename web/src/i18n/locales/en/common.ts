@@ -30,6 +30,9 @@ const en: typeof fr = {
   description: "Description",
   edit: "Edit",
   loading: "Loading…",
+  // Colon: the space before it is French only (audit Q-061).
+  labelled: "{label}: {value}",
+  colon: "{label}:",
   name: "Name",
   no: "No",
   none: "None",

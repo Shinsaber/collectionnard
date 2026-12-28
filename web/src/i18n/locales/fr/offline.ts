@@ -33,7 +33,7 @@ export default {
   allCollections: "Toutes",
   collectionFilter: "Filtrer par collection",
   results: "Aucun item | {n} item | {n} items",
-  more: "{n} autres résultats : affinez la recherche.",
+  more: "{n} autre résultat : affinez la recherche. | {n} autres résultats : affinez la recherche.",
   empty: "Aucun item ne correspond.",
   // Couvertures (lot E5d)
   coversTitle: "Couvertures hors ligne",
@@ -41,7 +41,8 @@ export default {
     "Vignettes légères des items de vos collections, gardées sur l'appareil jusqu'au plafond choisi ; au-delà, les moins récemment consultées sont retirées.",
   coversEnabled: "Garder les couvertures",
   coversLimit: "Plafond",
-  coversUsage: "{count} couverture(s), {size} sur {limit}",
+  coversUsage:
+    "{count} couverture, {size} sur {limit} | {count} couvertures, {size} sur {limit}",
   storageUsage: "Espace utilisé par l'application : {size}",
   clear: "Vider",
   clearConfirm:

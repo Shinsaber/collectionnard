@@ -132,7 +132,7 @@ const en: typeof fr = {
     requires: "Requires: {names} (installed with it)",
     requiredFirst: "Required package, installed first: {name}",
     counts:
-      "{items} item types, {relations} relation types, {collections} collection types, {reviews} review types",
+      "Item types: {items}, relation types: {relations}, collection types: {collections}, review types: {reviews}",
     simulate: "Simulate",
     install: "Install",
     update: "Update",
@@ -372,7 +372,7 @@ const en: typeof fr = {
     apply: "Import",
     confirmTitle: "Import from external sources",
     confirmApply:
-      "Import the selection into the catalogue? {written} item(s) will be created or completed.",
+      "Import the selection into the catalogue? {written} item will be created or completed. | Import the selection into the catalogue? {written} items will be created or completed.",
     imported: "Import done",
     openWork: "Open the work",
     restart: "New import",

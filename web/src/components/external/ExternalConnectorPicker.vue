@@ -1,11 +1,15 @@
 <template>
-  <fieldset ref="group" class="mb-5 flex flex-wrap items-center gap-2">
+  <fieldset
+    ref="group"
+    :disabled="busy"
+    class="mb-5 flex flex-wrap items-center gap-2 disabled:opacity-60"
+  >
     <!-- Audit U-060 : radios natives, que les flèches parcourent ; le changement se confirme quand il ferait perdre un choix. -->
     <legend class="sr-only">{{ t("admin.external.connector") }}</legend>
     <label
       v-for="c in connectors"
       :key="c.id"
-      class="flex min-h-8 cursor-pointer items-center rounded-full px-3.5 py-1.5 text-sm font-semibold has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-primary pointer-coarse:min-h-11"
+      class="flex min-h-8 cursor-pointer in-disabled:cursor-default items-center rounded-full px-3.5 py-1.5 text-sm font-semibold has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-primary pointer-coarse:min-h-11"
       :class="
         modelValue === c.id
           ? 'bg-primary text-primary-ink'
@@ -37,6 +41,8 @@ const props = defineProps<{
   modelValue: string;
   /** Un choix, une sélection ou des corrections seraient perdus. */
   dirty: boolean;
+  /** Aperçu ou écriture en cours : la réponse attendue est celle de la source choisie (audit Q-055). */
+  busy?: boolean;
 }>();
 const emit = defineEmits<{ "update:modelValue": [id: string] }>();
 

@@ -100,7 +100,7 @@
       :total="list.total.value"
       :page-size="list.perPage.value"
       :current-page="list.page.value"
-      @current-change="onPage"
+      @current-change="list.goToPage"
     />
   </div>
 </template>
@@ -108,13 +108,14 @@
 <script setup lang="ts">
 // Recommandations reçues (I-4) : l'item, l'expéditeur et son mot ; ouvrir, écarter ou bloquer l'expéditeur.
 // Les nouvelles gardent leur pastille le temps de la visite, puis sont marquées lues.
-import { onMounted, ref } from "vue";
+import { onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { recommendationApi } from "@/api/client";
 import { useConfirmDialog } from "@/composables/useConfirmDialog";
 import { useLang } from "@/composables/useLang";
 import { useNotify } from "@/composables/useNotify";
 import { usePagination } from "@/composables/usePagination";
+import { useQueryState } from "@/composables/useQueryState";
 import { itemLabel, typeTitle } from "@/lib/schema";
 import AppSpinner from "@/components/common/AppSpinner.vue";
 import LoadError from "@/components/common/LoadError.vue";
@@ -128,8 +129,11 @@ const { t } = useI18n();
 const { lang } = useLang();
 const { notifyError, notifySuccess } = useNotify();
 const { confirm } = useConfirmDialog();
-const list = usePagination((params: Record<string, unknown>) =>
-  recommendationApi.mine(params),
+// Page dans l'adresse : le retour d'une fiche la retrouve (audit C-035).
+const page = useQueryState("page", 1);
+const list = usePagination(
+  (params: Record<string, unknown>) => recommendationApi.mine(params),
+  { page },
 );
 
 const label = (rc: Recommendation) =>
@@ -141,7 +145,7 @@ const loadError = ref<unknown>(null);
 async function reload() {
   loadError.value = null;
   try {
-    await list.load();
+    if (!(await list.load())) return;
   } catch (e) {
     loadError.value = e;
     return;
@@ -151,11 +155,6 @@ async function reload() {
     await recommendationApi
       .markRead(unread.map((rc) => rc.id))
       .catch((e) => notifyError(e));
-}
-
-function onPage(p: number) {
-  list.goToPage(p);
-  reload();
 }
 
 /** Écarter supprime le message d'un membre : confirmé (audit U-023 ; decisions.md § 9, décision 6). */
@@ -179,5 +178,6 @@ async function dismiss(rc: Recommendation) {
   }
 }
 
+watch(page, reload);
 onMounted(reload);
 </script>

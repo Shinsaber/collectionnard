@@ -1,5 +1,6 @@
 import { slowly } from "../../tests/slowApi";
 import { describe, expect, it, vi } from "vitest";
+import { ref } from "vue";
 import { usePagination } from "./usePagination";
 import type { PaginatedResponse } from "@/api/types";
 
@@ -48,6 +49,24 @@ describe("usePagination", () => {
 
     await expect(p.load()).rejects.toThrow("réseau");
     expect(p.loading.value).toBe(false);
+  });
+
+  // Audit C-035 : la page vient de l'adresse, qui peut dater d'avant un retrait.
+  it("suit la page qu'on lui donne, et ramène une page dépassée à la dernière", async () => {
+    const fetchFn = vi.fn().mockResolvedValue(response([], 25));
+    const page = ref(7);
+    const p = usePagination<string>(fetchFn, { page });
+    expect(p.page).toBe(page);
+    expect(await p.load()).toBe(false);
+    expect(fetchFn).toHaveBeenCalledWith({ page: 7, per_page: 20 });
+    expect(page.value).toBe(2);
+
+    // Plus rien du tout : la première page, vide, s'affiche.
+    fetchFn.mockResolvedValue(response([], 0));
+    expect(await p.load()).toBe(false);
+    expect(page.value).toBe(1);
+    expect(await p.load()).toBe(true);
+    expect(p.total.value).toBe(0);
   });
 
   // Audit Q-040 : la réponse la plus lente écrasait celle des derniers critères.

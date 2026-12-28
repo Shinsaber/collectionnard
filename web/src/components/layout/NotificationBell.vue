@@ -19,7 +19,7 @@
         data-test="notification-bell"
       >
         <i class="pi pi-bell text-lg" aria-hidden="true"></i>
-        <span class="sr-only">{{ t("notifications.open", { n: badge }) }}</span>
+        <span class="sr-only">{{ t("notifications.open", badge) }}</span>
         <span
           v-if="badge > 0"
           class="absolute top-1 right-1 min-w-5 rounded-full bg-accent px-1 font-mono text-[11px] font-bold text-accent-ink"

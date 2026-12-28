@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
   againstExceptions,
+  arrayGetterWatches,
   axiosMisuses,
   contrastRatio,
   cssColorTokens,
+  handmadeColons,
   importedVueFiles,
   lineAt,
   lineCount,
@@ -13,6 +15,7 @@ import {
   storageAccesses,
   stripComments,
   tinyText,
+  truncatedLists,
   unguardedDialogs,
   unguardedPageForm,
   withoutReason,
@@ -301,6 +304,36 @@ describe("G7 — points uniques", () => {
           .map((id) => lineAt(code, code.indexOf(id))),
       ]),
     );
+  });
+});
+
+// web/CLAUDE.md § 6 : un getter qui rend un tableau en rend un nouveau à chaque dépendance touchée, même inchangée.
+describe("Sources d'un watch", () => {
+  it("plusieurs sources passent en tableau, jamais dans un getter qui rend un tableau", () => {
+    expect(
+      Object.fromEntries(offenders((_, code) => arrayGetterWatches(code))),
+      "watch(() => [a, b]) — écrire watch([() => a, () => b]) (fichier : lignes)",
+    ).toEqual({});
+  });
+});
+
+// Audit Q-061 : l'espace avant les deux-points est propre au français, et le code l'écrivait aussi en anglais.
+describe("Deux-points", () => {
+  it("« libellé : valeur » vient du catalogue, jamais du code", () => {
+    expect(
+      Object.fromEntries(offenders((_, code) => handmadeColons(code))),
+      "deux-points composé à la main — common.labelled ou common.colon (fichier : lignes)",
+    ).toEqual({});
+  });
+});
+
+// Audit Q-058 : une liste demandée par 100 sans page suivante se coupait sans le dire.
+describe("Listes entières", () => {
+  it("lib/fetchAll.ts est seul à demander 100 lignes à la fois", () => {
+    expect(
+      Object.fromEntries(offenders((_, code) => truncatedLists(code))),
+      "per_page: 100 — lire la liste par fetchAll, ou la paginer (fichier : lignes)",
+    ).toEqual({});
   });
 });
 
@@ -723,6 +756,35 @@ describe("détection des gardes", () => {
     ["indexedDB.open(DB_NAME, 1);\ncaches.delete(COVERS_CACHE);", []],
   ])("nom de stockage en dur : %s", (src, lines) => {
     expect(literalStorageNames(src)).toEqual(lines);
+  });
+
+  it.each([
+    ["watch(() => [props.id, props.version], load);", [1]],
+    ["watch(\n  () => [a.value] as const,\n  load,\n);", [1]],
+    ["watch([() => props.id, page], load);", []],
+    ["watch(() => props.ids, load);", []],
+  ])("source d'un watch : %s", (src, lines) => {
+    expect(arrayGetterWatches(src)).toEqual(lines);
+  });
+
+  it.each([
+    ["const s = `${label} : ${value}`;", [1]],
+    ["const s = `${label}: ${value}`;", [1]],
+    ["<dt>{{ label }} :</dt>", [1]],
+    ["<p>\n  {{ label }} :\n  {{ value }}\n</p>", [2]],
+    ["<b>x</b><span> : {{ value }}</span>", [1]],
+    ['<p :class="{ a: b }" :title="t(`x.${k}`)">{{ label }}</p>', []],
+    ["const key = `dry:${id}`;", []],
+  ])("deux-points à la main : %s", (src, lines) => {
+    expect(handmadeColons(src)).toEqual(lines);
+  });
+
+  it.each([
+    ["api.list({ per_page: 100 });", [1]],
+    ["api.list({ per_page: PER_PAGE });", []],
+    ["api.list({ per_page: 1000 });", []],
+  ])("liste coupée à 100 : %s", (src, lines) => {
+    expect(truncatedLists(src)).toEqual(lines);
   });
 
   it("compte les lignes comme wc -l", () => {

@@ -110,8 +110,12 @@
                 :key="String(key)"
                 class="rounded-full bg-soft px-2 py-0.5 text-xs"
               >
-                {{ attrLabel(rel, String(key)) }} :
-                {{ attrValue(rel, String(key), val) }}
+                {{
+                  t("common.labelled", {
+                    label: attrLabel(rel, String(key)),
+                    value: attrValue(rel, String(key), val),
+                  })
+                }}
               </span>
             </div>
 
@@ -278,7 +282,7 @@ const { expanded, loading, errors, children, more, toggle, read } = sub;
 const collectedIn = ref(new Map<string, RelatedCollection[]>());
 const beginCollected = useLatest();
 watch(
-  () => [props.contextItemId, props.relations] as const,
+  [() => props.contextItemId, () => props.relations] as const,
   async ([id]) => {
     const isLast = beginCollected();
     try {

@@ -1,7 +1,7 @@
 // Catalogue « notifications » (français) : notifications dans l'application (P4-3c).
 export default {
   title: "Notifications",
-  open: "Notifications ({n} non lues)",
+  open: "Notifications ({n} non lue) | Notifications ({n} non lues)",
   none: "Aucune notification.",
   markAll: "Tout marquer comme lu",
   toReview:

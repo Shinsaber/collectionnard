@@ -1,4 +1,5 @@
 import { expectLoadErrorThenRetry } from "../../../tests/loadError";
+import { confirmMessage } from "../../../tests/messageBox";
 import { flushPromises, mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import ElementPlus from "element-plus";
@@ -87,6 +88,32 @@ describe("TypeEditorView", () => {
     expect(payload.name).toBe("Volume2");
     expect(payload.attributes_schema.properties).toHaveProperty("number");
     expect(push).toHaveBeenCalledWith({ path: "/admin/item-types", query: {} });
+  });
+
+  // Audit Q-056 : le formulaire vide du chargement comptait comme une modification.
+  it("quitter pendant le chargement ne demande rien", async () => {
+    let answer = (_: object) => {};
+    api.get.mockReturnValue(new Promise((r) => (answer = r)));
+    const { w, router } = await mountEditor("b15");
+    await new Promise((r) => setTimeout(r));
+    await router.push("/ailleurs");
+    expect(confirmMessage()).toBeNull();
+    expect(router.currentRoute.value.path).toBe("/ailleurs");
+
+    answer(volume);
+    await flushPromises();
+    expect(w.find("h1").text()).toBe("Tome");
+    await new Promise((r) => setTimeout(r));
+    expect(w.text()).not.toContain("Modifications non enregistrées");
+  });
+
+  it("quitter après un chargement en échec ne demande rien", async () => {
+    api.get.mockRejectedValue(new Error("réseau"));
+    const { router } = await mountEditor("b15");
+    await new Promise((r) => setTimeout(r));
+    await router.push("/ailleurs");
+    expect(confirmMessage()).toBeNull();
+    expect(router.currentRoute.value.path).toBe("/ailleurs");
   });
 
   // Audit U-039 : un champ ajouté sans clé était écarté, sans marque « non enregistré » ni garde de sortie.

@@ -18,6 +18,7 @@ import {
   ROUGE,
   ROUGE_EDITION,
 } from "../../../tests/fixtures/freaks-plan";
+import ExternalConnectorPicker from "@/components/external/ExternalConnectorPicker.vue";
 import ExternalPlanView from "@/components/external/ExternalPlanView.vue";
 import BatchAddDialog from "@/components/collection/BatchAddDialog.vue";
 import ExternalImportView from "./ExternalImportView.vue";
@@ -186,6 +187,36 @@ describe("ExternalImportView", () => {
     confirm.mockClear();
     expect(await go()).toBe(true); // importé : plus rien à perdre
     expect(confirm).not.toHaveBeenCalled();
+    w.unmount();
+  });
+
+  // Audit Q-055 : la source changée pendant l'aperçu, celui-ci s'affichait sous les textes de l'autre.
+  it("la source ne change pas pendant qu'un aperçu se calcule", async () => {
+    const source = { domain: "books", editions_by_work: false };
+    api.connectors.mockResolvedValue([
+      { ...source, id: "bd-manga", edition_code: "isbn" },
+      { ...source, id: "novels", edition_code: "isbn" },
+    ]);
+    api.searchWorks.mockResolvedValue([work]);
+    api.searchEditions.mockResolvedValue([edition]);
+    let answer = (_: object) => {};
+    api.preview.mockReturnValue(new Promise((r) => (answer = r)));
+    const w = mount(ExternalImportView, {
+      global: { plugins: [ElementPlus], stubs: { RouterLink: true } },
+    });
+    await flushPromises();
+    const picker = w.getComponent(ExternalConnectorPicker);
+    await w.get("form input").setValue("dragon ball");
+    await w.findAll("form")[0]!.trigger("submit");
+    await flushPromises();
+    await w.get('[data-test="work-hits"] input[type="radio"]').setValue();
+    await flushPromises();
+    expect(picker.get("fieldset").attributes("disabled")).toBeUndefined();
+    await button(w, "Aperçu").trigger("click");
+    expect(picker.get("fieldset").attributes("disabled")).toBeDefined();
+    answer(dragonBallPlan);
+    await flushPromises();
+    expect(picker.get("fieldset").attributes("disabled")).toBeUndefined();
     w.unmount();
   });
 

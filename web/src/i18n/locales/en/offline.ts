@@ -33,14 +33,15 @@ const en: typeof fr = {
   allCollections: "All",
   collectionFilter: "Filter by collection",
   results: "No item | {n} item | {n} items",
-  more: "{n} more results: refine the search.",
+  more: "{n} more result: refine the search. | {n} more results: refine the search.",
   empty: "No item matches.",
   coversTitle: "Offline covers",
   coversHelp:
     "Light thumbnails of the items in your collections, kept on the device up to the chosen limit; beyond it, the least recently viewed are removed.",
   coversEnabled: "Keep covers",
   coversLimit: "Limit",
-  coversUsage: "{count} cover(s), {size} of {limit}",
+  coversUsage:
+    "{count} cover, {size} of {limit} | {count} covers, {size} of {limit}",
   storageUsage: "Space used by the app: {size}",
   clear: "Clear",
   clearConfirm:

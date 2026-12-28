@@ -1,5 +1,6 @@
 // Fusion de doublons (version 1.0, lot 7) : valeurs en désaccord et résultat envoyé.
 import type { ItemMergeReport } from "@/api/types";
+import { labelled } from "@/lib/labelled";
 import { fieldLabel, fieldValue, widgetOf, type Schema } from "@/lib/schema";
 import type { Lang } from "@/i18n/langs";
 
@@ -50,7 +51,7 @@ export function conflictText(
       const label = byLanguage
         ? k.toUpperCase()
         : fieldLabel(prop, k, lang, "pretty");
-      return `${label} : ${fieldValue(prop, k, value[k], lang)}`;
+      return labelled(label, fieldValue(prop, k, value[k], lang), lang);
     })
     .join(" · ");
 }

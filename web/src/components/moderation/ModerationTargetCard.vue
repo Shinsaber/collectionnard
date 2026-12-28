@@ -18,10 +18,14 @@
         @click="emit('history', entry.author_id)"
       >
         {{
-          t("moderation.recap", {
-            recent: entry.author_recap.hidden_90d,
-            total: entry.author_recap.hidden_total,
-          })
+          t(
+            "moderation.recap",
+            {
+              recent: entry.author_recap.hidden_90d,
+              total: entry.author_recap.hidden_total,
+            },
+            entry.author_recap.hidden_90d,
+          )
         }}
       </button>
     </div>

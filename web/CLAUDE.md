@@ -111,7 +111,8 @@ des champs, sans connaître le type. Le serveur valide de nouveau tout ce qu'il 
 | Fermeture d'un dialogue de saisie | `useCloseGuard` |
 | Page quittée avec une saisie non enregistrée | `useLeaveGuard` (changement de page, fermeture et rechargement de l'onglet) |
 | État gardé dans l'URL | `useQueryState` ; `useLotQueryUrl` pour les lots d'une collection |
-| Liste paginée par le serveur | `usePagination` (20 par page) |
+| Liste paginée par le serveur | `usePagination` (20 par page), sa page tenue par `useQueryState` |
+| Liste entière, pour un choix ou un filtre local | `fetchAll` (`lib/fetchAll.ts`) : toutes les pages, l'une après l'autre |
 | Bouton « Enregistrer » grisé sans modification | `useDirty` |
 | Titre de l'onglet, annonce vocale | `usePageTitle`, `useAnnounce` |
 | Taille d'écran, pointeur, mouvement réduit | `useMediaQuery` (`MOBILE_QUERY`, `WIDE_QUERY`, `prefersReducedMotion()`) |
@@ -226,7 +227,13 @@ des champs, sans connaître le type. Le serveur valide de nouveau tout ce qu'il 
   (Q-036).
 - Tant que `pending_terms_version` est posé, le routeur mène à `/accept-terms`. Les textes légaux restent lisibles.
 - Un état à retrouver au retour sur la page (onglet, page, recherche, tri) vit dans l'URL par `useQueryState`, jamais
-  dans un `ref` local (U-029).
+  dans un `ref` local (U-029, C-035). Une liste paginée : `usePagination(lire, { page: useQueryState("page", 1) })`,
+  puis `watch(page, load)` ; une page dépassée revient à la dernière. Deux listes sur une même page prennent chacune leur
+  clé (`fpage`, `rpage`, `lpage`). Changer d'onglet, de filtre ou de regroupement ramène à la page 1. Une fiche ouverte
+  depuis une liste reçoit de quoi y revenir (`from` d'un type, `listQuery` d'une proposition).
+- **Exception** : la liste secondaire d'une carte garde sa page dans la mémoire du composant (membres bloqués de
+  `BlocksCard`, lots d'un groupe de `CollectionGroupCard`, fils et sections d'avis). On y revient rarement, et l'adresse
+  porterait une clé par carte.
 - Une route nommée a son titre dans `layout.titles.<nom>` (le test du routeur l'exige). Une page au titre propre appelle
   `usePageTitle` (U-026).
 - La navigation pose `aria-current` par `isNavActive` (`components/layout/navigation.ts`), sous-pages comprises, jamais
@@ -321,6 +328,10 @@ des champs, sans connaître le type. Le serveur valide de nouveau tout ce qu'il 
 - `const { t } = useI18n()`, et la même clé dans toutes les langues : le compilateur et `i18n.test.ts` l'exigent. Le
   français est la référence typée. Hors composant : `i18n.global.t`.
 - Une liste d'options ou un libellé qui dépend de la langue est un `computed`. Ne pas nommer `t` une variable de boucle.
+- **Deux-points** : « libellé : valeur » s'écrit par `common.labelled`, un libellé seul par `common.colon`, ou
+  `labelled()` (`lib/labelled.ts`) hors d'un composant. L'espace qui les précède est propre au français (Q-061).
+- **Compte variable** : deux formes, `"{n} image | {n} images"`, et le nombre en dernier argument de `t`. Jamais
+  « image(s) ».
 - `useLang()` donne `lang` et `setLang`. Dates et nombres : `toLocale…(lang.value)`.
 - Seul le français est dans le chargement initial (Q-032). `setLang` est **asynchrone** : la langue change une fois le
   catalogue chargé. `main.ts` monte l'application après `langReady`.
@@ -497,7 +508,7 @@ npx prettier --write tests/fixtures/seed-schemas.json
 ### Couverture
 
 - Planchers dans `../scripts/coverage-floors.mjs`, en instructions / branches / fonctions / lignes : ensemble
-  88 / 85 / 79 / 89 %, `src/lib/**` 94 / 91 / 94 / 96 %. Ils ne baissent pas sans décision du mainteneur.
+  88 / 85 / 79 / 89 %, `src/lib/**` 94 / 91 / 96 / 96 %. Ils ne baissent pas sans décision du mainteneur.
 - `npm run test:coverage` les vérifie, puis lance le cliquet : une mesure qui dépasse son plancher de 2 points échoue.
   Le relever à l'entier sous la mesure, dans le même commit (Q-027).
 - Le fournisseur est **istanbul** : v8 compte pour zéro les fichiers qu'aucun test ne charge.
@@ -520,6 +531,9 @@ entrée inutile ou sans raison fait échouer le garde ; en ajouter une est une d
 | G13 | Tout stockage passe par le registre ; `offlineDb.ts` et `offlineCovers.ts` y prennent leurs noms | aucune |
 | G18 | Un dialogue de saisie porte `:before-close` | aucune |
 | G19 | Un formulaire de page avec une zone de texte appelle `useLeaveGuard` | aucune |
+| Watch | Plusieurs sources d'un `watch` passent en tableau (C-036) | aucune |
+| Deux-points | « libellé : valeur » vient du catalogue (Q-061) | aucune |
+| Listes entières | `per_page: 100` seulement dans `lib/fetchAll.ts` (Q-058) | aucune |
 | Node | Même version majeure dans `Dockerfile`, `@types/node` et le Node des tests (C-011) | aucune |
 | Playwright | `@playwright/test` à la version du Chromium de nixpkgs | aucune |
 | Imports | Rien hors de `web/`, seul contexte de l'image du front ; `import.meta.glob` n'est pas contrôlé | aucune |

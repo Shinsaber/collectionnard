@@ -3,6 +3,7 @@
 // les champs à l'envoi (`validate`). Les erreurs renvoyées par l'API passent par `setErrors`.
 import { reactive, type ComputedRef } from "vue";
 import { useI18n } from "vue-i18n";
+import { labelled } from "@/lib/labelled";
 import { fieldHelp, fieldLabel, requiredOneOf } from "@/lib/schema";
 import { useLang } from "./useLang";
 import {
@@ -55,8 +56,10 @@ export function useSchemaValidation(
     if (issue.key === "pattern" && help) params.hint = help.split(". ")[0]!;
     if (issue.key === "type")
       params.type = t(`errors.check.types.${params.type}`);
-    const text = t(`errors.check.${issue.key}`, params);
-    return issue.path ? `${issue.path} : ${text}` : text;
+    // Un nombre de caractères ou d'éléments choisit le pluriel.
+    const n = typeof params.n === "number" ? params.n : 1;
+    const text = t(`errors.check.${issue.key}`, params, n);
+    return issue.path ? labelled(issue.path, text) : text;
   }
 
   /** Erreur d'un champ pour une valeur, ou "" s'il est valide. */

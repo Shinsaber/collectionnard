@@ -16,6 +16,11 @@ import GroupBySelect from "@/components/collection/GroupBySelect.vue";
 import PublicCollectionPage from "./PublicCollectionPage.vue";
 
 vi.mock("@/api/client", () => ({ extractApiError: () => ({ message: "" }) }));
+// Chargé à la demande : son `import()` survivrait au fichier de test.
+vi.mock("@/components/stats/CollectionStatsPanel.vue", () => ({
+  __esModule: true,
+  default: { template: '<p data-test="stats-panel" />' },
+}));
 
 const col: PublicCollection = {
   id: "c1",
@@ -77,15 +82,18 @@ const groups = (over = {}): CollectionGroups => ({
 async function mountPage(
   loadCollection: () => Promise<PublicCollection>,
   loadGroups = () => Promise.resolve(groups()),
+  path = "/c/c1",
+  loadItems: (p: object) => Promise<typeof page> = () => Promise.resolve(page),
 ) {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [{ path: "/:any(.*)*", component: { template: "<div />" } }],
   });
+  await router.push(path);
   const w = mount(PublicCollectionPage, {
     props: {
       loadCollection,
-      loadItems: () => Promise.resolve(page),
+      loadItems,
       loadGroups,
       loadStats: vi.fn(),
     },
@@ -152,6 +160,64 @@ describe("PublicCollectionPage", () => {
     await flushPromises();
     expect(w.find('[data-test="collection-groups"]').exists()).toBe(false);
     expect(w.text()).toContain("Amélie");
+  });
+
+  // Audit C-035 : onglet, page et regroupement se perdaient au retour d'une fiche.
+  it("lit et garde la page et le regroupement dans l'adresse, jeton du partage compris", async () => {
+    const loadItems = vi.fn((_: object) =>
+      Promise.resolve({ ...page, total: 45, total_pages: 3 }),
+    );
+    const w = await mountPage(
+      () => Promise.resolve(col),
+      () => Promise.resolve(groups({ options: [edition], group_by: null })),
+      "/share?token=abc&page=2",
+      loadItems,
+    );
+    expect(loadItems).toHaveBeenCalledExactlyOnceWith({
+      page: 2,
+      per_page: 20,
+    });
+    w.findComponent({ name: "ElPagination" }).vm.$emit("current-change", 3);
+    await flushPromises();
+    expect(w.vm.$route.query).toEqual({ token: "abc", page: "3" });
+    expect(loadItems).toHaveBeenCalledTimes(2);
+
+    w.findComponent(GroupBySelect).vm.$emit("update:modelValue", "edition");
+    await flushPromises();
+    expect(w.vm.$route.query).toEqual({ token: "abc", group: "edition" });
+    expect(loadItems).toHaveBeenCalledTimes(2); // les groupes se lisent à part
+    w.findComponent(GroupBySelect).vm.$emit("update:modelValue", "none");
+    await flushPromises();
+    expect(w.vm.$route.query).toEqual({ token: "abc" });
+    expect(loadItems).toHaveBeenCalledTimes(3);
+    expect(loadItems).toHaveBeenLastCalledWith({ page: 1, per_page: 20 });
+  });
+
+  it("une page dépassée ramène à la dernière dès l'ouverture", async () => {
+    const loadItems = vi.fn((p: object) =>
+      Promise.resolve(
+        (p as { page: number }).page > 1 ? { ...page, data: [] } : page,
+      ),
+    );
+    const w = await mountPage(
+      () => Promise.resolve(col),
+      undefined,
+      "/c/c1?page=9",
+      loadItems,
+    );
+    expect(w.text()).toContain("Amélie");
+    expect(w.vm.$route.query).toEqual({});
+    expect(loadItems).toHaveBeenCalledTimes(2);
+  });
+
+  it("ouvre l'onglet que nomme l'adresse", async () => {
+    const w = await mountPage(
+      () => Promise.resolve(col),
+      undefined,
+      "/c/c1?tab=stats",
+    );
+    expect(w.get(".el-tabs__item.is-active").text()).toBe("Statistiques");
+    expect(w.find('[data-test="stats-panel"]').exists()).toBe(true);
   });
 
   it("une collection invisible ou inconnue affiche un message, sans erreur", async () => {

@@ -86,6 +86,24 @@ describe("ProfileCard", () => {
     document.body.innerHTML = "";
   });
 
+  // Audit Q-060 : la réponse remplaçait ce qui avait été saisi pendant l'enregistrement.
+  it("garde ce qui se saisit pendant l'enregistrement", async () => {
+    let answer = (_: User) => {};
+    me.updateProfile.mockReturnValue(new Promise((r) => (answer = r)));
+    const w = await mountAs(user());
+    await nameInput(w).setValue("Cam");
+    await profileForm(w).trigger("submit");
+    await bioInput(w).setValue("Lectrice, et joueuse");
+    answer(user({ display_name: "Cam" }));
+    await flushPromises();
+    expect((bioInput(w).element as HTMLTextAreaElement).value).toBe(
+      "Lectrice, et joueuse",
+    );
+    expect(w.find('[data-test="profile-unsaved"]').exists()).toBe(true);
+    expect(useAuthStore().user?.display_name).toBe("Cam");
+    w.unmount();
+  });
+
   it("pré-remplit le profil", async () => {
     const w = await mountAs(user());
     expect((nameInput(w).element as HTMLInputElement).value).toBe("Camille");

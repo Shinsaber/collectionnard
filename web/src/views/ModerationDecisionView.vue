@@ -176,13 +176,10 @@ async function load() {
 }
 onMounted(load);
 // D'une décision à l'autre (notifications), la page reste montée.
-watch(
-  () => [props.kind, props.id],
-  () => {
-    message.value = "";
-    void load();
-  },
-);
+watch([() => props.kind, () => props.id], () => {
+  message.value = "";
+  void load();
+});
 
 async function send() {
   if (!decision.value) return;

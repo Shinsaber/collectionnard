@@ -25,7 +25,7 @@
           :key="c.id"
           :value="c.id"
           :data-test="`receive-into-${c.id}`"
-          >{{ t("gifts.owner.moveTo") }} :
+          >{{ t("common.colon", { label: t("gifts.owner.moveTo") }) }}
           <strong>{{ c.name }}</strong>
           <span class="font-mono text-[11px] uppercase text-muted">
             · {{ typeTitle(c.collection_type, lang) }}</span
@@ -68,6 +68,7 @@
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { collectionApi, giftApi } from "@/api/client";
+import { fetchAll } from "@/lib/fetchAll";
 import { useLang } from "@/composables/useLang";
 import { useCloseGuard } from "@/composables/useCloseGuard";
 import { useDirty } from "@/composables/useDirty";
@@ -142,8 +143,11 @@ watch(
 const { loading, error, load } = useLoad(async () => {
   collections.value = [];
   target.value = REMOVE_ONLY;
-  collections.value = (await collectionApi.list({ per_page: 100 })).data;
-  target.value = targets.value[0]?.id ?? REMOVE_ONLY;
+  const mine = await fetchAll(collectionApi.list);
+  return () => {
+    collections.value = mine;
+    target.value = targets.value[0]?.id ?? REMOVE_ONLY;
+  };
 });
 
 async function open() {

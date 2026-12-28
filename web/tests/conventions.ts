@@ -243,3 +243,21 @@ export function unguardedPageForm(source: string): boolean {
   );
   return writes && !/\buseLeaveGuard\(/.test(source);
 }
+
+const linesOf = (src: string, re: RegExp) =>
+  [...src.matchAll(re)].map((m) => lineAt(src, m.index));
+
+/** `watch(() => [a, b])` : un tableau neuf à chaque dépendance touchée, donc un rappel pour rien (C-036). */
+export function arrayGetterWatches(src: string): number[] {
+  return linesOf(src, /\bwatch\(\s*\(\)\s*=>\s*\[/g);
+}
+
+/** Deux-points écrit entre un libellé et sa valeur, dans un gabarit ou une chaîne (Q-061). */
+export function handmadeColons(src: string): number[] {
+  return linesOf(src, /\} ?: \$\{|\}\}\s*:(?=[\s<])|>\s*: \{\{/g);
+}
+
+/** Liste demandée par 100, le maximum du serveur : elle se coupe là sans le dire (Q-058). */
+export function truncatedLists(src: string): number[] {
+  return linesOf(src, /\bper_page:\s*100\b/g);
+}

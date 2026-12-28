@@ -175,7 +175,7 @@ describe("DomainsView", () => {
     const w = mount(DomainsView, { global: { plugins: [ElementPlus] } });
     await flushPromises();
     expect(w.text()).toContain(
-      "2 types d'item, 0 types de relation, 0 types de collection, 3 types d'avis",
+      "Types d'item : 2, de relation : 0, de collection : 0, d'avis : 3",
     );
   });
 });

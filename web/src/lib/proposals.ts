@@ -1,4 +1,5 @@
 // Propositions (P4-3b) : charge au format de l'import, résolution des conflits champ par champ.
+import type { LocationQuery, LocationQueryRaw } from "vue-router";
 import type {
   PayloadItem,
   Proposal,
@@ -154,4 +155,9 @@ export function statusClass(s: ProposalStatus): string {
     default:
       return "bg-soft text-muted";
   }
+}
+
+/** Ce que l'adresse de la liste dit de la file et de la page, confié à la fiche pour qu'elle y ramène (audit C-035). */
+export function listQuery(query: LocationQuery): LocationQueryRaw {
+  return { scope: query.scope, page: query.page };
 }

@@ -136,10 +136,14 @@ watch(
 );
 /** Instantané de la dernière version enregistrée (détection des changements). */
 const saved = ref("");
+/** Type chargé et instantané pris : avant, le formulaire vide n'est pas une modification (audit Q-056). */
+const ready = ref(false);
 /** Champ sans clé ou en double : absent du schéma émis, il compte pourtant comme une modification (audit U-039). */
 const schemaInvalid = ref(false);
 const dirty = computed(
-  () => schemaInvalid.value || JSON.stringify(form.value) !== saved.value,
+  () =>
+    ready.value &&
+    (schemaInvalid.value || JSON.stringify(form.value) !== saved.value),
 );
 
 const eyebrow = computed(
@@ -164,15 +168,19 @@ const {
   load: loadType,
 } = useLoad(async () => {
   const type = props.id ? await cfg.value.get(props.id) : null;
-  form.value = formOf(type);
-  builderRef.value?.resetFromSchema(form.value.attributes_schema);
+  return () => {
+    form.value = formOf(type);
+    builderRef.value?.resetFromSchema(form.value.attributes_schema);
+  };
 });
 
 async function load() {
-  await loadType();
+  ready.value = false;
+  if (!(await loadType())) return;
   // Le constructeur normalise le schéma à l'ouverture : l'instantané suit ce premier rendu.
   setTimeout(() => {
     saved.value = JSON.stringify(form.value);
+    ready.value = true;
   });
 }
 
@@ -221,8 +229,5 @@ onMounted(() => {
       .catch((e) => notifyError(e, t("admin.relationTypes.itemTypesFailed")));
   load();
 });
-watch(
-  () => [props.kind, props.id],
-  () => load(),
-);
+watch([() => props.kind, () => props.id], () => load());
 </script>

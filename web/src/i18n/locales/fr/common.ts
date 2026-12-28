@@ -29,6 +29,9 @@ export default {
   description: "Description",
   edit: "Modifier",
   loading: "Chargement…",
+  // Deux-points : l'espace qui les précède est propre au français (audit Q-061).
+  labelled: "{label} : {value}",
+  colon: "{label} :",
   name: "Nom",
   no: "Non",
   none: "Aucun",

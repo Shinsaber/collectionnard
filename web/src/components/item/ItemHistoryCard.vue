@@ -263,5 +263,5 @@ async function revert(e: HistoryEntry) {
 }
 
 onMounted(load);
-watch(() => [props.item.id, props.version], load);
+watch([() => props.item.id, () => props.version], load);
 </script>

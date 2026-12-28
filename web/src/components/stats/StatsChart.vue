@@ -107,7 +107,10 @@ const summary = computed(() => {
     n > SUMMARY_MAX
       ? ` (${t(props.kind === "line" ? "stats.chart.last" : "stats.chart.first", { n: SUMMARY_MAX, total: n })})`
       : "";
-  return `${props.title}${scope} : ${parts.join(", ")}`;
+  return t("common.labelled", {
+    label: `${props.title}${scope}`,
+    value: parts.join(", "),
+  });
 });
 
 function fmt(n: number): string {
@@ -222,9 +225,11 @@ onBeforeUnmount(() => {
   chart = null;
 });
 
-watch(() => [props.kind, props.labels, props.values, lang.value], render, {
-  deep: true,
-});
+watch(
+  [() => props.kind, () => props.labels, () => props.values, lang],
+  render,
+  { deep: true },
+);
 // La classe `dark` est posée par useTheme : relire les jetons une fois le DOM à jour.
 watch(theme, () => nextTick(render));
 </script>

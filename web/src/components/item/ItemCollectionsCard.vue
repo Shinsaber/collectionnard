@@ -34,7 +34,11 @@
           :key="key"
           class="min-w-0 [overflow-wrap:anywhere] *:inline"
         >
-          <dt class="text-muted">{{ fieldLabel(schemaOf(m), key, lang) }} :</dt>
+          <dt class="text-muted">
+            {{
+              t("common.colon", { label: fieldLabel(schemaOf(m), key, lang) })
+            }}
+          </dt>
           <dd class="font-medium">
             {{ fieldValue(schemaOf(m), key, m.attributes[key], lang) }}
           </dd>

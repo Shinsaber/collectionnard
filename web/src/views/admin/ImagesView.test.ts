@@ -87,7 +87,7 @@ describe("ImagesView", () => {
     expect(w.find('[role="status"]').text()).toBe(
       `2 images inutilisées (${formatBytes(3_145_728, "fr")})`,
     );
-    expect(w.text()).toContain("Conservées : 5 utilisée(s), 1 récente(s).");
+    expect(w.text()).toContain("Conservées : 5 en usage, 1 d'envoi récent.");
     // Délai de grâce lu dans le rapport du serveur.
     expect(w.text()).toContain("Celles de moins de 48 h sont conservées");
     const imgs = w.findAll("li img");

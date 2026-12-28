@@ -120,6 +120,16 @@ describe("ProposalDetailView", () => {
     expect(w.find('[data-test="moderation"]').exists()).toBe(false);
   });
 
+  // Audit C-035 : le retour menait toujours à « Mes propositions », page 1.
+  it("revient à la file et à la page d'où l'on vient", async () => {
+    const w = await mountAs("dominique", "contributor");
+    const back = () => w.get('[data-test="proposals-back"]').attributes("href");
+    expect(back()).toBe("/proposals");
+    await w.vm.$router.push("/proposals/p1?scope=review&page=2");
+    await flushPromises();
+    expect(back()).toBe("/proposals?scope=review&page=2");
+  });
+
   // Audit U-027 : une panne s'affichait « n'existe pas ou n'est pas visible ».
   it("une panne n'est pas « introuvable » : elle se dit, et « Réessayer » recharge", async () => {
     api.get.mockRejectedValueOnce(new Error("réseau"));

@@ -127,6 +127,7 @@
 import { computed, nextTick, ref, useId, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { collectionApi } from "@/api/client";
+import { fetchAll } from "@/lib/fetchAll";
 import { useCloseGuard } from "@/composables/useCloseGuard";
 import { useNotify } from "@/composables/useNotify";
 import { ownedAmong } from "@/composables/useParts";
@@ -237,12 +238,10 @@ async function reset() {
   loadError.value = null;
   try {
     const [mine, rows] = await Promise.all([
-      props.into
-        ? { data: [props.into] }
-        : collectionApi.list({ per_page: 100 }),
+      props.into ? [props.into] : fetchAll<Collection>(collectionApi.list),
       ownedAmong(props.candidates.map((c) => c.id)),
     ]);
-    collections.value = mine.data;
+    collections.value = mine;
     owned.value = new Map(rows.map((r) => [r.item_id, r.collections]));
     if (props.into) {
       collectionId.value = props.into.id;

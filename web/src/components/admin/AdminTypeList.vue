@@ -48,11 +48,9 @@
           <template #default="{ row }">
             <span class="text-[13px] text-muted">
               <b class="font-semibold text-ink">{{
-                (row as AdminTypeRow).countLabel
+                countText(row as AdminTypeRow)
               }}</b>
-              <template v-if="(row as AdminTypeRow).summary">
-                : {{ (row as AdminTypeRow).summary }}</template
-              >
+              {{ (row as AdminTypeRow).summary }}
             </span>
           </template>
         </ElTableColumn>
@@ -65,7 +63,12 @@
               <ElButton
                 text
                 circle
-                :aria-label="`${t('common.edit')} : ${(row as AdminTypeRow).title}`"
+                :aria-label="
+                  t('common.labelled', {
+                    label: t('common.edit'),
+                    value: (row as AdminTypeRow).title,
+                  })
+                "
                 @click.stop="router.push(editorOf((row as AdminTypeRow).id))"
               >
                 <i class="pi pi-pencil" aria-hidden="true"></i>
@@ -74,7 +77,12 @@
                 text
                 circle
                 type="danger"
-                :aria-label="`${t('common.delete')} : ${(row as AdminTypeRow).title}`"
+                :aria-label="
+                  t('common.labelled', {
+                    label: t('common.delete'),
+                    value: (row as AdminTypeRow).title,
+                  })
+                "
                 @click.stop="emit('remove', row as AdminTypeRow)"
               >
                 <i class="pi pi-trash" aria-hidden="true"></i>
@@ -106,10 +114,7 @@
               }}</span>
             </div>
             <span class="truncate text-[13px] text-muted"
-              >{{ row.countLabel
-              }}<template v-if="row.summary">
-                : {{ row.summary }}</template
-              ></span
+              >{{ countText(row) }} {{ row.summary }}</span
             >
           </div>
           <i class="pi pi-angle-right text-muted" aria-hidden="true"></i>
@@ -148,6 +153,9 @@ const props = defineProps<{
 const emit = defineEmits<{ remove: [row: AdminTypeRow] }>();
 
 const { t } = useI18n();
+/** Compte d'un type, suivi de deux-points quand un résumé le détaille. */
+const countText = (row: AdminTypeRow) =>
+  row.summary ? t("common.colon", { label: row.countLabel }) : row.countLabel;
 const router = useRouter();
 const route = useRoute();
 

@@ -20,7 +20,8 @@ const en: typeof fr = {
     emptyCatalog: "The catalog is empty.",
     emptyListed: "No work yet. Tick the box above to show the other types.",
     showUnlisted: "Also show: {types}",
-    showUnlistedMore: "Also show: {types} and {count} other types",
+    showUnlistedMore:
+      "Also show: {types} and {count} other type | Also show: {types} and {count} other types",
   },
   export: {
     csv: "Export as CSV",

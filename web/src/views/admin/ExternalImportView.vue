@@ -12,6 +12,7 @@
       v-model="connector"
       :connectors="connectors"
       :dirty="step < 3 && hasSelection"
+      :busy="busy"
     />
     <!-- Import appliqué : active = 4 pour que la dernière étape passe elle aussi au vert. -->
     <!-- Titre de l'étape (audits U-061 et U-063) : il reçoit le focus à chaque changement d'étape. Seul sur mobile, où
@@ -43,11 +44,8 @@
       <ElStep :title="t('admin.external.steps.done')" />
     </ElSteps>
 
-    <!--
-      1. Recherche : masquée (v-show) et non détruite aux étapes suivantes, pour que « Retour »
-      retrouve les résultats et la saisie sans relancer Wikidata / la BnF. « Nouvel import »
-      la remonte à neuf (clé).
-    -->
+    <!-- 1. Recherche : masquée (v-show) et non détruite aux étapes suivantes, pour que « Retour » retrouve les
+         résultats et la saisie sans relancer Wikidata / la BnF. « Nouvel import » la remonte à neuf (clé). -->
     <LoadError
       v-if="sourcesError"
       :error="sourcesError"
@@ -344,13 +342,12 @@ async function simulate() {
 }
 
 async function apply() {
+  const written = plan.value
+    ? writtenCount(plan.value, selected.value, overrides.value)
+    : 0;
   const ok = await confirm({
     title: t("admin.external.confirmTitle"),
-    message: t("admin.external.confirmApply", {
-      written: plan.value
-        ? writtenCount(plan.value, selected.value, overrides.value)
-        : 0,
-    }),
+    message: t("admin.external.confirmApply", { written }, written),
     confirmText: t("admin.external.apply"),
     danger: true,
   });

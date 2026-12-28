@@ -106,6 +106,9 @@ function restoreLabel(e: ModerationLogEntry): string {
   const by = e.target_author
     ? ` ${t("moderation.by", { name: e.target_author.username })}`
     : "";
-  return `${t("moderation.restore")} : ${kind}${by}`;
+  return t("common.labelled", {
+    label: t("moderation.restore"),
+    value: `${kind}${by}`,
+  });
 }
 </script>

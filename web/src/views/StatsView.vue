@@ -60,7 +60,9 @@
                 :show-text="false"
                 :stroke-width="6"
                 color="var(--c-primary)"
-                :aria-label="`${c.name} : ${c.item_count}`"
+                :aria-label="
+                  t('common.labelled', { label: c.name, value: c.item_count })
+                "
               />
             </li>
           </ul>

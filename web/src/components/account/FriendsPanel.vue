@@ -150,7 +150,7 @@
         :total="friends.total.value"
         :page-size="friends.perPage.value"
         :current-page="friends.page.value"
-        @current-change="onPage"
+        @current-change="friends.goToPage"
       />
     </section>
   </div>
@@ -159,14 +159,16 @@
 <script setup lang="ts">
 // Amis (P7-2), onglet de la page « Membres » : inviter un membre par son nom d'utilisateur exact, répondre aux demandes, retirer un ami.
 // Une demande envoyée à un profil qui ne m'est pas visible ne montre que le nom saisi (le serveur l'élague).
-import { computed, onMounted, ref, useId } from "vue";
+import { computed, onMounted, ref, useId, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { extractApiError, friendApi } from "@/api/client";
+import { fetchAll } from "@/lib/fetchAll";
 import { useConfirmDialog } from "@/composables/useConfirmDialog";
 import { useLang } from "@/composables/useLang";
 import { useLoad } from "@/composables/useLoad";
 import { useNotify } from "@/composables/useNotify";
 import { usePagination } from "@/composables/usePagination";
+import { useQueryState } from "@/composables/useQueryState";
 import AppSpinner from "@/components/common/AppSpinner.vue";
 import LoadError from "@/components/common/LoadError.vue";
 import BlockButton from "@/components/review/BlockButton.vue";
@@ -180,8 +182,11 @@ const { notifyError, notifySuccess, notifyWarning } = useNotify();
 const { confirm } = useConfirmDialog();
 const uid = useId();
 
-const friends = usePagination((params: Record<string, unknown>) =>
-  friendApi.list(params),
+// Clé à part : l'annuaire de la même page a la sienne.
+const page = useQueryState("fpage", 1);
+const friends = usePagination(
+  (params: Record<string, unknown>) => friendApi.list(params),
+  { page },
 );
 /** Demandes en attente : peu nombreuses, chargées d'un coup. */
 const requests = ref<Friendship[]>([]);
@@ -211,9 +216,9 @@ const {
 } = useLoad(async () => {
   const [, pending] = await Promise.all([
     friends.load(),
-    friendApi.requests({ per_page: 100 }),
+    fetchAll(friendApi.requests),
   ]);
-  requests.value = pending.data;
+  return () => (requests.value = pending);
 });
 
 const username = ref("");
@@ -282,10 +287,6 @@ async function remove(f: Friendship) {
   if (ok) await drop(f, "friends.removed");
 }
 
-function onPage(p: number) {
-  friends.goToPage(p);
-  reload();
-}
-
+watch(page, reload);
 onMounted(reload);
 </script>

@@ -3,6 +3,7 @@
 import { collectionApi } from "@/api/client";
 import type { CollectionItem, ItemCollectionMembership } from "@/api/types";
 import type { Lang } from "@/i18n/langs";
+import { labelled } from "@/lib/labelled";
 import {
   fieldLabel,
   fieldValue,
@@ -40,7 +41,7 @@ export function lotSummary(
     .filter((k) => !isImageGallery(schema, k) && k in attrs)
     .map((k) => ({ k, v: fieldValue(schema, k, attrs[k], lang) }))
     .filter(({ v }) => v !== "")
-    .map(({ k, v }) => `${fieldLabel(schema, k, lang)} : ${v}`)
+    .map(({ k, v }) => labelled(fieldLabel(schema, k, lang), v, lang))
     .join(" · ");
 }
 

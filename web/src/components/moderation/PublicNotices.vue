@@ -32,7 +32,12 @@
           target="_blank"
           rel="noopener noreferrer"
           class="text-link underline [overflow-wrap:anywhere]"
-          >{{ t("notices.moderation.openPage") }} : {{ n.url }}</a
+          >{{
+            t("common.labelled", {
+              label: t("notices.moderation.openPage"),
+              value: n.url,
+            })
+          }}</a
         >
         <p class="whitespace-pre-line">{{ n.explanation }}</p>
         <p class="text-sm text-muted">

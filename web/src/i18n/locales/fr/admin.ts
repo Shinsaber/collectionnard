@@ -132,7 +132,7 @@ export default {
     requires: "Requiert : {names} (installé avec)",
     requiredFirst: "Paquet requis, installé d'abord : {name}",
     counts:
-      "{items} types d'item, {relations} types de relation, {collections} types de collection, {reviews} types d'avis",
+      "Types d'item : {items}, de relation : {relations}, de collection : {collections}, d'avis : {reviews}",
     simulate: "Simuler",
     install: "Installer",
     update: "Mettre à jour",
@@ -164,7 +164,7 @@ export default {
     search: "Rechercher",
     none: "Aucune image inutilisée.",
     found: "{n} image inutilisée ({size}) | {n} images inutilisées ({size})",
-    kept: "Conservées : {referenced} utilisée(s), {recent} récente(s).",
+    kept: "Conservées : {referenced} en usage, {recent} d'envoi récent.",
     delete: "Supprimer {n} image | Supprimer {n} images",
     confirm:
       "Supprimer définitivement {n} image inutilisée ({size}) ? | Supprimer définitivement {n} images inutilisées ({size}) ?",
@@ -373,7 +373,7 @@ export default {
     apply: "Importer",
     confirmTitle: "Importer depuis les sources externes",
     confirmApply:
-      "Importer la sélection dans le catalogue ? {written} élément(s) seront créés ou complétés.",
+      "Importer la sélection dans le catalogue ? {written} élément sera créé ou complété. | Importer la sélection dans le catalogue ? {written} éléments seront créés ou complétés.",
     imported: "Import terminé",
     openWork: "Voir l'œuvre",
     restart: "Nouvel import",

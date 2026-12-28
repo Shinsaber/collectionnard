@@ -139,7 +139,7 @@ function reset() {
 }
 
 watch(
-  () => [props.visible, props.collection] as const,
+  [() => props.visible, () => props.collection] as const,
   ([open]) => {
     if (!open) return;
     visibility.value = props.collection.visibility ?? "private";

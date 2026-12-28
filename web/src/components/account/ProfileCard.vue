@@ -199,6 +199,7 @@ useLeaveGuard(() => dirty.value || uploading.value);
 const savingProfile = ref(false);
 async function saveProfile() {
   savingProfile.value = true;
+  const sent = formSnapshot(form);
   try {
     const canInvite = auth.user?.can_invite;
     const saved = await meApi.updateProfile({
@@ -207,8 +208,10 @@ async function saveProfile() {
       bio: form.bio.trim(),
     });
     saved.can_invite = canInvite;
+    // Les champs restent ouverts pendant l'envoi : ce qui s'y est saisi reste, à enregistrer (audit Q-060).
+    const untouched = formSnapshot(form) === sent;
     auth.user = saved;
-    Object.assign(form, fieldsOf(saved));
+    if (untouched) Object.assign(form, fieldsOf(saved));
     notifySuccess(t("account.profile.saved"));
   } catch (e) {
     notifyError(e);

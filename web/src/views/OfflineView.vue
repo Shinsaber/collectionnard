@@ -106,7 +106,7 @@
         v-if="results.length > shown.length"
         class="mt-3 px-1 text-sm text-muted"
       >
-        {{ t("offline.more", { n: results.length - shown.length }) }}
+        {{ t("offline.more", results.length - shown.length) }}
       </p>
     </template>
 

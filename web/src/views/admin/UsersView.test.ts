@@ -25,6 +25,7 @@ vi.mock("@/api/client", () => ({
   }),
 }));
 
+import { testRouter } from "../../../tests/router";
 import UsersView from "./UsersView.vue";
 
 function user(over: Partial<User> & Pick<User, "id" | "username">): User {
@@ -46,9 +47,11 @@ const page = (data: User[], total = data.length, p = 1) => ({
   total_pages: Math.ceil(total / 50),
 });
 
-async function mountView() {
+async function mountView(path = "/admin/users") {
+  const router = testRouter();
+  await router.push(path);
   const w = mount(UsersView, {
-    global: { plugins: [ElementPlus] },
+    global: { plugins: [ElementPlus, router] },
     attachTo: document.body,
   });
   await flushPromises();
@@ -287,6 +290,18 @@ describe("UsersView", () => {
     dialog.vm.$emit("close");
     await flushPromises();
     expect(dialog.props("url")).toBe("");
+    w.unmount();
+  });
+
+  // Audit C-035 : la page se perdait au rechargement.
+  it("lit et garde la page dans l'adresse", async () => {
+    api.list.mockResolvedValue(page([lou], 130, 2));
+    const w = await mountView("/admin/users?page=2");
+    expect(api.list).toHaveBeenCalledExactlyOnceWith({ page: 2, per_page: 50 });
+    w.findComponent({ name: "ElPagination" }).vm.$emit("current-change", 3);
+    await flushPromises();
+    expect(w.vm.$route.query).toEqual({ page: "3" });
+    expect(api.list).toHaveBeenLastCalledWith({ page: 3, per_page: 50 });
     w.unmount();
   });
 

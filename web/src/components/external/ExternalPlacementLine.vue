@@ -3,7 +3,7 @@
     <span class="text-muted">{{ label }}</span>
     <template v-if="node">
       <span class="font-medium text-ink" data-test="placement-name">{{
-        nodeTitle(node, lang)
+        nodeLabel(node, metaTypes.itemTypes, lang)
       }}</span>
       <span
         v-if="node.role === 'work'"
@@ -34,7 +34,7 @@
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 import { useLang } from "@/composables/useLang";
-import { nodeTitle } from "@/lib/externalPlan";
+import { nodeLabel } from "@/lib/externalPlan";
 import { typeTitle } from "@/lib/schema";
 import { useMetaTypes } from "@/stores/metaTypes";
 import type { ExternalNode } from "@/api/types";

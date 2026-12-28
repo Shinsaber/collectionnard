@@ -7,6 +7,8 @@ import type {
   ExternalPlan,
   ExternalRelation,
 } from "@/api/types";
+import type { Lang } from "@/i18n/langs";
+import { displayValue, renderLabel, type Schema } from "./schema";
 
 export interface EditionGroup {
   edition: ExternalNode;
@@ -75,12 +77,23 @@ export function workOf(
   return plan.nodes.find((n) => n.role === "work" && n.key === edition.parent);
 }
 
-/** Titre d'un nœud, dans la langue voulue de préférence. */
-export function nodeTitle(node: ExternalNode, lang: string): string {
-  const title = node.attributes.title;
-  if (typeof title === "string") return title;
-  const texts = (title ?? {}) as Record<string, string>;
-  return texts[lang] || Object.values(texts).find(Boolean) || "";
+/** Nom d'un nœud à l'écran : le libellé de son type, comme pour un item du catalogue (audit C-039). */
+export function nodeLabel(
+  node: ExternalNode | null | undefined,
+  itemTypes: readonly { id: string; attributes_schema?: unknown }[],
+  lang: Lang,
+): string {
+  const type = itemTypes.find((it) => it.id === node?.item_type_id);
+  return renderLabel(
+    type?.attributes_schema as Schema | undefined,
+    node?.attributes,
+    lang,
+  );
+}
+
+/** Titre seul d'un nœud : le contrat de l'import (`ExternalPlacement.title`) crée ou retrouve une œuvre par lui. */
+export function nodeTitle(node: ExternalNode, lang: Lang): string {
+  return displayValue(node.attributes.title, lang);
 }
 
 /** Choix envoyé pour rattacher une édition à une œuvre de l'aperçu ; `{}` : celle choisie à la recherche. */

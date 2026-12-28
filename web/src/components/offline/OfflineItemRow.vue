@@ -38,8 +38,13 @@
           :key="key"
           class="rounded-full bg-soft px-2 py-0.5"
         >
-          {{ fieldLabel(schemaOf(e), key, lang) }} :
-          {{ fieldValue(schemaOf(e), key, e.entry.attributes[key], lang) }}
+          {{
+            labelled(
+              fieldLabel(schemaOf(e), key, lang),
+              fieldValue(schemaOf(e), key, e.entry.attributes[key], lang),
+              lang,
+            )
+          }}
         </span>
       </div>
     </div>
@@ -48,6 +53,7 @@
 
 <script setup lang="ts">
 import { useLang } from "@/composables/useLang";
+import { labelled } from "@/lib/labelled";
 import { fieldLabel, fieldValue, orderedKeys, type Schema } from "@/lib/schema";
 import NavIcon from "@/components/layout/NavIcon.vue";
 import type { OfflineRow } from "@/lib/offlineSearch";

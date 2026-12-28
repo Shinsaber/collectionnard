@@ -7,7 +7,8 @@ const en: typeof fr = {
   log: "Journal",
   empty: "No reported content.",
   gone: "Content deleted since the report.",
-  recap: "Hidden {recent} times in 90 days ({total} in all)",
+  recap:
+    "Hidden {recent} time in 90 days ({total} in all) | Hidden {recent} times in 90 days ({total} in all)",
   reporterDismissed:
     "no dismissed report | 1 dismissed report | {n} dismissed reports",
   hide: "Hide",

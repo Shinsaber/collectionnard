@@ -57,6 +57,7 @@
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { collectionApi } from "@/api/client";
+import { fetchAll } from "@/lib/fetchAll";
 import { useCloseGuard } from "@/composables/useCloseGuard";
 import { useNotify } from "@/composables/useNotify";
 import { commonSchema } from "@/lib/batch";
@@ -123,7 +124,7 @@ async function load() {
   loading.value = true;
   loadError.value = null;
   try {
-    collections.value = (await collectionApi.list({ per_page: 100 })).data;
+    collections.value = await fetchAll(collectionApi.list);
   } catch (e) {
     loadError.value = e;
   } finally {

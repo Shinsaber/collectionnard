@@ -45,7 +45,9 @@
             }}
           </p>
           <p class="whitespace-pre-line">
-            <strong>{{ t("appeals.decision.reason") }} :</strong>
+            <strong>{{
+              t("common.colon", { label: t("appeals.decision.reason") })
+            }}</strong>
             {{ a.hide.reason }}
           </p>
           <blockquote

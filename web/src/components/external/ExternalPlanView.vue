@@ -60,7 +60,7 @@
         :node="workOf(plan, g.edition)"
         :button="
           t('admin.external.placement.changeWork', {
-            name: nodeTitle(g.edition, lang),
+            name: nodeLabel(g.edition, metaTypes.itemTypes, lang),
           })
         "
         :busy="busy"
@@ -136,11 +136,11 @@ import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useLang } from "@/composables/useLang";
 import { useMetaTypes } from "@/stores/metaTypes";
-import { itemLabel, typeTitle } from "@/lib/schema";
+import { typeTitle } from "@/lib/schema";
 import {
   effectiveAttributes,
   groupPlan,
-  nodeTitle,
+  nodeLabel,
   workOf,
   writtenCount,
   type Overrides,
@@ -193,13 +193,9 @@ const retrievedAt = computed(() =>
 /** « Édition : Dragon Ball » (nom du type, puis libellé de l'édition). */
 function heading(edition: ExternalNode): string {
   const type = metaTypes.itemTypes.find((it) => it.id === edition.item_type_id);
-  const label = itemLabel(
-    { id: edition.key, attributes: edition.attributes, item_type: type },
-    lang.value,
-  );
   return t("admin.external.editionHeading", {
     type: typeTitle(type, lang.value),
-    name: label,
+    name: nodeLabel(edition, metaTypes.itemTypes, lang.value) || edition.key,
   });
 }
 

@@ -5,6 +5,7 @@ import {
   effectiveAttributes,
   groupPlan,
   keepSelection,
+  nodeLabel,
   nodeTitle,
   parentRelation,
   placementOf,
@@ -164,5 +165,21 @@ describe("externalPlan", () => {
     expect(nodeTitle(n({ en: "Red" }), "fr")).toBe("Red");
     expect(nodeTitle(n("Rouge"), "fr")).toBe("Rouge");
     expect(nodeTitle(n(undefined), "fr")).toBe("");
+    // Audit C-039 : même repli que le reste de l'aperçu, pas la première langue venue.
+    expect(nodeTitle(n({ ja: "赤", en: "Red" }), "fr")).toBe("Red");
+  });
+
+  // Audit C-039 : la clé `title` était lue en dur, quel que soit le libellé du type.
+  it("nomme un nœud par le libellé de son type", () => {
+    const node = {
+      item_type_id: "t1",
+      attributes: { title: { ja: "赤", en: "Red" }, year: 2019 },
+    } as unknown as ExternalNode;
+    const types = [
+      { id: "t1", attributes_schema: { "x-label": "{title} ({year})" } },
+    ];
+    expect(nodeLabel(node, types, "fr")).toBe("Red (2019)");
+    expect(nodeLabel(node, [], "fr")).toBe("Red");
+    expect(nodeLabel(undefined, types, "fr")).toBe("");
   });
 });

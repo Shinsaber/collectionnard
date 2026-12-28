@@ -109,7 +109,7 @@ describe("AppUserCard", () => {
     english.click();
     await flushPromises();
     expect(useLang().lang.value).toBe("en");
-    expect(button(w, "EN, Language : English").exists()).toBe(true);
+    expect(button(w, "EN, Language: English").exists()).toBe(true);
     expect(w.find('[data-test="user-card-profile"]').text()).toContain(
       "Member",
     );

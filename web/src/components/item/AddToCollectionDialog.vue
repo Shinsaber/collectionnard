@@ -71,6 +71,7 @@
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { collectionApi } from "@/api/client";
+import { fetchAll } from "@/lib/fetchAll";
 import { useCloseGuard } from "@/composables/useCloseGuard";
 import { useDirty } from "@/composables/useDirty";
 import { useLoad } from "@/composables/useLoad";
@@ -150,7 +151,8 @@ watch(
 
 const { loading, error, load } = useLoad(async () => {
   collections.value = [];
-  collections.value = (await collectionApi.list({ per_page: 100 })).data;
+  const mine = await fetchAll(collectionApi.list);
+  return () => (collections.value = mine);
 });
 
 watch(

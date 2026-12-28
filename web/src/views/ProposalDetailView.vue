@@ -4,12 +4,13 @@
     v-else-if="loadError"
     :error="loadError"
     :not-found-text="t('proposals.notFound')"
-    :back="{ to: '/proposals', label: t('proposals.title') }"
+    :back="{ to: back, label: t('proposals.title') }"
     @retry="load"
   />
   <div v-else-if="proposal" class="flex max-w-4xl flex-col gap-6">
     <RouterLink
-      to="/proposals"
+      :to="back"
+      data-test="proposals-back"
       class="-mb-2 inline-flex items-center gap-1.5 text-sm font-semibold text-link pointer-coarse:min-h-11"
     >
       <i class="pi pi-arrow-left text-xs" aria-hidden="true"></i>
@@ -180,6 +181,7 @@
 // Une proposition (P4-3b) : changements, conflits et décision pour les modérateurs (jamais sur les
 // siennes), soumission et retrait pour l'auteur, discussion.
 import { computed, onMounted, ref, useId, watch } from "vue";
+import { useRoute } from "vue-router";
 import { useI18n } from "vue-i18n";
 import { proposalApi } from "@/api/client";
 import { formSnapshot } from "@/composables/useDirty";
@@ -191,7 +193,12 @@ import { useConfirmDialog } from "@/composables/useConfirmDialog";
 import type { InputInstance } from "element-plus";
 import { useAuthStore } from "@/stores/auth";
 import { useMetaTypes } from "@/stores/metaTypes";
-import { resolvePayload, statusClass, type Side } from "@/lib/proposals";
+import {
+  listQuery,
+  resolvePayload,
+  statusClass,
+  type Side,
+} from "@/lib/proposals";
 import AppSpinner from "@/components/common/AppSpinner.vue";
 import LoadError from "@/components/common/LoadError.vue";
 import PageHeader from "@/components/common/PageHeader.vue";
@@ -208,6 +215,12 @@ const { confirm } = useConfirmDialog();
 const auth = useAuthStore();
 const metaTypes = useMetaTypes();
 const uid = useId();
+const route = useRoute();
+/** Retour à la file et à la page d'où l'on vient. */
+const back = computed(() => ({
+  path: "/proposals",
+  query: listQuery(route.query),
+}));
 
 const proposal = ref<Proposal | null>(null);
 const payload = ref<ProposalPayload | null>(null);

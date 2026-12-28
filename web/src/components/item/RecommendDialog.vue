@@ -71,6 +71,7 @@
 import { ref, useId } from "vue";
 import { useI18n } from "vue-i18n";
 import { memberApi, recommendationApi } from "@/api/client";
+import { fetchAll } from "@/lib/fetchAll";
 import { useAuthStore } from "@/stores/auth";
 import { useCloseGuard } from "@/composables/useCloseGuard";
 import { useNotify } from "@/composables/useNotify";
@@ -104,7 +105,7 @@ function reset() {
 let members: PublicProfile[] | null = null;
 async function suggest(query: string, cb: (list: PublicProfile[]) => void) {
   try {
-    members ??= (await memberApi.list({ per_page: 100 })).data;
+    members ??= await fetchAll(memberApi.list);
   } catch (e) {
     // Rien de gardé : la saisie suivante redemande l'annuaire.
     notifyError(e);

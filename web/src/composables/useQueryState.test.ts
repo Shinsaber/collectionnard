@@ -1,17 +1,20 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import { describe, expect, it } from "vitest";
-import { defineComponent, h, type Ref } from "vue";
-import { createMemoryHistory, createRouter } from "vue-router";
+import { defineComponent, h, watch, type Ref } from "vue";
+import { createMemoryHistory, createRouter, RouterView } from "vue-router";
 import { readQuery, useQueryState } from "./useQueryState";
 
 /** Page de test : un onglet et une page tenus dans l'URL, gardés ici pour que le test les lise et les change. */
 let state: { tab: Ref<string>; page: Ref<number> };
+/** Pages demandées : une vue recharge sa liste quand l'état change. */
+let loads: number[] = [];
 const Page = defineComponent({
   setup() {
     state = {
       tab: useQueryState("tab", "items"),
       page: useQueryState("page", 1),
     };
+    watch(state.page, (p) => loads.push(p));
     return () => h("div");
   },
 });
@@ -70,6 +73,27 @@ describe("useQueryState", () => {
     state.page.value = 1;
     await flushPromises();
     expect(router.currentRoute.value.query).toEqual({ tab: "stats" });
+  });
+
+  // Une vue qui recharge quand sa page change (audit C-035) ne doit pas le faire en partant.
+  it("ne bouge plus quand on quitte la page, mais suit une autre fiche de la même page", async () => {
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: "/c/:id", component: Page },
+        { path: "/items/:id", component: { render: () => h("div") } },
+      ],
+    });
+    await router.push("/c/1?page=3");
+    mount(RouterView, { global: { plugins: [router] } });
+    await flushPromises();
+    loads = [];
+    await router.push("/c/2?page=2");
+    await flushPromises();
+    expect(loads).toEqual([2]);
+    await router.push("/items/9");
+    await flushPromises();
+    expect(loads).toEqual([2]);
   });
 
   it("suit l'URL quand elle change sans la page (retour arrière)", async () => {
