@@ -930,6 +930,7 @@ components:
       properties:
         name:
           type: string
+          maxLength: 100
           description: Nom unique du type. Ne peut pas être modifié après création s'il existe des items.
         description:
           type: string
@@ -954,6 +955,7 @@ components:
       properties:
         name:
           type: string
+          maxLength: 100
         description:
           type: string
         display_order:
@@ -1036,6 +1038,7 @@ components:
       properties:
         name:
           type: string
+          maxLength: 100
           description: 'Nom unique (ex: "broadcast_on", "contains_episode", "written_by").'
         description:
           type: string
@@ -1063,6 +1066,7 @@ components:
       properties:
         name:
           type: string
+          maxLength: 100
         description:
           type: string
         source_item_type_ids:
@@ -1142,6 +1146,7 @@ components:
       properties:
         name:
           type: string
+          maxLength: 100
           description: 'Nom unique (ex: "Ownership", "Watching", "Wishlist").'
         description:
           type: string
@@ -1160,6 +1165,7 @@ components:
       properties:
         name:
           type: string
+          maxLength: 100
         description:
           type: string
         attributes_schema:
@@ -1225,6 +1231,7 @@ components:
       properties:
         name:
           type: string
+          maxLength: 100
         description:
           type: string
         attributes_schema:
@@ -1247,6 +1254,7 @@ components:
       properties:
         name:
           type: string
+          maxLength: 100
         description:
           type: string
         attributes_schema:
@@ -2081,6 +2089,7 @@ components:
           description: ID du CollectionType. Détermine la sémantique et le schéma des attributs d'ajout.
         name:
           type: string
+          maxLength: 255
           description: Nom de la collection, unique pour cet utilisateur.
         description:
           type: string
@@ -2116,6 +2125,7 @@ components:
       properties:
         name:
           type: string
+          maxLength: 255
           description: Nouveau nom (doit rester unique pour cet utilisateur).
         description:
           type: string
@@ -3440,7 +3450,8 @@ components:
             `report_exists`, `moderation_state` (409), `own_content` (403), `rate_limited` (429). Commentaires (I-2) :
             `comments_closed` (409). Recommandations et blocages (I-4) : `recommendations_refused`, `blocked` (403),
             `already_recommended` (409), `author_not_named` (422). Lots (P7-1) : `invalid_quantity`,
-            `lots_not_mergeable`, `invalid_sort` (422), `lot_lent` (409, action groupée). Amis (P7-2) : `friendship_exists`, `member_blocked`,
+            `lots_not_mergeable`, `invalid_sort`, `attributes_too_large` (422, plus de 16 Kio d'attributs dans un lot),
+            `lot_lent` (409, action groupée), `import_running` (429, un import du compte est en cours). Amis (P7-2) : `friendship_exists`, `member_blocked`,
             `friend_links_limit` (409). Prêts (P7-3) : `not_lendable`, `borrower_not_friend`, `loan_exceeds_lot`
             (422). Cadeaux (P7-4) : `reservation_exceeds_lot` (422), `gift_state` (409). Textes légaux (Phase 8) :
             `terms_required` (400), `terms_outdated` (409), `terms_pending` (403, écriture d'un membre qui doit accepter une
@@ -3498,6 +3509,8 @@ components:
             - invalid_quantity
             - lots_not_mergeable
             - lot_lent
+            - attributes_too_large
+            - import_running
             - invalid_sort
             - friendship_exists
             - member_blocked
@@ -4511,7 +4524,10 @@ components:
         - **par compte** — vérifications du mot de passe actuel (`PUT /me/email`, `PUT /me/password`,
           `DELETE /me`) : 10 par heure, admins compris (audit S-025) ; écritures sociales (admins exemptés),
           par heure : avis 60, signalements 20, réactions 300, commentaires 120, articles 10, réservations de
-          cadeaux 60, prêts à un membre 120 ; par jour : recommandations, demandes d'ami et liens d'ami 20 ;
+          cadeaux 60, prêts à un membre 120 (la discussion d'une proposition compte dans les commentaires) ; lots
+          écrits 10 000, un par un ou par actions groupées, qui comptent chaque lot et sont refusées entières (audit
+          S-032) ; demandes aux sources externes 300, dont deux à la fois, la suivante attend (audit S-033) ; imports
+          d'une collection 30, un à la fois (`import_running` ; audit S-034) ; par jour : recommandations, demandes d'ami et liens d'ami 20 ;
         - **par adresse IP, sur les signalements de visiteurs** (`/notices/*`) : `LOGIN_RATE_LIMIT` requêtes par
           minute, et 10 signalements reçus par jour (`POST /notices`, comptés une fois acceptés : un formulaire refusé
           ne coûte rien ; audit S-024).
@@ -9260,6 +9276,8 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/TermsPending"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/InternalError"
         "201":
@@ -9277,7 +9295,8 @@ paths:
         "422":
           description: |
             Attributs invalides (`validation_error`), type d'item que la collection n'accepte pas
-            (`item_type_not_allowed`), ou quantité hors de 1 à 100000 (`invalid_quantity`).
+            (`item_type_not_allowed`), ou quantité hors de 1 à 100000 (`invalid_quantity`) ;
+            `attributes_too_large` : plus de 16 Kio d'attributs dans un lot.
           content:
             application/json:
               schema:
@@ -9321,6 +9340,8 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/TermsPending"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/InternalError"
         "201":
@@ -9339,7 +9360,8 @@ paths:
         "422":
           description: |
             Attributs, ou liste vide, de plus de 500 items ou avec un doublon (`validation_error`) ; un des items est d'un type
-            que la collection n'accepte pas (`item_type_not_allowed`) ; quantité hors de 1 à 100000 (`invalid_quantity`).
+            que la collection n'accepte pas (`item_type_not_allowed`) ; quantité hors de 1 à 100000 (`invalid_quantity`) ;
+            `attributes_too_large` : plus de 16 Kio d'attributs dans un lot.
           content:
             application/json:
               schema:
@@ -9385,6 +9407,8 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/TermsPending"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/InternalError"
         "200":
@@ -9402,7 +9426,8 @@ paths:
                 $ref: "#/components/schemas/Error"
         "422":
           description: |
-            `validation_error` : attributs invalides ou vides, liste vide, de plus de 500 lots ou avec un doublon.
+            `validation_error` : attributs invalides ou vides, liste vide, de plus de 500 lots ou avec un doublon ;
+            `attributes_too_large` : plus de 16 Kio d'attributs dans un lot.
           content:
             application/json:
               schema:
@@ -9454,6 +9479,8 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/TermsPending"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/InternalError"
         "200":
@@ -9480,7 +9507,7 @@ paths:
           description: |
             `item_type_not_allowed` : un des items est d'un type que la collection d'arrivée n'accepte pas ;
             `validation_error` : attributs invalides, collection d'arrivée égale à celle de départ, liste vide, de plus de
-            500 lots ou avec un doublon.
+            500 lots ou avec un doublon ; `attributes_too_large` : plus de 16 Kio d'attributs dans un lot.
           content:
             application/json:
               schema:
@@ -9594,6 +9621,8 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/TermsPending"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/InternalError"
         "200":
@@ -9607,7 +9636,7 @@ paths:
         "422":
           description: |
             Attributs invalides (`validation_error`), ou quantité refusée (`invalid_quantity`) : hors de 1 à 100000, ou
-            sous le nombre d'exemplaires prêtés.
+            sous le nombre d'exemplaires prêtés ; `attributes_too_large` : plus de 16 Kio d'attributs dans un lot.
           content:
             application/json:
               schema:
@@ -9671,6 +9700,8 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/TermsPending"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/InternalError"
         "201":
@@ -9684,7 +9715,7 @@ paths:
         "422":
           description: |
             Attributs invalides (`validation_error`), ou quantité hors bornes (`invalid_quantity` : il doit rester
-            au moins un exemplaire dans le lot d'origine).
+            au moins un exemplaire dans le lot d'origine) ; `attributes_too_large` : plus de 16 Kio d'attributs dans un lot.
           content:
             application/json:
               schema:
@@ -10110,7 +10141,8 @@ paths:
         "422":
           description: |
             `item_type_not_allowed` : la collection choisie n'accepte pas l'item ; `loan_exceeds_lot` : le lot
-            descendrait sous ses exemplaires prêtés (terminer les prêts d'abord) ; `validation_error`.
+            descendrait sous ses exemplaires prêtés (terminer les prêts d'abord) ; `validation_error` ;
+            `attributes_too_large` : plus de 16 Kio d'attributs dans un lot.
           content:
             application/json:
               schema:
@@ -10786,6 +10818,7 @@ paths:
         - **Items** : chaque `item_id` doit exister dans le catalogue (une seule fois dans le
           fichier) ; `attributes` est validé contre le schéma du CollectionType ; `added_at` est
           conservé à la création. `item_type`, `label` et `item_attributes` sont informatifs.
+        - **Bornes** : 20 000 entrées au plus (erreur de fichier au-delà), 16 Kio d'attributs par entrée.
 
         Au moindre problème rien n'est appliqué (422 + rapport) ; `dry_run=true` simule.
       operationId: importCollection
@@ -10810,6 +10843,18 @@ paths:
           $ref: "#/components/responses/TermsPending"
         "413":
           $ref: "#/components/responses/PayloadTooLarge"
+        "429":
+          description: |
+            `import_running` : un import de ce compte est déjà en cours ; `rate_limited` : 30 par heure, simulations
+            comprises (admins exemptés).
+          headers:
+            Retry-After:
+              description: Secondes à attendre.
+              schema: { type: integer }
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "500":
           $ref: "#/components/responses/InternalError"
         "200":
@@ -10893,6 +10938,7 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/ConnectorUnavailable" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
         "500": { $ref: "#/components/responses/InternalError" }
         "502": { $ref: "#/components/responses/ExternalUnavailable" }
   /external/{connector}/editions:
@@ -10949,6 +10995,7 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/ConnectorUnavailable" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
         "500": { $ref: "#/components/responses/InternalError" }
         "502": { $ref: "#/components/responses/ExternalUnavailable" }
   /external/{connector}/preview:
@@ -10983,6 +11030,7 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/ConnectorUnavailable" }
         "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
         "500": { $ref: "#/components/responses/InternalError" }
         "502": { $ref: "#/components/responses/ExternalUnavailable" }
   /external/{connector}/propose:
@@ -11021,6 +11069,8 @@ paths:
                 $ref: "#/components/schemas/Error"
         "422":
           $ref: "#/components/responses/ProposalInvalid"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/InternalError"
         "502":
@@ -11071,6 +11121,7 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/ConnectorUnavailable" }
         "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
         "500": { $ref: "#/components/responses/InternalError" }
         "502": { $ref: "#/components/responses/ExternalUnavailable" }
 
@@ -12077,6 +12128,8 @@ paths:
       operationId: listProposalComments
       parameters:
         - $ref: "#/components/parameters/id"
+        - $ref: "#/components/parameters/page"
+        - $ref: "#/components/parameters/per_page"
       responses:
         "400":
           $ref: "#/components/responses/BadRequest"
@@ -12091,9 +12144,12 @@ paths:
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/ProposalComment"
+                allOf:
+                  - $ref: "#/components/schemas/PaginatedResponse"
+                  - properties:
+                      data:
+                        items:
+                          $ref: "#/components/schemas/ProposalComment"
     post:
       tags: [Proposals]
       summary: Commenter une proposition
@@ -12121,6 +12177,8 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/ProposalState"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/InternalError"
         "201":

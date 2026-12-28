@@ -106,8 +106,11 @@ Le serveur interroge les sources lui-même, jamais le navigateur.
   `Collectionnard/1.0 (+https://github.com/Shinsaber/collectionnard)`. Wikimedia et MusicBrainz demandent un nom et un
   contact : une instance y met les siens.
 - **Délais** : 20 s par appel à une source, 2 min pour toute une requête (recherche, aperçu ou import).
-- **Réponses** : 20 Mio au plus, gardées 15 min en mémoire (256 réponses au plus). L'aperçu puis l'import d'une même
-  sélection n'interrogent donc les sources qu'une fois.
+- **Par compte** : 300 demandes par heure (429 `rate_limited`, admins exemptés), dont deux à la fois ; la suivante attend
+  son tour. Une demande abandonnée ne retarde pas les autres (S-033).
+- **Réponses** : 20 Mio au plus, gardées 15 min en mémoire. L'aperçu puis l'import d'une même sélection n'interrogent
+  donc les sources qu'une fois. Le cache tient dans 64 Mio et 256 réponses, les plus anciennes sortent d'abord ; une
+  réponse de plus de 4 Mio n'y entre pas (S-035).
 - **Source injoignable** : 502 `external_unavailable`, sans résultat partiel. Exceptions : le détail d'un artiste
   MusicBrainz, facultatif, et TVmaze, qui ne fait que compléter Wikidata. Une série qu'elle ne connaît pas ne change
   rien ; en panne, elle est nommée dans `unavailable_sources` et l'aperçu avertit que des épisodes manquent. Un import
@@ -116,7 +119,7 @@ Le serveur interroge les sources lui-même, jamais le navigateur.
 | Source | Adresse | Écart entre deux requêtes | Nouvel essai |
 | --- | --- | --- | --- |
 | Wikidata | `www.wikidata.org/w/api.php` | 0,35 s, une requête à la fois | Un, après un 429 ou un 503, 5 s plus tard |
-| BnF | `catalogue.bnf.fr/api/SRU` | Aucun | Aucun |
+| BnF | `catalogue.bnf.fr/api/SRU` | 0,2 s | Aucun |
 | MusicBrainz | `musicbrainz.org/ws/2` | 1,1 s | Un, après un 429 ou un 503 |
 | TVmaze | `api.tvmaze.com` | 0,7 s | Un, après un 429 ou un 503, 3 s plus tard |
 
@@ -126,7 +129,7 @@ l'attente, personne n'interroge cette source.
 - **Wikimedia** : un client sans compte, au User-Agent conforme, a droit depuis 2026 à [200 requêtes par
   minute](https://www.mediawiki.org/wiki/Wikimedia_APIs/Rate_limits), chiffre annoncé comme provisoire. La [politique des
   robots](https://wikitech.wikimedia.org/wiki/Robot_policy) demande une requête à la fois, et moins de 5 par seconde.
-- **BnF** : aucune limite publiée trouvée.
+- **BnF** : aucune limite publiée trouvée ; l'écart de 0,2 s est une politesse.
 
 ### Limites
 

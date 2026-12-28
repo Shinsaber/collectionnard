@@ -314,45 +314,53 @@ func (s *PgStore) ItemRefs(ctx context.Context, ids []uuid.UUID, lang string) ([
 
 // --- Discussion ---
 
-func (s *PgStore) ListProposalComments(ctx context.Context, proposalID uuid.UUID) ([]model.ProposalComment, error) {
-	rows, err := s.pool.Query(ctx, `
-		SELECT c.id, c.proposal_id, c.author_id, u.username, u.display_name, u.avatar, c.body, c.created_at
+const proposalCommentColumns = `c.id, c.proposal_id, c.author_id, u.username, u.display_name, u.avatar, c.body, c.created_at`
+
+func scanProposalComment(row pgx.CollectableRow) (model.ProposalComment, error) {
+	var c model.ProposalComment
+	err := row.Scan(&c.ID, &c.ProposalID, &c.AuthorID, &c.Author.Username, &c.Author.DisplayName, &c.Author.Avatar,
+		&c.Body, &c.CreatedAt)
+	return c, err
+}
+
+// ListProposalComments returns one page of the discussion, oldest first, and its length.
+func (s *PgStore) ListProposalComments(ctx context.Context, proposalID uuid.UUID, pg model.Pagination) ([]model.ProposalComment, int, error) {
+	var total int
+	if err := s.pool.QueryRow(ctx, `SELECT count(*) FROM proposal_comments WHERE proposal_id = $1`, proposalID).Scan(&total); err != nil {
+		return nil, 0, err
+	}
+	rows, err := s.pool.Query(ctx, `SELECT `+proposalCommentColumns+`
 		FROM proposal_comments c JOIN users u ON u.id = c.author_id
-		WHERE c.proposal_id = $1 ORDER BY c.created_at, c.id`, proposalID)
+		WHERE c.proposal_id = $1 ORDER BY c.created_at, c.id LIMIT $2 OFFSET $3`, proposalID, pg.PerPage, pg.Offset())
+	if err != nil {
+		return nil, 0, err
+	}
+	out, err := pgx.CollectRows(rows, scanProposalComment)
+	return out, total, err
+}
+
+// ProposalCommenters returns everyone who wrote in the discussion, once each.
+func (s *PgStore) ProposalCommenters(ctx context.Context, proposalID uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := s.pool.Query(ctx, `SELECT DISTINCT author_id FROM proposal_comments WHERE proposal_id = $1`, proposalID)
 	if err != nil {
 		return nil, err
 	}
-	out, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (model.ProposalComment, error) {
-		var c model.ProposalComment
-		err := row.Scan(&c.ID, &c.ProposalID, &c.AuthorID, &c.Author.Username, &c.Author.DisplayName,
-			&c.Author.Avatar, &c.Body, &c.CreatedAt)
-		return c, err
-	})
-	if out == nil {
-		out = []model.ProposalComment{}
-	}
-	return out, err
+	return pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
 }
 
 func (s *PgStore) CreateProposalComment(ctx context.Context, proposalID, authorID uuid.UUID, body string) (*model.ProposalComment, error) {
-	var id uuid.UUID
-	err := s.pool.QueryRow(ctx,
-		`INSERT INTO proposal_comments (proposal_id, author_id, body) VALUES ($1, $2, $3) RETURNING id`,
-		proposalID, authorID, body).Scan(&id)
-	if err != nil {
-		if isForeignKeyViolation(err) {
-			return nil, ErrNotFound
-		}
-		return nil, err
-	}
-	comments, err := s.ListProposalComments(ctx, proposalID)
+	rows, err := s.pool.Query(ctx, `WITH c AS (
+			INSERT INTO proposal_comments (proposal_id, author_id, body) VALUES ($1, $2, $3) RETURNING *)
+		SELECT `+proposalCommentColumns+` FROM c JOIN users u ON u.id = c.author_id`, proposalID, authorID, body)
 	if err != nil {
 		return nil, err
 	}
-	for i := range comments {
-		if comments[i].ID == id {
-			return &comments[i], nil
-		}
+	c, err := pgx.CollectExactlyOneRow(rows, scanProposalComment)
+	if isForeignKeyViolation(err) {
+		return nil, ErrNotFound
 	}
-	return nil, ErrNotFound
+	if err != nil {
+		return nil, err
+	}
+	return &c, nil
 }

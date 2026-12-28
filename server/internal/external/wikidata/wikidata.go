@@ -47,16 +47,28 @@ type Client struct {
 	// RetryDelay is the pause before the second try of a refused request, without Retry-After.
 	RetryDelay time.Duration
 
-	// sitelinks: Wikipedia articles of the entities read with their claims (QID → site → URL).
-	sitelinks sync.Map
+	// sitelinks: Wikipedia articles of the entities read with their claims (QID → site → URL), maxSitelinks of them at
+	// most: a shortcut, started over when full (audit S-035).
+	mu        sync.Mutex
+	sitelinks map[string]map[string]string
 }
+
+const maxSitelinks = 5000
 
 // Sitelinks returns the Wikipedia articles of an entity already read with its claims.
 func (c *Client) Sitelinks(id string) map[string]string {
-	if v, ok := c.sitelinks.Load(id); ok {
-		return v.(map[string]string)
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.sitelinks[id]
+}
+
+func (c *Client) keepSitelinks(id string, links map[string]string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.sitelinks == nil || len(c.sitelinks) >= maxSitelinks {
+		c.sitelinks = map[string]map[string]string{}
 	}
-	return nil
+	c.sitelinks[id] = links
 }
 
 func New(fetch *external.Client) *Client {
@@ -158,7 +170,7 @@ func (c *Client) Entities(ctx context.Context, ids, langs []string, withClaims b
 			e := raw.entity()
 			out[id] = e
 			if e.Sitelinks != nil {
-				c.sitelinks.Store(id, e.Sitelinks)
+				c.keepSitelinks(id, e.Sitelinks)
 			}
 		}
 	}

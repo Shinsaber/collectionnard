@@ -128,6 +128,8 @@ stateDiagram-v2
 - **Un quota** protège la file : `PROPOSAL_QUOTA` propositions en attente (5 par défaut), plus une par proposition
   acceptée, 50 au plus, et 20 créations par 24 heures. Admins et contributeurs n'en ont pas.
 - La file « À relire » est une pastille calculée, pas une notification par proposition.
+- **La discussion d'une proposition est un contenu publié** (2026-12-28) : chaque message laisse une trace
+  d'identification et compte dans la limite horaire des commentaires. Elle se lit par pages.
 
 ### Fusion de doublons
 
@@ -248,6 +250,8 @@ finition différents font un autre lot. C'est le socle des prêts, des cadeaux e
 - **Déplacer** garde les détails vers une collection du même type. Vers un autre type, ils sont remplacés par ceux qu'on
   saisit.
 - **Un lot prêté ne se retire pas** par une action groupée, et ne part pas vers une collection qui ne se prête pas.
+  Retiré **seul**, il part avec ses prêts. La différence est voulue (2026-12-28) : une action groupée ne doit pas avoir
+  d'effet que l'on n'a pas vu, alors que le retrait d'un lot montre lequel.
 - À la fin d'un import, rien n'est coché d'office dans une collection qui accepte tous les types : l'import écrit aussi
   des personnes et des éditeurs.
 
@@ -256,6 +260,7 @@ finition différents font un autre lot. C'est le socle des prêts, des cadeaux e
 - Un lot est rapproché par son identifiant ou, à défaut, par item. Un lot prêté absent du fichier est une erreur, pas
   une suppression.
 - Les prêts ne voyagent pas avec l'export d'une collection, car ils nomment des personnes.
+- **Un import à la fois par compte**, 20 000 entrées au plus ([seuils](#seuils-à-revoir-quand-linstance-grandit)).
 
 ## 5. Comptes, visibilité et partage
 
@@ -398,6 +403,8 @@ pas la table. Deux extensions du type de collection les ouvrent : `x-lendable` e
 - L'emprunteur est un ami ou **un simple nom**. Le nom est toujours figé sur le prêt : si le compte disparaît, le
   prêteur sait encore à qui il a prêté.
 - **Un lot ne descend jamais sous ses exemplaires prêtés**, scission, import et réception d'un cadeau compris.
+- Retirer un lot prêté efface ses prêts ; l'action groupée, elle, le refuse
+  ([actions groupées](#actions-groupées)).
 - L'emprunteur voit l'item, le prêteur et les dates, ni la note ni le nom de la collection. Les autres lecteurs ne
   voient rien.
 - Le rappel de retard part une fois par échéance, aux deux ; changer l'échéance le réarme.
@@ -711,6 +718,31 @@ Ce qui reste avant d'ouvrir une instance au public est dans [cadre-legal.md](cad
 - Aucun connecteur ne remplit un ordre d'épisodes ni une adaptation (`adapted_as`).
 - Un épisode importé en saison 0, que Wikidata range plus tard dans sa saison, se retrouve dans les deux : un import
   ajoute des liens, il n'en retire pas.
+
+### Seuils à revoir quand l'instance grandit
+
+Fixés le 2026-12-28 (lot C de l'audit) pour quelques dizaines de membres. Ils sont dans le code, pas dans la
+configuration. **Un prochain audit les relit ici**, avec les refus 429 et 422 des journaux et la mémoire du serveur.
+
+| Seuil | Valeur | Où | Signe qu'il ne convient plus |
+| --- | --- | --- | --- |
+| Attributs d'un lot (S-032) | 16 Kio | `model.MaxLotAttributes` | 422 `attributes_too_large` sur une saisie honnête ; page publique lourde |
+| Lots écrits par compte (S-032) | 10 000 par heure | `rateLots` | 429 pendant un vrai rangement |
+| Éléments d'une action groupée | 500 | `model.MaxBatch` | Actions enchaînées à la main |
+| Demandes aux sources par compte (S-033) | 300 par heure, 2 à la fois | `rateExternal`, `externalAtOnce` | Aperçus longs quand plusieurs membres importent |
+| Écart entre deux requêtes à la BnF (S-033) | 0,2 s | `bnf.Spacing` | Refus de la BnF, ou file d'attente |
+| Entrées d'un import de collection (S-034) | 20 000 | `model.MaxImportEntries` | Une collection réelle dépasse ; import proche des 2 min |
+| Imports par compte (S-034) | 30 par heure, 1 à la fois | `rateImports`, `importsAtOnce` | 429 `import_running` hors double clic |
+| Connexions à PostgreSQL (S-034) | 20 | `store.maxConns`, ou `pool_max_conns` dans `DATABASE_URL` | Requêtes lentes sans charge de la base ; PostgreSQL en accepte 100 |
+| Durée d'une requête SQL | 10 s | `store.statementTimeout` | 500 sur une grosse collection |
+| Cache des sources (S-035) | 64 Mio, 256 réponses, 4 Mio l'une, 15 min | `external/client.go` | Import qui relit les sources juste après l'aperçu |
+| Mémoire du serveur (S-035) | 1 Gio, 900 Mio pour Go | `SERVER_MEM_LIMIT`, `SERVER_GOMEMLIMIT` | Redémarrages du conteneur |
+| Messages et commentaires par compte (S-040) | 120 par heure | `rateComments` | 429 dans une discussion |
+| Renouvellements de session par adresse (S-036) | 60 par minute (6 fois `LOGIN_RATE_LIMIT`) | `sessionRateFactor` | 429 sur `/auth/refresh` : beaucoup de membres derrière une même adresse |
+| Numéro de page (Q-043) | 1 000 000 | `maxPage` | Aucun : simple garde contre un dépassement |
+
+Les compteurs par compte et par adresse vivent en mémoire : ils supposent **un seul serveur**, et un redémarrage les
+remet à zéro. Un second serveur demanderait un compteur partagé.
 
 ### Reporté
 

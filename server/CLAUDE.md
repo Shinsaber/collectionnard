@@ -330,7 +330,7 @@ racine, et [`docs/domaines/commun.md`](../docs/domaines/commun.md) pour le vocab
 | `wikidata` | 0,35 s, une requête à la fois (`OneAtATime`) | une fois après un 429 ou un 503, 5 s plus tard |
 | `musicbrainz` | 1,1 s | une fois après un 429 ou un 503 |
 | `tvmaze` | 0,7 s | une fois après un 429 ou un 503, 3 s plus tard |
-| `bnf` (SRU UNIMARC) | aucun | aucun |
+| `bnf` (SRU UNIMARC) | 0,2 s | aucun |
 
 - **Profils** (`connectors/`) : `bd-manga`, `novels`, `music`, `films`, `series`, `games`. Chacun implémente
   `external.Connector` et s'inscrit dans `Handler.Connectors`. Il ne lit le catalogue que par `connectors.Catalog`.
@@ -512,11 +512,21 @@ passe.
 | Écriture | Limite |
 | --- | --- |
 | Vérification du mot de passe actuel | 10 par heure, admins compris |
-| Avis · réactions · commentaires | 60 · 300 · 120 par heure |
+| Avis · réactions · commentaires (discussion d'une proposition comprise) | 60 · 300 · 120 par heure |
+| Lots d'une collection, un par un ou groupés (`limitedLots`) | 10 000 par heure ; un lot de 16 Kio au plus |
+| Demandes aux sources externes (`askSources`) | 300 par heure, 2 à la fois |
+| Import d'une collection | 30 par heure, 1 à la fois (429 `import_running`) |
 | Articles | 10 par heure |
 | Signalements · contestations | 20 · 20 par heure |
 | Réservations · prêts à un membre | 60 · 120 par heure |
 | Recommandations · demandes d'ami · liens d'ami | 20 · 20 · 20 par jour (10 liens valides à la fois) |
+
+`accountGate` (`handler/gate.go`) borne ce qu'un compte fait **à la fois**, admins compris. **Toute écriture d'un lot
+passe par `validContext` ou `checkContext`** (taille, puis schéma) et par `limitedLots`. Tous ces seuils, et le signe
+qu'ils ne conviennent plus, sont dans [`docs/decisions.md`](../docs/decisions.md) § 12 : **y ajouter tout nouveau
+seuil**.
+
+Un texte que PostgreSQL refuse (trop long, caractère nul) répond 422 par `store.UnstorableText`, jamais 500 (Q-043).
 
 Les lectures publiques sont limitées par adresse dans nginx (zone `public_reads`). **Une nouvelle route publique entre
 dans la `location` de cette zone** (garde `TestNginxLimitsPublicReads`).

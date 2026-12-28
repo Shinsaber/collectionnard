@@ -18,9 +18,11 @@ const (
 	TraceComment  = "comment"
 	TraceArticle  = "article"
 	TraceProposal = "proposal"
-	TraceImage    = "image"
-	TraceItem     = "item"
-	TraceRelation = "relation"
+	// TraceProposalComment: a message in the discussion of a proposal (audit S-040).
+	TraceProposalComment = "proposal_comment"
+	TraceImage           = "image"
+	TraceItem            = "item"
+	TraceRelation        = "relation"
 	// TraceImport: a catalogue import (file, external source, accepted
 	// proposal), its history naming the entities it wrote.
 	TraceImport = "import"

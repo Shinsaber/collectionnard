@@ -15,7 +15,6 @@ import (
 	"github.com/shinsaber/colec/internal/model"
 	"github.com/shinsaber/colec/internal/privacy"
 	"github.com/shinsaber/colec/internal/store"
-	"github.com/shinsaber/colec/internal/validator"
 )
 
 func (h *Handler) ListCollections(w http.ResponseWriter, r *http.Request) {
@@ -245,10 +244,7 @@ func (h *Handler) AddItemToCollection(w http.ResponseWriter, r *http.Request) {
 		handleStoreError(w, r, err)
 		return
 	}
-	if vErr := validator.ValidateAttributes(ct.AttributesSchema, in.Attributes); vErr != nil {
-		respondValidationError(w, "attributes do not match the collection type schema", map[string]any{
-			"fields": validator.FormatValidationError(vErr),
-		})
+	if !validContext(w, ct, in.Attributes) || h.limitedLots(w, r, 1) {
 		return
 	}
 	// Allowed item types (empty = all); items already in the collection are not rechecked.
@@ -315,10 +311,7 @@ func (h *Handler) UpdateCollectionItem(w http.ResponseWriter, r *http.Request) {
 		handleStoreError(w, r, err)
 		return
 	}
-	if vErr := validator.ValidateAttributes(ct.AttributesSchema, in.Attributes); vErr != nil {
-		respondValidationError(w, "attributes do not match the collection type schema", map[string]any{
-			"fields": validator.FormatValidationError(vErr),
-		})
+	if !validContext(w, ct, in.Attributes) || h.limitedLots(w, r, 1) {
 		return
 	}
 
@@ -411,12 +404,12 @@ func (h *Handler) SplitCollectionLot(w http.ResponseWriter, r *http.Request) {
 			handleStoreError(w, r, err)
 			return
 		}
-		if vErr := validator.ValidateAttributes(ct.AttributesSchema, in.Attributes); vErr != nil {
-			respondValidationError(w, "attributes do not match the collection type schema", map[string]any{
-				"fields": validator.FormatValidationError(vErr),
-			})
+		if !validContext(w, ct, in.Attributes) {
 			return
 		}
+	}
+	if h.limitedLots(w, r, 1) {
+		return
 	}
 	lot, err := h.Store.SplitCollectionLot(r.Context(), col.ID, lotID, in.Quantity, in.Attributes)
 	if err != nil {

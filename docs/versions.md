@@ -32,7 +32,12 @@ leurs sauvegardes ne se restaurent pas ([exploitation](exploitation.md), § 6).
     après une déconnexion et revient dès la reconnexion ;
   - un redémarrage du serveur ou une limite de débit ne déconnecte plus, et une déconnexion refusée se rejoue ;
   - un admin rétrogradé, désactivé ou supprimé perd ses invitations d'admin et ses liens de réinitialisation ; un nouveau
-    mot de passe coupe aussi une session en cours de renouvellement.
+    mot de passe coupe aussi une session en cours de renouvellement ;
+  - ce qu'un compte écrit ou demande est borné : taille et nombre des lots, imports, demandes aux sources externes
+    ([seuils](decisions.md#seuils-à-revoir-quand-linstance-grandit)). Une grosse collection s'importe bien plus vite, et
+    jusqu'à 20 Mio à travers nginx ;
+  - la discussion d'une proposition est tracée et se lit par pages ; un texte trop long ou un numéro de page absurde ne
+    provoque plus d'erreur du serveur.
 - **Corrections** : une notice de film au format « 4/3 » ne fait plus échouer l'aperçu, ni une panne de TVmaze celui
   d'une série ; une société de jeux garde l'identifiant de sa notice BnF ; la session d'un compte supprimé perd son
   cookie au renouvellement ; une liste, un onglet ou un dialogue qui ne se charge pas le dit, avec « Réessayer », au

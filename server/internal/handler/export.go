@@ -60,7 +60,18 @@ func (h *Handler) ImportCatalog(w http.ResponseWriter, r *http.Request) {
 
 // ImportCollection answers POST /collections/import: restores a collection
 // export into the account of the current user (same responses as /import).
+// One at a time per account, and a hourly limit, simulations included (audit S-034).
 func (h *Handler) ImportCollection(w http.ResponseWriter, r *http.Request) {
+	free, ok := h.imports.try(middleware.GetUserID(r.Context()))
+	if !ok {
+		w.Header().Set("Retry-After", strconv.Itoa(int(importRetryAfter.Seconds())))
+		respondError(w, http.StatusTooManyRequests, "import_running", "an import of this account is already running")
+		return
+	}
+	defer free()
+	if h.limited(w, r, "imports", rateImports) {
+		return
+	}
 	var exp model.CollectionExport
 	dryRun, ok := h.readImport(w, r, &exp)
 	if !ok {

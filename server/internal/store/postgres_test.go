@@ -26,3 +26,19 @@ func TestPingOrClose_ClosesThePoolOnFailure(t *testing.T) {
 		t.Errorf("pool still open after the failed ping: %v", err)
 	}
 }
+
+// Audit S-034: pgx opened four connections on a small machine, all taken by four imports.
+func TestPoolConfig_Size(t *testing.T) {
+	for url, want := range map[string]int32{
+		"postgres://colec:colec@localhost/colec":                   20,
+		"postgres://colec:colec@localhost/colec?pool_max_conns=7":  7,
+		"host=localhost dbname=colec user=colec pool_max_conns=50": 50,
+	} {
+		if cfg, err := poolConfig(url); err != nil || cfg.MaxConns != want {
+			t.Errorf("%s: %+v %v, want %d", url, cfg, err, want)
+		}
+	}
+	if _, err := poolConfig("postgres://%zz"); err == nil {
+		t.Error("malformed URL accepted")
+	}
+}

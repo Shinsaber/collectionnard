@@ -24,6 +24,14 @@ const (
 	// Checks of the current password per hour (PUT /me/email, PUT /me/password, DELETE /me), admins included: the
 	// stolen token of an admin is the worst case (audit S-025).
 	ratePasswordChecks = 10
+	// Lots written per hour, one by one or in batches (audit S-032): a whole collection moved or reviewed, not a flood.
+	rateLots = 10_000
+	// Searches, previews and proposals from the external sources per hour (audit S-033), and how many run at once.
+	rateExternal     = 300
+	externalAtOnce   = 2
+	rateImports      = 30 // imports of a collection per hour, simulations included (audit S-034)
+	importsAtOnce    = 1
+	importRetryAfter = 10 * time.Second
 )
 
 // hourlyLimit counts the writes of each (account, action) per window (an hour
@@ -50,6 +58,11 @@ func (l *hourlyLimit) clock() time.Time {
 
 // allow counts one write of user for action in the window, or tells how long to wait.
 func (l *hourlyLimit) allow(user uuid.UUID, action string, max int, window time.Duration) (bool, time.Duration) {
+	return l.allowN(user, action, 1, max, window)
+}
+
+// allowN counts n writes at once: all of them, or none.
+func (l *hourlyLimit) allowN(user uuid.UUID, action string, n, max int, window time.Duration) (bool, time.Duration) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	now := l.clock()
@@ -69,16 +82,28 @@ func (l *hourlyLimit) allow(user uuid.UUID, action string, max int, window time.
 		w = &rateWindowCount{start: now, window: window}
 		l.windows[key] = w
 	}
-	if w.n >= max {
+	if w.n+n > max {
 		return false, window - now.Sub(w.start)
 	}
-	w.n++
+	w.n += n
 	return true, 0
 }
 
 // limited answers 429 rate_limited when the account exceeded its hourly limit.
 func (h *Handler) limited(w http.ResponseWriter, r *http.Request, action string, max int) bool {
 	return h.limitedIn(w, r, action, max, rateWindow, "hour")
+}
+
+// limitedLots: limited, for n lots written at once (audit S-032).
+func (h *Handler) limitedLots(w http.ResponseWriter, r *http.Request, n int) bool {
+	if middleware.GetRole(r.Context()) == model.RoleAdmin {
+		return false
+	}
+	ok, retry := h.rates.allowN(middleware.GetUserID(r.Context()), "lots", n, rateLots, rateWindow)
+	if !ok {
+		respondRateLimited(w, "lots", rateLots, "hour", retry)
+	}
+	return !ok
 }
 
 // limitedIn: limited, over another window (per is its name in the message).

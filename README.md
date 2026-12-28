@@ -273,7 +273,9 @@ mettre à jour. Cette mise à jour **fusionne** : les types modifiés sur l'inst
   elle, nginx ne voit que l'adresse du proxy : la limite de débit devient commune à tous, et les journaux ne servent
   plus à rien.
 - **Limites.** nginx limite les lectures publiques par adresse IP (10 requêtes par seconde, rafale de 40). Chaque
-  service permanent a sa mémoire bornée (`POSTGRES_MEM_LIMIT`, `SERVER_MEM_LIMIT`, `WEB_MEM_LIMIT`).
+  service permanent a sa mémoire bornée (`POSTGRES_MEM_LIMIT`, `SERVER_MEM_LIMIT`, `WEB_MEM_LIMIT`). Relever celle du
+  serveur demande de relever `SERVER_GOMEMLIMIT` (900MiB), un dixième en dessous. Ce que chaque compte peut faire par
+  heure est fixé dans le code ([tableau des seuils](docs/decisions.md#seuils-à-revoir-quand-linstance-grandit)).
 - **Données de démonstration.** `docker-compose.prod.yml` n'en charge jamais. Avec `docker-compose.yml`, poser
   `SEED_ON_EMPTY=false`, sinon le compte `admin` / `admin` est créé sur une base vide.
 - **Conteneurs.** Ils tournent sans privilège ni capacité Linux, et leurs journaux Docker sont bornés. Les images de

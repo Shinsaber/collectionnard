@@ -268,6 +268,11 @@ func TestExternal_Propose(t *testing.T) {
 	mock.SubmitProposalFn = func(_ context.Context, id uuid.UUID, _ *model.ProposalBase) (*model.Proposal, error) {
 		return &model.Proposal{ID: id, Status: model.ProposalPending}, nil
 	}
+	var traces []model.Trace // audit S-040: this way of proposing left none
+	mock.RecordTraceFn = func(_ context.Context, tr model.Trace) error {
+		traces = append(traces, tr)
+		return nil
+	}
 	resp, body := callExternal(t, mock, src, "POST", "/api/v1/external/bd-manga/propose", testutil.UserToken(),
 		`{"work":"Q15051307","selected":["wikidata:Q15051307"],"title":"Dragon Ball"}`)
 	if resp.StatusCode != http.StatusCreated {
@@ -275,6 +280,9 @@ func TestExternal_Propose(t *testing.T) {
 	}
 	if created == nil || created.Title != "Dragon Ball" || created.Payload == nil || len(created.Payload.Items) == 0 {
 		t.Fatalf("proposal: %+v", created)
+	}
+	if len(traces) != 1 || traces[0].Operation != model.TraceProposal || traces[0].Action != model.TraceCreate || traces[0].UserID != testutil.UserID {
+		t.Errorf("traces: %+v", traces)
 	}
 	if dryRuns != 1 || writes != 0 {
 		t.Errorf("dry runs %d, writes %d", dryRuns, writes)

@@ -186,3 +186,96 @@ func TestClient_OneAtATime(t *testing.T) {
 		t.Errorf("Get while the slot is taken = %v, want ErrUnavailable", err)
 	}
 }
+
+// Audit S-033: each abandoned request kept its slot, and pushed the next ones back by as much.
+func TestClient_AbandonedRequestsCostNothing(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("ok")) }))
+	defer srv.Close()
+	c := NewClient("test-agent")
+	c.Throttle(strings.TrimPrefix(srv.URL, "http://"), 200*time.Millisecond)
+	ctx := context.Background()
+	start := time.Now()
+	if _, err := c.Get(ctx, srv.URL+"/first"); err != nil {
+		t.Fatal(err)
+	}
+	var wg sync.WaitGroup
+	for i := range 20 {
+		wg.Go(func() {
+			gone, cancel := context.WithCancel(ctx)
+			time.AfterFunc(20*time.Millisecond, cancel)
+			if _, err := c.Get(gone, srv.URL+"/gone"+strconv.Itoa(i)); !errors.Is(err, ErrUnavailable) {
+				t.Errorf("abandoned request: %v", err)
+			}
+		})
+	}
+	wg.Wait()
+	if _, err := c.Get(ctx, srv.URL+"/next"); err != nil {
+		t.Fatal(err)
+	}
+	if d := time.Since(start); d > 2*time.Second { // 200 ms expected, more than 4 s when each one keeps its slot
+		t.Errorf("the next request left after %s", d)
+	}
+}
+
+// Audit S-035: 256 answers of 20 MiB each fitted in the cache.
+func TestClient_CacheBudget(t *testing.T) {
+	calls := map[string]int{}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls[r.URL.Path]++
+		n, _ := strconv.Atoi(r.URL.Query().Get("n"))
+		_, _ = w.Write([]byte(strings.Repeat("x", n)))
+	}))
+	defer srv.Close()
+	c := NewClient("test-agent")
+	now := time.Date(2026, 12, 28, 12, 0, 0, 0, time.UTC)
+	c.now = func() time.Time { return now }
+	c.MaxCache, c.MaxCacheBody = 100, 40
+	get := func(path string, n int) {
+		t.Helper()
+		now = now.Add(time.Second)
+		if b, err := c.Get(context.Background(), srv.URL+path+"?n="+strconv.Itoa(n)); err != nil || len(b) != n {
+			t.Fatalf("%s: %d bytes, %v", path, len(b), err)
+		}
+	}
+	get("/big", 41)
+	get("/big", 41)
+	if calls["/big"] != 2 || c.cached != 0 {
+		t.Errorf("answer over MaxCacheBody: %d calls, %d bytes kept", calls["/big"], c.cached)
+	}
+	for _, p := range []string{"/a", "/b", "/c"} {
+		get(p, 40)
+		if c.cached > c.MaxCache {
+			t.Errorf("%d bytes kept, %d at most", c.cached, c.MaxCache)
+		}
+	}
+	get("/c", 40)
+	get("/a", 40) // the oldest one made room for /c
+	if calls["/c"] != 1 || calls["/a"] != 2 || c.cached != 80 {
+		t.Errorf("calls %v, %d bytes", calls, c.cached)
+	}
+	// The expired answers leave without another request.
+	now = now.Add(c.TTL + time.Second)
+	c.mu.Lock()
+	c.sweep()
+	c.mu.Unlock()
+	if len(c.cache) != 0 || c.cached != 0 {
+		t.Errorf("after the sweep: %d answers, %d bytes", len(c.cache), c.cached)
+	}
+}
+
+func TestClient_SweepIsScheduled(t *testing.T) {
+	c := NewClient("test-agent")
+	c.TTL = time.Nanosecond
+	c.sweepDelay = time.Millisecond
+	c.store("u", []byte("body"))
+	for range 200 {
+		c.mu.Lock()
+		n := len(c.cache)
+		c.mu.Unlock()
+		if n == 0 {
+			return
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	t.Error("an expired answer is still there")
+}

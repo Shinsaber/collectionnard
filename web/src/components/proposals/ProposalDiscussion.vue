@@ -28,6 +28,15 @@
         </div>
       </li>
     </ol>
+    <ElPagination
+      v-if="total > PER_PAGE"
+      class="justify-end"
+      layout="prev, pager, next"
+      :total="total"
+      :page-size="PER_PAGE"
+      :current-page="page"
+      @current-change="(p: number) => ((page = p), load())"
+    />
     <form v-if="canWrite" class="flex flex-col gap-2" @submit.prevent="send">
       <label :for="id" class="sr-only">{{
         t("proposals.discussion.placeholder")
@@ -65,6 +74,8 @@ import LoadError from "@/components/common/LoadError.vue";
 import UserAvatar from "@/components/account/UserAvatar.vue";
 import type { ProposalComment } from "@/api/types";
 
+const PER_PAGE = 50;
+
 const props = defineProps<{ proposalId: string; canWrite: boolean }>();
 const emit = defineEmits<{ posted: [] }>();
 const { t } = useI18n();
@@ -73,6 +84,8 @@ const { notifyError } = useNotify();
 const id = useId();
 
 const comments = ref<ProposalComment[]>([]);
+const total = ref(0);
+const page = ref(1);
 const body = ref("");
 const sending = ref(false);
 useLeaveGuard(
@@ -81,16 +94,23 @@ useLeaveGuard(
 );
 
 const { loading, error, load } = useLoad(async () => {
-  comments.value = await proposalApi.comments(props.proposalId);
+  const res = await proposalApi.comments(props.proposalId, {
+    page: page.value,
+    per_page: PER_PAGE,
+  });
+  comments.value = res.data;
+  total.value = res.total;
 });
 
 async function send() {
   sending.value = true;
   try {
-    const c = await proposalApi.comment(props.proposalId, body.value.trim());
-    comments.value = [...comments.value, c];
+    await proposalApi.comment(props.proposalId, body.value.trim());
     body.value = "";
     emit("posted");
+    // Le message est le dernier du fil : sa page.
+    page.value = Math.ceil((total.value + 1) / PER_PAGE);
+    await load();
   } catch (e) {
     notifyError(e);
   } finally {

@@ -71,6 +71,8 @@ func TestParseFiltersErrors(t *testing.T) {
 		"op not for kind":     {"attr.title.gte": {"a"}},
 		"contains on integer": {"attr.start_year.contains": {"1"}},
 		"not an integer":      {"attr.start_year": {"abc"}},
+		"NaN (audit Q-043)":   {"attr.price": {"NaN"}},
+		"infinity":            {"attr.price.lte": {"+Inf"}},
 		"not a boolean":       {"attr.owned": {"maybe"}},
 		"gallery":             {"attr.images": {"x"}},
 		"i18n equality":       {"attr.synopsis": {"x"}},

@@ -75,7 +75,7 @@ describe("ProposalDetailView", () => {
     setActivePinia(createPinia());
     Object.values(api).forEach((m) => m.mockReset());
     api.get.mockResolvedValue(proposal);
-    api.comments.mockResolvedValue([]);
+    api.comments.mockResolvedValue({ data: [], total: 0 });
     api.conflicts.mockResolvedValue([
       {
         kind: "item",
@@ -146,7 +146,7 @@ describe("ProposalDetailView — refus", () => {
     setActivePinia(createPinia());
     Object.values(api).forEach((m) => m.mockReset());
     api.get.mockResolvedValue(proposal);
-    api.comments.mockResolvedValue([]);
+    api.comments.mockResolvedValue({ data: [], total: 0 });
     api.conflicts.mockResolvedValue([]);
     api.reject.mockResolvedValue({ ...proposal, status: "rejected" });
     document.body.innerHTML = "";

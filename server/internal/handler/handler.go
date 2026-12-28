@@ -42,8 +42,11 @@ type Handler struct {
 	uploads uploadQuota // hourly quota of POST /uploads per account (upload_quota.go)
 	files   uploadFiles // placement of the uploaded files (upload_files.go, audit Q-030)
 	thumbs  thumbGate   // decodings of thumbnails in flight (thumbnail.go)
-	rates   hourlyLimit // hourly limits of the social writes per account (rate.go)
-	notices *pow.Issuer // proof of work of the public notices (notice.go)
+	rates   hourlyLimit // hourly limits of the writes per account (rate.go)
+	// What an account runs at once (gate.go): requests to the external sources, imports of a collection.
+	externals accountGate
+	imports   accountGate
+	notices   *pow.Issuer // proof of work of the public notices (notice.go)
 	// Notices accepted per address and per day (audit S-024, notice.go).
 	noticesDaily *middleware.RateLimiter
 	// Attempts of POST /auth/login per username, whatever the address (audit S-016, auth.go).
@@ -53,6 +56,7 @@ type Handler struct {
 func New(s store.Store, auth *middleware.Auth, cfg *config.Config) *Handler {
 	fetch := external.NewClient(cfg.ExternalUserAgent)
 	h := &Handler{Store: s, Auth: auth, Config: cfg, notices: newNoticeIssuer(cfg.JWTSecret),
+		externals: accountGate{max: externalAtOnce}, imports: accountGate{max: importsAtOnce},
 		loginNames:   middleware.NewRateLimiter(cfg.LoginRateLimit, loginNameWindow),
 		noticesDaily: middleware.NewRateLimiter(noticeDailyLimit, 24*time.Hour), Connectors: []external.Connector{
 			connectors.New(s, fetch),
@@ -536,12 +540,10 @@ func parsePagination(r *http.Request) model.Pagination {
 }
 
 // parsePaginationDefault reads page and per_page, with the given page size when per_page
-// is absent; per_page never exceeds maxPerPage.
+// is absent; page and per_page never exceed maxPage and maxPerPage.
 func parsePaginationDefault(r *http.Request, def int) model.Pagination {
 	page, _ := strconv.Atoi(r.URL.Query().Get("page"))
-	if page < 1 {
-		page = 1
-	}
+	page = min(max(page, 1), maxPage)
 	perPage, _ := strconv.Atoi(r.URL.Query().Get("per_page"))
 	if perPage < 1 {
 		perPage = def
@@ -556,6 +558,8 @@ const (
 	defaultPerPage  = 20
 	maxPerPage      = 100
 	maxSearchLength = 200
+	// maxPage keeps the offset of a page far from an overflow (audit Q-043): past the last page, a list is empty.
+	maxPage = 1_000_000
 )
 
 // parseOptionalUUID reads an optional UUID query parameter. An absent parameter
@@ -588,6 +592,8 @@ func handleStoreError(w http.ResponseWriter, r *http.Request, err error) {
 		respondError(w, http.StatusNotFound, "not_found", "resource not found")
 	case errors.Is(err, store.ErrConflict):
 		respondError(w, http.StatusConflict, "conflict", "resource already exists")
+	case store.UnstorableText(err) != "":
+		respondValidationError(w, store.UnstorableText(err), nil)
 	default:
 		respondInternal(w, r, err, "internal error")
 	}

@@ -11,12 +11,16 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/shinsaber/colec/internal/external"
 )
 
 // DefaultBaseURL is the SRU endpoint of the general catalogue.
 const DefaultBaseURL = "https://catalogue.bnf.fr/api/SRU"
+
+// Spacing between two requests: the BnF publishes no limit; five a second, whoever asks, stays polite (audit S-033).
+const Spacing = 200 * time.Millisecond
 
 // pageSize is the number of records asked per SRU call (the server accepts 1000).
 const pageSize = 500
@@ -26,7 +30,9 @@ type Client struct {
 	BaseURL string
 }
 
+// New returns a client of the general catalogue; it sets the spacing of fetch for that host.
 func New(fetch *external.Client) *Client {
+	fetch.Throttle("catalogue.bnf.fr", Spacing)
 	return &Client{Fetch: fetch, BaseURL: DefaultBaseURL}
 }
 

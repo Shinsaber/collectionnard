@@ -5,7 +5,9 @@
 package model
 
 import (
+	"bytes"
 	"encoding/json"
+	"fmt"
 	"math"
 	"reflect"
 	"slices"
@@ -332,6 +334,31 @@ type CollectionItemUpdate struct {
 
 // MaxBatch bounds the items or lots of one batch action.
 const MaxBatch = 500
+
+// Bounds of what an account keeps in its collections, whatever the type
+// (docs/decisions.md § 12, « Seuils à revoir quand l'instance grandit »).
+const (
+	// MaxLotAttributes is the size in bytes of the attributes of a lot (audit
+	// S-032): a page of a public collection returns those of a hundred lots.
+	MaxLotAttributes = 16 << 10
+	// MaxImportEntries is the number of entries of an imported collection (audit S-034).
+	MaxImportEntries = 20_000
+)
+
+// ErrLotAttributesTooLarge: the attributes of a lot exceed MaxLotAttributes.
+var ErrLotAttributesTooLarge = fmt.Errorf("the attributes of a lot take %d bytes at most", MaxLotAttributes)
+
+// CheckLotAttributes refuses attributes over MaxLotAttributes, as they are stored: without the blanks of the request.
+func CheckLotAttributes(attrs json.RawMessage) error {
+	if len(attrs) <= MaxLotAttributes {
+		return nil
+	}
+	var compact bytes.Buffer
+	if json.Compact(&compact, attrs) != nil || compact.Len() > MaxLotAttributes {
+		return ErrLotAttributesTooLarge
+	}
+	return nil
+}
 
 // CollectionItemsAdd adds several items at once, one new lot each, with the same attributes and quantity.
 type CollectionItemsAdd struct {

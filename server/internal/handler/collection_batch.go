@@ -2,6 +2,7 @@ package handler
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 
@@ -40,9 +41,18 @@ func respondFieldError(w http.ResponseWriter, field, reason string) {
 	respondValidationError(w, field+": "+reason, map[string]any{"fields": map[string]string{field: reason}})
 }
 
-// validContext answers 422 when attrs do not match the schema of a collection type.
+// checkContext checks the attributes of a lot: their size first, whatever the schema (model.CheckLotAttributes, audit
+// S-032), then the schema of the collection type.
+func checkContext(ct *model.CollectionType, attrs json.RawMessage) error {
+	if err := model.CheckLotAttributes(attrs); err != nil {
+		return err
+	}
+	return validator.ValidateAttributes(ct.AttributesSchema, attrs)
+}
+
+// validContext answers 422 when checkContext refuses attrs.
 func validContext(w http.ResponseWriter, ct *model.CollectionType, attrs json.RawMessage) bool {
-	if err := validator.ValidateAttributes(ct.AttributesSchema, attrs); err != nil {
+	if err := checkContext(ct, attrs); err != nil {
 		respondContextError(w, err)
 		return false
 	}
@@ -50,6 +60,10 @@ func validContext(w http.ResponseWriter, ct *model.CollectionType, attrs json.Ra
 }
 
 func respondContextError(w http.ResponseWriter, err error) {
+	if errors.Is(err, model.ErrLotAttributesTooLarge) {
+		respondError(w, http.StatusUnprocessableEntity, "attributes_too_large", err.Error())
+		return
+	}
 	respondValidationError(w, "attributes do not match the collection type schema", map[string]any{
 		"fields": validator.FormatValidationError(err),
 	})
@@ -77,7 +91,7 @@ func (h *Handler) AddItemsToCollection(w http.ResponseWriter, r *http.Request) {
 		handleStoreError(w, r, err)
 		return
 	}
-	if !validContext(w, ct, in.Attributes) {
+	if !validContext(w, ct, in.Attributes) || h.limitedLots(w, r, len(in.ItemIDs)) {
 		return
 	}
 	limited := *col
@@ -114,9 +128,12 @@ func (h *Handler) UpdateCollectionLots(w http.ResponseWriter, r *http.Request) {
 		handleStoreError(w, r, err)
 		return
 	}
+	if h.limitedLots(w, r, len(in.LotIDs)) {
+		return
+	}
 	var invalid error
 	n, err := h.Store.UpdateCollectionLots(r.Context(), col.ID, in, func(attrs json.RawMessage) error {
-		invalid = validator.ValidateAttributes(ct.AttributesSchema, attrs)
+		invalid = checkContext(ct, attrs)
 		return invalid
 	})
 	switch {
@@ -177,6 +194,9 @@ func (h *Handler) MoveCollectionLots(w http.ResponseWriter, r *http.Request) {
 		if !validContext(w, ct, to.Attributes) {
 			return
 		}
+	}
+	if h.limitedLots(w, r, len(in.LotIDs)) {
+		return
 	}
 	n, err := h.Store.MoveCollectionLots(r.Context(), col.ID, in.LotIDs, to)
 	if err != nil {

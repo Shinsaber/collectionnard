@@ -527,6 +527,10 @@ func (h *Handler) AcceptProposal(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	in.Comment = strings.TrimSpace(in.Comment)
+	if utf8.RuneCountInString(in.Comment) > maxProposalText {
+		respondError(w, http.StatusBadRequest, "bad_request", "comment: 10000 characters at most")
+		return
+	}
 	me := middleware.GetUserID(r.Context())
 	if p.Kind != model.ProposalCatalog {
 		updated, err := h.Store.ReviewProposal(r.Context(), p.ID, model.ProposalAccepted, me, in.Comment)
@@ -630,12 +634,13 @@ func (h *Handler) ListProposalComments(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	list, err := h.Store.ListProposalComments(r.Context(), p.ID)
+	pg := parsePagination(r)
+	list, total, err := h.Store.ListProposalComments(r.Context(), p.ID, pg)
 	if err != nil {
 		handleStoreError(w, r, err)
 		return
 	}
-	respondJSON(w, http.StatusOK, list)
+	respondJSON(w, http.StatusOK, model.NewPaginatedResponse(list, total, pg))
 }
 
 func (h *Handler) CreateProposalComment(w http.ResponseWriter, r *http.Request) {
@@ -659,11 +664,16 @@ func (h *Handler) CreateProposalComment(w http.ResponseWriter, r *http.Request) 
 		respondError(w, http.StatusBadRequest, "bad_request", "body: 1 to 10000 characters")
 		return
 	}
-	c, err := h.Store.CreateProposalComment(r.Context(), p.ID, middleware.GetUserID(r.Context()), in.Body)
+	if h.limited(w, r, "comments", rateComments) {
+		return
+	}
+	me := middleware.GetUserID(r.Context())
+	c, err := h.Store.CreateProposalComment(r.Context(), p.ID, me, in.Body)
 	if err != nil {
 		handleStoreError(w, r, err)
 		return
 	}
+	h.trace(r, me, model.TraceProposalComment, model.TraceCreate, c.ID.String())
 	h.notifyComment(r, p)
 	respondJSON(w, http.StatusCreated, c)
 }

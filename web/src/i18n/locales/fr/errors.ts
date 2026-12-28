@@ -62,6 +62,10 @@ export default {
     invalid_quantity:
       "Quantité impossible : de 1 à 100 000 exemplaires, et un lot scindé en garde au moins un",
     lot_lent: "Un de ces lots est prêté : terminez ses prêts d'abord.",
+    attributes_too_large:
+      "Les détails de cet exemplaire sont trop longs (16 Kio au plus) : raccourcissez-les.",
+    import_running:
+      "Un import est déjà en cours sur votre compte : attendez qu'il se termine.",
     lots_not_mergeable:
       "Seuls deux lots différents du même item peuvent fusionner",
     account_disabled:

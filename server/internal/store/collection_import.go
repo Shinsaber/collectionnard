@@ -25,6 +25,10 @@ func (s *PgStore) ImportCollection(ctx context.Context, userID uuid.UUID, exp *m
 			exp.Format, exp.Version, model.CollectionFormat, model.ExportVersion))
 		return rep, nil
 	}
+	if n := len(exp.Items); n > model.MaxImportEntries {
+		rep.Fail(model.EntityFile, -1, nil, fmt.Sprintf("too many entries: %d (at most %d)", n, model.MaxImportEntries))
+		return rep, nil
+	}
 	head := exp.Collection
 	if head.Name == "" {
 		rep.Fail(model.EntityCollection, -1, nil, "collection name is required")
@@ -148,6 +152,49 @@ func freeCollectionName(ctx context.Context, tx pgx.Tx, userID, target uuid.UUID
 	}
 }
 
+// existingLots are the lots of the collection an import updates, by id and by
+// item: matching an entry does not go through the whole collection (audit S-034).
+type existingLots struct {
+	item   map[uuid.UUID]uuid.UUID   // lot → item, for the lots not claimed yet
+	byItem map[uuid.UUID][]uuid.UUID // item → its lots, oldest first
+	next   map[uuid.UUID]int         // item → first of its lots that may be free
+}
+
+func collectLots(rows pgx.Rows) (*existingLots, error) {
+	l := &existingLots{item: map[uuid.UUID]uuid.UUID{}, byItem: map[uuid.UUID][]uuid.UUID{}, next: map[uuid.UUID]int{}}
+	var id, item uuid.UUID
+	_, err := pgx.ForEachRow(rows, []any{&id, &item}, func() error {
+		l.item[id] = item
+		l.byItem[item] = append(l.byItem[item], id)
+		return nil
+	})
+	return l, err
+}
+
+// present tells whether the collection held a lot of the item before the import.
+func (l *existingLots) present(item uuid.UUID) bool { return len(l.byItem[item]) > 0 }
+
+// claim returns the lot an entry updates, once: the lot of its id when it is of
+// the same item or, for an entry without id, the oldest lot of its item left.
+func (l *existingLots) claim(e model.CollectionExportItem) (uuid.UUID, bool) {
+	if e.ID != uuid.Nil {
+		if item, ok := l.item[e.ID]; !ok || item != e.ItemID {
+			return uuid.Nil, false
+		}
+		delete(l.item, e.ID)
+		return e.ID, true
+	}
+	for ids := l.byItem[e.ItemID]; l.next[e.ItemID] < len(ids); {
+		id := ids[l.next[e.ItemID]]
+		l.next[e.ItemID]++
+		if _, free := l.item[id]; free {
+			delete(l.item, id)
+			return id, true
+		}
+	}
+	return uuid.Nil, false
+}
+
 func (s *PgStore) importCollectionItems(ctx context.Context, tx pgx.Tx, rep *model.ImportReport,
 	collectionID, ctID uuid.UUID, schema json.RawMessage, entries []model.CollectionExportItem) error {
 	im := &importer{s: s, tx: tx, rep: rep}
@@ -208,27 +255,9 @@ func (s *PgStore) importCollectionItems(ctx context.Context, tx pgx.Tx, rep *mod
 	if err != nil {
 		return err
 	}
-	type lot struct{ id, item uuid.UUID }
-	lots, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (lot, error) {
-		var l lot
-		err := row.Scan(&l.id, &l.item)
-		return l, err
-	})
+	lots, err := collectLots(rows)
 	if err != nil {
 		return err
-	}
-	present := make([]uuid.UUID, 0, len(lots))
-	for _, l := range lots {
-		present = append(present, l.item)
-	}
-	claimed := make(map[uuid.UUID]bool, len(lots))
-	match := func(e model.CollectionExportItem) (uuid.UUID, bool) {
-		for _, l := range lots {
-			if !claimed[l.id] && l.item == e.ItemID && (e.ID == uuid.Nil || l.id == e.ID) {
-				return l.id, true
-			}
-		}
-		return uuid.Nil, false
 	}
 
 	const update = `
@@ -254,17 +283,19 @@ func (s *PgStore) importCollectionItems(ctx context.Context, tx pgx.Tx, rep *mod
 				return 0, rowError("lot listed twice in the file")
 			case itemType[e.ItemID] == uuid.Nil:
 				return 0, rowError("unknown item_id (not in the catalogue)")
-			case len(allowed) > 0 && !slices.Contains(allowed, itemType[e.ItemID]) && !slices.Contains(present, e.ItemID):
+			case len(allowed) > 0 && !slices.Contains(allowed, itemType[e.ItemID]) && !lots.present(e.ItemID):
 				return 0, rowError("item type not allowed by the collection type")
 			case quantity < 1 || quantity > model.MaxQuantity:
 				return 0, rowError(fmt.Sprintf("quantity must be between 1 and %d", model.MaxQuantity))
 			}
 			attrs := emptyObject(e.Attributes)
+			if err := model.CheckLotAttributes(attrs); err != nil {
+				return 0, err
+			}
 			if err := validateAttrs(schema, attrs); err != nil {
 				return 0, err
 			}
-			if id, ok := match(e); ok {
-				claimed[id] = true
+			if id, ok := lots.claim(e); ok {
 				keep = append(keep, id)
 				// Same lock and same guard as UpdateCollectionItem: never under the copies on loan (audit S-013).
 				if _, err := sp.Exec(ctx, `SELECT 1 FROM collection_items WHERE id = $1 FOR UPDATE`, id); err != nil {

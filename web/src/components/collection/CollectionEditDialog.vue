@@ -14,6 +14,7 @@
         <ElInput
           id="col-name"
           v-model="form.name"
+          maxlength="255"
           :placeholder="t('collections.list.namePlaceholder')"
         />
       </div>

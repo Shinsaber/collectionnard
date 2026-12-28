@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -338,8 +339,21 @@ func TestProposal_Update(t *testing.T) {
 	if _, err := s.CreateProposalComment(ctx, uuid.New(), mod.ID, "?"); !errors.Is(err, store.ErrNotFound) {
 		t.Errorf("comment on an unknown proposal: %v", err)
 	}
-	if got, err := s.ListProposalComments(ctx, p.ID); err != nil || got == nil || len(got) != 0 {
+	if got, total, err := s.ListProposalComments(ctx, p.ID, model.Pagination{Page: 1, PerPage: 20}); err != nil || got == nil || len(got) != 0 || total != 0 {
 		t.Errorf("no comment yet: %v %v", got, err)
+	}
+	// Audit S-040: read by pages, and everyone who wrote is told of the next message, whatever the page.
+	for i, by := range []uuid.UUID{author.ID, mod.ID, author.ID} {
+		c, err := s.CreateProposalComment(ctx, p.ID, by, strconv.Itoa(i))
+		if err != nil || c.AuthorID != by || c.Body != strconv.Itoa(i) || c.Author.Username == "" {
+			t.Fatalf("comment %d: %+v %v", i, c, err)
+		}
+	}
+	if got, total, err := s.ListProposalComments(ctx, p.ID, model.Pagination{Page: 2, PerPage: 2}); err != nil || total != 3 || len(got) != 1 || got[0].Body != "2" {
+		t.Errorf("second page: %+v, %d, %v", got, total, err)
+	}
+	if ids, err := s.ProposalCommenters(ctx, p.ID); err != nil || len(ids) != 2 || !slices.Contains(ids, author.ID) || !slices.Contains(ids, mod.ID) {
+		t.Errorf("commenters: %v %v", ids, err)
 	}
 	if _, err := s.WithdrawProposal(ctx, p.ID); err != nil {
 		t.Fatal(err)

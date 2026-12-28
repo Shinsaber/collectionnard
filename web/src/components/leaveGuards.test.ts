@@ -56,7 +56,7 @@ vi.mock("@/api/client", () => ({
     create: async () => ({}),
   },
   proposalApi: {
-    comments: async () => [],
+    comments: async () => ({ data: [], total: 0 }),
     conflicts: async () => [],
     get: async () => ({
       id: "p1",

@@ -146,7 +146,8 @@ type MockStore struct {
 	CountProposalsToReviewFn     func(ctx context.Context, reviewerID uuid.UUID) (int, error)
 	EntitySnapshotFn             func(ctx context.Context, itemIDs, relationIDs []uuid.UUID) (*model.ProposalBase, error)
 	ItemRefsFn                   func(ctx context.Context, ids []uuid.UUID, lang string) ([]model.ProposalItemRef, error)
-	ListProposalCommentsFn       func(ctx context.Context, proposalID uuid.UUID) ([]model.ProposalComment, error)
+	ListProposalCommentsFn       func(ctx context.Context, proposalID uuid.UUID, pg model.Pagination) ([]model.ProposalComment, int, error)
+	ProposalCommentersFn         func(ctx context.Context, proposalID uuid.UUID) ([]uuid.UUID, error)
 	CreateProposalCommentFn      func(ctx context.Context, proposalID, authorID uuid.UUID, body string) (*model.ProposalComment, error)
 	CreateNotificationsFn        func(ctx context.Context, userIDs []uuid.UUID, kind string, payload any) error
 	ListNotificationsFn          func(ctx context.Context, userID uuid.UUID, pg model.Pagination) ([]model.Notification, int, int, error)

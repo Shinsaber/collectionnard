@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"net/url"
 	"sort"
 	"strconv"
@@ -256,7 +257,7 @@ func coerce(p Property, kind Kind, op Op, s string) (any, error) {
 		return n, nil
 	case "number":
 		f, err := strconv.ParseFloat(s, 64)
-		if err != nil {
+		if err != nil || math.IsNaN(f) || math.IsInf(f, 0) { // JSON has neither (audit Q-043)
 			return nil, errors.New("number expected")
 		}
 		return f, nil

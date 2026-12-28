@@ -338,7 +338,8 @@ type Store interface {
 	EntitySnapshot(ctx context.Context, itemIDs, relationIDs []uuid.UUID) (*model.ProposalBase, error)
 	// ItemRefs names the given items that exist, in the language lang.
 	ItemRefs(ctx context.Context, ids []uuid.UUID, lang string) ([]model.ProposalItemRef, error)
-	ListProposalComments(ctx context.Context, proposalID uuid.UUID) ([]model.ProposalComment, error)
+	ListProposalComments(ctx context.Context, proposalID uuid.UUID, pg model.Pagination) ([]model.ProposalComment, int, error)
+	ProposalCommenters(ctx context.Context, proposalID uuid.UUID) ([]uuid.UUID, error)
 	CreateProposalComment(ctx context.Context, proposalID, authorID uuid.UUID, body string) (*model.ProposalComment, error)
 
 	// Notifications (P4-3c)

@@ -698,9 +698,11 @@ export const proposalApi = {
     http
       .post<Proposal>(`/proposals/${id}/request-changes`, { comment })
       .then((r) => r.data),
-  comments: (id: string) =>
+  comments: (id: string, params: PaginationParams) =>
     http
-      .get<ProposalComment[]>(`/proposals/${id}/comments`)
+      .get<PaginatedResponse<ProposalComment>>(`/proposals/${id}/comments`, {
+        params,
+      })
       .then((r) => r.data),
   comment: (id: string, body: string) =>
     http

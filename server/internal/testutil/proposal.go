@@ -95,11 +95,18 @@ func (m *MockStore) ItemRefs(ctx context.Context, ids []uuid.UUID, lang string) 
 	return nil, nil
 }
 
-func (m *MockStore) ListProposalComments(ctx context.Context, proposalID uuid.UUID) ([]model.ProposalComment, error) {
+func (m *MockStore) ListProposalComments(ctx context.Context, proposalID uuid.UUID, pg model.Pagination) ([]model.ProposalComment, int, error) {
 	if m.ListProposalCommentsFn != nil {
-		return m.ListProposalCommentsFn(ctx, proposalID)
+		return m.ListProposalCommentsFn(ctx, proposalID, pg)
 	}
-	return []model.ProposalComment{}, nil
+	return []model.ProposalComment{}, 0, nil
+}
+
+func (m *MockStore) ProposalCommenters(ctx context.Context, proposalID uuid.UUID) ([]uuid.UUID, error) {
+	if m.ProposalCommentersFn != nil {
+		return m.ProposalCommentersFn(ctx, proposalID)
+	}
+	return nil, nil
 }
 
 func (m *MockStore) CreateProposalComment(ctx context.Context, proposalID, authorID uuid.UUID, body string) (*model.ProposalComment, error) {
