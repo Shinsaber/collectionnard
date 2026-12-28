@@ -66,7 +66,7 @@
         {{ t("articles.form.moderated") }}
       </p>
       <div class="flex justify-end gap-2">
-        <ElButton @click="editing = false">{{ t("common.cancel") }}</ElButton>
+        <ElButton @click="guard.close()">{{ t("common.cancel") }}</ElButton>
         <ElButton
           type="primary"
           native-type="submit"
@@ -81,6 +81,7 @@
     </form>
 
     <AppSpinner v-if="loading" />
+    <LoadError v-else-if="error" :error="error" @retry="load" />
     <template v-else>
       <p
         v-if="articles.length === 0"
@@ -93,7 +94,7 @@
         :key="a.id"
         :article="a"
         :can-write="auth.isAuthenticated"
-        @edit="startEdit(a)"
+        @edit="guard.beforeClose(() => startEdit(a))"
         @remove="remove(a)"
         @blocked="load"
       />
@@ -117,11 +118,16 @@ import { onMounted, reactive, ref, useId, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { articleApi } from "@/api/client";
 import { useAuthStore } from "@/stores/auth";
+import { useCloseGuard } from "@/composables/useCloseGuard";
 import { useConfirmDialog } from "@/composables/useConfirmDialog";
+import { useDirty } from "@/composables/useDirty";
 import { useLang } from "@/composables/useLang";
+import { useLeaveGuard } from "@/composables/useLeaveGuard";
+import { useLoad } from "@/composables/useLoad";
 import { useNotify } from "@/composables/useNotify";
 import { LANGS, LANG_FLAGS, LANG_NAMES } from "@/i18n/langs";
 import AppSpinner from "@/components/common/AppSpinner.vue";
+import LoadError from "@/components/common/LoadError.vue";
 import ArticleCard from "./ArticleCard.vue";
 import type { Article, ArticleWrite } from "@/api/types";
 
@@ -140,7 +146,6 @@ const uid = useId();
 const articles = ref<Article[]>([]);
 const total = ref(0);
 const page = ref(1);
-const loading = ref(true);
 const editing = ref(false);
 const editingId = ref<string | null>(null);
 const saving = ref(false);
@@ -151,26 +156,27 @@ const form = reactive<ArticleWrite>({
   lang: lang.value,
 });
 
-async function load() {
-  loading.value = true;
-  try {
-    const res = await articleApi.list(props.itemId, {
-      page: page.value,
-      per_page: PER_PAGE,
-    });
+const { dirty, markClean } = useDirty(() => form);
+const writing = () => editing.value && dirty.value;
+const guard = useCloseGuard(writing, () => (editing.value = false));
+useLeaveGuard(writing, () => t("common.leaveGuard.unsent"));
+
+const { loading, error, load } = useLoad(async () => {
+  const res = await articleApi.list(props.itemId, {
+    page: page.value,
+    per_page: PER_PAGE,
+  });
+  return () => {
     articles.value = res.data;
     total.value = res.total;
     emit("count", res.total);
-  } catch (e) {
-    notifyError(e);
-  } finally {
-    loading.value = false;
-  }
-}
+  };
+});
 
 function startNew() {
   Object.assign(form, { title: "", url: "", message: "", lang: lang.value });
   editingId.value = null;
+  markClean();
   editing.value = true;
 }
 
@@ -182,6 +188,7 @@ function startEdit(a: Article) {
     lang: a.lang,
   });
   editingId.value = a.id;
+  markClean();
   editing.value = true;
 }
 
@@ -222,6 +229,11 @@ async function remove(a: Article) {
 onMounted(load);
 watch(
   () => props.itemId,
-  () => ((page.value = 1), load()),
+  () => {
+    // Le formulaire resté ouvert enverrait l'article sur la nouvelle fiche.
+    editing.value = false;
+    page.value = 1;
+    void load();
+  },
 );
 </script>

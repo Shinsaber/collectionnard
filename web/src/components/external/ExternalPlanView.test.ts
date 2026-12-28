@@ -6,6 +6,9 @@ import { defaultSelection, type Overrides } from "@/lib/externalPlan";
 import { useMetaTypes } from "@/stores/metaTypes";
 import fixtures from "../../../tests/fixtures/seed-schemas.json";
 import { dragonBallPlan } from "../../../tests/fixtures/external-plan";
+import { folioPlan } from "../../../tests/fixtures/folio-plan";
+import { freaksPlan, ROUGE_EDITION } from "../../../tests/fixtures/freaks-plan";
+import ExternalPlacementDialog from "./ExternalPlacementDialog.vue";
 
 vi.mock("@/api/client", () => {
   const list = (prefix: string) => async () => {
@@ -16,6 +19,7 @@ vi.mock("@/api/client", () => {
   };
   return {
     extractApiError: () => ({ message: "" }),
+    itemApi: { list: async () => ({ data: [], total: 0 }) },
     itemTypeApi: { list: list("b") },
     relationTypeApi: { list: list("c") },
   };
@@ -23,7 +27,7 @@ vi.mock("@/api/client", () => {
 
 import ExternalPlanView from "./ExternalPlanView.vue";
 
-const REPRINT = "bnf:cb43462118n"; // tome 2 réimprimé, décoché par défaut
+const REPRINT = "bnf:cb43462118n"; // autre notice au numéro 2, décoché par défaut
 const VOLUMES = ["bnf:cb356004006", "bnf:cb356004068", REPRINT];
 const selected = defaultSelection(dragonBallPlan);
 
@@ -96,12 +100,56 @@ describe("ExternalPlanView", () => {
     expect(text).toContain("Édition : Dragon Ball");
     expect(text).toContain("Tomes (3)");
     expect(w.findAll('[data-test="plan-edition"]')).toHaveLength(1);
-    // Rôles de la relation au parent, traduits (x-enum-labels de created_by).
-    expect(rowOf(w, "Akira Toriyama").text()).toContain("Auteur, Dessinateur");
+    // Rôles de la relation au parent, traduits (x-enum-labels de credited).
+    expect(rowOf(w, "Akira Toriyama").text()).toContain("Auteur, Dessin");
     expect(rowOf(w, "Glénat").text()).toContain("À compléter");
-    expect(rowOf(w, "2. Dragon Ball").text()).toContain("Réimpression");
+    expect(rowOf(w, "2. Dragon Ball").text()).toContain("Même numéro");
+    // Rang porté par le lien : le numéro d'un épisode n'est que là. Pas sur l'œuvre ni ses auteurs.
+    expect(rowOf(w, "1. Sangoku").find('[data-test="node-rank"]').text()).toBe(
+      "#1",
+    );
+    expect(
+      rowOf(w, "Akira Toriyama").find('[data-test="node-rank"]').exists(),
+    ).toBe(false);
     expect(w.find('[data-test="plan-count"]').text()).toBe(
       "Sélection : 6 / 7 (dont 5 à écrire)",
+    );
+  });
+
+  // Décision du 2026-12-27 : un épisode au numéro incertain est décoché, et dit pourquoi.
+  it("signale un numéro à vérifier", async () => {
+    const w = await mountPlan();
+    await w.setProps({
+      plan: {
+        ...dragonBallPlan,
+        nodes: dragonBallPlan.nodes.map((n) =>
+          n.note ? { ...n, note: "numbering" as const } : n,
+        ),
+      },
+    });
+    expect(rowOf(w, "2. Dragon Ball").text()).toContain("Numéro à vérifier");
+  });
+
+  // Origine : relecture de la documentation de la 1.0. L'aperçu se fait sans TVmaze quand elle ne répond pas.
+  it("dit la source d'appoint qui n'a pas répondu", async () => {
+    const w = await mountPlan();
+    expect(w.find('[data-test="plan-unavailable"]').exists()).toBe(false);
+    await w.setProps({
+      plan: { ...dragonBallPlan, unavailable_sources: ["tvmaze"] },
+    });
+    const alert = w.get('[data-test="plan-unavailable"]');
+    expect(alert.find('[role="alert"]').exists()).toBe(true);
+    expect(alert.text()).toContain("TVmaze ne répond pas");
+  });
+
+  // Version 1.0, lot 8e.
+  it("montre la collection d'éditeur avec les premiers numéros de ses tomes", async () => {
+    const w = await mountPlan([]);
+    await w.setProps({ plan: folioPlan });
+    await flushPromises();
+    const row = rowOf(w, "Presses pocket");
+    expect(row.get('[data-test="node-rank"]').text()).toBe(
+      "#6097, 6098, 6099…",
     );
   });
 
@@ -175,5 +223,36 @@ describe("ExternalPlanView", () => {
       [{ "wikidata:Q208582": overrides["wikidata:Q208582"] }],
     ]);
     expect(w.emitted("update:modelValue")).toBeUndefined();
+  });
+
+  // Version 1.0, lot 8d.
+  it("montre l'œuvre de chaque édition et l'univers, et transmet le choix", async () => {
+    const w = await mountPlan();
+    // Un connecteur qui ne le propose pas n'en montre rien.
+    expect(w.find('[data-test="place-edition"]').exists()).toBe(false);
+
+    await w.setProps({
+      plan: freaksPlan,
+      modelValue: defaultSelection(freaksPlan),
+    });
+    const names = w
+      .findAll('[data-test="place-edition"] [data-test="placement-name"]')
+      .map((n) => n.text());
+    expect(names).toEqual(["Freaks' Squeele", "Rouge"]);
+    expect(w.get('[data-test="place-universe"]').text()).toContain(
+      "Freaks' Squeele",
+    );
+
+    const dialog = w.findComponent(ExternalPlacementDialog);
+    await w.findAll('[data-test="place-edition"] button')[1]!.trigger("click");
+    expect(dialog.props("edition")?.key).toBe(ROUGE_EDITION);
+    dialog.vm.$emit("save", {});
+    await w.get('[data-test="place-universe"] button').trigger("click");
+    expect(dialog.props("edition")).toBeNull();
+    dialog.vm.$emit("save", { title: "Label 619" });
+    expect(w.emitted("place")).toEqual([
+      [ROUGE_EDITION, {}],
+      [null, { title: "Label 619" }],
+    ]);
   });
 });

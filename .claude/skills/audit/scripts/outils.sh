@@ -4,6 +4,9 @@
 #   --depuis : borne basse pour les diffs (dernier audit) ; --rapide : sans build ni govulncheck ni tests.
 # Lecture seule sur le dépôt ; écrit uniquement dans <dossier-de-sortie>. Sortie : un fichier par mesure + RESUME.md.
 set -u
+# Hérité à « production », NODE_ENV fausse les mesures du front : Vue sans ses outils de test, outillage caché par npm
+# (audit Q-062).
+unset NODE_ENV
 ROOT=$(cd "$(dirname "$0")/../../../.." && pwd)
 OUT=${1:?dossier de sortie requis}; shift
 DEPUIS=""; RAPIDE=0
@@ -69,12 +72,14 @@ run npm-lint-openapi web npm run lint:openapi
 run npm-format web npm run format:check
 run npm-type-check web npm run type-check
 if [ $RAPIDE = 0 ]; then
-  # Tests, gardes G5 à G8 et couverture face aux planchers de vite.config.ts (rapport dans la sortie, pas sur disque).
-  run npm-test web npm run test:coverage -- --coverage.reporter=text-summary --coverage.reportsDirectory="$OUT/web-coverage"
+  # Tests, gardes et couverture face aux planchers de scripts/coverage-floors.mjs (rapport dans la sortie, pas sur disque).
+  # Les deux étapes de `npm run test:coverage`, à part : des options passées à ce script iraient au cliquet seul.
+  run npm-test web sh -c 'npx vitest run --coverage --coverage.reporter=text-summary --coverage.reporter=json-summary --coverage.reportsDirectory="$0" && node scripts/coverage-ratchet.mjs "$0/coverage-summary.json"' "$OUT/web-coverage"
   run npm-build web npm run build
 fi
-run npm-audit web npm audit --audit-level=high
-run npm-outdated web npm outdated
+# --include=dev : l'outillage aussi, quelle que soit la configuration de npm (« omit=dev » le cacherait sans le dire).
+run npm-audit web npm audit --audit-level=high --include=dev
+run npm-outdated web npm outdated --include=dev
 run npm-licences web node -e '
 const fs=require("fs");const p=require("./package.json");
 for (const [k,v] of Object.entries({...p.dependencies})) {
@@ -88,14 +93,18 @@ for (const [k,v] of Object.entries({...p.dependencies})) {
   for f in server/internal/*/testdata/*.txt; do
     [ -f "$f" ] && printf '%5d  %s\n' "$(sed 's/#.*//' "$f" | grep -c '|')" "$f"
   done
-  for f in web/tests/untested.json web/tests/oversized.json web/tests/fixtures-missing.json; do
+  for f in web/tests/untested.json web/tests/oversized.json web/tests/fixtures-missing.json web/tests/pagination.json web/tests/row-selection.json web/tests/a11y-known.json; do
     [ -f "$f" ] && printf '%5d  %s\n' "$(node -e 'console.log(Object.keys(require(process.argv[1])).length)' "$ROOT/$f")" "$f"
   done
+  # Couples de jetons sous leur seuil de contraste (G10) : la liste est une clé du fichier, à côté des couples déclarés.
+  [ -f web/tests/contrast-pairs.json ] && printf '%5d  %s\n' "$(node -e 'console.log(Object.keys(require(process.argv[1]).exceptions).length)' "$ROOT/web/tests/contrast-pairs.json")" "web/tests/contrast-pairs.json (exceptions)"
   [ -f web/tests/single-points.json ] && node -e '
     for (const [k, v] of Object.entries(require(process.argv[1]))) console.log(String(Object.keys(v).length).padStart(5) + "  web/tests/single-points.json (" + k + ")")' "$ROOT/web/tests/single-points.json"
+  [ -f web/e2e/connus.json ] && node -e '
+    for (const [k, v] of Object.entries(require(process.argv[1]))) console.log(String(Object.keys(v).length).padStart(5) + "  web/e2e/connus.json (" + k + ")")' "$ROOT/web/e2e/connus.json"
   echo; echo "## Planchers de couverture déclarés"
   sed 's/#.*//' server/coverage-floors.txt 2>/dev/null | awk 'NF {print "  go    " $0}'
-  awk '/thresholds: \{/,/^    \},$/' web/vite.config.ts 2>/dev/null | sed 's/^/  front /'
+  sed -n '/coverageFloors = {/,/^};/p' web/scripts/coverage-floors.mjs 2>/dev/null | sed '1d;$d;s/^/  front /'
   echo
   echo "## Fichiers de plus de 400 lignes (hors tests, hors locales i18n)"
   find server web/src -type f \( -name '*.go' -o -name '*.ts' -o -name '*.vue' \) ! -name '*_test.go' ! -name '*.test.ts' ! -path '*/i18n/locales/*' ! -path '*/node_modules/*' \
@@ -126,7 +135,7 @@ for (const [k,v] of Object.entries({...p.dependencies})) {
 # ---- Routes Go ↔ chemins OpenAPI ------------------------------------------------
 {
   norm() { sed -E 's/\{[^}]+\}/{}/g' | sort -u; }
-  grep -oE 'r\.(Get|Post|Put|Delete|Patch)\("/api/v1[^"]*"' server/internal/handler/handler.go | sed -E 's/.*"\/api\/v1([^"]*)"/\1/' | sed 's/\*$//' | sed -E 's/\/$//' | norm > "$OUT/.routes"
+  grep -oE '\.(Get|Post|Put|Delete|Patch)\("/api/v1[^"]*"' server/internal/handler/handler.go | sed -E 's/.*"\/api\/v1([^"]*)"/\1/' | sed 's/\*$//' | sed -E 's/\/$//' | norm > "$OUT/.routes"
   grep -E '^  /[a-zA-Z]' api/openapi.yaml | sed -E 's/^  (\/[^:]*):.*/\1/' | norm > "$OUT/.paths"
   echo "## Routes du Router() absentes d'openapi.yaml"; comm -23 "$OUT/.routes" "$OUT/.paths" | sed 's/^/  /' ; echo "  (fin)"
   echo "## Chemins d'openapi.yaml sans route"; comm -13 "$OUT/.routes" "$OUT/.paths" | sed 's/^/  /' ; echo "  (fin)"
@@ -148,10 +157,10 @@ for (const [k,v] of Object.entries({...p.dependencies})) {
 
 # ---- Documentation : tableaux, liens, motifs périmés (audit C-013) -------------
 {
-  echo "## Fichiers de docs/ absents du tableau du README ou de CLAUDE.md (rapports datés d'audit exceptés)"
+  echo "## Fichiers de docs/ absents du tableau du README ou de CLAUDE.md (docs/audits/ excepté : il ne dure que le temps d'un audit)"
   # Une ligne de dossier (« (docs/modeles/) ») couvre les fichiers qu'il contient.
   manque=0
-  for f in $(find docs -name '*.md' | grep -vE '^docs/audits/[0-9]{4}-[0-9]{2}-[0-9]{2}(-[0-9]+)?\.md$' | sort); do
+  for f in $(find docs -name '*.md' | grep -v '^docs/audits/' | sort); do
     for idx in README.md CLAUDE.md; do
       grep -qF "($f)" "$idx" || grep -qF "($(dirname "$f")/)" "$idx" || { echo "$f absent de $idx"; manque=1; }
     done

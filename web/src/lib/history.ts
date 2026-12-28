@@ -23,8 +23,11 @@ export function changedFields(
     .map((k) => ({ key: k, before: b[k], after: a[k] }));
 }
 
-/** Nature d'une écriture : création, suppression ou modification. */
-export function changeKind(e: HistoryEntry): "created" | "deleted" | "updated" {
+/** Nature d'une écriture : création, suppression ou modification ; doublon fusionné. */
+export function changeKind(
+  e: HistoryEntry,
+): "created" | "deleted" | "updated" | "merged" {
+  if (e.kind === "merged") return "merged";
   if (e.before === null) return "created";
   if (e.after === null) return "deleted";
   return "updated";

@@ -12,7 +12,7 @@ import (
 	"github.com/shinsaber/colec/internal/validator"
 )
 
-// Reviews (I-0, docs/phases/interactions.md). Every note counts in the average
+// Reviews (I-0, docs/decisions.md § 6). Every note counts in the average
 // of the item, whatever its visibility; what the reader sees of a review is
 // decided here, never by the client: the author leaves the server only when the
 // review is signed for the reader.

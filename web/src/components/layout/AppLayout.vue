@@ -47,8 +47,9 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref } from "vue";
+import { ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
+import { useAuthStore } from "@/stores/auth";
 import { useOfflineStore } from "@/stores/offline";
 import { useRoute } from "vue-router";
 import AnnounceRegion from "@/components/common/AnnounceRegion.vue";
@@ -61,8 +62,14 @@ import AppTopBar from "./AppTopBar.vue";
 
 const { t } = useI18n();
 const moreOpen = ref(false);
-// Copie hors ligne des collections (lot E5) : chargée puis rafraîchie dès l'entrée dans l'application.
+// Copie hors ligne des collections (lot E5) : chargée puis rafraîchie dès l'entrée dans l'application si le membre l'a
+// demandée ; effacée de l'appareil sinon (audit C-029).
+const auth = useAuthStore();
 const offline = useOfflineStore();
 const route = useRoute();
-onMounted(() => offline.start());
+watch(
+  () => auth.user?.offline_copy,
+  (enabled) => void offline.follow(enabled),
+  { immediate: true },
+);
 </script>

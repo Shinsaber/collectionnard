@@ -17,7 +17,6 @@ import (
 	"fmt"
 	"net/url"
 	"os"
-	"path/filepath"
 	"reflect"
 	"slices"
 	"strings"
@@ -166,29 +165,6 @@ func createDatabase(t *testing.T, name, template string) string {
 	return u.String()
 }
 
-// migrationsBefore copies the migrations numbered below version into a
-// directory: an instance deployed before the migration under test.
-func migrationsBefore(t *testing.T, version string) string {
-	t.Helper()
-	dir := t.TempDir()
-	files, err := filepath.Glob(filepath.Join(migrationsDir, "*.sql"))
-	if err != nil || len(files) == 0 {
-		t.Fatalf("migrations: %d files, %v", len(files), err)
-	}
-	for _, f := range files {
-		if base := filepath.Base(f); base < version {
-			raw, err := os.ReadFile(f)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if err := os.WriteFile(filepath.Join(dir, base), raw, 0o600); err != nil {
-				t.Fatal(err)
-			}
-		}
-	}
-	return dir
-}
-
 // seededStore gives a test a copy of the seeded database of its own, for a
 // test that counts what the seed holds: whatever the other tests wrote in the
 // shared one, in whatever order they ran, it sees the seed alone.
@@ -215,7 +191,7 @@ func TestGraph_MultiPath(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if g.Root.ID != itemPilot || g.Root.Label != "1. Pilot" { // x-label "{number}. {title}"
+	if g.Root.ID != itemPilot || g.Root.Label != "Chute libre" { // x-label "{title}", in French
 		t.Fatalf("root = %+v", g.Root)
 	}
 	if g.Truncated {
@@ -225,15 +201,15 @@ func TestGraph_MultiPath(t *testing.T) {
 	for _, n := range g.Nodes {
 		depths[n.ID] = n.Depth
 	}
-	// Pilot is reached through Saison 1 (Diffusion path) AND through the DVD.
-	want := map[uuid.UUID]int{itemSaison1: -1, itemDVD: -1, itemDiffusion: -2, itemSerie: -2}
+	// Pilot is reached through Saison 1 AND through the DVD, both from the series.
+	want := map[uuid.UUID]int{itemSaison1: -1, itemDVD: -1, itemSerie: -2}
 	for id, d := range want {
 		if got, ok := depths[id]; !ok || got != d {
 			t.Errorf("node %s: depth %d (found %v), want %d", id, got, ok, d)
 		}
 	}
-	if len(g.Nodes) != 4 {
-		t.Errorf("expected 4 nodes, got %d", len(g.Nodes))
+	if len(g.Nodes) != 3 {
+		t.Errorf("expected 3 nodes, got %d", len(g.Nodes))
 	}
 	incoming := 0
 	for _, e := range g.Edges {
@@ -251,8 +227,8 @@ func TestGraph_DepthAndFilter(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(g.Nodes) != 2 { // Diffusion + DVD
-		t.Errorf("depth 1 from Serie: expected 2 nodes, got %d", len(g.Nodes))
+	if len(g.Nodes) != 4 { // Broadcaster, two seasons, DVD
+		t.Errorf("depth 1 from Serie: expected 4 nodes, got %d", len(g.Nodes))
 	}
 	for _, n := range g.Nodes {
 		if n.Depth != 1 {
@@ -265,7 +241,7 @@ func TestGraph_DepthAndFilter(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, n := range only.Nodes {
-		if n.Type == "Broadcast" || n.Type == "Season" {
+		if n.Type == "Broadcaster" || n.Type == "Season" {
 			t.Errorf("relation filter ignored: reached %s", n.Type)
 		}
 	}
@@ -505,19 +481,23 @@ func TestRefreshTokens(t *testing.T) {
 	if err := s.CreateRefreshToken(ctx, shinsaberUser, hash, time.Now().Add(time.Hour)); err != nil {
 		t.Fatal(err)
 	}
-	userID, err := s.ConsumeRefreshToken(ctx, hash)
-	if err != nil || userID != shinsaberUser {
-		t.Fatalf("consume: %s, %v", userID, err)
+	next, later := tokenHash(), time.Now().Add(time.Hour)
+	u, err := s.RotateRefreshToken(ctx, hash, next, later)
+	if err != nil || u.ID != shinsaberUser {
+		t.Fatalf("rotate: %+v, %v", u, err)
 	}
-	if _, err := s.ConsumeRefreshToken(ctx, hash); !errors.Is(err, store.ErrNotFound) {
-		t.Errorf("second consume (rotation): expected ErrNotFound, got %v", err)
+	if _, err := s.RotateRefreshToken(ctx, hash, tokenHash(), later); !errors.Is(err, store.ErrNotFound) {
+		t.Errorf("second use of the same token: expected ErrNotFound, got %v", err)
+	}
+	if u, err := s.RotateRefreshToken(ctx, next, tokenHash(), later); err != nil || u.ID != shinsaberUser {
+		t.Errorf("the new token opens the session: %+v, %v", u, err)
 	}
 
 	expired := strings.Repeat("b", 64)
 	if err := s.CreateRefreshToken(ctx, shinsaberUser, expired, time.Now().Add(-time.Minute)); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.ConsumeRefreshToken(ctx, expired); !errors.Is(err, store.ErrNotFound) {
+	if _, err := s.RotateRefreshToken(ctx, expired, tokenHash(), later); !errors.Is(err, store.ErrNotFound) {
 		t.Errorf("expired token: expected ErrNotFound, got %v", err)
 	}
 	n, err := s.DeleteExpiredRefreshTokens(ctx)
@@ -542,7 +522,7 @@ func TestUserByUsername_CaseInsensitive(t *testing.T) {
 		}
 	}
 
-	// Migration 004: two accounts differing only by case are refused.
+	// Two accounts differing only by case are refused.
 	u, _ := url.Parse(baseURL)
 	u.Path = "/" + testDBName
 	conn, err := pgx.Connect(ctx, u.String())
@@ -657,8 +637,8 @@ func TestItemTypes_DisplayOrder(t *testing.T) {
 		}
 		return out
 	}
-	// Seed values (migration 005 / seed.sql): main types first, bulky ones last.
-	want := []string{"Series", "VideoRelease", "Season", "Broadcast", "Episode"}
+	// Seed values (domain packages): main types first, bulky ones last.
+	want := []string{"Series", "VideoRelease", "Season", "EpisodeOrder", "Broadcaster", "Episode"}
 	seedOnly := slices.DeleteFunc(names(), func(n string) bool { return !slices.Contains(want, n) })
 	if got := seedOnly; !slices.Equal(got, want) {
 		t.Errorf("list order = %v, want %v", got, want)
@@ -726,7 +706,7 @@ func TestListItems_FullText(t *testing.T) {
 		{"integrale", 1},      // accents ignored (« Intégrale »)
 		{"chimie", 1},         // i18n-text, French
 		{"chemistry", 1},      // i18n-text, English
-		{"2008", 3},           // numbers: series, broadcast, season 1
+		{"2008", 2},           // numbers: series, season 1
 		{"Breaking%Bad", 2},   // punctuation separates terms, never a wildcard
 		{"uploads", 0},        // image URLs are not indexed
 		{"breaking pilot", 0}, // no item has both terms
@@ -746,7 +726,7 @@ func TestListItems_FullText(t *testing.T) {
 
 func TestListItems_AttributeFilters(t *testing.T) {
 	pg := model.Pagination{Page: 1, PerPage: 20}
-	typeBroadcast := uuid.MustParse("b0000000-0000-0000-0000-000000000002")
+	typeBroadcaster := uuid.MustParse("b0000000-0000-0000-0000-000000000002")
 	itemSaison2 := uuid.MustParse("e0000000-0000-0000-0000-000000000004")
 	f := func(key string, kind itemquery.Kind, op itemquery.Op, values ...any) itemquery.Filter {
 		return itemquery.Filter{Key: key, Kind: kind, Op: op, Values: values}
@@ -756,31 +736,31 @@ func TestListItems_AttributeFilters(t *testing.T) {
 		filters store.ItemFilters
 		want    []uuid.UUID
 	}{
-		{"enum equality (OR)", store.ItemFilters{ItemTypeID: &typeBroadcast,
-			Attrs: []itemquery.Filter{f("type", itemquery.KindString, itemquery.OpEq, "tv", "cable")}},
+		{"enum equality (OR)", store.ItemFilters{ItemTypeID: &typeBroadcaster,
+			Attrs: []itemquery.Filter{f("kind", itemquery.KindString, itemquery.OpEq, "tv", "cable")}},
 			[]uuid.UUID{itemDiffusion}},
-		{"enum equality, no match", store.ItemFilters{ItemTypeID: &typeBroadcast,
-			Attrs: []itemquery.Filter{f("type", itemquery.KindString, itemquery.OpEq, "web")}}, nil},
+		{"enum equality, no match", store.ItemFilters{ItemTypeID: &typeBroadcaster,
+			Attrs: []itemquery.Filter{f("kind", itemquery.KindString, itemquery.OpEq, "web")}}, nil},
 		{"integer range", store.ItemFilters{ItemTypeID: &typeSaison,
-			Attrs: []itemquery.Filter{f("year", itemquery.KindInteger, itemquery.OpGte, int64(2009))}},
+			Attrs: []itemquery.Filter{f("release_year", itemquery.KindInteger, itemquery.OpGte, int64(2009))}},
 			[]uuid.UUID{itemSaison2}},
 		{"integer equality", store.ItemFilters{ItemTypeID: &typeEpisode,
 			Attrs: []itemquery.Filter{f("duration", itemquery.KindInteger, itemquery.OpEq, int64(58))}},
 			[]uuid.UUID{itemPilot}},
 		{"text contains, accents ignored", store.ItemFilters{ItemTypeID: &typeSaison,
-			Attrs: []itemquery.Filter{f("name", itemquery.KindString, itemquery.OpContains, "SAISON 1")}},
+			Attrs: []itemquery.Filter{f("title", itemquery.KindI18n, itemquery.OpContains, "SAISON 1")}},
 			[]uuid.UUID{itemSaison1}},
 		{"contains is literal", store.ItemFilters{ItemTypeID: &typeSaison,
-			Attrs: []itemquery.Filter{f("name", itemquery.KindString, itemquery.OpContains, "%")}}, nil},
+			Attrs: []itemquery.Filter{f("title", itemquery.KindI18n, itemquery.OpContains, "%")}}, nil},
 		{"i18n contains, any language", store.ItemFilters{ItemTypeID: &typeEpisode,
-			Attrs: []itemquery.Filter{f("synopsis", itemquery.KindI18n, itemquery.OpContains, "diagnosis")}},
+			Attrs: []itemquery.Filter{f("description", itemquery.KindI18n, itemquery.OpContains, "diagnosis")}},
 			[]uuid.UUID{itemPilot}},
 		{"related to the series", store.ItemFilters{RelatedTo: &itemSerie,
-			Sort: "created_at"}, []uuid.UUID{itemDiffusion, itemDVD}},
+			Sort: "created_at"}, []uuid.UUID{itemDiffusion, itemSaison1, itemSaison2, itemDVD}},
 		{"related through one relation type", store.ItemFilters{RelatedTo: &itemSerie,
 			RelationTypeID: &rtEditeEn}, []uuid.UUID{itemDVD}},
 		{"related, both directions", store.ItemFilters{RelatedTo: &itemSaison1,
-			ItemTypeID: &typeEpisode, Attrs: []itemquery.Filter{f("number", itemquery.KindInteger, itemquery.OpLte, int64(1))}},
+			ItemTypeID: &typeEpisode, Attrs: []itemquery.Filter{f("duration", itemquery.KindInteger, itemquery.OpGte, int64(50))}},
 			[]uuid.UUID{itemPilot}},
 	}
 	for _, c := range cases {
@@ -800,14 +780,39 @@ func TestListItems_AttributeSort(t *testing.T) {
 	}
 	// Numeric, not lexicographic: 9 < 10 would fail as text; here 48 < 58 and ties by id.
 	page, _, err = s.ListItems(ctx, pg, store.ItemFilters{ItemTypeID: &typeEpisode,
-		SortAttr: &itemquery.Sort{Key: "number", Numeric: true}})
-	if err != nil || len(page) != 3 || page[0].ID != itemPilot || page[2].ID != uuid.MustParse("e0000000-0000-0000-0000-000000000012") {
+		SortAttr: &itemquery.Sort{Key: "duration", Numeric: true}})
+	if err != nil || len(page) != 3 || page[2].ID != itemPilot {
 		t.Fatalf("numeric sort asc: %v %v", ids(page), err)
 	}
+	other := uuid.MustParse("e0000000-0000-0000-0000-000000000004") // Saison 2
 	page, _, err = s.ListItems(ctx, pg, store.ItemFilters{ItemTypeID: &typeSaison,
-		SortAttr: &itemquery.Sort{Key: "name", Desc: true}})
-	if err != nil || len(page) != 2 || page[1].ID != itemSaison1 {
-		t.Fatalf("text sort desc: %v %v", ids(page), err)
+		SortAttr: &itemquery.Sort{Key: "number", Numeric: true, Desc: true}})
+	if err != nil || len(page) != 2 || page[0].ID != other {
+		t.Fatalf("integer sort desc: %v %v", ids(page), err)
+	}
+}
+
+// A text by language is sorted as the reader sees it: their language, else
+// those of the interface (version 1.0, lot 3).
+func TestListItems_I18nSort(t *testing.T) {
+	st := seededStore(t, "colec_test_i18n_sort")
+	typ := uuid.MustParse("b0000000-0000-0000-0000-000000000006") // EpisodeOrder, absent from the seed
+	created := map[string]uuid.UUID{}
+	for name, title := range map[string]string{
+		"a": `{"fr":"Alpha","en":"Omega"}`, "b": `{"fr":"Beta","en":"Delta"}`, "c": `{"fr":"","en":"Gamma"}`,
+	} {
+		it, err := st.CreateItem(ctx, model.ItemCreate{ItemTypeID: typ, Attributes: json.RawMessage(`{"title":` + title + `}`)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		created[name] = it.ID
+	}
+	for lang, want := range map[string][]string{"fr": {"a", "b", "c"}, "en": {"b", "c", "a"}} {
+		page, _, err := st.ListItems(ctx, model.Pagination{Page: 1, PerPage: 10}, store.ItemFilters{ItemTypeID: &typ,
+			SortAttr: &itemquery.Sort{Key: "title", I18n: true, Lang: lang}})
+		if got := ids(page); err != nil || !slices.Equal(got, []uuid.UUID{created[want[0]], created[want[1]], created[want[2]]}) {
+			t.Errorf("%s: %v, want %v (%v), err %v", lang, got, want, created, err)
+		}
 	}
 }
 
@@ -819,7 +824,7 @@ func TestCreateUser(t *testing.T) {
 	if got, _, err := s.GetUserByUsername(ctx, "newcomer"); err != nil || got.ID != u.ID {
 		t.Errorf("lookup: %+v, %v", got, err)
 	}
-	// Same name in another case, or same email: conflict (migration 004).
+	// Same name in another case, or same email: conflict.
 	if _, err := s.CreateUser(ctx, "NEWCOMER", "other@example.org", "hash", "user"); !errors.Is(err, store.ErrConflict) {
 		t.Errorf("case duplicate: %v", err)
 	}
@@ -1040,9 +1045,9 @@ func TestReviews_Context(t *testing.T) {
 	if err != nil || len(rt.ContextRelationTypeIDs) != 1 || rt.ContextRelationTypeIDs[0] != releasedAs || rt.ContextLabel["fr"] != "Joué sur" {
 		t.Fatalf("type d'avis du jeu : %+v %v", rt, err)
 	}
-	g, _ := s.CreateItem(ctx, model.ItemCreate{ItemTypeID: game, Attributes: json.RawMessage(`{"title":"Jeu de test"}`)})
-	linked, _ := s.CreateItem(ctx, model.ItemCreate{ItemTypeID: release, Attributes: json.RawMessage(`{"title":"Édition liée","format":"cartridge"}`)})
-	other, _ := s.CreateItem(ctx, model.ItemCreate{ItemTypeID: release, Attributes: json.RawMessage(`{"title":"Autre édition","format":"cartridge"}`)})
+	g, _ := s.CreateItem(ctx, model.ItemCreate{ItemTypeID: game, Attributes: json.RawMessage(`{"title":{"fr":"Jeu de test"}}`)})
+	linked, _ := s.CreateItem(ctx, model.ItemCreate{ItemTypeID: release, Attributes: json.RawMessage(`{"title":{"fr":"Édition liée"},"format":"cartridge"}`)})
+	other, _ := s.CreateItem(ctx, model.ItemCreate{ItemTypeID: release, Attributes: json.RawMessage(`{"title":{"fr":"Autre édition"},"format":"cartridge"}`)})
 	if g == nil || linked == nil || other == nil {
 		t.Fatal("items de test")
 	}
@@ -1524,7 +1529,7 @@ func TestRecommendationsAndBlocks(t *testing.T) {
 	}
 }
 
-// P7-1 (migration 020): an item may form several lots of a collection, which
+// P7-1: an item may form several lots of a collection, which
 // split and merge; every write addresses a lot within its collection.
 func TestCollectionLots(t *testing.T) {
 	three := 3
@@ -1631,7 +1636,7 @@ func TestCollectionLots_SearchAndPhotos(t *testing.T) {
 	}
 }
 
-// P7-1b (migration 021): a collection narrows its item types and keeps its
+// P7-1b: a collection narrows its item types and keeps its
 // default sort; both round-trip through the collection export.
 func TestCollectionSettings(t *testing.T) {
 	ownership := uuid.MustParse("d0000000-0000-0000-0000-000000000001")

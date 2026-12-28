@@ -3,6 +3,8 @@ import account from "./account";
 import admin from "./admin";
 import articles from "./articles";
 import auth from "./auth";
+import batch from "./batch";
+import groups from "./groups";
 import collections from "./collections";
 import common from "./common";
 import dashboard from "./dashboard";
@@ -14,6 +16,7 @@ import history from "./history";
 import items from "./items";
 import layout from "./layout";
 import legal from "./legal";
+import merge from "./merge";
 import loans from "./loans";
 import moderation from "./moderation";
 import appeals from "./appeals";
@@ -34,6 +37,8 @@ const en: Messages = {
   admin,
   articles,
   auth,
+  batch,
+  groups,
   collections,
   common,
   dashboard,
@@ -45,6 +50,7 @@ const en: Messages = {
   items,
   layout,
   legal,
+  merge,
   loans,
   moderation,
   appeals,

@@ -8,24 +8,21 @@ import (
 	"strings"
 
 	"github.com/google/uuid"
+	"github.com/shinsaber/colec/internal/external"
 	"github.com/shinsaber/colec/internal/external/bnf"
 	"github.com/shinsaber/colec/internal/external/musicbrainz"
 	"github.com/shinsaber/colec/internal/external/wikidata"
+	"github.com/shinsaber/colec/internal/identifier"
 	"github.com/shinsaber/colec/internal/model"
 )
-
-// viaMatch finds the existing item of a node among the targets of a relation
-// from the existing item of its parent, by an attribute (the broadcast « AMC »
-// of a series: same channel).
-type viaMatch struct {
-	relation, attr string
-}
 
 // matchKey is one way to find the existing item of a node.
 type matchKey struct {
 	path  []string
 	value string
 	fold  bool // case- and accent-insensitive (publisher names)
+	// typeID: type of the item looked for, when it is not the type of the node (matchPeople).
+	typeID uuid.UUID
 }
 
 type node struct {
@@ -33,9 +30,7 @@ type node struct {
 	typeID                             uuid.UUID
 	attrs                              map[string]any // from the source, fitted to the schema
 	keys                               []matchKey
-	// via: matched through a relation from its parent, when it has no identifier of its own.
-	via      *viaMatch
-	selected bool
+	selected                           bool
 
 	existing *model.Item
 	merged   map[string]any // attributes to write
@@ -47,7 +42,7 @@ type relation struct {
 	attrs    map[string]any
 	existing *model.ItemRelation
 	// orderOfTarget: `order` follows the `number` of the target (volume in its
-	// edition), also when the number is corrected before the import.
+	// edition, season in its series), also when the number is corrected before the import.
 	orderOfTarget bool
 }
 
@@ -55,12 +50,15 @@ type relation struct {
 type planner struct {
 	c     *Connector
 	d     *domain
+	req   model.ExternalImportRequest
 	today string
 	nodes []*node
 	byKey map[string]*node
 	rels  []*relation
 	// alias: node merged into another one matching the same item.
 	alias map[string]string
+	// unavailable: secondary sources that did not answer (ExternalPlan.UnavailableSources).
+	unavailable []string
 }
 
 func (c *Connector) newPlanner(ctx context.Context) (*planner, error) {
@@ -133,10 +131,14 @@ func (c *Connector) plan(ctx context.Context, req model.ExternalImportRequest) (
 			}
 		}
 	}
+	if err := c.checkPlacements(req); err != nil {
+		return nil, err
+	}
 	p, err := c.newPlanner(ctx)
 	if err != nil {
 		return nil, err
 	}
+	p.req = req
 	workKey := ""
 	addWork, addEdition := p.addWork, p.addEdition
 	switch c.profile {
@@ -161,11 +163,13 @@ func (c *Connector) plan(ctx context.Context, req model.ExternalImportRequest) (
 			return nil, err
 		}
 	}
+	if placedWorks[c.profile] != nil {
+		if err := p.placeUniverse(ctx); err != nil {
+			return nil, err
+		}
+	}
 	p.addSourceLinks()
 	if err := p.matchItems(ctx); err != nil {
-		return nil, err
-	}
-	if err := p.matchVia(ctx); err != nil {
 		return nil, err
 	}
 	if err := p.matchRelations(ctx); err != nil {
@@ -176,6 +180,60 @@ func (c *Connector) plan(ctx context.Context, req model.ExternalImportRequest) (
 
 // ── Matching ────────────────────────────────────────────────────────
 
+// matchPeople lets a person be found as an artist, and an artist as a person: a
+// composer credited on a film is the one who performs an album. Only identifiers
+// count (Wikidata, MusicBrainz), never a name.
+func (p *planner) matchPeople() {
+	person, artist := p.d.types[typePerson], p.d.types[typeArtist]
+	if person == nil || artist == nil {
+		return
+	}
+	other := map[uuid.UUID]uuid.UUID{person.ID: artist.ID, artist.ID: person.ID}
+	for _, n := range p.nodes {
+		to, ok := other[n.typeID]
+		if !ok {
+			continue
+		}
+		ids, _ := n.attrs["external_ids"].(map[string]any)
+		for _, name := range []string{"wikidata", "musicbrainz", "bnf_ark"} {
+			v, _ := ids[name].(string)
+			if v == "" {
+				continue
+			}
+			path := []string{"external_ids", name}
+			if !slices.ContainsFunc(n.keys, func(k matchKey) bool { return slices.Equal(k.path, path) }) {
+				n.keys = append(n.keys, matchKey{path: path, value: v})
+			}
+			if p.declaresID(to, name) {
+				n.keys = append(n.keys, matchKey{path: path, value: v, typeID: to})
+			}
+		}
+	}
+}
+
+// declaresID: the external_ids of a type have this identifier.
+func (p *planner) declaresID(typeID uuid.UUID, id string) bool {
+	props, _ := p.d.schemas[typeID]["properties"].(map[string]any)
+	ids, _ := props["external_ids"].(map[string]any)
+	declared, _ := ids["properties"].(map[string]any)
+	_, ok := declared[id]
+	return ok
+}
+
+// becomes gives a node the type of the item it matched: only its identifiers and
+// links are kept, the other attributes describe the type it had.
+func (p *planner) becomes(n *node, typeID uuid.UUID) {
+	ids := map[string]any{}
+	from, _ := n.attrs["external_ids"].(map[string]any)
+	for k, v := range from {
+		if p.declaresID(typeID, k) {
+			ids[k] = v
+		}
+	}
+	n.typeID = typeID
+	n.attrs = fit(p.d.schemas[typeID], withoutEmpty(map[string]any{"external_ids": ids, "links": n.attrs["links"]}))
+}
+
 // matchItems finds the existing item of each node (first matching key wins),
 // merges nodes that point to the same item and computes the attributes to write.
 func (p *planner) matchItems(ctx context.Context) error {
@@ -184,11 +242,19 @@ func (p *planner) matchItems(ctx context.Context) error {
 		path   string
 		fold   bool
 	}
+	p.matchPeople()
+	groupOf := func(n *node, k matchKey) group {
+		typeID := n.typeID
+		if k.typeID != uuid.Nil {
+			typeID = k.typeID
+		}
+		return group{typeID, strings.Join(k.path, "\x00"), k.fold}
+	}
 	found := map[group]map[string]*model.Item{} // exact value → item
 	values := map[group][]string{}
 	for _, n := range p.nodes {
 		for _, k := range n.keys {
-			g := group{n.typeID, strings.Join(k.path, "\x00"), k.fold}
+			g := groupOf(n, k)
 			if !slices.Contains(values[g], k.value) {
 				values[g] = append(values[g], k.value)
 			}
@@ -215,22 +281,34 @@ func (p *planner) matchItems(ctx context.Context) error {
 			return err
 		}
 		for i := range items {
-			v := stringAt(parseObject(items[i].Attributes), path)
-			if _, dup := found[g][v]; v != "" && !dup {
-				found[g][v] = &items[i]
+			for _, v := range identifier.Values(items[i].Attributes, path) {
+				if found[g][v] == nil {
+					found[g][v] = &items[i]
+				}
 			}
 		}
+	}
+
+	taken := map[uuid.UUID]bool{}
+	for _, n := range p.nodes {
+		for _, k := range n.keys {
+			if it := found[groupOf(n, k)][k.value]; it != nil {
+				n.existing = it
+				if k.typeID != uuid.Nil {
+					p.becomes(n, k.typeID)
+				}
+				taken[it.ID] = true
+				break
+			}
+		}
+	}
+	if err := p.matchByNumber(ctx, taken); err != nil {
+		return err
 	}
 
 	owner := map[uuid.UUID]string{} // item id → key of the node that owns it
 	kept := p.nodes[:0]
 	for _, n := range p.nodes {
-		for _, k := range n.keys {
-			if it := found[group{n.typeID, strings.Join(k.path, "\x00"), k.fold}][k.value]; it != nil {
-				n.existing = it
-				break
-			}
-		}
 		if n.existing != nil {
 			if first, ok := owner[n.existing.ID]; ok {
 				p.alias[n.key] = first
@@ -239,6 +317,7 @@ func (p *planner) matchItems(ctx context.Context) error {
 			}
 			owner[n.existing.ID] = n.key
 			n.merged = fillEmpty(parseObject(n.existing.Attributes), n.attrs)
+			addIdentifiers(p.d.schemas[n.typeID], n.merged, n.attrs)
 		} else {
 			n.merged = n.attrs
 		}
@@ -251,38 +330,6 @@ func (p *planner) matchItems(ctx context.Context) error {
 		for _, r := range rels {
 			nr := p.link(p.relName(r.typeID), p.resolve(r.from), p.resolve(r.to), r.attrs)
 			nr.orderOfTarget = nr.orderOfTarget || r.orderOfTarget
-		}
-	}
-	return nil
-}
-
-// matchVia matches the nodes without identifier (via) against the targets of
-// their relation from the existing item of their parent.
-func (p *planner) matchVia(ctx context.Context) error {
-	for _, n := range p.nodes {
-		if n.via == nil || n.existing != nil {
-			continue
-		}
-		parent := p.byKey[p.resolve(n.parent)]
-		if parent == nil || parent.existing == nil {
-			continue
-		}
-		relType := p.d.relations[n.via.relation]
-		rels, err := p.c.Catalog.ListItemRelations(ctx, parent.existing.ID, &relType)
-		if err != nil {
-			return err
-		}
-		want, _ := n.attrs[n.via.attr].(string)
-		for i := range rels {
-			t := rels[i].TargetItem
-			if rels[i].SourceItemID != parent.existing.ID || t == nil || t.ItemTypeID != n.typeID {
-				continue
-			}
-			if got := stringAt(parseObject(t.Attributes), []string{n.via.attr}); want != "" && fold(got) == fold(want) {
-				n.existing = t
-				n.merged = fillEmpty(parseObject(t.Attributes), n.attrs)
-				break
-			}
 		}
 	}
 	return nil
@@ -363,7 +410,7 @@ func (n *node) status() string {
 }
 
 func (p *planner) public() *model.ExternalPlan {
-	out := &model.ExternalPlan{RetrievedAt: p.today, Nodes: []model.ExternalNode{}, Relations: []model.ExternalRelation{}}
+	out := &model.ExternalPlan{RetrievedAt: p.today, Nodes: []model.ExternalNode{}, Relations: []model.ExternalRelation{}, UnavailableSources: p.unavailable}
 	for _, n := range p.nodes {
 		en := model.ExternalNode{
 			Key: n.key, Role: n.role, ItemTypeID: n.typeID, Attributes: mustJSON(n.merged),
@@ -384,6 +431,14 @@ func (p *planner) public() *model.ExternalPlan {
 		}
 		out.Relations = append(out.Relations, er)
 	}
+	if works := placedWorks[p.c.profile]; works != nil {
+		out.Placement = &model.ExternalPlacementTypes{UniverseTypeID: p.d.typeID(typeUniverse)}
+		for _, name := range works {
+			if t := p.d.types[name]; t != nil {
+				out.Placement.WorkTypeIDs = append(out.Placement.WorkTypeIDs, t.ID)
+			}
+		}
+	}
 	return out
 }
 
@@ -396,6 +451,9 @@ func (p *planner) catalog(selected []string, overrides map[string]json.RawMessag
 	for _, k := range selected {
 		k = p.resolve(k)
 		if p.byKey[k] == nil {
+			if len(p.unavailable) > 0 { // probably a node of the source that no longer answers
+				return nil, nil, fmt.Errorf("%w: %s", external.ErrUnavailable, strings.Join(p.unavailable, ", "))
+			}
 			return nil, nil, InputError("unknown node key: " + k)
 		}
 		want[k] = true
@@ -431,10 +489,7 @@ func (p *planner) catalog(selected []string, overrides map[string]json.RawMessag
 		}
 		it := model.ExportItem{ItemTypeID: n.typeID, Attributes: mustJSON(attrs)}
 		if n.existing != nil {
-			it.ID = n.existing.ID
-			for _, t := range n.existing.Tags {
-				it.Tags = append(it.Tags, t.Name) // the import replaces the tags: keep them
-			}
+			it.ID = n.existing.ID // no Tags: the import keeps those of the item
 		} else {
 			it.ID = uuid.New()
 			ids[n.key] = it.ID

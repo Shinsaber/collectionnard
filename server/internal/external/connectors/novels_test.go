@@ -4,10 +4,12 @@ import (
 	"context"
 	"encoding/json"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/shinsaber/colec/internal/external/connectors/connectorstest"
 	"github.com/shinsaber/colec/internal/model"
+	"github.com/shinsaber/colec/internal/validator"
 )
 
 // Réponses réelles enregistrées le 2026-10-17 (testdata/novel_*, wikidata_*_novels.json).
@@ -52,18 +54,23 @@ func TestNovelsSearchEditionsByWork(t *testing.T) {
 	}
 	// Éditions françaises d'abord ; les traductions gardent leur langue (pas de « fr » par défaut).
 	first := hits[0]
-	if first.BnfArk != folio2013 || first.Language != "fr" || first.ISBN != "9782070453177" ||
+	if first.BnfArk != folio2013 || !slices.Equal(first.Languages, []any{"fr"}) || first.ISBN != "9782070453177" ||
 		first.Collection != "Collection Folio" || !slices.Equal(first.Publishers, []string{"Gallimard"}) {
 		t.Errorf("Folio: %+v", first)
 	}
 	langs := []string{}
 	titles := map[string]string{}
 	for _, h := range hits[1:] {
-		langs = append(langs, h.Language)
-		titles[h.Language] = h.Title
+		lang := h.Languages[0].(string)
+		langs = append(langs, lang)
+		titles[lang] = h.Title
+	}
+	// Yon nèg apa : la traduction en créole haïtien, publiée avec le texte français (lot 8c).
+	if i := slices.Index(langs, "ht"); i < 0 || !slices.Equal(hits[1+i].Languages, []any{"ht", "fr"}) {
+		t.Errorf("bilingual edition: %+v", hits)
 	}
 	slices.Sort(langs)
-	if !slices.Equal(langs, []string{"de", "en", "hat"}) || titles["de"] != "Der Fremde" {
+	if !slices.Equal(langs, []string{"de", "en", "ht"}) || titles["de"] != "Der Fremde" {
 		t.Errorf("translations: %v %v", langs, titles)
 	}
 }
@@ -106,7 +113,7 @@ func TestNovelsPreview(t *testing.T) {
 	if work.ItemTypeID != connectorstest.TypeID(t, "Novel") {
 		t.Fatalf("work: %+v", work)
 	}
-	for k, want := range map[string]any{"form": "novel", "original_language": "fr", "first_publication_year": float64(1942)} {
+	for k, want := range map[string]any{"form": "novel", "original_language": "fr", "release_year": float64(1942)} {
 		if got := jsonValue(t, work.Attributes, k); got != want {
 			t.Errorf("work %s = %v, want %v", k, got, want)
 		}
@@ -115,23 +122,46 @@ func TestNovelsPreview(t *testing.T) {
 		t.Errorf("cycle → Saga: %+v", s)
 	}
 	folio := nodes["bnf:cb436623939"]
-	for k, want := range map[string]any{"isbn": "9782070453177", "collection": "Collection Folio", "language": "fr", "retail_price": 8.7} {
+	for k, want := range map[string]any{"volume_count": float64(1), "isbn": nil, "retail_price": nil} {
 		if got := jsonValue(t, folio.Attributes, k); got != want {
 			t.Errorf("Folio %s = %v, want %v", k, got, want)
 		}
 	}
-	if jsonValue(t, nodes["bnf:cb35215528k"].Attributes, "language") != "en" {
+	// Le livre lui-même est le seul tome de son édition, sans numéro.
+	book := nodes["bnf:cb436623939#volume"]
+	if book.Role != model.NodeVolume || book.Parent != "bnf:cb436623939" || !book.Selected {
+		t.Errorf("only volume: %+v", book)
+	}
+	if got := jsonValue(t, book.Attributes, "isbn"); !sameList(got, "9782070453177") {
+		t.Errorf("volume isbn = %v", got)
+	}
+	for k, want := range map[string]any{"retail_price": 8.7, "release_year": float64(2013), "number": nil} {
+		if got := jsonValue(t, book.Attributes, k); got != want {
+			t.Errorf("volume %s = %v, want %v", k, got, want)
+		}
+	}
+	its, _ := connectorstest.Domain(t)
+	for _, n := range plan.Nodes {
+		i := slices.IndexFunc(its, func(it model.ItemType) bool { return it.ID == n.ItemTypeID })
+		if err := validator.ValidateAttributes(its[i].AttributesSchema, n.Attributes); err != nil {
+			t.Errorf("node %s invalid: %v", n.Key, err)
+		}
+	}
+	if got := jsonValue(t, folio.Attributes, "languages"); !sameList(got, "fr") {
+		t.Errorf("Folio languages = %v", got)
+	}
+	if !sameList(jsonValue(t, nodes["bnf:cb35215528k"].Attributes, "languages"), "en") {
 		t.Errorf("translation language: %s", nodes["bnf:cb35215528k"].Attributes)
 	}
 
 	// Relations : cycle (ordre 1), auteur, traducteur et préfacier de la traduction.
-	createdBy := connectorstest.TypeID(t, "created_by")
+	credited := connectorstest.TypeID(t, "credited")
 	containsWork := connectorstest.TypeID(t, "contains_work")
 	roles := map[string]string{}
 	order := ""
 	for _, r := range plan.Relations {
 		switch r.RelationTypeID {
-		case createdBy:
+		case credited:
 			roles[r.From+" → "+r.To] = string(r.Attributes)
 		case containsWork:
 			if r.From == "wikidata:"+cycleAbsurd {
@@ -195,6 +225,52 @@ func TestNovelsPreviewMultiVolume(t *testing.T) {
 	// L'ISBN est porté par les tomes, pas par l'ensemble.
 	if jsonValue(t, edition.Attributes, "isbn") != nil {
 		t.Errorf("set with an ISBN: %s", edition.Attributes)
+	}
+}
+
+// Audit Q-046: a boxed or collector version, added unchecked, is not one more volume of the edition.
+func TestNovelsVolumeCountIgnoresVariants(t *testing.T) {
+	recorded := string(connectorstest.Recorded(t, "novel_mis_volumes.xml"))
+	last := recorded[strings.LastIndex(recorded, "<srw:record>") : strings.LastIndex(recorded, "</srw:record>")+len("</srw:record>")]
+	collector := strings.NewReplacer("cb45840019s", "cb45840020x", `<mxc:datafield tag="200"`,
+		`<mxc:datafield tag="205" ind1=" " ind2=" "><mxc:subfield code="a">Éd. collector</mxc:subfield></mxc:datafield><mxc:datafield tag="200"`).Replace(last)
+	src := connectorstest.NewSources(t)
+	src.BnF = func(query string) []byte {
+		if query != `bib.ens2bib all "45767941"` {
+			return nil
+		}
+		return []byte(strings.Replace(recorded, last, last+collector, 1))
+	}
+	plan, err := src.NovelsConnector(connectorstest.NewCatalog(t)).Preview(context.Background(), model.ExternalImportRequest{Editions: []string{pocketSet}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := nodeByKey(t, plan, "bnf:cb45840020x"); n.Selected || n.Note != model.NoteVariant {
+		t.Errorf("collector: %+v", n)
+	}
+	if got := jsonValue(t, nodeByKey(t, plan, "bnf:cb45767941c").Attributes, "volume_count"); got != float64(3) {
+		t.Errorf("volume_count = %v, want 3", got)
+	}
+}
+
+// Audit Q-053: the ISBN of a volume finds the set it belongs to, with its number in it.
+func TestNovelsSearchEditionsByISBNOfASet(t *testing.T) {
+	src := connectorstest.NewSources(t)
+	src.BnF = func(query string) []byte {
+		switch {
+		case strings.HasPrefix(query, "bib.fuzzyIsbn"):
+			return connectorstest.Recorded(t, "novel_mis_volumes.xml")
+		case query == `bib.recordid any "45767941"`:
+			return connectorstest.Recorded(t, "novel_mis_set.xml")
+		}
+		return nil
+	}
+	hits, err := src.NovelsConnector(connectorstest.NewCatalog(t)).SearchEditions(context.Background(), model.ExternalEditionQuery{ISBN: "9782266296007"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(hits) != 1 || hits[0].BnfArk != pocketSet || hits[0].MatchedVolume == nil || hits[0].MatchedVolume.Number == nil || *hits[0].MatchedVolume.Number != 2 {
+		t.Errorf("hits: %+v", hits)
 	}
 }
 

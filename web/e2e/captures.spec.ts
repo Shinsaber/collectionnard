@@ -5,6 +5,12 @@ import { mkdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { test, type Page } from "@playwright/test";
 import { connecter, donnees, session, type Donnees } from "./donnees";
+import {
+  ouvrirApercu,
+  ouvrirLimite,
+  ouvrirOeuvre,
+  ouvrirOeuvres,
+} from "./sources";
 
 const etiquette = (process.env.CAPTURES ?? "courant").replace(
   /[^\p{L}\p{N}_-]/gu,
@@ -27,10 +33,50 @@ const dialogue = (page: Page) =>
 
 const SCENES: Scene[] = [
   { nom: "catalogue", compte: "shinsaber", chemin: () => "/items" },
+  { nom: "comptes", compte: "admin", chemin: () => "/admin/users" },
+  { nom: "types", compte: "admin", chemin: () => "/admin/item-types" },
+  { nom: "moderation", compte: "admin", chemin: () => "/moderation" },
+  {
+    nom: "sources-externes",
+    compte: "admin",
+    chemin: () => "/admin/external-import",
+  },
   {
     nom: "collection",
     compte: "shinsaber",
     chemin: (d) => `/collections/${d.collectionId}`,
+  },
+  {
+    nom: "selection-de-lots",
+    compte: "shinsaber",
+    chemin: (d) => `/collections/${d.collectionId}`,
+    ouvrir: async (page) => {
+      await page.locator('[data-test="toolbar-select"]').click();
+    },
+  },
+  {
+    nom: "oeuvres-trouvees",
+    compte: "admin",
+    chemin: () => "/admin/external-import",
+    ouvrir: ouvrirOeuvres,
+  },
+  {
+    nom: "editions-limite",
+    compte: "admin",
+    chemin: () => "/admin/external-import",
+    ouvrir: ouvrirLimite,
+  },
+  {
+    // Regroupement par parent, un groupe ouvert (version 1.0, lot 6).
+    nom: "collection-regroupee",
+    compte: "shinsaber",
+    chemin: (d) => `/collections/${d.groupedCollectionId}`,
+    ouvrir: async (page) => {
+      await page.locator('[data-test="group-by"]').click();
+      await page.getByRole("option", { name: /^Par / }).first().click();
+      await page.locator('[data-test="group-toggle"]').first().click();
+      await page.locator('[data-test="group-missing"]').waitFor();
+    },
   },
   {
     nom: "ajouter-un-item",
@@ -69,6 +115,24 @@ const SCENES: Scene[] = [
     },
   },
   {
+    // Fusion d'un doublon, étape « Vérifier » (version 1.0, lot 7).
+    nom: "fusion-doublon",
+    compte: "admin",
+    chemin: (d) => `/items/${d.itemId}`,
+    ouvrir: async (page) => {
+      await page.getByRole("button", { name: /Plus d'actions/ }).click();
+      await page
+        .getByRole("menuitem", { name: "Fusionner un doublon" })
+        .click();
+      await page
+        .locator('[data-test="search-result"]')
+        .filter({ hasText: "intégrale" })
+        .click();
+      await page.locator('[data-test="merge-next"]').click();
+      await page.locator('[data-test="merge-effects"]').waitFor();
+    },
+  },
+  {
     // Recadrage d'une image choisie dans la fiche (boutons du cadre, audit U-024).
     nom: "recadrage",
     compte: "admin",
@@ -96,6 +160,62 @@ const SCENES: Scene[] = [
         .first()
         .waitFor();
       await page.waitForTimeout(400);
+    },
+  },
+  {
+    // Un tome et ses ISBN en étiquettes, dont une refusée (version 1.0, lot 8b).
+    nom: "liste-de-valeurs",
+    compte: "admin",
+    chemin: () => "/items/e0000000-0000-0000-0000-000000000109",
+    ouvrir: async (page) => {
+      await page.locator('[data-test="item-more"]').click();
+      await page.locator('[data-test="more-edit"]').click();
+      const isbn = page.locator('.el-dialog [data-field="isbn"]');
+      for (const valeur of ["9782723433358", "978"]) {
+        await isbn.locator("input").fill(valeur);
+        await isbn.locator("input").press("Enter");
+      }
+      await isbn.locator("input").blur();
+      await isbn.scrollIntoViewIfNeeded();
+    },
+  },
+  {
+    // Édition d'un livre dans deux langues, choisies par leur nom (version 1.0, lot 8c).
+    nom: "langues-d-une-edition",
+    chemin: () => "/items/e0000000-0000-0000-0000-000000000203",
+    compte: "admin",
+    ouvrir: async (page) => {
+      await page.locator('[data-test="item-more"]').click();
+      await page.locator('[data-test="more-edit"]').click();
+      const champ = page.locator('.el-dialog [data-field="languages"]');
+      await champ.locator(".el-select__wrapper").click();
+      await champ.locator("input").fill("angl");
+      await page.getByRole("option", { name: "Anglais", exact: true }).click();
+      await champ.locator("input").press("Escape");
+      await page.waitForTimeout(400);
+    },
+  },
+  {
+    // L'œuvre de chaque édition d'un import, et son univers (version 1.0, lot 8d).
+    nom: "apercu-d-un-import",
+    compte: "admin",
+    chemin: () => "/admin/external-import",
+    ouvrir: ouvrirApercu,
+  },
+  {
+    nom: "oeuvre-d-une-edition",
+    compte: "admin",
+    chemin: () => "/admin/external-import",
+    ouvrir: ouvrirOeuvre,
+  },
+  {
+    // Réglages d'une liste de valeurs dans l'éditeur de type (version 1.0, lot 8b).
+    nom: "champ-liste-d-un-type",
+    compte: "admin",
+    chemin: () => "/admin/item-types/b0000000-0000-0000-0000-000000000015",
+    ouvrir: async (page) => {
+      await page.getByRole("button", { name: /^isbn/ }).click();
+      await page.locator('[data-test="unique-items"]').scrollIntoViewIfNeeded();
     },
   },
 ];

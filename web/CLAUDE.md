@@ -1,214 +1,634 @@
-# Frontend Vue — conventions
+# Frontend Vue : conventions
 
-Vue 3 `<script setup lang="ts">` · Element Plus 2 (MIT, composants globaux `El*` enregistrés **un à un** avec leur style dans `src/plugins/elementPlus.ts` — jamais `app.use(ElementPlus)` ni `dist/index.css` dans l'application ; le test `elementPlus.test.ts` compare la liste aux gabarits —, locale suivant la langue de l'app via `ElConfigProvider`, mode sombre via `html.dark`) · Tailwind 4 (`@tailwindcss/vite`, thème et variante `dark` dans `src/assets/main.css`, pas de `tailwind.config.js`) ·
-Pinia · Vue Router (lazy imports) · alias `@` → `src/`.
+Vue 3.5 (`<script setup lang="ts">`), TypeScript 6, Element Plus 2, Tailwind 4, Pinia, Vue Router, vue-i18n, Vite 8.
+Alias `@` → `src/`. Les chemins de ce document partent de `src/` ; ceux des § 16 et 17 partent de `web/`.
 
-## Organisation
+Les raisons des choix sont dans [docs/decisions.md](../docs/decisions.md), la politique de tests dans
+[docs/tests.md](../docs/tests.md). Les codes `U-`, `S-`, `Q-` et `C-nnn` sont des constats d'audit : ils se retrouvent
+dans les commentaires du code et des tests.
 
-| Chemin                                | Rôle                                                                                                                                        |
-| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/api/types.ts`                    | Types TS **miroir des structs Go** (`server/internal/model`)                                                                                |
-| `src/api/client.ts`                   | **Seul** point d'appel HTTP (axios, `baseURL: /api/v1`, JWT)                                                                                |
-| `src/stores/auth.ts`, `src/api/session.ts` | Store Pinia d'authentification ; session (Phase 8, lot 5b) : le refresh token dans le cookie `HttpOnly` que le script ne lit pas, le jeton d'accès en mémoire (`getAccessToken`), sur l'appareil le seul compte de la session (`sessionAccount`, entrée `session` du registre). `client.ts` obtient un jeton par `/auth/refresh` (en-tête `X-Colec-Client`, que portent aussi la connexion, l'inscription et la réinitialisation : `sessionCall`, audit S-015) avant le premier appel d'une page et sur un 401, sous un verrou Web Locks partagé par les onglets ; un test de montage ouvre une session par `openSession` et la ferme par `closeSession` (l'état du module survit d'un test à l'autre) ; une déconnexion faite sans réseau est notée au registre (`pendingLogout`), dite au membre et rejouée par `finishLogout` au lancement et au retour du réseau (`main.ts`), oubliée par une nouvelle connexion, qui a remplacé le cookie (audit S-027) ; Playwright se connecte par `connecter(page, compte)` à chaque contrôle, le cookie ne servant qu'une fois |
-| `src/router/index.ts`                 | Routes ; `meta: { public: true }` pour les pages sans auth                                                                                  |
-| `src/views/`, `views/admin/`          | Pages (admin = gestion des méta-types). Listes `ItemTypesView` / `RelationTypesView` / `CollectionTypesView` (via `components/admin/AdminTypeList.vue`) ; édition sur une page dédiée commune `TypeEditorView` (`/admin/<item\|relation\|collection>-types/<id\|new>`, configuration par sorte dans `typeKinds.ts`, identité dans `components/admin/TypeIdentityCard.vue`, nom refusé dit sous le champ, garde de sortie si non enregistré) |
-| `components/common/DynamicForm.vue`   | Formulaire généré depuis un JSON Schema (+ `ImageGalleryField.vue` — tuile « Photo » sur écran tactile ouvrant `CameraCaptureDialog.vue` (caméra dans la page via `composables/useCamera.ts`, `ImageCapture.takePhoto` sinon image vidéo, repli sur l'appareil du téléphone) et `ImageCropDialog.vue` (boutons du cadre : `ImageCropToolbar.vue`, audit U-024) : sélecteur d'étapes « Redresser | Recadrer » en tête du dialogue (`ImageCropDialog`), étape « Redresser » (`PerspectiveEditor.vue` + `PerspectiveToolbar.vue` + `PerspectiveLoupe.vue` + `lib/perspective.ts` : détection des bords et homographie en JS pur, d'office pour une photo ; loupe pendant le déplacement d'un coin, rotation par quarts de tour) puis recadrage cropperjs au ratio de la catégorie, réduction à 2000 px par `lib/images.ts` (formats hors `UPLOAD_TYPES` réencodés en JPEG), proposé aussi à la place d'un refus `strict`, pour chaque fichier si la case « Recadrer avant l'envoi » est cochée (choix mémorisé), et par le bouton « Recadrer » d'une image déjà envoyée (`uploadApi.file`, le résultat s'ajoute comme nouvelle image) ; vignette d'une image : `GalleryImageTile.vue` ; envoi en échec repris par « Réessayer » avec le dernier fichier préparé, audit U-018 —, `I18nTextField.vue`, `LinksField.vue`) ; vérification avant l'envoi (`composables/useSchemaValidation.ts` + `lib/validateValue.ts` : requis, `pattern`, longueurs, bornes, formats, éléments de liste, propriétés des objets JSON, clés non prévues) à la sortie d'un champ puis à chaque saisie tant qu'il est en erreur, et pour tous les champs dans `validate()`, qui place le focus sur le premier champ en erreur (`focusFirstError()` exposé pour les erreurs du serveur) ; chaque contrôle porte `aria-required`, `aria-invalid` et son message relié, posés sur l'`input` même par la directive `v-control-aria` (`lib/controlAria.ts`, audit U-016) ; champs lus par `lib/formFields.ts` (pavé numérique pour un motif en chiffres, exemple d'un champ JSON) ; JSON invalide gardé et signalé avec sa ligne et sa colonne                                                                         |
-| `components/common/SchemaBuilder.vue` | Éditeur visuel de JSON Schema (admin) : deux colonnes (champs à gauche ; slot `aside` pour l'identité, puis `SchemaRootCard.vue` (x-label, x-title, x-description) et JSON à droite) + `SchemaFieldCard.vue` (ligne repliable ; identifiants stables dans `ids`) + `SchemaFieldConstraints.vue` (+ `SchemaEnumLabels.vue`), types dans `schemaBuilderTypes.ts`, conversion schéma ↔ champs dans `schemaBuilderConvert.ts` |
-| `components/item/`                    | `ItemsSearchBar` et `ItemsFilterBar` (recherche, scanner, tri, puces et interrupteur des filtres du catalogue, découpage de `ItemsView`), `ItemGallery`, `RelationTree` (vignette `ItemCover` de l'item lié, menu « ⋮ » modifier / supprimer par ligne), dialogues `ItemEditDialog`, `AddToCollectionDialog`, `RelationCreateDialog`, `RelationEditDialog` |
-| `components/graph/`                   | `GraphNodeDialog` ; palette, badges SVG et styles Cytoscape dans `lib/graphStyle.ts`                                                                                                                           |
-| `components/collection/`              | `CollectionImportDialog` (import d'un export de collection : simulation, rapport, application), `CollectionAddItemDialog` (ajout d'un item en étapes Trouver / Exemplaires / Détails, audit U-003 ; étape 1 :
-`ItemSearchPicker`, résultats en cartes radio natives et annonce en `role="status"`), `CollectionItemList` (colonnes = attributs du CollectionType ; cartes sur mobile ; galeries du type — photos de l'exemplaire, lot M5 — en vignettes via `common/GalleryThumbs.vue` et `galleryUrls`, comme `item/ItemCollectionsCard`), `CollectionAddItemDialog`, lots (P7-1 : `LotTargetPicker` — choix du lot qui reçoit les exemplaires quand l'item est déjà dans la collection, aussi dans `item/AddToCollectionDialog` —, `LotEditDialog`, `LotSplitDialog`, `LotMergeDialog`, `LotActionsMenu`, `CollectionItemsToolbar` — recherche, type, « Plusieurs exemplaires », tri ; aides dans `lib/lots.ts`), réglages P7-1b (`CollectionSettingsFields` : types d'item acceptés et tri par défaut, dans la création et `CollectionEditDialog` ; aides `lib/collections.ts`), cadeaux P7-4 (dossier `components/gifts/`, à la racine de `components/` : `ReservationBlock` sous chaque lot d'une liste d'un ami, `ReserveDialog`, `GiftCard` dans l'onglet « À offrir » de `LoansView` ; aides `lib/gifts.ts`, `isReservable` ; remise P7-4b : `GivenGiftsBlock` et `ReceiveGiftDialog` côté propriétaire, « Pas reçu » par `composables/useGiftDecline` ; onglet « Reçus » P7-4c : `ReceivedGiftsPanel` + `ReceivedGiftCard`), dialogues d'un lot regroupés dans `LotDialogs` (`open(kind, lot, gift?)`, `decline`), prêts P7-3 (`LoanDialog`, `LotLoansDialog` — paginé : `usePagination`, `loanApi.listLot(collectionId, lotId, params)` —, `LoanFlag` — drapeau « prêté » —, `components/loans/LoanCard`, page `views/LoansView.vue` `/loans` à onglets Prêtés / Empruntés ; aides `lib/loans.ts`, `isLendable` dans `lib/schema.ts`), `CollectionMoreMenu` (menu « Plus » de la page d'une collection : export JSON / CSV, modifier nom et description, supprimer — la liste des collections n'a plus ces boutons) |
-| `components/external/`                | Import depuis les sources externes : `ExternalWorkSearch` (Wikidata, MusicBrainz), `ExternalEditionSearch` (titre, ISBN ou code-barres selon `edition_code`, éditions d'une œuvre si `editions_by_work`), `ExternalPlanView` + `ExternalNodeTable` (aperçu à cocher) + `ExternalNodeEditDialog` (correction d'un nœud via `DynamicForm`, envoyée en `overrides`) ; page `views/admin/ExternalImportView.vue` (étapes recherche → sélection → simulation → import). Textes propres à chaque connecteur (titres, intro, attribution, groupes) : `admin.external.connectors.<id>.*` ; identifiants génériques `id` des résultats |
-| `components/layout/`                  | Coquille : `AppLayout` (menu latéral `AppSidebar` dès `lg`, sinon `AppTopBar` + `AppTabBar` fixe + feuille `AppMoreSheet`), `AppUserCard` (lien vers le profil, langue, thème, déconnexion), `AppLogo`, `NavIcon`, `AuthShell` (carte des pages publiques : connexion, inscription, réinitialisation), `ThemeToggle` (bascule clair / sombre des pages publiques ; `useTheme` est importé par `main.ts` pour appliquer le thème mémorisé dès le démarrage, carte utilisateur ou non) ; liens et onglet actif dans `navigation.ts`. Le contenu laisse `pb-28` sous `lg` pour la barre d'onglets |
-| `components/account/`                | Comptes (P4-0) : `MyDataCard` (Phase 8, lot 2 : télécharger ses données, changer d'adresse, supprimer son compte avec le choix d'effacer ou d'anonymiser ses contributions ; `auth.deleteAccount` purge aussi l'appareil ; prop `leaving` sur l'écran d'acceptation des conditions : sans le changement d'adresse, audit S-026), `PasswordFields` (saisie double, n'émet qu'un mot de passe valide et confirmé), `OneTimeLinkDialog` (lien d'invitation ou de réinitialisation montré une fois, copie), `InvitationsCard`, `ReservedNameCard` (page des comptes : libère le nom réservé d'un compte supprimé, après confirmation ; nom inconnu dit sous le champ, audit S-023), `UserAvatar` (vignette `?w=240` ou initiale) ; vues `ProfileView` (`/profile`), `RegisterView` / `ResetPasswordView` (publiques), `admin/UsersView` |
-| `components/stats/`                  | Statistiques (P4-1) : `StatsChart` (ECharts à la carte, rendu SVG, couleurs lues dans les jetons `--c-*`, redessiné au changement de thème, résumé `aria-label` — les 12 derniers mois d'une courbe —, toutes les valeurs dans un tableau replié, audit U-037), `ChartCard`, `StatTile`, `CompletenessList` (« 30 sur 42 »), `CollectionStatsPanel` (onglet d'une collection, chargé par `defineAsyncComponent`) ; page `views/StatsView.vue` (`/stats`) ; mise en forme dans `lib/stats.ts`. Ne jamais importer `StatsChart` de façon statique depuis une vue chargée au démarrage (ECharts ≈ 190 ko gzip) |
-| `components/sharing/`                | Partage (P4-2) : `VisibilitySelect`, `CollectionShareDialog` (visibilité, champs cachés : défaut du type `x-private` envoyé comme `null`, ou liste propre), `ShareLinksCard`, `PublicCollectionPage` (lecture seule, chargeurs en props) ; vues `views/public/` (`/u/:username`, `/c/:id`, `/share`) dans `layout/PublicLayout.vue` (+ `LangSwitch`), `views/MembersView.vue` (`/members`, onglets « Amis » — `account/FriendsPanel` + `FriendLinksCard`, P7-2 — et « Annuaire », `?tab=directory`), `views/FriendLinkView.vue` (`/friend?token=…`, jeton lu dans la chaîne de requête et passé en prop par la route, jamais dans un chemin que les journaux gardent — audit S-010 ; l'ancienne forme `/friend/:token` est retirée depuis le 2026-11-14 ; ouverture d'un lien d'ami ; après connexion, `LoginView` revient au chemin `?redirect=`, filtré par `safeRedirect` de `lib/navigation.ts` comme dans `AcceptTermsView` : chemin interne seulement, audit Q-036) ; niveau `friends` dans `VisibilitySelect` et les avis. Appels `publicApi` / `sharedApi` marqués `publicRead` : rejoués sans jeton si la session ne se renouvelle pas. Le jeton d'un lien public (partage, invitation, lien d'ami, suivi d'un signalement) part dans l'en-tête `X-Token` par `linkToken` de `client.ts`, jamais dans l'adresse d'un appel (Phase 8, lot 5, `api/linkTokens.test.ts`) ; les adresses des pages gardent leur `?token=`. Le front ne filtre rien : les champs cachés sont retirés par le serveur |
-| `components/item/ItemHistoryCard.vue` | Historique d'une fiche (P4-3a) : attribution, versions de la fiche et de ses relations, différences champ par champ (`lib/history.ts`), retour à une version. Droits : `auth.canEditCatalog` (admin ou contributeur) pour écrire dans le catalogue, `auth.isAdmin` pour supprimer un item ; route `meta.catalog` pour les pages ouvertes aux contributeurs (sources externes) |
-| `components/proposals/`              | Propositions (P4-3b) : `ProposalChanges` (items créés / modifiés, différences avec l'instantané de départ, correction), `ProposalConflicts` (choix actuel / proposé par champ), `ProposalDiscussion` ; vues `ProposalsView` (`/proposals` : les miennes, « À relire »), `ProposalDetailView` (`/proposals/:id`) ; fusion et charge dans `lib/proposals.ts`. `ItemEditDialog` en mode `propose` (membre) et avertissement de doublons (`x-identifier`) ; la page des sources externes propose la sélection pour un membre |
-| `stores/notifications.ts`, `layout/NotificationBell.vue` | Notifications (P4-3c) : non lues et propositions à relire (modérateurs), une seule requête partagée par les deux cloches, relue à chaque changement de page. `proposals/TextProposalDialog` (signalement, suggestion de champ) |
-| Fiche d'un item (`views/ItemDetailView.vue`) | Relations paginées par l'API (100 par page, `ElPagination` au-delà) et complétées de leurs méta-types depuis `useMetaTypes` (`lib/relations.ts`, `withTypes`) : l'API ne joint plus les types (audit Q-001). En-tête compact (type, pastille « Dans N de mes collections » qui ouvre l'onglet, titre, appartenance déduite des relations entrantes `x-completeness` et de leur rang (`x-sort`, « n° » par `t()`), tags, « Ajouter à une collection… » et menu `item/ItemMoreMenu` : modifier ou suggérer, items liés, graphe, signaler), bloc unique `item/ItemAttributes` (rendu par `lib/attributeView.ts` + `AttributeValue` : liens par leur libellé, objets en clé : valeur, tableaux d'objets en liste, `x-identifier` en chasse fixe, tout passe à la ligne), puis onglets Relations / Dans vos collections / Images (si la galerie a des images) / Historique. Rien de métier codé en dur |
-| `src/stores/metaTypes.ts`             | Cache des ItemTypes / RelationTypes / CollectionTypes (`invalidate()` après toute écriture admin)                                           |
-| `src/composables/`                    | `useItemRelations` (relations paginées de la fiche, complétées de leurs méta-types, et son appartenance lue à part : `part_of=true`, audit Q-022), `useRelationActions` (dialogues, suppression confirmée et pagination des relations de la fiche), `useItemReviews` (résumé des notes, avis du lecteur, nombre d'articles), `useItemCollections` (collections de l'utilisateur qui contiennent l'item), `useSubRelations` (sous-relations dépliées de `RelationTree`, « … et n de plus » au-delà de la page), `useReasonPrompt` (motif demandé avant un masquage ou un refus), `useItemImages` (couverture, ratio, visionneuse, compteur d'images de la fiche), `useLightboxGestures` (gestes de la visionneuse), `useTheme` (classe `dark` et balises `theme-color` du thème choisi, audit U-058), `useMediaQuery` (`prefersReducedMotion()` : défilement doux et animation des graphiques coupés, audit U-057), `useLang`, `useNotify` (ElMessage), `useConfirmDialog` (ElMessageBox → promesse booléenne), `useCloseGuard` (fermeture d'un dialogue confirmée quand un choix ou une saisie serait perdu : `:before-close` et « Annuler » ; question propre en troisième argument, lien montré une fois), `useImageVerdict` (contrôles d'une image avant l'envoi, mis en mots pour `ImageGalleryField`), `usePageTitle` (titre de l'onglet, posé par le routeur et précisé par la page), `useQueryState` (état d'une page dans la requête de l'URL : onglet, page, recherche, tri ; `useLotQueryUrl` pour les lots d'une collection, audit U-029), `useAnnounce` (annonces aux lecteurs d'écran), `usePagination`, `useDirty` (bouton « Enregistrer » grisé sans modification)                   |
-| `src/pwa.ts`, `vite.config.ts` (VitePWA) | Application installable (lot E5a) : manifeste, icônes `public/pwa-*.png`, service worker Workbox (application seule, aucune réponse d'API) ; mise à jour proposée à l'utilisateur. nginx sert `sw.js` et le manifeste en `no-cache` |
-| `stores/offline.ts`, `lib/offlineDb.ts`, `lib/offlineSearch.ts`, `views/OfflineView.vue` | Consultation hors ligne (lot E5) : copie `GET /me/offline` dans IndexedDB, `reachable` (faux sur erreur réseau → le garde du routeur mène à `/offline`), recherche sans accents (ISBN avec ou sans tirets) ; copie effacée à la déconnexion **et quand le serveur ferme la session** (`redirectToLogin` dans `api/client.ts` : session expirée, révoquée, compte désactivé ; pas sur une coupure de réseau) ; `load()` ignore et efface la copie d'un autre compte (`sessionAccount()` de `api/session.ts`, compte de la session ouverte sur l'appareil, audit S-012). `fetchMe` ne déconnecte plus sur une erreur réseau ; couvertures : `lib/offlineCovers.ts` (vignettes `?w=240` dans Cache Storage, plafond réglable, éviction des moins récemment consultées) |
-| `components/common/AppSpinner.vue`    | Indicateur de chargement                                                                                                                    |
-| `components/common/DateField.vue`     | Champ date enregistré à la sortie ou à Entrée, jamais à chaque segment saisi ; date incomplète annulée (prêts, cadeaux ; audit U-021) |
-| `components/common/ImageLightbox.vue` | Visionneuse plein écran maison (`Teleport` vers `body`, gestes pointeur : pincer / molette autour du point visé, double-tap, glisser borné par `lib/lightbox.ts` — l'image ne sort jamais de l'écran —, balayage entre images, rotation, clavier) ; ouverte depuis la couverture de la fiche (`ItemDetailView`), l'onglet « Images » (`item/ItemGallery`) et les vignettes `GalleryThumbs` ; aria-label `common.enlarge` sur chaque déclencheur. Seule surface en `bg-black` / `text-white` volontairement hors thème (table lumineuse) |
-| `components/common/ScanButton.vue`, `BarcodeScannerDialog.vue`, `lib/barcode.ts` | Scanner de codes-barres (lot M2, `docs/phases/mobile.md`) : `createDetector()` (natif `BarcodeDetector` s'il lit l'EAN-13, sinon ponyfill barcode-detector + zxing-wasm chargés à la demande, `.wasm` local précaché), `ScanConfirmer` (code 1D lu deux fois, délai de garde) ; dialogue caméra arrière (`composables/useCamera.ts`) + torche + repli « depuis une photo ». Bouton présent dans la recherche du catalogue, `CollectionAddItemDialog`, `OfflineView`, `ExternalEditionSearch` (mode code) et les champs `x-identifier` de `DynamicForm` (slot `append`). Les codes sont cherchés via `search` (identifiants en chiffres seuls, indexés) |
-| `components/common/TextScanButton.vue`, `TextScanDialog.vue`, `TextScanResult.vue`, `lib/ocr.ts`, `lib/textImage.ts`, `scripts/ocr-assets.mjs` | Lecture d'un texte imprimé (lot M6, `docs/phases/mobile.md`) : bouton « Lire un texte » de tout champ `i18n-text` (`I18nTextField`, langue de l'onglet), dialogue chargé au premier clic (photo par `CameraCaptureDialog` ou fichier, zone cadrée par `ImageCropDialog` sans catégorie, deux lectures : zone corrigée par `correctLighting` puis brute, la plus confiante proposée, l'autre à portée), texte relu puis inséré (« Remplacer », « Ajouter à la suite ») ou envoyé au champ marqué `x-third-party` du type (`publisherField` de `lib/formFields.ts`). tesseract.js en import dynamique, worker, cœurs wasm et modèles `best_int` servis par l'application sous `assets/ocr/<empreinte>/` (`__OCR_BASE__`), hors du précache et sans stockage ; modèle de chaque langue dans `OCR_MODELS` (`i18n/langs.ts`). La photo ne quitte pas l'appareil |
-| `views/ScanView.vue` (`/scan`)        | Page « Scanner » (lot M3 ; codes lus gardés pour la session de l'onglet dans `sessionStorage`, `lib/scanEntries.ts`, effacés à la déconnexion, audit U-030) : scanner en mode `continuous` (slot par défaut du dialogue = dernier résultat), entrées par code (catalogue via `search`, « dans N de mes collections » via `itemApi.collections`), ajout à une collection, sources externes avec `?code=` (et `?connector=`, `ExternalEditionSearch` prop `initialCode`), création avec `ItemEditDialog` prop `prefillCode` (`identifierPrefill` : propriétés `x-identifier` dont le `pattern` accepte le code) |
-| `views/admin/ImportExportView.vue` | Import / export du catalogue (JSON, simulation puis import, rapport) ; exports CSV/JSON via `components/common/ExportButton.vue` et `lib/csv.ts` (séparateur selon la langue) ; `ImagesView.vue` : purge des images inutilisées (simulation puis suppression) |
-| `src/lib/schema.ts`                   | Lecture des schémas et extensions x-* (pendant de `server/internal/label`)                                                                  |
-| `src/lib/storage.ts`                  | **Registre des stockages du navigateur** (Phase 8, lot 0) : chaque clé de `localStorage`, `sessionStorage`, IndexedDB et Cache Storage, avec son motif d'exemption de consentement et sa durée ; `readStored` / `writeStored` / `removeStored` (stockage indisponible absorbé). Seul ce fichier lit `localStorage` et `sessionStorage` ; `lib/offlineDb.ts` et `lib/offlineCovers.ts` y prennent leurs noms de base et de cache (garde G13). Un nouveau stockage s'y déclare : la politique de confidentialité le liste |
-| `src/lib/legal.ts`, `components/legal/`, `views/public/LegalView.vue`, `views/AcceptTermsView.vue`, `views/admin/LegalAdminView.vue`, `layout/LegalFooter.vue` | **Textes légaux** (Phase 8, lot 1) : pages publiques `/legal/notice|terms|privacy|sources` (« Sources et licences » suivi de `ThirdPartyLicenses` : `/third-party-licenses.json` et `.txt`, produits par `scripts/licenses.mjs` au début de `npm run build`, non suivis par git, absents en développement) (`LegalArticle` : version, langue de repli ; la politique est suivie de `StorageList`, tirée du registre), pied de page `LegalFooter` dans les trois coquilles (`AppLayout`, `PublicLayout`, `AuthShell`), case d'acceptation à l'inscription, écran `/accept-terms` où le routeur mène tant que `pending_terms_version` est posé (textes légaux toujours lisibles ; aussi après une écriture refusée par le serveur, 403 `terms_pending` : `termsGate` de `client.ts`, branché par le routeur, relit le compte ; l'écran propose de partir avec ses données, `MyDataCard leaving` : export et suppression, que le serveur laisse passer, audit S-026), page admin d'édition (`LegalDocumentEditor` : une langue à la fois, aperçu, modèles `src/legal/templates/<langue>/<sorte>.md` chargés à la demande, passages entre crochets signalés). Rendu par `MarkdownBody document` |
-| `views/public/WelcomeView.vue` | **Accueil des visiteurs** (Phase 8, lot 6) : `/welcome`, où le routeur mène « / » sans session (un lien profond mène à la connexion avec son retour) ; ce qu'est l'instance, qu'on la rejoint sur invitation, lien vers la politique de confidentialité ; catalogue `welcome` |
-| `views/public/ReportView.vue`, `ReportStatusView.vue`, `components/moderation/PublicNotices.vue`, `src/lib/pow.ts` | **Signalement d'un contenu illicite par toute personne** (Phase 8, lot 4a) : formulaire public `/report` (adresse de la page reprise de `?url=`, posée par le lien du pied de page `LegalFooter`), défi anti-robot résolu par `solveChallenge` (WebCrypto, donc HTTPS ; simulé dans les tests de montage, jsdom n'ayant pas `crypto.subtle` : `lib/pow.test.ts` tourne dans l'environnement node), lien de suivi montré une fois, page `/report/status?token=…` ; onglet « Visiteurs » de la modération (`PublicNotices`, paginé, décision motivée lue par le notifiant) |
-| `views/ModerationDecisionView.vue`, `components/moderation/AppealsPanel.vue`, `composables/useReasonPrompt.ts` (`askHide`) | **Exposé des motifs et contestation d'un masquage** (Phase 8, lot 4b) : masquer demande un fondement au-dessus du motif (`askHide`, radios dans la boîte d'Element Plus, « illicite » proposé d'abord quand un signalement le dit) ; la notification d'un masquage ou de la réponse à une contestation mène à `/decision/:kind/:id` (motif, fondement, décision humaine, copie, recours, formulaire « Contester ») ; onglet « Contestations » de la modération (`AppealsPanel`, paginé, sans formulaire pour le modérateur qui a masqué sauf un admin) ; le journal affiche le fondement ; la page des comptes demande le motif d'une désactivation (`askReason`), que `LoginView` montre (`extractApiError(e).reason`) ; profil signalable (lot 4c) : bouton « Signaler » du profil public (`ReportDialog` `target-kind="profile"` et `username`, jamais un identifiant de compte), carte du profil dans `ModerationTargetCard`, avis « profil masqué » de « Mon profil » (`auth.user.profile_hidden`, lien vers `/decision/profile/:id`) |
-| `src/lib/markdown.ts`, `components/review/` | Avis (I-0) : Markdown restreint (markdown-it sans HTML brut, puis DOMPurify en liste blanche) ; **le seul `v-html` du projet est dans `review/MarkdownBody.vue`**, par lequel passe tout texte d'un membre rendu en Markdown (avis, commentaires — audit S-014, garde G7) et les textes légaux d'un admin (prop `document` : titres, le moins profond en h2, et liens vers une page de l'application dans l'onglet, Phase 8), étoiles, formulaire, section de la fiche, liste d'un profil |
-| `views/admin/TypesLayout.vue` | Page « Types » : un lien de menu, un onglet par sorte de méta-type, onglets liés à l'URL (`isNavActive` garde le lien actif) |
-| `views/ModerationView.vue`, `components/review/ReviewReactions.vue`, `ReportDialog.vue` | Modération des avis (I-1) : file des signalements, journal, historique d'un membre (route `meta.moderation`, `auth.canModerate`) ; l'onglet « Articles à valider » est `components/moderation/PendingArticles.vue` (paginé, émet `total` pour le libellé de l'onglet), et depuis le lot G (Q-014) `ModerationTargetCard` (carte d'une cible signalée), `ModerationLog` (journal), `ModerationHistoryDialog` (historique d'un membre) ; la vue assemble et recharge (dernière cible d'une page traitée : page précédente) ; réactions et bouton « Signaler » sur un avis ; pastille de la cloche (`toModerate`) |
-| `components/review/CommentThread.vue` | Fil de commentaires d'un avis (I-2), déplié depuis le pied de l'avis ; styles du texte Markdown partagés (`.review-body` dans `main.css`) |
-| `components/review/ArticleSection.vue`, `ArticleCard.vue` | Onglet « Actualités » d'une fiche (I-3) : partage d'un article, état (en attente, refusé, masqué) pour son auteur, fil de commentaires (`CommentThread` avec `target-kind="article"`) |
-| `views/RecommendationsView.vue`, `item/RecommendDialog.vue`, `review/BlockButton.vue`, `account/BlocksCard.vue` | Recommandations et blocages (I-4) : page des recommandations reçues (`/recommendations`, marquées lues à la visite), envoi depuis le menu « Plus » de la fiche (annuaire en `ElAutocomplete`), bouton « Bloquer » à côté de « Signaler » (avis, commentaire, article, recommandation, profil public, demande d'ami reçue dans `FriendsPanel`), **rendu seulement quand la réponse nomme l'auteur** (`author` présent : un avis anonyme ou un contenu « Un membre » se signale, il ne se bloque pas — audit S-008), réglage et liste des membres bloqués sur le profil |
-| `src/lib/itemSearch.ts`               | Recherche du catalogue : champs filtrables / triables d'un schéma, état ↔ query (URL = paramètres de `GET /items`) |
-| `src/lib/externalPlan.ts`             | Aperçu d'un import externe : regroupement par édition (et par saison d'une série : rôle `season`), sélection par défaut, relation au parent (`role` = vocabulaire du connecteur, jamais un ItemType) |
-| `src/i18n/`                          | vue-i18n : registre des langues (`langs.ts`), instance + locales Element Plus (`index.ts`), catalogues `locales/<lang>/<ns>.ts` (fr = référence typée). Seul le français est dans le chargement initial ; les autres langues arrivent à la demande (`loadLang`, audit Q-032) : `setLang` change de langue une fois le catalogue chargé (promesse), `main.ts` monte l'application après `langReady`, `tests/setup.ts` les charge toutes d'avance (`await useLang().setLang("en")` dans un test) |
-| `e2e/`, `playwright.config.ts`, `tsconfig.e2e.json` | Contrôles dans un navigateur (Playwright, audit d'ergonomie du 2026-11-14) : pile jetable `stack.sh`, données `donnees.setup.ts`, mesures `mesures.ts`, contrôles `layout.spec.ts` (écarts connus `connus.json`), captures `captures.spec.ts`, parcours de bout en bout `parcours.spec.ts` (projet `parcours`, au bureau, dans `npm run e2e` : un membre invité de l'inscription avec les conditions à la suppression de son compte, un visiteur qui signale ; Phase 8, lot 6) ; voir « Règles » |
+## Sommaire
 
-## Règles
+1. [L'essentiel](#1-lessentiel)
+2. [Trajet des données](#2-trajet-des-données)
+3. [Organisation](#3-organisation)
+4. [Données, API et session](#4-données-api-et-session)
+5. [Schémas, libellés et formulaires](#5-schémas-libellés-et-formulaires)
+6. [Navigation et état d'une page](#6-navigation-et-état-dune-page)
+7. [Dialogues et confirmations](#7-dialogues-et-confirmations)
+8. [Mise en page, Element Plus et identité graphique](#8-mise-en-page-element-plus-et-identité-graphique)
+9. [Accessibilité](#9-accessibilité)
+10. [Langues](#10-langues)
+11. [Domaines fonctionnels](#11-domaines-fonctionnels)
+12. [Images, scanner et lecture de texte](#12-images-scanner-et-lecture-de-texte)
+13. [Hors ligne et application installable](#13-hors-ligne-et-application-installable)
+14. [Stockage et vie privée](#14-stockage-et-vie-privée)
+15. [Tests et gardes](#15-tests-et-gardes)
+16. [Contrôles dans un navigateur](#16-contrôles-dans-un-navigateur)
+17. [Construction, dépendances et avis de sécurité](#17-construction-dépendances-et-avis-de-sécurité)
+18. [Avant de finir](#18-avant-de-finir)
 
-- Pas d'`axios` direct dans les vues/composants : ajouter une fonction dans `client.ts`.
+## 1. L'essentiel
+
+- **Rien de métier en dur** : ni type, ni champ (« Series », « title »…), ni UUID de paquet. Tout affichage d'attributs
+  passe par `lib/schema.ts` (garde G7).
+- **Un seul point d'appel HTTP** : `api/client.ts`. Pas d'`axios` dans une vue ou un composant.
+- **Aucun texte d'interface en dur** : une clé dans `i18n/locales/fr/` **et** dans `en/`.
+- **Aucune couleur Tailwind brute** ni variante `dark:` : seulement les utilitaires sémantiques de `main.css`.
+- **Aucune erreur silencieuse** : `notifyError(e)` pour une action, `LoadError` pour un chargement.
+- **Un `.vue` ne dépasse pas 400 lignes** : extraire un composant ou un composable au-delà (garde G6).
+- **Tout nouveau code arrive avec ses tests**, dans le même commit.
+
+## 2. Trajet des données
+
+```mermaid
+flowchart TD
+  vue["Vue ou composant"]
+  composable["Composable (composables/)"]
+  store["Store Pinia (stores/)"]
+  client["Client API (api/client.ts)"]
+  session["Session (api/session.ts)"]
+  serveur["Serveur Go (/api/v1)"]
+  cache["Méta-types en cache (stores/metaTypes.ts)"]
+  schema["Lecture des schémas (lib/schema.ts)"]
+  champs["Champs d'un schéma (lib/formFields.ts)"]
+  formulaire["DynamicForm"]
+  libelles["Libellés et valeurs affichés"]
+
+  vue --> composable
+  vue --> store
+  composable --> client
+  store --> client
+  vue --> client
+  client -->|"jeton d'accès"| session
+  client -->|"HTTP"| serveur
+  serveur -->|"JSON Schema et extensions x-*"| cache
+  cache --> schema
+  schema --> champs
+  champs --> formulaire
+  schema --> libelles
+  formulaire -->|"attributs validés"| vue
+  libelles --> vue
+```
+
+Le JSON Schema d'un méta-type décrit ses attributs. Le front en tire le formulaire, les filtres, les libellés et l'ordre
+des champs, sans connaître le type. Le serveur valide de nouveau tout ce qu'il reçoit.
+
+## 3. Organisation
+
+| Chemin | Rôle |
+| --- | --- |
+| `api/` | `client.ts` (appels, erreurs), `session.ts` (jeton en mémoire), `types.ts` (miroir de `server/internal/model`) |
+| `router/index.ts` | Routes chargées à la demande, garde d'accès, titres |
+| `stores/` | `auth`, `metaTypes` (cache des quatre sortes de méta-types), `notifications`, `offline` |
+| `views/` | Pages des membres ; `admin/` : administration ; `public/` : pages lisibles sans compte |
+| `components/common/` | Briques partagées : formulaire dynamique, éditeur de schéma, images, scanner, `PageHeader`, `LoadError`… |
+| `components/layout/` | Coquilles `AppLayout` (membre), `PublicLayout` (visiteur), `AuthShell` (connexion) ; menus et cloche |
+| `components/item/` | Catalogue et fiche : recherche, filtres, relations, historique, fusion |
+| `components/collection/` | Collections et lots : ajout, actions groupées, regroupement par parent |
+| `components/external/` | Import depuis les sources externes |
+| `components/admin/` | Listes et éditeur de méta-types, rapport d'un paquet de domaine (`DomainReport`) |
+| `components/graph/` | Graphe d'un item : dialogue d'un nœud, liste des nœuds (`GraphNodeList`) |
+| `components/review/`, `moderation/`, `proposals/` | Avis, commentaires, articles ; modération ; propositions des membres |
+| `components/account/`, `sharing/`, `loans/`, `gifts/` | Compte et amis ; partage ; prêts ; cadeaux réservés |
+| `components/legal/`, `stats/`, `offline/` | Textes légaux ; statistiques ; consultation hors ligne |
+| `composables/` | État et comportement partagés entre pages |
+| `lib/` | Fonctions sans composant Vue, chacune avec ses tests |
+| `i18n/` | Registre des langues (`langs.ts`) et catalogues `locales/<langue>/<espace>.ts` |
+| `assets/main.css` | Thème Tailwind, jetons de couleur, réglages d'Element Plus |
+| `plugins/elementPlus.ts` | Composants d'Element Plus enregistrés un à un |
+| `legal/templates/` | Modèles de textes légaux livrés avec le logiciel |
+| `../tests/` | Préparation de Vitest, aides, fixtures, listes d'exceptions des gardes |
+| `../e2e/` | Contrôles dans un navigateur (Playwright) |
+| `../scripts/` | Budget, planchers de couverture, licences, fichiers de lecture de texte, fixtures |
+
+### Composables à connaître avant d'en écrire un
+
+| Besoin | Composable |
+| --- | --- |
+| Message d'erreur ou de succès | `useNotify` |
+| Confirmation, motif demandé | `useConfirmDialog` (promesse booléenne), `useReasonPrompt` (`askReason`, `askHide`) |
+| Fermeture d'un dialogue de saisie | `useCloseGuard` |
+| Page quittée avec une saisie non enregistrée | `useLeaveGuard` (changement de page, fermeture et rechargement de l'onglet) |
+| État gardé dans l'URL | `useQueryState` ; `useLotQueryUrl` pour les lots d'une collection |
+| Liste paginée par le serveur | `usePagination` (20 par page), sa page tenue par `useQueryState` |
+| Liste entière, pour un choix ou un filtre local | `fetchAll` (`lib/fetchAll.ts`) : toutes les pages, l'une après l'autre |
+| Bouton « Enregistrer » grisé sans modification | `useDirty` |
+| Titre de l'onglet, annonce vocale | `usePageTitle`, `useAnnounce` |
+| Taille d'écran, pointeur, mouvement réduit | `useMediaQuery` (`MOBILE_QUERY`, `WIDE_QUERY`, `prefersReducedMotion()`) |
+| Langue, thème | `useLang`, `useTheme` |
+| Validation d'un schéma, rang suivant | `useSchemaValidation`, `useNextRank` |
+| Relations d'une fiche | `useItemRelations`, `useRelationActions`, `useSubRelations`, `useParts` |
+| Chargement d'un bloc (attente, échec) | `useLoad`, avec `common/LoadError` |
+| Demandes concurrentes, seule la dernière compte | compris dans `useLoad` et `usePagination` ; sinon `useLatest` |
+| Lots d'une collection | `useCollectionLots`, `useGrouping`, `useLotSelection` |
+
+## 4. Données, API et session
+
+### Appels
+
+- Ajouter une fonction dans `client.ts`, jamais un appel direct. `isAxiosError` est le seul import d'axios admis
+  ailleurs.
 - Quand un modèle Go change, mettre `types.ts` à jour dans le même changement.
-- Ne jamais coder en dur un ItemType/champ métier (« Series », « title »…) dans une vue :
-  tout affichage d'attributs passe par `src/lib/schema.ts` (`itemLabel`, `fieldLabel`, `displayValue`,
-  `orderedKeys`, `isImageGallery`, `defaultImage`) qui lit `x-label`, `x-order`, `x-labels`, `x-widget`.
-- Aucun texte d'interface en dur : `const { t } = useI18n()` et une clé dans `src/i18n/locales/fr/<ns>.ts` **et** `en/<ns>.ts`
-  (le compilateur et `i18n.test.ts` exigent les mêmes clés). Hors composant : `i18n.global.t`. Listes d'options ou libellés
-  dépendant de la langue : `computed`. Ne pas nommer `t` une variable de boucle.
-- Langue courante : `useLang()` (`lang`, `setLang` ; persistée, sinon langue du navigateur). Noms de méta-types affichés :
-  `typeTitle` / `typeDescription` ; valeurs d'attributs : `fieldValue` (libellés d'enum) — jamais `name` brut à l'écran.
-  Dates et nombres : `toLocale…(lang.value)`. Les tests tournent en français (`tests/setup.ts`) ; `setLang` est asynchrone (catalogue chargé à la demande, audit Q-032).
-- Erreurs : jamais de `catch {}` silencieux — `const { notifyError } = useNotify()` puis `notifyError(e)`
-  (affiche le message de l'API, y compris le 413 d'un upload). Un **chargement** de page qui échoue montre
-  `common/LoadError` (alerte, « Réessayer », 404 « introuvable ») à la place du contenu, jamais un toast suivi d'un
-  état vide (audit U-027). Un résultat que la page affiche sans le dire (nombre de résultats, rapport) passe par
-  `useAnnounce` (région `AnnounceRegion` des deux coquilles, audit U-028). Un état qu'on veut retrouver au retour sur la
-  page (onglet, page, recherche, tri) vit dans l'URL par `useQueryState`, jamais dans un `ref` local (audit U-029). Une route nommée a son titre dans
-  `layout.titles.<nom>` (le test du routeur l'exige) ; une page au titre propre appelle `usePageTitle` (audit U-026).
-- Accessibilité : un `aria-label` sur tout bouton sans texte (icônes `pi pi-*` dans le slot d'`ElButton`,
-  `aria-hidden`), un `alt` sur toute image, `label for` / `id` sur les champs (DynamicForm génère ses ids
-  avec `useId()`). Les lignes d'`ElTable` ne prennent pas le focus (Element Plus 2.14 : ni `tbody` ni les lignes,
-  aucune touche gérée ; `highlight-current-row` ne fait que surligner) : une ligne cliquable porte un `RouterLink`, un
-  choix parmi des résultats se fait par radios (garde G9, audit U-003). Couleurs : un couple de jetons ajouté à
-  l'interface se déclare dans `tests/contrast-pairs.json` (garde G10). Cibles (décision 4 de l'audit d'ergonomie) :
-  44 px sur écran tactile, 24 px à la souris. Element Plus est réglé une fois pour toutes par le bloc
-  `@media (pointer: coarse)` de `main.css` ; le sélecteur, dont Element Plus fixe la hauteur, suit
-  `--el-component-size` par une règle de `main.css`, à la souris comme au toucher, et le grand bouton la hauteur du grand
-  champ (même hauteur que le champ voisin, retour du 2026-11-18) ; une cible
-  maison prend la variante `pointer-coarse:` (`pointer-coarse:size-11`, `pointer-coarse:min-h-11`), jamais un
-  agrandissement sous `md` seul (une tablette en paysage est tactile) ; pas de nombre à flèches empilées
-  (`controls-position="right"`, 15 px de haut). La navigation pose `aria-current` par `isNavActive` (sous-pages comprises), jamais par le seul RouterLink (audit U-047) ;
-  un nom accessible commence par le texte visible et nomme l'objet d'un bouton répété (« Simuler : Livres », audit U-048) ;
-  une carte montrée dans un onglet de la fiche (`bare`) garde son `h2` en `sr-only` (un h2 par panneau, audit U-046) ;
-  `main.css` ramène transitions et animations à 0,01 ms sous `prefers-reduced-motion: reduce` (audit U-057). Un bouton flottant porte `data-fab` (`scroll-padding` qui le
-  réserve) ; des onglets nombreux prennent `tabs-wrap` (à la ligne sous `sm`, audit U-064). Un bouton collé à un champ
-  (recherche, scanner : `ScanButton` la porte d'office) prend `field-btn` : bordure du champ au lieu de l'ombre, sans
-  la marge d'Element Plus entre deux boutons (choix du mainteneur sur les captures du lot 2) ; les autres boutons
-  gardent l'ombre.
-- Composants UI : Element Plus uniquement (MIT). Lignes d'`ElTable` : le slot `#default="{ row }"` n'est
-  pas générique, caster `(row as Item)`. Pagination serveur : `ElPagination` + `pag.goToPage(p)`.
-  Jamais de dépendance UI sous licence non libre (PrimeVue ≥ 5 est sous PrimeUI License : exclu).
-- Identité graphique « Étiquette » : couleurs et ombres
-  **sémantiques** définies dans `main.css` (`bg-canvas`, `bg-surface`, `bg-bar`, `bg-soft`, `text-ink`, `text-muted`,
-  `bg-primary` / `text-primary-ink`, `text-link`, `bg-tint` / `text-tint-ink`, `bg-accent`, `shadow-card`, `shadow-bar`,
-  `shadow-cover`…), redéfinies sous `html.dark` : pas de variante `dark:` pour ces utilitaires. Le relief passe par les
-  ombres, pas par des bordures grises. Polices : `font-sans` (Schibsted Grotesk) et `font-mono` (IBM Plex Mono, pour les
-  numéros, références et libellés en capitales), servies par `@fontsource` (aucune requête externe). Logo :
-  `components/layout/AppLogo.vue` (même tracé que `public/favicon.svg`). Pas de couleur Tailwind brute (`gray-*`, `indigo-*`…) ni de variante
-  `dark:` dans les vues : uniquement les utilitaires sémantiques.
-- Dialogues (`ElDialog`) et confirmations (`ElMessageBox`) : mise en forme globale dans `main.css` (corps qui défile,
-  en-tête et pied fixes ; feuille du bas sous 768 px). Ne pas leur donner de hauteur ni de marges propres ; une `width`
-  reste permise (ignorée sur mobile). Actions dans `#footer` : bouton texte « Annuler » puis bouton principal.
-  `DynamicForm` passe en deux colonnes (container query) dès que son conteneur le permet.
-- Taille : un fichier `.vue` ne dépasse pas ~400 lignes ; extraire un composant au-delà.
-- Tests (politique commune : `docs/tests.md`, règle 8 du `CLAUDE.md` racine) : toute nouvelle vue et tout nouveau
-  composant arrive avec un test de montage (rendu nominal, une interaction, un cas d'erreur), toute fonction de `lib/`
-  avec ses cas. Un composant remplacé par un bouchon dans le test de son parent n'est pas testé : il lui faut le sien.
-  Seule frontière simulée : `api/client.ts` (plus ce que jsdom n'a pas : presse-papiers, caméra, `indexedDB`, canvas) ;
-  la sortie vers `/login` passe par `navigation.toLogin`, à espionner (jsdom ne navigue pas). Un bug corrigé a son test
-  de non-régression, écrit avant le correctif et vu en échec. Pièges vus au lot E : `Array.prototype.at` n'est pas dans
-  la cible TS (`.slice(-1)[0]`) ; `beforeEach(() => mock.mockReset())` sans accolades renvoie le mock, que vitest
-  appelle comme nettoyage ; la recherche différée d'`ElAutocomplete` (300 ms) survit au démontage et atteint le test
-  suivant ; `setValue` déclenche aussi `change` ; un bouchon par nom ne remplace pas un composant
-  `defineAsyncComponent` (son `import()` survit au fichier, erreur non gérée « Vite module runner has been closed ») :
-  remplacer le module qui l'exporte (`vi.mock("@/components/review/lazy")`, 2026-11-15). Planchers de couverture
-  (fournisseur **istanbul**, le v8 compte pour zéro les fichiers qu'aucun test ne charge) : ensemble 86 / 83 / 77 /
-  87 % (instructions / branches / fonctions / lignes), `src/lib/**` 92 / 87 / 92 / 94 % (relevés aux lots D et E de l'audit du
-  2026-12-21) ; jamais baissés sans décision du mainteneur. Ils vivent dans `scripts/coverage-floors.mjs`, seuils de
-  `test.coverage.thresholds` dans `vite.config.ts` ; `npm run test:coverage` les vérifie (la CI le lance à la place de
-  `npm test`, rapport détaillé dans `coverage/index.html`), puis lance le cliquet `scripts/coverage-ratchet.mjs`, qui
-  échoue quand une mesure dépasse son plancher de 2 points : le relever à l'entier sous la mesure, dans le même commit
-  (audit Q-027 ; ensemble sur tous les fichiers comme Vitest, motif sur ses fichiers).
-- Tests de garde (`src/conventions.test.ts`, aides dans `tests/conventions.ts`, `docs/tests.md` § 4), lancés avec les
-  autres tests : **G5** tout `.vue` de `views/` et `components/` est importé directement par un `*.test.ts`
-  (`tests/untested.json` : seuls 21 composants sans fonctionnel, rendus par le test d'un parent qu'ils nomment,
-  décision 6) ; **G6** aucun `.vue` au-dessus de 400 lignes, et un fichier en exception ne grandit pas
-  (`tests/oversized.json`) ; **G9** un `ElTable` qui choisit une ligne (`@current-change`, `@row-click`) porte un
-  `RouterLink` (`tests/row-selection.json`) ; **G10** les couples de `tests/contrast-pairs.json` atteignent leur seuil
-  (4,5:1 texte, 3:1 graphique ou contour de contrôle) dans les deux thèmes, jetons lus dans `main.css` (Vitest rend
-  vide un CSS importé : `test.css.include` laisse passer celui-ci) ; **G11** un `.vue` qui appelle `usePagination`
-  contient une `ElPagination` (`tests/pagination.json`) ; **G12** aucun `text-[Npx]` sous 11 px hors d'une icône
-  `<i>` (12 px pour du contenu, 11 px pour une étiquette en capitales) ; **G7** `v-html` (dans `review/MarkdownBody.vue` seulement), `axios` hors `isAxiosError`, lecture d'une clé `x-*` et noms ou UUID des
-  types des paquets seulement aux endroits prévus (`tests/single-points.json`) ; **G8** la fixture des schémas
-  correspond aux paquets (`tests/fixtures-missing.json`) ; **G13** tout stockage du navigateur passe par le registre `lib/storage.ts`
-  (seuls `offlineDb.ts` et `offlineCovers.ts` touchent en plus à IndexedDB et Cache Storage, noms pris dans le registre),
-  aucun cookie écrit par le script, aucune entrée du registre inutile (Phase 8, lot 0) ; **version de Node** : l'image de build (`Dockerfile`),
-  `@types/node` et le Node qui lance les tests (celui du flake) ont la même version majeure — une montée se fait
-  aux trois endroits (audit C-011) ; **budget du bundle** (`npm run budget` après `npm run build`,
-  `scripts/bundle-budget.mjs`, en CI) : chargement initial ≤ 265 KiB gzip (resserré le 2026-12-22, audit Q-032), précache ≤ 4 100 KiB sans la police SVG de
-  primeicons, fiche d'un item sans markdown-it (avis et articles chargés par `components/review/lazy.ts`, audit Q-021). Chaque liste associe un écart connu à son constat : une
-  entrée devenue inutile ou sans raison fait échouer le garde, en ajouter une est une décision du mainteneur.
-- Accessibilité dans les tests de montage (décision 2 de l'audit d'ergonomie, `docs/tests.md` § 1) :
-  `await expectAccessible(wrapper, "Sujet")` (`tests/a11y.ts`, axe-core) ; `document.body` pour un contenu téléporté
-  (dialogue, popover). Violations connues dans `tests/a11y-known.json` (sujet → règle → constat), liste qui ne fait que
-  fondre. Règles de mise en page coupées (jsdom). Tout composant touché par un lot de l'audit d'ergonomie gagne un appel. Une confirmation
-  (`useConfirmDialog`) se répond par `answerConfirm(ok)` de `tests/messageBox.ts` ; son effet s'attend par `vi.waitFor`
-  (la promesse de la boîte se résout après sa transition de sortie).
-- Contrôles dans un navigateur (`e2e/`, Playwright ; décision 3, `docs/tests.md` § 1) : `layout.spec.ts` contrôle les
-  pages et dialogues de sa liste `PAGES` (elle fait foi) dans les projets `mobile` (375 px, tactile), `tablette` (768 px, tactile) et `bureau` (1 280 px) avec les
-  règles de `mesures.ts` (défilement en largeur de la page et d'un dialogue, cibles de 44 px au toucher et 24 px à la
-  souris, rien sous une barre fixe, ni amenée par le focus, aucune cible rognée par un ancêtre en `overflow: hidden`,
-  textes désignés par `entiers` lus en entier) ; champs, sélecteurs et boutons d'une même rangée (`rangees`) de même
-  hauteur ; une page peut ouvrir un dialogue (`ouvrir`) et ne mesurer que lui
-  (`racine`, scène « cadeau reçu » : compte `camille` invité par `donnees.setup.ts` ; scène « recadrage » : image d'un pixel choisie dans la fiche, audit U-024) ; écarts connus dans `e2e/connus.json` ; `donnees.setup.ts` (projet `données`) crée par l'API ce que le seed
-  n'a pas et écrit les sessions (`e2e/.auth/`) ; `stack.sh` est la pile jetable (PostgreSQL 55440, serveur 18080, connecté avec le rôle `colec_app` comme en
-production, audit S-021),
-  `vite preview` sert le bundle (4180, `API_TARGET`) sous la CSP de production, lue dans `nginx-security-headers.conf`
-  (`scripts/preview-csp.mjs`, lot M6 : worker et wasm de la lecture de texte) ; `captures.spec.ts` (projet `captures`) produit les images avant
-  / après d'un changement visuel. Commandes, depuis `web/` : `nix develop .#e2e -c npm run e2e` ;
-  `CAPTURES=avant nix develop .#e2e -c npm run e2e:captures` (images dans `e2e/captures/avant/`). Chromium vient de
-  nixpkgs, jamais de `npx playwright install` ; `@playwright/test` est épinglé sur la version de nixpkgs (garde
-  « Playwright » ; une montée de nixpkgs change les deux). Pièges vus en l'écrivant : `browsers-chromium` de nixpkgs
-  n'a pas le « headless shell », d'où `channel: "chromium"` ; sans `gracefulShutdown`, Playwright tue la pile par
-  SIGKILL et le PostgreSQL lancé par `pg_ctl` survit en gardant son port ; la fonction passée à `page.evaluate` est
-  sérialisée (rien d'importé, tout dedans) ; `pgrep postgres` montre aussi les conteneurs Docker (autre uid) : ne
-  jamais les arrêter ; Vitest rend vide un CSS importé, même en `?raw` (`test.css.include` laisse passer `main.css`
-  pour G10) ; un projet TypeScript référencé (`tsconfig.e2e.json`) ne peut pas être en `noEmit` : déclarations dans
-  `node_modules/.tmp`. Pièges vus au lot 1 : `ElPopover` transmet `role` et `aria-label` (attribut) mais pas
-  `focus-on-show` ni `trapping` (Element Plus 2.14) : le focus d'un panneau se gère dans le composant
-  (`NotificationBell`) ; @vue/test-utils remplace les transitions par un bouchon, `after-enter` / `show` n'arrivent
-  donc jamais sans `stubs: { transition: false }` ; une prop nommée `ariaLabel` n'est pas remplie par `aria-label`
-  aux yeux de vue-tsc (attribut HTML) : la nommer autrement (`label`, `DateField`). Vu au lot 4a de la Phase 8 : les
-  deux workers se partagent la pile et `vite preview` ; la première page d'un projet, lancée pendant une scène lourde
-  de l'autre (« recadrage »), peut attendre ses données plus de 5 s (passe seule, échoue dans la suite) : le `h1` est
-  attendu 15 s, jamais moins.
-- Installation en CI et dans l'image : `npm ci --ignore-scripts` (audit S-030, garde `TestSupplyChainPinsAndScripts` de
-  `server/config/deploy_hardening_test.go`) : aucun script d'installation ne s'exécute. Le seul du projet
-  (`tesseract.js` : `opencollective-postinstall || true`) n'affiche qu'un message, `fsevents` ne sert que sous macOS ;
-  une dépendance qui aurait besoin du sien se construit autrement. La CI vérifie aussi les signatures et attestations
-  de provenance du registre (`npm audit signatures`, 2026-12-22). `tesseract.js-core` 7.0.0 est publié par le même
-  mainteneur que la 6.1.2 et que `tesseract.js` 7.0.0 : son étiquette `latest`, restée sur 6.1.2, est un oubli de
-  publication, pas un signe de compromission (vérifié le 2026-12-22).
-- Versions liées : `vitest` et `@vitest/coverage-istanbul` montent ensemble. `vue-tsc` est **épinglé en 3.3.13** :
-  la 3.3.14 refuse du code valide (`ArticleSection.vue`, `auth.isAuthenticated` dans un gabarit : TS2339) ; à
-  réessayer à chaque audit, sans toucher au code pour la contourner.
-- `npm audit --audit-level=high` (CI) : les avis sous ce seuil sans correctif publié sont acceptés quand ils ne
-  touchent que l'outillage (mesure du 2026-12-22) — minimatch 7.0.0 à 11.0.7 (modéré, GHSA-g3hv-75wg-m249, déni de service par motif ;
-  GHSA-c859-jr93-m5j4, `minimatch.escape()`, depuis le 2026-12-20) via editorconfig et glob (plus par eslint depuis le
-  2026-11-15, ni par typescript-eslint depuis le 2026-11-17) ; glob 9.0.0 à 14.0.5 (modéré, GHSA-3g3m-2fjr-6pw4 ;
-  GHSA-qxr8-q827-836c, motifs `ignore`, depuis le 2026-12-20 ; GHSA-c6wh-w8c3-cv3g n'est plus rapporté le 2026-12-22) via @vue/test-utils → js-beautify
-  et vite-plugin-pwa → workbox-build. Rien de tout cela n'est embarqué dans l'application. Avis retirés par GitHub : deepmerge ≤ 4.3.1 (faible, GHSA-gcqx-w48m-w2h4)
-  le 2026-11-16 ; picomatch ≤ 4.0.7 (élevé, GHSA-fc5q-39xc-vjpf, ReDoS, via vite, vitest, vue-router et vue-tsc, hors
-  du bundle) le 2026-11-18, le jour où le mainteneur en acceptait le risque : s'il est republié, il reste accepté, et
-  picomatch se met à jour dès qu'une version corrigée paraît. À réévaluer à chaque audit, **sans**
-  `npm audit fix --force` (vérifié à blanc le 2026-12-22 : il rétrograderait vite-plugin-pwa 1.3.0 en 1.1.0, workbox 7.4.1 en 7.3.0 et @vue/test-utils 2.6.0 en 2.4.11, changements qu'npm annonce majeurs ; le 2026-11-13, eslint et ses greffons aussi) ;
-  `npm audit fix` seul reste permis (le 2026-10-31 : follow-redirects 1.16.2 sous axios, avis élevé ; le 2026-11-15 :
-  eslint 10.15, @eslint/config-array 0.23.6 et @vue/test-utils 2.6.0, qui sortent eslint de la chaîne de minimatch ; le
-  2026-11-17 : typescript-eslint 8.73.0 et minimatch 11.0.9 ; le 2026-12-20 : dompurify 3.5.2 et vue-i18n 11.4.29, avis
-  élevés sur `SAFE_FOR_TEMPLATES` et le rendu serveur, que l'application n'emploie pas, cross-spawn 7.1.2, critique sous
-  Windows seul, terser 5.51.4 et minimatch 11.0.19 sous eslint).
-- Après modification : `npm run lint && npm run format:check && npm run type-check && npm run test:coverage`
-  (`npm run lint:fix` et `npm run format` corrigent automatiquement ; `npm test` pendant le développement). Tests unitaires : `vitest`,
-  fichiers `src/**/*.test.ts` (environnement jsdom partagé par worker — `pool: "vmThreads"` —, stubs `matchMedia`, `ResizeObserver` et canvas 2D (`getContext` → `null`, sans bruit) dans
-  `tests/setup.ts`). Les composants se montent avec `global.plugins: [ElementPlus]` (vue-i18n est ajouté globalement par `tests/setup.ts`) ; les 54 schémas (types d'avis compris) des paquets de domaine sont disponibles dans
-  `tests/fixtures/seed-schemas.json` (régénérer si un paquet de domaine change : `node scripts/seed-fixtures.mjs tests/fixtures/seed-schemas.json ../server/internal/domains/packages/{collections,tv,people,video,books,music,games}.json`, puis `npx prettier --write tests/fixtures/seed-schemas.json`).
+- `Accept-Language` porte la langue de l'interface : le serveur trie les titres selon elle.
+- `extractApiError(e)` rend le code, le message traduit, les erreurs par champ, le motif (`reason`) et l'item gardé
+  après une fusion (`mergedInto`).
+- Le jeton d'un lien (partage, invitation, ami, suivi d'un signalement) part dans l'en-tête `X-Token` par `linkToken`,
+  jamais dans l'adresse d'un appel : les journaux la gardent (`api/linkTokens.test.ts`). L'adresse de la **page** garde
+  son `?token=`, jamais un segment de chemin (S-010).
+- Les appels publics (`publicApi`, `sharedApi`) sont marqués `publicRead` : ils sont rejoués sans jeton si la session ne
+  se renouvelle pas.
+- Le front ne filtre pas les champs cachés : le serveur les retire.
+
+### Méta-types
+
+- `useMetaTypes()` garde les types d'item, de relation, de collection et d'avis. Appeler `invalidate()` après toute
+  écriture d'un administrateur.
+- L'API ne joint pas les types aux relations (Q-001) : les compléter par `withTypes` de `lib/relations.ts`.
+
+### Session
+
+- Le refresh token est dans un cookie `HttpOnly` que le script ne lit pas. Le jeton d'accès reste en mémoire
+  (`getAccessToken`). L'appareil ne garde que le compte de la session (`sessionAccount`).
+- `client.ts` demande un jeton à `/auth/refresh` avant le premier appel d'une page et sur un 401, sous un verrou Web
+  Locks partagé par les onglets.
+- Tout appel qui ouvre ou renouvelle une session porte l'en-tête `X-Colec-Client` (`sessionCall`, S-015).
+- Une déconnexion faite sans réseau est notée (`pendingLogout`), dite au membre, puis rejouée par `finishLogout` au
+  lancement et au retour du réseau. Une nouvelle connexion l'oublie : elle a remplacé le cookie (S-027).
+- **Seul un refus (401, 403) ferme la session** : `isSessionRefused` le dit partout (S-036). Un renouvellement qui
+  échoue autrement (réseau, 429, 5xx) fait échouer l'appel avec cette erreur, session gardée ; `fetchMe` laisse alors
+  le routeur mener à `/offline`.
+- Toute fin de session passe par `clearSession` (`stores/auth`), qui efface aussi la copie hors ligne et la liste du
+  scanner (S-038).
+- Une écriture refusée par un 403 `terms_pending` passe par `termsGate`, qui relit le compte et mène à `/accept-terms`.
+
+### Erreurs
+
+- Action : `notifyError(e)` affiche le message de l'API, 413 d'un envoi compris. Un `catch` sans message se justifie par
+  un commentaire (partage annulé, simple aide à la saisie).
+- **Chargement** d'une page, d'un onglet, d'une carte ou d'un dialogue : `common/LoadError` (alerte, « Réessayer »,
+  « introuvable » sur un 404) à la place du contenu, jamais un toast suivi d'un état vide, qui ferait croire qu'il n'y a
+  rien (U-027). `useLoad` porte l'attente et l'échec ; `inset` retire le fond et l'ombre dans une carte ou un dialogue.
+  Un formulaire qui dépend du chargement ne s'ouvre pas et ne se valide pas en cas d'échec.
+- **Demandes concurrentes** : une réponse dépassée par une demande plus récente s'ignore, son échec aussi (Q-040). La
+  fonction donnée à `useLoad` **rend une fonction qui écrit** ce qu'elle a lu (`return () => (list.value = data)`),
+  appelée seulement si le chargement est encore le dernier. `load` de `usePagination` et de `useLoad` rend `true` quand
+  le résultat s'affiche : c'est la condition d'une annonce. Ailleurs, `useLatest`. Le test répond dans l'ordre inverse
+  (`tests/slowApi.ts`).
+- Le test d'un chargement passe par `tests/loadError.ts` : échec montré, état vide absent, « Réessayer » recharge.
+
+## 5. Schémas, libellés et formulaires
+
+### Lecture
+
+- `lib/schema.ts` lit toutes les extensions `x-*`. C'est le pendant de `server/internal/label` : les deux partagent
+  `../tests/fixtures/label-cases.json` et changent ensemble.
+- Libellé d'une instance : `itemLabel`. Champ : `fieldLabel`. Valeur : `displayValue` ou `fieldValue` (libellés d'enum).
+  Ordre : `orderedKeys`. Méta-type : `typeTitle` et `typeDescription`, jamais `name` brut à l'écran.
+- La fiche rend les attributs par `lib/attributeView.ts` et `item/AttributeValue`.
+- Une nouvelle extension se traite dans `DynamicForm` **et** `SchemaBuilder`, se lit par `lib/schema.ts`, et se
+  documente (voir le `CLAUDE.md` racine).
+
+### `common/DynamicForm.vue`
+
+- `formFields` (`lib/formFields.ts`) choisit le contrôle de chaque propriété ; un type inconnu se saisit en JSON.
+- Champs spécialisés : `I18nTextField`, `ImageGalleryField`, `LinksField`, `LanguageField`, `ValueListField` (étiquettes
+  libres), `SliderField` (quand `minimum` et `maximum` existent). `DateField` sert aux prêts et aux cadeaux, hors
+  schéma.
+- Validation avant l'envoi : `useSchemaValidation` et `lib/validateValue.ts`. Elle a lieu à la sortie d'un champ, puis à
+  chaque saisie tant qu'il est en erreur. `validate()` contrôle tout et place le focus sur le premier champ en erreur.
+- Pour une erreur venue du serveur : `setErrors`, puis `focusFirstError()`.
+- Un `anyOf` racine se lit « au moins un de ces champs » (`requiredOneOf`) ; l'erreur va sur le premier.
+- `aria-required`, `aria-invalid` et le message relié sont posés sur l'`input` même par la directive `v-control-aria`
+  (`lib/controlAria.ts`, U-016).
+- Le formulaire émet `busy` pendant l'envoi d'une image : bloquer « Enregistrer » tant qu'il est vrai (U-017).
+- Un JSON invalide est gardé et signalé avec sa ligne et sa colonne.
+- `DateField` enregistre à la sortie ou à Entrée, jamais à chaque segment saisi ; une date incomplète est annulée
+  (U-021).
+- L'aide d'un champ (`x-help`) s'affiche par `FieldHint`.
+- Le formulaire passe en deux colonnes selon la largeur de son **conteneur** (container query).
+
+### Éditeur de types
+
+- `views/admin/TypeEditorView` sert les quatre sortes (`item`, `relation`, `collection`, `review`), décrites dans
+  `typeKinds.ts`. Les listes passent par `admin/AdminTypeList` ; l'identité par `admin/TypeIdentityCard`.
+- `SchemaBuilder` conserve les mots-clés qu'il ne connaît pas. Conversion schéma ↔ champs : `schemaBuilderConvert.ts`.
+  Les extensions de la racine se règlent dans `SchemaRootCard`.
+- `views/admin/TypesLayout` : un lien de menu, un onglet par sorte, liés à l'URL.
+
+## 6. Navigation et état d'une page
+
+- Accès : `meta.public` (sans compte), `meta.admin`, `meta.moderation`. Sans session, `/` mène à `/welcome` ; un lien
+  profond mène à `/login?redirect=…`.
+- Droits dans une page : `auth.canEditCatalog` (admin ou contributeur) pour écrire dans le catalogue, `auth.isAdmin`
+  pour supprimer un item, `auth.canModerate` pour modérer. Un membre sans droit d'écriture **propose** : la page des
+  sources externes lui est ouverte.
+- Tout retour vers `?redirect=` passe par `safeRedirect` (`lib/navigation.ts`), qui n'admet qu'un chemin interne
+  (Q-036).
+- Tant que `pending_terms_version` est posé, le routeur mène à `/accept-terms`. Les textes légaux restent lisibles.
+- Un état à retrouver au retour sur la page (onglet, page, recherche, tri) vit dans l'URL par `useQueryState`, jamais
+  dans un `ref` local (U-029, C-035). Une liste paginée : `usePagination(lire, { page: useQueryState("page", 1) })`,
+  puis `watch(page, load)` ; une page dépassée revient à la dernière. Deux listes sur une même page prennent chacune leur
+  clé (`fpage`, `rpage`, `lpage`). Changer d'onglet, de filtre ou de regroupement ramène à la page 1. Une fiche ouverte
+  depuis une liste reçoit de quoi y revenir (`from` d'un type, `listQuery` d'une proposition).
+- **Exception** : la liste secondaire d'une carte garde sa page dans la mémoire du composant (membres bloqués de
+  `BlocksCard`, lots d'un groupe de `CollectionGroupCard`, fils et sections d'avis). On y revient rarement, et l'adresse
+  porterait une clé par carte.
+- Une route nommée a son titre dans `layout.titles.<nom>` (le test du routeur l'exige). Une page au titre propre appelle
+  `usePageTitle` (U-026).
+- La navigation pose `aria-current` par `isNavActive` (`components/layout/navigation.ts`), sous-pages comprises, jamais
+  par le seul `RouterLink` (U-047).
+- **« Retour » du navigateur** ferme la fenêtre du dessus en cliquant son bouton de fermeture, donc avec sa confirmation
+  (`lib/overlayBack.ts`, installé avant `createWebHistory`). Rien à faire pour `ElDialog`, `ElMessageBox` et
+  `ElDrawer` ; une fenêtre maison marque son bouton de `data-overlay-close`. Pendant la question de `useLeaveGuard`, une
+  navigation attend déjà : un retour ferme la question, et aucune entrée d'historique ne s'ajoute (Q-039).
+- Un `watch` sur plusieurs valeurs prend un **tableau de sources** : `watch([() => a, () => b])`. `watch(() => [a, b])`
+  rend un tableau neuf à chaque rendu du parent et relit pour rien.
+
+## 7. Dialogues et confirmations
+
+- La mise en forme d'`ElDialog` et d'`ElMessageBox` est globale (`main.css`) : corps qui défile, en-tête et pied fixes,
+  feuille du bas sous 768 px. Ne leur donner ni hauteur ni marges ; une `width` est permise (ignorée sur mobile).
+- Actions dans `#footer` : bouton texte « Annuler », puis bouton principal.
+- Un dialogue de saisie porte `:before-close` par `useCloseGuard` (garde G18), qui sert aussi « Annuler ». Son troisième
+  argument pose une question propre (lien montré une seule fois, U-019).
+- Une saisie hors dialogue (profil, avis, article, commentaire, signalement, import…) se garde par `useLeaveGuard`
+  (garde G19) : changement de page ou de fiche, fermeture ou rechargement de l'onglet. Un texte à envoyer passe le
+  message `common.leaveGuard.unsent`, et son « Annuler » passe par `useCloseGuard`. Le composant exige un routeur dans
+  ses tests (`tests/router.ts`).
+- Un dialogue ouvert depuis un autre dialogue, un onglet ou une barre fixe prend `append-to-body` : sinon il reste dans
+  le plan de son parent et son pied passe sous la barre d'onglets.
+- Les étapes d'un dialogue ou d'un import déplacent le focus sur le titre de la nouvelle étape.
+- Une réponse dépassée par un choix plus récent s'ignore (`useLatest`, § 4).
+- Une collection choisie dans un dialogue décide des détails à saisir : un autre **type** de collection les vide, le même
+  type les garde (Q-041).
+
+## 8. Mise en page, Element Plus et identité graphique
+
+### Element Plus
+
+- Les composants `El*` sont globaux, enregistrés **un à un** avec leur style dans `plugins/elementPlus.ts`. Jamais
+  `app.use(ElementPlus)` ni `dist/index.css` dans l'application ; `elementPlus.test.ts` compare la liste aux gabarits.
+- Aucune autre bibliothèque de composants, jamais de licence non libre (PrimeVue ≥ 5 est exclu pour cette raison).
+- `ElTable` : le slot `#default="{ row }"` n'est pas générique, écrire `(row as Item)`. Une colonne fixe est opaque
+  (`main.css`), sinon les colonnes qui défilent se lisent au travers.
+- Une ligne d'`ElTable` ne prend pas le focus et `highlight-current-row` ne fait que surligner : une ligne cliquable
+  porte un `RouterLink`, un choix parmi des résultats se fait par des radios natives (garde G9, U-003).
+- Pagination serveur : `ElPagination` et `pag.goToPage(p)` (garde G11).
+- `ElPopover` transmet `role` et `aria-label`, mais ni `focus-on-show` ni `trapping` : gérer le focus du panneau dans le
+  composant, comme `NotificationBell`.
+- Pas de nombre à flèches empilées (`controls-position="right"`) : elles font 15 px de haut.
+- Une étiquette à retirer est un `RemovableTag` (vrai bouton nommé, U-062) ; dans un sélecteur multiple, `SelectTags`.
+
+### Identité « Étiquette »
+
+- Couleurs et ombres **sémantiques** dans `main.css` (`bg-canvas`, `bg-surface`, `bg-soft`, `text-ink`, `text-muted`,
+  `bg-primary` / `text-primary-ink`, `text-link`, `bg-tint` / `text-tint-ink`, `shadow-card`…), redéfinies sous
+  `html.dark`. Le relief vient des ombres, pas de bordures grises.
+- Polices servies par l'application (`@fontsource`) : `font-sans` (Schibsted Grotesk) et `font-mono` (IBM Plex Mono,
+  pour numéros, références et libellés en capitales).
+- Logo : `layout/AppLogo`, même tracé que `../public/favicon.svg`.
+- Exception voulue : `common/ImageLightbox`, table lumineuse en `bg-black` et `text-white`.
+
+### Repères et classes de `main.css`
+
+| Repère | Usage |
+| --- | --- |
+| `data-fab` | Bouton flottant : le `scroll-padding` lui réserve sa place ; il s'efface pendant une sélection de lots |
+| `data-save-bar` | Barre fixe d'enregistrement |
+| `data-selection-bar` | Barre de sélection de lots, à placer **hors d'`ElTabs`**, dont le contenu rogne et casse `sticky` |
+| `--sticky-top` | Hauteur sous laquelle colle un en-tête ; aucun ancêtre en `overflow: hidden`, prendre `overflow-clip` |
+| `field-btn` | Bouton collé à un champ : bordure du champ au lieu de l'ombre (`ScanButton` la porte d'office) |
+| `row-action` | Action d'une ligne (modifier, « ⋮ ») : 32 px à la souris, 44 px au toucher |
+| `tabs-wrap` | Onglets nombreux, qui passent à la ligne sous `sm` (U-064) |
+
+- Le contenu d'`AppLayout` laisse `pb-28` sous `lg` pour la barre d'onglets fixe.
+
+## 9. Accessibilité
+
+- Un `aria-label` sur tout bouton sans texte, `aria-hidden` sur son icône `pi pi-*`, un `alt` sur toute image, un
+  `label for` relié à chaque champ (`useId()`).
+- Un nom accessible commence par le texte visible et nomme l'objet d'un bouton répété (« Simuler : Livres », U-048).
+- **Cibles** : 44 px au toucher, 24 px à la souris. Le bloc `@media (pointer: coarse)` de `main.css` règle Element Plus.
+  Une cible maison prend `pointer-coarse:size-11` ou `pointer-coarse:min-h-11`, jamais un agrandissement sous `md`
+  seul : une tablette en paysage est tactile. Champ, sélecteur et bouton d'une même rangée ont la même hauteur.
+- **Contrastes** : un couple de jetons ajouté se déclare dans `../tests/contrast-pairs.json` (garde G10).
+- **Annonces** : un résultat affiché sans être dit (nombre de résultats, rapport) passe par `useAnnounce` (U-028). La
+  région `AnnounceRegion` est dans `AppLayout` et `PublicLayout`, pas dans `AuthShell`.
+- **Focus** : après le retrait d'un élément de liste, `focusItem` (`lib/focus.ts`) le place sur le suivant (U-032).
+- **Titres** : un `h2` par panneau. Une carte montrée dans un onglet de la fiche (`bare`) garde le sien en `sr-only`
+  (U-046).
+- **Mouvement** : `main.css` coupe transitions (0 s, jamais 0,01 ms, U-076) et animations sous `prefers-reduced-motion`.
+  En JavaScript (défilement, graphiques, graphe), interroger `prefersReducedMotion()` (U-057).
+- **Dessins** : un graphique a son résumé et ses valeurs dans un tableau replié (U-037) ; le graphe Cytoscape a sa liste
+  de nœuds `GraphNodeList`, seule accessible au clavier et au lecteur d'écran (U-033).
+
+## 10. Langues
+
+- `const { t } = useI18n()`, et la même clé dans toutes les langues : le compilateur et `i18n.test.ts` l'exigent. Le
+  français est la référence typée. Hors composant : `i18n.global.t`.
+- Une liste d'options ou un libellé qui dépend de la langue est un `computed`. Ne pas nommer `t` une variable de boucle.
+- **Deux-points** : « libellé : valeur » s'écrit par `common.labelled`, un libellé seul par `common.colon`, ou
+  `labelled()` (`lib/labelled.ts`) hors d'un composant. L'espace qui les précède est propre au français (Q-061).
+- **Compte variable** : deux formes, `"{n} image | {n} images"`, et le nombre en dernier argument de `t`. Jamais
+  « image(s) ».
+- `useLang()` donne `lang` et `setLang`. Dates et nombres : `toLocale…(lang.value)`.
+- Seul le français est dans le chargement initial (Q-032). `setLang` est **asynchrone** : la langue change une fois le
+  catalogue chargé. `main.ts` monte l'application après `langReady`.
+- Ajouter une langue : `docs/conception.md`, section « Langues ».
+
+## 11. Domaines fonctionnels
+
+### Catalogue et fiche d'un item
+
+- L'URL du catalogue reprend les paramètres de `GET /items` (`lib/itemSearch.ts`). `UnlistedToggle` montre les types
+  masqués par défaut (`x-unlisted`), dans la seule liste sans recherche ni filtre.
+- Les relations de la fiche sont paginées par l'API (100 par page). L'appartenance (« tome 3 de… ») se lit à part, par
+  `part_of=true` (Q-022), et se déduit de `x-completeness` et `x-sort`.
+- Onglets : Relations, Dans vos collections, Images (s'il y en a), Avis (si le type les ouvre), Actualités, Historique.
+- `ItemHistoryCard` montre les versions et leurs différences (`lib/history.ts`), et permet de revenir à l'une d'elles.
+- L'ancienne adresse d'une fiche fusionnée mène à la fiche gardée (`mergedInto`).
+- `ItemEditDialog` signale les doublons (`x-identifier`) au premier clic, enregistre au second ; en mode `propose`, il
+  envoie une proposition. Fusion et charge des propositions : `lib/proposals.ts`.
+
+### Collections, lots, prêts et cadeaux
+
+- `ItemSearchPicker` est la brique de choix d'un item (radios natives, scanner, annonce des résultats).
+- Dialogues d'un lot : passer par `LotDialogs` (`open(kind, lot, gift?)`, `decline`). Aides : `lib/lots.ts`.
+- `LotTargetPicker` choisit le lot qui reçoit les exemplaires quand l'item est déjà dans la collection.
+- Ajout groupé : `BatchAddDialog` et `lib/batch.ts` (plage « 1-12, 15 » lue par `parseRanks`). Les items déjà possédés
+  sont signalés et décochés ; à la fin d'un import (`preselect` faux), rien n'est coché d'avance, sauf dans une
+  collection qui choisit ses types.
+- Regroupement par parent : `CollectionGroups`, page et groupes ouverts dans l'URL. Les lots d'un groupe se chargent à
+  l'ouverture. `GroupMissing` n'apparaît que dans sa propre collection.
+- `CollectionItemList` en `nested` rend des lignes `LotCard`, sans tableau ; un attribut non déclaré lui est transmis.
+- Prêts (`x-lendable`) et cadeaux (`x-reservable`) : `lib/loans.ts`, `lib/gifts.ts`, page `/loans` à quatre onglets.
+  Une réservation ne se montre **jamais** au propriétaire de la liste.
+
+### Import depuis les sources externes
+
+- Étapes : recherche, sélection, simulation, import (`views/admin/ExternalImportView`). Un membre envoie une
+  proposition.
+- `lib/externalPlan.ts` lit l'aperçu. Le `role` d'un nœud est le vocabulaire du connecteur, jamais un ItemType.
+- Changer l'œuvre d'une édition ou l'univers refait l'aperçu et garde les choix (`usePlacements`, `keepSelection`).
+- Une correction passe par `DynamicForm` et part dans `overrides`.
+- Textes propres à un connecteur : `admin.external.connectors.<id>.*`.
+- Changer de source demande confirmation si un travail serait perdu (U-060).
+
+### Partage, amis et visiteurs
+
+- Pages publiques : `/u/:username`, `/c/:id`, `/share`, `/welcome`, `/legal/…`, `/report`. `PublicCollectionPage` est en
+  lecture seule et reçoit ses chargeurs en props.
+- Champs cachés d'une collection : `null` pour le défaut du type (`x-private`), ou une liste propre.
+- `/friend` ouvre un lien d'ami ; la page demande une connexion et y revient.
+
+### Avis, modération et signalements
+
+- Le Markdown d'un membre est rendu par markdown-it sans HTML brut, puis DOMPurify en liste blanche (`lib/markdown.ts`).
+  **Le seul `v-html` du projet est dans `review/MarkdownBody.vue`** (S-014, garde G7). Sa prop `document` sert aux
+  textes légaux d'un admin.
+- Sections d'avis et d'articles : les importer de `review/lazy.ts`, pour garder markdown-it hors de la fiche (Q-021).
+- « Bloquer » ne s'affiche que si la réponse nomme l'auteur : sur un avis anonyme, bloquer permettrait de retrouver
+  son auteur. Un contenu anonyme se signale (S-008).
+- Un profil se signale par son nom d'utilisateur, jamais par un identifiant de compte.
+- Masquer demande un fondement et un motif (`askHide`), montrés à l'auteur sur `/decision/:kind/:id`, d'où il conteste.
+  Le modérateur qui a masqué ne traite pas la contestation, sauf un admin.
+- `/report` est ouvert à toute personne. `lib/pow.ts` résout le défi anti-robot par WebCrypto, donc en HTTPS ou sur
+  `localhost`.
+- La cloche ajoute aux non lues les propositions à relire (admins et contributeurs) et ce qui attend un modérateur. Les
+  deux cloches partagent une requête.
+
+### Textes légaux et compte
+
+- Pages `/legal/notice|terms|privacy|sources` (`lib/legal.ts`) ; `LegalFooter` est dans les trois coquilles.
+- La politique de confidentialité est suivie de `StorageList`, tirée du registre des stockages.
+- « Sources et licences » lit `/third-party-licenses.json`, produit par `npm run build` : absent en développement.
+- `MyDataCard` exporte les données et supprime le compte. Avec `leaving`, elle sert aussi à qui refuse les conditions
+  (S-026). `auth.deleteAccount` purge l'appareil.
+- Un lien d'invitation ou de réinitialisation ne se montre qu'une fois (`OneTimeLinkDialog`).
+
+### Statistiques
+
+- `StatsChart` dessine par ECharts, en SVG, avec les jetons `--c-*`. Ne **jamais** l'importer de façon statique depuis
+  une vue chargée au démarrage : ECharts pèse environ 190 ko compressé. Passer par `defineAsyncComponent`.
+
+## 12. Images, scanner et lecture de texte
+
+- **Envoi** (`ImageGalleryField`) : réduction à 2 000 px et réencodage en JPEG des formats hors `UPLOAD_TYPES`
+  (`lib/images.ts`), contrôles de `x-image-categories` par `checkImage` et `useImageVerdict`. Un envoi en échec se
+  reprend par « Réessayer » (U-018).
+- **Photo** : `CameraCaptureDialog` et `useCamera` ; `ImageCapture.takePhoto`, sinon l'image de la vidéo, sinon
+  l'appareil photo du téléphone.
+- **Recadrage** (`ImageCropDialog`) : étape « Redresser » (`PerspectiveEditor`, `lib/perspective.ts`, d'office pour une
+  photo), puis cadre au ratio de la catégorie. Il est aussi proposé à la place d'un refus `strict`. Recadrer une image
+  déjà envoyée ajoute une nouvelle image.
+- **Vignettes** : une image de liste ou de galerie passe par `thumbUrl` (`lib/uploads.ts`, seul à connaître
+  l'adresse des envois et la largeur servie) ; l'original reste à la visionneuse et à la grande couverture d'une fiche
+  (Q-042).
+- **Visionneuse** (`ImageLightbox`) : tout déclencheur porte l'`aria-label` `common.enlarge`. L'image ne sort jamais de
+  l'écran (`lib/lightbox.ts`).
+- **Codes-barres** (`lib/barcode.ts`) : détecteur natif s'il lit l'EAN-13, sinon zxing en wasm servi par l'application.
+  Un code 1D est confirmé par deux lectures. `ScanButton` ouvre le scanner ; les codes se cherchent par `search`.
+- **Page `/scan`** : codes lus gardés pour la session de l'onglet, effacés à la déconnexion (U-030). `identifierPrefill`
+  remplit les propriétés `x-identifier` dont le `pattern` accepte le code.
+- **Lecture de texte** (`lib/ocr.ts`, `lib/textImage.ts`, `TextScanDialog`) : tesseract.js, son worker, ses cœurs et ses
+  modèles sont servis par l'application sous `assets/ocr/<empreinte>/`, hors du précache et sans stockage. Modèle de
+  chaque langue : `OCR_MODELS` (`i18n/langs.ts`). **La photo ne quitte pas l'appareil.** Le texte est relu avant d'être
+  inséré, ou envoyé au champ `x-third-party` du type.
+
+## 13. Hors ligne et application installable
+
+- `pwa.ts` et `VitePWA` (`vite.config.ts`) : le service worker garde l'application seule, **aucune réponse de l'API**.
+  La mise à jour est proposée, jamais imposée. nginx sert `sw.js` et le manifeste en `no-cache`.
+- `missingFile.ts` : un fichier hors du précache peut avoir disparu du serveur après un déploiement. L'application
+  propose alors de recharger ; elle active d'abord le nouveau service worker, l'ancien resservirait l'ancienne page.
+  Sans réponse du serveur, elle dit « Serveur injoignable ».
+- La copie de `GET /me/offline` vit dans IndexedDB (`stores/offline.ts`, `lib/offlineDb.ts`), pour le membre qui l'a
+  demandée (`offline_copy` du compte, `OfflineCopyCard` ; C-029). `AppLayout` suit ce réglage par `offline.follow`.
+  Elle s'efface à la déconnexion et quand le serveur ferme la session, pas sur une coupure de réseau. La copie d'un
+  autre compte est ignorée et effacée (S-012).
+- **Toute écriture dans la copie prend `offlineGuard()` avant de se préparer et le redemande avant de se faire** : un
+  effacement entre-temps l'annule (S-038).
+- La recherche hors ligne ignore les accents et lit un ISBN avec ou sans tirets (`lib/offlineSearch.ts`).
+- Couvertures : vignettes `?w=240` dans Cache Storage, plafond réglable, les moins récemment vues partent d'abord
+  (`lib/offlineCovers.ts`).
+
+## 14. Stockage et vie privée
+
+- `lib/storage.ts` est le **registre** de tout ce que l'application garde dans le navigateur, avec le motif d'exemption
+  de consentement et la durée. La politique de confidentialité le publie. Obligations :
+  [docs/cadre-legal.md](../docs/cadre-legal.md) § 2.1.
+- Lire et écrire par `readStored`, `writeStored` et `removeStored`, qui absorbent un stockage indisponible. Un nouveau
+  stockage se déclare d'abord dans le registre (garde G13).
+- Aucun cookie écrit par le script, aucune ressource tierce : polices, wasm et modèles viennent de l'application (la CSP
+  l'impose, garde G14 côté serveur).
+
+## 15. Tests et gardes
+
+La politique commune est dans [docs/tests.md](../docs/tests.md).
+
+### Écrire un test
+
+- Vue ou composant : un test de montage (rendu nominal, une interaction, un cas d'erreur). Fonction de `lib/` : ses cas.
+  Un composant remplacé par un bouchon dans le test de son parent n'est pas testé : il lui faut le sien.
+- Un bug corrigé a son test, écrit avant le correctif et vu en échec.
+- Seule frontière simulée : `api/client.ts`, plus ce que jsdom n'a pas (presse-papiers, caméra, `indexedDB`, canvas).
+- Monter avec `global.plugins: [ElementPlus]` ; `../tests/setup.ts` ajoute vue-i18n et charge toutes les langues. Les
+  tests tournent en français ; passer en anglais : `await useLang().setLang("en")`.
+- Session : `openSession`, puis `closeSession` ; l'état du module survit d'un test à l'autre. La sortie vers `/login` se
+  vérifie en espionnant `navigation.toLogin`, car jsdom ne navigue pas.
+- Confirmation : `answerConfirm(ok)` (`../tests/messageBox.ts`), puis `vi.waitFor` : la promesse de la boîte se résout
+  après sa transition de sortie.
+- Accessibilité : `await expectAccessible(wrapper, "Sujet")` (`../tests/a11y.ts`) ; passer `document.body` pour un
+  contenu téléporté. Les règles de mise en page sont coupées, jsdom ne les mesure pas. Tout composant touché gagne un
+  appel.
+- Les 60 schémas des paquets sont dans `../tests/fixtures/seed-schemas.json`. Les régénérer quand un paquet change,
+  depuis `web/` :
+
+```bash
+node scripts/seed-fixtures.mjs tests/fixtures/seed-schemas.json \
+  ../server/internal/domains/packages/{collections,common,tv,video,books,music,games}.json
+npx prettier --write tests/fixtures/seed-schemas.json
+```
+
+### Pièges
+
+- `Array.prototype.at` n'est pas dans la cible TypeScript : `.slice(-1)[0]`.
+- `beforeEach(() => mock.mockReset())` sans accolades renvoie le mock, que Vitest appelle comme nettoyage.
+- La recherche différée d'`ElAutocomplete` (300 ms) survit au démontage et atteint le test suivant.
+- `setValue` déclenche aussi `change`.
+- Un bouchon par nom ne remplace pas un composant `defineAsyncComponent` : son `import()` survit au fichier (« Vite
+  module runner has been closed »). Remplacer le module qui l'exporte : `vi.mock("@/components/review/lazy")`.
+- @vue/test-utils remplace les transitions : `after-enter` et `show` n'arrivent jamais sans
+  `stubs: { transition: false }`.
+- Une prop nommée `ariaLabel` n'est pas remplie par `aria-label` aux yeux de vue-tsc : la nommer autrement (`label`).
+- jsdom n'a pas `crypto.subtle` : `lib/pow.test.ts` tourne dans l'environnement node.
+- Vitest rend vide un CSS importé, même en `?raw` ; `test.css.include` laisse passer `main.css` pour G10.
+
+### Couverture
+
+- Planchers dans `../scripts/coverage-floors.mjs`, en instructions / branches / fonctions / lignes : ensemble
+  88 / 85 / 79 / 89 %, `src/lib/**` 94 / 91 / 96 / 96 %. Ils ne baissent pas sans décision du mainteneur.
+- `npm run test:coverage` les vérifie, puis lance le cliquet : une mesure qui dépasse son plancher de 2 points échoue.
+  Le relever à l'entier sous la mesure, dans le même commit (Q-027).
+- Le fournisseur est **istanbul** : v8 compte pour zéro les fichiers qu'aucun test ne charge.
+
+### Gardes
+
+Les gardes de `conventions.test.ts` tournent avec les autres tests. Leurs listes d'exceptions sont dans `../tests/`. Une
+entrée inutile ou sans raison fait échouer le garde ; en ajouter une est une décision du mainteneur.
+
+| Garde | Règle | Liste |
+| --- | --- | --- |
+| G5 | Tout `.vue` de `views/` et `components/` est importé par un `*.test.ts` | `untested.json` : composants sans logique, rendus par le test du parent qu'ils nomment |
+| G6 | Aucun `.vue` au-dessus de 400 lignes | `oversized.json` |
+| G7 | `v-html`, `axios`, clés `x-*`, noms et UUID des paquets aux seuls endroits prévus | `single-points.json` |
+| G8 | La fixture des schémas correspond aux paquets | `fixtures-missing.json` |
+| G9 | Un `ElTable` qui choisit une ligne porte un `RouterLink` | `row-selection.json` |
+| G10 | Contrastes dans les deux thèmes : 4,5:1 pour un texte, 3:1 pour un graphique ou un contour | `contrast-pairs.json` |
+| G11 | Un `.vue` qui appelle `usePagination` contient une `ElPagination` | `pagination.json` |
+| G12 | Aucun `text-[Npx]` sous 11 px hors d'une icône ; 12 px pour du contenu, 11 px pour une étiquette en capitales | aucune |
+| G13 | Tout stockage passe par le registre ; `offlineDb.ts` et `offlineCovers.ts` y prennent leurs noms | aucune |
+| G18 | Un dialogue de saisie porte `:before-close` | aucune |
+| G19 | Un formulaire de page avec une zone de texte appelle `useLeaveGuard` | aucune |
+| Watch | Plusieurs sources d'un `watch` passent en tableau (C-036) | aucune |
+| Deux-points | « libellé : valeur » vient du catalogue (Q-061) | aucune |
+| Listes entières | `per_page: 100` seulement dans `lib/fetchAll.ts` (Q-058) | aucune |
+| Node | Même version majeure dans `Dockerfile`, `@types/node` et le Node des tests (C-011) | aucune |
+| Playwright | `@playwright/test` à la version du Chromium de nixpkgs | aucune |
+| Imports | Rien hors de `web/`, seul contexte de l'image du front ; `import.meta.glob` n'est pas contrôlé | aucune |
+
+Violations connues d'axe-core : `../tests/a11y-known.json`, liste qui ne fait que diminuer.
+
+## 16. Contrôles dans un navigateur
+
+À lancer dès qu'une vue, un composant ou `main.css` change. Depuis `web/` :
+
+```bash
+nix develop .#e2e -c npm run e2e
+CAPTURES=avant nix develop .#e2e -c npm run e2e:captures   # images dans e2e/captures/avant/
+```
+
+- `e2e/stack.sh` lance une pile jetable : PostgreSQL 55440, serveur 18080 avec le rôle `colec_app` comme en production
+  (S-021), `vite preview` 4180 sous la CSP de production (`scripts/preview-csp.mjs`).
+- `layout.spec.ts` contrôle sa liste `PAGES` en `mobile` (375 px), `tablette` (768 px) et `bureau` (1 280 px) :
+  défilement en largeur, taille des cibles, rien sous une barre fixe, aucune cible rognée, textes lus en entier.
+  axe-core tourne en `mobile` et `bureau`. Une page s'ajoute à `PAGES` ; elle peut ouvrir un dialogue (`ouvrir`) et ne
+  mesurer que lui (`racine`).
+- `parcours.spec.ts` suit un membre de l'inscription à la suppression de son compte, et un visiteur qui signale.
+- `donnees.setup.ts` crée par l'API ce que le seed n'a pas. Écarts connus : `e2e/connus.json`.
+- Se connecter par `connecter(page, compte)` à chaque contrôle : le cookie de session ne sert qu'une fois.
+
+Pièges :
+
+- Chromium vient de nixpkgs, jamais de `npx playwright install`. Il n'a pas le « headless shell », d'où
+  `channel: "chromium"`.
+- Sans `gracefulShutdown`, Playwright tue la pile par SIGKILL et PostgreSQL survit en gardant son port.
+- `pgrep postgres` montre aussi les conteneurs Docker : ne jamais les arrêter.
+- La fonction passée à `page.evaluate` est sérialisée : rien d'importé, tout dedans.
+- Les deux workers se partagent la pile : une première page peut attendre ses données plus de 5 s. Attendre le `h1` 15
+  s, jamais moins.
+- Un projet TypeScript référencé (`tsconfig.e2e.json`) ne peut pas être en `noEmit` : ses déclarations vont dans
+  `node_modules/.tmp`.
+
+## 17. Construction, dépendances et avis de sécurité
+
+### Budget du bundle
+
+- `npm run budget`, après `npm run build` : chargement initial ≤ 265 KiB gzip, précache ≤ 3 000 KiB, fiche d'un item
+  sans markdown-it.
+- Hors du précache : ce que liste `scripts/precache-ignores.mjs` (statistiques, graphe, avis et articles, recadrage,
+  import externe, lecture de texte, éditeur de types, police SVG). Le budget échoue si l'un d'eux est renommé ou
+  revient. Une page lourde qui ne sert pas hors ligne s'y ajoute.
+
+### Installation
+
+- En CI et dans l'image : `npm ci --ignore-scripts` (S-030, garde `TestSupplyChainPinsAndScripts` côté serveur). Aucun
+  script d'installation ne s'exécute. Celui de `tesseract.js` n'affiche qu'un message, `fsevents` ne sert que sous
+  macOS ; une dépendance qui aurait besoin du sien se construit autrement.
+- La CI vérifie aussi les signatures et attestations du registre (`npm audit signatures`).
+- `tesseract.js-core` 7.0.0 est publié par le mainteneur de la 6.1.2 et de `tesseract.js` 7.0.0. Son étiquette `latest`,
+  restée sur 6.1.2, est un oubli de publication, pas un signe de compromission (vérifié le 2026-12-22).
+
+### Versions liées
+
+- `vitest` et `@vitest/coverage-istanbul` montent ensemble.
+- `@playwright/test` suit nixpkgs : une montée change les deux. Node monte aux trois endroits du garde.
+- `vue-tsc` est **épinglé en 3.3.13** : la 3.3.14 refuse du code valide (`ArticleSection.vue`, `auth.isAuthenticated`
+  dans un gabarit, TS2339). À réessayer à chaque audit, sans toucher au code pour la contourner.
+
+### Avis acceptés
+
+La CI lance `npm audit --audit-level=high`. Un avis sous ce seuil, sans correctif publié, est accepté quand il ne touche
+que l'outillage. **Aucun avis ouvert au 2026-12-26.**
+
+- Quand un paquet garde une dépendance vulnérable dont le correctif existe, `overrides` (`package.json`) impose la
+  version corrigée. Une entrée se retire dès que le paquet qui la demande a suivi :
+
+  | Imposé | Avis corrigés | Demandé par |
+  | --- | --- | --- |
+  | `glob` ≥ 14.0.6 | GHSA-3g3m-2fjr-6pw4, GHSA-qxr8-q827-836c | js-beautify (de @vue/test-utils), workbox-build (de vite-plugin-pwa) |
+  | `minimatch` ≥ 11.0.8, pour editorconfig seul | GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4 | editorconfig (de js-beautify) |
+
+- Jamais `minimatch` pour tous les paquets : `filelist` a besoin de la 5, dont l'interface diffère.
+- Sous `NODE_ENV=production`, `npm audit` ne regarde pas l'outillage et répond « 0 » : ajouter `--include=dev`.
+- Avis retirés par GitHub : deepmerge ≤ 4.3.1 (faible, GHSA-gcqx-w48m-w2h4) et picomatch ≤ 4.0.7 (élevé,
+  GHSA-fc5q-39xc-vjpf, ReDoS, hors du bundle). Le mainteneur a accepté le risque du second le 2026-11-18 : republié, il
+  reste accepté. Mettre picomatch à jour dès qu'une version corrigée paraît.
+- À réévaluer à chaque audit. `npm audit fix` est permis ; **jamais `npm audit fix --force`**, qui rétrograde
+  vite-plugin-pwa et @vue/test-utils (essayé à blanc le 2026-12-22).
+
+## 18. Avant de finir
+
+```bash
+nix develop -c npm run lint            # lint:fix pour corriger
+nix develop -c npm run format:check    # format pour réécrire
+nix develop -c npm run type-check
+nix develop -c npm run test:coverage   # npm test pendant le développement
+nix develop -c npm run build
+nix develop -c npm run budget
+nix develop -c npm audit --audit-level=high --include=dev
+nix develop -c npm run lint:openapi    # si api/openapi.yaml a changé
+```
+
+S'y ajoutent les contrôles dans un navigateur (§ 16) si l'affichage a changé.

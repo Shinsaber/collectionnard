@@ -17,7 +17,7 @@
       @click="emit('setDefault')"
     >
       <img
-        :src="url"
+        :src="thumbUrl(url)"
         :alt="`${category} ${index + 1}`"
         class="w-20 object-cover pointer-coarse:w-full"
         :style="{ aspectRatio: ratio || '1/1' }"
@@ -40,7 +40,7 @@
     <!-- Recadrer à nouveau : le résultat s'ajoute en fin de liste, l'original reste
          (à supprimer à la main s'il ne sert plus). Seulement pour une image envoyée sur ce serveur. -->
     <button
-      v-if="url.startsWith('/api/v1/uploads/')"
+      v-if="isUpload(url)"
       type="button"
       class="absolute -right-2 -bottom-2 flex size-6 items-center justify-center rounded-full bg-surface text-xs text-link shadow-control transition-opacity disabled:opacity-60 pointer-coarse:static pointer-coarse:size-11 lg:pointer-fine:opacity-0 lg:group-hover:opacity-100 lg:focus:opacity-100"
       :aria-label="t('schema.gallery.recropN', { n: index + 1, category })"
@@ -56,6 +56,7 @@
 
 <script setup lang="ts">
 import { useI18n } from "vue-i18n";
+import { isUpload, thumbUrl } from "@/lib/uploads";
 
 defineProps<{
   url: string;

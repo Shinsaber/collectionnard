@@ -10,14 +10,13 @@ const en: typeof fr = {
   itemsByType: "Items by type",
   showAllTypes: "Show all ({n} types)",
   showLess: "Show less",
-  seeType: "{type} ({n}): show in the catalog",
+  seeType: "view in the catalogue",
   recent: "Recently added",
   seeCatalog: "Whole catalog",
   noItems: "No items yet.",
   myCollections: "My collections",
   seeCollections: "Manage",
   noCollections: "No collections yet.",
-  statsUnavailable: "Statistics unavailable",
 };
 
 export default en;

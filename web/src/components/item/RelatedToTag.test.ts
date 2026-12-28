@@ -124,7 +124,7 @@ describe("RelatedToTag", () => {
   it("se ferme sur la croix", async () => {
     const w = mountTag({ itemId: VOLUME_ID });
     await flushPromises();
-    await w.find(".el-tag__close").trigger("click");
+    await w.find("button[aria-label^='Ne plus filtrer par']").trigger("click");
     expect(w.emitted("close")).toHaveLength(1);
     w.unmount();
   });

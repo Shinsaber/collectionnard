@@ -648,11 +648,17 @@ describe("ModerationView", () => {
     w.unmount();
   });
 
-  it("signale une file qui ne se charge pas", async () => {
-    api.queue.mockRejectedValue(new Error("réseau"));
+  // Audit U-027 : un échec s'affichait « Aucun contenu signalé ».
+  it("une file qui ne se charge pas ne passe pas pour vide ; « Réessayer » recharge", async () => {
+    api.queue.mockRejectedValueOnce(new Error("réseau"));
+    api.queue.mockResolvedValue(page([reportedReview]));
     const w = await mountView();
-    expect(errorShown()).toContain("réseau");
-    expect(w.text()).toContain("Aucun contenu signalé.");
+    expect(w.get('[data-test="load-error"]').text()).toContain("réseau");
+    expect(w.text()).not.toContain("Aucun contenu signalé.");
+    await w.get('[data-test="load-retry"]').trigger("click");
+    await flushPromises();
+    expect(w.find('[data-test="load-error"]').exists()).toBe(false);
+    expect(w.findAll('[data-test="moderation-item"]')).toHaveLength(1);
     w.unmount();
   });
 
@@ -881,8 +887,9 @@ describe("ModerationView", () => {
     api.pendingArticles.mockRejectedValue(new Error("réseau"));
     const w = await mountView();
     await openTab(w, "Articles à valider");
-    expect(errorShown()).toContain("réseau");
-    expect(w.find('[data-test="pending-articles-none"]').exists()).toBe(true);
+    // Audit U-027 : l'échec se dit dans l'onglet, sans « aucun article ».
+    expect(w.find('[data-test="load-error"]').text()).toContain("réseau");
+    expect(w.find('[data-test="pending-articles-none"]').exists()).toBe(false);
     w.unmount();
   });
 
@@ -952,12 +959,18 @@ describe("ModerationView", () => {
     w.unmount();
   });
 
-  it("signale un journal qui ne se charge pas", async () => {
-    api.log.mockRejectedValue(new Error("réseau"));
+  // Audit U-027 : un échec s'affichait comme un journal vide.
+  it("un journal qui ne se charge pas ne passe pas pour vide ; « Réessayer » recharge", async () => {
+    api.log.mockRejectedValueOnce(new Error("réseau"));
+    api.log.mockResolvedValue(page([logEntry({})]));
     const w = await mountView();
     await openTab(w, "Journal");
-    expect(errorShown()).toContain("réseau");
-    expect(w.findAll('[data-test="moderation-log"] > li')).toHaveLength(0);
+    expect(w.get('[data-test="load-error"]').text()).toContain("réseau");
+    expect(w.find('[data-test="moderation-log-empty"]').exists()).toBe(false);
+    await w.get('[data-test="load-retry"]').trigger("click");
+    await flushPromises();
+    expect(w.find('[data-test="load-error"]').exists()).toBe(false);
+    expect(w.findAll('[data-test="moderation-log"] > li')).toHaveLength(1);
     w.unmount();
   });
 });

@@ -43,7 +43,8 @@ type MockStore struct {
 	ListInvitationsFn            func(ctx context.Context, createdBy *uuid.UUID) ([]model.Invitation, error)
 	DeleteInvitationFn           func(ctx context.Context, id uuid.UUID) error
 	CheckInvitationFn            func(ctx context.Context, tokenHash string) (time.Time, error)
-	RegisterWithInvitationFn     func(ctx context.Context, tokenHash, username, email, passwordHash string, termsVersion *int) (*model.User, error)
+	RegisterWithInvitationFn     func(ctx context.Context, tokenHash, username, email, passwordHash string, termsVersion *int, offlineCopy bool) (*model.User, error)
+	SetOfflineCopyFn             func(ctx context.Context, id uuid.UUID, enabled bool) error
 	ChangeEmailFn                func(ctx context.Context, id uuid.UUID, email string) (*model.User, string, error)
 	ExportAccountFn              func(ctx context.Context, id uuid.UUID, out store.AccountWriter) error
 	DeleteAccountFn              func(ctx context.Context, id uuid.UUID, erase, byAdmin bool) error
@@ -70,7 +71,7 @@ type MockStore struct {
 	CreatePasswordResetFn        func(ctx context.Context, userID uuid.UUID, tokenHash string, createdBy uuid.UUID, expiresAt time.Time) error
 	ResetPasswordFn              func(ctx context.Context, tokenHash, passwordHash string) (uuid.UUID, error)
 	CreateRefreshTokenFn         func(ctx context.Context, userID uuid.UUID, tokenHash string, expiresAt time.Time) error
-	ConsumeRefreshTokenFn        func(ctx context.Context, tokenHash string) (uuid.UUID, error)
+	RotateRefreshTokenFn         func(ctx context.Context, tokenHash, newHash string, expiresAt time.Time) (*model.User, error)
 	DeleteRefreshTokenFn         func(ctx context.Context, tokenHash string) error
 	DeleteExpiredRefreshTokensFn func(ctx context.Context) (int64, error)
 	ListItemTypesFn              func(ctx context.Context, pg model.Pagination) ([]model.ItemType, int, error)
@@ -93,6 +94,8 @@ type MockStore struct {
 	CreateItemFn                 func(ctx context.Context, in model.ItemCreate) (*model.Item, error)
 	UpdateItemFn                 func(ctx context.Context, id uuid.UUID, in model.ItemUpdate) (*model.Item, error)
 	DeleteItemFn                 func(ctx context.Context, id uuid.UUID) error
+	MergeItemsFn                 func(ctx context.Context, keptID uuid.UUID, in model.ItemMerge, check func(schema, attrs json.RawMessage) error) (*model.ItemMergeReport, error)
+	MergedIntoFn                 func(ctx context.Context, id uuid.UUID) (uuid.UUID, error)
 	ListItemRelationsFn          func(ctx context.Context, itemID uuid.UUID, rtID *uuid.UUID) ([]model.ItemRelation, error)
 	ListItemRelationsPageFn      func(ctx context.Context, itemID uuid.UUID, rtID *uuid.UUID, pg model.Pagination) ([]model.ItemRelation, int, error)
 	ListPartOfPageFn             func(ctx context.Context, itemID uuid.UUID, pg model.Pagination) ([]model.ItemRelation, int, error)
@@ -106,10 +109,17 @@ type MockStore struct {
 	CreateCollectionFn           func(ctx context.Context, userID uuid.UUID, in model.CollectionCreate) (*model.Collection, error)
 	UpdateCollectionFn           func(ctx context.Context, id uuid.UUID, in model.CollectionUpdate) (*model.Collection, error)
 	DeleteCollectionFn           func(ctx context.Context, id uuid.UUID) error
+	ListCollectionGroupingsFn    func(ctx context.Context, colID uuid.UUID) ([]model.ItemType, error)
+	ListCollectionGroupsFn       func(ctx context.Context, colID, parentType uuid.UUID, f store.CollectionItemFilters) ([]model.CollectionGroup, int, error)
 	ListCollectionItemsFn        func(ctx context.Context, colID uuid.UUID, pg model.Pagination, f store.CollectionItemFilters) ([]model.CollectionItem, int, error)
 	AddCollectionItemFn          func(ctx context.Context, colID uuid.UUID, in model.CollectionItemAdd) (*model.CollectionItem, error)
 	UpdateCollectionItemFn       func(ctx context.Context, colID, itemID uuid.UUID, in model.CollectionItemUpdate) (*model.CollectionItem, error)
 	RemoveCollectionItemFn       func(ctx context.Context, colID, itemID uuid.UUID) error
+	AddCollectionItemsFn         func(ctx context.Context, colID uuid.UUID, in model.CollectionItemsAdd, accepted []uuid.UUID) (int, error)
+	UpdateCollectionLotsFn       func(ctx context.Context, colID uuid.UUID, in model.CollectionLotsUpdate, check func(attrs json.RawMessage) error) (int, error)
+	MoveCollectionLotsFn         func(ctx context.Context, colID uuid.UUID, lotIDs []uuid.UUID, to store.LotDestination) (int, error)
+	RemoveCollectionLotsFn       func(ctx context.Context, colID uuid.UUID, lotIDs []uuid.UUID) (int, error)
+	ListItemsCollectionsFn       func(ctx context.Context, userID uuid.UUID, itemIDs []uuid.UUID) ([]model.RelatedItemCollections, error)
 	SplitCollectionLotFn         func(ctx context.Context, colID, lotID uuid.UUID, quantity int, attrs json.RawMessage) (*model.CollectionItem, error)
 	MergeCollectionLotsFn        func(ctx context.Context, colID, lotID, into uuid.UUID, galleries []string) (*model.CollectionItem, error)
 	ListItemCollectionsFn        func(ctx context.Context, userID, itemID uuid.UUID) ([]model.ItemCollectionMembership, error)
@@ -131,11 +141,13 @@ type MockStore struct {
 	SubmitProposalFn             func(ctx context.Context, id uuid.UUID, base *model.ProposalBase) (*model.Proposal, error)
 	WithdrawProposalFn           func(ctx context.Context, id uuid.UUID) (*model.Proposal, error)
 	ReviewProposalFn             func(ctx context.Context, id uuid.UUID, status string, reviewerID uuid.UUID, comment string) (*model.Proposal, error)
-	AcceptCatalogProposalFn      func(ctx context.Context, id, reviewerID uuid.UUID, payload *model.CatalogExport, comment string) (*model.ImportReport, error)
+	AcceptCatalogProposalFn      func(ctx context.Context, id, reviewerID uuid.UUID, payload *model.CatalogExport, seen *model.ProposalBase, comment string) (*model.ImportReport, error)
 	ProposalQuotaUsageFn         func(ctx context.Context, authorID uuid.UUID) (int, int, int, error)
 	CountProposalsToReviewFn     func(ctx context.Context, reviewerID uuid.UUID) (int, error)
 	EntitySnapshotFn             func(ctx context.Context, itemIDs, relationIDs []uuid.UUID) (*model.ProposalBase, error)
-	ListProposalCommentsFn       func(ctx context.Context, proposalID uuid.UUID) ([]model.ProposalComment, error)
+	ItemRefsFn                   func(ctx context.Context, ids []uuid.UUID, lang string) ([]model.ProposalItemRef, error)
+	ListProposalCommentsFn       func(ctx context.Context, proposalID uuid.UUID, pg model.Pagination) ([]model.ProposalComment, int, error)
+	ProposalCommentersFn         func(ctx context.Context, proposalID uuid.UUID) ([]uuid.UUID, error)
 	CreateProposalCommentFn      func(ctx context.Context, proposalID, authorID uuid.UUID, body string) (*model.ProposalComment, error)
 	CreateNotificationsFn        func(ctx context.Context, userIDs []uuid.UUID, kind string, payload any) error
 	ListNotificationsFn          func(ctx context.Context, userID uuid.UUID, pg model.Pagination) ([]model.Notification, int, int, error)
@@ -154,7 +166,7 @@ type MockStore struct {
 	GetOfflineSnapshotFn         func(ctx context.Context, userID uuid.UUID) (*model.OfflineSnapshot, error)
 	ListDomainsFn                func(ctx context.Context) ([]model.DomainInfo, error)
 	InstallDomainFn              func(ctx context.Context, pkg *model.DomainPackage, dryRun bool) (*model.DomainInstallReport, error)
-	RefreshInstalledDomainsFn    func(ctx context.Context, except string) error
+	RefreshInstalledDomainsFn    func(ctx context.Context, except string) ([]*model.DomainInstallReport, error)
 	ListItemArticlesFn           func(ctx context.Context, itemID, viewer uuid.UUID, pg model.Pagination) ([]model.Article, int, error)
 	GetArticleFn                 func(ctx context.Context, id uuid.UUID) (*model.Article, error)
 	CreateArticleFn              func(ctx context.Context, itemID, authorID uuid.UUID, in model.ArticleWrite, status string) (*model.Article, error)
@@ -553,11 +565,11 @@ func (m *MockStore) CreateRefreshToken(ctx context.Context, userID uuid.UUID, to
 	}
 	return nil
 }
-func (m *MockStore) ConsumeRefreshToken(ctx context.Context, tokenHash string) (uuid.UUID, error) {
-	if m.ConsumeRefreshTokenFn != nil {
-		return m.ConsumeRefreshTokenFn(ctx, tokenHash)
+func (m *MockStore) RotateRefreshToken(ctx context.Context, tokenHash, newHash string, expiresAt time.Time) (*model.User, error) {
+	if m.RotateRefreshTokenFn != nil {
+		return m.RotateRefreshTokenFn(ctx, tokenHash, newHash, expiresAt)
 	}
-	return uuid.Nil, store.ErrNotFound
+	return nil, store.ErrNotFound
 }
 func (m *MockStore) DeleteRefreshToken(ctx context.Context, tokenHash string) error {
 	if m.DeleteRefreshTokenFn != nil {
@@ -691,6 +703,18 @@ func (m *MockStore) DeleteItem(ctx context.Context, id uuid.UUID) error {
 	}
 	return store.ErrNotFound
 }
+func (m *MockStore) MergeItems(ctx context.Context, keptID uuid.UUID, in model.ItemMerge, check func(schema, attrs json.RawMessage) error) (*model.ItemMergeReport, error) {
+	if m.MergeItemsFn != nil {
+		return m.MergeItemsFn(ctx, keptID, in, check)
+	}
+	return nil, store.ErrNotFound
+}
+func (m *MockStore) MergedInto(ctx context.Context, id uuid.UUID) (uuid.UUID, error) {
+	if m.MergedIntoFn != nil {
+		return m.MergedIntoFn(ctx, id)
+	}
+	return uuid.Nil, store.ErrNotFound
+}
 func (m *MockStore) ListItemRelations(ctx context.Context, itemID uuid.UUID, rtID *uuid.UUID) ([]model.ItemRelation, error) {
 	if m.ListItemRelationsFn != nil {
 		return m.ListItemRelationsFn(ctx, itemID, rtID)
@@ -757,6 +781,18 @@ func (m *MockStore) DeleteCollection(ctx context.Context, id uuid.UUID) error {
 	}
 	return store.ErrNotFound
 }
+func (m *MockStore) ListCollectionGroupings(ctx context.Context, colID uuid.UUID) ([]model.ItemType, error) {
+	if m.ListCollectionGroupingsFn != nil {
+		return m.ListCollectionGroupingsFn(ctx, colID)
+	}
+	return nil, store.ErrNotFound
+}
+func (m *MockStore) ListCollectionGroups(ctx context.Context, colID, parentType uuid.UUID, f store.CollectionItemFilters) ([]model.CollectionGroup, int, error) {
+	if m.ListCollectionGroupsFn != nil {
+		return m.ListCollectionGroupsFn(ctx, colID, parentType, f)
+	}
+	return nil, 0, store.ErrNotFound
+}
 func (m *MockStore) ListCollectionItems(ctx context.Context, colID uuid.UUID, pg model.Pagination, f store.CollectionItemFilters) ([]model.CollectionItem, int, error) {
 	if m.ListCollectionItemsFn != nil {
 		return m.ListCollectionItemsFn(ctx, colID, pg, f)
@@ -780,6 +816,36 @@ func (m *MockStore) RemoveCollectionItem(ctx context.Context, colID, itemID uuid
 		return m.RemoveCollectionItemFn(ctx, colID, itemID)
 	}
 	return store.ErrNotFound
+}
+func (m *MockStore) AddCollectionItems(ctx context.Context, colID uuid.UUID, in model.CollectionItemsAdd, accepted []uuid.UUID) (int, error) {
+	if m.AddCollectionItemsFn != nil {
+		return m.AddCollectionItemsFn(ctx, colID, in, accepted)
+	}
+	return 0, store.ErrNotFound
+}
+func (m *MockStore) UpdateCollectionLots(ctx context.Context, colID uuid.UUID, in model.CollectionLotsUpdate, check func(attrs json.RawMessage) error) (int, error) {
+	if m.UpdateCollectionLotsFn != nil {
+		return m.UpdateCollectionLotsFn(ctx, colID, in, check)
+	}
+	return 0, store.ErrNotFound
+}
+func (m *MockStore) MoveCollectionLots(ctx context.Context, colID uuid.UUID, lotIDs []uuid.UUID, to store.LotDestination) (int, error) {
+	if m.MoveCollectionLotsFn != nil {
+		return m.MoveCollectionLotsFn(ctx, colID, lotIDs, to)
+	}
+	return 0, store.ErrNotFound
+}
+func (m *MockStore) RemoveCollectionLots(ctx context.Context, colID uuid.UUID, lotIDs []uuid.UUID) (int, error) {
+	if m.RemoveCollectionLotsFn != nil {
+		return m.RemoveCollectionLotsFn(ctx, colID, lotIDs)
+	}
+	return 0, store.ErrNotFound
+}
+func (m *MockStore) ListItemsCollections(ctx context.Context, userID uuid.UUID, itemIDs []uuid.UUID) ([]model.RelatedItemCollections, error) {
+	if m.ListItemsCollectionsFn != nil {
+		return m.ListItemsCollectionsFn(ctx, userID, itemIDs)
+	}
+	return nil, store.ErrNotFound
 }
 func (m *MockStore) SplitCollectionLot(ctx context.Context, colID, lotID uuid.UUID, quantity int, attrs json.RawMessage) (*model.CollectionItem, error) {
 	if m.SplitCollectionLotFn != nil {
@@ -882,11 +948,11 @@ func (m *MockStore) InstallDomain(ctx context.Context, pkg *model.DomainPackage,
 	return nil, store.ErrNotFound
 }
 
-func (m *MockStore) RefreshInstalledDomains(ctx context.Context, except string) error {
+func (m *MockStore) RefreshInstalledDomains(ctx context.Context, except string) ([]*model.DomainInstallReport, error) {
 	if m.RefreshInstalledDomainsFn != nil {
 		return m.RefreshInstalledDomainsFn(ctx, except)
 	}
-	return nil
+	return nil, nil
 }
 
 // --- Test helpers ---

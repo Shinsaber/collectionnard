@@ -1,3 +1,4 @@
+import { expectLoadErrorThenRetry } from "../../../tests/loadError";
 import { flushPromises, mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import ElementPlus from "element-plus";
@@ -10,7 +11,16 @@ import ItemHistoryCard from "./ItemHistoryCard.vue";
 const api = vi.hoisted(() => ({ history: vi.fn(), revert: vi.fn() }));
 vi.mock("@/api/client", () => ({
   itemApi: api,
-  itemTypeApi: { list: vi.fn() },
+  itemTypeApi: {
+    list: () =>
+      Promise.resolve({
+        data: [
+          { id: "t0", name: "Series", attributes_schema: {} },
+          { id: "t1", name: "Volume", attributes_schema: {} },
+        ],
+        total: 2,
+      }),
+  },
   relationTypeApi: { list: () => Promise.resolve({ data: [], total: 0 }) },
   collectionTypeApi: { list: vi.fn() },
   extractApiError: () => ({ message: "" }),
@@ -114,6 +124,65 @@ describe("ItemHistoryCard", () => {
     expect(w.find('[data-test="revert-1"]').exists()).toBe(false);
   });
 
+  // Audit S-031 : un import peut changer le type d'une fiche ; l'historique ne le disait pas.
+  it("dit qu'une écriture a changé le type de la fiche", async () => {
+    api.history.mockResolvedValue({
+      ...history,
+      entries: [
+        entry({
+          version: 2,
+          origin: "import",
+          before: { title: "A" },
+          type_change: { from: "t0", to: "t1" },
+        }),
+        entry({}),
+      ],
+    });
+    const w = await mountCard("user");
+    const changes = w.findAll('[data-test="type-change"]');
+    expect(changes).toHaveLength(1);
+    expect(changes[0]!.text()).toMatch(/Type\s*Series\s*→\s*Volume/);
+  });
+
+  // Version 1.0, lot 7 : la fiche retirée garde sa trace dans l'historique de celle qui l'a remplacée.
+  it("montre un doublon fusionné, sans le prendre pour une version de la fiche", async () => {
+    api.history.mockResolvedValue({
+      ...history,
+      entries: [
+        entry({
+          kind: "merged",
+          entity_id: "i2",
+          version: 9,
+          origin: "merge",
+          origin_ref: "i1",
+          before: { title: "Doublon" },
+          after: null,
+        }),
+        ...history.entries,
+      ],
+    });
+    const w = await mountCard("contributor");
+    const first = w.findAll('[data-test="history-entry"]')[0]!;
+    expect(first.text()).toContain("Doublon fusionné ici");
+    expect(first.text()).toContain("Fusion de doublons");
+    expect(first.text()).toContain("Titre");
+    expect(first.find("del").text()).toBe("Doublon");
+    expect(w.find('[data-test="revert-9"]').exists()).toBe(false);
+    expect(w.find('[data-test="revert-2"]').exists()).toBe(false);
+    expect(w.find('[data-test="attribution"]').text()).toContain("un membre");
+  });
+
+  // Audit C-036 : la fiche rendue par le retour déclenchait une seconde lecture.
+  it("un retour relit l'historique une fois", async () => {
+    const w = await mountCard("contributor");
+    api.history.mockClear();
+    await w.get('[data-test="revert-1"]').trigger("click");
+    await vi.waitFor(() => expect(w.emitted("reverted")).toBeTruthy());
+    await w.setProps({ item: { ...item } });
+    await flushPromises();
+    expect(api.history).toHaveBeenCalledTimes(1);
+  });
+
   it("un contributeur revient à une version antérieure (pas à la dernière)", async () => {
     const w = await mountCard("contributor");
     expect(w.find('[data-test="revert-2"]').exists()).toBe(false);
@@ -121,5 +190,16 @@ describe("ItemHistoryCard", () => {
     await flushPromises();
     expect(api.revert).toHaveBeenCalledWith("i1", 1);
     expect(w.emitted("reverted")).toBeTruthy();
+  });
+
+  // Audit U-027 : un échec laissait l'onglet vide, sous un message éphémère.
+  it("un historique qui ne se charge pas : l'échec est dit, « Réessayer » recharge", async () => {
+    api.history.mockRejectedValueOnce(new Error("réseau"));
+    const w = await mountCard("user");
+    await expectLoadErrorThenRetry(
+      w.element,
+      "Aucune modification enregistrée.",
+    );
+    expect(w.findAll("ol > li")).toHaveLength(2);
   });
 });

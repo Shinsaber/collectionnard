@@ -1,4 +1,4 @@
-// Package review holds the rules of a review (I-0, docs/phases/interactions.md):
+// Package review holds the rules of a review (I-0, docs/decisions.md § 6):
 // the shape of a ReviewType schema, the computed rating, and the fixed limits.
 package review
 
@@ -25,9 +25,8 @@ const (
 	MaxRating = 10
 )
 
-// Languages of a review: those of the interface. To keep aligned with
-// web/src/i18n/langs.ts.
-var Languages = []string{"fr", "en"}
+// Languages of a review: those of the interface (audit C-037: one list on the Go side).
+var Languages = label.Langs
 
 // ValidLang tells whether lang is a language of the interface.
 func ValidLang(lang string) bool { return slices.Contains(Languages, lang) }
@@ -68,8 +67,9 @@ func CheckSchema(schema json.RawMessage) error {
 	return nil
 }
 
-// Rate returns the rating of a detailed review: the average of its criteria.
-// Every criterion of the schema is required, and nothing else is accepted.
+// Rate returns the rating of a detailed review: the average of the criteria it
+// rates. A criterion left out does not count (the art of a novel); at least one
+// is required, and nothing outside the schema is accepted.
 func Rate(schema, criteria json.RawMessage) (float64, error) {
 	keys := label.PropertyKeys(schema)
 	if len(keys) == 0 {
@@ -81,14 +81,13 @@ func Rate(schema, criteria json.RawMessage) (float64, error) {
 	if err := dec.Decode(&values); err != nil {
 		return 0, errors.New("criteria must be an object of integers")
 	}
-	if len(values) != len(keys) {
-		return 0, fmt.Errorf("every criterion is required: %s", strings.Join(keys, ", "))
+	if len(values) == 0 {
+		return 0, fmt.Errorf("rate at least one criterion: %s", strings.Join(keys, ", "))
 	}
 	sum := 0
-	for _, key := range keys {
-		raw, ok := values[key]
-		if !ok {
-			return 0, fmt.Errorf("every criterion is required: %s", strings.Join(keys, ", "))
+	for key, raw := range values {
+		if !slices.Contains(keys, key) {
+			return 0, fmt.Errorf("unknown criterion %q", key)
 		}
 		num, isNumber := raw.(json.Number)
 		if !isNumber {
@@ -100,7 +99,7 @@ func Rate(schema, criteria json.RawMessage) (float64, error) {
 		}
 		sum += int(v)
 	}
-	return Round(float64(sum) / float64(len(keys))), nil
+	return Round(float64(sum) / float64(len(values))), nil
 }
 
 // CheckContextLabel accepts a label per language of the interface, short.

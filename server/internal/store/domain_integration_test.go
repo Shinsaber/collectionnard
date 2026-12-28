@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"os"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -18,6 +19,13 @@ import (
 // freshStore creates an empty migrated database (dropped at the end of the test).
 func freshStore(t *testing.T, name string) *store.PgStore {
 	t.Helper()
+	st, _ := freshStoreURL(t, name)
+	return st
+}
+
+// freshStoreURL also returns the address of the database, for what a test reads or holds outside the store.
+func freshStoreURL(t *testing.T, name string) (*store.PgStore, string) {
+	t.Helper()
 	dbURL := createDatabase(t, name, "")
 	if err := dbmigrate.Migrate(ctx, dbURL, migrationsDir); err != nil {
 		t.Fatal(err)
@@ -27,7 +35,7 @@ func freshStore(t *testing.T, name string) *store.PgStore {
 		t.Fatal(err)
 	}
 	t.Cleanup(st.Close)
-	return st
+	return st, dbURL
 }
 
 func outcomes(rep *model.DomainInstallReport) map[string]int {
@@ -55,27 +63,44 @@ func TestInstallDomain(t *testing.T) {
 		t.Fatal("dry run wrote the types")
 	}
 
-	// Première installation, précédée du paquet requis « people » (tv absent : adapted_as laissée de côté).
+	// Première installation, précédée du paquet requis « common », dont les relations vers les œuvres attendent les types de books.
 	rep, err = st.InstallDomain(ctx, books, false)
 	if err != nil || !rep.Applied || len(rep.Errors) != 0 {
 		t.Fatalf("install: %v %+v", err, rep)
 	}
-	if o := outcomes(rep); o[model.DomainCreated] != 15 || o[model.DomainSkipped] != 1 {
+	created := len(books.ItemTypes) + len(books.RelationTypes) + len(books.ReviewTypes)
+	if o := outcomes(rep); o[model.DomainCreated] != created || o[model.DomainSkipped] != 0 {
 		t.Errorf("first install: %v", o)
 	}
-	if len(rep.Required) != 1 || rep.Required[0].Domain != "people" || !rep.Required[0].Applied || outcomes(rep.Required[0])[model.DomainCreated] != 2 {
+	if len(rep.Required) != 1 || rep.Required[0].Domain != "common" || !rep.Required[0].Applied || outcomes(rep.Required[0])[model.DomainSkipped] != 5 {
 		t.Errorf("required: %+v", rep.Required)
 	}
-	// Réinstallation : rien à changer, people déjà là.
-	if rep, _ = st.InstallDomain(ctx, books, false); outcomes(rep)[model.DomainUnchanged] != 15 || len(rep.Required) != 0 {
+	// Réinstallation : rien à changer, common déjà là.
+	if rep, _ = st.InstallDomain(ctx, books, false); outcomes(rep)[model.DomainUnchanged] != created || len(rep.Required) != 0 {
 		t.Errorf("reinstall: %v", outcomes(rep))
 	}
-	// tv installé ensuite : adapted_as est ajoutée au domaine books.
+	// tv installé ensuite : les relations communes laissées de côté sont ajoutées, work → Series compris.
 	if _, err := st.InstallDomains(ctx, "tv"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := st.GetRelationType(ctx, uuid.MustParse("c0000000-0000-0000-0000-000000000016")); err != nil {
-		t.Errorf("adapted_as after tv: %v", err)
+	common, _ := domains.Get("common")
+	soundtrackOf := uuid.MustParse("c0000000-0000-0000-0000-000000000017")
+	for _, rt := range common.RelationTypes {
+		if _, err := st.GetRelationType(ctx, rt.ID); (err != nil) != (rt.ID == soundtrackOf) {
+			t.Errorf("%s after tv: %v", rt.Name, err)
+		}
+	}
+	// La bande originale attend l'album ; les crédits et les interprètes s'ouvrent alors aux deux types.
+	if _, err := st.InstallDomains(ctx, "music"); err != nil {
+		t.Fatal(err)
+	}
+	if rt, err := st.GetRelationType(ctx, soundtrackOf); err != nil || len(rt.SourceItemTypeIDs) != 1 || len(rt.TargetItemTypeIDs) != 2 {
+		t.Errorf("soundtrack_of after music: %+v %v", rt, err)
+	}
+	for _, id := range []string{"c0000000-0000-0000-0000-000000000030", "c0000000-0000-0000-0000-000000000020"} {
+		if rt, err := st.GetRelationType(ctx, uuid.MustParse(id)); err != nil || len(rt.TargetItemTypeIDs) != 2 {
+			t.Errorf("%s vers Personne et Artiste : %+v %v", id, rt, err)
+		}
 	}
 
 	// Modifications locales : renommage et champ ajouté.
@@ -133,17 +158,46 @@ func TestInstallDomain(t *testing.T) {
 	}
 }
 
-// An instance installed with books v2 (Person and Publisher inside) updates to
-// v3: people is installed first and takes over the two types, unchanged.
-func TestInstallDomain_TypesMovedToPeople(t *testing.T) {
-	st := freshStore(t, "colec_test_domains_people")
+// Audit Q-047: a package that no longer merges after the install of another one was taken for a success.
+func TestRefreshInstalledDomains_Conflict(t *testing.T) {
+	st := freshStore(t, "colec_test_domains_conflict")
+	if _, err := st.InstallDomains(ctx, "tv"); err != nil {
+		t.Fatal(err)
+	}
+	// common waits for the album to add this relation; the instance has given its name to a type of its own.
+	common, _ := domains.Get("common")
+	i := slices.IndexFunc(common.RelationTypes, func(rt model.ExportRelationType) bool {
+		return rt.ID == uuid.MustParse("c0000000-0000-0000-0000-000000000017")
+	})
+	if _, err := st.CreateRelationType(ctx, model.RelationTypeCreate{Name: common.RelationTypes[i].Name}); err != nil {
+		t.Fatal(err)
+	}
+	music, _ := domains.Get("music")
+	if rep, err := st.InstallDomain(ctx, music, false); err != nil || !rep.Applied {
+		t.Fatalf("music: %v %+v", err, rep)
+	}
+	failed, err := st.RefreshInstalledDomains(ctx, "music")
+	if err != nil || len(failed) != 1 || failed[0].Domain != "common" || failed[0].Applied || len(failed[0].Errors) != 1 {
+		t.Fatalf("refresh: %v %+v", err, failed)
+	}
+	// The command line and the seeds stop on it.
+	if _, err := st.InstallDomains(ctx, "music"); err == nil || !strings.Contains(err.Error(), "domain common: "+failed[0].Errors[0].Message) {
+		t.Errorf("install-domain: %v", err)
+	}
+}
+
+// An instance installed with books v2 (the shared types inside) updates to
+// v3: common is installed first and takes over the types, unchanged.
+func TestInstallDomain_TypesMovedToCommon(t *testing.T) {
+	st := freshStore(t, "colec_test_domains_common")
 	books, _ := domains.Get("books")
-	people, _ := domains.Get("people")
+	common, _ := domains.Get("common")
 	person := uuid.MustParse("b0000000-0000-0000-0000-000000000016")
 
 	v2 := *books
 	v2.PackageVersion, v2.Requires = 2, nil
-	v2.ItemTypes = append(slices.Clone(books.ItemTypes), people.ItemTypes...)
+	v2.ItemTypes = append(slices.Clone(books.ItemTypes), common.ItemTypes...)
+	v2.ReviewTypes = append(slices.Clone(books.ReviewTypes), common.ReviewTypes...)
 	if rep, err := st.InstallDomain(ctx, &v2, false); err != nil || !rep.Applied || len(rep.Required) != 0 {
 		t.Fatalf("v2: %v %+v", err, rep)
 	}
@@ -169,12 +223,12 @@ func TestInstallDomain_TypesMovedToPeople(t *testing.T) {
 	list, _ := st.ListDomains(ctx)
 	for _, d := range list {
 		switch d.ID {
-		case "people":
+		case "common":
 			if d.Status != model.DomainUpToDate || !d.ModifiedLocally {
-				t.Errorf("people: %+v", d)
+				t.Errorf("common: %+v", d)
 			}
 		case "books":
-			if d.Status != model.DomainUpToDate || d.InstalledVersion == nil || *d.InstalledVersion != books.PackageVersion || !slices.Equal(d.Requires, []string{"people"}) {
+			if d.Status != model.DomainUpToDate || d.InstalledVersion == nil || *d.InstalledVersion != books.PackageVersion || !slices.Equal(d.Requires, []string{"common"}) {
 				t.Errorf("books: %+v", d)
 			}
 		}
@@ -210,7 +264,7 @@ func TestInstallDomain_TVv1ToVideo(t *testing.T) {
 	var schema map[string]any
 	_ = json.Unmarshal(got.AttributesSchema, &schema)
 	props := schema["properties"].(map[string]any)
-	if props["publisher"] == nil || props["ean"] == nil {
+	if props["barcode"] == nil || props["disc_count"] == nil {
 		t.Errorf("VideoRelease properties: %v", props)
 	}
 	rt, err := st.GetRelationType(ctx, uuid.MustParse("c0000000-0000-0000-0000-000000000004"))
@@ -222,7 +276,7 @@ func TestInstallDomain_TVv1ToVideo(t *testing.T) {
 	}
 	list, _ := st.ListDomains(ctx)
 	for _, d := range list {
-		if (d.ID == "tv" || d.ID == "video" || d.ID == "people") && d.Status != model.DomainUpToDate {
+		if (d.ID == "tv" || d.ID == "video" || d.ID == "common") && d.Status != model.DomainUpToDate {
 			t.Errorf("%s: %+v", d.ID, d)
 		}
 	}

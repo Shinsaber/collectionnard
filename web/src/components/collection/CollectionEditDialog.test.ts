@@ -10,6 +10,9 @@ const api = vi.hoisted(() => ({ update: vi.fn(), itemTypes: vi.fn() }));
 vi.mock("@/api/client", () => ({
   collectionApi: { update: api.update },
   itemTypeApi: { list: api.itemTypes },
+  relationTypeApi: {
+    list: vi.fn().mockResolvedValue({ data: [], total: 0, total_pages: 1 }),
+  },
   extractApiError: () => ({ message: "" }),
 }));
 
@@ -43,6 +46,7 @@ const collection = {
   hidden_fields: null,
   item_type_ids: [],
   default_sort: "-quantity",
+  group_by: null,
   created_at: "",
   updated_at: "",
 } as Collection;
@@ -111,6 +115,7 @@ describe("CollectionEditDialog", () => {
       description: "Franco-belge",
       item_type_ids: [],
       default_sort: "-quantity",
+      group_by: null,
     });
     expect(w.emitted("saved")).toEqual([[updated]]);
     expect(w.emitted("update:visible")?.slice(-1)[0]).toEqual([false]);

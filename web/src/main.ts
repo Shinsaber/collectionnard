@@ -9,6 +9,7 @@ import App from "./App.vue";
 import router from "./router";
 import { i18n } from "./i18n";
 import { langReady } from "./composables/useLang";
+import { setupMissingFile } from "./missingFile";
 import { setupPwa } from "./pwa";
 import { useAuthStore } from "./stores/auth";
 // Thème mémorisé (ou du système) posé dès le démarrage : les pages publiques, sans carte
@@ -19,6 +20,8 @@ const app = createApp(App);
 const pinia = createPinia();
 
 app.use(pinia);
+// Avant le routeur, qui charge la première page (son fichier peut déjà manquer).
+setupMissingFile();
 app.use(router);
 app.use(i18n);
 // Element Plus (MIT) : seuls les composants utilisés, enregistrés globalement par

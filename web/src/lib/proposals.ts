@@ -1,14 +1,18 @@
 // Propositions (P4-3b) : charge au format de l'import, résolution des conflits champ par champ.
+import type { LocationQuery, LocationQueryRaw } from "vue-router";
 import type {
+  PayloadItem,
+  Proposal,
   ProposalConflict,
   ProposalPayload,
   ProposalStatus,
+  TagConflict,
 } from "@/api/types";
 
 const same = (a: unknown, b: unknown) =>
   JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 
-/** Charge d'une proposition pour un item (nouveau : identifiant généré). */
+/** Charge d'une proposition pour un item (nouveau : identifiant généré). Sans `tags`, celles de l'item sont gardées. */
 export function itemPayload(item: {
   id?: string;
   item_type_id: string;
@@ -21,11 +25,33 @@ export function itemPayload(item: {
         id: item.id ?? crypto.randomUUID(),
         item_type_id: item.item_type_id,
         attributes: item.attributes,
-        tags: item.tags ?? [],
+        ...(item.tags ? { tags: item.tags } : {}),
       },
     ],
     relations: [],
   };
+}
+
+const cleanTags = (names: string[]) =>
+  [...new Set(names.map((n) => n.trim().toLowerCase()).filter(Boolean))].sort();
+
+/** Étiquettes avant et après la proposition ; `null` si elle n'en dit rien ou n'y change rien. */
+export function tagsChange(
+  item: PayloadItem,
+  base?: Proposal["base"],
+): { before: string[]; after: string[] } | null {
+  if (!item.tags) return null;
+  const before = cleanTags(base?.tags?.[item.id] ?? []);
+  const after = cleanTags(item.tags);
+  return same(before, after) ? null : { before, after };
+}
+
+/** Étiquettes à trois volets : ce que la proposition ajoute et retire, appliqué aux étiquettes actuelles. */
+export function mergeTags(c: TagConflict): string[] {
+  const kept = c.current.filter(
+    (n) => c.proposed.includes(n) || !c.base.includes(n),
+  );
+  return cleanTags([...kept, ...c.proposed.filter((n) => !c.base.includes(n))]);
 }
 
 export type Side = "current" | "proposed";
@@ -95,11 +121,18 @@ export function resolvePayload(
       mergeConflict(c, choices[c.id]),
     ]),
   );
+  const tags = new Map(
+    conflicts.flatMap((c) => (c.tags ? [[c.id, mergeTags(c.tags)]] : [])),
+  );
   return {
     ...payload,
     items: (payload.items ?? []).map((it) =>
       merged.has(`item:${it.id}`)
-        ? { ...it, attributes: merged.get(`item:${it.id}`)! }
+        ? {
+            ...it,
+            attributes: merged.get(`item:${it.id}`)!,
+            ...(tags.has(it.id) ? { tags: tags.get(it.id)! } : {}),
+          }
         : it,
     ),
     relations: (payload.relations ?? []).map((r) =>
@@ -122,4 +155,9 @@ export function statusClass(s: ProposalStatus): string {
     default:
       return "bg-soft text-muted";
   }
+}
+
+/** Ce que l'adresse de la liste dit de la file et de la page, confié à la fiche pour qu'elle y ramène (audit C-035). */
+export function listQuery(query: LocationQuery): LocationQueryRaw {
+  return { scope: query.scope, page: query.page };
 }

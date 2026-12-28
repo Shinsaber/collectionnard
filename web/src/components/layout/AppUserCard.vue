@@ -25,7 +25,7 @@
           type="button"
           class="flex h-11 w-full items-center justify-center gap-1 rounded-lg bg-soft font-mono text-xs font-medium text-ink"
           :title="t('layout.language')"
-          :aria-label="`${t('layout.language')} : ${langNames[lang]}`"
+          :aria-label="`${lang.toUpperCase()}, ${t('common.labelled', { label: t('layout.language'), value: langNames[lang] })}`"
         >
           {{ lang.toUpperCase() }}
           <i class="pi pi-angle-down text-[10px]" aria-hidden="true"></i>
@@ -115,9 +115,9 @@ async function handleLogout() {
     return;
   // Quitter la page d'abord : ses requêtes en cours ou relancées par le changement de route
   // partiraient sinon sans jeton (401 affichés après la déconnexion).
-  await router.push("/login");
+  // Départ refusé (saisie non enregistrée) : la session reste ouverte.
+  if (await router.push("/login")) return;
   // Sans réseau, la session reste à fermer sur le serveur : rejouée plus tard (audit S-027), et dit.
   if (!(await auth.logout())) notifyWarning(t("layout.logoutPending"));
-  offline.clear();
 }
 </script>

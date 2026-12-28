@@ -53,14 +53,28 @@ export function contextLabel(
   return label?.[lang] || label?.fr || fallback;
 }
 
-/** Moyenne à une décimale, comme le serveur (`internal/review`). */
+/** Critères notés : ceux laissés vides ne comptent pas (0 est une note). */
+export function ratedCriteria(
+  values: Record<string, unknown>,
+  keys: string[],
+): Record<string, number> {
+  return Object.fromEntries(
+    keys.flatMap((k) => {
+      const v = values[k];
+      return typeof v === "number" ? [[k, v]] : [];
+    }),
+  );
+}
+
+/** Moyenne des critères notés à une décimale, comme le serveur (`internal/review`) ; null sans aucun. */
 export function criteriaAverage(
   values: Record<string, unknown>,
   keys: string[],
-): number {
-  if (keys.length === 0) return 0;
-  const sum = keys.reduce((total, k) => total + Number(values[k] ?? 0), 0);
-  return Math.round((sum / keys.length) * 10) / 10;
+): number | null {
+  const rated = Object.values(ratedCriteria(values, keys));
+  if (rated.length === 0) return null;
+  const sum = rated.reduce((total, v) => total + v, 0);
+  return Math.round((sum / rated.length) * 10) / 10;
 }
 
 /** Part remplie des 5 étoiles, en % : la demi-étoile vaut 1 point sur 10. */

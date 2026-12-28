@@ -16,6 +16,7 @@ import {
   isThirdParty,
   isLinks,
   itemLabel,
+  nextRank,
   linkText,
   linksOf,
   linksProperty,
@@ -23,6 +24,8 @@ import {
   parseRatio,
   renderLabel,
   safeURL,
+  isUnlisted,
+  requiredOneOf,
   sortKeys,
   sortRank,
   thirdPartyKeys,
@@ -34,11 +37,11 @@ import {
 } from "./schema";
 
 const series = fixtures.find((f) => f.name === "Series")!.schema as Schema;
-const episode = fixtures.find((f) => f.name === "Episode")!.schema as Schema;
+const numbered: Schema = { "x-label": "{number}. {title}" };
 
 describe("renderLabel / itemLabel", () => {
   it("applique le gabarit x-label", () => {
-    expect(renderLabel(episode, { number: 1, title: "Pilot" })).toBe(
+    expect(renderLabel(numbered, { number: 1, title: "Pilot" })).toBe(
       "1. Pilot",
     );
     expect(
@@ -49,7 +52,7 @@ describe("renderLabel / itemLabel", () => {
     ).toBe("Toriyama Akira");
   });
   it("réduit les espaces quand un placeholder manque", () => {
-    expect(renderLabel(episode, { title: "Pilot" })).toBe(". Pilot");
+    expect(renderLabel(numbered, { title: "Pilot" })).toBe(". Pilot");
   });
   it("choisit la langue d'un objet i18n", () => {
     const schema = { "x-label": "{title}" };
@@ -106,12 +109,14 @@ describe("fieldLabel / displayValue / orderedKeys", () => {
       orderedKeys(series, { end_year: 2013, extra: 1, title: "BB" }),
     ).toEqual([
       "title",
-      "synopsis",
+      "description",
       "start_year",
       "end_year",
+      "status",
       "original_title",
       "countries",
       "original_language",
+      "genres",
       "season_count",
       "episode_count",
       "images",
@@ -252,6 +257,19 @@ describe("i18n : objets multilingues, enums, noms de types", () => {
       },
     },
   };
+
+  // Audit Q-057 : « true » ou « false » s'affichait tel quel, hors des paires et des listes.
+  it("fieldValue dit un booléen par Oui ou Non", () => {
+    const schema = { properties: { color: { type: "boolean" } } };
+    expect(fieldValue(schema, "color", true, "fr")).toBe("Oui");
+    expect(fieldValue(schema, "color", false, "fr")).toBe("Non");
+    expect(fieldValue(schema, "color", true, "en")).toBe("Yes");
+    expect(fieldValue(schema, "color", false, "en")).toBe("No");
+    // Un libellé x-label garde la valeur brute, comme pour une date : le serveur fait de même.
+    expect(
+      renderLabel({ ...schema, "x-label": "{color}" }, { color: true }),
+    ).toBe("true");
+  });
 
   it("enumLabel / fieldValue traduisent les valeurs d'enum", () => {
     expect(enumLabel(schema, "type", "tv", "en")).toBe("TV");
@@ -485,3 +503,50 @@ describe("textes d'un tiers (x-third-party, lot M6)", () => {
 function properties(schema: Schema): Record<string, Schema> {
   return (schema.properties ?? {}) as Record<string, Schema>;
 }
+
+describe("nextRank", () => {
+  const disc = { "x-sort": ["disc", "track"] };
+  it("augmente la dernière clé présente et garde les précédentes", () => {
+    expect(nextRank(disc, { disc: 2, track: 5 })).toEqual({
+      disc: 2,
+      track: 6,
+    });
+    expect(nextRank(disc, { disc: 2 })).toEqual({ disc: 3 });
+    expect(nextRank(disc, { track: 5 })).toEqual({ track: 6 });
+  });
+  it("passe à l'entier suivant d'un rang décimal, rien sans rang", () => {
+    expect(nextRank({ "x-sort": ["order"] }, { order: 10.5 })).toEqual({
+      order: 11,
+    });
+    expect(nextRank(disc, {})).toEqual({});
+    expect(nextRank({}, { order: 1 })).toEqual({});
+  });
+});
+
+describe("isUnlisted", () => {
+  it("masque les parties et les objets, pas les œuvres", () => {
+    const of = (name: string) =>
+      isUnlisted(fixtures.find((f) => f.name === name)!.schema);
+    expect(["Season", "Episode", "Volume", "Person"].map(of)).toEqual(
+      Array(4).fill(true),
+    );
+    expect(["Series", "Manga", "Saga", "Artist"].map(of)).toEqual(
+      Array(4).fill(false),
+    );
+    expect(isUnlisted(null)).toBe(false);
+  });
+});
+
+describe("requiredOneOf", () => {
+  it("lit un anyOf de champs requis, et laisse toute autre forme au serveur", () => {
+    const volume = fixtures.find((f) => f.name === "Volume")!.schema;
+    expect(requiredOneOf(volume)).toEqual(["number", "title"]);
+    expect(requiredOneOf({ type: "object" })).toEqual([]);
+    expect(requiredOneOf(null)).toEqual([]);
+    const a = { required: ["a"] };
+    expect(requiredOneOf({ anyOf: [a, { required: ["b", "c"] }] })).toEqual([]);
+    expect(
+      requiredOneOf({ anyOf: [a, { required: ["b"], properties: {} }] }),
+    ).toEqual([]);
+  });
+});

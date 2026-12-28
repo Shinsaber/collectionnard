@@ -1,3 +1,4 @@
+import { expectLoadErrorThenRetry } from "../../../tests/loadError";
 import { flushPromises, mount } from "@vue/test-utils";
 import ElementPlus from "element-plus";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -74,6 +75,17 @@ describe("AddToCollectionDialog (P7-1)", () => {
     api.updateLot.mockResolvedValue({});
   });
 
+  // Audit Q-058 : la liste s'arrêtait à 100 collections, sans le dire.
+  it("propose aussi les collections de la deuxième page", async () => {
+    api.list.mockImplementation(async ({ page = 1 }: { page?: number }) => ({
+      data: page === 1 ? [cards] : [wishlist],
+      total_pages: 2,
+    }));
+    await open();
+    expect(document.querySelectorAll('input[type="radio"]')).toHaveLength(2);
+    expect(document.body.textContent).toContain("Envies");
+  });
+
   it("propose une collection qui contient déjà l'item, et demande quel lot augmenter", async () => {
     const w = await open();
     await choose("c1");
@@ -103,5 +115,45 @@ describe("AddToCollectionDialog (P7-1)", () => {
       attributes: {},
       quantity: 1,
     });
+  });
+
+  // Audit U-027 : un échec passait pour un état vide, sous un message éphémère.
+  it("des collections qui ne se chargent pas : l'échec est dit, « Réessayer » recharge", async () => {
+    api.list.mockRejectedValueOnce(new Error("réseau"));
+    await open();
+    await expectLoadErrorThenRetry(document.body, "Aucune ");
+    expect(document.querySelectorAll('input[type="radio"]')).toHaveLength(2);
+  });
+
+  // Audit Q-041 : le prix saisi pour une collection partait avec la suivante, qui le refusait.
+  it("changer de type de collection vide les détails saisis ; le même type les garde", async () => {
+    const other = { ...cards, id: "c3", name: "Mes doubles" } as Collection;
+    api.list.mockResolvedValue({ data: [cards, wishlist, other], total: 3 });
+    const w = await open();
+    await w.setProps({ memberships: [] });
+    const fill = async (id: string) => {
+      await choose(id);
+      w.findComponent({ name: "DynamicForm" }).vm.$emit("update:modelValue", {
+        condition: "good",
+      });
+      await flushPromises();
+    };
+    await fill("c1");
+    await choose("c3");
+    await submit();
+    expect(api.addItem).toHaveBeenLastCalledWith(
+      "c3",
+      expect.objectContaining({ attributes: { condition: "good" } }),
+    );
+    await w.setProps({ visible: false });
+    await w.setProps({ visible: true });
+    await flushPromises();
+    await fill("c1");
+    await choose("c2");
+    await submit();
+    expect(api.addItem).toHaveBeenLastCalledWith(
+      "c2",
+      expect.objectContaining({ attributes: {} }),
+    );
   });
 });

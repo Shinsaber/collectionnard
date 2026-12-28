@@ -8,6 +8,17 @@
       }}
     </p>
 
+    <ElAlert
+      v-for="source in plan.unavailable_sources ?? []"
+      :key="source"
+      class="mb-4"
+      type="warning"
+      show-icon
+      :closable="false"
+      :title="t(`admin.external.unavailableSources.${source}`)"
+      data-test="plan-unavailable"
+    />
+
     <section v-if="groups.main.length > 0" class="mb-6">
       <h3 class="font-semibold text-ink mb-2">
         {{ t(`admin.external.connectors.${connector}.groupMain`) }}
@@ -21,6 +32,16 @@
         @toggle="toggle"
         @edit="openEdit"
       />
+      <ExternalPlacementLine
+        v-if="plan.placement"
+        class="mt-3"
+        :label="t('admin.external.placement.universe')"
+        :node="universe"
+        :button="t('admin.external.placement.changeUniverse')"
+        :busy="busy"
+        data-test="place-universe"
+        @change="openPlacement(null)"
+      />
     </section>
 
     <section
@@ -32,9 +53,23 @@
       <h3 class="font-semibold text-ink mb-2">
         {{ heading(g.edition) }}
       </h3>
+      <ExternalPlacementLine
+        v-if="plan.placement"
+        class="mb-2"
+        :label="t('admin.external.placement.work')"
+        :node="workOf(plan, g.edition)"
+        :button="
+          t('admin.external.placement.changeWork', {
+            name: nodeLabel(g.edition, metaTypes.itemTypes, lang),
+          })
+        "
+        :busy="busy"
+        data-test="place-edition"
+        @change="openPlacement(g.edition)"
+      />
       <ExternalNodeTable
         :plan="plan"
-        :nodes="[g.edition, ...g.publishers]"
+        :nodes="[g.edition, ...g.publishers, ...g.collections]"
         :selected="selectedSet"
         :overrides="overrides"
         @toggle="toggle"
@@ -84,6 +119,12 @@
       @save="saveOverride"
       @restore="restoreOverride"
     />
+    <ExternalPlacementDialog
+      v-model:visible="placementOpen"
+      :plan="plan"
+      :edition="placing"
+      @save="(choice) => emit('place', placing?.key ?? null, choice)"
+    />
   </div>
 </template>
 
@@ -95,16 +136,24 @@ import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useLang } from "@/composables/useLang";
 import { useMetaTypes } from "@/stores/metaTypes";
-import { itemLabel, typeTitle } from "@/lib/schema";
+import { typeTitle } from "@/lib/schema";
 import {
   effectiveAttributes,
   groupPlan,
+  nodeLabel,
+  workOf,
   writtenCount,
   type Overrides,
 } from "@/lib/externalPlan";
 import ExternalNodeEditDialog from "./ExternalNodeEditDialog.vue";
 import ExternalNodeTable from "./ExternalNodeTable.vue";
-import type { ExternalNode, ExternalPlan } from "@/api/types";
+import ExternalPlacementDialog from "./ExternalPlacementDialog.vue";
+import ExternalPlacementLine from "./ExternalPlacementLine.vue";
+import type {
+  ExternalNode,
+  ExternalPlacement,
+  ExternalPlan,
+} from "@/api/types";
 
 const props = defineProps<{
   plan: ExternalPlan;
@@ -112,10 +161,14 @@ const props = defineProps<{
   overrides: Overrides;
   /** Connecteur (`bd-manga`, `novels`, `music`…) : textes propres à ses sources. */
   connector: string;
+  /** Aperçu en cours de recalcul. */
+  busy?: boolean;
 }>();
 const emit = defineEmits<{
   "update:modelValue": [keys: string[]];
   "update:overrides": [overrides: Overrides];
+  /** Œuvre choisie pour une édition (sa clé), ou univers des œuvres (`null`). */
+  place: [edition: string | null, choice: ExternalPlacement];
 }>();
 
 const { t } = useI18n();
@@ -123,6 +176,13 @@ const { lang } = useLang();
 const metaTypes = useMetaTypes();
 
 const groups = computed(() => groupPlan(props.plan));
+const universe = computed(() =>
+  props.plan.nodes.find(
+    (n) =>
+      n.role === "universe" &&
+      n.item_type_id === props.plan.placement?.universe_type_id,
+  ),
+);
 const selectedSet = computed(() => new Set(props.modelValue));
 const retrievedAt = computed(() =>
   new Date(`${props.plan.retrieved_at}T00:00:00`).toLocaleDateString(
@@ -133,19 +193,24 @@ const retrievedAt = computed(() =>
 /** « Édition : Dragon Ball » (nom du type, puis libellé de l'édition). */
 function heading(edition: ExternalNode): string {
   const type = metaTypes.itemTypes.find((it) => it.id === edition.item_type_id);
-  const label = itemLabel(
-    { id: edition.key, attributes: edition.attributes, item_type: type },
-    lang.value,
-  );
   return t("admin.external.editionHeading", {
     type: typeTitle(type, lang.value),
-    name: label,
+    name: nodeLabel(edition, metaTypes.itemTypes, lang.value) || edition.key,
   });
 }
 
 function toggle(key: string, on: boolean) {
   const rest = props.modelValue.filter((k) => k !== key);
   emit("update:modelValue", on ? [...rest, key] : rest);
+}
+
+// ── Œuvre d'une édition, univers (version 1.0, lot 8d) ──────────────
+const placing = ref<ExternalNode | null>(null);
+const placementOpen = ref(false);
+
+function openPlacement(edition: ExternalNode | null) {
+  placing.value = edition;
+  placementOpen.value = true;
 }
 
 // ── Corrections ─────────────────────────────────────────────────────

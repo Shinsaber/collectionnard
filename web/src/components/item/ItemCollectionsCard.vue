@@ -8,12 +8,13 @@
     <article
       v-for="m in memberships"
       :key="m.lot_id"
-      class="flex flex-col gap-3 rounded-2xl bg-surface p-4.5 shadow-card"
+      class="flex flex-col gap-1.5 rounded-2xl bg-surface px-4.5 py-3 shadow-card"
     >
-      <div class="flex min-w-0 flex-col">
+      <!-- Au doigt, le lien fait 44 px de haut : la marge négative reprend l'espace, la carte reste compacte. -->
+      <div class="flex flex-wrap items-baseline gap-x-2">
         <RouterLink
           :to="`/collections/${m.collection.id}`"
-          class="truncate text-base font-bold text-ink hover:text-link"
+          class="min-w-0 text-base font-bold text-ink [overflow-wrap:anywhere] hover:text-link pointer-coarse:-my-2.5 pointer-coarse:py-2.5"
           >{{ m.collection.name }}</RouterLink
         >
         <span class="text-[13px] text-muted"
@@ -23,14 +24,22 @@
           ></span
         >
       </div>
-      <dl v-if="keysOf(m).length" class="flex flex-col gap-2">
+      <!-- Détails à la suite, comme sur la carte d'un lot (LotCard) : une ligne chacun allongeait la liste. -->
+      <dl
+        v-if="keysOf(m).length"
+        class="flex flex-wrap gap-x-4 gap-y-1 text-sm"
+      >
         <div
           v-for="key in keysOf(m)"
           :key="key"
-          class="flex justify-between gap-3 text-sm"
+          class="min-w-0 [overflow-wrap:anywhere] *:inline"
         >
-          <dt class="text-muted">{{ fieldLabel(schemaOf(m), key, lang) }}</dt>
-          <dd class="text-right font-medium">
+          <dt class="text-muted">
+            {{
+              t("common.colon", { label: fieldLabel(schemaOf(m), key, lang) })
+            }}
+          </dt>
+          <dd class="font-medium">
             {{ fieldValue(schemaOf(m), key, m.attributes[key], lang) }}
           </dd>
         </div>
@@ -50,7 +59,9 @@
         />
       </div>
     </article>
+    <LoadError v-if="error" :error="error" @retry="emit('retry')" />
     <button
+      v-else
       type="button"
       class="flex min-h-13 items-center gap-3 rounded-2xl border-[1.5px] border-dashed border-dash px-4.5 py-3 text-left text-sm text-muted hover:border-primary hover:text-link"
       @click="emit('add')"
@@ -77,12 +88,18 @@ import {
   typeTitle,
 } from "@/lib/schema";
 import type { Schema } from "@/lib/schema";
+import LoadError from "@/components/common/LoadError.vue";
 import GalleryThumbs from "@/components/common/GalleryThumbs.vue";
 import type { ItemCollectionMembership } from "@/api/types";
 
-/** `bare` : sans titre (dans l'onglet « Dans mes collections » de la fiche). */
-defineProps<{ memberships: ItemCollectionMembership[]; bare?: boolean }>();
-const emit = defineEmits<{ add: [] }>();
+defineProps<{
+  memberships: ItemCollectionMembership[];
+  /** Échec du chargement, montré à la place des collections (audit U-027). */
+  error?: unknown;
+  /** Sans titre (dans l'onglet « Dans mes collections » de la fiche). */
+  bare?: boolean;
+}>();
+const emit = defineEmits<{ add: []; retry: [] }>();
 
 const { t } = useI18n();
 const { lang } = useLang();

@@ -1,3 +1,5 @@
+import { expectLoadErrorThenRetry } from "../../../tests/loadError";
+import { slowly } from "../../../tests/slowApi";
 import { flushPromises, mount } from "@vue/test-utils";
 import ElementPlus from "element-plus";
 import { createPinia, setActivePinia } from "pinia";
@@ -8,11 +10,12 @@ import fixtures from "../../../tests/fixtures/seed-schemas.json";
 const api = vi.hoisted(() => ({
   relationTypes: vi.fn(),
   items: vi.fn(),
+  relations: vi.fn(),
   create: vi.fn(),
 }));
 vi.mock("@/api/client", () => ({
   relationTypeApi: { list: api.relationTypes },
-  itemApi: { list: api.items },
+  itemApi: { list: api.items, relations: api.relations },
   relationApi: { create: api.create },
   extractApiError: () => ({ message: "" }),
 }));
@@ -57,8 +60,8 @@ const publishedAs = relationType(
   [B("12"), B("13"), B("18")],
   [B("14")],
 );
-const createdBy = relationType(
-  "created_by",
+const credited = relationType(
+  "credited",
   [B("12"), B("13"), B("14"), B("18")],
   [B("16")],
 );
@@ -150,7 +153,7 @@ describe("RelationCreateDialog", () => {
     setActivePinia(createPinia());
     Object.values(api).forEach((m) => m.mockReset());
     api.relationTypes.mockResolvedValue(
-      page([publishedAs, createdBy, containsVolume, containsTrack]),
+      page([publishedAs, credited, containsVolume, containsTrack]),
     );
     api.items.mockImplementation(({ item_type_id }: { item_type_id: string }) =>
       Promise.resolve(
@@ -164,6 +167,7 @@ describe("RelationCreateDialog", () => {
       ),
     );
     api.create.mockResolvedValue({ id: "r2" });
+    api.relations.mockResolvedValue(page(existing));
   });
   afterEach(() => {
     document.body.innerHTML = "";
@@ -174,7 +178,7 @@ describe("RelationCreateDialog", () => {
     expect(api.relationTypes).toHaveBeenCalled();
     expect(optionTexts()).toEqual([
       "Publiée en",
-      "Créée par",
+      "Crédits",
       "Contient le tome",
     ]);
     expect(optionTexts()).not.toContain("Contient la piste");
@@ -236,9 +240,52 @@ describe("RelationCreateDialog", () => {
     w.unmount();
   });
 
+  it("propose le rang suivant, envoyé tel quel", async () => {
+    const w = await openDialog();
+    await pick("Contient le tome");
+    await pick("1. Astérix le Gaulois");
+    createButton().click();
+    await flushPromises();
+    expect(api.create.mock.calls[0]![0].attributes).toEqual({ order: 3 });
+    w.unmount();
+  });
+
+  it("garde un rang déjà saisi quand la proposition arrive après", async () => {
+    let answer = (_: unknown) => {};
+    api.relations.mockReturnValue(new Promise((r) => (answer = r)));
+    const w = await openDialog();
+    await pick("Contient le tome");
+    const order = body().querySelector<HTMLInputElement>(
+      ".el-dialog .el-input-number input",
+    )!;
+    order.value = "7";
+    order.dispatchEvent(new Event("input"));
+    order.dispatchEvent(new Event("change"));
+    await flushPromises();
+    answer(page(existing));
+    await flushPromises();
+    await pick("1. Astérix le Gaulois");
+    createButton().click();
+    await flushPromises();
+    expect(api.create.mock.calls[0]![0].attributes).toEqual({ order: 7 });
+    w.unmount();
+  });
+
+  it("laisse le rang vide si les relations ne se lisent pas", async () => {
+    api.relations.mockRejectedValue(new Error("réseau"));
+    const w = await openDialog();
+    await pick("Contient le tome");
+    await pick("1. Astérix le Gaulois");
+    expect(body().querySelector(".el-message--error")).toBeNull();
+    createButton().click();
+    await flushPromises();
+    expect(api.create.mock.calls[0]![0].attributes).toEqual({});
+    w.unmount();
+  });
+
   it("refuse une relation dont un attribut requis manque", async () => {
     const w = await openDialog();
-    await pick("Créée par");
+    await pick("Crédits");
     await pick("René Goscinny");
     expect(createButton().disabled).toBe(false);
     createButton().click();
@@ -265,13 +312,26 @@ describe("RelationCreateDialog", () => {
     w.unmount();
   });
 
-  it("signale des types de relation indisponibles", async () => {
-    api.relationTypes.mockRejectedValue(new Error("réseau"));
+  // Audit C-030 : l'échec laissait une liste de types vide, sous un message éphémère.
+  it("des types de relation qui ne se chargent pas : l'échec est dit, « Réessayer » recharge", async () => {
+    api.relationTypes.mockRejectedValueOnce(new Error("réseau"));
     const w = await openDialog();
-    expect(body().querySelector(".el-message--error")?.textContent).toContain(
-      "Types de relation indisponibles",
-    );
-    expect(optionTexts()).toEqual([]);
+    expect(body().querySelector("#relation-type-select")).toBeNull();
+    await expectLoadErrorThenRetry(body(), "Type de relation");
+    expect(optionTexts()).toContain("Contient le tome");
+    w.unmount();
+  });
+
+  // Audit Q-040
+  it("ne propose que les items du dernier type de relation choisi", async () => {
+    const w = await openDialog();
+    const slow = slowly(api.items);
+    await pick("Contient le tome");
+    await pick("Crédits");
+    await slow.answer(1, page([goscinny]));
+    await slow.answer(0, page([vol1]));
+    expect(optionTexts().join()).toContain("Goscinny");
+    expect(optionTexts().join()).not.toContain("Astérix le Gaulois");
     w.unmount();
   });
 

@@ -86,15 +86,16 @@ func routeGuards() []string {
 	}
 	hits := testutil.RouteHits()
 
-	var untested, undeclared, unnamed []string
+	var untested, undeclared, unnamed, unforbidden []string
 	for _, route := range routes {
-		var success, refusal bool
+		var success, refusal, forbidden bool
 		for _, answer := range hits[route] {
 			if answer.Status < http.StatusBadRequest {
 				success = true
 				continue
 			}
 			refusal = true
+			forbidden = forbidden || answer.Code == "forbidden"
 			response, ok := declared[specKey(route)][strconv.Itoa(answer.Status)]
 			switch {
 			case !ok:
@@ -102,6 +103,9 @@ func routeGuards() []string {
 			case answer.Code != "" && !response.named[answer.Code]:
 				unnamed = append(unnamed, fmt.Sprintf("%s %d %s", route, answer.Status, answer.Code))
 			}
+		}
+		if response, ok := declared[specKey(route)]["403"]; ok && response.named["forbidden"] && !forbidden {
+			unforbidden = append(unforbidden, route+" : la spec réserve cette route à un rôle (403 forbidden), aucun test ne le voit refuser")
 		}
 		switch {
 		case !success && !refusal:
@@ -113,7 +117,8 @@ func routeGuards() []string {
 		}
 	}
 
-	var problems []string
+	// Audit C-033: reads open to every member were declared reserved.
+	problems := unforbidden
 	for file, found := range map[string][]string{untestedFile: untested, statusesFile: undeclared, unnamedFile: unnamed} {
 		list, err := guard.Load(file)
 		if err != nil {
@@ -153,8 +158,9 @@ type apiSpec struct {
 	} `yaml:"servers"`
 	Paths      map[string]map[string]yaml.Node `yaml:"paths"`
 	Components struct {
-		Schemas   map[string]yaml.Node    `yaml:"schemas"`
-		Responses map[string]specResponse `yaml:"responses"`
+		Schemas    map[string]yaml.Node    `yaml:"schemas"`
+		Responses  map[string]specResponse `yaml:"responses"`
+		Parameters map[string]yaml.Node    `yaml:"parameters"`
 	} `yaml:"components"`
 }
 
@@ -672,7 +678,7 @@ func TestReferrerPolicySendsNoPath(t *testing.T) {
 	}
 }
 
-// G14 — Phase 8, lot 0 (docs/phases/ouverture-publique.md § 2.1): the browser
+// G14 — Phase 8, lot 0 (docs/cadre-legal.md § 2.1): the browser
 // calls no third party, so no visitor's address leaves for another site and no
 // consent banner is needed. The policy of nginx names no origin but its own, and
 // index.html loads nothing from elsewhere (the dev server sends no policy).
@@ -703,7 +709,7 @@ func TestCSPNamesNoThirdParty(t *testing.T) {
 				directives[fields[0]] = true
 				for _, src := range fields[1:] {
 					if !slices.Contains(allowed, src) {
-						t.Errorf("%s : %s autorise %s, une origine tierce (consentement à revoir : docs/phases/ouverture-publique.md § 2.1)", file, fields[0], src)
+						t.Errorf("%s : %s autorise %s, une origine tierce (consentement à revoir : docs/cadre-legal.md § 2.1)", file, fields[0], src)
 					}
 				}
 			}
@@ -723,8 +729,8 @@ func TestCSPNamesNoThirdParty(t *testing.T) {
 }
 
 // G15 — Phase 8, lot 0: every cookie the server sets is declared, with its
-// purpose, in testdata/cookies.txt, which the privacy policy repeats. None
-// today: the tokens live in the browser storage (registry web/src/lib/storage.ts).
+// purpose, in testdata/cookies.txt, which the privacy policy repeats. One
+// today: the refresh token (__Secure-colec_refresh).
 // A cookie is an http.Cookie literal with a literal name; a Set-Cookie header
 // written by hand would escape the list.
 func TestCookiesAreDeclared(t *testing.T) {

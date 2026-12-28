@@ -15,10 +15,9 @@ import (
 	"github.com/shinsaber/colec/internal/middleware"
 	"github.com/shinsaber/colec/internal/model"
 	"github.com/shinsaber/colec/internal/store"
-	"github.com/shinsaber/colec/internal/validator"
 )
 
-// Gift reservations (P7-4, docs/phases/exemplaires.md). A friend of the
+// Gift reservations (P7-4, docs/decisions.md § 7). A friend of the
 // owner of a wish list (type marked `x-reservable`) reserves a share of a lot
 // to give it; the other friends see who reserved, to agree. The owner never
 // learns anything: their routes, lists, exports and statistics never read the
@@ -433,9 +432,7 @@ func (h *Handler) ReceiveGift(w http.ResponseWriter, r *http.Request) {
 				"the collection does not accept items of type "+g.Item.ItemTypeID.String())
 			return
 		}
-		if vErr := validator.ValidateAttributes(into.CollectionType.AttributesSchema, in.Attributes); vErr != nil {
-			respondValidationError(w, "attributes do not match the collection type schema",
-				map[string]any{"fields": validator.FormatValidationError(vErr)})
+		if !validContext(w, into.CollectionType, in.Attributes) {
 			return
 		}
 	}

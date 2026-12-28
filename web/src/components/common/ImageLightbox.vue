@@ -68,6 +68,7 @@
           type="button"
           class="pointer-events-auto flex size-11 items-center justify-center rounded-full bg-black/60 text-white/85 hover:bg-black/80"
           :aria-label="t('common.close')"
+          data-overlay-close
           data-test="lightbox-close"
           @click="close"
         >

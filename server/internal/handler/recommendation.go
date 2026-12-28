@@ -16,7 +16,7 @@ import (
 	"github.com/shinsaber/colec/internal/store"
 )
 
-// Recommendations and blocks (I-4, docs/phases/interactions.md). A member
+// Recommendations and blocks (I-4, docs/decisions.md § 6). A member
 // recommends an item to a member of the directory, who may refuse them all or
 // block the sender: both answer the same 403, the sender cannot tell them apart.
 // A blocked member can no longer comment on or react to the blocker's signed

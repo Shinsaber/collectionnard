@@ -11,10 +11,14 @@
           }}
         </p>
       </template>
-      <template #actions>
-        <ElButton :loading="offline.syncing" @click="syncNow">
+      <template v-if="asked || !offline.reachable" #actions>
+        <ElButton
+          :loading="offline.syncing || retrying"
+          data-test="sync"
+          @click="syncNow"
+        >
           <i
-            v-if="!offline.syncing"
+            v-if="!offline.syncing && !retrying"
             class="pi pi-refresh mr-2"
             aria-hidden="true"
           ></i>
@@ -23,8 +27,10 @@
       </template>
     </PageHeader>
 
+    <!-- Copie pas encore demandée : le réglage du compte prend la place de la copie (audit C-029). -->
+    <OfflineCopyCard v-if="auth.user && !asked" />
     <p
-      v-if="!snapshot"
+      v-else-if="!snapshot"
       class="rounded-2xl bg-surface px-6 py-10 text-center text-muted shadow-card"
     >
       {{ t("offline.noCopy") }}
@@ -100,11 +106,14 @@
         v-if="results.length > shown.length"
         class="mt-3 px-1 text-sm text-muted"
       >
-        {{ t("offline.more", { n: results.length - shown.length }) }}
+        {{ t("offline.more", results.length - shown.length) }}
       </p>
     </template>
 
-    <OfflineCoversSettings />
+    <template v-if="asked">
+      <OfflineCoversSettings />
+      <OfflineCopyCard v-if="offline.reachable" class="mt-6" />
+    </template>
   </div>
 </template>
 
@@ -115,14 +124,16 @@ import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useLang } from "@/composables/useLang";
 import { useNotify } from "@/composables/useNotify";
+import { useAuthStore } from "@/stores/auth";
 import { useOfflineStore } from "@/stores/offline";
 import { buildRows, searchRows } from "@/lib/offlineSearch";
 import ScanButton from "@/components/common/ScanButton.vue";
 import PageHeader from "@/components/common/PageHeader.vue";
 import OfflineItemRow from "@/components/offline/OfflineItemRow.vue";
 import OfflineCover from "@/components/offline/OfflineCover.vue";
+import OfflineCopyCard from "@/components/offline/OfflineCopyCard.vue";
 import OfflineCoversSettings from "@/components/offline/OfflineCoversSettings.vue";
-import { thumbUrl } from "@/lib/offlineCovers";
+import { coverThumb } from "@/lib/offlineCovers";
 import type { Schema } from "@/lib/schema";
 import type { OfflineRow } from "@/lib/offlineSearch";
 
@@ -131,6 +142,7 @@ const MAX_SHOWN = 100;
 
 const { t } = useI18n();
 const { lang } = useLang();
+const auth = useAuthStore();
 const offline = useOfflineStore();
 const { notifyError } = useNotify();
 const query = ref("");
@@ -173,13 +185,26 @@ const state = computed(() =>
 );
 
 function coverOf(row: OfflineRow): string {
-  return thumbUrl(
+  return coverThumb(
     row.item.item_type?.attributes_schema as Schema | undefined,
     row.item.attributes,
   );
 }
 
-function syncNow() {
-  offline.sync(true).catch((e) => notifyError(e));
+/** Le membre a demandé la copie (réglage du compte). */
+const asked = computed(() => !!auth.user?.offline_copy);
+const retrying = ref(false);
+
+async function syncNow() {
+  retrying.value = true;
+  try {
+    // Serveur injoignable à l'ouverture : relire le compte dit s'il répond, et si la copie est demandée.
+    if (!offline.reachable) await auth.fetchMe();
+    if (asked.value) await offline.sync(true);
+  } catch (e) {
+    notifyError(e);
+  } finally {
+    retrying.value = false;
+  }
 }
 </script>

@@ -4,6 +4,7 @@ import ElementPlus from "element-plus";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { defineComponent, h } from "vue";
 import { createMemoryHistory, createRouter, RouterView } from "vue-router";
+import { openSession } from "@/api/session";
 import { useAuthStore } from "@/stores/auth";
 import type { OfflineSnapshot, Role } from "@/api/types";
 import { expectAccessible } from "../../../tests/a11y";
@@ -27,8 +28,11 @@ vi.mock("@/api/client", () => ({
 const page = (name: string) =>
   defineComponent({ render: () => h("p", { "data-test": "page" }, name) });
 
-async function open(role: Role, path = "/") {
+async function open(role: Role, path = "/", offlineCopy = true) {
+  // Session ouverte sur l'appareil, et copie hors ligne demandée (audit C-029).
+  openSession("jeton", "u1");
   useAuthStore().user = {
+    offline_copy: offlineCopy,
     id: "u1",
     username: "dominique",
     email: "",
@@ -63,7 +67,7 @@ const body = () => document.body;
 const banner = () => body().querySelector('main [role="status"]');
 const bells = () =>
   [...body().querySelectorAll('[data-test="notification-bell"]')].map((b) =>
-    b.getAttribute("aria-label"),
+    b.querySelector(".sr-only")?.textContent?.trim(),
   );
 /** Erreur réseau d'axios : pas de réponse du serveur. */
 const networkError = () =>
@@ -107,6 +111,15 @@ describe("AppLayout", () => {
     expect(banner()).toBeNull();
     // Coquille entière : menu latéral, barre du haut, barre d’onglets (décision 2 de l’audit UX).
     await expectAccessible(body(), "AppLayout");
+  });
+
+  // Audit C-029 : la politique de confidentialité la dit demandée ; elle se téléchargeait dans tout navigateur.
+  it("copie hors ligne non demandée : rien n'est téléchargé, jusqu'à ce que le membre la demande", async () => {
+    await open("user", "/collections", false);
+    expect(api.snapshot).not.toHaveBeenCalled();
+    useAuthStore().user!.offline_copy = true;
+    await flushPromises();
+    expect(api.snapshot).toHaveBeenCalledTimes(1);
   });
 
   it("un membre n'a de lien d'administration nulle part : menu, onglets ni feuille « Plus »", async () => {

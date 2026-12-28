@@ -67,7 +67,7 @@ func Parse(raw []byte) (*model.DomainPackage, error) {
 	case p.ID == "" || p.PackageVersion < 1:
 		return nil, fmt.Errorf("package id and package_version are required")
 	}
-	return &p, nil
+	return &p, checkRemovals(&p)
 }
 
 // State is what the planner needs to know about the instance.
@@ -76,6 +76,8 @@ type State struct {
 	Local map[uuid.UUID]Snapshot
 	// Base: package version of each type at its last install (origins).
 	Base map[uuid.UUID]Snapshot
+	// Versions: version of the package each type was last installed from.
+	Versions map[uuid.UUID]int
 	// ItemTypes: ids of every item type on the instance.
 	ItemTypes map[uuid.UUID]bool
 }
@@ -89,6 +91,8 @@ type Plan struct {
 	Bases map[uuid.UUID]Snapshot
 	// Kinds: entity of each type of Bases (item_types, collection_types, relation_types, review_types).
 	Kinds map[uuid.UUID]string
+	// Removals to apply to the instances of the types of Kinds.
+	Removals []model.DomainRemoval
 }
 
 type typeRef struct {
@@ -154,6 +158,17 @@ func PlanInstall(pkg *model.DomainPackage, st State) (*Plan, error) {
 		local, hasLocal := st.Local[r.id]
 		base, hasBase := st.Base[r.id]
 		entry := model.DomainInstallEntry{Entity: r.entity, ID: r.id, Name: r.name}
+		current := local // before removals: the result is compared to it
+		var removals []model.DomainRemoval
+		if hasLocal && hasBase {
+			removals = pendingRemovals(pkg, r.id, st.Versions[r.id])
+			local, base = clone(local), clone(base)
+			for _, rm := range removals {
+				dropProperty(local, rm.Property)
+				dropProperty(base, rm.Property)
+				entry.Removed = append(entry.Removed, model.DomainRemoved{Property: rm.Property})
+			}
+		}
 
 		var result Snapshot
 		switch {
@@ -190,7 +205,7 @@ func PlanInstall(pkg *model.DomainPackage, st State) (*Plan, error) {
 			plan.Entries = append(plan.Entries, entry)
 			continue
 		}
-		if hasLocal && equal(result, local) {
+		if hasLocal && equal(result, current) {
 			entry.Outcome = model.DomainUnchanged
 		}
 		if name, _ := result["name"].(string); name != "" {
@@ -199,6 +214,7 @@ func PlanInstall(pkg *model.DomainPackage, st State) (*Plan, error) {
 		plan.Entries = append(plan.Entries, entry)
 		plan.Bases[r.id] = applied
 		plan.Kinds[r.id] = r.entity
+		plan.Removals = append(plan.Removals, removals...)
 		if entry.Outcome == model.DomainUnchanged {
 			continue
 		}

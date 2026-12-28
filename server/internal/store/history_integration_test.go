@@ -12,7 +12,7 @@ import (
 	"github.com/shinsaber/colec/internal/store"
 )
 
-// Les déclencheurs de la migration 010 historisent chaque écriture avec l'auteur et l'origine
+// Les déclencheurs du schéma historisent chaque écriture avec l'auteur et l'origine
 // de la transaction ; une écriture sans changement n'ajoute rien ; la suppression est gardée.
 func TestHistoryTriggers(t *testing.T) {
 	st := freshStore(t, "colec_test_history")

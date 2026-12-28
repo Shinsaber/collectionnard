@@ -56,19 +56,25 @@ snapshot "$images" /uploads.tar
 dump_base() { restic dump "${tags[@]}" --path /colec.dump "$base" /colec.dump; }
 dump_images() { restic dump "${tags[@]}" --path /uploads.tar "$images" /uploads.tar; }
 pg() { "${compose[@]}" exec -T postgres "$@"; }
-sql() { pg psql -U colec -d postgres -v ON_ERROR_STOP=1 -qAt "$@"; }
+# Sans entrée : dans « dump_base | restore_into », exec -T lui passerait le début de la sauvegarde (audit S-042).
+sql() { pg psql -U colec -d postgres -v ON_ERROR_STOP=1 -qAt "$@" </dev/null; }
 # restore_into DB : la base DB, neuve, reçoit la sauvegarde (lue sur l'entrée standard). Le rôle du serveur (audit
-# S-021, migration 041) doit exister pour que ses droits soient restaurés : sur un serveur refait, il n'existe pas encore.
+# S-021) doit exister pour que ses droits soient restaurés : sur un serveur refait, il n'existe pas encore.
 restore_into() {
 	sql -c "DO \$\$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'colec_app') THEN
 		CREATE ROLE colec_app NOLOGIN; END IF; END \$\$" \
 		-c "DROP DATABASE IF EXISTS $1 WITH (FORCE)" -c "CREATE DATABASE $1"
 	pg pg_restore -U colec -d "$1" --no-owner --exit-on-error
+	# Une base d'avant la 1.0 ne se met pas à jour : le serveur la refuserait une fois en place.
+	if [[ $(pg psql -U colec -d "$1" -Atc "SELECT to_regclass('schema_version') IS NOT NULL" </dev/null) == t ]]; then
+		echo "restauration : cette sauvegarde vient d'une version antérieure à la 1.0, que la 1.0 ne sait pas reprendre" >&2
+		return 1
+	fi
 }
 counts() {
-	pg psql -U colec -d "$1" -AtF ' ' -c "SELECT 'migration', max(version) FROM schema_version
+	pg psql -U colec -d "$1" -AtF ' ' -c "SELECT 'migration', max(version) FROM schema_migrations
 		UNION ALL SELECT 'comptes', count(*) FROM users UNION ALL SELECT 'items', count(*) FROM items
-		UNION ALL SELECT 'collections', count(*) FROM collections UNION ALL SELECT 'avis', count(*) FROM reviews"
+		UNION ALL SELECT 'collections', count(*) FROM collections UNION ALL SELECT 'avis', count(*) FROM reviews" </dev/null
 }
 uploads() { "${compose[@]}" run --rm -T --no-deps --entrypoint sh server -c "$1"; }
 
@@ -77,8 +83,12 @@ if [[ $mode == --essai ]]; then
 	trap 'sql -c "DROP DATABASE IF EXISTS colec_essai WITH (FORCE)" >/dev/null 2>&1 || true' EXIT
 	dump_base | restore_into colec_essai
 	echo "restauration : base relue (à gauche : la sauvegarde ; à droite : l'instance)"
-	paste <(counts colec_essai) <(counts colec) | column -t
-	saved=$(dump_images | tar -tf - | grep -vc '/$' || true)
+	# Lus dans des variables d'abord : une sauvegarde illisible fait échouer l'essai (audit S-043).
+	restored=$(counts colec_essai)
+	current=$(counts colec)
+	paste <(echo "$restored") <(echo "$current") | column -t
+	archive=$(dump_images | tar -tf -)
+	saved=$(grep -c '[^/]$' <<<"$archive" || true)
 	live=$("${compose[@]}" exec -T server find /data/uploads -path /data/uploads/.thumbs -prune -o -type f -print | wc -l)
 	echo "restauration : images relues : $saved dans la sauvegarde, $live sur l'instance"
 	exit 0

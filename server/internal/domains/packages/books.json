@@ -2,17 +2,17 @@
   "format": "collectionnard.domain",
   "version": 1,
   "id": "books",
-  "package_version": 10,
+  "package_version": 16,
   "title": {
     "fr": "Livres",
     "en": "Books"
   },
   "description": {
-    "fr": "BD, manga et romans : œuvres, éditions, tomes (sources Wikidata et BnF) ; auteurs et éditeurs viennent du paquet « people ».",
-    "en": "Comics, manga and novels: works, editions, volumes (Wikidata and BnF sources); authors and publishers come from the « people » package."
+    "fr": "BD, manga et romans : œuvres, éditions, tomes (sources Wikidata et BnF) ; univers, auteurs et éditeurs viennent du paquet « common ».",
+    "en": "Comics, manga and novels: works, editions, volumes (Wikidata and BnF sources); universes, authors and publishers come from the « common » package."
   },
   "requires": [
-    "people"
+    "common"
   ],
   "review_types": [
     {
@@ -118,382 +118,6 @@
   ],
   "item_types": [
     {
-      "id": "b0000000-0000-0000-0000-000000000010",
-      "name": "Universe",
-      "description": "Univers / franchise regroupant des œuvres",
-      "display_order": 40,
-      "attributes_schema": {
-        "type": "object",
-        "x-label": "{title}",
-        "x-order": [
-          "title",
-          "description",
-          "images",
-          "links",
-          "external_ids",
-          "sources"
-        ],
-        "x-title": {
-          "en": "Universe",
-          "fr": "Univers"
-        },
-        "required": [
-          "title"
-        ],
-        "x-labels": {
-          "en": {
-            "title": "Title",
-            "images": "Images",
-            "sources": "Sources",
-            "description": "Description",
-            "external_ids": "External IDs",
-            "links": "Links"
-          },
-          "fr": {
-            "title": "Titre",
-            "images": "Images",
-            "sources": "Sources",
-            "description": "Description",
-            "external_ids": "Identifiants externes",
-            "links": "Liens"
-          }
-        },
-        "properties": {
-          "title": {
-            "type": "object",
-            "x-widget": "i18n-text",
-            "properties": {
-              "en": {
-                "type": "string"
-              },
-              "fr": {
-                "type": "string"
-              }
-            },
-            "propertyNames": {
-              "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$"
-            },
-            "additionalProperties": {
-              "type": "string"
-            }
-          },
-          "images": {
-            "type": "object",
-            "x-widget": "image-gallery",
-            "properties": {
-              "logo": {
-                "type": "array",
-                "items": {
-                  "type": "string"
-                }
-              },
-              "banner": {
-                "type": "array",
-                "items": {
-                  "type": "string"
-                }
-              },
-              "poster": {
-                "type": "array",
-                "items": {
-                  "type": "string"
-                }
-              },
-              "default_image": {
-                "type": "string"
-              }
-            },
-            "x-image-categories": {
-              "logo": {
-                "label": {
-                  "fr": "Logo",
-                  "en": "Logo"
-                },
-                "ratio": "1/1"
-              },
-              "banner": {
-                "label": {
-                  "fr": "Bannière",
-                  "en": "Banner"
-                },
-                "ratio": "3/1"
-              },
-              "poster": {
-                "label": {
-                  "fr": "Affiche",
-                  "en": "Poster"
-                },
-                "ratio": "2/3"
-              }
-            },
-            "additionalProperties": false
-          },
-          "sources": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "required": [
-                "source"
-              ],
-              "properties": {
-                "source": {
-                  "enum": [
-                    "wikidata",
-                    "bnf",
-                    "manual"
-                  ],
-                  "type": "string"
-                },
-                "retrieved_at": {
-                  "type": "string",
-                  "format": "date"
-                }
-              },
-              "additionalProperties": false
-            }
-          },
-          "description": {
-            "type": "object",
-            "x-widget": "i18n-text",
-            "properties": {
-              "en": {
-                "type": "string"
-              },
-              "fr": {
-                "type": "string"
-              }
-            },
-            "propertyNames": {
-              "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$"
-            },
-            "additionalProperties": {
-              "type": "string"
-            }
-          },
-          "external_ids": {
-            "type": "object",
-            "properties": {
-              "bnf_ark": {
-                "type": "string",
-                "pattern": "^ark:/12148/[a-z0-9]+$",
-                "x-identifier": true
-              },
-              "wikidata": {
-                "type": "string",
-                "pattern": "^Q[1-9][0-9]*$",
-                "x-identifier": true
-              }
-            },
-            "additionalProperties": false
-          },
-          "links": {
-            "type": "array",
-            "x-widget": "links",
-            "items": {
-              "type": "object",
-              "required": [
-                "url"
-              ],
-              "additionalProperties": false,
-              "properties": {
-                "label": {
-                  "type": "string"
-                },
-                "url": {
-                  "type": "string",
-                  "format": "uri"
-                }
-              }
-            }
-          }
-        },
-        "x-description": {
-          "en": "Franchise grouping works and sagas",
-          "fr": "Franchise regroupant des œuvres et des sagas"
-        },
-        "additionalProperties": false
-      }
-    },
-    {
-      "id": "b0000000-0000-0000-0000-000000000011",
-      "review_type_id": "f1000000-0000-0000-0000-000000000002",
-      "name": "Saga",
-      "description": "Arc narratif ou sous-ensemble d'un univers",
-      "display_order": 50,
-      "attributes_schema": {
-        "type": "object",
-        "x-label": "{title}",
-        "x-order": [
-          "title",
-          "description",
-          "order",
-          "images",
-          "links",
-          "external_ids",
-          "sources"
-        ],
-        "x-title": {
-          "en": "Saga",
-          "fr": "Saga"
-        },
-        "required": [
-          "title"
-        ],
-        "x-labels": {
-          "en": {
-            "order": "Order",
-            "title": "Title",
-            "images": "Images",
-            "sources": "Sources",
-            "description": "Description",
-            "external_ids": "External IDs",
-            "links": "Links"
-          },
-          "fr": {
-            "order": "Ordre",
-            "title": "Titre",
-            "images": "Images",
-            "sources": "Sources",
-            "description": "Description",
-            "external_ids": "Identifiants externes",
-            "links": "Liens"
-          }
-        },
-        "properties": {
-          "order": {
-            "type": "integer",
-            "minimum": 1
-          },
-          "title": {
-            "type": "object",
-            "x-widget": "i18n-text",
-            "properties": {
-              "en": {
-                "type": "string"
-              },
-              "fr": {
-                "type": "string"
-              }
-            },
-            "propertyNames": {
-              "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$"
-            },
-            "additionalProperties": {
-              "type": "string"
-            }
-          },
-          "images": {
-            "type": "object",
-            "x-widget": "image-gallery",
-            "properties": {
-              "illustration": {
-                "type": "array",
-                "items": {
-                  "type": "string"
-                }
-              },
-              "default_image": {
-                "type": "string"
-              }
-            },
-            "x-image-categories": {
-              "illustration": {
-                "label": {
-                  "fr": "Illustration",
-                  "en": "Illustration"
-                },
-                "ratio": "16/9"
-              }
-            },
-            "additionalProperties": false
-          },
-          "sources": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "required": [
-                "source"
-              ],
-              "properties": {
-                "source": {
-                  "enum": [
-                    "wikidata",
-                    "bnf",
-                    "manual"
-                  ],
-                  "type": "string"
-                },
-                "retrieved_at": {
-                  "type": "string",
-                  "format": "date"
-                }
-              },
-              "additionalProperties": false
-            }
-          },
-          "description": {
-            "type": "object",
-            "x-widget": "i18n-text",
-            "properties": {
-              "en": {
-                "type": "string"
-              },
-              "fr": {
-                "type": "string"
-              }
-            },
-            "propertyNames": {
-              "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$"
-            },
-            "additionalProperties": {
-              "type": "string"
-            }
-          },
-          "external_ids": {
-            "type": "object",
-            "properties": {
-              "bnf_ark": {
-                "type": "string",
-                "pattern": "^ark:/12148/[a-z0-9]+$",
-                "x-identifier": true
-              },
-              "wikidata": {
-                "type": "string",
-                "pattern": "^Q[1-9][0-9]*$",
-                "x-identifier": true
-              }
-            },
-            "additionalProperties": false
-          },
-          "links": {
-            "type": "array",
-            "x-widget": "links",
-            "items": {
-              "type": "object",
-              "required": [
-                "url"
-              ],
-              "additionalProperties": false,
-              "properties": {
-                "label": {
-                  "type": "string"
-                },
-                "url": {
-                  "type": "string",
-                  "format": "uri"
-                }
-              }
-            }
-          }
-        },
-        "x-description": {
-          "en": "Story arc or subset of a universe",
-          "fr": "Arc narratif ou sous-ensemble d'un univers"
-        },
-        "additionalProperties": false
-      }
-    },
-    {
       "id": "b0000000-0000-0000-0000-000000000012",
       "review_type_id": "f1000000-0000-0000-0000-000000000001",
       "name": "Manga",
@@ -505,13 +129,15 @@
         "x-order": [
           "title",
           "original_title",
+          "original_language",
           "description",
           "sub_type",
           "demographic",
+          "genres",
           "status",
           "start_year",
           "end_year",
-          "volumes_vo",
+          "original_volume_count",
           "images",
           "links",
           "external_ids",
@@ -533,12 +159,14 @@
             "end_year": "End year",
             "sub_type": "Sub-type",
             "start_year": "Start year",
-            "volumes_vo": "Volumes (original)",
             "demographic": "Demographic",
             "description": "Synopsis",
             "external_ids": "External IDs",
             "original_title": "Original title",
-            "links": "Links"
+            "links": "Links",
+            "original_language": "Original language",
+            "genres": "Genres",
+            "original_volume_count": "Volumes (original)"
           },
           "fr": {
             "title": "Titre",
@@ -548,12 +176,14 @@
             "end_year": "Année de fin",
             "sub_type": "Sous-type",
             "start_year": "Année de début",
-            "volumes_vo": "Tomes (VO)",
             "demographic": "Public",
             "description": "Synopsis",
             "external_ids": "Identifiants externes",
             "original_title": "Titre original",
-            "links": "Liens"
+            "links": "Liens",
+            "original_language": "Langue d'origine",
+            "genres": "Genres",
+            "original_volume_count": "Nombre de tomes (VO)"
           }
         },
         "properties": {
@@ -704,7 +334,7 @@
             "type": "integer",
             "minimum": 1800
           },
-          "volumes_vo": {
+          "original_volume_count": {
             "type": "integer",
             "minimum": 1
           },
@@ -790,6 +420,89 @@
                 }
               }
             }
+          },
+          "original_language": {
+            "type": "string",
+            "pattern": "^[a-z]{2,3}$",
+            "x-widget": "language"
+          },
+          "genres": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "enum": [
+                "action",
+                "adventure",
+                "autobiography",
+                "children",
+                "comedy",
+                "crime",
+                "drama",
+                "fantasy",
+                "historical",
+                "horror",
+                "mystery",
+                "romance",
+                "school",
+                "science_fiction",
+                "slice_of_life",
+                "sports",
+                "superhero",
+                "supernatural",
+                "thriller",
+                "war",
+                "western"
+              ]
+            },
+            "x-enum-labels": {
+              "fr": {
+                "action": "Action",
+                "adventure": "Aventure",
+                "autobiography": "Autobiographie",
+                "children": "Jeunesse",
+                "comedy": "Humour",
+                "crime": "Policier",
+                "drama": "Drame",
+                "fantasy": "Fantasy",
+                "historical": "Historique",
+                "horror": "Horreur",
+                "mystery": "Mystère",
+                "romance": "Romance",
+                "school": "Vie scolaire",
+                "science_fiction": "Science-fiction",
+                "slice_of_life": "Tranche de vie",
+                "sports": "Sport",
+                "superhero": "Super-héros",
+                "supernatural": "Surnaturel",
+                "thriller": "Thriller",
+                "war": "Guerre",
+                "western": "Western"
+              },
+              "en": {
+                "action": "Action",
+                "adventure": "Adventure",
+                "autobiography": "Autobiography",
+                "children": "Children",
+                "comedy": "Comedy",
+                "crime": "Crime",
+                "drama": "Drama",
+                "fantasy": "Fantasy",
+                "historical": "Historical",
+                "horror": "Horror",
+                "mystery": "Mystery",
+                "romance": "Romance",
+                "school": "School",
+                "science_fiction": "Science fiction",
+                "slice_of_life": "Slice of life",
+                "sports": "Sports",
+                "superhero": "Superhero",
+                "supernatural": "Supernatural",
+                "thriller": "Thriller",
+                "war": "War",
+                "western": "Western"
+              }
+            }
           }
         },
         "x-description": {
@@ -811,12 +524,14 @@
         "x-order": [
           "title",
           "original_title",
+          "original_language",
           "description",
           "sub_type",
+          "genres",
           "status",
           "start_year",
           "end_year",
-          "volumes_vo",
+          "original_volume_count",
           "images",
           "links",
           "external_ids",
@@ -838,11 +553,13 @@
             "end_year": "End year",
             "sub_type": "Sub-type",
             "start_year": "Start year",
-            "volumes_vo": "Albums (original)",
             "description": "Synopsis",
             "external_ids": "External IDs",
             "original_title": "Original title",
-            "links": "Links"
+            "links": "Links",
+            "original_language": "Original language",
+            "genres": "Genres",
+            "original_volume_count": "Volumes (original)"
           },
           "fr": {
             "title": "Titre",
@@ -852,11 +569,13 @@
             "end_year": "Année de fin",
             "sub_type": "Sous-type",
             "start_year": "Année de début",
-            "volumes_vo": "Albums (VO)",
             "description": "Synopsis",
             "external_ids": "Identifiants externes",
             "original_title": "Titre original",
-            "links": "Liens"
+            "links": "Liens",
+            "original_language": "Langue d'origine",
+            "genres": "Genres",
+            "original_volume_count": "Nombre de tomes (VO)"
           }
         },
         "properties": {
@@ -1007,7 +726,7 @@
             "type": "integer",
             "minimum": 1800
           },
-          "volumes_vo": {
+          "original_volume_count": {
             "type": "integer",
             "minimum": 1
           },
@@ -1067,6 +786,89 @@
                 }
               }
             }
+          },
+          "original_language": {
+            "type": "string",
+            "pattern": "^[a-z]{2,3}$",
+            "x-widget": "language"
+          },
+          "genres": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "enum": [
+                "action",
+                "adventure",
+                "autobiography",
+                "children",
+                "comedy",
+                "crime",
+                "drama",
+                "fantasy",
+                "historical",
+                "horror",
+                "mystery",
+                "romance",
+                "school",
+                "science_fiction",
+                "slice_of_life",
+                "sports",
+                "superhero",
+                "supernatural",
+                "thriller",
+                "war",
+                "western"
+              ]
+            },
+            "x-enum-labels": {
+              "fr": {
+                "action": "Action",
+                "adventure": "Aventure",
+                "autobiography": "Autobiographie",
+                "children": "Jeunesse",
+                "comedy": "Humour",
+                "crime": "Policier",
+                "drama": "Drame",
+                "fantasy": "Fantasy",
+                "historical": "Historique",
+                "horror": "Horreur",
+                "mystery": "Mystère",
+                "romance": "Romance",
+                "school": "Vie scolaire",
+                "science_fiction": "Science-fiction",
+                "slice_of_life": "Tranche de vie",
+                "sports": "Sport",
+                "superhero": "Super-héros",
+                "supernatural": "Surnaturel",
+                "thriller": "Thriller",
+                "war": "Guerre",
+                "western": "Western"
+              },
+              "en": {
+                "action": "Action",
+                "adventure": "Adventure",
+                "autobiography": "Autobiography",
+                "children": "Children",
+                "comedy": "Comedy",
+                "crime": "Crime",
+                "drama": "Drama",
+                "fantasy": "Fantasy",
+                "historical": "Historical",
+                "horror": "Horror",
+                "mystery": "Mystery",
+                "romance": "Romance",
+                "school": "School",
+                "science_fiction": "Science fiction",
+                "slice_of_life": "Slice of life",
+                "sports": "Sports",
+                "superhero": "Superhero",
+                "supernatural": "Supernatural",
+                "thriller": "Thriller",
+                "war": "War",
+                "western": "Western"
+              }
+            }
           }
         },
         "x-description": {
@@ -1079,21 +881,18 @@
     {
       "id": "b0000000-0000-0000-0000-000000000014",
       "name": "Edition",
-      "description": "Publication spécifique d'une œuvre",
+      "description": "Publication d'une œuvre par un éditeur ; ses tomes portent l'ISBN",
       "display_order": 70,
       "attributes_schema": {
         "type": "object",
-        "x-label": "{title}",
+        "x-label": [
+          "{title} · {languages}",
+          "{title}"
+        ],
         "x-order": [
           "title",
-          "language",
+          "languages",
           "format",
-          "collection",
-          "collection_number",
-          "isbn",
-          "publication_date",
-          "page_count",
-          "retail_price",
           "status",
           "volume_count",
           "start_year",
@@ -1109,7 +908,7 @@
         },
         "required": [
           "title",
-          "language"
+          "languages"
         ],
         "x-labels": {
           "en": {
@@ -1119,16 +918,10 @@
             "status": "Status",
             "sources": "Sources",
             "end_year": "End year",
-            "language": "Language",
+            "languages": "Languages",
             "start_year": "Start year",
             "external_ids": "External IDs",
             "volume_count": "Number of volumes",
-            "isbn": "ISBN",
-            "publication_date": "Publication date",
-            "page_count": "Pages",
-            "retail_price": "List price (€)",
-            "collection": "Series (imprint)",
-            "collection_number": "Number in series",
             "links": "Links"
           },
           "fr": {
@@ -1138,16 +931,10 @@
             "status": "Statut",
             "sources": "Sources",
             "end_year": "Année de fin",
-            "language": "Langue",
+            "languages": "Langues",
             "start_year": "Année de début",
             "external_ids": "Identifiants externes",
             "volume_count": "Nombre de tomes",
-            "isbn": "ISBN",
-            "publication_date": "Date de publication",
-            "page_count": "Pages",
-            "retail_price": "Prix catalogue (€)",
-            "collection": "Collection",
-            "collection_number": "N° dans la collection",
             "links": "Liens"
           }
         },
@@ -1173,8 +960,8 @@
           "format": {
             "enum": [
               "tankobon",
-              "grand_format",
-              "poche",
+              "large_format",
+              "pocket",
               "perfect",
               "deluxe",
               "collector",
@@ -1187,25 +974,25 @@
             "x-enum-labels": {
               "en": {
                 "album": "Album",
-                "poche": "Pocket",
+                "pocket": "Pocket",
                 "deluxe": "Deluxe",
                 "omnibus": "Omnibus",
                 "perfect": "Perfect edition",
                 "tankobon": "Tankōbon",
                 "collector": "Collector",
-                "grand_format": "Large format",
+                "large_format": "Large format",
                 "hardcover": "Hardcover",
                 "paperback": "Paperback"
               },
               "fr": {
                 "album": "Album",
-                "poche": "Poche",
+                "pocket": "Poche",
                 "deluxe": "Deluxe",
                 "omnibus": "Omnibus",
                 "perfect": "Perfect edition",
                 "tankobon": "Tankōbon",
                 "collector": "Collector",
-                "grand_format": "Grand format",
+                "large_format": "Grand format",
                 "hardcover": "Relié",
                 "paperback": "Broché"
               }
@@ -1254,6 +1041,7 @@
               "ongoing",
               "completed",
               "on_hold",
+              "cancelled",
               "out_of_print"
             ],
             "type": "string",
@@ -1262,13 +1050,15 @@
                 "on_hold": "On hold",
                 "ongoing": "Ongoing",
                 "completed": "Completed",
-                "out_of_print": "Out of print"
+                "out_of_print": "Out of print",
+                "cancelled": "Cancelled"
               },
               "fr": {
                 "on_hold": "En pause",
                 "ongoing": "En cours",
                 "completed": "Terminée",
-                "out_of_print": "Épuisée"
+                "out_of_print": "Épuisée",
+                "cancelled": "Annulée"
               }
             }
           },
@@ -1300,40 +1090,15 @@
             "type": "integer",
             "minimum": 1800
           },
-          "language": {
-            "enum": [
-              "fr",
-              "ja",
-              "en",
-              "ko",
-              "zh",
-              "es",
-              "de",
-              "it"
-            ],
-            "type": "string",
-            "x-enum-labels": {
-              "en": {
-                "de": "German",
-                "en": "English",
-                "es": "Spanish",
-                "fr": "French",
-                "it": "Italian",
-                "ja": "Japanese",
-                "ko": "Korean",
-                "zh": "Chinese"
-              },
-              "fr": {
-                "de": "Allemand",
-                "en": "Anglais",
-                "es": "Espagnol",
-                "fr": "Français",
-                "it": "Italien",
-                "ja": "Japonais",
-                "ko": "Coréen",
-                "zh": "Chinois"
-              }
-            }
+          "languages": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z]{2,3}$"
+            },
+            "x-widget": "language",
+            "minItems": 1
           },
           "start_year": {
             "type": "integer",
@@ -1359,31 +1124,6 @@
             "type": "integer",
             "minimum": 1
           },
-          "isbn": {
-            "type": "string",
-            "pattern": "^97[89][0-9]{10}$",
-            "description": "ISBN-13, chiffres seuls",
-            "x-identifier": true
-          },
-          "publication_date": {
-            "type": "string",
-            "format": "date"
-          },
-          "page_count": {
-            "type": "integer",
-            "minimum": 1
-          },
-          "retail_price": {
-            "type": "number",
-            "minimum": 0
-          },
-          "collection": {
-            "type": "string",
-            "description": "Collection éditoriale (Folio, Le Livre de Poche…)"
-          },
-          "collection_number": {
-            "type": "string"
-          },
           "links": {
             "type": "array",
             "x-widget": "links",
@@ -1406,27 +1146,41 @@
           }
         },
         "x-description": {
-          "fr": "Publication d'une œuvre ; pour un roman en un seul volume, c'est le livre lui-même (ISBN, collection…)",
-          "en": "Publication of a work; for a single-volume novel, the book itself (ISBN, imprint series…)"
+          "fr": "Publication d'une œuvre par un éditeur ; elle contient toujours au moins un tome, même pour un roman",
+          "en": "Publication of a work by a publisher; it always contains at least one volume, even for a novel"
         },
-        "additionalProperties": false
+        "additionalProperties": false,
+        "x-unlisted": true
       }
     },
     {
       "id": "b0000000-0000-0000-0000-000000000015",
       "review_type_id": "f1000000-0000-0000-0000-000000000001",
       "name": "Volume",
-      "description": "Volume physique individuel (tome, album)",
+      "description": "Livre physique : tome, album ou roman en un seul volume",
       "display_order": 110,
       "attributes_schema": {
         "type": "object",
-        "x-label": "{number}. {title}",
+        "x-label": [
+          "{number}. {title} · {variant} ({variant_details})",
+          "{number}. {title} · {variant}",
+          "{number}. {title}",
+          "{title} · {variant} ({variant_details})",
+          "{title} · {variant}",
+          "{title}",
+          "#{number} · {variant} ({variant_details})",
+          "#{number} · {variant}",
+          "#{number}"
+        ],
         "x-order": [
           "number",
           "title",
           "subtitle",
+          "variant",
+          "variant_details",
           "isbn",
-          "publication_date",
+          "release_date",
+          "release_year",
           "page_count",
           "retail_price",
           "back_cover",
@@ -1439,10 +1193,6 @@
           "en": "Volume",
           "fr": "Tome"
         },
-        "required": [
-          "number",
-          "title"
-        ],
         "x-labels": {
           "en": {
             "isbn": "ISBN",
@@ -1454,9 +1204,12 @@
             "page_count": "Page count",
             "external_ids": "External IDs",
             "retail_price": "Retail price (€)",
-            "publication_date": "Publication date",
             "links": "Links",
-            "back_cover": "Back cover"
+            "back_cover": "Back cover",
+            "release_date": "Release date",
+            "variant": "Variant",
+            "release_year": "Release year",
+            "variant_details": "Variant details"
           },
           "fr": {
             "isbn": "ISBN",
@@ -1468,17 +1221,27 @@
             "page_count": "Nombre de pages",
             "external_ids": "Identifiants externes",
             "retail_price": "Prix catalogue (€)",
-            "publication_date": "Date de publication",
             "links": "Liens",
-            "back_cover": "Quatrième de couverture"
+            "back_cover": "Quatrième de couverture",
+            "release_date": "Date de parution",
+            "variant": "Variante",
+            "release_year": "Année de parution",
+            "variant_details": "Précision sur la variante"
           }
         },
         "properties": {
           "isbn": {
-            "type": "string",
-            "pattern": "^97[89][0-9]{10}$",
-            "description": "ISBN-13, chiffres seuls",
-            "x-identifier": true
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^97[89][0-9]{10}$"
+            },
+            "uniqueItems": true,
+            "x-identifier": true,
+            "x-help": {
+              "fr": "13 chiffres, sans tirets. Un ISBN par réimpression du même livre ; un collector a sa propre fiche",
+              "en": "13 digits, without hyphens. One ISBN per reprint of the same book; a collector's edition has its own record"
+            }
           },
           "title": {
             "type": "object",
@@ -1496,7 +1259,8 @@
             },
             "additionalProperties": {
               "type": "string"
-            }
+            },
+            "minProperties": 1
           },
           "images": {
             "type": "object",
@@ -1550,8 +1314,12 @@
             "additionalProperties": false
           },
           "number": {
-            "type": "integer",
-            "minimum": 0
+            "type": "number",
+            "minimum": 0,
+            "x-help": {
+              "fr": "Numéro imprimé sur le tome",
+              "en": "Number printed on the volume"
+            }
           },
           "sources": {
             "type": "array",
@@ -1604,7 +1372,7 @@
             "type": "number",
             "minimum": 0
           },
-          "publication_date": {
+          "release_date": {
             "type": "string",
             "format": "date"
           },
@@ -1646,13 +1414,65 @@
             "additionalProperties": {
               "type": "string"
             }
+          },
+          "variant": {
+            "type": "string",
+            "enum": [
+              "collector",
+              "limited_edition",
+              "alternate_cover",
+              "other"
+            ],
+            "x-enum-labels": {
+              "fr": {
+                "collector": "Collector",
+                "limited_edition": "Édition limitée",
+                "alternate_cover": "Couverture alternative",
+                "other": "Autre version"
+              },
+              "en": {
+                "collector": "Collector's edition",
+                "limited_edition": "Limited edition",
+                "alternate_cover": "Alternate cover",
+                "other": "Other version"
+              }
+            },
+            "x-help": {
+              "fr": "À laisser vide pour la version courante",
+              "en": "Leave empty for the regular version"
+            }
+          },
+          "release_year": {
+            "type": "integer",
+            "minimum": 1400
+          },
+          "variant_details": {
+            "type": "string",
+            "maxLength": 100,
+            "x-help": {
+              "fr": "Ce qui distingue cette version : couverture de Boichi, exclusivité Fnac…",
+              "en": "What sets this version apart: cover by Boichi, bookshop exclusive…"
+            }
           }
         },
         "x-description": {
-          "en": "Individual physical volume",
-          "fr": "Volume physique individuel (tome, album)"
+          "fr": "Livre qu'on possède : tome, album ou roman en un seul volume",
+          "en": "Book you own: volume, album or single-volume novel"
         },
-        "additionalProperties": false
+        "additionalProperties": false,
+        "anyOf": [
+          {
+            "required": [
+              "number"
+            ]
+          },
+          {
+            "required": [
+              "title"
+            ]
+          }
+        ],
+        "x-unlisted": true
       }
     },
     {
@@ -1678,7 +1498,7 @@
           "original_language",
           "form",
           "genres",
-          "first_publication_year",
+          "release_year",
           "description",
           "images",
           "links",
@@ -1692,12 +1512,12 @@
             "original_language": "Langue d'origine",
             "form": "Forme",
             "genres": "Genres",
-            "first_publication_year": "Première publication",
             "description": "Résumé",
             "images": "Images",
             "external_ids": "Identifiants externes",
             "sources": "Sources",
-            "links": "Liens"
+            "links": "Liens",
+            "release_year": "Première publication"
           },
           "en": {
             "title": "Title",
@@ -1705,12 +1525,12 @@
             "original_language": "Original language",
             "form": "Form",
             "genres": "Genres",
-            "first_publication_year": "First published",
             "description": "Summary",
             "images": "Images",
             "external_ids": "External IDs",
             "sources": "Sources",
-            "links": "Links"
+            "links": "Links",
+            "release_year": "First published"
           }
         },
         "required": [
@@ -1742,7 +1562,7 @@
           "original_language": {
             "type": "string",
             "pattern": "^[a-z]{2,3}$",
-            "description": "Code ISO 639-1 (fr, en, ja…)"
+            "x-widget": "language"
           },
           "form": {
             "type": "string",
@@ -1821,7 +1641,7 @@
               }
             }
           },
-          "first_publication_year": {
+          "release_year": {
             "type": "integer"
           },
           "description": {
@@ -1933,175 +1753,6 @@
   ],
   "relation_types": [
     {
-      "id": "c0000000-0000-0000-0000-000000000010",
-      "name": "contains_saga",
-      "description": "Univers contient une saga",
-      "attributes_schema": {
-        "type": "object",
-        "x-order": [
-          "order"
-        ],
-        "x-sort": [
-          "order"
-        ],
-        "x-title": {
-          "en": "Contains saga",
-          "fr": "Contient la saga"
-        },
-        "x-description": {
-          "fr": "Un univers contient une saga",
-          "en": "A universe contains a saga"
-        },
-        "x-labels": {
-          "en": {
-            "order": "Order"
-          },
-          "fr": {
-            "order": "Ordre"
-          }
-        },
-        "properties": {
-          "order": {
-            "type": "integer",
-            "minimum": 1
-          }
-        },
-        "additionalProperties": false
-      },
-      "source_item_type_ids": [
-        "b0000000-0000-0000-0000-000000000010"
-      ],
-      "target_item_type_ids": [
-        "b0000000-0000-0000-0000-000000000011"
-      ]
-    },
-    {
-      "id": "c0000000-0000-0000-0000-000000000011",
-      "name": "contains_work",
-      "description": "Univers ou saga contient une œuvre",
-      "attributes_schema": {
-        "type": "object",
-        "x-order": [
-          "order"
-        ],
-        "x-sort": [
-          "order"
-        ],
-        "x-title": {
-          "en": "Contains work",
-          "fr": "Contient l'œuvre"
-        },
-        "x-description": {
-          "fr": "Un univers ou une saga contient une œuvre",
-          "en": "A universe or a saga contains a work"
-        },
-        "x-labels": {
-          "en": {
-            "order": "Order"
-          },
-          "fr": {
-            "order": "Ordre"
-          }
-        },
-        "properties": {
-          "order": {
-            "type": "integer",
-            "minimum": 1
-          }
-        },
-        "additionalProperties": false,
-        "x-completeness": true
-      },
-      "source_item_type_ids": [
-        "b0000000-0000-0000-0000-000000000010",
-        "b0000000-0000-0000-0000-000000000011"
-      ],
-      "target_item_type_ids": [
-        "b0000000-0000-0000-0000-000000000012",
-        "b0000000-0000-0000-0000-000000000013",
-        "b0000000-0000-0000-0000-000000000018"
-      ]
-    },
-    {
-      "id": "c0000000-0000-0000-0000-000000000012",
-      "name": "created_by",
-      "description": "Œuvre créée par une personne (rôles)",
-      "attributes_schema": {
-        "type": "object",
-        "x-order": [
-          "roles"
-        ],
-        "x-title": {
-          "en": "Created by",
-          "fr": "Créée par"
-        },
-        "x-description": {
-          "fr": "Œuvre ou édition créée par une personne (rôles)",
-          "en": "Work or edition created by a person (roles)"
-        },
-        "required": [
-          "roles"
-        ],
-        "x-labels": {
-          "en": {
-            "roles": "Roles"
-          },
-          "fr": {
-            "roles": "Rôles"
-          }
-        },
-        "properties": {
-          "roles": {
-            "type": "array",
-            "items": {
-              "enum": [
-                "author",
-                "writer",
-                "artist",
-                "colorist",
-                "translator",
-                "illustrator",
-                "preface"
-              ],
-              "type": "string"
-            },
-            "minItems": 1,
-            "uniqueItems": true,
-            "x-enum-labels": {
-              "en": {
-                "artist": "Artist",
-                "author": "Author",
-                "writer": "Writer",
-                "colorist": "Colorist",
-                "translator": "Translator",
-                "illustrator": "Illustrator",
-                "preface": "Preface"
-              },
-              "fr": {
-                "artist": "Dessinateur",
-                "author": "Auteur",
-                "writer": "Scénariste",
-                "colorist": "Coloriste",
-                "translator": "Traducteur",
-                "illustrator": "Illustrateur",
-                "preface": "Préfacier"
-              }
-            }
-          }
-        },
-        "additionalProperties": false
-      },
-      "source_item_type_ids": [
-        "b0000000-0000-0000-0000-000000000012",
-        "b0000000-0000-0000-0000-000000000013",
-        "b0000000-0000-0000-0000-000000000014",
-        "b0000000-0000-0000-0000-000000000018"
-      ],
-      "target_item_type_ids": [
-        "b0000000-0000-0000-0000-000000000016"
-      ]
-    },
-    {
       "id": "c0000000-0000-0000-0000-000000000013",
       "name": "published_as",
       "description": "Œuvre publiée sous forme d'une édition",
@@ -2125,30 +1776,6 @@
       ],
       "target_item_type_ids": [
         "b0000000-0000-0000-0000-000000000014"
-      ]
-    },
-    {
-      "id": "c0000000-0000-0000-0000-000000000014",
-      "name": "edited_by",
-      "description": "Édition publiée par une maison d'édition",
-      "attributes_schema": {
-        "type": "object",
-        "x-title": {
-          "en": "Edited by",
-          "fr": "Éditée par"
-        },
-        "x-description": {
-          "fr": "Édition publiée par une maison d'édition",
-          "en": "Edition published by a publisher"
-        },
-        "properties": {},
-        "additionalProperties": false
-      },
-      "source_item_type_ids": [
-        "b0000000-0000-0000-0000-000000000014"
-      ],
-      "target_item_type_ids": [
-        "b0000000-0000-0000-0000-000000000017"
       ]
     },
     {
@@ -2181,7 +1808,7 @@
         },
         "properties": {
           "order": {
-            "type": "integer",
+            "type": "number",
             "minimum": 0
           }
         },
@@ -2193,66 +1820,6 @@
       ],
       "target_item_type_ids": [
         "b0000000-0000-0000-0000-000000000015"
-      ]
-    },
-    {
-      "id": "c0000000-0000-0000-0000-000000000016",
-      "name": "adapted_as",
-      "description": "Œuvre adaptée (anime, film…)",
-      "attributes_schema": {
-        "type": "object",
-        "x-order": [
-          "adaptation_type"
-        ],
-        "x-title": {
-          "en": "Adapted as",
-          "fr": "Adaptée en"
-        },
-        "x-description": {
-          "fr": "Œuvre adaptée en anime, en film…",
-          "en": "Work adapted as an anime, a film…"
-        },
-        "x-labels": {
-          "en": {
-            "adaptation_type": "Adaptation type"
-          },
-          "fr": {
-            "adaptation_type": "Type d'adaptation"
-          }
-        },
-        "properties": {
-          "adaptation_type": {
-            "enum": [
-              "anime",
-              "film",
-              "ova",
-              "live_action"
-            ],
-            "type": "string",
-            "x-enum-labels": {
-              "en": {
-                "ova": "OVA",
-                "film": "Film",
-                "anime": "Anime",
-                "live_action": "Live action"
-              },
-              "fr": {
-                "ova": "OAV",
-                "film": "Film",
-                "anime": "Anime",
-                "live_action": "Prises de vues réelles"
-              }
-            }
-          }
-        },
-        "additionalProperties": false
-      },
-      "source_item_type_ids": [
-        "b0000000-0000-0000-0000-000000000012",
-        "b0000000-0000-0000-0000-000000000013"
-      ],
-      "target_item_type_ids": [
-        "b0000000-0000-0000-0000-000000000001"
       ]
     }
   ],

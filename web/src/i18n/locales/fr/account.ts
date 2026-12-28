@@ -17,6 +17,8 @@ export default {
       "Ce lien d'invitation n'est plus valable (déjà utilisé, expiré ou retiré). Demandez-en un nouveau.",
     usernameHelp:
       "2 à 100 caractères : lettres, chiffres, « _ », « . » ou « - ».",
+    offlineCopyHelp:
+      "Pour les consulter sans réseau. Ce choix se change à tout moment dans Mon profil.",
     submit: "Créer mon compte",
   },
   reset: {
@@ -43,7 +45,7 @@ export default {
     emailChanged: "Adresse e-mail changée.",
     deleteTitle: "Supprimer mon compte",
     deleteHelp:
-      "La suppression est immédiate et définitive. Vos collections, prêts, cadeaux réservés, amis et notifications partent avec le compte ; vos contributions au catalogue restent, sans votre nom. Comme la loi le demande à l'hébergeur, votre nom d'utilisateur et votre adresse sont gardés cinq ans, l'empreinte de votre mot de passe un an, puis effacés. Votre nom reste réservé un an : personne ne peut s'inscrire sous ce nom, vous non plus, sauf si un administrateur le libère.",
+      "La suppression est immédiate et définitive. Vos collections, prêts, cadeaux réservés, amis et notifications partent avec le compte ; vos contributions au catalogue restent, sans votre nom. Comme la loi le demande à l'hébergeur, votre adresse est gardée cinq ans et votre nom d'utilisateur un an, puis effacés ; votre mot de passe n'est pas gardé. Votre nom reste réservé un an : personne ne peut s'inscrire sous ce nom, vous non plus, sauf si un administrateur le libère.",
     delete: "Supprimer mon compte…",
     dialogTitle: "Supprimer mon compte",
     dialogExport:
@@ -72,6 +74,7 @@ export default {
     title: "Mon profil",
     subtitle: "Compte {username} · {email}",
     section: "Profil",
+    security: "Sécurité",
     avatarChoose: "Choisir un avatar",
     avatarRemove: "Retirer l'avatar",
     saved: "Profil enregistré",
@@ -96,7 +99,6 @@ export default {
     create: "Créer une invitation",
     none: "Aucune invitation",
     by: "par {name}",
-    status: "État",
     pending: "En attente, jusqu'au {date}",
     used: "Utilisée par {name}",
     expired: "Expirée",
@@ -108,7 +110,6 @@ export default {
   users: {
     title: "Utilisateurs",
     help: "Comptes de l'instance : rôle, activation, réinitialisation du mot de passe (lien à transmettre, sans e-mail).",
-    account: "Compte",
     roleOf: "Rôle de {name}",
     active: "Actif",
     activeOf: "Compte de {name} actif",
@@ -116,8 +117,9 @@ export default {
     resetLinkFor: "Lien de réinitialisation pour {name}",
     delete: "Supprimer",
     deleteFor: "Supprimer le compte de {name}",
+    deleteSelf: "Votre compte se supprime depuis « Mon profil ».",
     deleteConfirm:
-      "Supprimer le compte de {name} ? Ses avis, commentaires et articles sont effacés, son nom et son adresse gardés cinq ans (obligation de l'hébergeur), son nom réservé un an. Cette action ne s'annule pas.",
+      "Supprimer le compte de {name} ? Ses avis, commentaires et articles sont effacés, son adresse gardée cinq ans et son nom un an (obligation de l'hébergeur), son nom réservé un an. Cette action ne s'annule pas.",
     deleted: "Compte de {name} supprimé.",
     resetLinkTitle: "Réinitialisation du mot de passe de {name}",
     disable: "Désactiver",

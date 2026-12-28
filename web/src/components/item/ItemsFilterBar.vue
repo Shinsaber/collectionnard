@@ -25,6 +25,7 @@
         :relation-type-id="relationTypeId"
         @close="emit('remove-related')"
       />
+      <slot />
     </div>
     <button
       type="button"

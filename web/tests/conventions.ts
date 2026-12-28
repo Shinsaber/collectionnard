@@ -221,3 +221,43 @@ export function sameJson(a: unknown, b: unknown): boolean {
     )
   );
 }
+
+/** Dialogues où l'on saisit (formulaire généré, champ de texte ou de nombre) sans `:before-close`, par leur titre. */
+export function unguardedDialogs(source: string): string[] {
+  return [...source.matchAll(/<ElDialog\b[\s\S]*?<\/ElDialog>/g)]
+    .map(([block]) => block)
+    .filter((block) => {
+      const fields = [
+        ...block.matchAll(/<(?:DynamicForm|ElInput|ElInputNumber)\b[^>]*>/g),
+      ].filter(([tag]) => !/\btype="password"/.test(tag));
+      return fields.length > 0 && !/:before-close=/.test(block);
+    })
+    .map((block) => /:title="([^"]*)"/.exec(block)?.[1] ?? "sans titre");
+}
+
+/** Un texte long se rédige dans un `<form>` de la page (hors dialogue, que garde G18), sans `useLeaveGuard`. */
+export function unguardedPageForm(source: string): boolean {
+  const page = source.replace(/<ElDialog\b[\s\S]*?<\/ElDialog>/g, "");
+  const writes = [...page.matchAll(/<form\b[\s\S]*?<\/form>/g)].some(([form]) =>
+    /\btype="textarea"/.test(form),
+  );
+  return writes && !/\buseLeaveGuard\(/.test(source);
+}
+
+const linesOf = (src: string, re: RegExp) =>
+  [...src.matchAll(re)].map((m) => lineAt(src, m.index));
+
+/** `watch(() => [a, b])` : un tableau neuf à chaque dépendance touchée, donc un rappel pour rien (C-036). */
+export function arrayGetterWatches(src: string): number[] {
+  return linesOf(src, /\bwatch\(\s*\(\)\s*=>\s*\[/g);
+}
+
+/** Deux-points écrit entre un libellé et sa valeur, dans un gabarit ou une chaîne (Q-061). */
+export function handmadeColons(src: string): number[] {
+  return linesOf(src, /\} ?: \$\{|\}\}\s*:(?=[\s<])|>\s*: \{\{/g);
+}
+
+/** Liste demandée par 100, le maximum du serveur : elle se coupe là sans le dire (Q-058). */
+export function truncatedLists(src: string): number[] {
+  return linesOf(src, /\bper_page:\s*100\b/g);
+}

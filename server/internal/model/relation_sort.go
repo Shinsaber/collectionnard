@@ -63,3 +63,12 @@ func CheckSortKeys(schema json.RawMessage) error {
 	}
 	return nil
 }
+
+// IsComposition tells whether a RelationType is marked `x-completeness`: its
+// target is a part of its source (volumes of an edition, episodes of a season).
+func IsComposition(schema json.RawMessage) bool {
+	var root struct {
+		Completeness bool `json:"x-completeness"`
+	}
+	return json.Unmarshal(schema, &root) == nil && root.Completeness
+}

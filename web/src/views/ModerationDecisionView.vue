@@ -126,12 +126,13 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, useId } from "vue";
+import { computed, nextTick, onMounted, ref, useId, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { appealApi } from "@/api/client";
 import type { ModeratedKind, ModerationDecision } from "@/api/types";
 import { useAnnounce } from "@/composables/useAnnounce";
 import { useLang } from "@/composables/useLang";
+import { useLeaveGuard } from "@/composables/useLeaveGuard";
 import { useNotify } from "@/composables/useNotify";
 import AppSpinner from "@/components/common/AppSpinner.vue";
 import LoadError from "@/components/common/LoadError.vue";
@@ -150,6 +151,10 @@ const error = ref<unknown>(null);
 const message = ref("");
 const sending = ref(false);
 const appealTitle = ref<HTMLElement | null>(null);
+useLeaveGuard(
+  () => message.value.trim() !== "",
+  () => t("common.leaveGuard.unsent"),
+);
 
 /** Un masquage encore en vigueur se conteste, une contestation à la fois. */
 const canAppeal = computed(
@@ -170,6 +175,11 @@ async function load() {
   }
 }
 onMounted(load);
+// D'une décision à l'autre (notifications), la page reste montée.
+watch([() => props.kind, () => props.id], () => {
+  message.value = "";
+  void load();
+});
 
 async function send() {
   if (!decision.value) return;

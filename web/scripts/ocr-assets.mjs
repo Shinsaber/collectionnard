@@ -1,4 +1,4 @@
-// Fichiers de la lecture de texte (lot M6, docs/phases/mobile.md), servis par l'application et jamais par un CDN (la
+// Fichiers de la lecture de texte (lot M6, docs/decisions.md § 8), servis par l'application et jamais par un CDN (la
 // CSP le bloquerait, et la photo ne quitte pas l'appareil) : le worker de tesseract.js, les trois cœurs wasm LSTM (le
 // worker prend celui que le navigateur sait exécuter : SIMD détendu, SIMD ou sans) et le modèle `best_int` de chaque
 // paquet `@tesseract.js-data/<code>` des dépendances. Greffon Vite : copiés dans `assets/ocr/<empreinte>/` à la

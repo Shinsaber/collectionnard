@@ -6,7 +6,7 @@ import (
 )
 
 // Legal documents of the instance (Phase 8, lot 1): written by an admin,
-// published without draft, one row per version (migration 031).
+// published without draft, one row per version.
 const (
 	LegalNotice  = "legal_notice"
 	LegalTerms   = "terms"

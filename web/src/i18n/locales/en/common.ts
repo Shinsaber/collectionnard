@@ -1,6 +1,7 @@
 import type fr from "../fr/common";
 
 const en: typeof fr = {
+  actions: "Actions",
   add: "Add",
   back: "Back",
   cancel: "Cancel",
@@ -14,13 +15,24 @@ const en: typeof fr = {
     message: "Close without finishing? What you chose or entered will be lost.",
     close: "Close",
   },
+  // Page quittée avec une saisie non enregistrée (useLeaveGuard).
+  leaveGuard: {
+    message: "Leave without saving your changes?",
+    unsent: "Leave without sending this text? It will be lost.",
+    leave: "Leave",
+    unsaved: "Unsaved changes",
+  },
   confirm: "Confirm",
   confirmation: "Confirmation",
+  cover: "Cover",
   create: "Create",
   delete: "Delete",
   description: "Description",
   edit: "Edit",
   loading: "Loading…",
+  // Colon: the space before it is French only (audit Q-061).
+  labelled: "{label}: {value}",
+  colon: "{label}:",
   name: "Name",
   no: "No",
   none: "None",

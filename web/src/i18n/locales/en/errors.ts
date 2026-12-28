@@ -4,19 +4,20 @@ const en: typeof fr = {
   unknown: "Unknown error",
   network: "Server unreachable",
   required: "This field is required",
+  requiredOneOf: "Fill in at least one of these fields: {fields}",
   check: {
     type: "Expected type: {type}",
     enum: "Value not allowed",
     pattern: "Expected format: {hint}",
-    minLength: "At least {n} character(s)",
-    maxLength: "At most {n} characters",
+    minLength: "At least {n} character | At least {n} characters",
+    maxLength: "At most {n} character | At most {n} characters",
     minimum: "Minimum value: {n}",
     maximum: "Maximum value: {n}",
     date: "Invalid date (YYYY-MM-DD)",
     uri: "Invalid URL",
     email: "Invalid email address",
-    minItems: "At least {n} item(s)",
-    maxItems: "At most {n} items",
+    minItems: "At least {n} item | At least {n} items",
+    maxItems: "At most {n} item | At most {n} items",
     uniqueItems: "Duplicate items",
     requiredKey: "« {key} » is required",
     keyPattern: "Key not allowed: {key}",
@@ -58,6 +59,11 @@ const en: typeof fr = {
       "Impossible sort: sorting by an attribute requires a collection that accepts a single item type",
     invalid_quantity:
       "Impossible quantity: from 1 to 100,000 copies, and a split lot keeps at least one",
+    lot_lent: "One of these lots is on loan: end its loans first.",
+    attributes_too_large:
+      "The details of this copy are too long (16 KiB at most): shorten them.",
+    import_running:
+      "An import is already running on your account: wait for it to finish.",
     lots_not_mergeable:
       "Only two different lots of the same item can be merged",
     account_disabled:
@@ -120,6 +126,8 @@ const en: typeof fr = {
       "This appeal can no longer change: the content is no longer hidden, or the decision is made.",
     own_decision:
       "Another moderator, or an admin, decides on the appeal of your own hide.",
+    item_merged: "This record was merged into another one.",
+    merge_types: "These two records are not of the same type.",
   },
 };
 

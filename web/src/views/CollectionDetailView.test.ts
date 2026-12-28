@@ -1,3 +1,4 @@
+import { expectLoadErrorThenRetry } from "../../tests/loadError";
 import { flushPromises, mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import ElementPlus, { ElPagination, ElTabs } from "element-plus";
@@ -7,6 +8,9 @@ import { nextTick } from "vue";
 import { createMemoryHistory, createRouter } from "vue-router";
 import type { Collection, CollectionItem } from "@/api/types";
 import CollectionItemList from "@/components/collection/CollectionItemList.vue";
+import CollectionGroups from "@/components/collection/CollectionGroups.vue";
+import GroupBySelect from "@/components/collection/GroupBySelect.vue";
+import LotSelectionBar from "@/components/collection/LotSelectionBar.vue";
 import CollectionMoreMenu from "@/components/collection/CollectionMoreMenu.vue";
 import CollectionItemsToolbar from "@/components/collection/CollectionItemsToolbar.vue";
 import { i18n } from "@/i18n";
@@ -16,6 +20,7 @@ import CollectionDetailView from "./CollectionDetailView.vue";
 const api = vi.hoisted(() => ({
   get: vi.fn(),
   listItems: vi.fn(),
+  groups: vi.fn(),
   update: vi.fn(),
   delete: vi.fn(),
   updateLot: vi.fn(),
@@ -33,6 +38,9 @@ vi.mock("@/api/client", () => ({
   collectionApi: api,
   importExportApi: { exportCollection: vi.fn() },
   statsApi: { collection: vi.fn() },
+  relationTypeApi: {
+    list: vi.fn().mockResolvedValue({ data: [], total: 0, total_pages: 1 }),
+  },
   itemTypeApi: {
     list: vi.fn().mockResolvedValue({ data: [], total: 0, total_pages: 1 }),
   },
@@ -65,6 +73,7 @@ const collection = {
   hidden_fields: null,
   item_type_ids: [],
   default_sort: "",
+  group_by: null,
   created_at: "2026-10-17T00:00:00Z",
   updated_at: "2026-10-17T00:00:00Z",
 } as Collection;
@@ -88,6 +97,23 @@ const exemplaire = {
   created_at: "2026-10-17T00:00:00Z",
   updated_at: "2026-10-17T00:00:00Z",
 } as unknown as CollectionItem;
+
+const edition = {
+  id: "edition",
+  name: "Edition",
+  attributes_schema: { "x-label": "{title}" },
+};
+const groups = (over = {}) => ({
+  data: [],
+  total: 0,
+  page: 1,
+  per_page: 20,
+  total_pages: 0,
+  options: [],
+  group_by: null,
+  without_parent: 0,
+  ...over,
+});
 
 const stubs = {
   AppSpinner: true,
@@ -129,6 +155,7 @@ describe("CollectionDetailView", () => {
     setActivePinia(createPinia());
     Object.values(api).forEach((m) => m.mockReset());
     api.get.mockResolvedValue(collection);
+    api.groups.mockResolvedValue(groups());
     api.listItems.mockResolvedValue({
       data: [exemplaire],
       total: 1,
@@ -206,6 +233,7 @@ describe("CollectionDetailView", () => {
       description: "Shōnen surtout",
       item_type_ids: [],
       default_sort: "",
+      group_by: null,
     });
     expect(w.find("h1").text()).toBe("Mes mangas 2026");
   });
@@ -254,6 +282,78 @@ describe("CollectionDetailView", () => {
     expect(useAnnounce().message.value).toBe("1 lot trouvé");
   });
 
+  it("« Sélectionner » remplace le bouton flottant par la barre d'actions, gardée d'une page à l'autre", async () => {
+    const w = await mountDetail();
+    const fab = () => w.findAll("button").some((b) => b.classes("fixed"));
+    expect(fab()).toBe(true);
+    expect(w.findComponent(LotSelectionBar).exists()).toBe(false);
+    await w.get('[data-test="toolbar-select"]').trigger("click");
+    expect(fab()).toBe(false);
+    const selection = w.findComponent(CollectionItemList).props("selection")!;
+    selection.toggle(exemplaire);
+    w.findComponent(ElPagination).vm.$emit("current-change", 2);
+    await flushPromises();
+    const bar = w.findComponent(LotSelectionBar);
+    expect(bar.text()).toContain("1 lot sélectionné");
+    api.listItems.mockClear();
+    bar.vm.$emit("changed");
+    await flushPromises();
+    expect(api.listItems).toHaveBeenCalled();
+    await w.get('[data-test="toolbar-select"]').trigger("click");
+    expect(w.findComponent(LotSelectionBar).exists()).toBe(false);
+    expect(selection.count).toBe(0);
+  });
+
+  it("regroupe par parent, au choix gardé dans l'URL, et revient à la liste (version 1.0, lot 6)", async () => {
+    api.groups.mockResolvedValue(groups({ options: [edition] }));
+    const w = await mountDetail("/collections/c1?q=ball");
+    expect(w.findComponent(CollectionGroups).exists()).toBe(false);
+    expect(api.listItems).toHaveBeenCalledTimes(1);
+    expect(w.find('[data-test="toolbar-sort"]').exists()).toBe(true);
+
+    api.groups.mockClear();
+    w.findComponent(GroupBySelect).vm.$emit("update:modelValue", "edition");
+    await flushPromises();
+    expect(lastRouter.currentRoute.value.query.group).toBe("edition");
+    expect(api.groups).toHaveBeenCalledWith("c1", {
+      search: "ball",
+      group_by: "edition",
+      page: 1,
+      per_page: 20,
+    });
+    expect(api.listItems).toHaveBeenCalledTimes(1);
+    // Les lots d'un groupe suivent leur rang : plus de tri à choisir.
+    expect(w.find('[data-test="toolbar-sort"]').exists()).toBe(false);
+
+    // Un manquant ajouté : groupes, choix et compteur se relisent.
+    api.groups.mockClear();
+    api.get.mockClear();
+    w.findComponent(CollectionGroups).vm.$emit("added");
+    await flushPromises();
+    expect(api.groups).toHaveBeenCalledWith("c1", { per_page: 1 });
+    expect(api.groups).toHaveBeenCalledTimes(2);
+    expect(api.get).toHaveBeenCalledTimes(1);
+
+    w.findComponent(GroupBySelect).vm.$emit("update:modelValue", "none");
+    await flushPromises();
+    expect(lastRouter.currentRoute.value.query.group).toBeUndefined();
+    expect(api.listItems).toHaveBeenCalledTimes(2);
+  });
+
+  it("s'ouvre regroupée quand la collection le demande ; une panne laisse la liste simple", async () => {
+    api.groups.mockResolvedValue(
+      groups({ options: [edition], group_by: "edition" }),
+    );
+    let w = await mountDetail();
+    expect(w.findComponent(CollectionGroups).exists()).toBe(true);
+    expect(api.listItems).not.toHaveBeenCalled();
+    api.groups.mockRejectedValue(new Error("réseau"));
+    w = await mountDetail();
+    expect(w.findComponent(CollectionItemList).props("items")).toEqual([
+      exemplaire,
+    ]);
+  });
+
   // Audit U-027 : un échec laissait une page vide sous un message éphémère.
   it("un échec du chargement se dit, et « Réessayer » recharge la collection", async () => {
     api.get.mockRejectedValueOnce(new Error("réseau"));
@@ -282,6 +382,7 @@ describe("CollectionDetailView — état dans l'URL", () => {
     setActivePinia(createPinia());
     Object.values(api).forEach((m) => m.mockReset());
     api.get.mockResolvedValue(collection);
+    api.groups.mockResolvedValue(groups());
     api.listItems.mockResolvedValue({
       data: [exemplaire],
       total: 45,
@@ -330,5 +431,27 @@ describe("CollectionDetailView — état dans l'URL", () => {
     w.findComponent(ElTabs).vm.$emit("update:modelValue", "items");
     await flushPromises();
     expect(lastRouter.currentRoute.value.query).toEqual({});
+  });
+
+  it("les premiers lots ne se chargent pas : la collection ne paraît pas vide", async () => {
+    api.listItems.mockRejectedValueOnce(new Error("réseau"));
+    const w = await mountDetail();
+    await expectLoadErrorThenRetry(w.element, "Cette collection est vide.");
+    expect(w.findComponent(CollectionItemList).exists()).toBe(true);
+  });
+
+  // Audit U-027 : sous de nouveaux critères, les lots des précédents restaient affichés, avec un message éphémère.
+  it("une page de lots qui ne se charge pas : l'échec est dit à sa place, « Réessayer » recharge", async () => {
+    const w = await mountDetail();
+    api.listItems.mockRejectedValueOnce(new Error("réseau"));
+    w.findComponent(ElPagination).vm.$emit("current-change", 3);
+    await flushPromises();
+    expect(w.findComponent(CollectionItemList).exists()).toBe(false);
+    await expectLoadErrorThenRetry(w.element, "Cette collection est vide.");
+    expect(w.findComponent(CollectionItemList).exists()).toBe(true);
+    expect(api.listItems).toHaveBeenLastCalledWith(
+      "c1",
+      expect.objectContaining({ page: 3 }),
+    );
   });
 });

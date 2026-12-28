@@ -14,6 +14,7 @@
         :id="`${uid}-name`"
         ref="nameInput"
         v-model="form.name"
+        maxlength="100"
         class="font-mono"
         :class="{ 'is-error': !!nameError }"
         :placeholder="namePlaceholder"

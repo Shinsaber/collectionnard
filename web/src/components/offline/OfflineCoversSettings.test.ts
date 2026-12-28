@@ -11,6 +11,8 @@ import {
   it,
   vi,
 } from "vitest";
+import { fakeIndexedDB } from "../../../tests/indexedDB";
+import { openSession } from "@/api/session";
 import { useOfflineStore } from "@/stores/offline";
 import OfflineCoversSettings from "./OfflineCoversSettings.vue";
 
@@ -19,22 +21,6 @@ vi.mock("@/api/client", () => ({
   offlineApi: api,
   extractApiError: () => ({ message: "" }),
 }));
-
-/** IndexedDB réduite à ce que lib/offlineDb.ts emploie : un magasin clé → valeur. */
-function fakeIndexedDB(data: Map<string, unknown>) {
-  const request = (result: unknown) => {
-    const req: { result: unknown; onsuccess?: () => void } = { result };
-    queueMicrotask(() => req.onsuccess?.());
-    return req;
-  };
-  const store = {
-    get: (key: string) => request(data.get(key)),
-    put: (value: unknown, key: string) => request(void data.set(key, value)),
-    clear: () => request(data.clear()),
-  };
-  const db = { transaction: () => ({ objectStore: () => store }) };
-  return { open: () => request(db) };
-}
 
 // lib/offlineDb.ts garde la base ouverte : une seule fausse base pour tout le fichier.
 const stored = new Map<string, unknown>();
@@ -66,6 +52,7 @@ describe("OfflineCoversSettings", () => {
   beforeEach(() => {
     setActivePinia(createPinia());
     api.snapshot.mockReset();
+    openSession("jeton", "u1");
     stored.clear();
     stored.set("covers", {
       "/api/v1/uploads/a.jpg?w=240": { size: 10 * KO, used: 1 },
@@ -94,7 +81,7 @@ describe("OfflineCoversSettings", () => {
     const w = mountSettings();
     await flushPromises();
     expect(usage(w)).toBe(
-      "2 couverture(s), 30 ko sur 50 Mo · Espace utilisé par l'application : 3 Mo",
+      "2 couvertures, 30 ko sur 50 Mo · Espace utilisé par l'application : 3 Mo",
     );
     w.unmount();
   });
@@ -103,12 +90,14 @@ describe("OfflineCoversSettings", () => {
     estimate.mockRejectedValue(new Error("refusé"));
     const w = mountSettings();
     await flushPromises();
-    expect(usage(w)).toBe("2 couverture(s), 30 ko sur 50 Mo");
+    expect(usage(w)).toBe("2 couvertures, 30 ko sur 50 Mo");
     w.unmount();
   });
 
   it("désactivées, les couvertures sont retirées de l'appareil et le réglage est gardé", async () => {
     api.snapshot.mockResolvedValue({ user: { id: "u1" } });
+    await useOfflineStore().follow(true);
+    api.snapshot.mockClear();
     const w = mountSettings();
     await flushPromises();
     await w.find(".el-switch").trigger("click");
@@ -117,7 +106,7 @@ describe("OfflineCoversSettings", () => {
     expect(savedSettings()).toEqual({ enabled: false, limitMb: 50 });
     expect(cache.delete).toHaveBeenCalledTimes(2);
     expect(stored.get("covers")).toEqual({});
-    expect(usage(w)).toContain("0 couverture(s), 0 o sur 50 Mo");
+    expect(usage(w)).toContain("0 couvertures, 0 o sur 50 Mo");
     expect(w.findComponent({ name: "ElSelect" }).props("disabled")).toBe(true);
     // Serveur joignable : synchronisation forcée pour appliquer le réglage.
     expect(api.snapshot).toHaveBeenCalledOnce();
@@ -143,7 +132,7 @@ describe("OfflineCoversSettings", () => {
     expect(Object.keys(stored.get("covers") as object)).toEqual([
       "/api/v1/uploads/b.jpg?w=240",
     ]);
-    expect(usage(w)).toContain("1 couverture(s), 15 Mo sur 20 Mo");
+    expect(usage(w)).toContain("1 couverture, 15 Mo sur 20 Mo");
     expect(api.snapshot).not.toHaveBeenCalled();
     w.unmount();
   });
@@ -166,7 +155,7 @@ describe("OfflineCoversSettings", () => {
     expect(document.querySelector(".el-message--success")?.textContent).toBe(
       "Données hors ligne supprimées",
     );
-    expect(usage(w)).toContain("0 couverture(s)");
+    expect(usage(w)).toContain("0 couvertures");
     w.unmount();
   });
 

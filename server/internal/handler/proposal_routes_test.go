@@ -45,9 +45,9 @@ func proposalMock(status string, c *proposalCalls) *testutil.MockStore {
 			c.withdrawn = id
 			return sampleProposal(model.ProposalWithdrawn), nil
 		},
-		ListProposalCommentsFn: func(_ context.Context, id uuid.UUID) ([]model.ProposalComment, error) {
+		ListProposalCommentsFn: func(_ context.Context, id uuid.UUID, _ model.Pagination) ([]model.ProposalComment, int, error) {
 			return []model.ProposalComment{{ID: uuid.New(), ProposalID: id, AuthorID: testutil.ContributorID,
-				Author: model.Owner{Username: "contrib"}, Body: "Source ?"}}, nil
+				Author: model.Owner{Username: "contrib"}, Body: "Source ?"}}, 1, nil
 		},
 		CreateNotificationsFn: func(_ context.Context, users []uuid.UUID, kind string, _ any) error {
 			c.notified, c.notifiedKind = users, kind
@@ -78,7 +78,7 @@ func TestProposalReadRoutes(t *testing.T) {
 
 		{"discussion of my draft", "GET", path + "/comments", testutil.UserToken(), "", draft, 200,
 			func(t *testing.T, b []byte) {
-				if !bytes.Contains(b, []byte("Source ?")) || !bytes.Contains(b, []byte(`"contrib"`)) {
+				if !bytes.Contains(b, []byte("Source ?")) || !bytes.Contains(b, []byte(`"contrib"`)) || !bytes.Contains(b, []byte(`"total":1`)) {
 					t.Errorf("comments: %s", b)
 				}
 			}},

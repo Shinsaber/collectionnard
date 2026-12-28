@@ -2,6 +2,7 @@ import { mount } from "@vue/test-utils";
 import ElementPlus, { ElInput, ElInputNumber, ElSelect } from "element-plus";
 import { describe, expect, it } from "vitest";
 import fixtures from "../../../tests/fixtures/seed-schemas.json";
+import LanguageField from "@/components/common/LanguageField.vue";
 import ItemSearchFilters from "./ItemSearchFilters.vue";
 
 type Schema = Record<string, unknown>;
@@ -27,11 +28,13 @@ describe("ItemSearchFilters", () => {
     const labels = w.findAll("label").map((l) => l.text());
     expect(labels).toEqual([
       "Titre",
-      "Synopsis",
+      "Description",
       "Année de début",
       "Année de fin",
+      "État",
       "Titre original",
       "Langue originale",
+      "Genres",
       "Saisons",
       "Épisodes",
     ]);
@@ -39,13 +42,24 @@ describe("ItemSearchFilters", () => {
   });
 
   it("traduit les valeurs d'enum et émet un filtre répétable", async () => {
-    const w = mountFilters(schemaOf("Broadcast"));
+    const w = mountFilters(schemaOf("Broadcaster"));
     const select = w.findComponent(ElSelect);
     expect(select.props("multiple")).toBe(true);
     await select.vm.$emit("update:modelValue", ["tv", "cable"]);
     expect(lastEmitted(w)).toEqual({
-      "attr.type": ["tv", "cable"],
+      "attr.kind": ["tv", "cable"],
     });
+  });
+
+  // Version 1.0, lot 8c : une langue se filtre par son nom.
+  it("filtre une langue, retire le filtre vidé", async () => {
+    const w = mountFilters(schemaOf("Edition"));
+    const field = w.findComponent(LanguageField);
+    expect(field.props("multiple")).toBe(true);
+    await field.vm.$emit("update:modelValue", ["fr", "en"]);
+    expect(lastEmitted(w)).toEqual({ "attr.languages": ["fr", "en"] });
+    await field.vm.$emit("update:modelValue", undefined);
+    expect(lastEmitted(w)).toEqual({});
   });
 
   it("émet une borne numérique et n'émet le texte qu'à la validation", async () => {

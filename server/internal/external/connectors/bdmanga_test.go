@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"reflect"
 	"slices"
 	"testing"
 
@@ -30,6 +31,9 @@ func attrs(t *testing.T, raw json.RawMessage) map[string]any {
 	}
 	return m
 }
+
+// sameList tells whether v is the list of these values.
+func sameList(v any, want ...any) bool { return reflect.DeepEqual(v, want) }
 
 func nodeByKey(t *testing.T, p *model.ExternalPlan, key string) model.ExternalNode {
 	t.Helper()
@@ -69,7 +73,7 @@ func TestPreview_NewCatalogue(t *testing.T) {
 	}
 	w := attrs(t, work.Attributes)
 	for k, want := range map[string]any{
-		"start_year": 1984.0, "end_year": 1995.0, "status": "completed", "volumes_vo": 42.0,
+		"start_year": 1984.0, "end_year": 1995.0, "status": "completed", "original_volume_count": 42.0, "original_language": "ja",
 		"demographic": "shonen", "sub_type": "manga", "original_title": "ドラゴンボール",
 	} {
 		if w[k] != want {
@@ -96,7 +100,7 @@ func TestPreview_NewCatalogue(t *testing.T) {
 	}
 	created := relation(plan, "wikidata:"+dragonBall, "wikidata:Q208582")
 	if created == nil || string(created.Attributes) != `{"roles":["author","artist"]}` {
-		t.Errorf("created_by = %+v", created)
+		t.Errorf("credited = %+v", created)
 	}
 	if relation(plan, "wikidata:Q2020", "wikidata:"+dragonBall) == nil {
 		t.Error("missing contains_work universe → work")
@@ -104,24 +108,24 @@ func TestPreview_NewCatalogue(t *testing.T) {
 
 	edition := nodeByKey(t, plan, "bnf:cb343384394")
 	e := attrs(t, edition.Attributes)
-	if e["language"] != "fr" || e["start_year"] != 1993.0 || edition.Parent != "wikidata:"+dragonBall {
+	if !sameList(e["languages"], "fr") || e["start_year"] != 1993.0 || edition.Parent != "wikidata:"+dragonBall {
 		t.Errorf("edition = %v (parent %q)", e, edition.Parent)
 	}
 	if relation(plan, "wikidata:"+dragonBall, "bnf:cb343384394") == nil ||
 		relation(plan, "bnf:cb343384394", "publisher:glénat") == nil {
-		t.Error("missing published_as / edited_by")
+		t.Error("missing published_as / published_by")
 	}
 
 	v1 := nodeByKey(t, plan, "bnf:cb356004006")
 	a1 := attrs(t, v1.Attributes)
-	if a1["number"] != 1.0 || a1["isbn"] != "9782876952058" || a1["page_count"] != 182.0 ||
+	if a1["number"] != 1.0 || !sameList(a1["isbn"], "9782876952058") || a1["page_count"] != 182.0 ||
 		a1["title"].(map[string]any)["fr"] != "Sangoku" || a1["retail_price"] != nil {
 		t.Errorf("volume 1 = %v (price in francs must be ignored)", a1)
 	}
 	if r := relation(plan, "bnf:cb343384394", "bnf:cb356004006"); r == nil || string(r.Attributes) != `{"order":1}` {
 		t.Errorf("contains_volume = %+v", r)
 	}
-	// Two records numbered 8: the oldest is selected, the other is a reprint.
+	// Two records numbered 8 under different titles (a box set): only the oldest is selected.
 	var eights []model.ExternalNode
 	for _, n := range plan.Nodes {
 		if n.Role == model.NodeVolume && attrs(t, n.Attributes)["number"] == 8.0 {
@@ -152,7 +156,7 @@ func TestPreview_ExistingItemsKeepTheirValues(t *testing.T) {
 		{ID: personID, ItemTypeID: connectorstest.TypeID(t, "Person"),
 			Attributes: json.RawMessage(`{"last_name":"Toriyama","external_ids":{"wikidata":"Q208582"}}`)},
 	}
-	cat.Relations = []model.ItemRelation{{ID: relID, RelationTypeID: connectorstest.TypeID(t, "created_by"),
+	cat.Relations = []model.ItemRelation{{ID: relID, RelationTypeID: connectorstest.TypeID(t, "credited"),
 		SourceItemID: workID, TargetItemID: personID, Attributes: json.RawMessage(`{"roles":["author"]}`)}}
 
 	plan, err := src.Connector(cat).Preview(context.Background(), model.ExternalImportRequest{Work: dragonBall})
@@ -176,16 +180,16 @@ func TestPreview_ExistingItemsKeepTheirValues(t *testing.T) {
 	}
 	r := relation(plan, "wikidata:"+dragonBall, "wikidata:Q208582")
 	if r == nil || r.ExistingID == nil || *r.ExistingID != relID || string(r.Attributes) != `{"roles":["author"]}` {
-		t.Errorf("created_by = %+v: existing relation reused, existing roles kept", r)
+		t.Errorf("credited = %+v: existing relation reused, existing roles kept", r)
 	}
 
-	// The import keeps the tags of the existing item and reuses the ids.
+	// The file says nothing of the tags, which the import then keeps, and reuses the ids.
 	keys := []string{"wikidata:" + dragonBall, "wikidata:Q208582"}
 	file, ids, err := src.Connector(cat).Build(context.Background(), model.ExternalImportRequest{Work: dragonBall, Selected: keys})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(file.Items) != 2 || file.Items[0].ID != workID || !slices.Equal(file.Items[0].Tags, []string{"culte"}) {
+	if len(file.Items) != 2 || file.Items[0].ID != workID || file.Items[0].Tags != nil {
 		t.Errorf("items = %+v", file.Items)
 	}
 	if len(file.Relations) != 1 || file.Relations[0].ID != relID {
@@ -290,7 +294,7 @@ func TestDomainMissing(t *testing.T) {
 	}
 }
 
-// Types renamed on the instance (Comic → bd, created_by → par) are still found by their package id.
+// Types renamed on the instance (Comic → bd, credited → par) are still found by their package id.
 func TestDomainRenamedTypes(t *testing.T) {
 	src := connectorstest.NewSources(t)
 	cat := connectorstest.NewCatalog(t)
@@ -300,7 +304,7 @@ func TestDomainRenamedTypes(t *testing.T) {
 		}
 	}
 	for i := range cat.RelationTypes {
-		if cat.RelationTypes[i].Name == "created_by" {
+		if cat.RelationTypes[i].Name == "credited" {
 			cat.RelationTypes[i].Name = "par"
 		}
 	}

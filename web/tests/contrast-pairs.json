@@ -125,6 +125,12 @@
       "bg": "--c-bar",
       "min": 3,
       "role": "contour d'un champ"
+    },
+    {
+      "fg": "--c-primary-ink",
+      "bg": "--c-primary-hover",
+      "min": 4.5,
+      "role": "texte"
     }
   ],
   "exceptions": {}

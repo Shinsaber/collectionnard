@@ -3,6 +3,8 @@ import ElementPlus from "element-plus";
 import { createPinia, setActivePinia } from "pinia";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ExternalWorkHit } from "@/api/types";
+import { useAnnounce } from "@/composables/useAnnounce";
+import { expectAccessible } from "../../../tests/a11y";
 import { useMetaTypes } from "@/stores/metaTypes";
 import fixtures from "../../../tests/fixtures/seed-schemas.json";
 import { MANGA } from "../../../tests/fixtures/external-plan";
@@ -46,6 +48,7 @@ async function mountSearch(modelValue: ExternalWorkHit | null = null) {
   const w = mount(ExternalWorkSearch, {
     props: { modelValue, connector: "bd-manga" },
     global: { plugins: [ElementPlus] },
+    attachTo: document.body,
   });
   await flushPromises();
   return w;
@@ -71,11 +74,33 @@ describe("ExternalWorkSearch", () => {
 
   it("titre et invite propres au connecteur, recherche grisée sous deux caractères", async () => {
     const w = await mountSearch();
-    expect(w.find("h2").text()).toBe("Œuvre (Wikidata)");
+    expect(w.find("h3").text()).toBe("Œuvre (Wikidata)");
     expect(submit(w).attributes("disabled")).toBeDefined();
     await search(w, " d ");
     expect(api.searchWorks).not.toHaveBeenCalled();
     expect(w.find('[data-test="work-hits"]').exists()).toBe(false);
+  });
+
+  // Retour du mainteneur du 2026-12-26 : même défaut que les éditions, le tableau dépassait du téléphone.
+  it("sur téléphone, montre année, type et description sous le nom, sans leurs colonnes", async () => {
+    const media = vi.spyOn(window, "matchMedia").mockImplementation(
+      (query) =>
+        ({
+          matches: query.includes("767.98"),
+          media: query,
+          addEventListener: () => {},
+          removeEventListener: () => {},
+        }) as unknown as MediaQueryList,
+    );
+    api.searchWorks.mockResolvedValue([dragonBall, dragonBallSuper]);
+    const w = await mountSearch();
+    await search(w, "dragon ball");
+    expect(rows(w)[0]!.findAll("td")).toHaveLength(2);
+    expect(rows(w)[0]!.text()).toContain(
+      "1984 · Manga · série de manga d'Akira Toriyama",
+    );
+    expect(rows(w)[1]!.text()).toContain("2015 · Manga");
+    media.mockRestore();
   });
 
   it("liste les œuvres trouvées avec le titre de leur type et l'étiquette « Déjà en base »", async () => {
@@ -93,11 +118,20 @@ describe("ExternalWorkSearch", () => {
     expect(first!.find("a").attributes("href")).toBe(dragonBall.source_url);
   });
 
-  it("la ligne cliquée devient l'œuvre choisie", async () => {
+  // Audits U-007 et U-061 : l'œuvre ne se choisissait qu'au clic sur une ligne, que le clavier n'atteint pas, et le
+  // nombre de résultats n'était pas annoncé.
+  it("l'œuvre se choisit par une radio nommée, et le nombre de résultats est annoncé", async () => {
     api.searchWorks.mockResolvedValue([dragonBall, dragonBallSuper]);
     const w = await mountSearch();
     await search(w, "dragon ball");
-    await rows(w)[1]!.trigger("click");
+    expect(useAnnounce().message.value).toBe("2 œuvres trouvées");
+    await expectAccessible(w, "ExternalWorkSearch");
+    const radios = w.findAll<HTMLInputElement>('input[type="radio"]');
+    expect(new Set(radios.map((x) => x.element.name)).size).toBe(1);
+    expect(radios[1]!.element.closest("label")!.textContent).toContain(
+      "Dragon Ball Super",
+    );
+    await radios[1]!.setValue();
     expect(w.emitted("update:modelValue")).toEqual([[dragonBallSuper]]);
   });
 

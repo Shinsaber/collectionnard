@@ -42,8 +42,11 @@ type Handler struct {
 	uploads uploadQuota // hourly quota of POST /uploads per account (upload_quota.go)
 	files   uploadFiles // placement of the uploaded files (upload_files.go, audit Q-030)
 	thumbs  thumbGate   // decodings of thumbnails in flight (thumbnail.go)
-	rates   hourlyLimit // hourly limits of the social writes per account (rate.go)
-	notices *pow.Issuer // proof of work of the public notices (notice.go)
+	rates   hourlyLimit // hourly limits of the writes per account (rate.go)
+	// What an account runs at once (gate.go): requests to the external sources, imports of a collection.
+	externals accountGate
+	imports   accountGate
+	notices   *pow.Issuer // proof of work of the public notices (notice.go)
 	// Notices accepted per address and per day (audit S-024, notice.go).
 	noticesDaily *middleware.RateLimiter
 	// Attempts of POST /auth/login per username, whatever the address (audit S-016, auth.go).
@@ -53,6 +56,7 @@ type Handler struct {
 func New(s store.Store, auth *middleware.Auth, cfg *config.Config) *Handler {
 	fetch := external.NewClient(cfg.ExternalUserAgent)
 	h := &Handler{Store: s, Auth: auth, Config: cfg, notices: newNoticeIssuer(cfg.JWTSecret),
+		externals: accountGate{max: externalAtOnce}, imports: accountGate{max: importsAtOnce},
 		loginNames:   middleware.NewRateLimiter(cfg.LoginRateLimit, loginNameWindow),
 		noticesDaily: middleware.NewRateLimiter(noticeDailyLimit, 24*time.Hour), Connectors: []external.Connector{
 			connectors.New(s, fetch),
@@ -125,11 +129,11 @@ func (h *Handler) Router() chi.Router {
 	// Textes légaux (Phase 8) : lus par tous, sans jeton.
 	r.Get("/api/v1/legal/{kind}", h.GetLegalDocument)
 
-	// Public, rate-limited per IP (LOGIN_RATE_LIMIT per minute), with two separate
+	// Public, rate-limited per IP (LOGIN_RATE_LIMIT per minute), with three separate
 	// counters: the routes that take credentials or one-time tokens (credential
-	// stuffing, token guessing), and the session routes every device calls each
-	// ACCESS_TOKEN_TTL — so that refreshes never eat the login budget, nor the
-	// reverse (audit S-002).
+	// stuffing, token guessing), the reports of visitors, and the session routes every
+	// device calls each ACCESS_TOKEN_TTL — so that refreshes never eat the login
+	// budget, nor the reverse (audit S-002).
 	// A route that opens a session requires the client header (audit S-015); the login counts its attempts by
 	// username too (audit S-016, Login).
 	credentialLimiter := middleware.NewRateLimiter(h.Config.LoginRateLimit, time.Minute)
@@ -149,7 +153,9 @@ func (h *Handler) Router() chi.Router {
 		r.Post("/api/v1/notices", h.CreateNotice)
 		r.Get("/api/v1/notices/status", h.GetNoticeStatus)
 	})
-	sessionLimiter := middleware.NewRateLimiter(h.Config.LoginRateLimit, time.Minute)
+	// Every page loaded refreshes once, and a refresh token cannot be guessed: a wider budget than the credentials, so
+	// that a browser reopening its tabs or a shared address stays signed in (audit S-036).
+	sessionLimiter := middleware.NewRateLimiter(sessionRateFactor*h.Config.LoginRateLimit, time.Minute)
 	r.Group(func(r chi.Router) {
 		r.Use(sessionLimiter.Handler)
 		r.Post("/api/v1/auth/refresh", h.Refresh)
@@ -186,9 +192,11 @@ func (h *Handler) Router() chi.Router {
 		r.Get("/api/v1/public/users/{username}/collections", h.ListPublicCollections)
 		r.Get("/api/v1/public/collections/{id}", h.GetPublicCollection)
 		r.Get("/api/v1/public/collections/{id}/items", h.ListPublicCollectionItems)
+		r.Get("/api/v1/public/collections/{id}/groups", h.ListPublicCollectionGroups)
 		r.Get("/api/v1/public/collections/{id}/stats", h.GetPublicCollectionStats)
 		r.Get("/api/v1/share", h.GetSharedCollection)
 		r.Get("/api/v1/share/items", h.ListSharedCollectionItems)
+		r.Get("/api/v1/share/groups", h.ListSharedCollectionGroups)
 		r.Get("/api/v1/share/stats", h.GetSharedCollectionStats)
 		r.Get("/api/v1/public/users/{username}/reviews", h.ListPublicReviews)
 		r.Get("/api/v1/items/{id}/reviews", h.ListItemReviews)
@@ -217,6 +225,7 @@ func (h *Handler) Router() chi.Router {
 		r.Post("/api/v1/invitations", h.CreateInvitation)
 		r.Delete("/api/v1/invitations/{id}", h.DeleteInvitation)
 		r.Get("/api/v1/me/offline", h.GetOfflineSnapshot)
+		r.Put("/api/v1/me/offline", h.SetOfflineCopy)
 		// Envoi d'images : tout compte connecté (avatar du profil, images des propositions) ;
 		// la purge supprime les envois que rien ne référence.
 		r.Post("/api/v1/uploads", h.UploadFile)
@@ -241,7 +250,7 @@ func (h *Handler) Router() chi.Router {
 		r.Get("/api/v1/me/friend-links", h.ListFriendLinks)
 		r.Post("/api/v1/me/friend-links", h.CreateFriendLink)
 		r.Delete("/api/v1/me/friend-links/{id}", h.DeleteFriendLink)
-		// Jeton en paramètre ou dans le corps, jamais dans le chemin : les journaux gardent le chemin (audit S-010).
+		// Jeton dans l'en-tête X-Token ou dans le corps, jamais dans l'adresse : les journaux la gardent (audit S-010).
 		r.Get("/api/v1/friend-links", h.GetFriendLink)
 		r.Post("/api/v1/friend-links/accept", h.AcceptFriendLink)
 
@@ -278,7 +287,12 @@ func (h *Handler) Router() chi.Router {
 		r.Post("/api/v1/collections/{id}/share-links", h.CreateShareLink)
 		r.Delete("/api/v1/collections/{id}/share-links/{linkId}", h.RevokeShareLink)
 		r.Get("/api/v1/collections/{id}/items", h.ListCollectionItems)
+		r.Get("/api/v1/collections/{id}/groups", h.ListCollectionGroups)
 		r.Post("/api/v1/collections/{id}/items", h.AddItemToCollection)
+		r.Post("/api/v1/collections/{id}/items/batch", h.AddItemsToCollection)
+		r.Post("/api/v1/collections/{collectionId}/lots/batch/update", h.UpdateCollectionLots)
+		r.Post("/api/v1/collections/{collectionId}/lots/batch/move", h.MoveCollectionLots)
+		r.Post("/api/v1/collections/{collectionId}/lots/batch/remove", h.RemoveCollectionLots)
 		r.Put("/api/v1/collections/{collectionId}/lots/{lotId}", h.UpdateCollectionItem)
 		r.Delete("/api/v1/collections/{collectionId}/lots/{lotId}", h.RemoveItemFromCollection)
 		r.Post("/api/v1/collections/{collectionId}/lots/{lotId}/split", h.SplitCollectionLot)
@@ -352,6 +366,7 @@ func (h *Handler) Router() chi.Router {
 		})
 
 		r.Post("/api/v1/items/duplicates", h.FindDuplicates)
+		r.Post("/api/v1/items/collections", h.ListItemsCollections)
 
 		// Sources externes (Wikidata, BnF, MusicBrainz, TVmaze) : recherche et aperçu pour tous ;
 		// un membre en fait une proposition (P4-3b), un contributeur importe directement.
@@ -424,6 +439,7 @@ func (h *Handler) Router() chi.Router {
 			r.Delete("/api/v1/review-types/{id}", h.DeleteReviewType)
 
 			r.Delete("/api/v1/items/{id}", h.DeleteItem)
+			r.Post("/api/v1/items/{id}/merge", h.MergeItems)
 
 			r.Post("/api/v1/uploads/purge", h.PurgeUploads)
 			r.Get("/api/v1/domains", h.ListDomains)
@@ -524,12 +540,10 @@ func parsePagination(r *http.Request) model.Pagination {
 }
 
 // parsePaginationDefault reads page and per_page, with the given page size when per_page
-// is absent; per_page never exceeds maxPerPage.
+// is absent; page and per_page never exceed maxPage and maxPerPage.
 func parsePaginationDefault(r *http.Request, def int) model.Pagination {
 	page, _ := strconv.Atoi(r.URL.Query().Get("page"))
-	if page < 1 {
-		page = 1
-	}
+	page = min(max(page, 1), maxPage)
 	perPage, _ := strconv.Atoi(r.URL.Query().Get("per_page"))
 	if perPage < 1 {
 		perPage = def
@@ -544,6 +558,8 @@ const (
 	defaultPerPage  = 20
 	maxPerPage      = 100
 	maxSearchLength = 200
+	// maxPage keeps the offset of a page far from an overflow (audit Q-043): past the last page, a list is empty.
+	maxPage = 1_000_000
 )
 
 // parseOptionalUUID reads an optional UUID query parameter. An absent parameter
@@ -576,6 +592,8 @@ func handleStoreError(w http.ResponseWriter, r *http.Request, err error) {
 		respondError(w, http.StatusNotFound, "not_found", "resource not found")
 	case errors.Is(err, store.ErrConflict):
 		respondError(w, http.StatusConflict, "conflict", "resource already exists")
+	case store.UnstorableText(err) != "":
+		respondValidationError(w, store.UnstorableText(err), nil)
 	default:
 		respondInternal(w, r, err, "internal error")
 	}

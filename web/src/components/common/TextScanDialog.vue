@@ -1,6 +1,6 @@
 <template>
   <!--
-    Lecture d'un texte imprimé (lot M6, docs/phases/mobile.md) : photo par la caméra de l'application ou image
+    Lecture d'un texte imprimé (lot M6, docs/decisions.md § 8) : photo par la caméra de l'application ou image
     choisie, zone cadrée (ImageCropDialog en cadre libre, « Redresser » à la demande), lecture dans le navigateur
     (lib/ocr : zone corrigée puis brute, la plus confiante proposée), texte relu puis inséré dans le champ. La photo
     ne quitte pas l'appareil. Le lecteur se prépare dès l'ouverture et s'arrête à la fermeture (mémoire du téléphone).

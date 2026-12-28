@@ -59,6 +59,18 @@ describe("extractApiError", () => {
     );
   });
 
+  it("nomme l'item qui a remplacé une fiche fusionnée", () => {
+    const e = axiosError(404, {
+      error: "item_merged",
+      message: "this item was merged into another one",
+      details: { merged_into: "i2" },
+    });
+    expect(extractApiError(e)).toMatchObject({
+      message: "Cette fiche a été fusionnée dans une autre.",
+      mergedInto: "i2",
+    });
+  });
+
   it("garde le message du serveur pour un code inconnu", () => {
     const e = axiosError(418, { error: "teapot", message: "I'm a teapot" });
     expect(extractApiError(e).message).toBe("I'm a teapot");

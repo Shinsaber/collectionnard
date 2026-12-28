@@ -11,10 +11,12 @@ export default {
   showLess: "Réduire",
   item: "Fiche",
   relation: "Relation",
+  type: "Type",
   kinds: {
     created: "Création",
     deleted: "Suppression",
     updated: "Modification",
+    merged: "Doublon fusionné ici",
   },
   origins: {
     direct: "Saisie",
@@ -22,6 +24,7 @@ export default {
     external: "Source externe",
     proposal: "Proposition acceptée",
     revert: "Retour à la version {ref}",
+    merge: "Fusion de doublons",
     system: "Système",
   },
   otherItem: "item lié",

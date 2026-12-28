@@ -54,6 +54,19 @@ describe("ModerationDecisionView", () => {
   });
   afterEach(() => ElMessage.closeAll());
 
+  // D'une notification à l'autre, la page reste montée : elle montrait encore la première décision.
+  it("change de décision avec l'adresse, sans garder la contestation commencée", async () => {
+    api.decision.mockResolvedValue(decision());
+    const w = await mountView();
+    await w.get("textarea").setValue("Pour la première décision");
+    api.decision.mockResolvedValue(decision({ reason: "Hors sujet" }));
+    await w.setProps({ kind: "comment", id: "c9" });
+    await flushPromises();
+    expect(api.decision).toHaveBeenLastCalledWith("comment", "c9");
+    expect(w.get('[data-test="decision"]').text()).toContain("Hors sujet");
+    expect((w.get("textarea").element as HTMLTextAreaElement).value).toBe("");
+  });
+
   it("expose les motifs : motif, fondement, décision humaine, copie, recours", async () => {
     api.decision.mockResolvedValue(decision());
     const w = await mountView();
@@ -66,7 +79,9 @@ describe("ModerationDecisionView", () => {
     );
     expect(card.text()).toContain("sans traitement automatisé");
     expect(card.text()).toContain("Un livre écrit par un idiot.");
-    expect(card.text()).toContain("règlement extrajudiciaire");
+    // Décision du 2026-12-27 : ni l'article 21 du DSA ni l'instance n'offrent d'organe extrajudiciaire.
+    expect(card.text()).toContain("saisir la justice");
+    expect(card.text()).not.toContain("extrajudiciaire");
     expect(w.get('[data-test="decision-state"]').text()).toBe(
       "Le contenu est toujours masqué.",
     );

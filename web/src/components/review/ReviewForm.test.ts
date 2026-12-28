@@ -13,6 +13,7 @@ vi.mock("@/api/client", () => ({
   extractApiError: () => ({ message: "" }),
 }));
 
+import { testRouter } from "../../../tests/router";
 import ReviewForm from "./ReviewForm.vue";
 
 // Critères du type d'avis `ComicReview` du paquet `books` (les types d'avis ne sont pas dans la fixture).
@@ -80,7 +81,7 @@ function mountForm(
       contextLabelText: "Lu dans",
       ...props,
     },
-    global: { plugins: [ElementPlus] },
+    global: { plugins: [ElementPlus, testRouter()] },
     attachTo: document.body,
   });
 }
@@ -160,7 +161,7 @@ describe("ReviewForm", () => {
     w.unmount();
   });
 
-  it("note par critère : chaque critère part de 5, la moyenne suit, sans note globale envoyée", async () => {
+  it("note par critère : seuls les critères notés comptent et partent, sans note globale", async () => {
     put.mockResolvedValue(review());
     const w = mountForm();
     await chooseMode(w, "Par critère");
@@ -173,12 +174,35 @@ describe("ReviewForm", () => {
     await sliders[0]!.vm.$emit("update:modelValue", 9);
     expect(
       criteria.find('p [data-test="review-stars"]').attributes("aria-label"),
-    ).toBe("7 sur 10");
+    ).toBe("9 sur 10");
     await save(w);
     const payload = put.mock.calls[0]![1];
-    expect(payload.criteria).toEqual({ story: 9, art: 5 });
+    expect(payload.criteria).toEqual({ story: 9 });
     expect(payload).not.toHaveProperty("rating");
     w.unmount();
+  });
+
+  it("sans aucun critère noté, le dit et n'envoie rien ; un critère effacé ne part pas", async () => {
+    put.mockResolvedValue(review());
+    const w = mountForm();
+    await chooseMode(w, "Par critère");
+    const form = w.find('[data-test="review-criteria-form"]');
+    expect(form.find('[data-test="review-stars"]').exists()).toBe(false);
+    await save(w);
+    expect(put).not.toHaveBeenCalled();
+    expect(w.find('[data-test="review-no-criterion"]').text()).toBe(
+      "Notez au moins un critère, ou passez en note globale.",
+    );
+    await expectAccessible(w, "ReviewForm");
+    w.unmount();
+
+    const edit = mountForm({
+      existing: review({ criteria: { story: 8, art: 6 } }),
+    });
+    await edit.find('[data-test="clear-art"]').trigger("click");
+    await save(edit);
+    expect(put.mock.calls[0]![1].criteria).toEqual({ story: 8 });
+    edit.unmount();
   });
 
   it("reprend un avis détaillé existant, et propose de le supprimer", async () => {

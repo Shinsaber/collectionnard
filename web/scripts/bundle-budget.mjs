@@ -1,23 +1,26 @@
 // Budget du bundle (audit Q-021, garde de docs/tests.md § 4), lancé après `npm run build` :
 //   node scripts/bundle-budget.mjs [dist]
 // - le chargement initial (le chunk d'entrée et ce qu'il importe statiquement, gzip) reste sous un plafond ;
-// - le précache du service worker (fichiers listés dans sw.js) reste sous un plafond ;
+// - le précache du service worker (fichiers listés dans sw.js) reste sous un plafond, sans doublon ni fichier que
+//   scripts/precache-ignores.mjs en écarte ;
 // - la fiche d'un item n'embarque pas markdown-it : avis et articles se chargent à la demande.
 // Un plafond se relève par décision, avec la raison, comme un plancher de couverture.
-import { readFileSync, statSync } from "node:fs";
+import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import process from "node:process";
 import { gzipSync } from "node:zlib";
+import { uncachedChunks } from "./precache-ignores.mjs";
 
 const KIB = 1024;
 /**
- * Plafonds : mesures du 2026-11-13 (255 KiB, 3 854 KiB) plus une marge ; l'ancien précache (4 186 KiB, police SVG
- * comprise) ne passe pas. Chargement initial resserré le 2026-12-22 (252 KiB, catalogues des langues autres que le
- * français chargés à la demande, audit Q-032) : le catalogue anglais (≈ 21 KiB) revenu au démarrage le dépasserait.
+ * Plafonds : une mesure plus une marge. Précache abaissé de 4 100 à 3 000 KiB le 2026-12-27 (2 855 KiB mesurés, sans
+ * les gros morceaux inutiles hors ligne) : ECharts ou Cytoscape revenus le dépasseraient. Chargement initial resserré
+ * le 2026-12-22 (252 KiB, catalogues des langues autres que le français chargés à la demande, audit Q-032) : le
+ * catalogue anglais (≈ 21 KiB) revenu au démarrage le dépasserait.
  */
 const BUDGET = {
   initialGzip: 265 * KIB,
-  precache: 4100 * KIB,
+  precache: 3000 * KIB,
 };
 
 const dist = process.argv[2] ?? "dist";
@@ -79,6 +82,21 @@ function main() {
     failures.push("le précache dépasse son plafond");
   if (urls.some((u) => /primeicons-.*\.svg$/.test(u)))
     failures.push("la police SVG de primeicons est précachée");
+
+  const twice = urls.filter((u, i) => urls.indexOf(u) !== i);
+  if (twice.length)
+    failures.push(`fichiers précachés deux fois : ${twice.join(", ")}`);
+  // Un morceau renommé par le bundler reviendrait au précache sans bruit : son nom doit encore désigner un fichier.
+  const files = readdirSync(assets);
+  for (const [name, why] of Object.entries(uncachedChunks)) {
+    const own = files.filter(
+      (f) => f.startsWith(`${name}-`) && f.endsWith(".js"),
+    );
+    if (!own.length)
+      failures.push(`${name} (${why}) : écarté du précache, mais introuvable`);
+    if (own.some((f) => urls.includes(`assets/${f}`)))
+      failures.push(`${name} (${why}) est précaché`);
+  }
 
   const item = staticClosure(chunkOf("ItemDetailView"));
   const markdown = item.filter((f) => read(f).includes("markdown-it"));

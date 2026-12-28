@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/shinsaber/colec/internal/external/bnf"
+	"github.com/shinsaber/colec/internal/external/musicbrainz"
 	"github.com/shinsaber/colec/internal/external/wikidata"
 	"github.com/shinsaber/colec/internal/model"
 )
@@ -28,10 +29,11 @@ const (
 	qComicStrip    = "Q21191134"
 	qLimitedSeries = "Q3297186"
 	qComicBook     = "Q1760610"
+	qBookSeries    = "Q277759" // kept when its description tells a comic (describedAsComic)
 )
 
 var (
-	workClasses  = []string{qMangaSeries, qComicSeries, qGraphicNovel, qComicStrip, qWebtoon, qLimitedSeries, qComicBook, qManga, qManhwa, qManhua}
+	workClasses  = []string{qMangaSeries, qComicSeries, qGraphicNovel, qComicStrip, qWebtoon, qLimitedSeries, qComicBook, qManga, qManhwa, qManhua, qBookSeries}
 	mangaClasses = map[string]bool{qMangaSeries: true, qManga: true, qManhwa: true, qManhua: true, qWebtoon: true}
 	comicClasses = map[string]bool{qComicSeries: true, qGraphicNovel: true, qComicStrip: true, qLimitedSeries: true, qComicBook: true}
 )
@@ -52,33 +54,64 @@ const (
 // originLangs: language of the original title by country of origin.
 var originLangs = map[string]string{qJapan: "ja", qSouthKorea: "ko", qChina: "zh", qTaiwan: "zh", qHongKong: "zh"}
 
+// subTypeLangs: language of the original by kind of manga.
+var subTypeLangs = map[string]string{"manga": "ja", "manhwa": "ko", "manhua": "zh"}
+
 // demographics maps the intended public (P2360) to the enum of Manga.
 var demographics = map[string]string{
 	"Q231302": "shonen", "Q242492": "shojo", "Q237338": "seinen", "Q503106": "josei", "Q478804": "kodomo",
 }
 
+// comicGenres maps the genres (P136) of manga and comics to the enum of Manga
+// and Comic: the ones their Wikidata entities use most (counted on 2026-12-23).
+var comicGenres = map[string]string{
+	"Q15637293": "action", "Q20087918": "action", "Q188473": "action",
+	"Q15712918": "adventure", "Q2882220": "adventure", "Q21802675": "adventure",
+	"Q4184": "autobiography", "Q181275": "autobiography", "Q100740737": "autobiography",
+	"Q5806578": "children", "Q131539": "children",
+	"Q15286013": "comedy", "Q1474729": "comedy", "Q11298158": "comedy", "Q40831": "comedy", "Q60548032": "comedy",
+	"Q134426": "crime", "Q5937792": "crime", "Q208505": "crime", "Q142336013": "crime",
+	"Q15637299": "drama",
+	"Q15637301": "fantasy", "Q1053972": "fantasy", "Q132311": "fantasy", "Q794912": "fantasy", "Q2625243": "fantasy",
+	"Q101240934": "historical", "Q2882223": "historical", "Q1196408": "historical",
+	"Q12767035": "horror", "Q5905220": "horror", "Q16575965": "horror", "Q193606": "horror",
+	"Q15637305": "mystery", "Q6585139": "mystery",
+	"Q15637310": "romance", "Q15712145": "romance", "Q5742640": "romance", "Q858330": "romance",
+	"Q5366097": "school",
+	"Q5366020": "science_fiction", "Q1782964": "science_fiction", "Q24925": "science_fiction",
+	"Q15428604": "slice_of_life",
+	"Q2281511":  "sports", "Q11313192": "sports", "Q11116488": "sports",
+	"Q7643429": "superhero", "Q7643432": "superhero",
+	"Q61942616":  "supernatural",
+	"Q101240755": "thriller", "Q101240878": "thriller", "Q182015": "thriller",
+	"Q1069300": "war",
+	"Q1057354": "western", "Q21590660": "western",
+}
+
 // Wikidata properties.
 const (
-	pInstanceOf    = "P31"
-	pAuthor        = "P50"
-	pScreenwriter  = "P58"
-	pIllustrator   = "P110"
-	pFranchise     = "P8345"
-	pCountryOrigin = "P495"
-	pAudience      = "P2360"
-	pTitle         = "P1476"
-	pNativeName    = "P1559"
-	pStart         = "P580"
-	pInception     = "P571"
-	pPublication   = "P577"
-	pEnd           = "P582"
-	pParts         = "P2635"
-	pBnF           = "P268"
-	pFamilyName    = "P734"
-	pGivenName     = "P735"
-	pCitizenship   = "P27"
-	pBirth         = "P569"
-	pISOAlpha2     = "P297"
+	pInstanceOf        = "P31"
+	pAuthor            = "P50"
+	pScreenwriter      = "P58"
+	pIllustrator       = "P110"
+	pFranchise         = "P8345"
+	pFictionalUniverse = "P1434" // se déroule dans l'univers de fiction
+	pCountryOrigin     = "P495"
+	pAudience          = "P2360"
+	pTitle             = "P1476"
+	pNativeName        = "P1559"
+	pStart             = "P580"
+	pInception         = "P571"
+	pPublication       = "P577"
+	pEnd               = "P582"
+	pParts             = "P2635"
+	pBnF               = "P268"
+	pFamilyName        = "P734"
+	pGivenName         = "P735"
+	pCitizenship       = "P27"
+	pBirth             = "P569"
+	pISOAlpha2         = "P297"
+	pMusicBrainz       = "P434" // identifiant MusicBrainz de l'artiste
 
 	unitVolume = "Q1238720" // tankōbon / volume
 )
@@ -119,6 +152,9 @@ func workType(e *wikidata.Entity) string {
 		return typeManga
 	case e.HasID(pInstanceOf, comicClasses):
 		return typeComic
+	}
+	if t, ok := describedAsComic(e); ok {
+		return t
 	}
 	return ""
 }
@@ -178,9 +214,13 @@ func (p *planner) addWork(ctx context.Context, qid string) (string, error) {
 	if typeName == "" {
 		return "", notFound("wikidata entity %s is not a manga or comic work", qid)
 	}
+	attrs, err := p.workAttrs(ctx, e, typeName)
+	if err != nil {
+		return "", err
+	}
 	work := p.add(&node{
 		key: wikidataKey(qid), role: model.NodeWork, typeID: p.d.typeID(typeName),
-		attrs: p.workAttrs(e, typeName), keys: wikidataKeys(e), selected: true,
+		attrs: attrs, keys: wikidataKeys(e), selected: true,
 		sourceURL: wikidata.EntityURL(qid),
 	})
 
@@ -237,7 +277,7 @@ func (p *planner) addWork(ctx context.Context, qid string) (string, error) {
 			attrs: attrs, keys: wikidataKeys(person), selected: true, parent: work.key,
 			sourceURL: wikidata.EntityURL(id),
 		})
-		p.link(relCreatedBy, work.key, wikidataKey(id), map[string]any{"roles": roles[id]})
+		p.link(relCredited, work.key, wikidataKey(id), map[string]any{"roles": roles[id]})
 	}
 	return work.key, nil
 }
@@ -250,7 +290,7 @@ func wikidataKeys(e *wikidata.Entity) []matchKey {
 	return keys
 }
 
-func (p *planner) workAttrs(e *wikidata.Entity, typeName string) map[string]any {
+func (p *planner) workAttrs(ctx context.Context, e *wikidata.Entity, typeName string) (map[string]any, error) {
 	a := map[string]any{
 		"title":        title(e),
 		"description":  i18n(e.Descriptions),
@@ -268,7 +308,7 @@ func (p *planner) workAttrs(e *wikidata.Entity, typeName string) map[string]any 
 		a["status"] = "completed"
 	}
 	if n, ok := e.Quantity(pParts, unitVolume); ok && n > 0 {
-		a["volumes_vo"] = n
+		a["original_volume_count"] = n
 	}
 	countries := map[string]bool{}
 	for _, c := range e.IDs(pCountryOrigin) {
@@ -307,7 +347,21 @@ func (p *planner) workAttrs(e *wikidata.Entity, typeName string) map[string]any 
 			a["sub_type"] = "comic"
 		}
 	}
-	return dropEmpty(a)
+	a["genres"] = genresOf(e, comicGenres)
+	lang, err := p.originalLanguage(ctx, e)
+	if err != nil {
+		return nil, err
+	}
+	for _, c := range e.IDs(pCountryOrigin) {
+		if lang == "" {
+			lang = originLangs[c]
+		}
+	}
+	if sub, _ := a["sub_type"].(string); lang == "" {
+		lang = subTypeLangs[sub] // the kind says it, without a country
+	}
+	a["original_language"] = lang
+	return dropEmpty(a), nil
 }
 
 // originalTitle: the title in the original language, when it is not the
@@ -363,11 +417,15 @@ func (p *planner) personAttrs(ctx context.Context, e *wikidata.Entity, names map
 			first, last = label[:i], label[i+1:]
 		}
 	}
+	ids := externalIDs(e)
+	if mbid, _ := e.Text(pMusicBrainz); musicbrainz.IsMBID(mbid) {
+		ids["musicbrainz"] = mbid // the same person performs albums
+	}
 	a := map[string]any{
 		"last_name":    last,
 		"first_name":   first,
 		"biography":    i18n(e.Descriptions),
-		"external_ids": externalIDs(e),
+		"external_ids": ids,
 		"sources":      p.sources("wikidata"),
 	}
 	if t, _ := e.Text(pNativeName); t != "" && t != label && t != strings.TrimSpace(first+" "+last) {

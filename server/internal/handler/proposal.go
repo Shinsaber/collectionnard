@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"reflect"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -255,9 +256,39 @@ func (h *Handler) CreateProposal(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) GetProposal(w http.ResponseWriter, r *http.Request) {
-	if p, ok := h.loadProposal(w, r); ok {
-		respondJSON(w, http.StatusOK, p)
+	p, ok := h.loadProposal(w, r)
+	if !ok {
+		return
 	}
+	if ids := linkedItems(p.Payload); len(ids) > 0 {
+		var err error
+		if p.LinkedItems, err = h.Store.ItemRefs(r.Context(), ids, readerLang(r)); err != nil {
+			handleStoreError(w, r, err)
+			return
+		}
+	}
+	respondJSON(w, http.StatusOK, p)
+}
+
+// linkedItems lists the ends of the relations of a payload that are not among its items.
+func linkedItems(p *model.CatalogExport) []uuid.UUID {
+	if p == nil {
+		return nil
+	}
+	known := map[uuid.UUID]bool{}
+	for _, it := range p.Items {
+		known[it.ID] = true
+	}
+	var out []uuid.UUID
+	for _, rel := range p.Relations {
+		for _, id := range []uuid.UUID{rel.SourceItemID, rel.TargetItemID} {
+			if !known[id] {
+				known[id] = true
+				out = append(out, id)
+			}
+		}
+	}
+	return out
 }
 
 func (h *Handler) UpdateProposal(w http.ResponseWriter, r *http.Request) {
@@ -315,7 +346,9 @@ func (h *Handler) submit(w http.ResponseWriter, r *http.Request, p *model.Propos
 			respondError(w, http.StatusBadRequest, "bad_request", "the proposal changes nothing")
 			return
 		}
-		rep, err := h.Store.ImportCatalog(r.Context(), p.Payload, true)
+		// The origin puts the import under the rules of a proposal, as at the acceptance.
+		ctx := store.WithOrigin(r.Context(), store.OriginProposal, p.ID.String())
+		rep, err := h.Store.ImportCatalog(ctx, p.Payload, true)
 		if err != nil {
 			handleStoreError(w, r, err)
 			return
@@ -341,14 +374,7 @@ func (h *Handler) submit(w http.ResponseWriter, r *http.Request, p *model.Propos
 
 // snapshot: current attributes of the existing entities the payload changes.
 func (h *Handler) snapshot(r *http.Request, p *model.CatalogExport) (*model.ProposalBase, error) {
-	items := make([]uuid.UUID, 0, len(p.Items))
-	for _, it := range p.Items {
-		items = append(items, it.ID)
-	}
-	rels := make([]uuid.UUID, 0, len(p.Relations))
-	for _, rel := range p.Relations {
-		rels = append(rels, rel.ID)
-	}
+	items, rels := p.EntityIDs()
 	return h.Store.EntitySnapshot(r.Context(), items, rels)
 }
 
@@ -409,15 +435,16 @@ func sameJSON(a, b json.RawMessage) bool {
 	return reflect.DeepEqual(x, y)
 }
 
-// conflicts lists the entities of the base changed (or deleted) since.
-func (h *Handler) conflicts(r *http.Request, p *model.Proposal, payload *model.CatalogExport) ([]model.ProposalConflict, error) {
+// conflicts lists the entities of the base changed (or deleted) since, and
+// returns the snapshot it compared the base to.
+func (h *Handler) conflicts(r *http.Request, p *model.Proposal, payload *model.CatalogExport) ([]model.ProposalConflict, *model.ProposalBase, error) {
 	out := []model.ProposalConflict{}
-	if p.Base == nil || payload == nil {
-		return out, nil
+	if payload == nil {
+		return out, nil, nil
 	}
 	cur, err := h.snapshot(r, payload)
-	if err != nil {
-		return nil, err
+	if err != nil || p.Base == nil {
+		return out, cur, err
 	}
 	proposedItems := map[uuid.UUID]json.RawMessage{}
 	for _, it := range payload.Items {
@@ -446,7 +473,29 @@ func (h *Handler) conflicts(r *http.Request, p *model.Proposal, payload *model.C
 	}
 	check("item", p.Base.Items, cur.Items, proposedItems)
 	check("relation", p.Base.Relations, cur.Relations, proposedRels)
-	return out, nil
+	for _, it := range payload.Items {
+		base, known := p.Base.Tags[it.ID]
+		current, exists := cur.Tags[it.ID]
+		if it.Tags == nil || !known || !exists || slices.Equal(base, current) {
+			continue // the proposal does not touch the tags, or nobody else did
+		}
+		tags := &model.TagConflict{Base: base, Current: current, Proposed: model.CleanTags(it.Tags)}
+		i := slices.IndexFunc(out, func(c model.ProposalConflict) bool { return c.Kind == "item" && c.ID == it.ID })
+		if i < 0 {
+			out = append(out, model.ProposalConflict{Kind: "item", ID: it.ID,
+				Base: p.Base.Items[it.ID], Current: cur.Items[it.ID], Proposed: it.Attributes})
+			i = len(out) - 1
+		}
+		out[i].Tags = tags
+	}
+	return out, cur, nil
+}
+
+func respondConflicts(w http.ResponseWriter, conflicts []model.ProposalConflict) {
+	respondJSON(w, http.StatusConflict, model.APIError{
+		Error: "proposal_conflict", Message: "entities changed since the proposal was submitted",
+		Details: map[string]any{"conflicts": conflicts},
+	})
 }
 
 func (h *Handler) GetProposalConflicts(w http.ResponseWriter, r *http.Request) {
@@ -458,7 +507,7 @@ func (h *Handler) GetProposalConflicts(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	c, err := h.conflicts(r, p, p.Payload)
+	c, _, err := h.conflicts(r, p, p.Payload)
 	if err != nil {
 		handleStoreError(w, r, err)
 		return
@@ -479,6 +528,10 @@ func (h *Handler) AcceptProposal(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	in.Comment = strings.TrimSpace(in.Comment)
+	if utf8.RuneCountInString(in.Comment) > maxProposalText {
+		respondError(w, http.StatusBadRequest, "bad_request", "comment: 10000 characters at most")
+		return
+	}
 	me := middleware.GetUserID(r.Context())
 	if p.Kind != model.ProposalCatalog {
 		updated, err := h.Store.ReviewProposal(r.Context(), p.ID, model.ProposalAccepted, me, in.Comment)
@@ -503,21 +556,28 @@ func (h *Handler) AcceptProposal(w http.ResponseWriter, r *http.Request) {
 	if !checkPayload(w, payload) {
 		return
 	}
-	conflicts, err := h.conflicts(r, p, payload)
+	conflicts, seen, err := h.conflicts(r, p, payload)
 	if err != nil {
 		handleStoreError(w, r, err)
 		return
 	}
 	if len(conflicts) > 0 && !in.ConflictsResolved {
-		respondJSON(w, http.StatusConflict, model.APIError{
-			Error: "proposal_conflict", Message: "entities changed since the proposal was submitted",
-			Details: map[string]any{"conflicts": conflicts},
-		})
+		respondConflicts(w, conflicts)
 		return
 	}
 	// The writes are credited to the author of the proposal (history), not to the editor who accepts it.
 	ctx := store.WithActor(r.Context(), store.Actor{UserID: p.AuthorID, Origin: store.OriginProposal, Ref: p.ID.String()})
-	rep, err := h.Store.AcceptCatalogProposal(ctx, p.ID, me, payload, in.Comment)
+	rep, err := h.Store.AcceptCatalogProposal(ctx, p.ID, me, payload, seen, in.Comment)
+	if errors.Is(err, store.ErrProposalStale) {
+		// Changed between the comparison and the write (audit Q-049): the reader has not seen these conflicts, even
+		// when they settled others.
+		if conflicts, _, err = h.conflicts(r, p, payload); err != nil {
+			handleStoreError(w, r, err)
+			return
+		}
+		respondConflicts(w, conflicts)
+		return
+	}
 	if err != nil {
 		proposalStoreError(w, r, err)
 		return
@@ -582,12 +642,13 @@ func (h *Handler) ListProposalComments(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	list, err := h.Store.ListProposalComments(r.Context(), p.ID)
+	pg := parsePagination(r)
+	list, total, err := h.Store.ListProposalComments(r.Context(), p.ID, pg)
 	if err != nil {
 		handleStoreError(w, r, err)
 		return
 	}
-	respondJSON(w, http.StatusOK, list)
+	respondJSON(w, http.StatusOK, model.NewPaginatedResponse(list, total, pg))
 }
 
 func (h *Handler) CreateProposalComment(w http.ResponseWriter, r *http.Request) {
@@ -611,11 +672,16 @@ func (h *Handler) CreateProposalComment(w http.ResponseWriter, r *http.Request) 
 		respondError(w, http.StatusBadRequest, "bad_request", "body: 1 to 10000 characters")
 		return
 	}
-	c, err := h.Store.CreateProposalComment(r.Context(), p.ID, middleware.GetUserID(r.Context()), in.Body)
+	if h.limited(w, r, "comments", rateComments) {
+		return
+	}
+	me := middleware.GetUserID(r.Context())
+	c, err := h.Store.CreateProposalComment(r.Context(), p.ID, me, in.Body)
 	if err != nil {
 		handleStoreError(w, r, err)
 		return
 	}
+	h.trace(r, me, model.TraceProposalComment, model.TraceCreate, c.ID.String())
 	h.notifyComment(r, p)
 	respondJSON(w, http.StatusCreated, c)
 }
@@ -638,11 +704,11 @@ func (h *Handler) FindDuplicates(w http.ResponseWriter, r *http.Request) {
 	out := []model.Duplicate{}
 	seen := map[uuid.UUID]bool{}
 	for _, f := range identifier.Fields(it.AttributesSchema) {
-		v, ok := identifier.Value(in.Attributes, f)
-		if !ok {
+		values := identifier.Values(in.Attributes, f)
+		if len(values) == 0 {
 			continue
 		}
-		items, err := h.Store.FindItemsByAttribute(r.Context(), it.ID, f, []string{v}, false)
+		items, err := h.Store.FindItemsByAttribute(r.Context(), it.ID, f, values, false)
 		if err != nil {
 			handleStoreError(w, r, err)
 			return
@@ -653,7 +719,14 @@ func (h *Handler) FindDuplicates(w http.ResponseWriter, r *http.Request) {
 			}
 			seen[item.ID] = true
 			item.ItemType = it
-			out = append(out, model.Duplicate{Field: strings.Join(f, "."), Value: v, Item: item})
+			shared := values[0]
+			for _, v := range identifier.Values(item.Attributes, f) {
+				if slices.Contains(values, v) {
+					shared = v
+					break
+				}
+			}
+			out = append(out, model.Duplicate{Field: strings.Join(f, "."), Value: shared, Item: item})
 		}
 	}
 	respondJSON(w, http.StatusOK, out)

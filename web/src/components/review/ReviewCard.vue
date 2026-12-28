@@ -142,13 +142,16 @@
         </div>
       </div>
     </div>
-    <CommentThread
-      v-if="comments && threadOpen"
-      :target="review"
-      :can-write="canComment"
-      :own-target="ownReview"
-      @count="(n) => (commentCount = n)"
-    />
+    <!-- Replié, le fil garde le commentaire commencé. -->
+    <KeepAlive>
+      <CommentThread
+        v-if="comments && threadOpen"
+        :target="review"
+        :can-write="canComment"
+        :own-target="ownReview"
+        @count="(n) => (commentCount = n)"
+      />
+    </KeepAlive>
     <ReportDialog
       v-if="reportable"
       v-model:visible="reporting"

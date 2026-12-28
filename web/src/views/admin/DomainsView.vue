@@ -7,6 +7,7 @@
     </PageHeader>
 
     <AppSpinner v-if="loading" />
+    <LoadError v-else-if="loadError" :error="loadError" @retry="retry" />
     <div v-else class="flex flex-col gap-4">
       <section
         v-for="d in list"
@@ -75,7 +76,12 @@
           <ElButton
             :disabled="busy !== null"
             :loading="busy === `dry:${d.id}`"
-            :aria-label="`${t('admin.domains.simulate')} : ${text(d.title) || d.id}`"
+            :aria-label="
+              t('common.labelled', {
+                label: t('admin.domains.simulate'),
+                value: text(d.title) || d.id,
+              })
+            "
             @click="simulate(d)"
           >
             <i class="pi pi-search mr-2" aria-hidden="true"></i>
@@ -85,7 +91,12 @@
             type="primary"
             :disabled="busy !== null"
             :loading="busy === `apply:${d.id}`"
-            :aria-label="`${actionLabel(d)} : ${text(d.title) || d.id}`"
+            :aria-label="
+              t('common.labelled', {
+                label: actionLabel(d),
+                value: text(d.title) || d.id,
+              })
+            "
             @click="apply(d)"
           >
             <i class="pi pi-download mr-2" aria-hidden="true"></i>
@@ -114,19 +125,22 @@ import { useNotify } from "@/composables/useNotify";
 import { useConfirmDialog } from "@/composables/useConfirmDialog";
 import { useMetaTypes } from "@/stores/metaTypes";
 import AppSpinner from "@/components/common/AppSpinner.vue";
+import LoadError from "@/components/common/LoadError.vue";
 import PageHeader from "@/components/common/PageHeader.vue";
 import DomainReport from "@/components/admin/DomainReport.vue";
 import type { DomainInfo, DomainInstallReport } from "@/api/types";
 
 const { t } = useI18n();
 const { lang } = useLang();
-const { notifyError, notifySuccess } = useNotify();
+const { notifyError, notifySuccess, notifyWarning } = useNotify();
 const { announce } = useAnnounce();
 const { confirm } = useConfirmDialog();
 const metaTypes = useMetaTypes();
 
 const list = ref<DomainInfo[]>([]);
 const loading = ref(true);
+/** Échec du chargement, montré à la place de la liste (audit U-027). */
+const loadError = ref<unknown>(null);
 const busy = ref<string | null>(null);
 const reports = reactive<Record<string, DomainInstallReport>>({});
 
@@ -148,13 +162,29 @@ function actionLabel(d: DomainInfo): string {
 }
 
 async function load() {
+  loadError.value = null;
   try {
     list.value = await domainApi.list();
   } catch (e) {
-    notifyError(e, t("admin.domains.failed"));
+    loadError.value = e;
   } finally {
     loading.value = false;
   }
+}
+
+function retry() {
+  loading.value = true;
+  load();
+}
+
+/** Ce que l'installation a fait, et les autres paquets qui ne se mettent plus à jour (audit Q-047). */
+function doneText(d: DomainInfo, rep: DomainInstallReport): string {
+  return [
+    t("admin.domains.done", { name: text(d.title) || d.id }),
+    ...(rep.not_refreshed ?? []).map((r) =>
+      t("admin.domains.notRefreshed", { name: domainName(r.domain) }),
+    ),
+  ].join(". ");
 }
 
 /** Le rapport s'affiche sous le domaine sans être lu : il est annoncé (audit U-056). */
@@ -164,7 +194,7 @@ function announceReport(d: DomainInfo, rep: DomainInstallReport) {
     rep.errors.length
       ? t("admin.domains.errorsTitle")
       : rep.applied
-        ? t("admin.domains.done", { name })
+        ? doneText(d, rep)
         : t("admin.domains.simulated", { name }),
   );
 }
@@ -193,7 +223,8 @@ async function apply(d: DomainInfo) {
     reports[d.id] = rep;
     announceReport(d, rep);
     if (rep.applied) {
-      notifySuccess(t("admin.domains.done", { name }));
+      if (rep.not_refreshed?.length) notifyWarning(doneText(d, rep));
+      else notifySuccess(doneText(d, rep));
       metaTypes.invalidate();
       await load();
     }

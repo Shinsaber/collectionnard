@@ -70,12 +70,9 @@ func (h *Handler) notifyComment(r *http.Request, p *model.Proposal) {
 	if p.ReviewerID != nil {
 		users = append(users, *p.ReviewerID)
 	}
-	comments, err := h.Store.ListProposalComments(r.Context(), p.ID)
+	commenters, err := h.Store.ProposalCommenters(r.Context(), p.ID)
 	if err != nil {
 		slog.WarnContext(r.Context(), "notification recipients unknown", "proposal", p.ID, "err", err)
 	}
-	for _, c := range comments {
-		users = append(users, c.AuthorID)
-	}
-	h.notifyProposal(r, p, model.NotifyProposalComment, users...)
+	h.notifyProposal(r, p, model.NotifyProposalComment, append(users, commenters...)...)
 }

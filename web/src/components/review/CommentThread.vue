@@ -4,6 +4,7 @@
     data-test="comment-thread"
   >
     <AppSpinner v-if="loading" />
+    <LoadError v-else-if="error" inset :error="error" @retry="load" />
     <template v-else>
       <p v-if="comments.length === 0" class="text-sm text-muted">
         {{ t("reviews.comments.none") }}
@@ -64,9 +65,12 @@
               >
               <span class="ml-auto flex gap-1">
                 <template v-if="c.mine">
-                  <ElButton text size="small" @click="startEdit(c)">{{
-                    t("common.edit")
-                  }}</ElButton>
+                  <ElButton
+                    text
+                    size="small"
+                    @click="editGuard.beforeClose(() => startEdit(c))"
+                    >{{ t("common.edit") }}</ElButton
+                  >
                   <ElButton
                     text
                     size="small"
@@ -116,7 +120,7 @@
                 :aria-label="t('reviews.comments.editLabel')"
               />
               <div class="flex justify-end gap-2">
-                <ElButton size="small" @click="editingId = null">{{
+                <ElButton size="small" @click="editGuard.close()">{{
                   t("common.cancel")
                 }}</ElButton>
                 <ElButton size="small" type="primary" native-type="submit">{{
@@ -200,10 +204,14 @@
 import { computed, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { commentApi } from "@/api/client";
+import { useCloseGuard } from "@/composables/useCloseGuard";
 import { useConfirmDialog } from "@/composables/useConfirmDialog";
 import { useLang } from "@/composables/useLang";
+import { useLeaveGuard } from "@/composables/useLeaveGuard";
+import { useLoad } from "@/composables/useLoad";
 import { useNotify } from "@/composables/useNotify";
 import AppSpinner from "@/components/common/AppSpinner.vue";
+import LoadError from "@/components/common/LoadError.vue";
 import ReportDialog from "./ReportDialog.vue";
 import BlockButton from "./BlockButton.vue";
 import MarkdownBody from "./MarkdownBody.vue";
@@ -233,7 +241,6 @@ const { notifyError } = useNotify();
 const comments = ref<Comment[]>([]);
 const total = ref(0);
 const page = ref(1);
-const loading = ref(true);
 const body = ref("");
 const sending = ref(false);
 const closed = ref(props.target.comments_closed ?? false);
@@ -253,15 +260,23 @@ const closedLabel = computed(() =>
 );
 const editingId = ref<string | null>(null);
 const editBody = ref("");
+/** Texte du commentaire avant sa modification. */
+let editedBody = "";
+const editDirty = () =>
+  editingId.value !== null && editBody.value !== editedBody;
+const editGuard = useCloseGuard(editDirty, () => (editingId.value = null));
+useLeaveGuard(
+  () => body.value.trim() !== "" || editDirty(),
+  () => t("common.leaveGuard.unsent"),
+);
 const reportingId = ref<string | null>(null);
 
-async function load() {
-  loading.value = true;
-  try {
-    const res = await commentApi.list(props.targetKind, props.target.id, {
-      page: page.value,
-      per_page: PER_PAGE,
-    });
+const { loading, error, load } = useLoad(async () => {
+  const res = await commentApi.list(props.targetKind, props.target.id, {
+    page: page.value,
+    per_page: PER_PAGE,
+  });
+  return () => {
     comments.value = res.data;
     total.value = res.total;
     emit(
@@ -269,12 +284,8 @@ async function load() {
       res.data.filter((c) => !c.hidden_at && !c.deleted_at && !c.blocked)
         .length,
     );
-  } catch (e) {
-    notifyError(e);
-  } finally {
-    loading.value = false;
-  }
-}
+  };
+});
 
 async function send() {
   sending.value = true;
@@ -296,7 +307,7 @@ const isTrace = (c: Comment) =>
 
 function startEdit(c: Comment) {
   editingId.value = c.id;
-  editBody.value = c.body;
+  editBody.value = editedBody = c.body;
 }
 
 async function saveEdit(c: Comment) {

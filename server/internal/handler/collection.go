@@ -15,7 +15,6 @@ import (
 	"github.com/shinsaber/colec/internal/model"
 	"github.com/shinsaber/colec/internal/privacy"
 	"github.com/shinsaber/colec/internal/store"
-	"github.com/shinsaber/colec/internal/validator"
 )
 
 func (h *Handler) ListCollections(w http.ResponseWriter, r *http.Request) {
@@ -60,6 +59,9 @@ func (h *Handler) CreateCollection(w http.ResponseWriter, r *http.Request) {
 	}
 	if in.Name == "" {
 		respondValidationError(w, "name is required", nil)
+		return
+	}
+	if !h.checkGroupBy(w, r, in.GroupBy) {
 		return
 	}
 	if len(in.ItemTypeIDs) > 0 || in.DefaultSort != "" {
@@ -120,6 +122,9 @@ func (h *Handler) UpdateCollection(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		in.HiddenFields.Value = slices.Compact(slices.Sorted(slices.Values(in.HiddenFields.Value)))
+	}
+	if !h.checkGroupBy(w, r, in.GroupBy.Value) {
+		return
 	}
 	if in.ItemTypeIDs != nil || in.DefaultSort != nil {
 		draft := *col
@@ -239,10 +244,7 @@ func (h *Handler) AddItemToCollection(w http.ResponseWriter, r *http.Request) {
 		handleStoreError(w, r, err)
 		return
 	}
-	if vErr := validator.ValidateAttributes(ct.AttributesSchema, in.Attributes); vErr != nil {
-		respondValidationError(w, "attributes do not match the collection type schema", map[string]any{
-			"fields": validator.FormatValidationError(vErr),
-		})
+	if !validContext(w, ct, in.Attributes) || h.limitedLots(w, r, 1) {
 		return
 	}
 	// Allowed item types (empty = all); items already in the collection are not rechecked.
@@ -309,10 +311,7 @@ func (h *Handler) UpdateCollectionItem(w http.ResponseWriter, r *http.Request) {
 		handleStoreError(w, r, err)
 		return
 	}
-	if vErr := validator.ValidateAttributes(ct.AttributesSchema, in.Attributes); vErr != nil {
-		respondValidationError(w, "attributes do not match the collection type schema", map[string]any{
-			"fields": validator.FormatValidationError(vErr),
-		})
+	if !validContext(w, ct, in.Attributes) || h.limitedLots(w, r, 1) {
 		return
 	}
 
@@ -361,7 +360,7 @@ func validQuantity(w http.ResponseWriter, quantity int) bool {
 	return true
 }
 
-// respondLotError translates the errors of a split or a merge.
+// respondLotError translates the errors of an action on lots.
 func respondLotError(w http.ResponseWriter, r *http.Request, err error) {
 	switch {
 	case errors.Is(err, store.ErrInvalidQuantity):
@@ -371,6 +370,11 @@ func respondLotError(w http.ResponseWriter, r *http.Request, err error) {
 	case errors.Is(err, store.ErrNotMergeable):
 		respondError(w, http.StatusUnprocessableEntity, "lots_not_mergeable",
 			"only two different lots of the same item can be merged")
+	case errors.Is(err, store.ErrItemTypeNotAllowed):
+		respondError(w, http.StatusUnprocessableEntity, "item_type_not_allowed",
+			"the collection does not accept the type of one of the items")
+	case errors.Is(err, store.ErrLotLent):
+		respondError(w, http.StatusConflict, "lot_lent", "one of the lots is on loan: end its loans first")
 	default:
 		handleStoreError(w, r, err)
 	}
@@ -400,12 +404,12 @@ func (h *Handler) SplitCollectionLot(w http.ResponseWriter, r *http.Request) {
 			handleStoreError(w, r, err)
 			return
 		}
-		if vErr := validator.ValidateAttributes(ct.AttributesSchema, in.Attributes); vErr != nil {
-			respondValidationError(w, "attributes do not match the collection type schema", map[string]any{
-				"fields": validator.FormatValidationError(vErr),
-			})
+		if !validContext(w, ct, in.Attributes) {
 			return
 		}
+	}
+	if h.limitedLots(w, r, 1) {
+		return
 	}
 	lot, err := h.Store.SplitCollectionLot(r.Context(), col.ID, lotID, in.Quantity, in.Attributes)
 	if err != nil {
@@ -476,6 +480,9 @@ func (h *Handler) parseCollectionItemFilters(w http.ResponseWriter, r *http.Requ
 	// A specialized collection sorts and filters by the attributes of its only
 	// item type without filtering by type (P7-1b).
 	if !h.parseItemSearch(w, r, &f.ItemFilters, lotSortFields, col.SpecializedType()) {
+		return f, false
+	}
+	if !parseLotGroup(w, r, &f) {
 		return f, false
 	}
 	if q.Get("sort") == "" {
@@ -556,7 +563,7 @@ func (h *Handler) checkCollectionSettings(w http.ResponseWriter, r *http.Request
 // types changed) is ignored: the latest added come first.
 func (h *Handler) applyDefaultSort(r *http.Request, f *store.CollectionItemFilters, col *model.Collection) {
 	sort := col.DefaultSort
-	if sort == "" {
+	if sort == "" || (f.Group != nil && f.Group.Parent != nil) { // the lots of a parent follow their rank
 		return
 	}
 	if !strings.Contains(sort, itemquery.Prefix) {
@@ -574,6 +581,7 @@ func (h *Handler) applyDefaultSort(r *http.Request, f *store.CollectionItemFilte
 		return
 	}
 	if s, ok, err := itemquery.ParseSort(sort, props); ok && err == nil {
+		s.Lang = readerLang(r)
 		f.SortAttr = &s
 	}
 }

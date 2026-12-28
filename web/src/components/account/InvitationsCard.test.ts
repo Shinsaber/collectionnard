@@ -1,3 +1,4 @@
+import { expectLoadErrorThenRetry } from "../../../tests/loadError";
 import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
 import ElementPlus from "element-plus";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -47,7 +48,7 @@ async function mountCard(admin = false) {
 }
 const body = () => document.body;
 const rows = (w: Awaited<ReturnType<typeof mountCard>>) =>
-  w.findAll(".el-table__body-wrapper .el-table__row");
+  w.findAll('[data-test="invitation-row"]');
 const withdrawButtons = (w: Awaited<ReturnType<typeof mountCard>>) =>
   w.findAll('button[aria-label="Retirer l\'invitation"]');
 const linkInput = () =>
@@ -173,10 +174,11 @@ describe("InvitationsCard", () => {
     expect(api.list).toHaveBeenCalledTimes(1);
   });
 
-  it("signale l'échec du chargement", async () => {
-    api.list.mockRejectedValue(new Error("réseau"));
+  // Audit U-027 : un échec passait pour un état vide, sous un message éphémère.
+  it("une liste qui ne se charge pas le dit ; « Réessayer » recharge", async () => {
+    api.list.mockRejectedValueOnce(new Error("réseau"));
     const w = await mountCard();
-    expect(body().querySelector(".el-message--error")).not.toBeNull();
-    expect(w.text()).toContain("Aucune invitation");
+    await expectLoadErrorThenRetry(w.element, "Aucune invitation");
+    expect(rows(w)).toHaveLength(3);
   });
 });

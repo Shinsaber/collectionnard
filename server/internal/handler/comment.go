@@ -12,7 +12,7 @@ import (
 	"github.com/shinsaber/colec/internal/privacy"
 )
 
-// Comments (I-2, I-3, docs/phases/interactions.md): one thread per review or
+// Comments (I-2, I-3, docs/decisions.md § 6): one thread per review or
 // article. The thread of a review follows its visibility (a rating only has
 // none); in the thread of an anonymous review, its author is "the author of
 // the review", never named. The thread of an article exists once published.

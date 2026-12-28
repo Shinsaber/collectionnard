@@ -1,0 +1,6 @@
+# Vocabulaire commun des paquets (garde G17, docs/tests.md § 4, docs/domaines/commun.md) : une notion porte la même
+# clé et la même forme dans tous les paquets.
+#
+# Une ligne par écart connu : « paquet/type.clé : écart | lot qui le corrige ». La liste ne fait que diminuer :
+# corriger un écart oblige à retirer sa ligne, en ajouter une est une décision du mainteneur.
+# À la pose du garde (lot 1 de la version 1.0, 2026-12-22) : les types d'avant la remise à plat. Vide au lot 4.

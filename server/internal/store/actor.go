@@ -14,6 +14,7 @@ const (
 	OriginExternal = "external" // sources externes (ref = connecteur)
 	OriginProposal = "proposal" // proposition acceptée (ref = id)
 	OriginRevert   = "revert"   // retour à une version (ref = version)
+	OriginMerge    = "merge"    // fusion de doublons (ref = l'autre item)
 )
 
 // Actor is who writes in the catalog and why; the history triggers read it

@@ -60,9 +60,9 @@ func (m *MockStore) ReviewProposal(ctx context.Context, id uuid.UUID, status str
 	return nil, store.ErrNotFound
 }
 
-func (m *MockStore) AcceptCatalogProposal(ctx context.Context, id, reviewerID uuid.UUID, payload *model.CatalogExport, comment string) (*model.ImportReport, error) {
+func (m *MockStore) AcceptCatalogProposal(ctx context.Context, id, reviewerID uuid.UUID, payload *model.CatalogExport, seen *model.ProposalBase, comment string) (*model.ImportReport, error) {
 	if m.AcceptCatalogProposalFn != nil {
-		return m.AcceptCatalogProposalFn(ctx, id, reviewerID, payload, comment)
+		return m.AcceptCatalogProposalFn(ctx, id, reviewerID, payload, seen, comment)
 	}
 	return nil, store.ErrNotFound
 }
@@ -88,11 +88,25 @@ func (m *MockStore) EntitySnapshot(ctx context.Context, itemIDs, relationIDs []u
 	return &model.ProposalBase{Items: map[uuid.UUID]json.RawMessage{}, Relations: map[uuid.UUID]json.RawMessage{}}, nil
 }
 
-func (m *MockStore) ListProposalComments(ctx context.Context, proposalID uuid.UUID) ([]model.ProposalComment, error) {
-	if m.ListProposalCommentsFn != nil {
-		return m.ListProposalCommentsFn(ctx, proposalID)
+func (m *MockStore) ItemRefs(ctx context.Context, ids []uuid.UUID, lang string) ([]model.ProposalItemRef, error) {
+	if m.ItemRefsFn != nil {
+		return m.ItemRefsFn(ctx, ids, lang)
 	}
-	return []model.ProposalComment{}, nil
+	return nil, nil
+}
+
+func (m *MockStore) ListProposalComments(ctx context.Context, proposalID uuid.UUID, pg model.Pagination) ([]model.ProposalComment, int, error) {
+	if m.ListProposalCommentsFn != nil {
+		return m.ListProposalCommentsFn(ctx, proposalID, pg)
+	}
+	return []model.ProposalComment{}, 0, nil
+}
+
+func (m *MockStore) ProposalCommenters(ctx context.Context, proposalID uuid.UUID) ([]uuid.UUID, error) {
+	if m.ProposalCommentersFn != nil {
+		return m.ProposalCommentersFn(ctx, proposalID)
+	}
+	return nil, nil
 }
 
 func (m *MockStore) CreateProposalComment(ctx context.Context, proposalID, authorID uuid.UUID, body string) (*model.ProposalComment, error) {

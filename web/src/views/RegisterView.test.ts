@@ -120,6 +120,7 @@ describe("RegisterView", () => {
       username: "camille",
       email: "c@example.org",
       password: "longenough",
+      offline_copy: false,
     });
     // Phase 8, lot 5b : la session ouverte, son refresh token dans le cookie que la réponse a posé.
     expect(localStorage.getItem("colec-session")).toBe("u1");
@@ -170,10 +171,16 @@ describe("RegisterView, conditions d'utilisation", () => {
 
     await box.get('input[type="checkbox"]').setValue(true);
     expect(submit().attributes("disabled")).toBeUndefined();
+    // Audit C-029 : la copie hors ligne se demande à l'inscription ; la case n'est pas cochée d'avance.
+    const offline = wrapper.get<HTMLInputElement>(
+      '[data-test="offline-copy"] input[type="checkbox"]',
+    );
+    expect(offline.element.checked).toBe(false);
+    await offline.setValue(true);
     await wrapper.find("form").trigger("submit");
     await flushPromises();
     expect(api.register).toHaveBeenCalledWith(
-      expect.objectContaining({ terms_version: 3 }),
+      expect.objectContaining({ terms_version: 3, offline_copy: true }),
     );
   });
 

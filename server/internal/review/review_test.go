@@ -35,20 +35,26 @@ func TestRate(t *testing.T) {
 	if err != nil || got != 7.5 {
 		t.Fatalf("Rate = %v, %v", got, err)
 	}
+	// Un critère laissé de côté ne compte pas ; un 0 est une note.
+	for criteria, want := range map[string]float64{`{"story":8}`: 8, `{"story":8,"art":0}`: 4} {
+		if got, err := Rate(json.RawMessage(schema), json.RawMessage(criteria)); err != nil || got != want {
+			t.Errorf("Rate(%s) = %v, %v, want %v", criteria, got, err, want)
+		}
+	}
 	three := `{"type":"object","properties":{"a":{},"b":{},"c":{}}}`
 	if got, _ := Rate(json.RawMessage(three), json.RawMessage(`{"a":10,"b":10,"c":9}`)); got != 9.7 {
 		t.Errorf("arrondi à une décimale : %v", got)
 	}
 	for name, criteria := range map[string]string{
-		"critère manquant": `{"story":8}`,
-		"critère inconnu":  `{"story":8,"art":7,"sound":1}`,
-		"remplacé":         `{"story":8,"sound":1}`,
-		"hors échelle":     `{"story":11,"art":7}`,
-		"négatif":          `{"story":-1,"art":7}`,
-		"décimale":         `{"story":7.5,"art":7}`,
-		"pas un nombre":    `{"story":"8","art":7}`,
-		"pas un objet":     `[8,7]`,
-		"vide":             `{}`,
+		"critère inconnu": `{"story":8,"art":7,"sound":1}`,
+		"remplacé":        `{"story":8,"sound":1}`,
+		"hors échelle":    `{"story":11,"art":7}`,
+		"négatif":         `{"story":-1,"art":7}`,
+		"décimale":        `{"story":7.5,"art":7}`,
+		"pas un nombre":   `{"story":"8","art":7}`,
+		"pas un objet":    `[8,7]`,
+		"vide":            `{}`,
+		"nul":             `{"story":8,"art":null}`,
 	} {
 		if _, err := Rate(json.RawMessage(schema), json.RawMessage(criteria)); err == nil {
 			t.Errorf("%s : accepté", name)

@@ -2,6 +2,7 @@
   <div>
     <!-- Bureau / tablette : une colonne par attribut contextuel du type de collection. -->
     <div
+      v-if="!nested"
       class="hidden overflow-hidden rounded-2xl bg-surface shadow-card md:block"
     >
       <ElTable
@@ -10,7 +11,39 @@
         row-key="id"
         :empty-text="emptyText || t('collections.detail.empty')"
       >
+        <ElTableColumn
+          v-if="selection?.active"
+          width="60"
+          class-name="select-cell"
+          label-class-name="select-cell"
+        >
+          <template #header>
+            <input
+              type="checkbox"
+              class="size-5 accent-primary pointer-coarse:size-11"
+              :aria-label="t('batch.selectPage')"
+              :checked="pageChecked"
+              data-test="select-page"
+              @change="selection.togglePage(items)"
+            />
+          </template>
+          <template #default="{ row }">
+            <input
+              type="checkbox"
+              class="size-5 accent-primary pointer-coarse:size-11"
+              :aria-label="
+                t('batch.selectLot', { label: labelOf(row as CollectionItem) })
+              "
+              :checked="selection.has((row as CollectionItem).id)"
+              data-test="select-row"
+              @change="selection.toggle(row as CollectionItem)"
+            />
+          </template>
+        </ElTableColumn>
         <ElTableColumn width="68" class-name="cover-cell">
+          <template #header>
+            <span class="sr-only">{{ t("common.cover") }}</span>
+          </template>
           <template #default="{ row }">
             <ItemCover
               v-if="(row as CollectionItem).item"
@@ -88,17 +121,25 @@
             />
           </template>
         </ElTableColumn>
-        <ElTableColumn v-if="!readonly" width="120" align="right" fixed="right">
+        <ElTableColumn
+          v-if="!readonly && !selection?.active"
+          width="120"
+          align="right"
+          fixed="right"
+        >
+          <template #header>
+            <span class="sr-only">{{ t("common.actions") }}</span>
+          </template>
           <template #default="{ row }">
             <div class="flex justify-end gap-2">
-              <ElButton
-                text
-                circle
+              <button
+                type="button"
+                class="row-action"
                 :aria-label="t('collections.detail.editAttributes')"
                 @click="emit('edit', row as CollectionItem)"
               >
                 <i class="pi pi-pencil" aria-hidden="true"></i>
-              </ElButton>
+              </button>
               <LotActionsMenu
                 :lot="row as CollectionItem"
                 :label="labelOf(row as CollectionItem)"
@@ -111,75 +152,46 @@
       </ElTable>
     </div>
 
-    <!-- Mobile : cartes ; attributs renseignés en ligne, actions dans un menu. -->
-    <ul v-loading="loading" class="flex flex-col gap-2.5 md:hidden">
-      <li
+    <!-- Mobile : cartes ; attributs renseignés en ligne, actions dans un menu. Dans un groupe (`nested`) : des lignes, à
+         toute largeur, comme les relations d'une fiche. -->
+    <label
+      v-if="selection?.active && items.length"
+      class="flex min-h-11 items-center gap-3 text-sm"
+      :class="nested ? '' : 'mb-2.5 px-2.5 md:hidden'"
+    >
+      <input
+        type="checkbox"
+        class="size-6 accent-primary"
+        :checked="pageChecked"
+        @change="selection.togglePage(items)"
+      />
+      {{ t("batch.selectPage") }}
+    </label>
+    <ul
+      v-loading="loading"
+      class="flex flex-col"
+      :class="nested ? '' : 'gap-2.5 md:hidden'"
+    >
+      <LotCard
         v-for="ci in items"
         :key="ci.id"
-        class="flex gap-3 rounded-2xl bg-surface p-2.5 shadow-card"
-      >
-        <ItemCover
-          v-if="ci.item"
-          :item="ci.item"
-          :label="labelOf(ci)"
-          :width="48"
-        />
-        <div class="flex min-w-0 flex-1 flex-col justify-center gap-1.5">
-          <RouterLink
-            v-if="linkItems"
-            :to="`/items/${ci.item_id}`"
-            class="flex items-center text-[15px] font-bold leading-tight text-ink pointer-coarse:min-h-11"
-            >{{ labelOf(ci) }}</RouterLink
-          >
-          <span v-else class="text-[15px] font-bold leading-tight text-ink">{{
-            labelOf(ci)
-          }}</span>
-          <span
-            v-if="ci.quantity > 1"
-            class="self-start rounded-full bg-tint px-2 py-0.5 font-mono text-[11px] text-tint-ink"
-            >{{ t("collections.lots.copies", ci.quantity) }}</span
-          >
-          <LoanFlag :lot="ci" />
-          <GivenGiftsBlock
-            v-if="ci.gifts?.length"
-            :lot="ci"
-            @receive="(g) => emit('receiveGift', ci, g)"
-            @decline="(g) => emit('declineGift', ci, g)"
-          />
-          <ReservationBlock
-            v-if="reservable"
-            :lot="ci"
-            @reserve="(lot) => emit('reserve', lot)"
-          />
-          <dl
-            v-if="filledKeys(ci).length"
-            class="flex flex-wrap gap-x-3 gap-y-1 text-[13px]"
-          >
-            <div v-for="key in filledKeys(ci)" :key="key" class="flex gap-1">
-              <dt class="text-muted">{{ fieldLabel(schema, key, lang) }} :</dt>
-              <dd class="font-medium">{{ valueOf(ci, key) }}</dd>
-            </div>
-          </dl>
-          <GalleryThumbs
-            v-for="key in galleryKeys"
-            :key="key"
-            :urls="urlsOf(ci, key)"
-            :label="fieldLabel(schema, key, lang)"
-            :size="48"
-          />
-        </div>
-        <LotActionsMenu
-          v-if="!readonly"
-          class="self-center"
-          :lot="ci"
-          :label="labelOf(ci)"
-          :commands="['edit', ...menuCommands]"
-          @command="(cmd) => onCommand(cmd, ci)"
-        />
-      </li>
+        :lot="ci"
+        :schema="schema"
+        :link-items="linkItems"
+        :nested="nested"
+        :readonly="readonly"
+        :reservable="reservable"
+        :selection="selection"
+        :commands="menuCommands"
+        @command="(cmd) => onCommand(cmd, ci)"
+        @reserve="emit('reserve', ci)"
+        @receive-gift="(g) => emit('receiveGift', ci, g)"
+        @decline-gift="(g) => emit('declineGift', ci, g)"
+      />
       <li
         v-if="!loading && items.length === 0"
-        class="rounded-2xl bg-surface p-6 text-center text-sm text-muted shadow-card"
+        class="p-6 text-center text-sm text-muted"
+        :class="{ 'rounded-2xl bg-surface shadow-card': !nested }"
       >
         {{ emptyText || t("collections.detail.empty") }}
       </li>
@@ -207,7 +219,9 @@ import LoanFlag from "./LoanFlag.vue";
 import GivenGiftsBlock from "@/components/gifts/GivenGiftsBlock.vue";
 import ReservationBlock from "@/components/gifts/ReservationBlock.vue";
 import LotActionsMenu from "./LotActionsMenu.vue";
+import LotCard from "./LotCard.vue";
 import type { LotCommand } from "@/lib/lots";
+import type { LotSelection } from "@/composables/useLotSelection";
 import type { CollectionItem, GiftReservation } from "@/api/types";
 
 // Items d'une collection : colonnes / attributs tirés du schéma du CollectionType.
@@ -226,6 +240,10 @@ const props = withDefaults(
     lendable?: boolean;
     /** Liste de souhaits d'un ami (P7-4) : réservations et « Réserver ». */
     reservable?: boolean;
+    /** Sélection de plusieurs lots (version 1.0, lot 5) : une case par lot, à la place de ses actions. */
+    selection?: LotSelection;
+    /** Dans la carte d'un groupe (lot 6) : des lignes sans carte ni tableau. */
+    nested?: boolean;
   }>(),
   {
     readonly: false,
@@ -233,6 +251,8 @@ const props = withDefaults(
     emptyText: "",
     lendable: false,
     reservable: false,
+    selection: undefined,
+    nested: false,
   },
 );
 
@@ -250,6 +270,13 @@ const emit = defineEmits<{
 
 const { t } = useI18n();
 const { lang } = useLang();
+
+/** Tous les lots de la page sont cochés. */
+const pageChecked = computed(
+  () =>
+    props.items.length > 0 &&
+    props.items.every((ci) => props.selection?.has(ci.id)),
+);
 
 /** Attributs contextuels du type de collection, dans l'ordre du schéma (hors galeries). */
 const attrKeys = computed(() =>
@@ -296,9 +323,5 @@ function onCommand(cmd: LotCommand, ci: CollectionItem) {
     default:
       return emit("remove", ci);
   }
-}
-
-function filledKeys(ci: CollectionItem): string[] {
-  return attrKeys.value.filter((k) => valueOf(ci, k) !== "");
 }
 </script>

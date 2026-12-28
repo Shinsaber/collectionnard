@@ -17,7 +17,9 @@ vi.mock("@/api/client", () => ({
   collectionApi: { list: api.list, create: api.create },
   collectionTypeApi: { list: api.collectionTypes },
   itemTypeApi: { list: api.itemTypes },
-  relationTypeApi: { list: vi.fn() },
+  relationTypeApi: {
+    list: vi.fn().mockResolvedValue({ data: [], total: 0, total_pages: 1 }),
+  },
   reviewTypeApi: { list: vi.fn() },
   importExportApi: { importCollection: vi.fn() },
   extractApiError: () => ({ message: "" }),
@@ -57,6 +59,7 @@ function collection(
     hidden_fields: null,
     item_type_ids: [],
     default_sort: "",
+    group_by: null,
     created_at: "",
     updated_at: "",
   };
@@ -69,7 +72,7 @@ const page = <T>(data: T[]) => ({
   total_pages: 1,
 });
 
-async function mountView() {
+async function mountView(path = "/collections") {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
@@ -77,7 +80,7 @@ async function mountView() {
       { path: "/collections/:id", component: { template: "<div />" } },
     ],
   });
-  await router.push("/collections");
+  await router.push(path);
   const w = mount(CollectionsView, {
     global: { plugins: [ElementPlus, router] },
     attachTo: document.body,
@@ -194,6 +197,36 @@ describe("CollectionsView", () => {
     ]);
   });
 
+  // Audit C-035 : page et filtre étaient perdus au retour d'une collection.
+  it("lit et garde le type et la page dans l'adresse", async () => {
+    api.list.mockResolvedValue({
+      ...page([collection("c1", "Mes DVD", ownership, 1)]),
+      total: 45,
+      total_pages: 3,
+    });
+    const { w, router } = await mountView(
+      `/collections?type=${ownership.id}&page=2`,
+    );
+    expect(api.list).toHaveBeenCalledExactlyOnceWith({
+      page: 2,
+      per_page: 20,
+      collection_type_id: ownership.id,
+    });
+    await pick(w, 0, "Liste d'envies");
+    expect(router.currentRoute.value.query).toEqual({ type: wishlist.id });
+    expect(api.list).toHaveBeenCalledTimes(2);
+    w.findComponent({ name: "ElPagination" }).vm.$emit("current-change", 3);
+    await flushPromises();
+    expect(router.currentRoute.value.query).toEqual({
+      type: wishlist.id,
+      page: "3",
+    });
+    w.findAllComponents(ElSelect)[0]!.vm.$emit("update:modelValue", undefined);
+    await flushPromises();
+    expect(router.currentRoute.value.query).toEqual({});
+    expect(api.list).toHaveBeenLastCalledWith({ page: 1, per_page: 20 });
+  });
+
   it("sans collection, invite à en créer une", async () => {
     api.list.mockResolvedValue(page([]));
     const { w } = await mountView();
@@ -226,6 +259,7 @@ describe("CollectionsView", () => {
       description: "Albums franco-belges",
       item_type_ids: [],
       default_sort: "",
+      group_by: null,
     });
     expect(message()).toContain("Collection créée");
     expect(api.list).toHaveBeenCalledTimes(2);
@@ -265,11 +299,22 @@ describe("CollectionsView", () => {
     expect(router.currentRoute.value.path).toBe("/collections/c7");
   });
 
-  it("signale une liste indisponible", async () => {
-    api.list.mockRejectedValue(new Error("réseau"));
+  // Audit U-027 : un échec s'affichait « Aucune collection », avec l'invitation à en créer une.
+  it("une liste qui ne se charge pas ne passe pas pour vide ; « Réessayer » recharge", async () => {
+    api.list.mockRejectedValueOnce(new Error("réseau"));
+    api.list.mockResolvedValue(
+      page([collection("c1", "Mes mangas", ownership, 3)]),
+    );
     const { w } = await mountView();
-    expect(message()).toContain("Chargement impossible");
-    expect(w.find('[role="status"]').exists()).toBe(false);
+    expect(w.get('[data-test="load-error"]').text()).toContain(
+      "Chargement impossible",
+    );
+    expect(w.text()).not.toContain("Aucune collection");
+    expect(w.text()).not.toContain("0 collection");
+    await w.get('[data-test="load-retry"]').trigger("click");
+    await flushPromises();
+    expect(w.find('[data-test="load-error"]').exists()).toBe(false);
+    expect(w.findAll("ul > li")).toHaveLength(1);
   });
 
   it("charge quand même la liste si les types de collection manquent", async () => {

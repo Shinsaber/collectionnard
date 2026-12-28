@@ -103,11 +103,18 @@ func (m *MockStore) CheckInvitation(ctx context.Context, tokenHash string) (time
 	return time.Time{}, store.ErrNotFound
 }
 
-func (m *MockStore) RegisterWithInvitation(ctx context.Context, tokenHash, username, email, passwordHash string, termsVersion *int) (*model.User, error) {
+func (m *MockStore) RegisterWithInvitation(ctx context.Context, tokenHash, username, email, passwordHash string, termsVersion *int, offlineCopy bool) (*model.User, error) {
 	if m.RegisterWithInvitationFn != nil {
-		return m.RegisterWithInvitationFn(ctx, tokenHash, username, email, passwordHash, termsVersion)
+		return m.RegisterWithInvitationFn(ctx, tokenHash, username, email, passwordHash, termsVersion, offlineCopy)
 	}
 	return nil, store.ErrNotFound
+}
+
+func (m *MockStore) SetOfflineCopy(ctx context.Context, id uuid.UUID, enabled bool) error {
+	if m.SetOfflineCopyFn != nil {
+		return m.SetOfflineCopyFn(ctx, id, enabled)
+	}
+	return store.ErrNotFound
 }
 
 func (m *MockStore) CreatePasswordReset(ctx context.Context, userID uuid.UUID, tokenHash string, createdBy uuid.UUID, expiresAt time.Time) error {

@@ -7,13 +7,13 @@ import SchemaEnumLabels from "./SchemaEnumLabels.vue";
 type EnumLabels = Record<string, Record<string, string>>;
 
 // Valeurs du canal de diffusion (paquet tv) et leurs libellés.
-const broadcast = fixtures.find((f) => f.name === "Broadcast")!.schema
+const broadcaster = fixtures.find((f) => f.name === "Broadcaster")!.schema
   .properties as unknown as Record<
   string,
   { enum: string[]; "x-enum-labels": EnumLabels }
 >;
-const values = broadcast.type!.enum;
-const labels = broadcast.type!["x-enum-labels"];
+const values = broadcaster.kind!.enum;
+const labels = broadcaster.kind!["x-enum-labels"];
 
 function mountTable(modelValue: EnumLabels) {
   return mount(SchemaEnumLabels, {

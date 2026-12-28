@@ -47,7 +47,7 @@ services:
       retries: 5
 
   # Applique les migrations puis se termine (jamais de seed en production).
-  # Le propriétaire des tables migre ; il ouvre au serveur son propre rôle, colec_app (audit S-021, migration 041),
+  # Le propriétaire des tables migre ; il ouvre au serveur son propre rôle, colec_app (audit S-021),
   # ni superutilisateur ni propriétaire, avec POSTGRES_APP_PASSWORD.
   migrate:
     image: ghcr.io/shinsaber/collectionnard-server:${COLEC_VERSION:-latest}
@@ -69,6 +69,8 @@ services:
     # Une image de 25 mégapixels décodée pour ses vignettes occupe environ 100 Mio.
     mem_limit: ${SERVER_MEM_LIMIT:-1g}
     environment:
+      # Seuil où Go libère sa mémoire plus tôt, sous mem_limit (audit S-035) : à relever avec SERVER_MEM_LIMIT.
+      GOMEMLIMIT: ${SERVER_GOMEMLIMIT:-900MiB}
       PORT: "8080"
       DATABASE_URL: "postgres://colec_app:${POSTGRES_APP_PASSWORD}@postgres:5432/colec?sslmode=disable"
       JWT_SECRET: ${JWT_SECRET:?Définir JWT_SECRET (32 caractères minimum) dans .env (voir .env.example)}
@@ -82,7 +84,7 @@ services:
       UPLOAD_RATE_BYTES: ${UPLOAD_RATE_BYTES:-314572800}
       UPLOAD_STORAGE_QUOTA: ${UPLOAD_STORAGE_QUOTA:-1073741824}
       UPLOAD_PURGE_INTERVAL: ${UPLOAD_PURGE_INTERVAL:-24h}
-      MAX_IMPORT_SIZE: "20971520" # couvert par nginx (location = /api/v1/import)
+      MAX_IMPORT_SIZE: "20971520" # couvert par nginx (location des imports, web/nginx.conf)
       GRAPH_MAX_NODES: ${GRAPH_MAX_NODES:-500}
       EXTERNAL_USER_AGENT: ${EXTERNAL_USER_AGENT:-}
       MEMBER_INVITES: ${MEMBER_INVITES:-false}

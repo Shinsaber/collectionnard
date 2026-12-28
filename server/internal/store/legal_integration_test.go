@@ -32,7 +32,7 @@ func TestLegalDocuments(t *testing.T) {
 	if n, err := st.PublishLegalDocument(ctx, model.LegalNotice, model.LegalDocumentCreate{Body: body}, admin.ID); err != nil || n.Version != 1 {
 		t.Fatalf("notice: %v %+v", err, n)
 	}
-	// Migration 032 : « Sources et licences » est une sorte de texte comme les autres.
+	// « Sources et licences » est une sorte de texte comme les autres.
 	if s, err := st.PublishLegalDocument(ctx, model.LegalSources, model.LegalDocumentCreate{Body: body}, admin.ID); err != nil || s.Version != 1 {
 		t.Fatalf("sources: %v %+v", err, s)
 	}
@@ -91,7 +91,7 @@ func TestTermsAcceptance(t *testing.T) {
 		t.Fatal(err)
 	}
 	one := 1
-	if _, err := st.RegisterWithInvitation(ctx, "hash-terms", "camille", "camille@example.org", "pw", &one); err != nil {
+	if _, err := st.RegisterWithInvitation(ctx, "hash-terms", "camille", "camille@example.org", "pw", &one, false); err != nil {
 		t.Fatal(err)
 	}
 	pending(t, "camille", 0)

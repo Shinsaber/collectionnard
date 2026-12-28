@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ExternalNode } from "@/api/types";
 import { useMetaTypes } from "@/stores/metaTypes";
 import fixtures from "../../../tests/fixtures/seed-schemas.json";
+import { answerConfirm } from "../../../tests/messageBox";
 import { dragonBallPlan } from "../../../tests/fixtures/external-plan";
 
 vi.mock("@/api/client", () => ({
@@ -21,7 +22,7 @@ vi.mock("@/api/client", () => ({
 
 import ExternalNodeEditDialog from "./ExternalNodeEditDialog.vue";
 
-// Réimpression du tome 2 (Volume, paquet books) : numéro et titre requis, ISBN à motif.
+// Autre notice au numéro 2 (Volume, paquet books) : numéro et titre requis, ISBN à motif.
 const reprint = dragonBallPlan.nodes.find(
   (n) => n.key === "bnf:cb43462118n",
 ) as ExternalNode;
@@ -131,7 +132,11 @@ describe("ExternalNodeEditDialog", () => {
     const w = await openDialog();
     await type("Numéro", "5");
     button("Annuler").click();
-    expect(w.emitted("update:visible")).toEqual([[false]]);
+    // Version 1.0, lot 8 : une correction saisie ne se perd qu'après confirmation.
+    await answerConfirm(true);
+    await vi.waitFor(() =>
+      expect(w.emitted("update:visible")).toEqual([[false]]),
+    );
     expect(w.emitted("save")).toBeUndefined();
 
     await w.setProps({ visible: false });

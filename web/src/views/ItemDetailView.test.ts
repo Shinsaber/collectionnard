@@ -8,6 +8,8 @@ import { useLang } from "@/composables/useLang";
 import type { Item } from "@/api/types";
 import fixtures from "../../tests/fixtures/seed-schemas.json";
 import { answerConfirm } from "../../tests/messageBox";
+import { slowly } from "../../tests/slowApi";
+import ItemCollectionsCard from "@/components/item/ItemCollectionsCard.vue";
 import ItemDetailView from "./ItemDetailView.vue";
 
 const api = vi.hoisted(() => ({
@@ -19,6 +21,9 @@ const api = vi.hoisted(() => ({
   mine: vi.fn(),
 }));
 const relationApi = vi.hoisted(() => ({ delete: vi.fn() }));
+const apiError = vi.hoisted(() => ({
+  value: { message: "" } as { message: string; mergedInto?: string },
+}));
 vi.mock("@/api/client", () => ({
   itemApi: api,
   relationApi,
@@ -27,7 +32,7 @@ vi.mock("@/api/client", () => ({
   relationTypeApi: { list: api.listTypes },
   reviewApi: { summary: api.summary, mine: api.mine },
   articleApi: { list: () => Promise.resolve({ data: [], total: 0 }) },
-  extractApiError: () => ({ message: "" }),
+  extractApiError: () => apiError.value,
 }));
 // Sections d'avis et d'articles chargées à la demande (`defineAsyncComponent`) : un bouchon par nom
 // ne les remplace pas, et leur `import()` se résolvait après la fin du fichier (« Vite module runner
@@ -73,6 +78,7 @@ const stubs = {
   ItemCover: true,
   ItemCollectionsCard: true,
   RelationTree: true,
+  BatchAddDialog: true,
   ItemGallery: true,
   AddToCollectionDialog: true,
   RelationCreateDialog: true,
@@ -232,6 +238,22 @@ describe("ItemDetailView", () => {
     expect(w.find("h1").exists()).toBe(true);
   });
 
+  // Version 1.0, lot 7 : l'adresse d'un doublon fusionné mène à la fiche gardée.
+  it("mène à la fiche qui a remplacé un item fusionné", async () => {
+    apiError.value = { message: "", mergedInto: "i2" };
+    api.get.mockRejectedValue(new Error("404"));
+    const own = memoryRouter();
+    await own.push("/items/i1");
+    const w = mount(ItemDetailView, {
+      props: { id: "i1" },
+      global: { plugins: [ElementPlus, own], stubs },
+    });
+    await flushPromises();
+    apiError.value = { message: "" };
+    expect(own.currentRoute.value.path).toBe("/items/i2");
+    expect(w.find('[data-test="load-error"]').exists()).toBe(false);
+  });
+
   it("signale un item introuvable sans afficher de fiche", async () => {
     api.get.mockRejectedValue(new Error("404"));
     const w = mount(ItemDetailView, {
@@ -288,6 +310,32 @@ describe("ItemDetailView — en-tête A2", () => {
       expect.objectContaining({ part_of: true }),
     );
     expect(w.find('[data-test="part-of"]').text()).toContain("Kana");
+  });
+
+  // Audit U-027 : la fiche précédente restait affichée, sous l'adresse de celle qui ne se charge pas.
+  it("d'une fiche à une autre qui ne se charge pas : l'échec est dit, sans la fiche précédente", async () => {
+    api.relations.mockResolvedValue(page([]));
+    const w = await mountDetail({ name: "Glénat" });
+    expect(w.find("h1").text()).toBe("Glénat");
+    api.get.mockRejectedValueOnce(new Error("réseau"));
+    await w.setProps({ id: "e0000000-0000-0000-0000-000000000502" });
+    await flushPromises();
+    expect(w.find("h1").exists()).toBe(false);
+    expect(w.find('[data-test="load-error"]').exists()).toBe(true);
+  });
+
+  // Audit U-027 : un échec comptait « 0 » et proposait l'ajout, comme si l'item n'était dans aucune collection.
+  it("mes collections qui ne se chargent pas : l'onglet ne compte pas 0, la carte reçoit l'échec et recharge", async () => {
+    api.relations.mockResolvedValue(page([]));
+    api.collections.mockRejectedValueOnce(new Error("réseau"));
+    const w = await mountDetail({ name: "Glénat" });
+    const card = () => w.findComponent(ItemCollectionsCard);
+    expect(card().props("error")).toBeInstanceOf(Error);
+    expect(w.text()).not.toContain("Dans vos collections · 0");
+    card().vm.$emit("retry");
+    await flushPromises();
+    expect(card().props("error")).toBeNull();
+    expect(w.text()).toContain("Dans vos collections ·");
   });
 
   it("déduit l'appartenance des relations x-completeness et ouvre l'onglet des collections", async () => {
@@ -617,5 +665,47 @@ describe("ItemDetailView — actions sur les relations", () => {
     w.findComponent({ name: "RelationCreateDialog" }).vm.$emit("created");
     await flushPromises();
     expect(message("error")).toBe("Relations indisponibles");
+  });
+
+  // Audit Q-040 : la fiche A s'affichait sous l'adresse de B.
+  it("passée à une autre fiche, ignore la réponse tardive de la première", async () => {
+    const w = await mountDetail({ name: "Glénat" });
+    const slow = slowly(api.get);
+    await w.setProps({ id: "a" });
+    await w.setProps({ id: "b" });
+    await slow.answer(1, { ...item({ name: "Fiche B" }), id: "b" });
+    expect(w.get("h1").text()).toContain("Fiche B");
+    await slow.answer(0, { ...item({ name: "Fiche A" }), id: "a" });
+    expect(w.get("h1").text()).toContain("Fiche B");
+    expect(api.collections).not.toHaveBeenCalledWith("a");
+  });
+
+  it("garde les relations et les notes de la fiche affichée", async () => {
+    const w = await mountDetail({ name: "Glénat" });
+    const relation = (id: string) => ({
+      id,
+      relation_type_id: "rt",
+      source_item_id: "x",
+      target_item_id: "y",
+      attributes: {},
+    });
+    api.get.mockImplementation(async (id: string) => ({
+      ...item({ name: id }),
+      id,
+    }));
+    const slow = slowly(api.relations);
+    await w.setProps({ id: "a" });
+    await flushPromises();
+    await w.setProps({ id: "b" });
+    await flushPromises();
+    // Deux lectures par fiche : une page, et l'appartenance.
+    await slow.answer(2, page([relation("rb")]));
+    await slow.answer(3, page([]));
+    await slow.answer(0, page([relation("ra"), relation("ra2")]));
+    await slow.answer(1, page([]));
+    const tree = w.findComponent({ name: "RelationTree" });
+    expect(
+      (tree.props("relations") as { id: string }[]).map((r) => r.id),
+    ).toEqual(["rb"]);
   });
 });

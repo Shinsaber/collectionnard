@@ -1,14 +1,14 @@
 # Registre des activités de traitement — modèle
 
 Registre de l'article 30 du RGPD, sur le plan du modèle simplifié de la CNIL (une fiche par activité), prérempli pour
-une instance de Collectionnard telle qu'à la fin de la Phase 8 ([`exploitation.md`](../exploitation.md) § 10).
+une instance de Collectionnard ([`exploitation.md`](../exploitation.md) § 10).
 **Copier ce fichier hors du dépôt avant de le remplir** : il nomme l'éditeur. Les passages entre crochets sont à
 compléter ; le reste se relit et se corrige si l'instance diffère (réglages, version, prestataires). À tenir à jour à
 chaque changement de ce que l'instance collecte ; à montrer à la CNIL si elle le demande.
 
 Sources de ce préremplissage : `server/internal/store/testdata/personal_data.txt` (carte des données personnelles,
-garde G16), `web/src/lib/storage.ts` (stockages du navigateur), durées des décisions 7, 13 et 14
-([`ouverture-publique.md`](../phases/ouverture-publique.md) § 3).
+garde G16), `web/src/lib/storage.ts` (stockages du navigateur), durées de conservation
+([`cadre-legal.md`](../cadre-legal.md) § 3 ; décisions 7, 13 et 14 de [`decisions.md`](../decisions.md) § 11).
 
 ## Responsable du traitement
 
@@ -57,12 +57,13 @@ Mesures de sécurité communes à toutes les fiches (« Mesures » ci-dessous le
 - **Accès** : rôles (`user`, `contributor`, `moderator`, `admin`) contrôlés par le serveur à chaque requête ; base et
   journaux lisibles par l'exploitant seul (pas de port publié, accès SSH par clé) ; [nombre] administrateurs.
 - **Authentification** : mots de passe en empreintes bcrypt, huit caractères au moins ; jeton d'accès de 15 minutes
-  gardé en mémoire ; session dans un cookie `HttpOnly`, `Secure`, `SameSite=Strict`, limité à `/api/v1/auth`, 30 jours
-  au plus ; limites de débit des connexions.
+  gardé en mémoire ; session dans un cookie `HttpOnly`, `Secure`, `SameSite=Strict`, limité à `/api/v1/auth`,
+  périmée après 30 jours sans renouvellement ; limites de débit des connexions.
 - **Transport** : HTTPS seul, HSTS ; en-têtes de sécurité (CSP sans origine tierce, `Referrer-Policy: no-referrer`).
-- **Logiciel** : conteneurs sans privilèges, images épinglées par empreinte, dépendances suivies (Dependabot),
-  vulnérabilités vérifiées à chaque version (`govulncheck`, binaire de l'image, `npm audit`), audits de sécurité du
-  code (`docs/audits/`), [date du dernier `/audit tout`].
+- **Logiciel** : conteneurs sans privilèges, images épinglées par empreinte, images et actions de CI suivies par
+  Dependabot ; vulnérabilités recherchées par la CI (`govulncheck` sur le code et sur le binaire de l'image,
+  `npm audit`, Trivy sur les images) ; audits de sécurité du code ([`decisions.md`](../decisions.md) § 13),
+  [date du dernier].
 - **Traçabilité** : journal de modération en ajout seul (déclencheur), historique du catalogue, traces
   d'identification (fiche 6).
 - **Continuité** : sauvegardes chiffrées hors du serveur, restauration essayée chaque mois (fiche 8).
@@ -75,11 +76,11 @@ Mesures de sécurité communes à toutes les fiches (« Mesures » ci-dessous le
 | Finalité | Créer et gérer le compte d'un membre : inscription sur invitation, connexion et sessions, rôle, acceptation des conditions d'utilisation, désactivation par la modération, suppression |
 | Base légale | Exécution du contrat (conditions d'utilisation) |
 | Personnes concernées | Membres (15 ans au moins, déclaré à l'inscription) ; personnes invitées |
-| Données | Identification : nom d'utilisateur, adresse électronique, empreinte du mot de passe, rôle, dates de création et de modification ; version et date des conditions acceptées ; état et motif d'une désactivation ; invitations (qui a invité qui, quand) ; liens de réinitialisation du mot de passe (empreinte du jeton) ; sessions (empreinte du jeton, expiration) |
+| Données | Identification : nom d'utilisateur, adresse électronique, empreinte du mot de passe, rôle, dates de création et de modification ; version et date des conditions acceptées ; état et motif d'une désactivation ; invitations (qui a invité qui, quand) ; liens de réinitialisation du mot de passe (empreinte du jeton) ; sessions (empreinte du jeton, expiration) ; date du dernier nouveau mot de passe, qui périme les jetons d'accès antérieurs |
 | Source | Le membre ; l'administrateur pour un compte qu'il crée |
 | Destinataires | Administrateurs ; le membre lui-même (export de son compte) |
 | Transferts hors UE | Aucun |
-| Durées | Tant que le compte existe ; compte désactivé : jusqu'à sa suppression par un admin ou à une demande d'effacement ; invitations : 3 mois après expiration, 1 an après usage ; liens de réinitialisation : 30 jours après usage ou expiration ; sessions : 30 jours au plus ; compte supprimé : fiche 6, et son nom d'utilisateur réservé 1 an pour qu'aucun autre membre ne le reprenne (intérêt légitime, audit S-023 ; table `reserved_usernames`, nom seul), libéré plus tôt par un admin à la demande de l'ancien titulaire |
+| Durées | Tant que le compte existe ; compte désactivé : jusqu'à sa suppression par un admin ou à une demande d'effacement ; invitations : 3 mois après expiration, 1 an après usage ; liens de réinitialisation : 30 jours après usage ou expiration ; sessions : 30 jours sans renouvellement ; compte supprimé : fiche 6, et son nom d'utilisateur réservé 1 an pour qu'aucun autre membre ne le reprenne (intérêt légitime ; table `reserved_usernames`, nom seul), libéré plus tôt par un admin à la demande de l'ancien titulaire |
 | Mesures | Communes ; jetons d'invitation et de réinitialisation montrés une fois, seule leur empreinte est gardée ; suppression immédiate du compte par le membre, mot de passe demandé |
 
 ## 2. Collections et vie entre membres
@@ -94,7 +95,7 @@ Mesures de sécurité communes à toutes les fiches (« Mesures » ci-dessous le
 | Source | Le membre |
 | Destinataires | Le membre ; les autres membres, amis ou visiteurs selon ses réglages de visibilité ; administrateurs (exploitation) |
 | Transferts hors UE | Aucun |
-| Durées | Tant que le compte existe, sauf : notifications lues 6 mois, non lues 1 an (500 au plus par membre) ; liens d'ami et de partage révoqués 30 jours ; à la suppression du compte, tout part avec lui (un prêt chez un autre membre garde le nom figé de l'emprunteur) |
+| Durées | Tant que le compte existe, sauf : notifications lues 6 mois, non lues 1 an (500 au plus par membre) ; liens d'ami effacés dès leur usage ou leur révocation, au plus tard 30 jours après leur expiration sinon ; liens de partage révoqués 30 jours ; à la suppression du compte, tout part avec lui (un prêt chez un autre membre garde le nom figé de l'emprunteur) |
 | Mesures | Communes ; filtre de confidentialité côté serveur pour toute lecture par un autre que le propriétaire ; une réservation de cadeau n'est jamais montrée au propriétaire de la liste avant sa remise ; images servies sous des adresses non devinables ; plafonds d'envoi d'images (60 par heure, 300 Mio par heure, 1 Gio en tout par membre) |
 
 ## 3. Publications des membres
@@ -105,9 +106,9 @@ Mesures de sécurité communes à toutes les fiches (« Mesures » ci-dessous le
 | Finalité | Publier des avis notés, des commentaires, des articles et des réactions sur les fiches du catalogue |
 | Base légale | Exécution du contrat |
 | Personnes concernées | Membres auteurs ; membres qui réagissent |
-| Données | Texte, note, critères, langue, visibilité (privé, membres, anonyme, public), dates ; réactions ; état de modération |
+| Données | Texte, note, critères, langue, visibilité (privé, amis, membres, anonyme, public), dates ; réactions ; état de modération |
 | Source | Le membre |
-| Destinataires | Selon la visibilité choisie : membres ou tout visiteur ; un avis anonyme ne montre jamais son auteur, administrateurs compris ; modérateurs (fiche 5) |
+| Destinataires | Selon la visibilité choisie : amis, membres ou tout visiteur ; un avis anonyme ne montre son auteur à aucun lecteur ; modérateurs et administrateurs pour un contenu signalé, auteur d'un avis anonyme compris (fiche 5) |
 | Transferts hors UE | Aucun |
 | Durées | Tant que le compte existe ; à la suppression, effacées ou anonymisées au choix du membre (anonymisées, plus rien ne les relie entre elles) |
 | Mesures | Communes ; Markdown restreint, nettoyé en liste blanche ; limites de débit par heure et par compte |
@@ -139,7 +140,7 @@ Mesures de sécurité communes à toutes les fiches (« Mesures » ci-dessous le
 | Source | Le signaleur ; la modération |
 | Destinataires | Modérateurs et administrateurs ; l'auteur du contenu (décision motivée, sans le nom du modérateur ni du signaleur) ; le signaleur (suite donnée) ; autorités sur réquisition |
 | Transferts hors UE | Aucun |
-| Durées | Signalements clos : 1 an ; journal de modération (copies comprises) et contestations décidées : 2 ans ; signalement ouvert : jusqu'à sa décision. Un profil signalé ou masqué reste rattaché à son compte (nom affiché, présentation, avatar) les mêmes durées, même après la suppression du compte : preuve de la décision (intérêt légitime ; décision du 2026-12-22, audit C-024) |
+| Durées | Signalements clos : 1 an ; journal de modération (copies comprises) et contestations décidées : 2 ans ; signalement ouvert : jusqu'à sa décision. Un profil signalé ou masqué reste rattaché à son compte (nom affiché, présentation, avatar) les mêmes durées, même après la suppression du compte : preuve de la décision (intérêt légitime ; décision du 2026-12-22) |
 | Mesures | Communes ; journal en ajout seul ; anti-robot sans tiers (preuve de travail) pour le formulaire public ; limites de débit |
 
 ## 6. Conservation des données d'identification
@@ -150,11 +151,11 @@ Mesures de sécurité communes à toutes les fiches (« Mesures » ci-dessous le
 | Finalité | Permettre l'identification de l'auteur d'un contenu à la demande de l'autorité judiciaire (LCEN, art. 6 ; décret n° 2021-1362) |
 | Base légale | Obligation légale (RGPD, art. 6, 1, c) ; l'emporte sur l'effacement (art. 17, 3, b) |
 | Personnes concernées | Membres auteurs de contenus ; membres dont le compte est fermé |
-| Données | Pour chaque création, modification ou suppression d'un contenu (compte, profil, avis, commentaire, article, proposition, image, fiche ou relation du catalogue) et chaque changement d'adresse électronique ou de mot de passe (par le membre ou par un lien de réinitialisation) : compte et nom du moment, contenu, nature de l'opération, adresse IP, date et heure, adresse remplacée pour un changement d'adresse ; d'un compte fermé : identifiant, nom d'utilisateur, adresse électronique, dates, conditions acceptées, empreinte du dernier mot de passe |
+| Données | Pour chaque création, modification ou suppression d'un contenu (compte, profil, avis, commentaire, article, proposition, image, fiche ou relation du catalogue, import) et chaque changement d'adresse électronique ou de mot de passe (par le membre ou par un lien de réinitialisation) : compte et nom du moment, contenu, nature de l'opération, adresse IP, date et heure, adresse remplacée pour un changement d'adresse ; d'un compte fermé : identifiant, nom d'utilisateur, adresse électronique, dates de création et de fermeture, conditions acceptées (version et date), auteur de la fermeture |
 | Source | Le membre ; le serveur (adresse IP) |
 | Destinataires | Exploitant seul (lecture en base, aucune route ne les expose) ; autorité judiciaire sur réquisition (fiche 9) ; le membre pour ses propres traces (export) |
 | Transferts hors UE | Aucun |
-| Durées | Traces : 1 an ; empreinte du mot de passe d'un compte fermé : 1 an ; nom et adresse électronique d'un compte fermé : 5 ans (identité civile, décret, art. 2) |
+| Durées | Traces : 1 an ; nom d'utilisateur d'un compte fermé : 1 an (décret, art. 3) ; son adresse électronique et ses autres données : 5 ans (identité civile, art. 2) |
 | Mesures | Communes ; tables à part, sans clé étrangère, purgées chaque jour à échéance ; port source non relevé (non exigé d'un hébergeur, minimisation) |
 
 ## 7. Sécurité du service
@@ -165,11 +166,11 @@ Mesures de sécurité communes à toutes les fiches (« Mesures » ci-dessous le
 | Finalité | Protéger le service : journaux techniques, limites de débit, détection des abus, diagnostic des erreurs |
 | Base légale | Intérêt légitime (sécurité du service et des données) |
 | Personnes concernées | Membres et visiteurs |
-| Données | Journaux d'accès (adresse IP, date, méthode, chemin sans paramètres, statut, taille, durée) ; compteurs des limites de débit, en mémoire ; journal d'une suppression de compte (identifiant du compte, choix d'effacer) |
+| Données | Journaux d'accès (adresse IP, date, méthode, chemin sans paramètres, statut, taille, durée, navigateur déclaré : `User-Agent`) ; compteurs des limites de débit, en mémoire ; journal d'une suppression de compte (identifiant du compte, choix d'effacer, par un admin ou non) et de la libération d'un nom réservé (nom, identifiant de l'admin) |
 | Source | Le serveur |
 | Destinataires | Exploitant seul |
 | Transferts hors UE | Aucun |
-| Durées | 6 mois (un fichier par jour, purgé chaque jour ; recommandation de la CNIL : de six mois à un an) ; compteurs : une heure ou un jour |
+| Durées | 6 mois (un fichier par jour, purgé chaque jour ; recommandation de la CNIL : de six mois à un an) ; compteurs : d'une minute à un jour |
 | Mesures | Communes ; ni paramètres de requête ni `Referer` au journal (jetons) ; journaux hors des sauvegardes |
 
 ## 8. Sauvegardes

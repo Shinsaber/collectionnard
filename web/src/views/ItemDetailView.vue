@@ -1,6 +1,6 @@
 <template>
   <AppSpinner v-if="loading" />
-  <div v-else-if="item" class="flex flex-col gap-7">
+  <div v-else-if="item && !loadError" class="flex flex-col gap-7">
     <ItemBreadcrumb :item="item" :title="title" />
 
     <!-- En-tête : couverture, type et collections, titre, appartenance, tags, actions -->
@@ -49,12 +49,11 @@
             @click="openTab('collections')"
           >
             {{
-              itemCollections.length
-                ? t(
-                    "items.detail.inCollections",
-                    collectionCount(itemCollections),
-                  )
-                : t("items.detail.inNoCollection")
+              mine.error
+                ? t("items.detail.inYourCollections")
+                : mine.count
+                  ? t("items.detail.inCollections", mine.count)
+                  : t("items.detail.inNoCollection")
             }}
           </button>
         </div>
@@ -110,6 +109,7 @@
             :item-id="item.id"
             :item-label="title"
             @edit="editDialogVisible = true"
+            @merged="loadItem(item.id)"
           />
         </div>
       </div>
@@ -126,14 +126,14 @@
         >
           <div class="flex flex-col gap-3.5">
             <h2 class="sr-only">{{ t("items.detail.relations") }}</h2>
-            <ElButton
-              v-if="auth.canEditCatalog"
-              class="self-end"
-              @click="relationActions.createVisible = true"
-            >
-              <i class="pi pi-plus mr-2" aria-hidden="true"></i>
-              {{ t("items.detail.createRelation") }}
-            </ElButton>
+            <RelationsToolbar
+              :item="item"
+              :relations="relations"
+              :total="relationsTotal"
+              :can-edit="auth.canEditCatalog"
+              @create="relationActions.createVisible = true"
+              @added="relationActions.onPage(relationsPage)"
+            />
             <p
               v-if="relations.length === 0"
               class="rounded-2xl bg-surface p-5 text-sm text-muted shadow-card"
@@ -162,12 +162,14 @@
         </ElTabPane>
         <ElTabPane
           name="collections"
-          :label="`${t('items.detail.inYourCollections')} · ${collectionCount(itemCollections)}`"
+          :label="`${t('items.detail.inYourCollections')} · ${mine.error ? '?' : mine.count}`"
         >
           <ItemCollectionsCard
             bare
-            :memberships="itemCollections"
+            :memberships="mine.memberships"
+            :error="mine.error"
             @add="addToCollectionVisible = true"
+            @retry="mine.load(item.id)"
           />
         </ElTabPane>
         <ElTabPane
@@ -213,8 +215,8 @@
     <AddToCollectionDialog
       v-model:visible="addToCollectionVisible"
       :item="item"
-      :memberships="itemCollections"
-      @added="loadCollections(item.id)"
+      :memberships="mine.memberships"
+      @added="mine.load(item.id)"
     />
     <RelationCreateDialog
       v-model:visible="relationActions.createVisible"
@@ -251,11 +253,13 @@ import { useI18n } from "vue-i18n";
 import AppSpinner from "@/components/common/AppSpinner.vue";
 import LoadError from "@/components/common/LoadError.vue";
 import ItemBreadcrumb from "@/components/item/ItemBreadcrumb.vue";
-import { itemApi } from "@/api/client";
+import { useRouter } from "vue-router";
+import { extractApiError, itemApi } from "@/api/client";
 import { useAuthStore } from "@/stores/auth";
 import { useLang } from "@/composables/useLang";
 import { usePageTitle } from "@/composables/usePageTitle";
 import { useItemCollections } from "@/composables/useItemCollections";
+import { useLoad } from "@/composables/useLoad";
 import { useQueryState } from "@/composables/useQueryState";
 import {
   MOBILE_QUERY,
@@ -280,10 +284,10 @@ import ItemHistoryCard from "@/components/item/ItemHistoryCard.vue";
 import ItemAttributes from "@/components/item/ItemAttributes.vue";
 import ItemMoreMenu from "@/components/item/ItemMoreMenu.vue";
 import AddToCollectionDialog from "@/components/item/AddToCollectionDialog.vue";
-import { collectionCount } from "@/lib/lots";
 import RelationCreateDialog from "@/components/item/RelationCreateDialog.vue";
 import RelationEditDialog from "@/components/item/RelationEditDialog.vue";
 import RelationTree from "@/components/item/RelationTree.vue";
+import RelationsToolbar from "@/components/item/RelationsToolbar.vue";
 // Avis et articles à la demande (audit Q-021).
 import { ArticleSection, ReviewSection } from "@/components/review/lazy";
 import ReviewHeaderSummary from "@/components/review/ReviewHeaderSummary.vue";
@@ -292,6 +296,7 @@ import type { Item } from "@/api/types";
 const props = defineProps<{ id: string }>();
 const { t } = useI18n();
 const auth = useAuthStore();
+const router = useRouter();
 const { lang } = useLang();
 const isMobile = useMediaQuery(MOBILE_QUERY);
 
@@ -307,13 +312,10 @@ const {
   load: fetchRelations,
   remove: forgetRelation,
 } = useItemRelations();
-const { memberships: itemCollections, load: loadCollections } =
-  useItemCollections();
+// Mes collections qui contiennent l'item.
+const mine = reactive(useItemCollections());
 // Notes du premier bloc et compteur des actualités (composables/useItemReviews).
 const reviews = reactive(useItemReviews());
-const loading = ref(true);
-/** Échec du chargement, montré à la place de la page (audit U-027). */
-const loadError = ref<unknown>(null);
 
 const editDialogVisible = ref(false);
 const addToCollectionVisible = ref(false);
@@ -367,21 +369,27 @@ const relationActions = reactive(
   ),
 );
 
-async function loadItem(id: string) {
-  loading.value = true;
-  loadError.value = null;
+// Un échec se montre à la place de la page (audit U-027) ; la réponse d'une fiche quittée se perd (Q-040).
+const {
+  loading,
+  error: loadError,
+  load: loadItem,
+} = useLoad(async (id: string) => {
   try {
     const [i] = await Promise.all([itemApi.get(id), fetchRelations(id)]);
-    item.value = i;
-    historyVersion.value++;
-    loadCollections(id);
-    reviews.load(id);
+    return () => {
+      item.value = i;
+      historyVersion.value++;
+      mine.load(id);
+      reviews.load(id);
+    };
   } catch (e) {
-    loadError.value = e;
-  } finally {
-    loading.value = false;
+    // Fiche fusionnée dans une autre : son ancienne adresse y mène.
+    const kept = extractApiError(e).mergedInto;
+    if (kept) return () => router.replace(`/items/${kept}`);
+    throw e;
   }
-}
+});
 
 onMounted(() => loadItem(props.id));
 watch(

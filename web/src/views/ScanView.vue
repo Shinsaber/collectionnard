@@ -16,6 +16,14 @@
         <ElButton v-if="entries.length" text @click="entries = []">
           {{ t("scan.clear") }}
         </ElButton>
+        <ElButton
+          v-if="found.length > 1"
+          data-test="scan-add-all"
+          @click="batchVisible = true"
+        >
+          <i class="pi pi-list-check mr-2" aria-hidden="true"></i>
+          {{ t("batch.addSelection") }}…
+        </ElButton>
         <ElButton type="primary" size="large" @click="scannerOpen = true">
           <i class="pi pi-barcode mr-2" aria-hidden="true"></i>
           {{ t("scan.start") }}
@@ -127,6 +135,11 @@
       @update:visible="(v) => !v && (addTarget = null)"
       @added="refreshMemberships(addTarget!)"
     />
+    <BatchAddDialog
+      v-model:visible="batchVisible"
+      :candidates="found"
+      @added="refreshAll"
+    />
     <ItemEditDialog
       v-model:visible="createVisible"
       :item="null"
@@ -152,6 +165,8 @@ import PageHeader from "@/components/common/PageHeader.vue";
 import BarcodeScannerDialog from "@/components/common/BarcodeScannerDialog.vue";
 import ItemCover from "@/components/item/ItemCover.vue";
 import AddToCollectionDialog from "@/components/item/AddToCollectionDialog.vue";
+import BatchAddDialog from "@/components/collection/BatchAddDialog.vue";
+import { candidatesOf } from "@/lib/batch";
 import { collectionCount } from "@/lib/lots";
 import ItemEditDialog from "@/components/item/ItemEditDialog.vue";
 import {
@@ -174,6 +189,14 @@ const entries = ref<Entry[]>(readScanEntries());
 watch(entries, saveScanEntries, { deep: true });
 const latest = computed(() => entries.value[0]);
 const scannerOpen = ref(false);
+/** Items trouvés, à ajouter d'un coup ; dans l'ordre où ils ont été scannés (la liste montre le dernier en tête). */
+const found = computed(() =>
+  candidatesOf(
+    entries.value.flatMap((e) => e.items.map((h) => h.item)).reverse(),
+    lang.value,
+  ),
+);
+const batchVisible = ref(false);
 const addTarget = ref<Hit | null>(null);
 const createVisible = ref(false);
 const createCode = ref("");
@@ -211,6 +234,11 @@ async function lookup(entry: Entry) {
     return;
   }
   await Promise.all(entry.items.map((hit) => refreshMemberships(hit)));
+}
+
+function refreshAll() {
+  for (const entry of entries.value)
+    for (const hit of entry.items) void refreshMemberships(hit);
 }
 
 async function refreshMemberships(hit: Hit) {

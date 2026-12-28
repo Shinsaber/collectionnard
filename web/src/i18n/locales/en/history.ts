@@ -13,10 +13,12 @@ const en: typeof fr = {
   showLess: "Show less",
   item: "Record",
   relation: "Relation",
+  type: "Type",
   kinds: {
     created: "Creation",
     deleted: "Deletion",
     updated: "Change",
+    merged: "Duplicate merged here",
   },
   origins: {
     direct: "Edit",
@@ -24,6 +26,7 @@ const en: typeof fr = {
     external: "External source",
     proposal: "Accepted proposal",
     revert: "Back to version {ref}",
+    merge: "Merge of duplicates",
     system: "System",
   },
   otherItem: "linked item",

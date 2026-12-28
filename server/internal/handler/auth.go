@@ -18,6 +18,9 @@ import (
 
 const refreshTokenBytes = 32
 
+// sessionRateFactor: refresh and logout get this many times LOGIN_RATE_LIMIT per minute and per address (audit S-036).
+const sessionRateFactor = 6
+
 // loginNameWindow: POST /auth/login counts LOGIN_RATE_LIMIT attempts per username in this window, from any address
 // (audit S-016), every attempt counted, whether the username exists or not (nothing to learn from the 429). An
 // attacker can hold back the login of a name as long as they keep trying: the price of a brake on guesses spread
@@ -96,23 +99,17 @@ func (h *Handler) Refresh(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	userID, err := h.Store.ConsumeRefreshToken(r.Context(), hashToken(refresh))
+	next, err := newRefreshToken()
+	if err != nil {
+		respondInternal(w, r, err, "token generation failed")
+		return
+	}
+	user, err := h.Store.RotateRefreshToken(r.Context(), hashToken(refresh), hashToken(next),
+		time.Now().Add(h.Config.RefreshTokenTTL))
 	if err != nil {
 		if errors.Is(err, store.ErrNotFound) {
 			clearRefreshCookie(w)
 			respondError(w, http.StatusUnauthorized, "unauthorized", "invalid or expired refresh token")
-			return
-		}
-		respondInternal(w, r, err, "internal error")
-		return
-	}
-
-	// The user is re-read so that a deleted account or a changed role takes
-	// effect at the next refresh at the latest.
-	user, err := h.Store.GetUserByID(r.Context(), userID)
-	if err != nil {
-		if errors.Is(err, store.ErrNotFound) {
-			respondError(w, http.StatusUnauthorized, "unauthorized", "unknown user")
 			return
 		}
 		respondInternal(w, r, err, "internal error")
@@ -123,8 +120,9 @@ func (h *Handler) Refresh(w http.ResponseWriter, r *http.Request) {
 		respondError(w, http.StatusUnauthorized, "account_disabled", "this account is disabled")
 		return
 	}
-
-	h.issueTokens(w, r, user)
+	// Before anything else can fail: the presented token is gone.
+	setRefreshCookie(w, next, h.Config.RefreshTokenTTL)
+	h.respondSession(w, r, user)
 }
 
 // Logout revokes the refresh token of the session cookie and deletes the cookie. The access token stays valid until
@@ -159,9 +157,34 @@ func (h *Handler) GetCurrentUser(w http.ResponseWriter, r *http.Request) {
 	respondJSON(w, http.StatusOK, user)
 }
 
-// issueTokens generates an access token, answered, and a fresh refresh token, set in the session cookie only
-// (Phase 8, lot 5b).
+// issueTokens opens a session: a fresh refresh token, set in the session cookie only (Phase 8, lot 5b), and an access
+// token, answered.
 func (h *Handler) issueTokens(w http.ResponseWriter, r *http.Request, user *model.User) {
+	refresh, err := newRefreshToken()
+	if err != nil {
+		respondInternal(w, r, err, "token generation failed")
+		return
+	}
+	expiresAt := time.Now().Add(h.Config.RefreshTokenTTL)
+	if err := h.Store.CreateRefreshToken(r.Context(), user.ID, hashToken(refresh), expiresAt); err != nil {
+		respondInternal(w, r, err, "internal error")
+		return
+	}
+	setRefreshCookie(w, refresh, h.Config.RefreshTokenTTL)
+	h.respondSession(w, r, user)
+}
+
+// newRefreshToken draws a refresh token; the store only keeps its hash.
+func newRefreshToken() (string, error) {
+	raw := make([]byte, refreshTokenBytes)
+	if _, err := rand.Read(raw); err != nil {
+		return "", err
+	}
+	return base64.RawURLEncoding.EncodeToString(raw), nil
+}
+
+// respondSession answers the access token of a session just opened or renewed, with its account.
+func (h *Handler) respondSession(w http.ResponseWriter, r *http.Request, user *model.User) {
 	if !h.withPendingTerms(w, r, user) {
 		return
 	}
@@ -173,20 +196,6 @@ func (h *Handler) issueTokens(w http.ResponseWriter, r *http.Request, user *mode
 		respondInternal(w, r, err, "token generation failed")
 		return
 	}
-
-	raw := make([]byte, refreshTokenBytes)
-	if _, err := rand.Read(raw); err != nil {
-		respondInternal(w, r, err, "token generation failed")
-		return
-	}
-	refresh := base64.RawURLEncoding.EncodeToString(raw)
-	expiresAt := time.Now().Add(h.Config.RefreshTokenTTL)
-	if err := h.Store.CreateRefreshToken(r.Context(), user.ID, hashToken(refresh), expiresAt); err != nil {
-		respondInternal(w, r, err, "internal error")
-		return
-	}
-
-	setRefreshCookie(w, refresh, h.Config.RefreshTokenTTL)
 	respondJSON(w, http.StatusOK, model.LoginResponse{
 		Token:     access,
 		ExpiresIn: int(h.Auth.AccessTTL().Seconds()),

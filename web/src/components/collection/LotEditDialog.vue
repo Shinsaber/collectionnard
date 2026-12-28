@@ -4,6 +4,7 @@
     v-model="visible"
     :title="t('collections.detail.editAttributes')"
     width="34rem"
+    :before-close="guard.beforeClose"
     @open="reset"
   >
     <div class="flex flex-col gap-4">
@@ -28,9 +29,7 @@
       />
     </div>
     <template #footer>
-      <ElButton text @click="visible = false">{{
-        t("common.cancel")
-      }}</ElButton>
+      <ElButton text @click="guard.close()">{{ t("common.cancel") }}</ElButton>
       <ElButton
         type="primary"
         :loading="saving"
@@ -49,6 +48,7 @@
 import { ref, useId } from "vue";
 import { useI18n } from "vue-i18n";
 import { collectionApi } from "@/api/client";
+import { useCloseGuard } from "@/composables/useCloseGuard";
 import { useDirty } from "@/composables/useDirty";
 import { useNotify } from "@/composables/useNotify";
 import DynamicForm from "@/components/common/DynamicForm.vue";
@@ -71,6 +71,10 @@ const formRef = ref<InstanceType<typeof DynamicForm> | null>(null);
 const saving = ref(false);
 // « Enregistrer » reste grisé tant que rien n'a changé.
 const { dirty, markClean } = useDirty(() => form.value);
+const guard = useCloseGuard(
+  () => dirty.value,
+  () => (visible.value = false),
+);
 
 function reset() {
   form.value = {

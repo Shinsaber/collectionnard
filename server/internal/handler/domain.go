@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"log/slog"
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
@@ -21,7 +22,8 @@ func (h *Handler) ListDomains(w http.ResponseWriter, r *http.Request) {
 // InstallDomain answers POST /domains/{id}/install (admin): installs or updates
 // the package by merge (types changed on the instance keep their changes);
 // dry_run=true reports without writing. After a real install, the other
-// installed domains are merged again (relations whose ends were missing).
+// installed domains are merged again (relations whose ends were missing);
+// those that no longer merge are named in not_refreshed.
 func (h *Handler) InstallDomain(w http.ResponseWriter, r *http.Request) {
 	pkg, err := domains.Get(chi.URLParam(r, "id"))
 	if err != nil {
@@ -39,9 +41,12 @@ func (h *Handler) InstallDomain(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if rep.Applied {
-		if err := h.Store.RefreshInstalledDomains(r.Context(), pkg.ID); err != nil {
+		if rep.NotRefreshed, err = h.Store.RefreshInstalledDomains(r.Context(), pkg.ID); err != nil {
 			respondInternal(w, r, err, "cannot refresh installed domains")
 			return
+		}
+		for _, other := range rep.NotRefreshed {
+			slog.ErrorContext(r.Context(), "domain not refreshed", "domain", other.Domain, "after", pkg.ID, "errors", other.Errors)
 		}
 	}
 	status := http.StatusOK

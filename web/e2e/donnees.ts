@@ -10,7 +10,7 @@ export const CLIENT = { "X-Colec-Client": "1" };
 export const AUTH_DIR = fileURLToPath(new URL(".auth/", import.meta.url));
 export const DATA_FILE = `${AUTH_DIR}donnees.json`;
 
-/** Fichier de session (jetons dans localStorage) d'un compte du seed. */
+/** État du navigateur (compte et langue dans localStorage, aucun jeton) d'un compte du seed. */
 export const session = (username: "admin" | "shinsaber") =>
   `${AUTH_DIR}${username}.json`;
 
@@ -18,6 +18,8 @@ export const session = (username: "admin" | "shinsaber") =>
 export interface Donnees {
   /** Collection publique de shinsaber : 25 lots, au-delà d'une page de 20. */
   collectionId: string;
+  /** Collection de shinsaber où il manque des saisons à une série : regroupement par parent (version 1.0, lot 6). */
+  groupedCollectionId: string;
   /** Fiche riche du seed : Breaking Bad (relations, collections). */
   itemId: string;
   /** Liste d'envies de shinsaber : un cadeau remis par une amie, à confirmer (dialogue « Bien reçu », U-011). */

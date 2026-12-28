@@ -7,7 +7,7 @@ export const EDITION = "b0000000-0000-0000-0000-000000000014";
 export const VOLUME = "b0000000-0000-0000-0000-000000000015";
 export const PERSON = "b0000000-0000-0000-0000-000000000016";
 export const PUBLISHER = "b0000000-0000-0000-0000-000000000017";
-export const CREATED_BY = "c0000000-0000-0000-0000-000000000012";
+export const CREDITED = "c0000000-0000-0000-0000-000000000030";
 export const CONTAINS_VOLUME = "c0000000-0000-0000-0000-000000000015";
 
 const src = (source: string) => [{ source, retrieved_at: "2026-10-11" }];
@@ -78,7 +78,7 @@ export const dragonBallPlan: ExternalPlan = {
   ],
   relations: [
     {
-      relation_type_id: CREATED_BY,
+      relation_type_id: CREDITED,
       from: "wikidata:Q15051307",
       to: "wikidata:Q208582",
       attributes: { roles: ["author", "artist"] },

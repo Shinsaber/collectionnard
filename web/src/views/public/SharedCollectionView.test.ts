@@ -15,6 +15,7 @@ import SharedCollectionView from "./SharedCollectionView.vue";
 const api = vi.hoisted(() => ({
   collection: vi.fn(),
   items: vi.fn(),
+  groups: vi.fn(),
   stats: vi.fn(),
 }));
 vi.mock("@/api/client", () => ({
@@ -124,6 +125,8 @@ describe("SharedCollectionView", () => {
     // Aucune session ouverte sur l'appareil (Phase 8, lot 5b : la session elle-même est un cookie).
     localStorage.removeItem("colec-session");
     Object.values(api).forEach((m) => m.mockReset());
+    // Aucun regroupement possible : la liste simple.
+    api.groups.mockResolvedValue({ data: [], options: [], group_by: null });
     document.body.innerHTML = "";
   });
   afterEach(() => ElMessage.closeAll());
@@ -135,6 +138,7 @@ describe("SharedCollectionView", () => {
     api.items.mockResolvedValue(page([lot("Le Petit Prince")]));
     const { w } = await open("/share?token=tok-123");
     expect(api.collection).toHaveBeenCalledWith("tok-123");
+    expect(api.groups).toHaveBeenCalledWith("tok-123", { per_page: 1 });
     expect(api.items).toHaveBeenCalledWith("tok-123", {
       page: 1,
       per_page: 20,

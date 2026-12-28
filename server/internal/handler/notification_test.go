@@ -25,8 +25,8 @@ func TestNotifications_OnDecisionAndComment(t *testing.T) {
 		return nil
 	}
 	moderator := testutil.AdminID
-	mock.ListProposalCommentsFn = func(_ context.Context, _ uuid.UUID) ([]model.ProposalComment, error) {
-		return []model.ProposalComment{{AuthorID: moderator}, {AuthorID: testutil.ContributorID}}, nil
+	mock.ProposalCommentersFn = func(_ context.Context, _ uuid.UUID) ([]uuid.UUID, error) {
+		return []uuid.UUID{moderator, testutil.ContributorID}, nil
 	}
 	mock.CreateProposalCommentFn = func(_ context.Context, id, author uuid.UUID, body string) (*model.ProposalComment, error) {
 		return &model.ProposalComment{ID: uuid.New(), ProposalID: id, AuthorID: author, Body: body}, nil

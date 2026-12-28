@@ -2,6 +2,7 @@
 // l'affichage. Pendant Go de server/internal/label : les deux implémentations
 // de `renderLabel` doivent rester alignées.
 
+import { i18n } from "@/i18n";
 import { DEFAULT_LANG, LANGS, type Lang } from "@/i18n/langs";
 
 export { LANGS, type Lang };
@@ -66,15 +67,70 @@ export function i18nText(
   return "";
 }
 
-/** Gabarit `x-label` du schéma, ou "" s'il n'en a pas. */
-export function labelTemplate(schema?: Schema | null): string {
-  const tpl = schema?.["x-label"];
-  return typeof tpl === "string" ? tpl.trim() : "";
+/**
+ * Gabarits `x-label` du schéma : un pour une chaîne, plusieurs pour une liste (les vides sont écartés),
+ * aucun s'il n'en a pas.
+ */
+export function labelTemplates(schema?: Schema | null): string[] {
+  const raw = schema?.["x-label"];
+  const list = Array.isArray(raw) ? raw : [raw];
+  if (!list.every((t) => typeof t === "string")) return [];
+  return (list as string[]).map((t) => t.trim()).filter(Boolean);
+}
+
+const languageNames = new Map<Lang, Intl.DisplayNames>();
+
+/**
+ * Nom d'une langue d'après son code ISO 639 (« Français »), dans la langue demandée ; le code s'il n'en a pas.
+ * Pendant Go : `label.LanguageName` (quelques langues rares y ont une autre graphie).
+ */
+export function languageName(code: string, lang: Lang = DEFAULT_LANG): string {
+  let names = languageNames.get(lang);
+  if (!names) {
+    names = new Intl.DisplayNames(lang, { type: "language", fallback: "none" });
+    languageNames.set(lang, names);
+  }
+  let name: string | undefined;
+  try {
+    name = names.of(code);
+  } catch {
+    // Pas un code de langue : montré tel quel.
+  }
+  return name ? name.charAt(0).toLocaleUpperCase(lang) + name.slice(1) : code;
+}
+
+/** Champ d'une langue, ou d'une liste de langues (`x-widget: language`) : codes enregistrés, noms affichés. */
+export function isLanguage(
+  schema: Schema | null | undefined,
+  key: string,
+): boolean {
+  return widgetOf(schema, key) === "language";
+}
+
+/** Valeur dans un libellé : `displayValue`, un enum par son libellé, une langue par son nom (Go `label.display`). */
+function labelValue(
+  schema: Schema | null | undefined,
+  key: string,
+  value: unknown,
+  lang: Lang,
+): string {
+  const language = isLanguage(schema, key);
+  if (!language && !properties(schema)[key]?.["x-enum-labels"])
+    return displayValue(value, lang);
+  const labels = (Array.isArray(value) ? value : [value]).map((v) =>
+    typeof v === "string"
+      ? language
+        ? languageName(v, lang)
+        : enumLabel(schema, key, v, lang)
+      : displayValue(v, lang),
+  );
+  return displayValue(labels, lang);
 }
 
 /**
  * Libellé d'une instance à partir du schéma de son méta-type et de ses attributs :
- * gabarit `x-label` (`"{number}. {title}"`) ou première clé de repli trouvée, sinon "".
+ * gabarit `x-label` (`"{number}. {title}"`), ou première clé de repli trouvée, sinon "". D'une liste de
+ * gabarits, le premier dont toutes les clés sont remplies s'applique.
  */
 export function renderLabel(
   schema: Schema | null | undefined,
@@ -82,13 +138,15 @@ export function renderLabel(
   lang: Lang = DEFAULT_LANG,
 ): string {
   if (!attrs || typeof attrs !== "object") return "";
-  const tpl = labelTemplate(schema);
-  if (tpl) {
-    return tpl
-      .replace(PLACEHOLDER, (_m, key: string) => displayValue(attrs[key], lang))
-      .split(/\s+/)
-      .filter(Boolean)
-      .join(" ");
+  const strict = Array.isArray(schema?.["x-label"]);
+  for (const tpl of labelTemplates(schema)) {
+    let complete = true;
+    const out = tpl.replace(PLACEHOLDER, (_m, key: string) => {
+      const s = labelValue(schema, key, attrs[key], lang);
+      if (s === "") complete = false;
+      return s;
+    });
+    if (complete || !strict) return out.split(/\s+/).filter(Boolean).join(" ");
   }
   for (const key of FALLBACK_LABEL_KEYS) {
     if (key in attrs) {
@@ -125,6 +183,15 @@ export function isReservable(schema: unknown): boolean {
   );
 }
 
+/** Type d'item masqué par défaut dans le catalogue (extension racine `x-unlisted`) : saison, tome, édition… */
+export function isUnlisted(schema: unknown): boolean {
+  return (
+    !!schema &&
+    typeof schema === "object" &&
+    (schema as Record<string, unknown>)["x-unlisted"] === true
+  );
+}
+
 /** Type de collection qui ouvre les prêts (extension racine `x-lendable`, P7-3). */
 export function isLendable(schema: unknown): boolean {
   return (
@@ -146,6 +213,22 @@ export function isCompleteness(schema: unknown): boolean {
   );
 }
 
+/**
+ * Champs dont un au moins est requis (« un numéro ou un titre ») : un `anyOf` à la racine dont chaque
+ * branche ne demande qu'une propriété. [] pour toute autre forme, laissée au serveur.
+ */
+export function requiredOneOf(schema: Schema | null | undefined): string[] {
+  const branches = schema?.anyOf;
+  if (!Array.isArray(branches)) return [];
+  const keys = (branches as Schema[]).map((b) => {
+    const required = b?.required as string[] | undefined;
+    return Object.keys(b ?? {}).length === 1 && required?.length === 1
+      ? required[0]!
+      : null;
+  });
+  return keys.every((k) => k !== null) ? keys : [];
+}
+
 /** Nombre maximal de clés de `x-sort` (`model.MaxSortKeys` côté Go). */
 export const MAX_SORT_KEYS = 3;
 
@@ -164,7 +247,7 @@ export function sortKeys(schema: unknown): string[] {
 }
 
 /** Valeurs de rang d'une relation, une par clé de `x-sort` (`null` : absente ou non numérique). */
-function rankValues(
+export function rankValues(
   schema: unknown,
   attrs: Record<string, unknown> | undefined,
 ): (number | null)[] {
@@ -205,6 +288,26 @@ export function compareRank(
   return 0;
 }
 
+/**
+ * Rang qui suit celui de `attrs` : la dernière clé de rang présente augmente (à l'entier suivant), les
+ * précédentes restent (« piste suivante du même disque »). {} sans rang.
+ */
+export function nextRank(
+  schema: unknown,
+  attrs: Record<string, unknown> | undefined,
+): Record<string, number> {
+  const keys = sortKeys(schema);
+  const values = rankValues(schema, attrs);
+  let last = values.length - 1;
+  while (last >= 0 && values[last] === null) last--;
+  const out: Record<string, number> = {};
+  for (let i = 0; i <= last; i++) {
+    const v = values[i] ?? null;
+    if (v !== null) out[keys[i]!] = i === last ? Math.floor(v) + 1 : v;
+  }
+  return out;
+}
+
 /** Champs `x-private` d'un CollectionType : cachés aux autres lecteurs par défaut (P4-2). */
 export function privateKeys(schema: Schema | null | undefined): string[] {
   return Object.entries(properties(schema))
@@ -235,6 +338,17 @@ export function identifierKeys(schema: Schema | null | undefined): string[] {
  */
 export function isThirdParty(prop: Schema | null | undefined): boolean {
   return prop?.["x-third-party"] === true;
+}
+
+/**
+ * Aide d'un champ, `x-help` de la propriété (`{fr: "…", en: "…"}`) : ce qu'on attend de la saisie, montré sous le
+ * champ. "" sans aide ; la `description` JSON Schema, sans langue, reste une note technique que rien n'affiche.
+ */
+export function fieldHelp(
+  prop: Schema | null | undefined,
+  lang: Lang = DEFAULT_LANG,
+): string {
+  return i18nText(prop?.["x-help"] as Record<string, unknown>, lang);
 }
 
 /** Clés `x-third-party` de premier niveau d'un schéma, dans l'ordre d'affichage. */
@@ -319,6 +433,19 @@ export function linksProperty(): Schema {
       },
     },
   };
+}
+
+/** Schéma d'un champ « langue » (code ISO 639), ou d'une liste de langues, écrit par le SchemaBuilder. */
+export function languageProperty(list: boolean): Schema {
+  const code = { type: "string", pattern: "^[a-z]{2,3}$" };
+  return list
+    ? {
+        type: "array",
+        uniqueItems: true,
+        items: code,
+        "x-widget": "language",
+      }
+    : { ...code, "x-widget": "language" };
 }
 
 export function isLinks(
@@ -528,7 +655,7 @@ export function enumLabel(
 
 /**
  * Valeur d'affichage d'un attribut connaissant son schéma : libellé d'enum
- * (`x-enum-labels`, y compris pour un tableau de valeurs), sinon `displayValue`.
+ * (`x-enum-labels`, y compris pour un tableau de valeurs), oui ou non pour un booléen, sinon `displayValue`.
  */
 export function fieldValue(
   schema: Schema | null | undefined,
@@ -537,6 +664,7 @@ export function fieldValue(
   lang: Lang = DEFAULT_LANG,
 ): string {
   if (isLinks(schema, key)) return linksOf(value).map(linkText).join(", ");
+  if (isLanguage(schema, key)) return labelValue(schema, key, value, lang);
   if (properties(schema)[key]?.["x-enum-labels"]) {
     if (Array.isArray(value)) {
       return value
@@ -547,8 +675,14 @@ export function fieldValue(
     if (typeof value === "string") return enumLabel(schema, key, value, lang);
   }
   const prop = properties(schema)[key];
-  // Décimaux et dates mis en forme selon la langue (affichage seulement : les libellés
+  // Booléens, décimaux et dates mis en forme selon la langue (affichage seulement : les libellés
   // x-label gardent displayValue, aligné sur Go). Les entiers restent bruts (années, numéros).
+  if (typeof value === "boolean")
+    return i18n.global.t(
+      value ? "common.yes" : "common.no",
+      {},
+      { locale: lang },
+    );
   if (prop?.type === "number" && typeof value === "number") {
     return value.toLocaleString(lang, {
       maximumFractionDigits: 2,

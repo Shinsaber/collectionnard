@@ -52,7 +52,14 @@
         update({ related_to: undefined, relation_type_id: undefined })
       "
       @toggle="toggleFilters"
-    />
+    >
+      <UnlistedToggle
+        v-if="isPlainList(state)"
+        :model-value="!!state.all"
+        :item-types="itemTypes"
+        @update:model-value="update({ all: $event || undefined })"
+      />
+    </ItemsFilterBar>
 
     <div class="flex items-start gap-5">
       <section class="min-w-0 flex-1">
@@ -64,9 +71,7 @@
           :loading="pag.loading.value"
           :can-edit="auth.canEditCatalog"
           :can-delete="auth.isAdmin"
-          :empty-text="
-            hasCriteria ? t('items.list.empty') : t('items.list.emptyCatalog')
-          "
+          :empty-text="emptyText"
           @edit="openEdit"
           @remove="confirmDelete"
         />
@@ -164,7 +169,10 @@ import {
 import {
   activeAttrCount,
   fromQuery,
+  hidesTypes,
+  isPlainList,
   sortFields,
+  toParams,
   toQuery,
   type ItemSearch,
 } from "@/lib/itemSearch";
@@ -172,6 +180,7 @@ import ItemEditDialog from "@/components/item/ItemEditDialog.vue";
 import ItemList from "@/components/item/ItemList.vue";
 import LoadError from "@/components/common/LoadError.vue";
 import ItemsFilterBar from "@/components/item/ItemsFilterBar.vue";
+import UnlistedToggle from "@/components/item/UnlistedToggle.vue";
 import ItemsSearchBar from "@/components/item/ItemsSearchBar.vue";
 import CatalogFilters from "@/components/item/CatalogFilters.vue";
 import ExportButton from "@/components/common/ExportButton.vue";
@@ -260,8 +269,13 @@ const activeCount = computed(
     attrCount.value,
 );
 const hasCriteria = computed(
-  () => Object.keys(toQuery(state.value)).length > 0,
+  () => Object.keys(toQuery({ ...state.value, all: undefined })).length > 0,
 );
+const emptyText = computed(() => {
+  if (hasCriteria.value) return t("items.list.empty");
+  const hides = hidesTypes(state.value, itemTypes.value);
+  return t(hides ? "items.list.emptyListed" : "items.list.emptyCatalog");
+});
 
 function resetAll() {
   router.replace({ query: {} });
@@ -322,11 +336,10 @@ const sortOptions = computed(() => {
 // ── Loading ─────────────────────────────────────────────────────────
 function load() {
   pag.page.value = state.value.page ?? 1;
-  const { page: _page, ...params } = toQuery(state.value);
   loadError.value = null;
   pag
-    .load(params)
-    .then(() => announce(t("items.list.count", total.value)))
+    .load(toParams(state.value))
+    .then((ok) => ok && announce(t("items.list.count", total.value)))
     .catch((e) => (loadError.value = e));
 }
 
@@ -346,7 +359,7 @@ onMounted(async () => {
 
 // Export CSV : recherche courante sans pagination, séparateur selon la langue.
 function exportCsv() {
-  const { page: _page, ...params } = toQuery(state.value);
+  const params = toParams(state.value);
   const opts = { delimiter: defaultDelimiter(lang.value), lang: lang.value };
   return importExportApi.exportItemsCsv({ ...params, ...opts });
 }

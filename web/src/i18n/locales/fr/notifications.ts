@@ -1,7 +1,7 @@
 // Catalogue « notifications » (français) : notifications dans l'application (P4-3c).
 export default {
   title: "Notifications",
-  open: "Notifications ({n} non lues)",
+  open: "Notifications ({n} non lue) | Notifications ({n} non lues)",
   none: "Aucune notification.",
   markAll: "Tout marquer comme lu",
   toReview:
@@ -16,6 +16,8 @@ export default {
     proposal_comment: "{by} a écrit sur « {title} »",
     review_hidden: "Un de vos avis a été masqué par la modération : {reason}",
     review_restored: "Un de vos avis a été rétabli par la modération",
+    review_merged:
+      "Deux fiches ont été fusionnées : de vos deux avis, le plus récent est gardé",
     review_comment: "{by} a commenté un avis",
     comment_hidden:
       "Un de vos commentaires a été masqué par la modération : {reason}",

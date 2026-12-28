@@ -1,3 +1,4 @@
+import { expectLoadErrorThenRetry } from "../../../tests/loadError";
 import { flushPromises, mount } from "@vue/test-utils";
 import ElementPlus, { ElDropdown } from "element-plus";
 import { createPinia, setActivePinia } from "pinia";
@@ -84,13 +85,13 @@ function rel(
 }
 
 const me = item(ME, "Breaking Bad", "Series", "Série");
-const contains = packagedType("contains_episode"); // x-sort ["order"]
+const contains = packagedType("contains_episode"); // x-sort ["number", "part"]
 const credited = relationType("credited", "Crédité"); // sans x-sort
 const pilot = rel("r-pilot", contains, me, item("ep-2", "Pilote"), {
-  order: 3,
+  number: 3,
 });
 const first = rel("r-first", contains, me, item("ep-1", "Cat's in the Bag"), {
-  order: 1,
+  number: 1,
 });
 const actor = rel(
   "r-actor",
@@ -262,6 +263,32 @@ describe("RelationTree", () => {
     expect(other.text()).toContain(
       i18n.global.t("items.relations.noSubRelations"),
     );
+  });
+
+  // Audit C-030 : l'échec passait pour « Aucune sous-relation », et se gardait comme un résultat.
+  it("des sous-relations qui ne se chargent pas : l'échec est dit, et replier puis déplier relit", async () => {
+    const empty = i18n.global.t("items.relations.noSubRelations");
+    api.relations
+      .mockRejectedValueOnce(new Error("réseau"))
+      .mockResolvedValue(page([]));
+    const w = mountTree({ relations: [pilot] });
+    await flushPromises();
+    await w.find("li button[aria-expanded]").trigger("click");
+    await flushPromises();
+    await expectLoadErrorThenRetry(w.element, empty);
+    expect(w.text()).toContain(empty);
+
+    api.relations.mockReset().mockRejectedValueOnce(new Error("réseau"));
+    api.relations.mockResolvedValue(page([]));
+    const again = mountTree({ relations: [pilot] });
+    await flushPromises();
+    const toggle = again.find("li button[aria-expanded]");
+    for (let i = 0; i < 3; i++) {
+      await toggle.trigger("click");
+      await flushPromises();
+    }
+    expect(api.relations).toHaveBeenCalledTimes(2);
+    expect(again.text()).toContain(empty);
   });
 });
 

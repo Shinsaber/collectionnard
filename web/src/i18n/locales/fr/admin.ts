@@ -7,7 +7,6 @@ export default {
     nameTaken: "Ce nom est déjà pris par un autre type.",
     technicalNameHelp:
       "Utilisé par l'API et les données (anglais, sans accents). Le nom affiché en français et en anglais se règle dans « Affichage ».",
-    loadFailed: "Chargement impossible",
     created: "Type créé",
     updated: "Type modifié",
     deleted: "Type supprimé",
@@ -15,8 +14,6 @@ export default {
     notFound: "Type introuvable",
     identity: "Identité du type",
     unsaved: "Modifications non enregistrées",
-    leaveConfirm: "Quitter sans enregistrer les modifications ?",
-    leave: "Quitter",
     fieldCount: "aucun champ | {n} champ | {n} champs",
     typeCount: "aucun type | {n} type | {n} types",
     kinds: {
@@ -134,8 +131,10 @@ export default {
     modifiedLocally: "Modifié localement",
     requires: "Requiert : {names} (installé avec)",
     requiredFirst: "Paquet requis, installé d'abord : {name}",
+    notRefreshed:
+      "« {name} » ne se met plus à jour : des relations lui manquent",
     counts:
-      "{items} types d'item, {relations} types de relation, {collections} types de collection, {reviews} types d'avis",
+      "Types d'item : {items}, de relation : {relations}, de collection : {collections}, d'avis : {reviews}",
     simulate: "Simuler",
     install: "Installer",
     update: "Mettre à jour",
@@ -144,7 +143,6 @@ export default {
       "Appliquer « {name} » sur cette instance ? Les types modifiés localement gardent leurs modifications.",
     done: "Domaine « {name} » appliqué",
     simulated: "Simulation du domaine « {name} » terminée",
-    failed: "Domaines indisponibles",
     reportTitle: "Simulation : v{from} → v{to}",
     reportTitleNew: "Simulation : installation de la v{to}",
     outcome: {
@@ -156,6 +154,8 @@ export default {
     },
     conflicts: "Valeur locale gardée : {paths}",
     missingTypes: "Types absents de l'instance : {n}",
+    removed:
+      "Champ retiré : {property} (aucune valeur) | Champ retiré : {property} (1 valeur effacée) | Champ retiré : {property} ({n} valeurs effacées)",
     errorsTitle: "Erreurs : rien ne sera écrit",
   },
   images: {
@@ -166,7 +166,7 @@ export default {
     search: "Rechercher",
     none: "Aucune image inutilisée.",
     found: "{n} image inutilisée ({size}) | {n} images inutilisées ({size})",
-    kept: "Conservées : {referenced} utilisée(s), {recent} récente(s).",
+    kept: "Conservées : {referenced} en usage, {recent} d'envoi récent.",
     delete: "Supprimer {n} image | Supprimer {n} images",
     confirm:
       "Supprimer définitivement {n} image inutilisée ({size}) ? | Supprimer définitivement {n} images inutilisées ({size}) ?",
@@ -246,7 +246,7 @@ export default {
       series: {
         title: "Séries",
         intro:
-          "Recherchez une série sur Wikidata : sa diffusion, ses saisons et ses épisodes sont proposés (TVmaze complète les saisons sans épisodes sur Wikidata). Ses coffrets DVD et Blu-ray sont listés depuis la BnF, ou trouvés par leur code-barres, puis reliés aux épisodes qu'ils contiennent. Simulez puis validez. Les éléments déjà présents gardent leurs valeurs : seuls leurs champs vides sont complétés.",
+          "Recherchez une série sur Wikidata : ses diffuseurs, ses saisons et ses épisodes sont proposés (TVmaze ajoute ceux que Wikidata n'a pas). Ses coffrets DVD et Blu-ray sont listés depuis la BnF, ou trouvés par leur code-barres, puis reliés aux épisodes qu'ils contiennent. Simulez puis validez. Les éléments déjà présents gardent leurs valeurs : seuls leurs champs vides sont complétés.",
         workTitle: "Série (Wikidata)",
         workPlaceholder: "Titre de la série, ex. Breaking Bad",
         editionTitle: "Coffrets (BnF)",
@@ -256,13 +256,13 @@ export default {
         publishers: "Éditeur(s)",
         attribution:
           "Données Wikidata (CC0), TVmaze (CC BY-SA, tvmaze.com) et BnF, catalogue général (Licence Ouverte), récupérées le {date}.",
-        groupMain: "Série, diffusion et générique",
+        groupMain: "Série, diffuseurs et générique",
         groupVolumes: "Épisodes",
       },
       games: {
         title: "Jeux vidéo",
         intro:
-          "Recherchez un jeu sur Wikidata : ses plateformes (rattachées à leur constructeur) et ses sociétés sont proposées, et ses éditions françaises du dépôt légal (cartouches, disques, codes) sont listées depuis la BnF. Une édition se trouve aussi par son code-barres : son jeu est alors retrouvé. Simulez puis validez. Les éléments déjà présents gardent leurs valeurs : seuls leurs champs vides sont complétés.",
+          "Recherchez un jeu sur Wikidata : ses plateformes (rattachées à leur constructeur), ses sociétés, son équipe, sa saga et le jeu d'origine d'une extension ou d'un remaster sont proposés, et ses éditions françaises du dépôt légal (cartouches, disques, codes) sont listées depuis la BnF. Une édition se trouve aussi par son code-barres : son jeu est alors retrouvé. Simulez puis validez. Les éléments déjà présents gardent leurs valeurs : seuls leurs champs vides sont complétés.",
         workTitle: "Jeu (Wikidata)",
         workPlaceholder: "Titre du jeu, ex. Mario Kart 8 Deluxe",
         editionTitle: "Éditions françaises (BnF)",
@@ -272,10 +272,14 @@ export default {
         publishers: "Société(s)",
         attribution:
           "Données Wikidata (CC0) et BnF, catalogue général (Licence Ouverte), récupérées le {date}.",
-        groupMain: "Jeu, plateformes et sociétés",
+        groupMain: "Jeu, saga, équipe, plateformes et sociétés",
         groupVolumes: "Contenu",
       },
     },
+    connectorChange:
+      "Changer de source efface la recherche, la sélection et les corrections en cours.",
+    connectorChangeOk: "Changer de source",
+    choose: "Choisir",
     stepOf: "Étape {n} / {total} · {title}",
     steps: {
       search: "Recherche",
@@ -288,6 +292,7 @@ export default {
     openSource: "Voir la fiche source",
     work: {
       none: "Aucune œuvre trouvée",
+      found: "{n} œuvre trouvée | {n} œuvres trouvées",
       label: "Titre",
       description: "Description",
       year: "Début",
@@ -298,6 +303,7 @@ export default {
     edition: {
       byTitle: "Par titre",
       none: "Aucune édition trouvée",
+      found: "{n} édition trouvée | {n} éditions trouvées",
       label: "Édition",
       year: "Début",
       matched: "Tome {number} : {title}",
@@ -305,7 +311,8 @@ export default {
       translations: "Afficher les traductions ({n})",
       chosen: "Éditions choisies",
       remove: "Retirer {name}",
-      max: "10 éditions au plus",
+      max: "{max} éditions au plus par import",
+      full: "Limite atteinte : {max} éditions par import. Retirez-en une pour en choisir une autre.",
       choose: "Choisir {name}",
     },
     preview: "Aperçu de l'import",
@@ -314,15 +321,23 @@ export default {
     item: "Élément",
     type: "Type",
     status: "État",
+    toImport: "À importer",
+    source: "Source",
     importIt: "Importer {name}",
     statuses: {
       new: "Nouveau",
       update: "À compléter",
       unchanged: "À jour",
     },
+    unavailableSources: {
+      tvmaze:
+        "TVmaze ne répond pas : des épisodes absents de Wikidata peuvent manquer à cet aperçu. Refaites-le plus tard pour les ajouter.",
+    },
     notes: {
-      reprint: "Réimpression",
+      reprint: "Même numéro",
+      variant: "Version à part",
       no_number: "Sans numéro",
+      numbering: "Numéro à vérifier",
     },
     edit: {
       button: "Corriger {name}",
@@ -332,6 +347,26 @@ export default {
       restore: "Rétablir la proposition",
       corrected: "Corrigé",
     },
+    placement: {
+      work: "Œuvre",
+      universe: "Univers",
+      none: "non défini",
+      change: "Changer…",
+      changeWork: "Changer… l'œuvre de {name}",
+      changeUniverse: "Changer… l'univers",
+      workTitle: "Œuvre de « {name} »",
+      universeTitle: "Univers des œuvres",
+      workHelp:
+        "Une autre histoire est une autre œuvre ; la même histoire publiée autrement est une autre édition de la même œuvre.",
+      universeHelp:
+        "Un univers réunit des œuvres qui se passent dans le même monde : série principale, séries dérivées, romans…",
+      newWork: "Une nouvelle œuvre",
+      newUniverse: "Un nouvel univers",
+      inCatalog: "Un item du catalogue",
+      withoutUniverse: "Aucun univers",
+      title: "Titre",
+      apply: "Appliquer",
+    },
     selectAll: "Tout cocher",
     selectNone: "Tout décocher",
     selectedCount: "Sélection : {n} / {total} (dont {written} à écrire)",
@@ -340,7 +375,7 @@ export default {
     apply: "Importer",
     confirmTitle: "Importer depuis les sources externes",
     confirmApply:
-      "Importer la sélection dans le catalogue ? {written} élément(s) seront créés ou complétés.",
+      "Importer la sélection dans le catalogue ? {written} élément sera créé ou complété. | Importer la sélection dans le catalogue ? {written} éléments seront créés ou complétés.",
     imported: "Import terminé",
     openWork: "Voir l'œuvre",
     restart: "Nouvel import",

@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
-import { CLIENT, donnees } from "./donnees";
+import { CLIENT, connecter, donnees, session } from "./donnees";
 
-// Parcours de bout en bout (Phase 8, lot 6 ; docs/tests.md § 8) : ce que font un nouveau membre et un visiteur, de
+// Parcours de bout en bout (Phase 8, lot 6 ; docs/tests.md § 1) : ce que font un nouveau membre et un visiteur, de
 // l'invitation à la suppression du compte, sur la pile jetable (`stack.sh`). Une fois, au bureau : la mise en page
 // est l'affaire de layout.spec.ts.
 
@@ -10,7 +10,8 @@ const MEMBRE = { username: "dominique", password: "dominique-parcours" };
 test("un membre invité s'inscrit, range un item, donne son avis, exporte puis supprime son compte", async ({
   page,
 }) => {
-  // Inscription par invitation : les conditions d'utilisation publiées sont à accepter (décision 3, lot 1a).
+  // Inscription par invitation : les conditions d'utilisation publiées sont à accepter (docs/decisions.md § 11,
+  // décision 3 ; les numéros qui suivent sont de la même section).
   await page.goto(
     `/register?token=${encodeURIComponent(donnees().invitation)}`,
   );
@@ -68,13 +69,19 @@ test("un membre invité s'inscrit, range un item, donne son avis, exporte puis s
   await page
     .locator('textarea[data-test="review-body-input"]')
     .fill("Une série qui tient jusqu'au bout.");
+  // Un lien suivi par mégarde : la question se pose, et l'avis commencé reste.
+  await page.locator('a[href="/items"]:visible').first().click();
+  const boite = page.locator(".el-message-box");
+  await expect(boite).toContainText("Quitter sans enregistrer");
+  await boite.getByRole("button", { name: "Annuler" }).click();
+  await expect(boite).toHaveCount(0);
   await page.locator('[data-test="review-save"]').click();
   await expect(page.locator('[data-test="review-mine"]')).toContainText(
     "tient jusqu'au bout",
   );
 
   // Ses données : l'export, puis la suppression du compte, mot de passe saisi (décision 5).
-  await page.goto("/profile");
+  await page.goto("/profile?tab=data");
   const telechargement = page.waitForEvent("download");
   await page.locator('[data-test="export-account"]').click();
   const fichier = await telechargement;
@@ -125,4 +132,99 @@ test("un visiteur signale un contenu illicite et suit son signalement", async ({
   await expect(page.locator('[data-test="notice-status"]')).toContainText(
     "En attente d'examen",
   );
+});
+
+// Un onglet resté ouvert pendant un déploiement demande un fichier que le serveur n'a plus : la page ne s'ouvrait pas,
+// sans rien dire (2026-12-27, `src/missingFile.ts`).
+test("un fichier disparu du serveur propose de recharger, puis la page s'ouvre", async ({
+  page,
+}) => {
+  const morceau = "**/assets/MarkdownBody-*.js";
+  await page.goto("/welcome");
+  await page.route(morceau, (route) => route.fulfill({ status: 404 }));
+  const lien = page.locator('a[href="/legal/privacy"]').first();
+  await lien.click();
+  const boite = page.locator(".el-message-box");
+  await expect(boite).toContainText("une nouvelle version");
+  await page.unroute(morceau);
+  await boite.getByRole("button", { name: "Recharger" }).click();
+  await expect(boite).toHaveCount(0);
+  await lien.click();
+  await expect(page).toHaveURL(/\/legal\/privacy/);
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Confidentialité" }),
+  ).toBeVisible();
+});
+
+// Retours d'essai du 2026-12-28 : un avatar choisi se voyait déjà, et quitter la page le perdait sans rien dire.
+test.describe("profil modifié, non enregistré", () => {
+  test.use({ storageState: session("shinsaber") });
+
+  test("lien, retour et rechargement préviennent, et la saisie reste", async ({
+    page,
+  }) => {
+    await connecter(page, "shinsaber");
+    await page.goto("/");
+    await page.locator('a[href="/profile"]:visible').first().click();
+    const nom = page.locator('[data-test="profile-form"] input[id$="-name"]');
+    await nom.fill("Nom jamais enregistré");
+    const boite = page.locator(".el-message-box");
+    const rester = async () => {
+      await expect(boite).toContainText("Quitter sans enregistrer");
+      await boite.getByRole("button", { name: "Annuler" }).click();
+      await expect(boite).toHaveCount(0);
+      await expect(page).toHaveURL(/\/profile/);
+      await expect(nom).toHaveValue("Nom jamais enregistré");
+    };
+
+    await page.locator('a[href="/items"]:visible').first().click();
+    await rester();
+    await page.evaluate(() => window.history.back());
+    await rester();
+
+    // Rechargement : la question est celle du navigateur ; la refuser garde la page.
+    const question = page.waitForEvent("dialog");
+    await page.evaluate(() => {
+      setTimeout(() => window.location.reload(), 0);
+    });
+    const dialogue = await question;
+    expect(dialogue.type()).toBe("beforeunload");
+    await dialogue.dismiss();
+    await expect(nom).toHaveValue("Nom jamais enregistré");
+
+    await page.locator('a[href="/items"]:visible').first().click();
+    await boite.getByRole("button", { name: "Quitter" }).click();
+    await expect(page).toHaveURL(/\/items/);
+  });
+
+  // Audit Q-039 : depuis une page ouverte directement, « Quitter » restait sur place ; retour après retour, l'adresse
+  // devenait celle d'une autre page.
+  test("« Quitter » quitte une page ouverte directement ; les retours répétés gardent la page", async ({
+    page,
+  }) => {
+    await connecter(page, "shinsaber");
+    const nom = page.locator('[data-test="profile-form"] input[id$="-name"]');
+    const boite = page.locator(".el-message-box");
+    const retour = () => page.evaluate(() => window.history.back());
+
+    await page.goto("/profile");
+    await nom.fill("Nom jamais enregistré");
+    await page.locator('a[href="/items"]:visible').first().click();
+    await boite.getByRole("button", { name: "Quitter" }).click();
+    await expect(page).toHaveURL(/\/items/);
+
+    await page.locator('a[href="/profile"]:visible').first().click();
+    await nom.fill("Nom jamais enregistré");
+    for (let i = 0; i < 2; i++) {
+      await retour();
+      await expect(boite).toContainText("Quitter sans enregistrer");
+      await retour();
+      await expect(boite).toHaveCount(0);
+      await expect(page).toHaveURL(/\/profile/);
+      await expect(nom).toHaveValue("Nom jamais enregistré");
+    }
+    await retour();
+    await boite.getByRole("button", { name: "Quitter" }).click();
+    await expect(page).toHaveURL(/\/items/);
+  });
 });

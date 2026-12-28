@@ -6,13 +6,14 @@
       </template>
     </PageHeader>
 
-    <ElTabs v-model="tab" data-test="moderation-tabs">
+    <ElTabs v-model="tab" class="tabs-wrap" data-test="moderation-tabs">
       <ElTabPane
         name="queue"
         :label="`${t('moderation.queue')} · ${queueTotal}`"
       >
         <!-- Rechargée après une décision, la file reste affichée (audit U-032) : le focus passe à la cible suivante. -->
-        <AppSpinner v-if="loadingQueue && queue.length === 0" />
+        <LoadError v-if="queueError" :error="queueError" @retry="loadQueue" />
+        <AppSpinner v-else-if="loadingQueue && queue.length === 0" />
         <p
           v-else-if="queue.length === 0"
           ref="queueEmpty"
@@ -71,7 +72,9 @@
       </ElTabPane>
 
       <ElTabPane name="log" :label="t('moderation.log')" lazy>
+        <LoadError v-if="logError" :error="logError" @retry="loadLog" />
         <ModerationLog
+          v-else
           :entries="log"
           :total="logTotal"
           :page="logPage"
@@ -103,6 +106,7 @@ import { useReasonPrompt } from "@/composables/useReasonPrompt";
 import { useQueryState } from "@/composables/useQueryState";
 import { useNotificationsStore } from "@/stores/notifications";
 import AppSpinner from "@/components/common/AppSpinner.vue";
+import LoadError from "@/components/common/LoadError.vue";
 import PageHeader from "@/components/common/PageHeader.vue";
 import ModerationHistoryDialog from "@/components/moderation/ModerationHistoryDialog.vue";
 import ModerationLog from "@/components/moderation/ModerationLog.vue";
@@ -137,6 +141,9 @@ const queue = ref<ModerationItem[]>([]);
 const queueTotal = ref(0);
 const queuePage = useQueryState("page", 1);
 const loadingQueue = ref(true);
+/** Échecs de chargement de la file et du journal, montrés à leur place (audit U-027). */
+const queueError = ref<unknown>(null);
+const logError = ref<unknown>(null);
 const log = ref<ModerationLogEntry[]>([]);
 const logTotal = ref(0);
 const logPage = useQueryState("lpage", 1);
@@ -149,6 +156,7 @@ const queueEmpty = ref<HTMLElement | null>(null);
 
 async function loadQueue() {
   loadingQueue.value = true;
+  queueError.value = null;
   try {
     const res = await moderationApi.queue({
       page: queuePage.value,
@@ -163,7 +171,7 @@ async function loadQueue() {
     queue.value = res.data;
     queueTotal.value = res.total;
   } catch (e) {
-    notifyError(e);
+    queueError.value = e;
   } finally {
     loadingQueue.value = false;
   }
@@ -171,6 +179,7 @@ async function loadQueue() {
 
 async function loadLog() {
   loadingLog.value = true;
+  logError.value = null;
   try {
     const res = await moderationApi.log({
       page: logPage.value,
@@ -179,7 +188,7 @@ async function loadLog() {
     log.value = res.data;
     logTotal.value = res.total;
   } catch (e) {
-    notifyError(e);
+    logError.value = e;
   } finally {
     loadingLog.value = false;
   }

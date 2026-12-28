@@ -7,6 +7,7 @@ import { useAuthStore } from "@/stores/auth";
 import type { Role, User } from "@/api/types";
 
 vi.mock("@/api/client", () => ({
+  itemApi: { get: () => new Promise(() => undefined) },
   proposalApi: { create: vi.fn() },
   memberApi: { list: vi.fn() },
   recommendationApi: { create: vi.fn() },
@@ -75,6 +76,34 @@ describe("ItemMoreMenu", () => {
     await openMenu(w);
     expect(entry("more-edit")?.textContent).toContain("Modifier la fiche");
     expect(entry("more-report")).toBeNull();
+    w.unmount();
+  });
+
+  it("propose à l'admin seul de fusionner un doublon, puis montre la fiche gardée", async () => {
+    const contributor = await mountMenu("contributor");
+    await openMenu(contributor.w);
+    expect(entry("more-merge")).toBeNull();
+    expect(
+      contributor.w.findComponent({ name: "ItemMergeDialog" }).exists(),
+    ).toBe(false);
+    contributor.w.unmount();
+    document.body.innerHTML = "";
+
+    const { w, router } = await mountMenu("admin");
+    const dialog = w.findComponent({ name: "ItemMergeDialog" });
+    await openMenu(w);
+    entry("more-merge")!.click();
+    await flushPromises();
+    expect(dialog.props()).toMatchObject({ visible: true, itemId: "i1" });
+
+    dialog.vm.$emit("merged", "i1");
+    await flushPromises();
+    expect(w.emitted("merged")).toHaveLength(1);
+    expect(router.currentRoute.value.path).toBe("/items/i1");
+    dialog.vm.$emit("merged", "i2");
+    await flushPromises();
+    expect(w.emitted("merged")).toHaveLength(1);
+    expect(router.currentRoute.value.path).toBe("/items/i2");
     w.unmount();
   });
 

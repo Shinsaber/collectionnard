@@ -3,7 +3,7 @@
 -- =============================================================================
 -- Prérequis : migrations appliquées (colec-server migrate). Appliqué automatiquement par
 -- `colec-server migrate` si SEED_ON_EMPTY=true et la table users est vide (pg-start, compose).
--- Scénario : Breaking Bad avec multi-chemin (Broadcast + DVD)
+-- Scénario : Breaking Bad avec multi-chemin (saison + DVD)
 --
 -- Convention : clés JSON, noms de RelationTypes / ItemTypes / CollectionTypes et valeurs d'enum
 -- en anglais snake_case ; les libellés affichés viennent de x-labels (fr / en), les noms affichés
@@ -16,9 +16,10 @@
 -- =============================================================================
 
 -- Mots de passe de dev : admin / admin, shinsaber / shinsaber (hash bcrypt : `colec-server hash-password <mdp>`)
-INSERT INTO users (id, username, email, password, role) VALUES
-    ('a0000000-0000-0000-0000-000000000001', 'admin',     'admin@colec.local',     '$2a$10$59V0nqZ3Sb.G99iWddEB4ecQY2TRU20UZzgWcM/ZNsggk.UEI5lGK', 'admin'),
-    ('a0000000-0000-0000-0000-000000000002', 'shinsaber', 'shinsaber@colec.local', '$2a$10$5d6MyNdOvZD/Ac31Dmi6TOR6YWPydNX3m/n2tYouPMeEOPTf2ndrG',  'user');
+-- « shinsaber » a demandé la copie hors ligne de ses collections (réglage du compte, coupé par défaut).
+INSERT INTO users (id, username, email, password, role, offline_copy) VALUES
+    ('a0000000-0000-0000-0000-000000000001', 'admin',     'admin@colec.local',     '$2a$10$59V0nqZ3Sb.G99iWddEB4ecQY2TRU20UZzgWcM/ZNsggk.UEI5lGK', 'admin', false),
+    ('a0000000-0000-0000-0000-000000000002', 'shinsaber', 'shinsaber@colec.local', '$2a$10$5d6MyNdOvZD/Ac31Dmi6TOR6YWPydNX3m/n2tYouPMeEOPTf2ndrG',  'user',  true);
 
 -- =============================================================================
 -- 2. TYPES
@@ -34,69 +35,69 @@ INSERT INTO users (id, username, email, password, role) VALUES
 -- Série (identifiants Wikidata : un import par le connecteur « series » complète ces items au lieu de les doubler)
 INSERT INTO items (id, item_type_id, attributes) VALUES
 ('e0000000-0000-0000-0000-000000000001', 'b0000000-0000-0000-0000-000000000001',
- '{"title": "Breaking Bad", "synopsis": {"fr": "Un professeur de chimie se tourne vers la fabrication de méthamphétamine.", "en": "A chemistry teacher turns to methamphetamine manufacturing."}, "start_year": 2008, "end_year": 2013, "images": {"poster": [], "screenshot": [], "banner": [], "default_image": ""}, "external_ids": {"wikidata": "Q1079", "imdb": "tt0903747"}}');
+ '{"title": {"fr": "Breaking Bad", "en": "Breaking Bad"}, "description": {"fr": "Un professeur de chimie se tourne vers la fabrication de méthamphétamine.", "en": "A chemistry teacher turns to methamphetamine manufacturing."}, "start_year": 2008, "end_year": 2013, "status": "completed", "genres": ["drama", "crime", "thriller"], "images": {"poster": [], "screenshot": [], "banner": [], "default_image": ""}, "external_ids": {"wikidata": "Q1079", "imdb": "tt0903747"}}');
 
--- Diffusion AMC
+-- Diffuseur AMC
 INSERT INTO items (id, item_type_id, attributes) VALUES
 ('e0000000-0000-0000-0000-000000000002', 'b0000000-0000-0000-0000-000000000002',
- '{"name": "AMC 2008-2013", "type": "cable", "channel": "AMC"}');
+ '{"name": "AMC", "kind": "cable", "country": "US", "external_ids": {"wikidata": "Q294660"}}');
 
 -- Saison 1
 INSERT INTO items (id, item_type_id, attributes) VALUES
 ('e0000000-0000-0000-0000-000000000003', 'b0000000-0000-0000-0000-000000000003',
- '{"name": "Saison 1", "number": 1, "year": 2008, "external_ids": {"wikidata": "Q1582890"}}');
+ '{"title": {"fr": "Saison 1", "en": "Season 1"}, "number": 1, "release_year": 2008, "external_ids": {"wikidata": "Q1582890"}}');
 
 -- Saison 2
 INSERT INTO items (id, item_type_id, attributes) VALUES
 ('e0000000-0000-0000-0000-000000000004', 'b0000000-0000-0000-0000-000000000003',
- '{"name": "Saison 2", "number": 2, "year": 2009, "external_ids": {"wikidata": "Q1629860"}}');
+ '{"title": {"fr": "Saison 2", "en": "Season 2"}, "number": 2, "release_year": 2009, "external_ids": {"wikidata": "Q1629860"}}');
 
 -- Épisodes Saison 1
 INSERT INTO items (id, item_type_id, attributes) VALUES
 ('e0000000-0000-0000-0000-000000000010', 'b0000000-0000-0000-0000-000000000004',
- '{"number": 1, "title": "Pilot", "duration": 58, "synopsis": {"fr": "Walter White reçoit un diagnostic de cancer.", "en": "Walter White receives a cancer diagnosis."}, "external_ids": {"wikidata": "Q14625947"}}'),
+ '{"title": {"fr": "Chute libre", "en": "Pilot"}, "duration": 58, "description": {"fr": "Walter White reçoit un diagnostic de cancer.", "en": "Walter White receives a cancer diagnosis."}, "external_ids": {"wikidata": "Q14625947"}}'),
 ('e0000000-0000-0000-0000-000000000011', 'b0000000-0000-0000-0000-000000000004',
- '{"number": 2, "title": "Cat''s in the Bag...", "duration": 48, "external_ids": {"wikidata": "Q13456973"}}'),
+ '{"title": {"en": "Cat''s in the Bag..."}, "duration": 48, "external_ids": {"wikidata": "Q13456973"}}'),
 ('e0000000-0000-0000-0000-000000000012', 'b0000000-0000-0000-0000-000000000004',
- '{"number": 3, "title": "...And the Bag''s in the River", "duration": 48, "external_ids": {"wikidata": "Q1966380"}}');
+ '{"title": {"en": "...And the Bag''s in the River"}, "duration": 48, "external_ids": {"wikidata": "Q1966380"}}');
 
 -- DVD Intégrale
 INSERT INTO items (id, item_type_id, attributes) VALUES
 ('e0000000-0000-0000-0000-000000000020', 'b0000000-0000-0000-0000-000000000005',
- '{"title": "Breaking Bad - Coffret Intégrale", "publisher": "Sony Pictures", "release_year": 2014, "disc_count": 16}');
+ '{"title": {"fr": "Breaking Bad - Coffret Intégrale"}, "packaging": "box_set", "release_year": 2014, "disc_count": 16}');
 
 -- =============================================================================
 -- 6. ITEM RELATIONS — Le graphe multi-chemin
 -- =============================================================================
 
--- Chemin 1 : Série → Diffusion → Saison → Épisode
+-- Diffuseur, puis chemin 1 : Série → Saison → Épisode
 INSERT INTO item_relations (relation_type_id, source_item_id, target_item_id, attributes) VALUES
 
 -- Breaking Bad → broadcast_on → AMC
 ('c0000000-0000-0000-0000-000000000001',
  'e0000000-0000-0000-0000-000000000001', 'e0000000-0000-0000-0000-000000000002',
- '{"broadcast_start_year": 2008}'),
+ '{"start_year": 2008, "end_year": 2013}'),
 
--- AMC → contains_season → Saison 1
+-- Breaking Bad → contains_season → Saison 1
 ('c0000000-0000-0000-0000-000000000002',
- 'e0000000-0000-0000-0000-000000000002', 'e0000000-0000-0000-0000-000000000003',
- '{}'),
+ 'e0000000-0000-0000-0000-000000000001', 'e0000000-0000-0000-0000-000000000003',
+ '{"order": 1}'),
 
--- AMC → contains_season → Saison 2
+-- Breaking Bad → contains_season → Saison 2
 ('c0000000-0000-0000-0000-000000000002',
- 'e0000000-0000-0000-0000-000000000002', 'e0000000-0000-0000-0000-000000000004',
- '{}'),
+ 'e0000000-0000-0000-0000-000000000001', 'e0000000-0000-0000-0000-000000000004',
+ '{"order": 2}'),
 
 -- Saison 1 → contains_episode → Ep1, Ep2, Ep3
 ('c0000000-0000-0000-0000-000000000003',
  'e0000000-0000-0000-0000-000000000003', 'e0000000-0000-0000-0000-000000000010',
- '{"order": 1}'),
+ '{"number": 1}'),
 ('c0000000-0000-0000-0000-000000000003',
  'e0000000-0000-0000-0000-000000000003', 'e0000000-0000-0000-0000-000000000011',
- '{"order": 2}'),
+ '{"number": 2}'),
 ('c0000000-0000-0000-0000-000000000003',
  'e0000000-0000-0000-0000-000000000003', 'e0000000-0000-0000-0000-000000000012',
- '{"order": 3}');
+ '{"number": 3}');
 
 -- Chemin 2 : Série → DVD → Épisode (mêmes épisodes !)
 INSERT INTO item_relations (relation_type_id, source_item_id, target_item_id, attributes) VALUES

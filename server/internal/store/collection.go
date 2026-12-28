@@ -5,16 +5,16 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"slices"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/shinsaber/colec/internal/itemmerge"
 	"github.com/shinsaber/colec/internal/model"
 )
 
 // collectionColumns / scanCollection: every collection read (with its CollectionType and item count).
 var collectionColumns = `c.id, c.user_id, c.collection_type_id, c.name, c.description, c.visibility, c.hidden_fields,
-		c.default_sort, COALESCE((SELECT array_agg(j.item_type_id ORDER BY j.item_type_id)
+		c.default_sort, c.group_by, COALESCE((SELECT array_agg(j.item_type_id ORDER BY j.item_type_id)
 			FROM collection_item_types j WHERE j.collection_id = c.id), '{}'),
 		c.created_at, c.updated_at,
 		ct.id, ct.name, ct.description, ct.attributes_schema, ` + ctItemTypeIDs("ct") + `, ct.created_at, ct.updated_at,
@@ -28,7 +28,7 @@ func scanCollection(row pgx.Row) (*model.Collection, error) {
 	var ct model.CollectionType
 	if err := row.Scan(
 		&col.ID, &col.UserID, &col.CollectionTypeID, &col.Name, &col.Description, &col.Visibility, &col.HiddenFields,
-		&col.DefaultSort, &col.ItemTypeIDs,
+		&col.DefaultSort, &col.GroupBy, &col.ItemTypeIDs,
 		&col.CreatedAt, &col.UpdatedAt,
 		&ct.ID, &ct.Name, &ct.Description, &ct.AttributesSchema, &ct.ItemTypeIDs, &ct.CreatedAt, &ct.UpdatedAt,
 		&col.ItemCount, &col.CopyCount,
@@ -112,9 +112,9 @@ func (s *PgStore) CreateCollection(ctx context.Context, userID uuid.UUID, in mod
 	defer func() { _ = tx.Rollback(ctx) }()
 	var id uuid.UUID
 	err = tx.QueryRow(ctx,
-		`INSERT INTO collections (user_id, collection_type_id, name, description, default_sort)
-		 VALUES ($1, $2, $3, $4, $5) RETURNING id`,
-		userID, in.CollectionTypeID, in.Name, in.Description, in.DefaultSort,
+		`INSERT INTO collections (user_id, collection_type_id, name, description, default_sort, group_by)
+		 VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
+		userID, in.CollectionTypeID, in.Name, in.Description, in.DefaultSort, in.GroupBy,
 	).Scan(&id)
 	if err != nil {
 		if isUniqueViolation(err) {
@@ -164,9 +164,11 @@ func (s *PgStore) UpdateCollection(ctx context.Context, id uuid.UUID, in model.C
 			visibility = COALESCE($4, visibility),
 			hidden_fields = CASE WHEN $5 THEN $6::text[] ELSE hidden_fields END,
 			default_sort = COALESCE($7, default_sort),
+			group_by = CASE WHEN $8 THEN $9::uuid ELSE group_by END,
 			updated_at = now()
 		 WHERE id = $1`,
 		id, in.Name, in.Description, in.Visibility, in.HiddenFields.Set, in.HiddenFields.Value, in.DefaultSort,
+		in.GroupBy.Set, in.GroupBy.Value,
 	)
 	if err != nil {
 		if isUniqueViolation(err) {
@@ -201,20 +203,30 @@ func (s *PgStore) DeleteCollection(ctx context.Context, id uuid.UUID) error {
 
 // --- CollectionItem ---
 
-func (s *PgStore) ListCollectionItems(ctx context.Context, collectionID uuid.UUID, pg model.Pagination, f CollectionItemFilters) ([]model.CollectionItem, int, error) {
+// lotQuery starts the search of the lots (ci) of a collection and their items (i).
+func lotQuery(collectionID uuid.UUID, f CollectionItemFilters) (*itemQuery, error) {
 	q, err := buildItemQuery(f.ItemFilters)
 	if err != nil {
-		return nil, 0, err
+		return nil, err
 	}
 	q.add("ci.collection_id = " + q.arg(collectionID))
 	if f.Multiple {
 		q.add("ci.quantity > 1")
 	}
+	return q, nil
+}
+
+func (s *PgStore) ListCollectionItems(ctx context.Context, collectionID uuid.UUID, pg model.Pagination, f CollectionItemFilters) ([]model.CollectionItem, int, error) {
+	q, err := lotQuery(collectionID, f)
+	if err != nil {
+		return nil, 0, err
+	}
+	group := f.Group.join(q)
 	where := q.whereClause()
 
 	var total int
 	err = s.pool.QueryRow(ctx,
-		fmt.Sprintf(`SELECT count(*) FROM collection_items ci JOIN items i ON i.id = ci.item_id WHERE %s`, where),
+		fmt.Sprintf(`SELECT count(*) FROM collection_items ci JOIN items i ON i.id = ci.item_id%s WHERE %s`, group, where),
 		q.args...,
 	).Scan(&total)
 	if err != nil {
@@ -222,6 +234,9 @@ func (s *PgStore) ListCollectionItems(ctx context.Context, collectionID uuid.UUI
 	}
 
 	sortClause := q.lotOrderBy(f.ItemFilters) // may add the sort key to q.args
+	if f.Group != nil && f.Group.Parent != nil && f.Sort == "" && f.SortAttr == nil {
+		sortClause = "grp.pos, ci.created_at, ci.id"
+	}
 	limit, offset := q.arg(pg.PerPage), q.arg(pg.Offset())
 	query := fmt.Sprintf(`
 		SELECT ci.id, ci.collection_id, ci.item_id, ci.quantity, ci.attributes, ci.created_at, ci.updated_at,
@@ -229,10 +244,10 @@ func (s *PgStore) ListCollectionItems(ctx context.Context, collectionID uuid.UUI
 		       it.id, it.name, it.description, it.attributes_schema, it.display_order, it.created_at, it.updated_at
 		FROM collection_items ci
 		JOIN items i ON i.id = ci.item_id
-		JOIN item_types it ON it.id = i.item_type_id
+		JOIN item_types it ON it.id = i.item_type_id%s
 		WHERE %s
 		ORDER BY %s
-		LIMIT %s OFFSET %s`, where, sortClause, limit, offset)
+		LIMIT %s OFFSET %s`, group, where, sortClause, limit, offset)
 
 	rows, err := s.pool.Query(ctx, query, q.args...)
 	if err != nil {
@@ -510,6 +525,11 @@ func (s *PgStore) ListRelatedItemCollections(ctx context.Context, userID, itemID
 	if err != nil {
 		return nil, err
 	}
+	return collectMemberships(rows)
+}
+
+// collectMemberships groups by item the lots of rows, sorted by item.
+func collectMemberships(rows pgx.Rows) ([]model.RelatedItemCollections, error) {
 	defer rows.Close()
 	result := []model.RelatedItemCollections{}
 	for rows.Next() {
@@ -551,25 +571,7 @@ func mergeGalleries(into, from json.RawMessage, keys []string) (json.RawMessage,
 		if out == nil {
 			out = map[string]any{}
 		}
-		for cat, v := range in {
-			if cat == "default_image" {
-				if img, ok := v.(string); ok && img != "" && out[cat] == nil {
-					out[cat], changed = img, true
-				}
-				continue
-			}
-			urls, ok := v.([]any)
-			if !ok {
-				continue
-			}
-			have, _ := out[cat].([]any)
-			for _, u := range urls {
-				if url, ok := u.(string); ok && !slices.Contains(have, any(url)) {
-					have, changed = append(have, url), true
-				}
-			}
-			out[cat] = have
-		}
+		changed = itemmerge.Gallery(out, in) || changed
 		dst[key] = out
 	}
 	if !changed {

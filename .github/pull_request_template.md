@@ -1,4 +1,4 @@
-<!-- Ce que change la PR, en deux ou trois phrases ; le lot ou le constat concerné (docs/phases/…, docs/audits/suivi.md). -->
+<!-- Ce que change la PR, en deux ou trois phrases ; le lot ou le constat concerné (docs/audits/suivi.md pendant un audit). -->
 
 ## Avant de fusionner
 
@@ -15,6 +15,6 @@ Politique de tests : `docs/tests.md`. Cocher, ou écrire « sans objet » et pou
 - [ ] Ni `t.Skip`, ni `it.skip`, ni `.only`.
 - [ ] **Contrat d'abord** si une route change : `api/openapi.yaml`, puis modèle, store, handler, `types.ts`, `client.ts`.
 - [ ] **Migration** : un nouveau fichier, jamais une migration appliquée modifiée ; toute rupture est signalée.
-- [ ] **Documentation** : le document de phase ou de lot, les cases de `docs/conception.md` § 8, les `CLAUDE.md`
-      concernés, `docs/audits/suivi.md` si un constat est corrigé.
-- [ ] **Audits CVE** des deux côtés avant le dernier commit : `govulncheck ./...` et `npm audit --audit-level=high`.
+- [ ] **Documentation** : le document du sujet, `docs/decisions.md` si une décision est prise ou changée,
+      `docs/versions.md`, `docs/conception.md` § 8 et les `CLAUDE.md` concernés.
+- [ ] **Audits CVE** des deux côtés avant le dernier commit : `govulncheck ./...` et `npm audit --audit-level=high --include=dev`.

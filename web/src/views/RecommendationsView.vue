@@ -7,7 +7,10 @@
         </p>
       </template>
     </PageHeader>
-    <AppSpinner v-if="list.loading.value && list.data.value.length === 0" />
+    <LoadError v-if="loadError" :error="loadError" @retry="reload" />
+    <AppSpinner
+      v-else-if="list.loading.value && list.data.value.length === 0"
+    />
     <p
       v-else-if="list.data.value.length === 0"
       class="rounded-2xl bg-surface p-5 text-muted shadow-card"
@@ -97,7 +100,7 @@
       :total="list.total.value"
       :page-size="list.perPage.value"
       :current-page="list.page.value"
-      @current-change="onPage"
+      @current-change="list.goToPage"
     />
   </div>
 </template>
@@ -105,15 +108,17 @@
 <script setup lang="ts">
 // Recommandations reçues (I-4) : l'item, l'expéditeur et son mot ; ouvrir, écarter ou bloquer l'expéditeur.
 // Les nouvelles gardent leur pastille le temps de la visite, puis sont marquées lues.
-import { onMounted, ref } from "vue";
+import { onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { recommendationApi } from "@/api/client";
 import { useConfirmDialog } from "@/composables/useConfirmDialog";
 import { useLang } from "@/composables/useLang";
 import { useNotify } from "@/composables/useNotify";
 import { usePagination } from "@/composables/usePagination";
+import { useQueryState } from "@/composables/useQueryState";
 import { itemLabel, typeTitle } from "@/lib/schema";
 import AppSpinner from "@/components/common/AppSpinner.vue";
+import LoadError from "@/components/common/LoadError.vue";
 import PageHeader from "@/components/common/PageHeader.vue";
 import UserAvatar from "@/components/account/UserAvatar.vue";
 import ItemCover from "@/components/item/ItemCover.vue";
@@ -124,30 +129,35 @@ const { t } = useI18n();
 const { lang } = useLang();
 const { notifyError, notifySuccess } = useNotify();
 const { confirm } = useConfirmDialog();
-const list = usePagination((params: Record<string, unknown>) =>
-  recommendationApi.mine(params),
+// Page dans l'adresse : le retour d'une fiche la retrouve (audit C-035).
+const page = useQueryState("page", 1);
+const list = usePagination(
+  (params: Record<string, unknown>) => recommendationApi.mine(params),
+  { page },
 );
 
 const label = (rc: Recommendation) =>
   rc.item ? itemLabel(rc.item, lang.value) : "";
 
+/** Échec du chargement, montré à la place de la liste (audit U-027). */
+const loadError = ref<unknown>(null);
+
 async function reload() {
+  loadError.value = null;
   try {
-    await list.load();
-    const unread = list.data.value.filter((rc) => !rc.read_at);
-    if (unread.length > 0)
-      await recommendationApi.markRead(unread.map((rc) => rc.id));
+    if (!(await list.load())) return;
   } catch (e) {
-    notifyError(e);
+    loadError.value = e;
+    return;
   }
+  const unread = list.data.value.filter((rc) => !rc.read_at);
+  if (unread.length > 0)
+    await recommendationApi
+      .markRead(unread.map((rc) => rc.id))
+      .catch((e) => notifyError(e));
 }
 
-function onPage(p: number) {
-  list.goToPage(p);
-  reload();
-}
-
-/** Écarter supprime le message d'un membre : confirmé (audit U-023, décision 6). */
+/** Écarter supprime le message d'un membre : confirmé (audit U-023 ; decisions.md § 9, décision 6). */
 const dismissing = ref<string | null>(null);
 async function dismiss(rc: Recommendation) {
   const ok = await confirm({
@@ -168,5 +178,6 @@ async function dismiss(rc: Recommendation) {
   }
 }
 
+watch(page, reload);
 onMounted(reload);
 </script>

@@ -153,7 +153,7 @@ func TestRegisterAcceptsTerms(t *testing.T) {
 		TermsStatusFn: func(context.Context) (model.TermsStatus, error) {
 			return model.TermsStatus{Latest: 3, Required: 2}, nil
 		},
-		RegisterWithInvitationFn: func(_ context.Context, _, username, email, _ string, terms *int) (*model.User, error) {
+		RegisterWithInvitationFn: func(_ context.Context, _, username, email, _ string, terms *int, _ bool) (*model.User, error) {
 			gotTerms = terms
 			return &model.User{ID: uuid.New(), Username: username, Email: email, Role: model.RoleUser}, nil
 		},

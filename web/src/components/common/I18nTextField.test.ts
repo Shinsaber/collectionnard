@@ -75,6 +75,15 @@ describe("I18nTextField", () => {
     ]);
   });
 
+  it("retire une langue vidée ; sans aucune langue, la valeur redevient absente", async () => {
+    const w = await mountField({ fr: "Un chimiste", en: "A chemist" });
+    await w.find("#synopsis-fr").setValue("");
+    expect(w.emitted("update:modelValue")).toEqual([[{ en: "A chemist" }]]);
+    const alone = await mountField({ fr: "Un chimiste" });
+    await alone.find("#synopsis-fr").setValue("");
+    expect(alone.emitted("update:modelValue")).toEqual([[undefined]]);
+  });
+
   it("ignore une valeur qui n'est pas un objet par langue", async () => {
     const w = await mountField(["pas", "un", "objet"]);
     expect(tab(w, "fr").text()).toBe("○ fr vide");

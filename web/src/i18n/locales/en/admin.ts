@@ -7,7 +7,6 @@ const en: typeof fr = {
     nameTaken: "This name is already used by another type.",
     technicalNameHelp:
       "Used by the API and the data (English, no accents). The displayed name in French and English is set under “Display”.",
-    loadFailed: "Loading failed",
     created: "Type created",
     updated: "Type updated",
     deleted: "Type deleted",
@@ -15,8 +14,6 @@ const en: typeof fr = {
     notFound: "Type not found",
     identity: "Type identity",
     unsaved: "Unsaved changes",
-    leaveConfirm: "Leave without saving your changes?",
-    leave: "Leave",
     fieldCount: "no fields | {n} field | {n} fields",
     typeCount: "no types | {n} type | {n} types",
     kinds: {
@@ -134,8 +131,9 @@ const en: typeof fr = {
     modifiedLocally: "Modified locally",
     requires: "Requires: {names} (installed with it)",
     requiredFirst: "Required package, installed first: {name}",
+    notRefreshed: "“{name}” no longer updates: relations are missing from it",
     counts:
-      "{items} item types, {relations} relation types, {collections} collection types, {reviews} review types",
+      "Item types: {items}, relation types: {relations}, collection types: {collections}, review types: {reviews}",
     simulate: "Simulate",
     install: "Install",
     update: "Update",
@@ -144,7 +142,6 @@ const en: typeof fr = {
       "Apply “{name}” on this instance? Types changed locally keep their changes.",
     done: "Domain “{name}” applied",
     simulated: "Simulation of domain “{name}” finished",
-    failed: "Domains unavailable",
     reportTitle: "Simulation: v{from} → v{to}",
     reportTitleNew: "Simulation: installing v{to}",
     outcome: {
@@ -156,6 +153,8 @@ const en: typeof fr = {
     },
     conflicts: "Local value kept: {paths}",
     missingTypes: "Types missing on the instance: {n}",
+    removed:
+      "Field removed: {property} (no value) | Field removed: {property} (1 value erased) | Field removed: {property} ({n} values erased)",
     errorsTitle: "Errors: nothing will be written",
   },
   images: {
@@ -245,7 +244,7 @@ const en: typeof fr = {
       series: {
         title: "Series",
         intro:
-          "Search a series on Wikidata: its broadcast, seasons and episodes are proposed (TVmaze fills in the seasons without episodes on Wikidata). Its DVD and Blu-ray box sets are listed from the BnF, or found by barcode, then linked to the episodes they contain. Simulate, then confirm. Items already in the catalogue keep their values: only their empty fields are filled in.",
+          "Search a series on Wikidata: its broadcasters, seasons and episodes are proposed (TVmaze adds those Wikidata lacks). Its DVD and Blu-ray box sets are listed from the BnF, or found by barcode, then linked to the episodes they contain. Simulate, then confirm. Items already in the catalogue keep their values: only their empty fields are filled in.",
         workTitle: "Series (Wikidata)",
         workPlaceholder: "Series title, e.g. Breaking Bad",
         editionTitle: "Box sets (BnF)",
@@ -255,13 +254,13 @@ const en: typeof fr = {
         publishers: "Publisher(s)",
         attribution:
           "Data from Wikidata (CC0), TVmaze (CC BY-SA, tvmaze.com) and the BnF general catalogue (Licence Ouverte), retrieved on {date}.",
-        groupMain: "Series, broadcast and credits",
+        groupMain: "Series, broadcasters and credits",
         groupVolumes: "Episodes",
       },
       games: {
         title: "Video games",
         intro:
-          "Search a game on Wikidata: its platforms (linked to their manufacturer) and companies are proposed, and its French legal-deposit releases (cartridges, discs, codes) are listed from the BnF. A release can also be found by its barcode: its game is then found too. Simulate, then confirm. Items already in the catalogue keep their values: only their empty fields are filled in.",
+          "Search a game on Wikidata: its platforms (linked to their manufacturer), companies, team, saga and the original game of an expansion or a remaster are proposed, and its French legal-deposit releases (cartridges, discs, codes) are listed from the BnF. A release can also be found by its barcode: its game is then found too. Simulate, then confirm. Items already in the catalogue keep their values: only their empty fields are filled in.",
         workTitle: "Game (Wikidata)",
         workPlaceholder: "Game title, e.g. Mario Kart 8 Deluxe",
         editionTitle: "French releases (BnF)",
@@ -271,10 +270,14 @@ const en: typeof fr = {
         publishers: "Company(ies)",
         attribution:
           "Data from Wikidata (CC0) and the BnF general catalogue (Licence Ouverte), retrieved on {date}.",
-        groupMain: "Game, platforms and companies",
+        groupMain: "Game, saga, team, platforms and companies",
         groupVolumes: "Contents",
       },
     },
+    connectorChange:
+      "Changing the source clears the current search, selection and corrections.",
+    connectorChangeOk: "Change source",
+    choose: "Choose",
     stepOf: "Step {n} / {total} · {title}",
     steps: {
       search: "Search",
@@ -287,6 +290,7 @@ const en: typeof fr = {
     openSource: "Open the source record",
     work: {
       none: "No work found",
+      found: "{n} work found | {n} works found",
       label: "Title",
       description: "Description",
       year: "Start",
@@ -297,6 +301,7 @@ const en: typeof fr = {
     edition: {
       byTitle: "By title",
       none: "No edition found",
+      found: "{n} edition found | {n} editions found",
       label: "Edition",
       year: "Start",
       matched: "Volume {number}: {title}",
@@ -304,7 +309,8 @@ const en: typeof fr = {
       translations: "Show translations ({n})",
       chosen: "Chosen editions",
       remove: "Remove {name}",
-      max: "10 editions at most",
+      max: "{max} editions at most per import",
+      full: "Limit reached: {max} editions per import. Remove one to choose another.",
       choose: "Choose {name}",
     },
     preview: "Preview the import",
@@ -313,15 +319,23 @@ const en: typeof fr = {
     item: "Item",
     type: "Type",
     status: "Status",
+    toImport: "To import",
+    source: "Source",
     importIt: "Import {name}",
     statuses: {
       new: "New",
       update: "To complete",
       unchanged: "Up to date",
     },
+    unavailableSources: {
+      tvmaze:
+        "TVmaze is not answering: episodes Wikidata lacks may be missing from this preview. Run it again later to add them.",
+    },
     notes: {
-      reprint: "Reprint",
+      reprint: "Same number",
+      variant: "Other version",
       no_number: "No number",
+      numbering: "Check the number",
     },
     edit: {
       button: "Correct {name}",
@@ -333,13 +347,33 @@ const en: typeof fr = {
     },
     selectAll: "Select all",
     selectNone: "Select none",
+    placement: {
+      work: "Work",
+      universe: "Universe",
+      none: "not set",
+      change: "Change…",
+      changeWork: "Change… the work of {name}",
+      changeUniverse: "Change… the universe",
+      workTitle: "Work of “{name}”",
+      universeTitle: "Universe of the works",
+      workHelp:
+        "Another story is another work; the same story published another way is another edition of the same work.",
+      universeHelp:
+        "A universe gathers works set in the same world: main series, spin-offs, novels…",
+      newWork: "A new work",
+      newUniverse: "A new universe",
+      inCatalog: "An item of the catalogue",
+      withoutUniverse: "No universe",
+      title: "Title",
+      apply: "Apply",
+    },
     selectedCount: "Selected: {n} / {total} ({written} to write)",
     back: "Back",
     simulate: "Simulate",
     apply: "Import",
     confirmTitle: "Import from external sources",
     confirmApply:
-      "Import the selection into the catalogue? {written} item(s) will be created or completed.",
+      "Import the selection into the catalogue? {written} item will be created or completed. | Import the selection into the catalogue? {written} items will be created or completed.",
     imported: "Import done",
     openWork: "Open the work",
     restart: "New import",

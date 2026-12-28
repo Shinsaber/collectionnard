@@ -1,7 +1,7 @@
 // Prépare, par l'API, ce que le seed n'a pas et que les pages contrôlées doivent montrer : une collection de plus
 // d'une page (pagination, bouton flottant : U-002), une demande d'ami au nom long (U-006), une page publique, un
 // cadeau remis par une amie invitée pour l'occasion (dialogue « Bien reçu » et ses choix radio : U-011).
-// Puis écrit les sessions de `admin` et `shinsaber` (jetons dans localStorage) pour les autres projets.
+// Puis écrit l'état du navigateur de `admin` et `shinsaber` (compte et langue, aucun jeton) pour les autres projets.
 import { mkdirSync, writeFileSync } from "node:fs";
 import {
   expect,
@@ -11,6 +11,7 @@ import {
 import { AUTH_DIR, CLIENT, DATA_FILE, session, type Donnees } from "./donnees";
 
 const BREAKING_BAD = "e0000000-0000-0000-0000-000000000001";
+const BREAKING_BAD_S1 = "e0000000-0000-0000-0000-000000000003";
 const OWNERSHIP = "d0000000-0000-0000-0000-000000000001";
 const WISHLIST = "d0000000-0000-0000-0000-000000000003";
 
@@ -53,7 +54,8 @@ setup(
 
     await shinsaber.call("PUT", "/me/profile", {
       display_name: "Shinsaber",
-      profile_visibility: "members",
+      // Public : la page « profil public » s'ouvre sans compte.
+      profile_visibility: "public",
     });
     // Nom long : sur un téléphone, il passait sous les boutons de la demande d'ami (U-006).
     await admin.call("PUT", "/me/profile", {
@@ -79,6 +81,30 @@ setup(
       name: "Bibliothèque de contrôle",
       description: "Créée par les contrôles de mise en page (web/e2e).",
       visibility: "public",
+    });
+
+    // Une seule des saisons de Breaking Bad : la série forme un groupe à compléter (version 1.0, lot 6).
+    const grouped = (await shinsaber.call("POST", "/collections", {
+      collection_type_id: OWNERSHIP,
+      name: "Saisons de contrôle",
+    })) as { id: string };
+    await shinsaber.call("POST", `/collections/${grouped.id}/items`, {
+      item_id: BREAKING_BAD_S1,
+      attributes: { condition: "very_good", acquisition_date: "2024-05-02" },
+    });
+
+    // Un doublon de Breaking Bad, aux informations différentes : dialogue de fusion (version 1.0, lot 7).
+    const original = (await admin.call("GET", `/items/${BREAKING_BAD}`)) as {
+      item_type_id: string;
+      attributes: Record<string, unknown>;
+    };
+    await admin.call("POST", "/items", {
+      item_type_id: original.item_type_id,
+      attributes: {
+        ...original.attributes,
+        title: { fr: "Breaking Bad, la série intégrale", en: "Breaking Bad" },
+        start_year: 2007,
+      },
     });
 
     // Une amie invitée réserve un cadeau sur la liste d'envies de shinsaber, puis le remet : la page de la liste
@@ -176,6 +202,7 @@ setup(
     mkdirSync(AUTH_DIR, { recursive: true });
     const data: Donnees = {
       collectionId: collection.id,
+      groupedCollectionId: grouped.id,
       itemId: BREAKING_BAD,
       wishlistId: wishlist.id,
       hiddenReviewId,

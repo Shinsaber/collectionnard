@@ -3,7 +3,8 @@
     <h2 class="text-lg font-extrabold tracking-tight">
       {{ t("proposals.discussion.title") }}
     </h2>
-    <p v-if="comments.length === 0" class="text-sm text-muted">
+    <LoadError v-if="error" :error="error" @retry="load" />
+    <p v-else-if="!loading && comments.length === 0" class="text-sm text-muted">
       {{ t("proposals.discussion.empty") }}
     </p>
     <ol v-else class="flex flex-col gap-2">
@@ -27,6 +28,15 @@
         </div>
       </li>
     </ol>
+    <ElPagination
+      v-if="total > PER_PAGE"
+      class="justify-end"
+      layout="prev, pager, next"
+      :total="total"
+      :page-size="PER_PAGE"
+      :current-page="page"
+      @current-change="(p: number) => ((page = p), load())"
+    />
     <form v-if="canWrite" class="flex flex-col gap-2" @submit.prevent="send">
       <label :for="id" class="sr-only">{{
         t("proposals.discussion.placeholder")
@@ -57,9 +67,14 @@ import { onMounted, ref, useId } from "vue";
 import { useI18n } from "vue-i18n";
 import { proposalApi } from "@/api/client";
 import { useLang } from "@/composables/useLang";
+import { useLeaveGuard } from "@/composables/useLeaveGuard";
+import { useLoad } from "@/composables/useLoad";
 import { useNotify } from "@/composables/useNotify";
+import LoadError from "@/components/common/LoadError.vue";
 import UserAvatar from "@/components/account/UserAvatar.vue";
 import type { ProposalComment } from "@/api/types";
+
+const PER_PAGE = 50;
 
 const props = defineProps<{ proposalId: string; canWrite: boolean }>();
 const emit = defineEmits<{ posted: [] }>();
@@ -69,24 +84,35 @@ const { notifyError } = useNotify();
 const id = useId();
 
 const comments = ref<ProposalComment[]>([]);
+const total = ref(0);
+const page = ref(1);
 const body = ref("");
 const sending = ref(false);
+useLeaveGuard(
+  () => body.value.trim() !== "",
+  () => t("common.leaveGuard.unsent"),
+);
 
-async function load() {
-  try {
-    comments.value = await proposalApi.comments(props.proposalId);
-  } catch (e) {
-    notifyError(e);
-  }
-}
+const { loading, error, load } = useLoad(async () => {
+  const res = await proposalApi.comments(props.proposalId, {
+    page: page.value,
+    per_page: PER_PAGE,
+  });
+  return () => {
+    comments.value = res.data;
+    total.value = res.total;
+  };
+});
 
 async function send() {
   sending.value = true;
   try {
-    const c = await proposalApi.comment(props.proposalId, body.value.trim());
-    comments.value = [...comments.value, c];
+    await proposalApi.comment(props.proposalId, body.value.trim());
     body.value = "";
     emit("posted");
+    // Le message est le dernier du fil : sa page.
+    page.value = Math.ceil((total.value + 1) / PER_PAGE);
+    await load();
   } catch (e) {
     notifyError(e);
   } finally {

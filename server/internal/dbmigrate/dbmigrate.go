@@ -17,7 +17,16 @@ import (
 )
 
 // VersionTable is the table tern uses to record the applied migration number.
-const VersionTable = "schema_version"
+const VersionTable = "schema_migrations"
+
+// oldVersionTable is the version table of the 0.x versions: its presence tells a database of theirs, whatever the
+// number it holds.
+const oldVersionTable = "schema_version"
+
+// ErrBaseBefore1 refuses a database built by a 0.x version, whose migrations no longer exist.
+var ErrBaseBefore1 = errors.New("this database was created by a version older than 1.0, which 1.0 cannot upgrade: " +
+	"start from an empty database (development: docker compose down -v, or pg-reset), after a backup if you want to " +
+	"keep the old one; see docs/exploitation.md")
 
 // Default locations tried, in order, when MIGRATIONS_DIR / SEED_FILE are unset:
 // from the repository root and from server/ (`go run . migrate`).
@@ -98,6 +107,27 @@ func checkPath(p string, wantDir bool) error {
 	return nil
 }
 
+// CheckBase returns ErrBaseBefore1 for a database built by a 0.x version.
+func CheckBase(ctx context.Context, databaseURL string) error {
+	conn, err := pgx.Connect(ctx, databaseURL)
+	if err != nil {
+		return fmt.Errorf("connect: %w", err)
+	}
+	defer func() { _ = conn.Close(ctx) }()
+	return checkBase(ctx, conn)
+}
+
+func checkBase(ctx context.Context, conn *pgx.Conn) error {
+	var old bool
+	if err := conn.QueryRow(ctx, `SELECT to_regclass('public.' || $1::text) IS NOT NULL`, oldVersionTable).Scan(&old); err != nil {
+		return fmt.Errorf("check the version of the database: %w", err)
+	}
+	if old {
+		return ErrBaseBefore1
+	}
+	return nil
+}
+
 // Migrate applies all pending migrations found in dir. It is safe to run
 // concurrently from several instances: tern takes a PostgreSQL advisory lock.
 func Migrate(ctx context.Context, databaseURL, dir string) error {
@@ -107,6 +137,10 @@ func Migrate(ctx context.Context, databaseURL, dir string) error {
 	}
 	defer func() { _ = conn.Close(ctx) }()
 
+	// Before tern, which would create its version table in a refused database.
+	if err := checkBase(ctx, conn); err != nil {
+		return err
+	}
 	m, err := migrate.NewMigrator(ctx, conn, VersionTable)
 	if err != nil {
 		return fmt.Errorf("migrator: %w", err)

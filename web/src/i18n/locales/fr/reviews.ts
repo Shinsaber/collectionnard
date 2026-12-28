@@ -1,4 +1,4 @@
-// Avis sur un item (I-0, docs/phases/interactions.md).
+// Avis sur un item (I-0, docs/decisions.md § 6).
 export default {
   tab: "Avis",
   outOfTen: "{rating} sur 10",
@@ -112,6 +112,9 @@ export default {
     overall: "Note globale",
     byCriteria: "Par critère",
     rating: "Note sur 10",
+    criteriaHelp:
+      "Notez ce que vous voulez : un critère laissé vide ne compte pas dans la moyenne.",
+    noCriterion: "Notez au moins un critère, ou passez en note globale.",
     average: "Note de l'avis (moyenne) :",
     body: "Votre avis (facultatif)",
     bodyHelp:

@@ -26,7 +26,12 @@
         v-for="(n, outcome) in counts"
         :key="outcome"
         class="mr-2 font-normal text-muted"
-        >{{ t(`admin.domains.outcome.${outcome}`) }} : {{ n }}</span
+        >{{
+          t("common.labelled", {
+            label: t(`admin.domains.outcome.${outcome}`),
+            value: n,
+          })
+        }}</span
       >
     </p>
     <div
@@ -35,6 +40,18 @@
     >
       <p class="mb-1 font-semibold">{{ t("admin.domains.errorsTitle") }}</p>
       <p v-for="(e, i) in report.errors" :key="i">{{ e.message }}</p>
+    </div>
+    <!-- Autres paquets qui ne se fusionnent plus après celui-ci (audit Q-047). -->
+    <div
+      v-for="r in report.not_refreshed ?? []"
+      :key="r.domain"
+      class="rounded-xl bg-soft p-3 text-sm text-danger"
+      data-test="not-refreshed"
+    >
+      <p class="mb-1 font-semibold">
+        {{ t("admin.domains.notRefreshed", { name: nameOf(r.domain) }) }}
+      </p>
+      <p v-for="(e, i) in r.errors" :key="i">{{ e.message }}</p>
     </div>
     <ul class="flex flex-col divide-y divide-line rounded-xl bg-soft">
       <li
@@ -56,6 +73,18 @@
         <span v-if="e.missing_types?.length" class="text-xs text-muted">{{
           t("admin.domains.missingTypes", { n: e.missing_types.length })
         }}</span>
+        <span
+          v-for="r in e.removed ?? []"
+          :key="r.property"
+          class="text-xs text-muted"
+          >{{
+            t(
+              "admin.domains.removed",
+              { property: r.property, n: r.instances },
+              r.instances,
+            )
+          }}</span
+        >
       </li>
     </ul>
   </div>

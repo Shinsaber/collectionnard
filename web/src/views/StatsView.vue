@@ -47,7 +47,7 @@
               <div class="flex items-baseline justify-between gap-3">
                 <RouterLink
                   :to="`/collections/${c.id}`"
-                  class="min-w-0 truncate font-semibold text-link"
+                  class="min-w-0 truncate font-semibold text-link pointer-coarse:py-2.5"
                   >{{ c.name }}</RouterLink
                 >
                 <span class="shrink-0 font-mono text-xs text-muted"
@@ -60,7 +60,9 @@
                 :show-text="false"
                 :stroke-width="6"
                 color="var(--c-primary)"
-                :aria-label="`${c.name} : ${c.item_count}`"
+                :aria-label="
+                  t('common.labelled', { label: c.name, value: c.item_count })
+                "
               />
             </li>
           </ul>

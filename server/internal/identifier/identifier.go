@@ -1,5 +1,5 @@
 // Package identifier reads the `x-identifier: true` properties of an ItemType
-// schema (ISBN, EAN, Wikidata QID, BnF ARK…), at the top level or one level
+// schema (ISBN, EAN, Wikidata QID, BnF ARK…), a text or a list of texts, at the top level or one level
 // down in an object (`external_ids.wikidata`), and the values an item carries
 // for them: duplicate detection before a write or a proposal (P4-3b).
 package identifier
@@ -47,20 +47,36 @@ func Fields(schema json.RawMessage) []Field {
 	return out
 }
 
-// Value returns the non-empty string value of f in attrs.
-func Value(attrs json.RawMessage, f Field) (string, bool) {
+// Values returns the non-empty values of f in attrs: one for a text, those of a
+// list (the ISBN of each printing of a book) in their order.
+func Values(attrs json.RawMessage, f Field) []string {
 	var cur any
 	if json.Unmarshal(attrs, &cur) != nil {
-		return "", false
+		return nil
 	}
 	for _, k := range f {
 		m, ok := cur.(map[string]any)
 		if !ok {
-			return "", false
+			return nil
 		}
 		cur = m[k]
 	}
-	s, ok := cur.(string)
-	s = strings.TrimSpace(s)
-	return s, ok && s != ""
+	return Texts(cur)
+}
+
+// Texts lists the non-empty texts of a value: itself, or those of a list.
+func Texts(v any) []string {
+	list, ok := v.([]any)
+	if !ok {
+		list = []any{v}
+	}
+	var out []string
+	for _, e := range list {
+		if s, ok := e.(string); ok {
+			if s = strings.TrimSpace(s); s != "" {
+				out = append(out, s)
+			}
+		}
+	}
+	return out
 }

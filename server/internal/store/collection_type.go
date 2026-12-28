@@ -10,7 +10,7 @@ import (
 )
 
 // ctItemTypeIDs is the SQL expression of the item types allowed by the collection
-// type aliased `alias` (migration 006; empty array = every type is allowed).
+// type aliased `alias` (empty array = every type is allowed).
 func ctItemTypeIDs(alias string) string {
 	return `COALESCE((SELECT array_agg(j.item_type_id ORDER BY j.item_type_id)
 		FROM collection_type_item_types j WHERE j.collection_type_id = ` + alias + `.id), '{}')`

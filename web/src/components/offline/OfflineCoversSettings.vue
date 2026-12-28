@@ -9,6 +9,7 @@
       <ElSwitch
         v-model="settings.enabled"
         :active-text="t('offline.coversEnabled')"
+        :aria-label="t('offline.coversEnabled')"
         @change="apply"
       />
       <label class="flex items-center gap-2 text-sm">
@@ -30,11 +31,15 @@
     </div>
     <p class="mt-4 text-[13px] text-muted" role="status">
       {{
-        t("offline.coversUsage", {
-          count: usage.count,
-          size: formatBytes(usage.size, lang),
-          limit: formatBytes(settings.limitMb * MB, lang),
-        })
+        t(
+          "offline.coversUsage",
+          {
+            count: usage.count,
+            size: formatBytes(usage.size, lang),
+            limit: formatBytes(settings.limitMb * MB, lang),
+          },
+          usage.count,
+        )
       }}
       <template v-if="storage !== null">
         · {{ t("offline.storageUsage", { size: formatBytes(storage, lang) }) }}

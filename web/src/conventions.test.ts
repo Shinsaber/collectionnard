@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
   againstExceptions,
+  arrayGetterWatches,
   axiosMisuses,
   contrastRatio,
   cssColorTokens,
+  handmadeColons,
   importedVueFiles,
   lineAt,
   lineCount,
@@ -13,6 +15,9 @@ import {
   storageAccesses,
   stripComments,
   tinyText,
+  truncatedLists,
+  unguardedDialogs,
+  unguardedPageForm,
   withoutReason,
 } from "../tests/conventions";
 import { expectAccessible } from "../tests/a11y";
@@ -302,6 +307,36 @@ describe("G7 — points uniques", () => {
   });
 });
 
+// web/CLAUDE.md § 6 : un getter qui rend un tableau en rend un nouveau à chaque dépendance touchée, même inchangée.
+describe("Sources d'un watch", () => {
+  it("plusieurs sources passent en tableau, jamais dans un getter qui rend un tableau", () => {
+    expect(
+      Object.fromEntries(offenders((_, code) => arrayGetterWatches(code))),
+      "watch(() => [a, b]) — écrire watch([() => a, () => b]) (fichier : lignes)",
+    ).toEqual({});
+  });
+});
+
+// Audit Q-061 : l'espace avant les deux-points est propre au français, et le code l'écrivait aussi en anglais.
+describe("Deux-points", () => {
+  it("« libellé : valeur » vient du catalogue, jamais du code", () => {
+    expect(
+      Object.fromEntries(offenders((_, code) => handmadeColons(code))),
+      "deux-points composé à la main — common.labelled ou common.colon (fichier : lignes)",
+    ).toEqual({});
+  });
+});
+
+// Audit Q-058 : une liste demandée par 100 sans page suivante se coupait sans le dire.
+describe("Listes entières", () => {
+  it("lib/fetchAll.ts est seul à demander 100 lignes à la fois", () => {
+    expect(
+      Object.fromEntries(offenders((_, code) => truncatedLists(code))),
+      "per_page: 100 — lire la liste par fetchAll, ou la paginer (fichier : lignes)",
+    ).toEqual({});
+  });
+});
+
 describe("G8 — fixtures des schémas", () => {
   // Même transformation que scripts/seed-fixtures.mjs.
   const expected = new Map<string, SeedSchema>(
@@ -455,7 +490,46 @@ describe("G12 — aucun texte sous 11 px", () => {
   });
 });
 
-// Phase 8, lot 0 (docs/phases/ouverture-publique.md § 2.1) : tout ce que l'application garde sur l'appareil est déclaré
+describe("G18 — saisie d'un dialogue gardée", () => {
+  // Version 1.0, lot 8 : fermer un dialogue (croix, voile, « Annuler », retour du navigateur) perdait sans rien
+  // demander ce qu'on y avait saisi, dans 17 dialogues sur 24.
+  it("un dialogue où l'on saisit porte :before-close (useCloseGuard)", () => {
+    const found = [...appCode].flatMap(([path, code]) =>
+      path.endsWith(".vue")
+        ? unguardedDialogs(code).map((title) => `${path} : ${title}`)
+        : [],
+    );
+    expect(
+      found,
+      "G18 — dialogue de saisie sans :before-close : useCloseGuard (web/CLAUDE.md, « Dialogues »)",
+    ).toEqual([]);
+  });
+});
+
+describe("G19 — rédaction dans une page gardée", () => {
+  // Retours d'essai du 2026-12-28 : quitter la page perdait sans rien demander un profil modifié, un avis, un article,
+  // un commentaire, une contestation ou un signalement en cours de rédaction.
+  it("un formulaire de page où l'on rédige appelle useLeaveGuard", () => {
+    const found = [...appCode].flatMap(([path, code]) =>
+      path.endsWith(".vue") && unguardedPageForm(code) ? [path] : [],
+    );
+    expect(
+      found,
+      "G19 — texte long dans un formulaire de page : useLeaveGuard (web/CLAUDE.md, « Dialogues »)",
+    ).toEqual([]);
+  });
+
+  it("reconnaît un formulaire à garder", () => {
+    const form = '<form><ElInput type="textarea" /></form>';
+    expect(unguardedPageForm(form)).toBe(true);
+    expect(unguardedPageForm(`${form} useLeaveGuard(() => x)`)).toBe(false);
+    // Dans un dialogue, c'est G18 ; sans formulaire, le champ est celui d'un parent.
+    expect(unguardedPageForm(`<ElDialog>${form}</ElDialog>`)).toBe(false);
+    expect(unguardedPageForm('<ElInput type="textarea" />')).toBe(false);
+  });
+});
+
+// Phase 8, lot 0 (docs/cadre-legal.md § 2.1) : tout ce que l'application garde sur l'appareil est déclaré
 // dans le registre `lib/storage.ts`, que la politique de confidentialité liste, et tout y est exempté de consentement.
 // Un stockage hors du registre échapperait à l'information ; un traceur soumis au consentement demanderait un bandeau.
 describe("G13 — stockages du navigateur déclarés", () => {
@@ -682,6 +756,35 @@ describe("détection des gardes", () => {
     ["indexedDB.open(DB_NAME, 1);\ncaches.delete(COVERS_CACHE);", []],
   ])("nom de stockage en dur : %s", (src, lines) => {
     expect(literalStorageNames(src)).toEqual(lines);
+  });
+
+  it.each([
+    ["watch(() => [props.id, props.version], load);", [1]],
+    ["watch(\n  () => [a.value] as const,\n  load,\n);", [1]],
+    ["watch([() => props.id, page], load);", []],
+    ["watch(() => props.ids, load);", []],
+  ])("source d'un watch : %s", (src, lines) => {
+    expect(arrayGetterWatches(src)).toEqual(lines);
+  });
+
+  it.each([
+    ["const s = `${label} : ${value}`;", [1]],
+    ["const s = `${label}: ${value}`;", [1]],
+    ["<dt>{{ label }} :</dt>", [1]],
+    ["<p>\n  {{ label }} :\n  {{ value }}\n</p>", [2]],
+    ["<b>x</b><span> : {{ value }}</span>", [1]],
+    ['<p :class="{ a: b }" :title="t(`x.${k}`)">{{ label }}</p>', []],
+    ["const key = `dry:${id}`;", []],
+  ])("deux-points à la main : %s", (src, lines) => {
+    expect(handmadeColons(src)).toEqual(lines);
+  });
+
+  it.each([
+    ["api.list({ per_page: 100 });", [1]],
+    ["api.list({ per_page: PER_PAGE });", []],
+    ["api.list({ per_page: 1000 });", []],
+  ])("liste coupée à 100 : %s", (src, lines) => {
+    expect(truncatedLists(src)).toEqual(lines);
   });
 
   it("compte les lignes comme wc -l", () => {

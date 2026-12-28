@@ -1,5 +1,6 @@
 // Vocabulaire partagé par toutes les vues (boutons, états, confirmations).
 export default {
+  actions: "Actions",
   add: "Ajouter",
   back: "Retour",
   cancel: "Annuler",
@@ -13,13 +14,24 @@ export default {
     message: "Fermer sans terminer ? Ce qui a été choisi ou saisi sera perdu.",
     close: "Fermer",
   },
+  // Page quittée avec une saisie non enregistrée (useLeaveGuard).
+  leaveGuard: {
+    message: "Quitter sans enregistrer les modifications ?",
+    unsent: "Quitter sans envoyer ce texte ? Il sera perdu.",
+    leave: "Quitter",
+    unsaved: "Modifications non enregistrées",
+  },
   confirm: "Confirmer",
   confirmation: "Confirmation",
+  cover: "Couverture",
   create: "Créer",
   delete: "Supprimer",
   description: "Description",
   edit: "Modifier",
   loading: "Chargement…",
+  // Deux-points : l'espace qui les précède est propre au français (audit Q-061).
+  labelled: "{label} : {value}",
+  colon: "{label} :",
   name: "Nom",
   no: "Non",
   none: "Aucun",

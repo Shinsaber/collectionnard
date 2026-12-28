@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"encoding/json"
 	"slices"
+
+	"github.com/shinsaber/colec/internal/itemmerge"
 )
 
 func parseObject(raw json.RawMessage) map[string]any {
@@ -59,7 +61,7 @@ func fillEmpty(existing, source map[string]any) map[string]any {
 			continue
 		}
 		if k == "links" {
-			out[k] = mergeLinks(ev, sv)
+			out[k] = itemmerge.Links(ev, sv)
 			continue
 		}
 		em, eok := ev.(map[string]any)
@@ -69,6 +71,19 @@ func fillEmpty(existing, source map[string]any) map[string]any {
 		}
 	}
 	return out
+}
+
+// addIdentifiers adds to merged the identifiers of source that it lacks, for the
+// lists of the schema marked `x-identifier`: the ISBN of another printing
+// completes the volume, it does not contradict it.
+func addIdentifiers(schema, merged, source map[string]any) {
+	props, _ := schema["properties"].(map[string]any)
+	for k, raw := range props {
+		p, _ := raw.(map[string]any)
+		if p["type"] == "array" && p["x-identifier"] == true && !isEmpty(source[k]) {
+			merged[k] = itemmerge.Union(merged[k], source[k])
+		}
+	}
 }
 
 func mergeSources(existing, source any) any {

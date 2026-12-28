@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"strings"
 	"sync"
 
 	"github.com/santhosh-tekuri/jsonschema/v5"
@@ -90,6 +91,19 @@ func ValidateAttributes(schemaJSON, dataJSON json.RawMessage) error {
 	return schema.Validate(data)
 }
 
+// causeMessage is the message of a cause; the one of a failed anyOf ("anyOf
+// failed") says nothing, its alternatives do.
+func causeMessage(cause *jsonschema.ValidationError) string {
+	if !strings.HasSuffix(cause.KeywordLocation, "/anyOf") || len(cause.Causes) == 0 {
+		return cause.Message
+	}
+	alternatives := make([]string, 0, len(cause.Causes))
+	for _, c := range cause.Causes {
+		alternatives = append(alternatives, c.Message)
+	}
+	return strings.Join(alternatives, " or ")
+}
+
 // FormatValidationError converts a JSON Schema validation error into a map of field → message.
 func FormatValidationError(err error) map[string]string {
 	fields := make(map[string]string)
@@ -100,7 +114,7 @@ func FormatValidationError(err error) map[string]string {
 			if path == "" {
 				path = "/"
 			}
-			fields[path] = cause.Message
+			fields[path] = causeMessage(cause)
 		}
 		if len(fields) == 0 {
 			fields["/"] = ve.Message

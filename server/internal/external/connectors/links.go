@@ -8,6 +8,7 @@ import (
 	"github.com/shinsaber/colec/internal/external/musicbrainz"
 	"github.com/shinsaber/colec/internal/external/tvmaze"
 	"github.com/shinsaber/colec/internal/external/wikidata"
+	"github.com/shinsaber/colec/internal/itemmerge"
 )
 
 // Links (x-widget: links) to the records an imported item comes from: its
@@ -17,7 +18,7 @@ import (
 
 // musicbrainzKinds: path of a MusicBrainz page by item type.
 var musicbrainzKinds = map[string]string{
-	typeAlbum: "release-group", typeRelease: "release", typeTrack: "recording", typeArtist: "artist", typeLabel: "label",
+	typeAlbum: "release-group", typeRelease: "release", typeTrack: "recording", typeArtist: "artist", typePerson: "artist", typeLabel: "label",
 }
 
 // tvmazeKinds: path of a TVmaze page by item type.
@@ -106,30 +107,7 @@ func (p *planner) addSourceLinks() {
 			continue
 		}
 		if links := p.sourceLinks(n); len(links) > 0 {
-			n.attrs["links"] = mergeLinks(n.attrs["links"], links)
+			n.attrs["links"] = itemmerge.Links(n.attrs["links"], links)
 		}
 	}
-}
-
-// mergeLinks adds to existing the links whose URL it does not have yet.
-func mergeLinks(existing, source any) any {
-	el, _ := existing.([]any)
-	sl, ok := source.([]any)
-	if !ok {
-		return existing
-	}
-	seen := map[any]bool{}
-	for _, e := range el {
-		if m, ok := e.(map[string]any); ok {
-			seen[m["url"]] = true
-		}
-	}
-	out := append([]any{}, el...)
-	for _, s := range sl {
-		if m, ok := s.(map[string]any); ok && !seen[m["url"]] {
-			out = append(out, s)
-			seen[m["url"]] = true
-		}
-	}
-	return out
 }

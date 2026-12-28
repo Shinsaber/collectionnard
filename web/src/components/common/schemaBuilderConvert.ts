@@ -2,13 +2,20 @@
 // pures, sorties du composant (audit Q-008). Les mots-clés que l'éditeur ne pilote pas sont
 // conservés (`extra`, `itemsExtra`) et restitués à l'identique.
 import { LANGS } from "@/i18n/langs";
-import { isIdentifier, isThirdParty, linksProperty } from "@/lib/schema";
+import {
+  isIdentifier,
+  isThirdParty,
+  languageProperty,
+  linksProperty,
+  requiredOneOf,
+} from "@/lib/schema";
 import {
   LANG_CODE_PATTERN,
   MANAGED_PROPERTY_KEYS,
   cleanEnumLabels,
   column,
   parseImageCategories,
+  stringMap,
   type SchemaField,
 } from "./schemaBuilderTypes";
 
@@ -47,12 +54,16 @@ export function parseSchema(schema: Record<string, unknown>): SchemaField[] {
       if (type === "array" && prop["x-widget"] === "links") {
         type = "links";
       }
+      if (prop["x-widget"] === "language") {
+        if (type === "string") type = "language";
+        if (type === "array") type = "language-list";
+      }
       return {
         key,
         type,
         labels: column(xLabels, key),
         required: required.includes(key),
-        description: (prop.description as string) ?? null,
+        help: stringMap(prop["x-help"]),
         defaultValue: prop.default ?? null,
         minLength: (prop.minLength as number) ?? null,
         maxLength: (prop.maxLength as number) ?? null,
@@ -110,16 +121,37 @@ function preservedKeys(
 ): Record<string, unknown> {
   const keep = (k: string) =>
     !MANAGED_PROPERTY_KEYS.has(k) ||
-    (k === "x-widget" && !KNOWN_WIDGETS.includes(prop[k] as string)) ||
+    (k === "x-widget" &&
+      !KNOWN_WIDGETS.includes(prop[k] as string) &&
+      !type.startsWith("language")) ||
     (type === "object" &&
       ["properties", "additionalProperties", "propertyNames"].includes(k));
   return Object.fromEntries(Object.entries(prop).filter(([k]) => keep(k)));
 }
 
+/**
+ * Mots-clés racine conservés, où un `anyOf` de champs requis (« un numéro ou un titre ») perd les branches des champs
+ * retirés ou renommés : une branche morte rendrait l'autre obligatoire sans le dire.
+ */
+export function rootKeywords(
+  extra: Record<string, unknown>,
+  fields: SchemaField[],
+): Record<string, unknown> {
+  const oneOf = requiredOneOf(extra);
+  if (oneOf.length === 0) return extra;
+  const keys = new Set(fields.map((f) => f.key.trim()));
+  const kept = oneOf.filter((k) => keys.has(k));
+  if (kept.length === oneOf.length) return extra;
+  const pruned = { ...extra };
+  if (kept.length > 1) pruned.anyOf = kept.map((k) => ({ required: [k] }));
+  else delete pruned.anyOf;
+  return pruned;
+}
+
 // ── Fields → schema ─────────────────────────────────────────────────
 export function buildProperty(f: SchemaField): Record<string, unknown> {
   const prop: Record<string, unknown> = { ...(f.extra ?? {}), type: f.type };
-  if (f.description) prop.description = f.description;
+  if (Object.keys(f.help ?? {}).length > 0) prop["x-help"] = f.help;
   if (f.private) prop["x-private"] = true;
   if (f.identifier) prop["x-identifier"] = true;
   // Texte d'un tiers : un champ de texte seulement, comme le vérifie le garde G4 des paquets.
@@ -158,6 +190,11 @@ export function buildProperty(f: SchemaField): Record<string, unknown> {
   if (f.type === "links") {
     // Tableau de { label, url } : structure fixe (lib/schema.ts), seules les bornes du tableau varient.
     Object.assign(prop, linksProperty());
+    if (f.minItems != null && f.minItems > 0) prop.minItems = f.minItems;
+    if (f.maxItems != null && f.maxItems > 0) prop.maxItems = f.maxItems;
+  }
+  if (f.type === "language" || f.type === "language-list") {
+    Object.assign(prop, languageProperty(f.type === "language-list"));
     if (f.minItems != null && f.minItems > 0) prop.minItems = f.minItems;
     if (f.maxItems != null && f.maxItems > 0) prop.maxItems = f.maxItems;
   }

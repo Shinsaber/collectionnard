@@ -65,12 +65,18 @@ export function mesurer({
         el.closest(".el-switch") ??
         el
       );
+    // Carte dont le lien couvre toute la surface (`after:absolute after:inset-0`) : c'est elle qu'on touche.
+    const apres = getComputedStyle(el, "::after");
+    if (apres.position === "absolute" && apres.inset === "0px")
+      return (el as HTMLElement).offsetParent ?? el;
     return el;
   }
   function visible(el: Element): boolean {
     const r = el.getBoundingClientRect();
     if (r.width < 2 || r.height < 2) return false;
     if (el.closest('[aria-hidden="true"], [inert]')) return false;
+    // Contenu d'un `<details>` replié : il garde sa boîte, mais ne se voit ni ne se touche.
+    if (!el.checkVisibility()) return false;
     for (let n: Element | null = el; n; n = n.parentElement) {
       const s = getComputedStyle(n);
       if (s.visibility === "hidden" || Number(s.opacity) === 0) return false;

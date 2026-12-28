@@ -7,10 +7,12 @@ const en: typeof fr = {
     integer: "Integer",
     number: "Number",
     boolean: "Boolean",
-    array: "Array",
+    array: "List of values",
     i18nText: "Multilingual text",
     imageGallery: "Image gallery",
     links: "Links",
+    language: "Language",
+    languageList: "List of languages",
     object: "Object",
   },
   formats: {
@@ -34,6 +36,8 @@ const en: typeof fr = {
     noValue: "Not set",
     clear: "Clear",
     clearField: "Clear {field}",
+    listPlaceholder: "Type a value, then Enter",
+    listRemove: "Remove {value}",
     example: "Example:",
     thirdParty: "Publisher's text, outside the catalogue licence",
   },
@@ -112,6 +116,7 @@ const en: typeof fr = {
       "Format {type} is not accepted as is: the image will be converted to JPEG on upload.",
   },
   builder: {
+    settings: "Type identity and settings",
     fixKeys:
       "A field has no key, or shares its key with another: fix it before saving.",
     empty: "No field defined. Click “Add a field” to start.",
@@ -132,7 +137,7 @@ const en: typeof fr = {
     xLabelPlaceholder:
       "e.g. {'{'}title{'}'} or {'{'}number{'}'}. {'{'}title{'}'}",
     xLabelHelp:
-      "Template with field keys between braces; without a template, the first title, name or label field is used.",
+      "Template with field keys between braces. Several lines: the first template whose fields are all filled applies. Without a template, the first title, name or label field is used.",
     completeness: "Composition relation",
     completenessHelp:
       'The target is part of the source (volume of an edition, episode of a season…): statistics count the owned targets out of the total ("30 volumes of 42").',
@@ -143,6 +148,9 @@ const en: typeof fr = {
     reservable: "Gifts can be reserved",
     reservableHelp:
       "Wish list: the owner's friends reserve gifts on it, without the owner knowing (Wishlist).",
+    unlisted: "Hidden by default in the catalog",
+    unlistedHelp:
+      "The list without search or filter leaves these items out (seasons, volumes…); search, the type filter and item pages always show them.",
     lendable: "Loans allowed",
     lendableHelp:
       "Lots of collections of this type can be lent, to a friend or to a mere name (Ownership).",
@@ -177,7 +185,8 @@ const en: typeof fr = {
   constraints: {
     label: "Label {lang}",
     labelPlaceholder: "e.g. Title",
-    descriptionPlaceholder: "Field description",
+    help: "Help {lang}",
+    helpPlaceholder: "What to enter",
     minLength: "Min. characters",
     maxLength: "Max. characters",
     pattern: "Pattern (regex)",
@@ -191,6 +200,8 @@ const en: typeof fr = {
     multipleOf: "Multiple of",
     linksHelp:
       "List of links: one address (http or https) and an optional label per row; without a label, the site name is shown.",
+    languageHelp:
+      "The language is picked by its name; its ISO 639 code (fr, en, ja…) is stored.",
     i18nTextHelp:
       "Generates an object with one string per language ({langs}): users will enter one value per language.",
     imageCategories: "Image categories",
@@ -211,10 +222,11 @@ const en: typeof fr = {
       "Optional. Without an allowed deviation the ratio is not checked. Without “Refuse”, an image failing the checks is added with a warning.",
     imageGalleryHelp:
       "Generates an object with an array of URLs per category and a default image selector. The ratio uses the CSS format (e.g. 2/3, 16/9, 3/1).",
-    itemsType: "Item type",
-    uniqueItems: "Unique items",
-    minItems: "Min. items",
-    maxItems: "Max. items",
+    itemsType: "Type of a value",
+    itemsPattern: "Pattern of a value (regex)",
+    uniqueItems: "Refuse duplicates",
+    minItems: "Min. number of values",
+    maxItems: "Max. number of values",
   },
   enumLabels: {
     caption: "Displayed labels of the values",

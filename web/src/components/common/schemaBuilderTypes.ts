@@ -4,7 +4,7 @@ import { parseImageCategory, type ImageCategory } from "@/lib/schema";
 /** Options d'affichage du builder : chaque drapeau montre ou cache une contrainte. */
 export interface SchemaBuilderFeatures {
   labels: boolean; // x-labels / x-enum-labels, une saisie par langue (LANGS)
-  description: boolean;
+  help: boolean; // x-help, une aide de saisie par langue
   default: boolean;
   // string
   minLength: boolean;
@@ -18,7 +18,7 @@ export interface SchemaBuilderFeatures {
   exclusiveMinimum: boolean;
   exclusiveMaximum: boolean;
   multipleOf: boolean;
-  // array
+  // liste de valeurs
   array: boolean;
   minItems: boolean;
   maxItems: boolean;
@@ -27,9 +27,11 @@ export interface SchemaBuilderFeatures {
   i18nText: boolean;
   imageGallery: boolean;
   links: boolean;
+  language: boolean; // langue, ou liste de langues
   // racine
   completeness: boolean; // x-completeness et x-sort (types de relation : composition, rang)
   lendable: boolean; // x-lendable et x-reservable (types de collection : prêts P7-3, cadeaux P7-4)
+  unlisted: boolean; // x-unlisted (types d'item : masqué par défaut dans le catalogue)
   private: boolean; // x-private par champ (types de collection : caché aux autres lecteurs)
   identifier: boolean; // x-identifier par champ (types d'item : ISBN, EAN… pour les doublons)
   thirdParty: boolean; // x-third-party par champ (types d'item : texte d'un éditeur, hors licence, lot M6)
@@ -38,7 +40,7 @@ export interface SchemaBuilderFeatures {
 
 export const defaultFeatures: SchemaBuilderFeatures = {
   labels: true,
-  description: true,
+  help: true,
   default: false,
   minLength: true,
   maxLength: true,
@@ -50,15 +52,17 @@ export const defaultFeatures: SchemaBuilderFeatures = {
   exclusiveMinimum: false,
   exclusiveMaximum: false,
   multipleOf: false,
-  array: false,
+  array: true,
   minItems: true,
   maxItems: true,
   uniqueItems: true,
   i18nText: true,
   imageGallery: true,
   links: true,
+  language: true,
   completeness: false,
   lendable: false,
+  unlisted: false,
   private: false,
   identifier: false,
   thirdParty: false,
@@ -78,7 +82,8 @@ export interface SchemaField {
   identifier?: boolean;
   /** `x-third-party` : texte d'un tiers (quatrième de couverture), hors de la licence du catalogue (lot M6). */
   thirdParty?: boolean;
-  description?: string | null;
+  /** Aide de saisie par langue (`x-help`) ; les langues hors `LANGS` sont conservées. */
+  help?: Record<string, string>;
   defaultValue?: unknown;
   // string
   minLength?: number | null;
@@ -113,7 +118,6 @@ export function emptyField(): SchemaField {
     type: "string",
     labels: {},
     required: false,
-    description: null,
     defaultValue: null,
     minLength: null,
     maxLength: null,
@@ -164,6 +168,24 @@ export const linksTypeOption: Option = {
   value: "links",
 };
 
+/** `x-widget: language` : une langue (texte), ou une liste de langues. */
+export const languageTypeOptions: Option[] = [
+  { labelKey: "schema.types.language", value: "language" },
+  { labelKey: "schema.types.languageList", value: "language-list" },
+];
+
+/** Types proposés à un champ, selon les options de l'éditeur. */
+export function fieldTypeOptions(ft: SchemaBuilderFeatures): Option[] {
+  return [
+    ...baseTypeOptions,
+    ...(ft.i18nText ? [i18nTypeOption] : []),
+    ...(ft.imageGallery ? [imageGalleryTypeOption] : []),
+    ...(ft.links ? [linksTypeOption] : []),
+    ...(ft.language ? languageTypeOptions : []),
+    ...(ft.array ? [arrayTypeOption] : []),
+  ];
+}
+
 export const formatOptions: Option[] = [
   { labelKey: "schema.formats.uri", value: "uri" },
   { labelKey: "schema.formats.date", value: "date" },
@@ -180,13 +202,12 @@ export const arrayItemTypeOptions: Option[] = [
   { labelKey: "schema.types.string", value: "string" },
   { labelKey: "schema.types.integer", value: "integer" },
   { labelKey: "schema.types.number", value: "number" },
-  { labelKey: "schema.types.boolean", value: "boolean" },
 ];
 
 /** Mots-clés d'une propriété pilotés par le builder ; tout le reste va dans `extra`. */
 export const MANAGED_PROPERTY_KEYS = new Set([
   "type",
-  "description",
+  "x-help",
   "default",
   "minLength",
   "maxLength",
@@ -228,6 +249,7 @@ export const MANAGED_ROOT_KEYS = new Set([
   "x-sort",
   "x-lendable",
   "x-reservable",
+  "x-unlisted",
 ]);
 
 /** Parse « neuf, bon, mauvais » en tableau d'enum (null si vide). */

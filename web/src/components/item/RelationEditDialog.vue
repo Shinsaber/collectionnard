@@ -3,6 +3,7 @@
     :model-value="visible"
     :title="t('items.relationEdit.title')"
     width="32rem"
+    :before-close="guard.beforeClose"
     @update:model-value="$emit('update:visible', $event)"
   >
     <div v-if="relation" class="flex flex-col gap-4">
@@ -30,9 +31,7 @@
     </div>
 
     <template #footer>
-      <ElButton text @click="$emit('update:visible', false)">{{
-        t("common.cancel")
-      }}</ElButton>
+      <ElButton text @click="guard.close()">{{ t("common.cancel") }}</ElButton>
       <ElButton
         type="primary"
         :loading="saving"
@@ -51,6 +50,7 @@ import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { relationApi } from "@/api/client";
 import { useLang } from "@/composables/useLang";
+import { useCloseGuard } from "@/composables/useCloseGuard";
 import { useDirty } from "@/composables/useDirty";
 import { useNotify } from "@/composables/useNotify";
 import { itemLabel, typeTitle } from "@/lib/schema";
@@ -78,6 +78,10 @@ const saving = ref(false);
 const formRef = ref<InstanceType<typeof DynamicForm> | null>(null);
 // « Enregistrer » reste grisé tant que rien n'a changé.
 const { dirty, markClean } = useDirty(() => attrs.value);
+const guard = useCloseGuard(
+  () => dirty.value,
+  () => emit("update:visible", false),
+);
 
 const schema = computed(
   () =>

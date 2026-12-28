@@ -9,26 +9,10 @@ import {
 import type {
   CollectionType,
   ItemType,
-  PaginatedResponse,
-  PaginationParams,
   RelationType,
   ReviewType,
 } from "@/api/types";
-
-type ListFn<T> = (params?: PaginationParams) => Promise<PaginatedResponse<T>>;
-
-/** Charge toutes les pages d'un listing (per_page max côté serveur : 100). */
-async function fetchAll<T>(list: ListFn<T>): Promise<T[]> {
-  const out: T[] = [];
-  let page = 1;
-  for (;;) {
-    const res = await list({ page, per_page: 100 });
-    out.push(...res.data);
-    if (page >= (res.total_pages ?? 1) || res.data.length === 0) break;
-    page++;
-  }
-  return out;
-}
+import { fetchAll, type ListFn } from "@/lib/fetchAll";
 
 /**
  * Cache des méta-types (ItemTypes, RelationTypes, CollectionTypes) : ils changent

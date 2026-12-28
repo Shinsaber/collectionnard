@@ -43,7 +43,7 @@ func runMigrate() int {
 		slog.Error("migrate", "err", err)
 		return 1
 	}
-	// The role of the server (audit S-021, migration 041) logs in with this password; without it, the server keeps
+	// The role of the server (audit S-021) logs in with this password; without it, the server keeps
 	// the role of DATABASE_URL (development, tests).
 	if password := os.Getenv("POSTGRES_APP_PASSWORD"); password != "" {
 		if err := dbmigrate.EnableAppRole(ctx, databaseURL, password); err != nil {
@@ -314,8 +314,15 @@ func installDomains(ctx context.Context, databaseURL string, ids []string, dryRu
 	}
 	if !dryRun {
 		// Relations d'autres domaines laissées de côté faute de types : ajoutées maintenant.
-		if err := pg.RefreshInstalledDomains(ctx, ""); err != nil {
+		failed, err := pg.RefreshInstalledDomains(ctx, "")
+		if err != nil {
 			slog.Error("refresh domains", "err", err)
+			return 1
+		}
+		for _, rep := range failed {
+			logDomainReport(rep)
+		}
+		if len(failed) > 0 {
 			return 1
 		}
 	}

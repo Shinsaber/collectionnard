@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/shinsaber/colec/internal/external"
 )
@@ -32,24 +33,48 @@ func IsQID(s string) bool { return qidRE.MatchString(s) }
 // EntityURL is the public page of an entity.
 func EntityURL(id string) string { return "https://www.wikidata.org/wiki/" + id }
 
+// Rules of Wikimedia for an unauthenticated client (docs/sources-externes.md): at most
+// 200 requests a minute, one at a time; after a 429 or a 503, the delay of Retry-After,
+// or at least five seconds without one.
+const (
+	Spacing    = 350 * time.Millisecond
+	retryDelay = 5 * time.Second
+)
+
 type Client struct {
 	Fetch   *external.Client
 	BaseURL string
+	// RetryDelay is the pause before the second try of a refused request, without Retry-After.
+	RetryDelay time.Duration
 
-	// sitelinks: Wikipedia articles of the entities read with their claims (QID → site → URL).
-	sitelinks sync.Map
+	// sitelinks: Wikipedia articles of the entities read with their claims (QID → site → URL), maxSitelinks of them at
+	// most: a shortcut, started over when full (audit S-035).
+	mu        sync.Mutex
+	sitelinks map[string]map[string]string
 }
+
+const maxSitelinks = 5000
 
 // Sitelinks returns the Wikipedia articles of an entity already read with its claims.
 func (c *Client) Sitelinks(id string) map[string]string {
-	if v, ok := c.sitelinks.Load(id); ok {
-		return v.(map[string]string)
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.sitelinks[id]
+}
+
+func (c *Client) keepSitelinks(id string, links map[string]string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.sitelinks == nil || len(c.sitelinks) >= maxSitelinks {
+		c.sitelinks = map[string]map[string]string{}
 	}
-	return nil
+	c.sitelinks[id] = links
 }
 
 func New(fetch *external.Client) *Client {
-	return &Client{Fetch: fetch, BaseURL: DefaultBaseURL}
+	fetch.Throttle("www.wikidata.org", Spacing)
+	fetch.OneAtATime("www.wikidata.org")
+	return &Client{Fetch: fetch, BaseURL: DefaultBaseURL, RetryDelay: retryDelay}
 }
 
 // Search returns the identifiers of the items matching text that are an
@@ -145,7 +170,7 @@ func (c *Client) Entities(ctx context.Context, ids, langs []string, withClaims b
 			e := raw.entity()
 			out[id] = e
 			if e.Sitelinks != nil {
-				c.sitelinks.Store(id, e.Sitelinks)
+				c.keepSitelinks(id, e.Sitelinks)
 			}
 		}
 	}
@@ -181,7 +206,7 @@ func (c *Client) StringClaims(ctx context.Context, id, property string) ([]strin
 }
 
 func (c *Client) get(ctx context.Context, q url.Values, v any) error {
-	body, err := c.Fetch.Get(ctx, c.BaseURL+"?"+q.Encode())
+	body, err := c.Fetch.GetRetry(ctx, c.BaseURL+"?"+q.Encode(), c.RetryDelay)
 	if err != nil {
 		return err
 	}

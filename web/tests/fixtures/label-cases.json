@@ -30,6 +30,86 @@
       "want": ". Pilot"
     },
     {
+      "name": "liste : premier gabarit complet",
+      "schema": { "x-label": ["{number}. {title}", "{title}", "#{number}"] },
+      "attrs": { "number": 12, "title": { "fr": "Freezer" } },
+      "lang": "fr",
+      "want": "12. Freezer"
+    },
+    {
+      "name": "liste : sans numéro",
+      "schema": { "x-label": ["{number}. {title}", "{title}", "#{number}"] },
+      "attrs": { "title": { "fr": "L'Étranger" } },
+      "lang": "fr",
+      "want": "L'Étranger"
+    },
+    {
+      "name": "liste : sans titre, titre vide compris",
+      "schema": { "x-label": ["{number}. {title}", "{title}", "#{number}"] },
+      "attrs": { "number": 0, "title": { "fr": "" } },
+      "lang": "fr",
+      "want": "#0"
+    },
+    {
+      "name": "liste : aucun gabarit complet, clé de repli",
+      "schema": { "x-label": ["{number}. {title}", "{title}", "#{number}"] },
+      "attrs": { "name": "Hors-série" },
+      "lang": "fr",
+      "want": "Hors-série"
+    },
+    {
+      "name": "valeur d'enum : son libellé",
+      "schema": {
+        "x-label": ["{number}. {title} · {variant}", "{number}. {title}"],
+        "properties": {
+          "variant": {
+            "enum": ["collector"],
+            "x-enum-labels": {
+              "fr": { "collector": "Collector" },
+              "en": { "collector": "Collector's edition" }
+            }
+          }
+        }
+      },
+      "attrs": {
+        "number": 1,
+        "title": { "fr": "Romance Dawn" },
+        "variant": "collector"
+      },
+      "lang": "en",
+      "want": "1. Romance Dawn · Collector's edition"
+    },
+    {
+      "name": "enum : sans variante, gabarit suivant",
+      "schema": {
+        "x-label": ["{number}. {title} · {variant}", "{number}. {title}"],
+        "properties": {
+          "variant": {
+            "enum": ["collector"],
+            "x-enum-labels": { "fr": { "collector": "Collector" } }
+          }
+        }
+      },
+      "attrs": { "number": 1, "title": { "fr": "Romance Dawn" } },
+      "lang": "fr",
+      "want": "1. Romance Dawn"
+    },
+    {
+      "name": "enum : repli sur le français, puis sur la valeur",
+      "schema": {
+        "x-label": "{formats}",
+        "properties": {
+          "formats": {
+            "type": "array",
+            "x-enum-labels": { "fr": { "vinyl": "Vinyle" } }
+          }
+        }
+      },
+      "attrs": { "formats": ["vinyl", "cd"] },
+      "lang": "en",
+      "want": "Vinyle, cd"
+    },
+    {
       "name": "i18n selon la langue",
       "schema": { "x-label": "{title}" },
       "attrs": { "title": { "fr": "Le Pilote", "en": "Pilot" } },
@@ -91,6 +171,56 @@
       "attrs": { "price": 12.5 },
       "lang": "fr",
       "want": "12.5 €"
+    },
+    {
+      "name": "langues par leur nom",
+      "schema": {
+        "x-label": ["{title} · {languages}", "{title}"],
+        "properties": { "languages": { "x-widget": "language" } }
+      },
+      "attrs": { "title": "Le Petit Prince", "languages": ["fr", "en"] },
+      "lang": "fr",
+      "want": "Le Petit Prince · Français, Anglais"
+    },
+    {
+      "name": "langue nommée dans celle du lecteur",
+      "schema": {
+        "x-label": ["{title} · {languages}", "{title}"],
+        "properties": { "languages": { "x-widget": "language" } }
+      },
+      "attrs": { "title": "Dune", "languages": ["en"] },
+      "lang": "en",
+      "want": "Dune · English"
+    },
+    {
+      "name": "code sans nom de langue gardé",
+      "schema": {
+        "x-label": ["{title} · {languages}", "{title}"],
+        "properties": { "languages": { "x-widget": "language" } }
+      },
+      "attrs": { "title": "Dune", "languages": ["qzz"] },
+      "lang": "fr",
+      "want": "Dune · qzz"
+    },
+    {
+      "name": "sans langue, gabarit suivant",
+      "schema": {
+        "x-label": ["{title} · {languages}", "{title}"],
+        "properties": { "languages": { "x-widget": "language" } }
+      },
+      "attrs": { "title": "Dune" },
+      "lang": "fr",
+      "want": "Dune"
+    },
+    {
+      "name": "une seule langue, en texte",
+      "schema": {
+        "x-label": "{original_language}",
+        "properties": { "original_language": { "x-widget": "language" } }
+      },
+      "attrs": { "original_language": "ja" },
+      "lang": "fr",
+      "want": "Japonais"
     }
   ],
   "order": [

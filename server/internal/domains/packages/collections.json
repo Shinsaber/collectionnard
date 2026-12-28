@@ -2,7 +2,7 @@
   "format": "collectionnard.domain",
   "version": 1,
   "id": "collections",
-  "package_version": 8,
+  "package_version": 10,
   "title": {
     "fr": "Collections",
     "en": "Collections"
@@ -24,6 +24,7 @@
         "x-lendable": true,
         "x-order": [
           "condition",
+          "printing",
           "purchase_price",
           "estimated_value",
           "acquisition_date",
@@ -39,14 +40,16 @@
             "purchase_price": "Purchase Price (per Copy)",
             "acquisition_date": "Acquisition Date",
             "photos": "Photos of the copy",
-            "estimated_value": "Estimated Value (per Copy)"
+            "estimated_value": "Estimated Value (per Copy)",
+            "printing": "Printing"
           },
           "fr": {
             "condition": "État physique",
             "purchase_price": "Prix d'achat (unitaire)",
             "acquisition_date": "Date d'acquisition",
             "photos": "Photos de l'exemplaire",
-            "estimated_value": "Valeur estimée (unitaire)"
+            "estimated_value": "Valeur estimée (unitaire)",
+            "printing": "Tirage"
           }
         },
         "properties": {
@@ -114,6 +117,14 @@
             "type": "number",
             "minimum": 0,
             "x-private": true
+          },
+          "printing": {
+            "type": "string",
+            "maxLength": 100,
+            "x-help": {
+              "fr": "Tirage de cet exemplaire : « 3e tirage, 2019 », ou l'ISBN lu au dos",
+              "en": "Printing of this copy: “3rd printing, 2019”, or the ISBN on its back"
+            }
           }
         },
         "x-description": {
@@ -152,8 +163,7 @@
           "progress": {
             "type": "integer",
             "maximum": 100,
-            "minimum": 0,
-            "description": "Percentage"
+            "minimum": 0
           },
           "watched_at": {
             "type": "string",

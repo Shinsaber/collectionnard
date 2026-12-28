@@ -101,7 +101,7 @@ describe("AppUserCard", () => {
 
   it("change la langue de l'interface depuis la liste des langues", async () => {
     const { w } = await mountCard();
-    await button(w, "Langue : Français").trigger("click");
+    await button(w, "FR, Langue : Français").trigger("click");
     await flushPromises();
     const english = [
       ...document.body.querySelectorAll<HTMLElement>(".el-dropdown-menu__item"),
@@ -109,7 +109,7 @@ describe("AppUserCard", () => {
     english.click();
     await flushPromises();
     expect(useLang().lang.value).toBe("en");
-    expect(button(w, "Language : English").exists()).toBe(true);
+    expect(button(w, "EN, Language: English").exists()).toBe(true);
     expect(w.find('[data-test="user-card-profile"]').text()).toContain(
       "Member",
     );
@@ -170,6 +170,16 @@ describe("AppUserCard", () => {
     expect(localStorage.getItem("colec-session")).toBeNull();
     expect(sessionStorage.getItem("colec-scan-entries")).toBeNull();
     expect(offline.snapshot).toBeNull();
+  });
+
+  // Une saisie non enregistrée retient la page (useLeaveGuard) : la session se fermait quand même derrière elle.
+  it("départ refusé : la session reste ouverte", async () => {
+    const { w, router } = await mountCard();
+    router.beforeEach(() => false);
+    await w.get('[data-test="logout"]').trigger("click");
+    await flushPromises();
+    expect(router.currentRoute.value.path).toBe("/collections");
+    expect(api.logout).not.toHaveBeenCalled();
   });
 
   it("se déconnecte localement même si le serveur ne répond pas", async () => {

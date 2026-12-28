@@ -1,3 +1,4 @@
+import { expectLoadErrorThenRetry } from "../../../tests/loadError";
 import { flushPromises, mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import { useAuthStore } from "@/stores/auth";
@@ -12,6 +13,14 @@ import type {
 } from "@/api/types";
 import fixtures from "../../../tests/fixtures/seed-schemas.json";
 import { dragonBallPlan, MANGA } from "../../../tests/fixtures/external-plan";
+import {
+  freaksPlan,
+  ROUGE,
+  ROUGE_EDITION,
+} from "../../../tests/fixtures/freaks-plan";
+import ExternalConnectorPicker from "@/components/external/ExternalConnectorPicker.vue";
+import ExternalPlanView from "@/components/external/ExternalPlanView.vue";
+import BatchAddDialog from "@/components/collection/BatchAddDialog.vue";
 import ExternalImportView from "./ExternalImportView.vue";
 
 const api = vi.hoisted(() => ({
@@ -36,9 +45,19 @@ const page = <T>(data: T[]) => ({
   total_pages: 1,
 });
 // Pas de routeur monté : la page lit `?code=` / `?connector=` (M3) et pousse vers la fiche importée.
+/** Garde de sortie posée par la page (useLeaveGuard). */
+const leave = vi.hoisted(() => ({
+  guard: null as ((to: object, from: object) => Promise<boolean>) | null,
+}));
 vi.mock("vue-router", () => ({
   useRoute: () => ({ query: {} }),
-  useRouter: () => ({ push: vi.fn() }),
+  useRouter: () => ({
+    push: vi.fn(),
+    beforeEach: (guard: typeof leave.guard) => {
+      leave.guard = guard;
+      return () => undefined;
+    },
+  }),
 }));
 vi.mock("@/api/client", () => ({
   externalApi: api,
@@ -69,8 +88,9 @@ vi.mock("@/api/client", () => ({
   },
   collectionTypeApi: { list: async () => page([]) },
 }));
+const confirm = vi.hoisted(() => vi.fn(async (_: object) => true));
 vi.mock("@/composables/useConfirmDialog", () => ({
-  useConfirmDialog: () => ({ confirm: async () => true }),
+  useConfirmDialog: () => ({ confirm }),
 }));
 
 const work: ExternalWorkHit = {
@@ -126,6 +146,80 @@ describe("ExternalImportView", () => {
     await nextTick();
   });
 
+  // Une sélection se perdait sans prévenir en quittant la page (lot « saisies gardées », version 1.0).
+  it("une sélection en cours demande avant de quitter, plus après l'import", async () => {
+    api.searchWorks.mockResolvedValue([work]);
+    api.searchEditions.mockResolvedValue([edition]);
+    api.preview.mockResolvedValue(dragonBallPlan);
+    api.importSelection.mockImplementation(
+      async (_connector: string, _req: unknown, dryRun: boolean) =>
+        report(dryRun),
+    );
+    const w = mount(ExternalImportView, {
+      global: {
+        plugins: [ElementPlus],
+        stubs: { RouterLink: true, BatchAddDialog: true },
+      },
+    });
+    await flushPromises();
+    const go = () => leave.guard!({ path: "/items" }, { path: "/import" });
+    expect(await go()).toBe(true); // rien de choisi : rien à perdre
+
+    await w.findAll("input")[0]!.setValue("dragon ball");
+    await w.findAll("form")[0]!.trigger("submit");
+    await flushPromises();
+    await w
+      .get('[data-test="work-hits"] tbody tr input[type="radio"]')
+      .setValue();
+    await flushPromises();
+    confirm.mockClear();
+    confirm.mockResolvedValueOnce(false);
+    expect(await go()).toBe(false);
+    expect(confirm).toHaveBeenCalledOnce();
+
+    await w
+      .find('[data-test="edition-hits"] input[type="checkbox"]')
+      .setValue(true);
+    for (const name of ["Aperçu", "Simuler", "Importer"]) {
+      await button(w, name).trigger("click");
+      await flushPromises();
+    }
+    confirm.mockClear();
+    expect(await go()).toBe(true); // importé : plus rien à perdre
+    expect(confirm).not.toHaveBeenCalled();
+    w.unmount();
+  });
+
+  // Audit Q-055 : la source changée pendant l'aperçu, celui-ci s'affichait sous les textes de l'autre.
+  it("la source ne change pas pendant qu'un aperçu se calcule", async () => {
+    const source = { domain: "books", editions_by_work: false };
+    api.connectors.mockResolvedValue([
+      { ...source, id: "bd-manga", edition_code: "isbn" },
+      { ...source, id: "novels", edition_code: "isbn" },
+    ]);
+    api.searchWorks.mockResolvedValue([work]);
+    api.searchEditions.mockResolvedValue([edition]);
+    let answer = (_: object) => {};
+    api.preview.mockReturnValue(new Promise((r) => (answer = r)));
+    const w = mount(ExternalImportView, {
+      global: { plugins: [ElementPlus], stubs: { RouterLink: true } },
+    });
+    await flushPromises();
+    const picker = w.getComponent(ExternalConnectorPicker);
+    await w.get("form input").setValue("dragon ball");
+    await w.findAll("form")[0]!.trigger("submit");
+    await flushPromises();
+    await w.get('[data-test="work-hits"] input[type="radio"]').setValue();
+    await flushPromises();
+    expect(picker.get("fieldset").attributes("disabled")).toBeUndefined();
+    await button(w, "Aperçu").trigger("click");
+    expect(picker.get("fieldset").attributes("disabled")).toBeDefined();
+    answer(dragonBallPlan);
+    await flushPromises();
+    expect(picker.get("fieldset").attributes("disabled")).toBeUndefined();
+    w.unmount();
+  });
+
   it("recherche, aperçu, simulation puis import de la sélection", async () => {
     api.searchWorks.mockResolvedValue([work]);
     api.searchEditions.mockResolvedValue([edition]);
@@ -135,7 +229,10 @@ describe("ExternalImportView", () => {
         report(dryRun),
     );
     const w = mount(ExternalImportView, {
-      global: { plugins: [ElementPlus], stubs: { RouterLink: true } },
+      global: {
+        plugins: [ElementPlus],
+        stubs: { RouterLink: true, BatchAddDialog: true },
+      },
     });
     await flushPromises();
     expect(button(w, "Aperçu").attributes("disabled")).toBeDefined();
@@ -147,7 +244,7 @@ describe("ExternalImportView", () => {
     expect(api.searchWorks).toHaveBeenCalledWith("bd-manga", "dragon ball");
     const workRow = w.find('[data-test="work-hits"] tbody tr');
     expect(workRow.text()).toContain("Manga"); // titre du type (x-title)
-    await workRow.trigger("click");
+    await workRow.get('input[type="radio"]').setValue();
     await flushPromises();
     expect(w.find('[data-test="chosen-work"]').text()).toContain("Dragon Ball");
     expect(api.searchEditions).toHaveBeenCalledWith("bd-manga", {
@@ -166,13 +263,13 @@ describe("ExternalImportView", () => {
       editions: ["ark:/12148/cb343384394"],
     });
 
-    // 2. Sélection : libellés x-label, rôles traduits, états, réimpression décochée.
+    // 2. Sélection : libellés x-label, rôles traduits, états, notice au même numéro décochée.
     const plan = w.find('[data-test="external-plan"]').text();
     expect(plan).toContain("Akira Toriyama");
-    expect(plan).toContain("Auteur, Dessinateur");
+    expect(plan).toContain("Auteur, Dessin");
     expect(plan).toContain("Édition : Dragon Ball");
     expect(plan).toContain("1. Sangoku");
-    expect(plan).toContain("Réimpression");
+    expect(plan).toContain("Même numéro");
     expect(plan).toContain("À compléter");
     expect(plan).toContain("Licence Ouverte");
     expect(w.find('[data-test="plan-count"]').text()).toContain(
@@ -204,6 +301,20 @@ describe("ExternalImportView", () => {
       "Résultat de l'import",
     );
     expect(w.html()).toContain("/items/e0000000-0000-0000-0000-000000000900");
+    // Les items écrits s'ajoutent d'un coup à une collection (version 1.0, lot 5).
+    await w.get('[data-test="external-collect"]').trigger("click");
+    const batch = w.findComponent(BatchAddDialog);
+    expect(batch.props("visible")).toBe(true);
+    expect(batch.props("preselect")).toBe(false);
+    expect(batch.props("candidates")).toEqual([
+      {
+        id: "e0000000-0000-0000-0000-000000000900",
+        typeId: MANGA,
+        label: "Dragon Ball",
+        rank: [],
+        place: "e0000000-0000-0000-0000-000000000900",
+      },
+    ]);
     // Les 4 étapes passent au vert.
     expect(
       w.findAll('[data-test="steps"] .el-step__head.is-success'),
@@ -216,16 +327,22 @@ describe("ExternalImportView", () => {
     api.preview.mockResolvedValue(dragonBallPlan);
     const w = mount(ExternalImportView, {
       global: { plugins: [ElementPlus], stubs: { RouterLink: true } },
+      attachTo: document.body,
     });
     await flushPromises();
     await w.findAll("input")[0]!.setValue("dragon ball");
     await w.findAll("form")[0]!.trigger("submit");
     await flushPromises();
-    await w.find('[data-test="work-hits"] tbody tr').trigger("click");
+    await w.get('[data-test="work-hits"] input[type="radio"]').setValue();
     await flushPromises();
     await button(w, "Aperçu").trigger("click");
     await flushPromises();
     expect(w.find('[data-test="external-plan"]').exists()).toBe(true);
+    // Audit U-061 : le bouton grisé puis masqué perdait le focus ; le titre de la nouvelle étape le reçoit.
+    expect(document.activeElement?.textContent).toContain(
+      "Étape 2 / 4 · Sélection",
+    );
+    expect(document.activeElement?.tagName).toBe("H2");
 
     await button(w, "Retour").trigger("click");
     await flushPromises();
@@ -237,6 +354,7 @@ describe("ExternalImportView", () => {
     );
     expect(api.searchWorks).toHaveBeenCalledTimes(1);
     expect(api.searchEditions).toHaveBeenCalledTimes(1);
+    w.unmount();
   });
 
   it("par ISBN : affiche le tome trouvé dans son édition", async () => {
@@ -302,10 +420,7 @@ describe("ExternalImportView", () => {
       global: { plugins: [ElementPlus], stubs: { RouterLink: true } },
     });
     await flushPromises();
-    const chip = w
-      .findAll('[role="radio"]')
-      .find((b) => b.text() === "Musique")!;
-    await chip.trigger("click");
+    await w.get('input[type="radio"][value="music"]').setValue();
     await flushPromises();
     expect(w.text()).toContain("Album (MusicBrainz)");
     const form = w.findAll("form")[1]!;
@@ -322,6 +437,24 @@ describe("ExternalImportView", () => {
       'Radiohead · 2×12" Vinyl · GB · NODATA 02 · 724385522918',
     );
     expect(hits).toContain("Parlophone");
+  });
+
+  // Audit U-027 : sans la liste des connecteurs, la page n'offrait plus que les BD et mangas, sans le dire.
+  it("des sources qui ne se chargent pas : l'échec est dit, « Réessayer » recharge", async () => {
+    api.connectors.mockRejectedValueOnce(new Error("réseau"));
+    const w = mount(ExternalImportView, {
+      global: { plugins: [ElementPlus] },
+      attachTo: document.body,
+    });
+    await flushPromises();
+    expect(w.findComponent({ name: "ExternalWorkSearch" }).isVisible()).toBe(
+      false,
+    );
+    await expectLoadErrorThenRetry(w.element, "Aucune source");
+    expect(w.findComponent({ name: "ExternalWorkSearch" }).isVisible()).toBe(
+      true,
+    );
+    w.unmount();
   });
 });
 
@@ -360,12 +493,12 @@ describe("ExternalImportView — corrections avant la simulation", () => {
     await w.findAll("input")[0]!.setValue("dragon ball");
     await w.findAll("form")[0]!.trigger("submit");
     await flushPromises();
-    await w.find('[data-test="work-hits"] tbody tr').trigger("click");
+    await w.get('[data-test="work-hits"] input[type="radio"]').setValue();
     await flushPromises();
     await button(w, "Aperçu").trigger("click");
     await flushPromises();
 
-    // Le dernier tome (réimpression, décochée) : numéro corrigé de 2 à 3.
+    // Le dernier tome (même numéro, décoché) : numéro corrigé de 2 à 3.
     const edits = w.findAll('[data-test="edit-node"]');
     expect(edits).toHaveLength(7);
     await edits[6]!.trigger("click");
@@ -394,5 +527,64 @@ describe("ExternalImportView — corrections avant la simulation", () => {
     expect(req.overrides).toEqual({
       "bnf:cb43462118n": { number: 3, title: { fr: "Dragon Ball" } },
     });
+  });
+
+  // Version 1.0, lot 8d : une série dérivée n'est pas une édition de la série choisie.
+  it("refait l'aperçu quand l'œuvre d'une édition change, et garde la sélection", async () => {
+    api.searchWorks.mockResolvedValue([work]);
+    api.searchEditions.mockResolvedValue([
+      { ...edition, id: "ark:/12148/cb43537633p", title: "Rouge" },
+    ]);
+    const without = {
+      ...freaksPlan,
+      nodes: freaksPlan.nodes.filter((n) => n.key !== ROUGE),
+    };
+    api.preview.mockResolvedValue(without);
+    const w = mount(ExternalImportView, {
+      global: {
+        plugins: [ElementPlus],
+        stubs: { RouterLink: true, BatchAddDialog: true },
+      },
+    });
+    await flushPromises();
+    await w.findAll("input")[0]!.setValue("freaks squeele");
+    await w.findAll("form")[0]!.trigger("submit");
+    await flushPromises();
+    await w.get('[data-test="work-hits"] input[type="radio"]').setValue();
+    await flushPromises();
+    await w
+      .get('[data-test="edition-hits"] input[type="checkbox"]')
+      .setValue(true);
+    await button(w, "Aperçu").trigger("click");
+    await flushPromises();
+
+    const view = w.findComponent(ExternalPlanView);
+    const kept = view.props("modelValue").filter((k) => k !== ROUGE_EDITION);
+    view.vm.$emit("update:modelValue", kept); // édition décochée : elle le reste
+    const choice = { title: "Rouge", item_type_id: "t" };
+    api.preview.mockResolvedValue(freaksPlan);
+    view.vm.$emit("place", ROUGE_EDITION, choice);
+    await flushPromises();
+    const placed = {
+      work: "Q15051307",
+      editions: ["ark:/12148/cb43537633p"],
+      placements: { [ROUGE_EDITION]: choice },
+    };
+    expect(api.preview).toHaveBeenLastCalledWith("bd-manga", placed);
+    expect([...view.props("modelValue")].sort()).toEqual(
+      [...kept, ROUGE].sort(),
+    );
+
+    // Un aperçu en échec annule le choix : l'import part avec le précédent.
+    api.preview.mockRejectedValueOnce(new Error("down"));
+    view.vm.$emit("place", null, { title: "Label 619" });
+    await flushPromises();
+    api.importSelection.mockResolvedValue(report(true));
+    await button(w, "Simuler").trigger("click");
+    await flushPromises();
+    expect(api.importSelection.mock.calls[0]![1]).toMatchObject(placed);
+    expect(api.importSelection.mock.calls[0]![1]).not.toHaveProperty(
+      "universe",
+    );
   });
 });

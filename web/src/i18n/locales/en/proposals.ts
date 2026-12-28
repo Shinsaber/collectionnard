@@ -37,6 +37,7 @@ const en: typeof fr = {
   created: "New item",
   updated: "Change",
   relations: "Relations ({n})",
+  newRelation: "New relation",
   noChange: "No field changed.",
   editEntry: "Correct",
   actions: {
@@ -56,6 +57,7 @@ const en: typeof fr = {
     done: "Decision recorded.",
   },
   conflicts: {
+    tags: "Tags, both sides combined:",
     title: "Conflicts",
     help: "These records changed since the proposal: choose the value to keep for each field changed on both sides.",
     current: "Current",

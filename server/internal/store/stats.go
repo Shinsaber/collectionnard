@@ -109,21 +109,20 @@ func (s *PgStore) GetCollectionStats(ctx context.Context, collectionID uuid.UUID
 		return nil, err
 	}
 
-	// Containers with at least one child in the collection; incomplete ones
+	// Containers with at least one child in the collection, counted by place (two
+	// versions of one volume count once); incomplete ones
 	// first, closest to completion at the top.
 	rows, err = s.pool.Query(ctx, `
 		WITH mine AS (SELECT item_id FROM collection_items WHERE collection_id = $1),
-		comp AS (SELECT id FROM relation_types WHERE attributes_schema -> 'x-completeness' = 'true'::jsonb),
 		parents AS (
 			SELECT DISTINCT ir.source_item_id AS id FROM item_relations ir
 			JOIN mine m ON m.item_id = ir.target_item_id
-			WHERE ir.relation_type_id IN (SELECT id FROM comp)),
+			WHERE ir.relation_type_id IN `+compositionRelations+`),
+		places AS (`+compositionPlaces+` WHERE ir.source_item_id IN (SELECT id FROM parents) GROUP BY 1, 2),
 		counts AS (
-			SELECT p.id, count(DISTINCT ir.target_item_id) AS total,
-			       count(DISTINCT ir.target_item_id) FILTER (WHERE ir.target_item_id IN (SELECT item_id FROM mine)) AS owned
-			FROM parents p
-			JOIN item_relations ir ON ir.source_item_id = p.id AND ir.relation_type_id IN (SELECT id FROM comp)
-			GROUP BY p.id)
+			SELECT parent AS id, count(DISTINCT place) AS total,
+			       count(DISTINCT place) FILTER (WHERE child IN (SELECT item_id FROM mine)) AS owned
+			FROM places GROUP BY parent)
 		SELECT i.id, i.item_type_id, i.attributes, c.owned, c.total
 		FROM counts c JOIN items i ON i.id = c.id
 		ORDER BY c.owned = c.total, c.owned::float / c.total DESC, c.total DESC, i.id

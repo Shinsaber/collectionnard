@@ -86,7 +86,24 @@ func (s *PgStore) UpdateUser(ctx context.Context, id uuid.UUID, in model.UserUpd
 			return nil, err
 		}
 	}
+	if role != model.RoleAdmin || disabled {
+		if err := withdrawGrants(ctx, tx, id); err != nil {
+			return nil, err
+		}
+	}
 	return u, tx.Commit(ctx)
+}
+
+// withdrawGrants deletes what an account no longer admin (demoted, disabled or
+// deleted) could still use to come back (audit S-039): its pending invitations
+// to a role above user, and the unused reset links it created.
+func withdrawGrants(ctx context.Context, tx pgx.Tx, id uuid.UUID) error {
+	if _, err := tx.Exec(ctx, `DELETE FROM invitations WHERE created_by = $1 AND used_at IS NULL AND role <> $2`,
+		id, model.RoleUser); err != nil {
+		return err
+	}
+	_, err := tx.Exec(ctx, `DELETE FROM password_resets WHERE created_by = $1 AND used_at IS NULL`, id)
+	return err
 }
 
 // UpdateProfile replaces the profile of a user (empty string = cleared). While the moderation hides it (Phase 8,
@@ -103,6 +120,15 @@ func (s *PgStore) UpdateProfile(ctx context.Context, id uuid.UUID, in model.Prof
 			profile_visibility = COALESCE(NULLIF($5, ''), 'private'), accepts_recommendations = COALESCE($6, true),
 			updated_at = now()
 		WHERE id = $1 RETURNING `+userColumns, id, in.DisplayName, in.Bio, in.Avatar, in.ProfileVisibility, in.AcceptsRecommendations))
+}
+
+// SetOfflineCopy records whether the member wants the offline copy of their collections (audit C-029).
+func (s *PgStore) SetOfflineCopy(ctx context.Context, id uuid.UUID, enabled bool) error {
+	tag, err := s.pool.Exec(ctx, `UPDATE users SET offline_copy = $2, updated_at = now() WHERE id = $1`, id, enabled)
+	if err == nil && tag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+	return err
 }
 
 // SessionState reads what the authentication checks of an account at each
@@ -249,8 +275,9 @@ func (s *PgStore) CheckInvitation(ctx context.Context, tokenHash string) (time.T
 // unknown, used or expired; ErrConflict: username or email taken, or the
 // username reserved (audit S-023).
 // termsVersion, when set, is the version of the terms accepted at sign-up
-// (checked by the handler against TermsStatus), recorded with the date.
-func (s *PgStore) RegisterWithInvitation(ctx context.Context, tokenHash, username, email, passwordHash string, termsVersion *int) (*model.User, error) {
+// (checked by the handler against TermsStatus), recorded with the date;
+// offlineCopy, the choice made in the form (audit C-029).
+func (s *PgStore) RegisterWithInvitation(ctx context.Context, tokenHash, username, email, passwordHash string, termsVersion *int, offlineCopy bool) (*model.User, error) {
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
 		return nil, err
@@ -266,9 +293,9 @@ func (s *PgStore) RegisterWithInvitation(ctx context.Context, tokenHash, usernam
 	if err != nil {
 		return nil, err
 	}
-	u, err := scanUser(tx.QueryRow(ctx, `INSERT INTO users (username, email, password, role, terms_version, terms_accepted_at)
-		VALUES ($1, $2, $3, $4, $5, CASE WHEN $5::int IS NULL THEN NULL ELSE now() END)
-		RETURNING `+userColumns, username, email, passwordHash, role, termsVersion))
+	u, err := scanUser(tx.QueryRow(ctx, `INSERT INTO users (username, email, password, role, terms_version, terms_accepted_at, offline_copy)
+		VALUES ($1, $2, $3, $4, $5, CASE WHEN $5::int IS NULL THEN NULL ELSE now() END, $6)
+		RETURNING `+userColumns, username, email, passwordHash, role, termsVersion, offlineCopy))
 	if err != nil {
 		if isUniqueViolation(err) {
 			return nil, ErrConflict

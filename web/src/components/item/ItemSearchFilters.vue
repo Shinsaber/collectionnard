@@ -33,6 +33,17 @@
           />
         </ElSelect>
 
+        <LanguageField
+          v-else-if="f.control === 'language'"
+          :id="`${uid}-${f.key}`"
+          :model-value="draft[attrParam(f.key)]"
+          multiple
+          :placeholder="t('items.search.any')"
+          @update:model-value="
+            commit(attrParam(f.key), ($event as string[] | undefined) ?? [])
+          "
+        />
+
         <ElSelect
           v-else-if="f.control === 'boolean'"
           :id="`${uid}-${f.key}`"
@@ -110,6 +121,7 @@
 import { computed, ref, useId, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useLang } from "@/composables/useLang";
+import LanguageField from "@/components/common/LanguageField.vue";
 import { attrParam, filterFields } from "@/lib/itemSearch";
 import { enumLabel, fieldLabel, type Schema } from "@/lib/schema";
 

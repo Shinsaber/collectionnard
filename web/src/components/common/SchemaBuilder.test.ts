@@ -4,6 +4,11 @@ import { describe, expect, it, vi } from "vitest";
 import fixtures from "../../../tests/fixtures/seed-schemas.json";
 import { answerConfirm } from "../../../tests/messageBox";
 import SchemaBuilder from "./SchemaBuilder.vue";
+import {
+  buildProperty,
+  parseSchema,
+  rootKeywords,
+} from "./schemaBuilderConvert";
 
 type Schema = Record<string, unknown>;
 type Props = Record<string, Record<string, unknown>>;
@@ -28,6 +33,7 @@ async function roundTrip(
 function featuresOf(id: string): Record<string, boolean> {
   return {
     completeness: id.startsWith("c"),
+    unlisted: id.startsWith("b"),
     lendable: id.startsWith("d"),
     private: id.startsWith("d"),
     identifier: id.startsWith("b"),
@@ -40,8 +46,8 @@ function featuresOf(id: string): Record<string, boolean> {
 // identique, tous mots-clés compris (contraintes, enum et leurs libellés, widgets, x-private,
 // x-identifier, x-third-party, extensions racine).
 describe("SchemaBuilder — aller-retour sur les schémas des paquets", () => {
-  it("lit les 54 schémas des paquets", () => {
-    expect(fixtures).toHaveLength(54);
+  it("lit les 60 schémas des paquets", () => {
+    expect(fixtures).toHaveLength(60);
   });
 
   for (const f of fixtures) {
@@ -78,6 +84,28 @@ describe("SchemaBuilder — aller-retour sur les schémas des paquets", () => {
     expect(await roundTrip(schema)).toEqual(schema);
   });
 
+  // Version 1.0, lot 8c.
+  it("écrit une langue et une liste de langues, garde le widget d'un autre type", () => {
+    const base = { labels: {}, required: false };
+    expect(buildProperty({ ...base, key: "l", type: "language" })).toEqual({
+      type: "string",
+      pattern: "^[a-z]{2,3}$",
+      "x-widget": "language",
+    });
+    expect(
+      buildProperty({ ...base, key: "l", type: "language-list", minItems: 1 }),
+    ).toEqual({
+      type: "array",
+      uniqueItems: true,
+      items: { type: "string", pattern: "^[a-z]{2,3}$" },
+      "x-widget": "language",
+      minItems: 1,
+    });
+    const odd = { type: "integer", "x-widget": "language" };
+    const [field] = parseSchema({ properties: { n: odd } });
+    expect(buildProperty(field!)).toEqual(odd);
+  });
+
   it("conserve un x-widget qu'il ne connaît pas", async () => {
     const schema = {
       type: "object",
@@ -86,6 +114,21 @@ describe("SchemaBuilder — aller-retour sur les schémas des paquets", () => {
       properties: { shade: { type: "string", "x-widget": "color" } },
     };
     expect(await roundTrip(schema)).toEqual(schema);
+  });
+
+  it("un « au moins un de ces champs » suit les champs retirés ou renommés", () => {
+    const branch = (k: string) => ({ required: [k] });
+    const extra = { title: "T", anyOf: ["a", "b", "c"].map(branch) };
+    const fields = (...keys: string[]) =>
+      parseSchema({
+        properties: Object.fromEntries(keys.map((k) => [k, {}])),
+      });
+    expect(rootKeywords(extra, fields("a", "b", "c", "d"))).toEqual(extra);
+    expect(rootKeywords(extra, fields("a", "c"))).toEqual({
+      title: "T",
+      anyOf: ["a", "c"].map(branch),
+    });
+    expect(rootKeywords(extra, fields("a"))).toEqual({ title: "T" });
   });
 
   it("conserve x-lendable, x-reservable et x-sort sous leurs options", async () => {
@@ -196,7 +239,7 @@ itTop(
   async () => {
     const byName = (n: string) =>
       fixtures.find((f) => f.name === n)!.schema as Schema;
-    for (const name of ["Manga", "created_by"]) {
+    for (const name of ["Manga", "credited"]) {
       const src = byName(name);
       const out = await roundTrip(src);
       const outProps = out.properties as Props;
@@ -601,4 +644,13 @@ describe("SchemaBuilder — suppression et déplacement au clavier", () => {
     expect(document.activeElement).toBe(button("up").element);
     w.unmount();
   });
+});
+
+itTop("rend une liste de gabarits x-label à l'identique", async () => {
+  const out = await roundTrip({
+    type: "object",
+    "x-label": ["{number}. {title}", "{title}", "#{number}"],
+    properties: { number: { type: "integer" }, title: { type: "string" } },
+  });
+  expect(out["x-label"]).toEqual(["{number}. {title}", "{title}", "#{number}"]);
 });

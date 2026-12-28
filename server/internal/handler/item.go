@@ -7,6 +7,7 @@ import (
 	"maps"
 	"net/http"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/google/uuid"
@@ -56,7 +57,16 @@ func (h *Handler) parseItemFilters(w http.ResponseWriter, r *http.Request) (stor
 			fmt.Sprintf("search and tag are limited to %d characters", maxSearchLength))
 		return store.ItemFilters{}, false
 	}
+	listed := false
+	if v := q.Get("listed"); v != "" {
+		var err error
+		if listed, err = strconv.ParseBool(v); err != nil {
+			respondError(w, http.StatusBadRequest, "bad_request", "listed must be true or false")
+			return store.ItemFilters{}, false
+		}
+	}
 	filters := store.ItemFilters{
+		Listed:         listed,
 		ItemTypeID:     itemTypeID,
 		Search:         q.Get("search"),
 		Tag:            q.Get("tag"),
@@ -123,6 +133,7 @@ func (h *Handler) parseItemSearch(w http.ResponseWriter, r *http.Request, f *sto
 		respondError(w, http.StatusBadRequest, "bad_request", err.Error())
 		return false
 	case isAttr:
+		attrSort.Lang = readerLang(r)
 		f.SortAttr = &attrSort
 	case sort != "" && !fields[strings.TrimPrefix(sort, "-")]:
 		return invalidSort()
@@ -138,6 +149,10 @@ func (h *Handler) GetItem(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	item, err := h.Store.GetItem(r.Context(), id)
+	if errors.Is(err, store.ErrNotFound) {
+		h.respondMerged(w, r, id)
+		return
+	}
 	if err != nil {
 		handleStoreError(w, r, err)
 		return

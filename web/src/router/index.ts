@@ -5,11 +5,15 @@ import {
 } from "vue-router";
 import { nextTick } from "vue";
 import { termsGate } from "@/api/client";
+import { installOverlayBack } from "@/lib/overlayBack";
 import { setRouteTitle } from "@/composables/usePageTitle";
 import { useAuthStore } from "@/stores/auth";
 import { useOfflineStore } from "@/stores/offline";
 
 const PublicLayout = () => import("@/components/layout/PublicLayout.vue");
+
+// Avant createWebHistory : un retour qui ferme une fenêtre ne doit pas atteindre le routeur.
+const overlayBack = installOverlayBack();
 
 const router = createRouter({
   history: createWebHistory(),
@@ -161,7 +165,7 @@ const router = createRouter({
           component: () => import("@/views/GraphView.vue"),
           props: true,
         },
-        // ── Scanner (docs/phases/mobile.md, M3) ──
+        // ── Scanner (docs/decisions.md § 8, M3) ──
         {
           path: "scan",
           name: "scan",
@@ -332,6 +336,8 @@ const router = createRouter({
   ],
 });
 
+overlayBack.attach(router);
+
 router.beforeEach(async (to) => {
   const auth = useAuthStore();
 
@@ -362,10 +368,6 @@ router.beforeEach(async (to) => {
     return { name: "accept-terms", query: { redirect: to.fullPath } };
   }
   if (!pending && to.name === "accept-terms") return { name: "dashboard" };
-
-  if (to.meta.catalog && !auth.canEditCatalog) {
-    return { name: "dashboard" };
-  }
 
   if (to.meta.moderation && !auth.canModerate) {
     return { name: "dashboard" };

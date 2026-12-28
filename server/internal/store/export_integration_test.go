@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/url"
+	"path/filepath"
 	"reflect"
 	"slices"
 	"strings"
@@ -50,7 +51,7 @@ func counts(rep *model.ImportReport, entity string) model.ImportCounts {
 
 func TestExportCatalog_Seed(t *testing.T) {
 	cat := exportNow(t, seededStore(t, "colec_test_export"))
-	if cat.Format != model.CatalogFormat || len(cat.ItemTypes) != 8 || len(cat.RelationTypes) != 7 || // tv + video + people
+	if cat.Format != model.CatalogFormat || len(cat.ItemTypes) != 12 || len(cat.RelationTypes) != 13 || // tv + video + common
 		len(cat.CollectionTypes) != 3 || len(cat.Items) != 8 || len(cat.Relations) != 10 {
 		t.Fatalf("unexpected sizes: %d types, %d relation types, %d collection types, %d items, %d relations",
 			len(cat.ItemTypes), len(cat.RelationTypes), len(cat.CollectionTypes), len(cat.Items), len(cat.Relations))
@@ -128,7 +129,7 @@ func TestImportCatalog_ValidationErrors(t *testing.T) {
 	newItem := uuid.New()
 	cat.Items = append(cat.Items,
 		// valid new item: must not be written since the file has errors
-		model.ExportItem{ID: newItem, ItemTypeID: typeSerie, Attributes: json.RawMessage(`{"title": "Better Call Saul"}`)},
+		model.ExportItem{ID: newItem, ItemTypeID: typeSerie, Attributes: json.RawMessage(`{"title": {"en": "Better Call Saul"}}`)},
 		// Series without its required title
 		model.ExportItem{ID: uuid.New(), ItemTypeID: typeSerie, Attributes: json.RawMessage(`{"start_year": 2015}`)},
 		// unknown item type
@@ -324,7 +325,7 @@ func TestImportCollection_Errors(t *testing.T) {
 	}
 }
 
-// Migration 006: a collection type limited to some item types refuses new items
+// Lot E3: a collection type limited to some item types refuses new items
 // of other types, keeps those already in the collection, and round-trips its list.
 func TestCollectionType_AllowedItemTypes(t *testing.T) {
 	// A database of its own: the restriction stays out of the other tests, and
@@ -375,10 +376,11 @@ func TestCollectionType_AllowedItemTypes(t *testing.T) {
 	}
 }
 
-// db/seed_bd_manga.sql (lot 13) loads on top of seed.sql and every entity it
-// inserts directly in SQL satisfies its JSON Schema (checked by an import dry run).
-func TestSeedBDManga_Valid(t *testing.T) {
-	const dbName = "colec_test_bd"
+// The seeds load one on top of the other, as pg-start and docker compose apply them, and every entity they
+// insert directly in SQL satisfies its JSON Schema (checked by an import dry run). Audit Q-063: only the first
+// two were read.
+func TestSeeds_Valid(t *testing.T) {
+	const dbName = "colec_test_seeds"
 	admin, err := pgx.Connect(ctx, baseURL)
 	if err != nil {
 		t.Fatal(err)
@@ -402,7 +404,11 @@ func TestSeedBDManga_Valid(t *testing.T) {
 	if _, err := bd.InstallDomains(ctx); err != nil {
 		t.Fatal(err)
 	}
-	for _, f := range []string{seedFile, "../../../db/seed_bd_manga.sql"} {
+	seeds, err := filepath.Glob("../../../db/seed*.sql") // seed.sql first, the domain seeds in any order
+	if err != nil || len(seeds) < 5 {
+		t.Fatalf("seeds: %v %v", seeds, err)
+	}
+	for _, f := range seeds {
 		if err := dbmigrate.Seed(ctx, u.String(), f); err != nil {
 			t.Fatalf("%s: %v", f, err)
 		}
@@ -410,9 +416,9 @@ func TestSeedBDManga_Valid(t *testing.T) {
 
 	rep, err := bd.ImportCatalog(ctx, exportNow(t, bd), true)
 	if err != nil || len(rep.Errors) != 0 {
-		t.Fatalf("seed BD invalid: %v %+v", err, rep.Errors)
+		t.Fatalf("invalid seed: %v %+v", err, rep.Errors)
 	}
-	if c := counts(rep, model.EntityItems); c.Unchanged != 8+21+12 { // TV, BD / Manga, romans
+	if c := counts(rep, model.EntityItems); c.Unchanged != 8+21+15+44 { // TV, BD / Manga, romans, puis musique, vidéo et jeux
 		t.Errorf("items: %+v", c)
 	}
 
@@ -420,6 +426,33 @@ func TestSeedBDManga_Valid(t *testing.T) {
 	uderzo := uuid.MustParse("e0000000-0000-0000-0000-000000000123")
 	rels, err := bd.ListItemRelations(ctx, uderzo, nil)
 	if err != nil || len(rels) != 1 || string(rels[0].Attributes) != `{"roles": ["writer", "artist"]}` {
-		t.Errorf("created_by roles: %v %+v", err, rels)
+		t.Errorf("credited roles: %v %+v", err, rels)
+	}
+
+	// Version 1.0, lot 8e: a publisher's collection groups the volumes of a collection, by
+	// their number in it, next to their edition.
+	u2, err := bd.CreateUser(ctx, "folio", "folio@example.org", "x", model.RoleUser)
+	if err != nil {
+		t.Fatal(err)
+	}
+	col, err := bd.CreateCollection(ctx, u2.ID, model.CollectionCreate{
+		CollectionTypeID: uuid.MustParse("d0000000-0000-0000-0000-000000000001"), Name: "Poches"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, n := range []string{"211", "209"} {
+		if _, err := bd.AddCollectionItem(ctx, col.ID, model.CollectionItemAdd{
+			ItemID: uuid.MustParse("e0000000-0000-0000-0000-000000000" + n), Attributes: []byte("{}")}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	publisherCollection := uuid.MustParse("b0000000-0000-0000-0000-000000000019")
+	types, err := bd.ListCollectionGroupings(ctx, col.ID)
+	if err != nil || len(types) != 2 || types[1].ID != publisherCollection {
+		t.Errorf("groupings: %v %+v", err, types)
+	}
+	groups, _, err := bd.ListCollectionGroups(ctx, col.ID, publisherCollection, store.CollectionItemFilters{})
+	if err != nil || len(groups) != 1 || groups[0].Owned != 2 || groups[0].Total != 3 {
+		t.Fatalf("groups: %v %+v", err, groups)
 	}
 }

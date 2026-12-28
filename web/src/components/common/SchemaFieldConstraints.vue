@@ -15,20 +15,25 @@
         :model-value="field.labels?.[l] ?? ''"
         :placeholder="t('schema.constraints.labelPlaceholder')"
         class="text-sm"
-        @update:model-value="setLabel(l, String($event ?? ''))"
+        @update:model-value="setText('labels', l, String($event ?? ''))"
       />
     </div>
 
-    <div v-if="features.description" class="flex flex-col gap-1 md:col-span-2">
-      <label :for="`${uid}-desc`" class="text-xs font-medium text-muted">{{
-        t("common.description")
+    <!-- Aide de saisie (x-help), montrée sous le champ du formulaire -->
+    <div
+      v-for="l in features.help ? LANGS : []"
+      :key="`help-${l}`"
+      class="flex flex-col gap-1"
+    >
+      <label :for="`${uid}-help-${l}`" class="text-xs font-medium text-muted">{{
+        t("schema.constraints.help", { lang: l.toUpperCase() })
       }}</label>
       <ElInput
-        :id="`${uid}-desc`"
-        :model-value="field.description ?? ''"
-        :placeholder="t('schema.constraints.descriptionPlaceholder')"
+        :id="`${uid}-help-${l}`"
+        :model-value="field.help?.[l] ?? ''"
+        :placeholder="t('schema.constraints.helpPlaceholder')"
         class="text-sm"
-        @update:model-value="set('description', $event || null)"
+        @update:model-value="setText('help', l, String($event ?? ''))"
       />
     </div>
 
@@ -111,7 +116,7 @@
       <ElInput
         :id="`${uid}-enum`"
         :model-value="(field.enum ?? []).join(', ')"
-        placeholder="new, good, poor"
+        :placeholder="t('schema.example', { v: 'new, good, poor' })"
         @update:model-value="set('enum', parseEnum(String($event ?? '')))"
       />
       <SchemaEnumLabels
@@ -231,6 +236,14 @@
       {{ t("schema.constraints.linksHelp") }}
     </div>
 
+    <!-- ── Langue, liste de langues : code et motif fixes ── -->
+    <div
+      v-if="field.type === 'language' || field.type === 'language-list'"
+      class="md:col-span-2 text-xs text-muted italic"
+    >
+      {{ t("schema.constraints.languageHelp") }}
+    </div>
+
     <!-- ── Image gallery config ── -->
     <template v-if="field.type === 'image-gallery'">
       <SchemaImageCategories
@@ -243,58 +256,13 @@
       </div>
     </template>
 
-    <!-- ── Array constraints ── -->
-    <template v-if="field.type === 'array'">
-      <div class="flex flex-col gap-1">
-        <label :for="`${uid}-items`" class="text-xs text-muted">{{
-          t("schema.constraints.itemsType")
-        }}</label>
-        <ElSelect
-          :id="`${uid}-items`"
-          :model-value="field.itemsType ?? 'string'"
-          @update:model-value="set('itemsType', $event)"
-        >
-          <ElOption
-            v-for="o in arrayItemTypeOptions"
-            :key="o.value"
-            :label="t(o.labelKey)"
-            :value="o.value"
-          />
-        </ElSelect>
-      </div>
-      <div v-if="features.uniqueItems" class="flex items-center gap-2 pt-5">
-        <ElCheckbox
-          :id="`${uid}-unique`"
-          :model-value="field.uniqueItems ?? false"
-          @update:model-value="set('uniqueItems', $event)"
-        />
-        <label :for="`${uid}-unique`" class="text-xs text-muted">{{
-          t("schema.constraints.uniqueItems")
-        }}</label>
-      </div>
-      <div v-if="features.minItems" class="flex flex-col gap-1">
-        <label :for="`${uid}-minitems`" class="text-xs text-muted">{{
-          t("schema.constraints.minItems")
-        }}</label>
-        <ElInputNumber
-          :id="`${uid}-minitems`"
-          :model-value="field.minItems ?? undefined"
-          :min="0"
-          @update:model-value="set('minItems', $event)"
-        />
-      </div>
-      <div v-if="features.maxItems" class="flex flex-col gap-1">
-        <label :for="`${uid}-maxitems`" class="text-xs text-muted">{{
-          t("schema.constraints.maxItems")
-        }}</label>
-        <ElInputNumber
-          :id="`${uid}-maxitems`"
-          :model-value="field.maxItems ?? undefined"
-          :min="0"
-          @update:model-value="set('maxItems', $event)"
-        />
-      </div>
-    </template>
+    <!-- ── Liste de valeurs ── -->
+    <SchemaListConstraints
+      v-if="field.type === 'array'"
+      :field="field"
+      :features="features"
+      @update:field="emit('update:field', $event)"
+    />
   </div>
 </template>
 
@@ -304,8 +272,8 @@ import { useI18n } from "vue-i18n";
 import { LANGS } from "@/i18n/langs";
 import SchemaEnumLabels from "./SchemaEnumLabels.vue";
 import SchemaImageCategories from "./SchemaImageCategories.vue";
+import SchemaListConstraints from "./SchemaListConstraints.vue";
 import {
-  arrayItemTypeOptions,
   boolDefaultOptions,
   formatOptions,
   parseEnum,
@@ -313,7 +281,7 @@ import {
   type SchemaField,
 } from "./schemaBuilderTypes";
 
-// Corps d'une carte de champ : libellés, description et contraintes selon le type.
+// Corps d'une carte de champ : libellés, aide de saisie et contraintes selon le type.
 // Chaque changement est émis en `update:field` (patch partiel).
 const props = defineProps<{
   field: SchemaField;
@@ -339,9 +307,10 @@ const acceptsEnum = computed(
       (props.field.itemsType ?? "string") === "string"),
 );
 
-function setLabel(l: string, value: string) {
-  const labels = { ...(props.field.labels ?? {}), [l]: value };
-  if (!value) delete labels[l];
-  set("labels", labels);
+/** Texte d'une langue (libellé, aide) ; vidé, il quitte la table. */
+function setText(which: "labels" | "help", l: string, value: string) {
+  const texts = { ...(props.field[which] ?? {}), [l]: value };
+  if (!value) delete texts[l];
+  set(which, texts);
 }
 </script>

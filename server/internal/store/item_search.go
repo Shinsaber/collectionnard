@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/shinsaber/colec/internal/itemquery"
+	"github.com/shinsaber/colec/internal/label"
 )
 
 // itemQuery accumulates the WHERE conditions and positional arguments of the
@@ -40,7 +41,7 @@ func buildItemQuery(f ItemFilters) (*itemQuery, error) {
 		q.add("i.item_type_id = " + q.arg(*f.ItemTypeID))
 	}
 	if ts := itemquery.TSQuery(f.Search); ts != "" {
-		// f_unaccent / search_tsv: migration 003.
+		// f_unaccent / search_tsv: db/migrations/001_init.sql.
 		q.tsquery = fmt.Sprintf("to_tsquery('simple', f_unaccent(%s))", q.arg(ts))
 		q.add("i.search_tsv @@ " + q.tsquery)
 	}
@@ -57,6 +58,9 @@ func buildItemQuery(f ItemFilters) (*itemQuery, error) {
 			cond += " AND r.relation_type_id = " + q.arg(*f.RelationTypeID)
 		}
 		q.add("EXISTS (SELECT 1 FROM item_relations r WHERE " + cond + ")")
+	}
+	if f.Listed {
+		q.add(`NOT EXISTS (SELECT 1 FROM item_types ut WHERE ut.id = i.item_type_id AND ut.attributes_schema -> 'x-unlisted' = 'true'::jsonb)`)
 	}
 	for _, af := range f.Attrs {
 		cond, err := q.attrCondition(af)
@@ -127,6 +131,8 @@ func (q *itemQuery) orderBy(f ItemFilters) string {
 		expr := fmt.Sprintf("(i.attributes ->> %s::text)", key)
 		if f.SortAttr.Numeric {
 			expr = numericAttr(key)
+		} else if f.SortAttr.I18n {
+			expr = q.i18nAttr(key, f.SortAttr.Lang)
 		}
 		dir := "ASC"
 		if f.SortAttr.Desc {
@@ -146,6 +152,16 @@ func (q *itemQuery) orderBy(f ItemFilters) string {
 		"created_at": "i.created_at",
 		"updated_at": "i.updated_at",
 	}) + ", i.id"
+}
+
+// i18nAttr is the text of an i18n attribute as a reader of lang sees it: that
+// language, else those of the interface (label.Stringify), else the raw value.
+func (q *itemQuery) i18nAttr(key, lang string) string {
+	texts := []string{}
+	for _, l := range append([]string{lang}, label.Langs...) {
+		texts = append(texts, fmt.Sprintf("NULLIF(i.attributes -> %s::text ->> %s::text, '')", key, q.arg(l)))
+	}
+	return fmt.Sprintf("COALESCE(%s, i.attributes ->> %s::text)", strings.Join(texts, ", "), key)
 }
 
 // lotOrderBy is the ORDER BY of the lots of a collection (P7-1): date added,

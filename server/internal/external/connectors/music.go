@@ -191,7 +191,7 @@ func (p *planner) addAlbum(ctx context.Context, id string) (string, error) {
 // album registers the node of a release group; lookup fetches the details of its artists.
 func (p *planner) album(ctx context.Context, rg *musicbrainz.ReleaseGroup, lookup bool) string {
 	attrs := map[string]any{
-		"title":        rg.Title,
+		"title":        nativeTitle(rg.Title),
 		"external_ids": withoutEmpty(map[string]any{"musicbrainz": rg.ID, "wikidata": musicbrainz.Wikidata(rg.Relations)}),
 		"sources":      p.sources("musicbrainz"),
 	}
@@ -206,7 +206,7 @@ func (p *planner) album(ctx context.Context, rg *musicbrainz.ReleaseGroup, looku
 		attrs["secondary_types"] = secondary
 	}
 	if y, ok := year(rg.FirstReleaseDate); ok {
-		attrs["first_release_year"] = y
+		attrs["release_year"] = y
 	}
 	keys := []matchKey{mbidKey(rg.ID)}
 	if qid := musicbrainz.Wikidata(rg.Relations); qid != "" {
@@ -319,23 +319,28 @@ func (p *planner) addRelease(ctx context.Context, id, _ string) error {
 			selected: true, sourceURL: musicbrainz.EntityURL("label", l.ID),
 		})
 		relAttrs := map[string]any{}
-		if n := strings.TrimSpace(li.CatalogNumber); n != "" && !strings.EqualFold(n, "[none]") {
+		// The reference is on the release; the link only says the one that differs (two labels).
+		if n := strings.TrimSpace(li.CatalogNumber); n != "" && !strings.EqualFold(n, "[none]") && n != catalogNumber(r) {
 			relAttrs["catalog_number"] = n
 		}
 		p.link(relReleasedBy, key, lk, relAttrs)
 	}
-	order := 0
+	count := 0
 	for _, m := range r.Media {
 		for _, t := range m.Tracks {
 			if t.Recording.ID == "" {
 				continue
 			}
-			order++
-			if order > maxVolumes {
+			count++
+			if count > maxVolumes {
 				return InputError(fmt.Sprintf("more than %d tracks", maxVolumes))
 			}
 			tk := p.track(&t, key)
-			p.link(relContainsTrack, key, tk, map[string]any{"order": order, "disc": m.Position, "position": t.Position})
+			rank := map[string]any{"disc": m.Position, "track": t.Position}
+			if t.Number != "" && t.Number != strconv.Itoa(t.Position) {
+				rank["printed_number"] = t.Number // « A1 » on a vinyl
+			}
+			p.link(relContainsTrack, key, tk, rank)
 			if creditIDs(t.ArtistCredit) != creditIDs(r.ArtistCredit) {
 				for _, ac := range t.ArtistCredit {
 					p.credit(ctx, tk, ac, false)
@@ -353,7 +358,7 @@ func (p *planner) track(t *musicbrainz.Track, release string) string {
 		title = t.Title
 	}
 	attrs := map[string]any{
-		"title": title, "external_ids": map[string]any{"musicbrainz": rec.ID}, "sources": p.sources("musicbrainz"),
+		"title": nativeTitle(title), "external_ids": map[string]any{"musicbrainz": rec.ID}, "sources": p.sources("musicbrainz"),
 	}
 	length := rec.Length
 	if length == nil {
@@ -374,12 +379,21 @@ func (p *planner) track(t *musicbrainz.Track, release string) string {
 
 func (p *planner) releaseAttrs(r *musicbrainz.Release) map[string]any {
 	attrs := map[string]any{
-		"title":        r.Title,
+		"title":        nativeTitle(r.Title),
 		"external_ids": map[string]any{"musicbrainz": r.ID},
 		"sources":      p.sources("musicbrainz"),
 	}
 	if len(r.Media) > 0 {
-		attrs["format"] = mediumFormat(r.Media[0].Format)
+		var formats []any
+		for _, m := range r.Media {
+			if f := mediumFormat(m.Format); !slicesContainsAny(formats, f) {
+				formats = append(formats, f)
+			}
+			if size := vinylSize(m.Format); size != "" && attrs["disc_size"] == nil {
+				attrs["disc_size"] = size
+			}
+		}
+		attrs["formats"] = formats
 		attrs["media_count"] = len(r.Media)
 	}
 	if len(r.Date) == len("2006-01-02") {
@@ -392,23 +406,22 @@ func (p *planner) releaseAttrs(r *musicbrainz.Release) map[string]any {
 		attrs["country"] = r.Country // also XE (Europe) and XW (worldwide)
 	}
 	if barcodeRE.MatchString(r.Barcode) {
-		attrs["barcode"] = r.Barcode
+		attrs["barcode"] = []any{r.Barcode}
 	}
 	if n := catalogNumber(r); n != "" {
 		attrs["catalog_number"] = n
 	}
 	if s := enumValue(r.Status); s != "" {
-		attrs["status"] = s
+		attrs["release_status"] = s
 	}
 	if r.Packaging != "" && r.Packaging != "None" {
-		attrs["packaging"] = r.Packaging
+		attrs["packaging"] = packaging(r.Packaging)
 	}
 	return attrs
 }
 
 // mediumFormat maps a MusicBrainz medium format (« 12" Vinyl », « Enhanced
-// CD », « Hybrid SACD »…) onto the `format` enum of a release; mixed releases
-// take the format of their first medium.
+// CD », « Hybrid SACD »…) onto the `formats` enum of a release.
 func mediumFormat(f string) string {
 	switch {
 	case strings.Contains(f, "SACD"):
@@ -425,6 +438,44 @@ func mediumFormat(f string) string {
 		return "cassette"
 	case f == "Digital Media", f == "Download Card":
 		return "digital"
+	}
+	return "other"
+}
+
+// nativeTitle: MusicBrainz gives one title, the one printed, without its
+// language. It is kept as the French one, the reference language of the
+// interface; the other languages fall back on it.
+func nativeTitle(s string) map[string]any { return map[string]any{"fr": s} }
+
+var reVinylSize = regexp.MustCompile(`^(7|10|12)" Vinyl`)
+
+// vinylSize: « 12" Vinyl » → 12.
+func vinylSize(f string) string {
+	if m := reVinylSize.FindStringSubmatch(f); m != nil {
+		return m[1]
+	}
+	return ""
+}
+
+// packaging maps the packaging of a MusicBrainz release onto the enum of the type.
+func packaging(s string) string {
+	switch s {
+	case "Jewel Case", "Super Jewel Box":
+		return "jewel_case"
+	case "Slim Jewel Case":
+		return "slim_case"
+	case "Digipak", "Digifile", "Slidepack", "SnapPack":
+		return "digipak"
+	case "Cardboard/Paper Sleeve":
+		return "cardboard"
+	case "Gatefold Cover":
+		return "gatefold"
+	case "Book", "Digibook":
+		return "book"
+	case "Keep Case":
+		return "keep_case"
+	case "Box", "Clamshell Case":
+		return "box_set"
 	}
 	return "other"
 }

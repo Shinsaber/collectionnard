@@ -33,7 +33,7 @@
         :id="fileId"
         type="file"
         accept=".json,application/json"
-        class="mb-4 block w-full text-sm text-muted file:mr-3 file:h-10 file:rounded-[10px] file:border-0 file:bg-soft file:px-4 file:font-semibold file:text-ink disabled:opacity-60"
+        class="mb-4 block w-full text-sm text-muted file:mr-3 file:h-10 file:rounded-[10px] file:border-0 file:bg-soft file:px-4 file:font-semibold file:text-ink disabled:opacity-60 pointer-coarse:file:h-11"
         :disabled="busy !== null"
         @change="onFileChange"
       />

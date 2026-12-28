@@ -3,6 +3,7 @@
     :model-value="visible"
     :title="t('sharing.share.title', { name: collection.name })"
     width="36rem"
+    :before-close="guard.beforeClose"
     @update:model-value="(v: boolean) => emit('update:visible', v)"
   >
     <div class="flex flex-col gap-6">
@@ -64,9 +65,7 @@
       <ShareLinksCard :collection-id="collection.id" />
     </div>
     <template #footer>
-      <ElButton text @click="emit('update:visible', false)">{{
-        t("common.cancel")
-      }}</ElButton>
+      <ElButton text @click="guard.close()">{{ t("common.cancel") }}</ElButton>
       <ElButton
         type="primary"
         :loading="saving"
@@ -87,6 +86,8 @@ import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { collectionApi } from "@/api/client";
 import { useLang } from "@/composables/useLang";
+import { useCloseGuard } from "@/composables/useCloseGuard";
+import { useDirty } from "@/composables/useDirty";
 import { useNotify } from "@/composables/useNotify";
 import {
   fieldLabel,
@@ -121,13 +122,24 @@ const hidden = ref<string[]>([]);
 /** Choix propre à la collection (sinon le réglage du type, envoyé comme `null`). */
 const custom = ref(false);
 
+// Une saisie perdue à la fermeture (croix, « Annuler », retour du navigateur) se confirme.
+const { dirty, markClean } = useDirty(() => [
+  visibility.value,
+  custom.value,
+  hidden.value,
+]);
+const guard = useCloseGuard(
+  () => dirty.value,
+  () => emit("update:visible", false),
+);
+
 function reset() {
   custom.value = false;
   hidden.value = privateKeys(schema.value);
 }
 
 watch(
-  () => [props.visible, props.collection] as const,
+  [() => props.visible, () => props.collection] as const,
   ([open]) => {
     if (!open) return;
     visibility.value = props.collection.visibility ?? "private";
@@ -136,6 +148,7 @@ watch(
       custom.value = true;
       hidden.value = [...props.collection.hidden_fields];
     }
+    markClean();
   },
   { immediate: true },
 );

@@ -13,7 +13,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// AppRole is the PostgreSQL role of the server (audit S-021, migration 041): neither superuser nor owner of the
+// AppRole is the PostgreSQL role of the server (audit S-021): neither superuser nor owner of the
 // tables, it reads and writes their rows, adds to the moderation log without deleting from it, and touches no schema.
 // The migration creates it without login; EnableAppRole opens it.
 const AppRole = "colec_app"

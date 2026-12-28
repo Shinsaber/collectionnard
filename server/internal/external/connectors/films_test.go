@@ -3,11 +3,15 @@ package connectors_test
 import (
 	"context"
 	"errors"
+	"maps"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
 	"github.com/shinsaber/colec/internal/external"
+	"github.com/shinsaber/colec/internal/external/bnf"
+	"github.com/shinsaber/colec/internal/external/connectors"
 	"github.com/shinsaber/colec/internal/external/connectors/connectorstest"
 	"github.com/shinsaber/colec/internal/model"
 	"github.com/shinsaber/colec/internal/validator"
@@ -99,7 +103,7 @@ func TestFilmsPreview(t *testing.T) {
 
 	// Jeunet : réalisateur et scénariste, une seule relation ; Tautou en tête d'affiche.
 	r := relation(plan, film.Key, "wikidata:"+jeunet)
-	if r == nil || !slices.Equal(jsonValue(t, r.Attributes, "roles").([]any), []any{"director", "screenwriter"}) {
+	if r == nil || !slices.Equal(jsonValue(t, r.Attributes, "roles").([]any), []any{"director", "writer"}) {
 		t.Errorf("Jeunet: %+v", r)
 	}
 	r = relation(plan, film.Key, "wikidata:"+tautou)
@@ -122,8 +126,8 @@ func TestFilmsPreview(t *testing.T) {
 
 	release := nodeByKey(t, plan, "bnf:cb42284132m")
 	a = attrs(t, release.Attributes)
-	if release.Role != model.NodeEdition || release.Parent != film.Key || a["format"] != "blu_ray" || a["ean"] != "3384442196406" ||
-		a["edition"] != "édition collector" || a["release_year"] != 2010.0 || a["publisher"] != "TF1 vidéo" || a["runtime"] != 120.0 {
+	if release.Role != model.NodeEdition || release.Parent != film.Key || !slices.Equal(a["formats"].([]any), []any{"blu_ray"}) || !sameList(a["barcode"], "3384442196406") ||
+		a["edition"] != "édition collector" || a["release_year"] != 2010.0 || jsonPath(a, "title", "fr") != "Le fabuleux destin d'Amélie Poulain" || a["duration"] != 120.0 {
 		t.Errorf("release: %v", a)
 	}
 	if relation(plan, film.Key, release.Key) == nil {
@@ -133,7 +137,12 @@ func TestFilmsPreview(t *testing.T) {
 	if r := relation(plan, release.Key, pub.Key); r == nil {
 		t.Error("published_by missing")
 	}
+	expectValid(t, plan)
+}
 
+// expectValid checks every node and relation of a plan against the schema of its type.
+func expectValid(t *testing.T, plan *model.ExternalPlan) {
+	t.Helper()
 	its, rts := connectorstest.Domain(t)
 	for _, n := range plan.Nodes {
 		i := slices.IndexFunc(its, func(it model.ItemType) bool { return it.ID == n.ItemTypeID })
@@ -160,13 +169,66 @@ func TestFilmsPreviewReleaseAlone(t *testing.T) {
 	}
 	release := nodeByKey(t, plan, "bnf:cb42284376s")
 	a := attrs(t, release.Attributes)
-	if release.Parent != "wikidata:"+amelie || a["format"] != "dvd" || a["region"] != "2" || a["disc_count"] != 1.0 ||
-		a["aspect_ratio"] != "16/9" || a["ean"] != "3384442032803" {
+	if release.Parent != "wikidata:"+amelie || !slices.Equal(a["formats"].([]any), []any{"dvd"}) || a["region"] != "2" || a["disc_count"] != 1.0 ||
+		a["aspect_ratio"] != "16/9" || !sameList(a["barcode"], "3384442032803") {
 		t.Errorf("DVD: %+v %v", release, a)
 	}
 	if relation(plan, "wikidata:"+amelie, release.Key) == nil {
 		t.Error("released_as of the film found by P268 missing")
 	}
+}
+
+// Audit Q-053: a film Wikidata does not know is built from the record of its release: the title of the BnF work, and
+// one relation per credited person, the actors in their order.
+func TestFilmsPreviewUnknownToWikidata(t *testing.T) {
+	src := connectorstest.NewSources(t)
+	src.NoFilm = true
+	src.BnF = func(query string) []byte {
+		if query != `bib.recordid all "42284376"` {
+			return nil
+		}
+		// A translated release: the language of the film is the original one (101 $c).
+		return []byte(strings.Replace(string(connectorstest.Recorded(t, "film_dvd.xml")), `<mxc:subfield code="a">fre</mxc:subfield>`,
+			`<mxc:subfield code="a">fre</mxc:subfield><mxc:subfield code="c">eng</mxc:subfield>`, 1))
+	}
+	plan, err := src.FilmsConnector(connectorstest.NewCatalog(t)).Preview(context.Background(), model.ExternalImportRequest{Editions: []string{ameliePDVD}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	const key = "bnf:cb14404106q"
+	film := nodeByKey(t, plan, key)
+	a := attrs(t, film.Attributes)
+	if film.Role != model.NodeWork || film.ItemTypeID != connectorstest.TypeID(t, "Film") || !film.Selected ||
+		jsonPath(a, "title", "en") != "Le fabuleux destin d'Amélie Poulain" || a["original_language"] != "en" ||
+		jsonPath(a, "external_ids", "bnf_ark") != "ark:/12148/cb14404106q" {
+		t.Errorf("film: %+v %v", film, a)
+	}
+	if relation(plan, key, "bnf:cb42284376s") == nil {
+		t.Error("the release is not one of the film")
+	}
+	credits := map[string]string{}
+	for _, n := range plan.Nodes {
+		if r := relation(plan, key, n.Key); n.Role == model.NodePerson && r != nil {
+			p := attrs(t, n.Attributes)
+			name, _ := p["last_name"].(string)
+			credits[name] = string(r.Attributes)
+			if jsonPath(p, "external_ids", "bnf_ark") == nil {
+				t.Errorf("%s without its BnF record", name)
+			}
+		}
+	}
+	want := map[string]string{
+		"Jeunet":    `{"roles":["director","writer"]}`,
+		"Laurant":   `{"roles":["writer"]}`,
+		"Tiersen":   `{"roles":["composer"]}`,
+		"Kassovitz": `{"order":1,"roles":["actor"]}`,
+		"Rufus":     `{"order":2,"roles":["actor"]}`,
+		"Tautou":    `{"order":3,"roles":["actor"]}`,
+	}
+	if !maps.Equal(credits, want) {
+		t.Errorf("credits: %v\nwant     %v", credits, want)
+	}
+	expectValid(t, plan)
 }
 
 func TestFilmsMatchingAndInvalid(t *testing.T) {
@@ -188,6 +250,52 @@ func TestFilmsMatchingAndInvalid(t *testing.T) {
 		var input external.InputError
 		if _, err := conn.Preview(context.Background(), req); !errors.As(err, &input) {
 			t.Errorf("%+v: %v, want InputError", req, err)
+		}
+	}
+}
+
+// Un combo Blu-ray + DVD a deux supports, en zones 215 répétées ou réunies ; un livret n'en est pas un.
+func TestVideoSeveralMedia(t *testing.T) {
+	extent := func(values ...string) *bnf.Record {
+		r := &bnf.Record{}
+		for _, v := range values {
+			r.Fields = append(r.Fields, bnf.Field{Tag: "215", Subfields: []bnf.Subfield{{Code: "a", Value: v}}})
+		}
+		return r
+	}
+	for _, c := range []struct {
+		rec     *bnf.Record
+		formats []any
+		discs   int
+		label   string
+	}{
+		{extent("1 BD vidéo (2 h)", "1 DVD vidéo zone 2 (2 h)", "1 livret"), []any{"blu_ray", "dvd"}, 2, "Blu-ray + DVD · zone 2"},
+		{extent("1 BD 4K ultra HD + 2 BD vidéo"), []any{"uhd_blu_ray", "blu_ray"}, 3, "Blu-ray 4K + 2 Blu-ray"},
+		{extent("1 cass. vidéo (VHS) (2 h)"), []any{"vhs"}, 0, "VHS"},
+		{extent("1 fichier vidéo numérique"), []any{"other"}, 0, ""},
+		{extent(), []any{}, 0, ""},
+	} {
+		formats, discs, label := connectors.VideoMedia(c.rec)
+		if !slices.Equal(formats, c.formats) || discs != c.discs || label != c.label {
+			t.Errorf("%v : %v %d %q", c.rec.Fields, formats, discs, label)
+		}
+	}
+}
+
+// Le format d'image ouvre la zone 215 $c, seul ou suivi d'autres mentions. « 4/3 » seul arrêtait l'aperçu par une
+// panique (relecture de la documentation, 2026-12-26).
+func TestVideoAspectRatio(t *testing.T) {
+	for value, want := range map[string]string{
+		"4/3":                  "4/3",
+		"4/3, coul.":           "4/3",
+		"16/9":                 "16/9",
+		" 16/9 compatible 4/3": "16/9",
+		"coul.":                "",
+		"":                     "",
+	} {
+		rec := &bnf.Record{Fields: []bnf.Field{{Tag: "215", Subfields: []bnf.Subfield{{Code: "c", Value: value}}}}}
+		if got := connectors.VideoAspectRatio(rec); got != want {
+			t.Errorf("%q : %q, want %q", value, got, want)
 		}
 	}
 }

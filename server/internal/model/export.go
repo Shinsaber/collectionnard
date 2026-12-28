@@ -32,6 +32,18 @@ type CatalogExport struct {
 	Relations   []ExportRelation   `json:"relations"`
 }
 
+// EntityIDs lists the items and the relations of a file.
+func (c *CatalogExport) EntityIDs() (items, relations []uuid.UUID) {
+	items, relations = make([]uuid.UUID, 0, len(c.Items)), make([]uuid.UUID, 0, len(c.Relations))
+	for _, it := range c.Items {
+		items = append(items, it.ID)
+	}
+	for _, rel := range c.Relations {
+		relations = append(relations, rel.ID)
+	}
+	return items, relations
+}
+
 // ExportItemType is an ItemType in an export. DisplayOrder absent on import: 100
 // for a new type, the stored value is kept otherwise.
 type ExportItemType struct {
@@ -75,7 +87,8 @@ type ExportItem struct {
 	ID         uuid.UUID       `json:"id"`
 	ItemTypeID uuid.UUID       `json:"item_type_id"`
 	Attributes json.RawMessage `json:"attributes"`
-	Tags       []string        `json:"tags,omitempty"`
+	// Tags: nil (absent) says nothing of the tags, which an import then keeps; an empty list removes them.
+	Tags []string `json:"tags,omitzero"`
 }
 
 type ExportRelation struct {
@@ -167,6 +180,7 @@ type CollectionExportHeader struct {
 	// P7-1b; absent from older files. Unknown item types are ignored on import.
 	ItemTypeIDs []uuid.UUID `json:"item_type_ids,omitempty"`
 	DefaultSort string      `json:"default_sort,omitempty"`
+	GroupBy     *uuid.UUID  `json:"group_by,omitempty"` // version 1.0, lot 6; unknown item type ignored on import
 }
 
 type CollectionExportItem struct {

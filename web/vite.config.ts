@@ -7,6 +7,11 @@ import { fileURLToPath, URL } from "node:url";
 import { ocrAssets } from "./scripts/ocr-assets.mjs";
 import { previewCsp } from "./scripts/preview-csp.mjs";
 import { coverageFloors } from "./scripts/coverage-floors.mjs";
+import { precacheIgnores } from "./scripts/precache-ignores.mjs";
+
+// Un NODE_ENV=production hérité du shell ferait tester le Vue de production, sans ses outils de test : des centaines
+// d'échecs factices (audit Q-062). Posé avant que Vite ne lise la configuration ; un build n'est pas concerné.
+if (process.env.VITEST) process.env.NODE_ENV = "test";
 
 export default defineConfig({
   plugins: [
@@ -23,7 +28,8 @@ export default defineConfig({
     VitePWA({
       registerType: "prompt",
       injectRegister: false,
-      includeAssets: ["favicon.svg", "apple-touch-icon.png"],
+      // Icônes et favicon : `globPatterns` les prend déjà ; ajoutés aussi d'ici, ils étaient listés deux fois.
+      includeManifestIcons: false,
       manifest: {
         name: "Collectionnard",
         short_name: "Collectionnard",
@@ -54,15 +60,8 @@ export default defineConfig({
           // Lecteur de codes-barres (lot M2) : le wasm de zxing est servi et précaché ici, pas par un CDN.
           "**/*.wasm",
         ],
-        // Police SVG de primeicons : repli pour d'anciens navigateurs, 342 kB inutiles au précache (audit Q-021).
-        // Lecture de texte (lot M6) : 15 Mo de fichiers, dont un cœur et un modèle (≈ 2 Mo compressés en français)
-        // chargés au premier usage ; jamais hors ligne (le catalogue ne se modifie pas sans réseau), le cache HTTP les garde.
-        // Le module de tesseract.js qui les charge (60 ko) suit la même règle : précaché, il ne lirait rien hors ligne.
-        globIgnores: [
-          "**/primeicons-*.svg",
-          "**/assets/ocr/**",
-          "**/assets/tesseract.esm.min-*.js",
-        ],
+        // Ce qui ne sert pas hors ligne et pèse lourd, avec ses raisons (audit Q-021).
+        globIgnores: precacheIgnores,
         navigateFallback: "/index.html",
         navigateFallbackDenylist: [/^\/api\//],
         cleanupOutdatedCaches: true,
@@ -96,6 +95,10 @@ export default defineConfig({
     // Un jsdom par worker plutôt que par fichier (52 créations ≈ la moitié du temps de la suite),
     // en gardant l'isolation par fichier (audit Q-010).
     pool: "vmThreads",
+    // Un worker qui dépasse ce tas est remplacé avant le fichier suivant : chaque contexte de vmThreads laisse des
+    // modules en mémoire. Le plafond par défaut suit la mémoire de la machine, pas celle d'un conteneur : la suite
+    // montait à plus de 6 Go, le noyau figeait les threads pour écrire en swap, et un test au hasard dépassait ses 5 s.
+    vmMemoryLimit: "800MB",
     include: ["src/**/*.test.ts"],
     setupFiles: ["tests/setup.ts"],
     // Vitest rend vide tout CSS importé, `?raw` compris ; le garde des contrastes (G10) lit les jetons de main.css.

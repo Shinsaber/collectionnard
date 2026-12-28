@@ -103,7 +103,7 @@ func TestContentLeavesATrace(t *testing.T) {
 		UpdateProfileFn: func(_ context.Context, id uuid.UUID, _ model.ProfileUpdate) (*model.User, error) {
 			return &model.User{ID: id, Username: "camille"}, nil
 		},
-		RegisterWithInvitationFn: func(_ context.Context, _, username, email, _ string, _ *int) (*model.User, error) {
+		RegisterWithInvitationFn: func(_ context.Context, _, username, email, _ string, _ *int, _ bool) (*model.User, error) {
 			if username == "pris" {
 				return nil, store.ErrConflict
 			}
@@ -219,7 +219,7 @@ func TestWritesLeaveATraceWithTheirNature(t *testing.T) {
 		ImportCatalogFn: func(_ context.Context, _ *model.CatalogExport, dryRun bool) (*model.ImportReport, error) {
 			return report(dryRun), nil
 		},
-		AcceptCatalogProposalFn: func(context.Context, uuid.UUID, uuid.UUID, *model.CatalogExport, string) (*model.ImportReport, error) {
+		AcceptCatalogProposalFn: func(context.Context, uuid.UUID, uuid.UUID, *model.CatalogExport, *model.ProposalBase, string) (*model.ImportReport, error) {
 			return report(false), nil
 		},
 	}

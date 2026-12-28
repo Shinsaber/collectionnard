@@ -16,10 +16,10 @@
         ref="bell"
         type="button"
         class="relative flex size-11 items-center justify-center rounded-full text-ink hover:bg-soft"
-        :aria-label="t('notifications.open', { n: badge })"
         data-test="notification-bell"
       >
         <i class="pi pi-bell text-lg" aria-hidden="true"></i>
+        <span class="sr-only">{{ t("notifications.open", badge) }}</span>
         <span
           v-if="badge > 0"
           class="absolute top-1 right-1 min-w-5 rounded-full bg-accent px-1 font-mono text-[11px] font-bold text-accent-ink"
@@ -60,7 +60,11 @@
         data-test="to-moderate"
         >{{ t("notifications.toModerate", store.toModerate) }}</RouterLink
       >
-      <p v-if="store.items.length === 0" class="text-sm text-muted">
+      <LoadError v-if="error" inset :error="error" @retry="retry" />
+      <p
+        v-else-if="!loading && store.items.length === 0"
+        class="text-sm text-muted"
+      >
         {{ t("notifications.none") }}
       </p>
       <ul v-else class="flex flex-col">
@@ -86,15 +90,17 @@
 </template>
 
 <script setup lang="ts">
-// Cloche des notifications (P4-3c) : non lues, et propositions à relire pour un modérateur.
+// Cloche des notifications (P4-3c) : non lues, et propositions à relire pour un admin ou un contributeur.
 // Relue à chaque changement de page ; un clic sur une notification la marque comme lue.
 import { computed, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute } from "vue-router";
 import { useLang } from "@/composables/useLang";
+import { useLoad } from "@/composables/useLoad";
 import { useNotify } from "@/composables/useNotify";
 import { useNotificationsStore } from "@/stores/notifications";
 import { formatDay } from "@/lib/loans";
+import LoadError from "@/components/common/LoadError.vue";
 import type { AppNotification } from "@/api/types";
 
 const { t } = useI18n();
@@ -117,8 +123,16 @@ function focusables(): HTMLElement[] {
   ];
 }
 
+const { loading, error, load } = useLoad(() => store.refresh());
+
+/** « Réessayer » disparaît avec l'échec : le focus reste dans le panneau. */
+function retry() {
+  panel.value?.focus();
+  load();
+}
+
 function onOpened() {
-  store.refresh().catch(notifyError);
+  load();
   (focusables()[0] ?? panel.value)?.focus();
 }
 

@@ -8,9 +8,7 @@ package musicbrainz
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
-	"net/http"
 	"net/url"
 	"regexp"
 	"strconv"
@@ -126,6 +124,7 @@ type Medium struct {
 
 type Track struct {
 	Position     int            `json:"position"`
+	Number       string         `json:"number"` // as printed: « A1 » on a vinyl
 	Title        string         `json:"title"`
 	Length       *int           `json:"length"` // milliseconds
 	ArtistCredit []ArtistCredit `json:"artist-credit"`
@@ -252,12 +251,8 @@ func (c *Client) get(ctx context.Context, path string, q url.Values, out any) er
 		q.Del("inc")
 		raw = q.Encode() + "&inc=" + inc
 	}
-	body, err := c.Fetch.Get(ctx, c.BaseURL+"/"+path+"?"+raw)
-	var status *external.StatusError
-	if errors.As(err, &status) && status.Code == http.StatusServiceUnavailable {
-		// Over the rate limit, or the service is busy: one more try, after the spacing.
-		body, err = c.Fetch.Get(ctx, c.BaseURL+"/"+path+"?"+raw)
-	}
+	// Over the rate limit, or the service is busy (503): one more try, after the spacing at least.
+	body, err := c.Fetch.GetRetry(ctx, c.BaseURL+"/"+path+"?"+raw, 0)
 	if err != nil {
 		return err
 	}

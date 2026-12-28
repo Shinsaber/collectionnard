@@ -17,22 +17,23 @@
   profil signalé ou masqué y reste rattaché à son compte, nom affiché et présentation compris, même après la
   suppression du compte, le temps indiqué plus bas : la décision doit pouvoir être justifiée. Pour faire respecter les
   règles et répondre aux signalements (intérêt légitime, obligations de l'hébergeur).
-- **Sécurité** : journaux techniques (adresse IP, date, page demandée, résultat) et limites de débit. Pour protéger
-  le service (intérêt légitime).
+- **Sécurité** : journaux techniques (adresse IP, date, page demandée, résultat, navigateur et système annoncés par
+  votre appareil) et limites de débit. Pour protéger le service (intérêt légitime).
 - **Nom d'un compte supprimé** : réservé, pour qu'aucun autre membre ne le reprenne et ne se fasse passer pour son
   ancien titulaire (intérêt légitime).
 - **Identification des auteurs de contenus** : pour chaque contenu créé, modifié ou supprimé (modifications du
   catalogue comprises), l'adresse IP, la date et la nature de l'opération ; de même pour chaque changement d'adresse
   électronique, avec l'ancienne adresse, et de mot de passe ; d'un compte fermé, le nom d'utilisateur,
-  l'adresse électronique et l'empreinte du dernier mot de passe. Obligation légale de l'hébergeur (LCEN, article 6 ;
-  décrets n° 2021-1362 et 2021-1363) : ces données ne sont communiquées que sur réquisition de l'autorité judiciaire.
+  l'adresse électronique, l'identifiant du compte, ses dates de création et de fermeture, la version des conditions
+  acceptée et la date de cet accord, et qui l'a fermé (vous ou un administrateur). Obligation légale de l'hébergeur (LCEN, article 6 ; décrets n° 2021-1362 et 2026-920) : ces données ne sont communiquées que sur réquisition de l'autorité judiciaire.
 
 Aucune donnée n'est vendue, utilisée pour de la publicité ou du profilage, ni soumise à une décision automatisée.
 
 ## Destinataires
 
 Les données sont hébergées par [hébergeur], dans l'Union européenne ; aucune n'en sort. Les autres membres ne voient
-que ce que vos réglages de visibilité leur montrent. Les recherches dans les sources ouvertes (Wikidata, BnF,
+que ce que vos réglages de visibilité leur montrent. Un avis anonyme reste sans nom pour eux ; s'il est signalé, les
+modérateurs et les administrateurs en voient l'auteur. Les recherches dans les sources ouvertes (Wikidata, BnF,
 MusicBrainz, TVmaze) sont faites par le serveur : elles ne transmettent ni votre identité ni votre adresse IP.
 
 ## Durées de conservation
@@ -40,9 +41,9 @@ MusicBrainz, TVmaze) sont faites par le serveur : elles ne transmettent ni votre
 - Compte et contenus : tant que le compte existe. À sa suppression, vos avis, commentaires et articles sont effacés
   ou anonymisés, à votre choix ; vos contributions au catalogue restent, sans votre nom.
 - Traces de création, de modification ou de suppression de contenu, de changement d'adresse électronique (ancienne
-  adresse comprise) ou de mot de passe, empreinte du mot de passe d'un compte fermé : un an.
-- Nom d'utilisateur et adresse électronique d'un compte fermé : cinq ans (identité civile, décret n° 2021-1362,
-  article 2).
+  adresse comprise) ou de mot de passe, nom d'utilisateur d'un compte fermé : un an.
+- Adresse électronique d'un compte fermé, avec son identifiant, ses dates, les conditions acceptées et qui l'a fermé :
+  cinq ans (identité civile, décret n° 2021-1362, article 2). Son mot de passe n'est pas gardé.
 - Nom d'utilisateur d'un compte supprimé, réservé : un an (un administrateur peut le libérer plus tôt, à la demande
   de son ancien titulaire).
 - Journaux techniques : six mois.
@@ -71,5 +72,6 @@ est élevé.
 Le site ne dépose aucun cookie de mesure d'audience ni de publicité, et ne charge aucune ressource d'un autre site. Il
 garde sur votre appareil seulement ce qui est nécessaire au service : votre session, vos préférences et, si vous la
 demandez, la copie hors ligne de vos collections. Votre session tient dans un cookie, `__Secure-colec_refresh`, que
-seul le serveur lit (HttpOnly) et qui ne sert qu'à vous garder connecté : 30 jours au plus, effacé à la déconnexion.
-Ces stockages sont exemptés de consentement ; la liste complète suit.
+seul le serveur lit (HttpOnly) et qui ne sert qu'à vous garder connecté : il expire après 30 jours sans visite, chaque
+visite faisant repartir ce délai, et la déconnexion l'efface. Ces stockages sont exemptés de consentement ; la liste
+complète suit.

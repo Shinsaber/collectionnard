@@ -3,6 +3,9 @@
 // les champs à l'envoi (`validate`). Les erreurs renvoyées par l'API passent par `setErrors`.
 import { reactive, type ComputedRef } from "vue";
 import { useI18n } from "vue-i18n";
+import { labelled } from "@/lib/labelled";
+import { fieldHelp, fieldLabel, requiredOneOf } from "@/lib/schema";
+import { useLang } from "./useLang";
 import {
   checkValue,
   jsonErrorPosition,
@@ -10,11 +13,21 @@ import {
   type Schema,
 } from "@/lib/validateValue";
 
+function isAbsent(value: unknown): boolean {
+  return (
+    value === undefined ||
+    value === null ||
+    value === "" ||
+    (Array.isArray(value) && value.length === 0)
+  );
+}
+
 export function useSchemaValidation(
   schema: ComputedRef<Schema>,
   model: ComputedRef<Record<string, unknown>>,
 ) {
   const { t } = useI18n();
+  const { lang } = useLang();
   const errors = reactive<Record<string, string>>({});
   const touched = reactive<Record<string, boolean>>({});
   /** Saisie JSON en cours (champs objet / liste sans widget) : gardée telle quelle si invalide. */
@@ -32,12 +45,21 @@ export function useSchemaValidation(
     );
   }
 
-  function message(issue: Issue): string {
+  function message(name: string, issue: Issue): string {
     const params = { ...issue.params };
+    // Motif du champ lui-même : son aide (x-help) le dit mieux que l'expression.
+    // Une valeur d'une liste aussi (« 2 »), jamais une propriété d'un objet.
+    const help = /\D/.test(issue.path)
+      ? ""
+      : fieldHelp(propOf(name), lang.value);
+    // Sa première phrase dit le format ; le reste se lit déjà sous le champ.
+    if (issue.key === "pattern" && help) params.hint = help.split(". ")[0]!;
     if (issue.key === "type")
       params.type = t(`errors.check.types.${params.type}`);
-    const text = t(`errors.check.${issue.key}`, params);
-    return issue.path ? `${issue.path} : ${text}` : text;
+    // Un nombre de caractères ou d'éléments choisit le pluriel.
+    const n = typeof params.n === "number" ? params.n : 1;
+    const text = t(`errors.check.${issue.key}`, params, n);
+    return issue.path ? labelled(issue.path, text) : text;
   }
 
   /** Erreur d'un champ pour une valeur, ou "" s'il est valide. */
@@ -51,14 +73,9 @@ export function useSchemaValidation(
         return at ? t("errors.check.jsonAt", at) : t("errors.check.json");
       }
     }
-    const empty =
-      value === undefined ||
-      value === null ||
-      value === "" ||
-      (Array.isArray(value) && value.length === 0);
-    if (empty) return isRequired(name) ? t("errors.required") : "";
+    if (isAbsent(value)) return isRequired(name) ? t("errors.required") : "";
     const issue = checkValue(propOf(name), value);
-    return issue ? message(issue) : "";
+    return issue ? message(name, issue) : "";
   }
 
   function check(name: string, value: unknown) {
@@ -76,6 +93,11 @@ export function useSchemaValidation(
   /** Après une saisie : revérifie un champ déjà visité ou en erreur. */
   function changed(name: string, value: unknown) {
     if (touched[name] || errors[name]) check(name, value);
+    // « Au moins un de ces champs » : saisir l'un efface l'erreur portée par le premier.
+    const oneOf = requiredOneOf(schema.value);
+    const first = oneOf[0];
+    if (first && first !== name && errors[first] && oneOf.includes(name))
+      check(first, model.value[first]);
   }
 
   function clearErrors() {
@@ -89,6 +111,14 @@ export function useSchemaValidation(
       touched[name] = true;
       check(name, model.value[name]);
     }
+    const oneOf = requiredOneOf(schema.value);
+    const first = oneOf[0];
+    if (first && oneOf.every((k) => isAbsent(model.value[k]) && !errors[k]))
+      errors[first] = t("errors.requiredOneOf", {
+        fields: oneOf
+          .map((k) => fieldLabel(schema.value, k, lang.value))
+          .join(", "),
+      });
     return Object.keys(errors).length === 0;
   }
 

@@ -3,6 +3,7 @@
     :model-value="visible"
     :title="t('recommendations.send.title')"
     width="480px"
+    :before-close="guard.beforeClose"
     @update:model-value="(v: boolean) => emit('update:visible', v)"
     @open="reset"
   >
@@ -51,9 +52,7 @@
       </div>
     </form>
     <template #footer>
-      <ElButton text @click="emit('update:visible', false)">{{
-        t("common.cancel")
-      }}</ElButton>
+      <ElButton text @click="guard.close()">{{ t("common.cancel") }}</ElButton>
       <ElButton
         type="primary"
         native-type="submit"
@@ -72,7 +71,9 @@
 import { ref, useId } from "vue";
 import { useI18n } from "vue-i18n";
 import { memberApi, recommendationApi } from "@/api/client";
+import { fetchAll } from "@/lib/fetchAll";
 import { useAuthStore } from "@/stores/auth";
+import { useCloseGuard } from "@/composables/useCloseGuard";
 import { useNotify } from "@/composables/useNotify";
 import type { PublicProfile } from "@/api/types";
 
@@ -87,6 +88,12 @@ const labelClass = "font-mono text-[11px] uppercase tracking-wider text-muted";
 
 const to = ref("");
 const message = ref("");
+
+// Une saisie perdue à la fermeture (croix, « Annuler », retour du navigateur) se confirme.
+const guard = useCloseGuard(
+  () => !!(to.value.trim() || message.value.trim()),
+  () => emit("update:visible", false),
+);
 const sending = ref(false);
 
 function reset() {
@@ -98,7 +105,7 @@ function reset() {
 let members: PublicProfile[] | null = null;
 async function suggest(query: string, cb: (list: PublicProfile[]) => void) {
   try {
-    members ??= (await memberApi.list({ per_page: 100 })).data;
+    members ??= await fetchAll(memberApi.list);
   } catch (e) {
     // Rien de gardé : la saisie suivante redemande l'annuaire.
     notifyError(e);

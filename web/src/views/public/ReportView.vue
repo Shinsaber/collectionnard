@@ -131,6 +131,8 @@ import { useI18n } from "vue-i18n";
 import { useRoute } from "vue-router";
 import { extractApiError, noticeApi } from "@/api/client";
 import type { NoticeCategory } from "@/api/types";
+import { useDirty } from "@/composables/useDirty";
+import { useLeaveGuard } from "@/composables/useLeaveGuard";
 import { useNotify } from "@/composables/useNotify";
 import { solveChallenge } from "@/lib/pow";
 import PageHeader from "@/components/common/PageHeader.vue";
@@ -178,6 +180,11 @@ const solving = ref(false);
 const error = ref("");
 const link = ref("");
 const sentTitle = ref<HTMLElement | null>(null);
+const { dirty } = useDirty(() => form);
+useLeaveGuard(
+  () => dirty.value && !link.value,
+  () => t("common.leaveGuard.unsent"),
+);
 
 async function submit() {
   error.value = "";

@@ -25,6 +25,7 @@ vi.mock("@/api/client", () => ({
   }),
 }));
 
+import { testRouter } from "../../../tests/router";
 import UsersView from "./UsersView.vue";
 
 function user(over: Partial<User> & Pick<User, "id" | "username">): User {
@@ -46,9 +47,11 @@ const page = (data: User[], total = data.length, p = 1) => ({
   total_pages: Math.ceil(total / 50),
 });
 
-async function mountView() {
+async function mountView(path = "/admin/users") {
+  const router = testRouter();
+  await router.push(path);
   const w = mount(UsersView, {
-    global: { plugins: [ElementPlus] },
+    global: { plugins: [ElementPlus, router] },
     attachTo: document.body,
   });
   await flushPromises();
@@ -67,7 +70,7 @@ const resetDialog = (w: W) =>
   w
     .findAllComponents({ name: "OneTimeLinkDialog" })
     .find((c) => String(c.props("title")).startsWith("Réinitialisation"))!;
-const rows = (w: W) => w.findAll('[data-test="users"] .el-table__row');
+const rows = (w: W) => w.findAll('[data-test="user-row"]');
 
 /** Répond à la dernière boîte de confirmation (ElMessageBox, montée dans `body`). */
 async function answer(confirmed: boolean) {
@@ -113,6 +116,19 @@ describe("UsersView", () => {
     expect(activeSwitch(w, "lou").props("modelValue")).toBe(true);
     // Une seule page : pas de pagination.
     expect(w.find(".el-pagination").exists()).toBe(false);
+    w.unmount();
+  });
+
+  // Audit U-027 : un échec laissait une liste vide, sous un message éphémère.
+  it("des comptes qui ne se chargent pas : l'échec est dit, et « Réessayer » recharge", async () => {
+    api.list.mockRejectedValueOnce(new Error("réseau"));
+    const w = await mountView();
+    expect(w.get('[data-test="load-error"]').text()).toContain("réseau");
+    expect(w.find('[data-test="users"]').exists()).toBe(false);
+    await w.get('[data-test="load-retry"]').trigger("click");
+    await flushPromises();
+    expect(w.find('[data-test="load-error"]').exists()).toBe(false);
+    expect(rows(w)).toHaveLength(2);
     w.unmount();
   });
 
@@ -196,10 +212,15 @@ describe("UsersView", () => {
     api.remove.mockResolvedValue(undefined);
     const w = await mountView();
     const buttons = w.findAll('[data-test="delete-user"]');
-    expect(buttons.map((b) => b.attributes("aria-label"))).toEqual([
-      "Supprimer le compte de lou",
-    ]);
-    await buttons[0]!.trigger("click");
+    // Le sien reste en place, grisé, pour garder les lignes alignées (retour du mainteneur du 2026-12-26).
+    expect(buttons).toHaveLength(2);
+    const own = buttons.find((b) => b.attributes("disabled") !== undefined)!;
+    expect(own.attributes("aria-label")).toBe("Supprimer le compte de admin");
+    expect(own.attributes("title")).toContain("Mon profil");
+    const other = buttons.find((b) => b !== own)!;
+    expect(other.attributes("aria-label")).toBe("Supprimer le compte de lou");
+    expect(other.attributes("title")).toBeUndefined();
+    await other.trigger("click");
     await flushPromises();
     expect(document.querySelector(".el-message-box")?.textContent).toContain(
       "Supprimer le compte de lou ?",
@@ -208,7 +229,7 @@ describe("UsersView", () => {
     expect(api.remove).not.toHaveBeenCalled();
 
     api.list.mockResolvedValue(page([admin]));
-    await buttons[0]!.trigger("click");
+    await other.trigger("click");
     await answer(true);
     await vi.waitFor(() => expect(api.remove).toHaveBeenCalledWith("a2"));
     await flushPromises();
@@ -272,6 +293,18 @@ describe("UsersView", () => {
     w.unmount();
   });
 
+  // Audit C-035 : la page se perdait au rechargement.
+  it("lit et garde la page dans l'adresse", async () => {
+    api.list.mockResolvedValue(page([lou], 130, 2));
+    const w = await mountView("/admin/users?page=2");
+    expect(api.list).toHaveBeenCalledExactlyOnceWith({ page: 2, per_page: 50 });
+    w.findComponent({ name: "ElPagination" }).vm.$emit("current-change", 3);
+    await flushPromises();
+    expect(w.vm.$route.query).toEqual({ page: "3" });
+    expect(api.list).toHaveBeenLastCalledWith({ page: 3, per_page: 50 });
+    w.unmount();
+  });
+
   it("charge la page suivante des comptes", async () => {
     api.list.mockImplementation(({ page: p }: { page: number }) =>
       Promise.resolve(
@@ -291,14 +324,6 @@ describe("UsersView", () => {
     expect(api.list).toHaveBeenLastCalledWith({ page: 2, per_page: 50 });
     expect(rows(w)).toHaveLength(1);
     expect(rows(w)[0]!.text()).toContain("zoé");
-    w.unmount();
-  });
-
-  it("signale l'échec du chargement des comptes", async () => {
-    api.list.mockRejectedValue(new Error("accès refusé"));
-    const w = await mountView();
-    expect(message("error")).toBe("Erreur : accès refusé");
-    expect(rows(w)).toHaveLength(0);
     w.unmount();
   });
 

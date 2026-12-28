@@ -32,7 +32,12 @@
           target="_blank"
           rel="noopener noreferrer"
           class="text-link underline [overflow-wrap:anywhere]"
-          >{{ t("notices.moderation.openPage") }} : {{ n.url }}</a
+          >{{
+            t("common.labelled", {
+              label: t("notices.moderation.openPage"),
+              value: n.url,
+            })
+          }}</a
         >
         <p class="whitespace-pre-line">{{ n.explanation }}</p>
         <p class="text-sm text-muted">
@@ -104,6 +109,7 @@ import { noticeApi } from "@/api/client";
 import type { Notice, NoticeDecision } from "@/api/types";
 import { useAnnounce } from "@/composables/useAnnounce";
 import { useLang } from "@/composables/useLang";
+import { useLeaveGuard } from "@/composables/useLeaveGuard";
 import { useNotify } from "@/composables/useNotify";
 import { usePagination } from "@/composables/usePagination";
 import { useNotificationsStore } from "@/stores/notifications";
@@ -138,6 +144,10 @@ const {
     drafts[n.id] ??= { status: "actioned", decision: "" };
   return res;
 });
+useLeaveGuard(
+  () => Object.values(drafts).some((d) => d.decision.trim() !== ""),
+  () => t("common.leaveGuard.unsent"),
+);
 const saving = ref<string | null>(null);
 const loadError = ref<unknown>(null);
 
@@ -171,6 +181,7 @@ async function decide(n: Notice) {
       decision: drafts[n.id]!.decision.trim(),
     });
     Object.assign(n, decided);
+    drafts[n.id]!.decision = "";
     notifySuccess(t("notices.moderation.saved"));
     announce(t("notices.moderation.saved"));
     void notifications.refresh();

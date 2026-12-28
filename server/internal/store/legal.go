@@ -9,7 +9,7 @@ import (
 	"github.com/shinsaber/colec/internal/model"
 )
 
-// Legal documents (Phase 8, lot 1, migration 031): one row per published
+// Legal documents (Phase 8, lot 1): one row per published
 // version, numbered from 1 for each kind; the terms record their acceptance
 // on users (terms_version, terms_accepted_at).
 

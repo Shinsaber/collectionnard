@@ -18,6 +18,11 @@ export default {
     count: "aucun résultat | {n} résultat | {n} résultats",
     empty: "Aucun item ne correspond à ces critères.",
     emptyCatalog: "Le catalogue est vide.",
+    emptyListed:
+      "Aucune œuvre pour le moment. Les autres types s'affichent avec la case ci-dessus.",
+    showUnlisted: "Afficher aussi : {types}",
+    showUnlistedMore:
+      "Afficher aussi : {types} et {count} autre type | Afficher aussi : {types} et {count} autres types",
   },
   // Export CSV du catalogue (ItemsView)
   export: {
@@ -45,6 +50,7 @@ export default {
     sortNumDesc: "{field} (décroissant)",
     sortTextAsc: "{field} (A → Z)",
     sortTextDesc: "{field} (Z → A)",
+    removeRelated: "Ne plus filtrer par {label}",
     relatedTo: "Liés à « {label} »",
     relatedVia: "Liés à « {label} » via « {relation} »",
     relatedUnavailable: "Item lié introuvable",
@@ -70,7 +76,6 @@ export default {
     confirmDeleteRelation: "Supprimer la relation avec « {label} » ?",
     relationDeleted: "Relation supprimée",
     relationsUnavailable: "Relations indisponibles",
-    collectionsUnavailable: "Collections indisponibles",
     notFound: "Item introuvable",
     information: "Informations",
     dataSources: "Licence et sources de ces données",
@@ -102,7 +107,6 @@ export default {
     moreActions: "Actions sur la relation",
     noSubRelations: "Aucune sous-relation sortante.",
     more: "… et {n} de plus, sur sa fiche",
-    subRelationsUnavailable: "Sous-relations indisponibles",
     inCollections: "Dans {n} collection | Dans {n} collections",
     inCollectionsTitle: "Dans vos collections",
     inCollectionsLabel: "Dans vos collections : {names}",
@@ -127,7 +131,6 @@ export default {
     collection: "Collection",
     contextAttributes: "Attributs contextuels",
     added: "Item ajouté à la collection",
-    collectionsUnavailable: "Collections indisponibles",
   },
   // Création d'une relation (RelationCreateDialog)
   relationCreate: {
@@ -140,7 +143,6 @@ export default {
     linkedItem: "Item lié",
     selectItem: "Sélectionner un item… (tapez pour rechercher)",
     attributes: "Attributs",
-    typesUnavailable: "Types de relation indisponibles",
     searchFailed: "Recherche impossible",
     created: "Relation créée",
   },

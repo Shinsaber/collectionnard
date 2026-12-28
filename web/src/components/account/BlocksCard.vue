@@ -24,7 +24,11 @@
         >{{ t("recommendations.blocks.add") }}</ElButton
       >
     </form>
-    <p v-if="list.data.value.length === 0" class="text-sm text-muted">
+    <LoadError v-if="error" inset :error="error" @retry="reload" />
+    <p
+      v-else-if="!loading && list.data.value.length === 0"
+      class="text-sm text-muted"
+    >
       {{ t("recommendations.blocks.none") }}
     </p>
     <ul v-else class="flex flex-col gap-2">
@@ -72,8 +76,10 @@ import { useI18n } from "vue-i18n";
 import { blockApi } from "@/api/client";
 import { useConfirmDialog } from "@/composables/useConfirmDialog";
 import { useLang } from "@/composables/useLang";
+import { useLoad } from "@/composables/useLoad";
 import { useNotify } from "@/composables/useNotify";
 import { usePagination } from "@/composables/usePagination";
+import LoadError from "@/components/common/LoadError.vue";
 import UserAvatar from "./UserAvatar.vue";
 import type { Block } from "@/api/types";
 
@@ -85,7 +91,7 @@ const id = useId();
 const list = usePagination((params: Record<string, unknown>) =>
   blockApi.list(params),
 );
-const reload = () => list.load().catch(notifyError);
+const { loading, error, load: reload } = useLoad(() => list.load());
 
 const username = ref("");
 const adding = ref(false);

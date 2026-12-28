@@ -109,6 +109,10 @@
   --el-color-danger-light-8: #ecd6d5;
   --el-color-danger-light-9: #f6ebea;
   --el-color-danger-dark-2: #82291f;
+  /* Texte des étiquettes, étapes et messages : ceux d'Element Plus restent sous 3:1 en clair (version 1.0, lot 8d). */
+  --el-color-success: #3a7320;
+  --el-color-warning: #85560a;
+  --el-color-info: #5d626b;
 
   --el-font-family:
     "Schibsted Grotesk Variable", ui-sans-serif, system-ui, sans-serif;
@@ -243,6 +247,41 @@ html.dark .el-button--primary {
     }
   }
 
+  /* Haut libre de l'écran, sous la barre du haut (`data-top-bar`, mobile et tablette) : là où colle un en-tête de groupe. */
+  html {
+    --sticky-top: 0px;
+  }
+  @media (max-width: 1023.98px) {
+    html:has([data-top-bar]) {
+      --sticky-top: calc(3.75rem + env(safe-area-inset-top));
+    }
+  }
+  /* En-tête collé d'un groupe déplié, compteur des éditions choisies : ce que le clavier amène à l'écran s'arrête dessous. */
+  html:has([data-sticky-group], [data-sticky-count]) {
+    scroll-padding-top: calc(var(--sticky-top) + 6.5rem);
+  }
+
+  /* Barre de la sélection de lots (`data-selection-bar`), deux lignes au plus sur téléphone. */
+  html:has([data-selection-bar]) {
+    scroll-padding-bottom: 6rem;
+  }
+  @media (max-width: 1023.98px) {
+    html:has([data-selection-bar]) {
+      scroll-padding-bottom: calc(13rem + env(safe-area-inset-bottom));
+    }
+  }
+
+  /* Barre d'enregistrement fixe (`data-save-bar`, éditeur d'un type sur téléphone), au-dessus des onglets : le bas de la
+     page et ce que le focus amène restent au-dessus d'elle. */
+  @media (max-width: 767.98px) {
+    html:has([data-save-bar]) {
+      scroll-padding-bottom: calc(10rem + env(safe-area-inset-bottom));
+    }
+    html:has([data-save-bar]) body {
+      padding-bottom: 5rem;
+    }
+  }
+
   /* Tailwind 4 : bordure par défaut en `currentcolor` ; on garde un trait discret de la palette. */
   *,
   ::after,
@@ -294,6 +333,11 @@ html.dark .el-button--primary {
 }
 .el-button--primary:not(.is-text, .is-link, .is-plain) {
   box-shadow: var(--s-primary);
+  /* Survolé, ou touché à l'instant sur un téléphone : plus foncé. La teinte claire d'Element Plus laissait 3,7:1 (U-073). */
+  --el-button-hover-bg-color: var(--c-primary-hover);
+}
+html:not(.dark) .el-button--danger:not(.is-text, .is-link, .is-plain) {
+  --el-button-hover-bg-color: var(--el-color-danger-dark-2);
 }
 /* Bouton grisé (ex. « Enregistrer » sans modification) : plus d'ombre, il ne semble pas cliquable. */
 .el-button.is-disabled {
@@ -338,8 +382,46 @@ html.dark .el-button--primary {
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
+/* Contenu d'un onglet rogné sans devenir un conteneur de défilement : un en-tête `sticky` y colle à l'écran. */
+.el-tabs .el-tabs__content {
+  overflow: clip;
+}
+/* Colonne d'actions fixe : opaque, sinon les colonnes qui défilent dessous se lisent au travers. */
+.el-table tr > .el-table__cell.el-table-fixed-column--right {
+  background-color: var(--c-surface);
+}
+/* Action d'une ligne (modifier, « ⋮ ») : un fond qui la détache de la carte (retour du mainteneur, 2026-12-23). */
+.row-action {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background-color: var(--c-soft);
+  color: var(--c-ink);
+  cursor: pointer;
+}
+.row-action:hover {
+  background-color: var(--c-tint);
+  color: var(--c-tint-ink);
+}
+@media (pointer: coarse) {
+  .row-action {
+    width: 44px;
+    height: 44px;
+  }
+}
 /* Vignettes (ItemCover) dans un tableau : la cellule d'Element Plus coupe ce qui
    dépasse, on lui laisse la place de l'ombre. */
+/* Case à cocher d'une ligne : écartée du bord de la carte, la cible de 44 px remplit le reste de la cellule. */
+.el-table .select-cell.el-table__cell > .cell {
+  padding: 0 0 0 16px;
+}
+/* Case ou lien seul dans une colonne de 50 px : la place d'une cible de 44 px. */
+.el-table .touch-cell.el-table__cell > .cell {
+  padding: 0 3px;
+}
 .el-table td.cover-cell > .cell {
   padding-block: 6px 10px;
 }
@@ -452,7 +534,9 @@ html.dark .el-button--primary {
   box-shadow: none;
   margin-left: 0;
 }
+/* Dans le champ, le bouton couvre tout son cadre : marges d'Element Plus rétablies, icône au milieu. */
 .el-input-group__append .el-button.field-btn {
+  margin-inline: -20px;
   --el-button-border-color: transparent;
   --el-button-hover-border-color: transparent;
 }
@@ -472,7 +556,7 @@ html.dark .el-button--primary {
   « Réduire les animations » du système (audit U-057) : transitions et animations ramenées à presque rien, celles
   d'Element Plus comprises (dialogues, feuilles, messages), comme le glissé et le balayage de la visionneuse. Elles se
   terminent toujours, donc un composant qui attend leur fin se ferme encore. Défilement doux de la fiche et
-  animation des graphiques : `prefersReducedMotion()`.
+  animation des graphiques et du graphe : `prefersReducedMotion()`.
 */
 @media (prefers-reduced-motion: reduce) {
   *,
@@ -480,7 +564,9 @@ html.dark .el-button--primary {
   *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    /* Zéro, et pas 0,01 ms : une transition sur tout élément retarderait d'une image ce que mesure un script juste après
+       l'avoir placé, et le cadre du recadrage tombait à côté (U-076). */
+    transition-duration: 0s !important;
     scroll-behavior: auto !important;
   }
 }
@@ -632,10 +718,15 @@ html.dark .el-button--primary {
     min-height: 44px;
   }
   .el-switch {
+    min-width: 44px;
     height: 44px;
   }
+  .el-textarea__inner {
+    min-height: 44px !important;
+    padding-block: 11px;
+  }
   .el-radio-button__inner {
-    padding-block: 14px;
+    padding-block: 15px;
   }
   /* Petite taille (étapes du recadrage) : texte de 12 px, et la règle d'Element Plus l'emporte sur la précédente. */
   .el-radio-button--small .el-radio-button__inner {
@@ -687,10 +778,20 @@ html.dark .el-button--primary {
   }
   .tabs-wrap .el-tabs__item {
     padding: 0 !important;
+    /* Un libellé court (« Profil ») reste assez large pour le doigt. */
+    min-width: 44px;
   }
   .tabs-wrap .el-tabs__item.is-active {
     box-shadow: inset 0 -2px 0 var(--el-color-primary);
   }
+}
+
+/* Étape à venir et titre d'une alerte : les gris d'Element Plus passent sous 4,5:1. */
+.el-step__title.is-wait {
+  color: var(--c-muted);
+}
+.el-alert.is-light .el-alert__title {
+  color: var(--c-ink);
 }
 
 /* Nombres : alignés à gauche comme les autres champs (Element Plus les centre). */

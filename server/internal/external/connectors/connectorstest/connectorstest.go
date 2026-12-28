@@ -23,6 +23,7 @@ import (
 	"github.com/shinsaber/colec/internal/domains"
 	"github.com/shinsaber/colec/internal/external"
 	"github.com/shinsaber/colec/internal/external/connectors"
+	"github.com/shinsaber/colec/internal/identifier"
 	"github.com/shinsaber/colec/internal/model"
 )
 
@@ -36,6 +37,13 @@ var sruAnswers = map[string]string{
 	`bib.fuzzyIsbn all "9782876952058"`:                        "bnf_isbn.xml",
 	`bib.recordid any "34338597 34338439"`:                     "bnf_isbn_sets.xml",
 	`bib.serialtitle all "dragon ball"`:                        "bnf_serialtitle.xml",
+	// Freaks' Squeele (version 1.0, lot 8d): a series, two spin-offs and a one-shot.
+	`bib.recordid all "41332250"`:                              "freaks_set.xml",
+	`bib.recordid all "43663225"`:                              "freaks_funerailles_set.xml",
+	`bib.recordid all "43537633"`:                              "freaks_rouge_set.xml",
+	`bib.ens2bib all "43537633" or bib.col2bib all "43537633"`: "freaks_rouge_volumes.xml",
+	`bib.fuzzyIsbn all "9782359107449"`:                        "freaks_masiko_isbn.xml",
+	`bib.recordid all "44289007"`:                              "freaks_masiko_isbn.xml",
 	// Romans (P3-3) : L'Étranger (BnF œuvre 11958514), Les Misérables (13516296, édition Pocket 45767941).
 	`bib.work2bib all "11958514"`:          "novel_work2bib.xml",
 	`bib.recordid all "43662393"`:          "novel_folio.xml",
@@ -44,6 +52,11 @@ var sruAnswers = map[string]string{
 	`bib.recordid any "33046180 45767941"`: "novel_mis_sets.xml",
 	`bib.recordid all "45767941"`:          "novel_mis_set.xml",
 	`bib.ens2bib all "45767941"`:           "novel_mis_volumes.xml",
+	// Métro 2033 (D. Gloukhovski) and the trilogy Métro Paris 2033 (P. Bordage), in the same universe.
+	`bib.recordid all "43553161"`: "metro_book.xml",
+	`bib.recordid all "46820723"`: "metro_paris_set.xml",
+	`bib.ens2bib all "46820723"`:  "metro_paris_volumes.xml",
+	`bib.recordid all "46549147"`: "metro_rive_gauche.xml",
 	// Films (P3-5) : Amélie (notice d'œuvre BnF 14404106), DVD TF1 2010 (42284376) et Blu-ray collector (42284132).
 	`bib.work2bib all "14404106"`: "film_work2bib.xml",
 	`bib.recordid all "42284376"`: "film_dvd.xml",
@@ -88,7 +101,19 @@ type Sources struct {
 	Requests atomic.Int32
 	// Down makes every request fail with HTTP 503.
 	Down atomic.Bool
+	// TVDown makes the paths of TVmaze starting with its value fail with HTTP 503 ("" : none).
+	TVDown atomic.Value
+	// OnTV, when set before the first request, is called by each request to TVmaze.
+	OnTV func()
+	// BnF, when set before the first request, answers a query to the BnF in place of the recorded answer
+	// (nil: the recorded one).
+	BnF func(query string) []byte
+	// NoFilm makes the searches of films on Wikidata find nothing.
+	NoFilm bool
 }
+
+// Recorded returns a recorded answer (testdata/), to be changed by Sources.BnF.
+func Recorded(t testing.TB, name string) []byte { return testdata(t, name) }
 
 func testdata(t testing.TB, name string) []byte {
 	t.Helper()
@@ -106,7 +131,7 @@ func NewSources(t testing.TB) *Sources {
 	var entities struct {
 		Entities map[string]json.RawMessage `json:"entities"`
 	}
-	for _, name := range []string{"wikidata_entities.json", "wikidata_entities_novels.json", "wikidata_entities_films.json", "wikidata_entities_series.json", "wikidata_entities_games.json"} {
+	for _, name := range []string{"wikidata_entities.json", "wikidata_entities_novels.json", "wikidata_entities_films.json", "wikidata_entities_series.json", "wikidata_entities_games.json", "wikidata_entities_games_relatives.json", "wikidata_entities_freaks.json", "wikidata_entities_metro.json"} {
 		if err := json.Unmarshal(testdata(t, name), &entities); err != nil {
 			t.Fatal(err)
 		}
@@ -116,12 +141,20 @@ func NewSources(t testing.TB) *Sources {
 	searchFilms := testdata(t, "wikidata_search_films.json")
 	searchFilmBnF := testdata(t, "wikidata_search_film_bnf.json")
 	searchSeries := testdata(t, "wikidata_search_series.json")
+	searchFreaks := testdata(t, "wikidata_search_freaks.json")
 	searchGames := testdata(t, "wikidata_search_games.json")
 	searchGamesMK8 := testdata(t, "wikidata_search_games_mk8.json")
 	s := &Sources{}
 	s.Server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		s.Requests.Add(1)
 		if s.Down.Load() {
+			http.Error(w, "down", http.StatusServiceUnavailable)
+			return
+		}
+		if s.OnTV != nil && strings.HasPrefix(r.URL.Path, "/tvmaze/") {
+			s.OnTV()
+		}
+		if prefix, _ := s.TVDown.Load().(string); prefix != "" && strings.HasPrefix(r.URL.Path, prefix) {
 			http.Error(w, "down", http.StatusServiceUnavailable)
 			return
 		}
@@ -132,6 +165,12 @@ func NewSources(t testing.TB) *Sources {
 			switch q.Get("action") {
 			case "query":
 				switch srsearch := q.Get("srsearch"); {
+				case s.NoFilm && strings.Contains(srsearch, "Q11424"):
+					_, _ = w.Write([]byte(`{"query":{"search":[]}}`))
+					return
+				case strings.HasPrefix(srsearch, "freaks squeele"):
+					_, _ = w.Write(searchFreaks)
+					return
 				case strings.Contains(srsearch, "P268=14404106q"):
 					_, _ = w.Write(searchFilmBnF) // film d'une notice d'œuvre BnF
 					return
@@ -167,7 +206,7 @@ func NewSources(t testing.TB) *Sources {
 				}
 				_ = json.NewEncoder(w).Encode(map[string]any{"entities": out})
 			case "wbgetclaims":
-				code := map[string]string{"Q17": "JP", "Q142": "FR", "Q150": "fr", "Q183": "DE", "Q31": "BE", "Q30": "US", "Q1860": "en"}[q.Get("entity")]
+				code := map[string]string{"Q17": "JP", "Q142": "FR", "Q150": "fr", "Q183": "DE", "Q31": "BE", "Q30": "US", "Q1860": "en", "Q414": "AR"}[q.Get("entity")]
 				claims := []any{}
 				if code != "" {
 					claims = append(claims, map[string]any{"rank": "normal", "mainsnak": map[string]any{
@@ -201,6 +240,12 @@ func NewSources(t testing.TB) *Sources {
 			}
 		case "/api/SRU":
 			w.Header().Set("Content-Type", "application/xml")
+			if s.BnF != nil {
+				if body := s.BnF(q.Get("query")); body != nil {
+					_, _ = w.Write(body)
+					return
+				}
+			}
 			if name, ok := sruAnswers[q.Get("query")]; ok {
 				_, _ = w.Write(testdata(t, name))
 				return
@@ -297,34 +342,11 @@ func (c *Catalog) FindItemsByAttribute(_ context.Context, typeID uuid.UUID, path
 		if it.ItemTypeID != typeID {
 			continue
 		}
-		var cur any
-		_ = json.Unmarshal(it.Attributes, &cur)
-		for _, k := range path {
-			m, _ := cur.(map[string]any)
-			cur = m[k]
-		}
-		v, _ := cur.(string)
-		if slices.ContainsFunc(values, func(x string) bool { return x == v || (fold && strings.EqualFold(x, v)) }) {
+		if slices.ContainsFunc(identifier.Values(it.Attributes, path), func(v string) bool {
+			return slices.ContainsFunc(values, func(x string) bool { return x == v || (fold && strings.EqualFold(x, v)) })
+		}) {
 			out = append(out, it)
 		}
-	}
-	return out, nil
-}
-
-// ListItemRelations returns the relations of an item (source or target), with their target item.
-func (c *Catalog) ListItemRelations(_ context.Context, itemID uuid.UUID, relationTypeID *uuid.UUID) ([]model.ItemRelation, error) {
-	var out []model.ItemRelation
-	for _, r := range c.Relations {
-		if (r.SourceItemID != itemID && r.TargetItemID != itemID) || (relationTypeID != nil && r.RelationTypeID != *relationTypeID) {
-			continue
-		}
-		for i := range c.Items {
-			if c.Items[i].ID == r.TargetItemID {
-				it := c.Items[i]
-				r.TargetItem = &it
-			}
-		}
-		out = append(out, r)
 	}
 	return out, nil
 }
@@ -333,6 +355,28 @@ func (c *Catalog) ListRelationsBetween(_ context.Context, ids []uuid.UUID) ([]mo
 	var out []model.ItemRelation
 	for _, r := range c.Relations {
 		if slices.Contains(ids, r.SourceItemID) && slices.Contains(ids, r.TargetItemID) {
+			out = append(out, r)
+		}
+	}
+	return out, nil
+}
+
+func (c *Catalog) GetItem(_ context.Context, id uuid.UUID) (*model.Item, error) {
+	for i := range c.Items {
+		if c.Items[i].ID == id {
+			return &c.Items[i], nil
+		}
+	}
+	return nil, external.ErrNotFound
+}
+
+// ListItemRelations returns the relations of an item with both ends.
+func (c *Catalog) ListItemRelations(ctx context.Context, id uuid.UUID, typeID *uuid.UUID) ([]model.ItemRelation, error) {
+	var out []model.ItemRelation
+	for _, r := range c.Relations {
+		if (r.SourceItemID == id || r.TargetItemID == id) && (typeID == nil || r.RelationTypeID == *typeID) {
+			r.SourceItem, _ = c.GetItem(ctx, r.SourceItemID)
+			r.TargetItem, _ = c.GetItem(ctx, r.TargetItemID)
 			out = append(out, r)
 		}
 	}

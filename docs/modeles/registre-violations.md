@@ -45,7 +45,7 @@ secrets), durée de l'exposition].
 - [ ] Prêts, cadeaux, amis, blocages, recommandations, notifications
 - [ ] Avis, commentaires, articles (dont non publiés ou anonymes : le lien à leur auteur)
 - [ ] Signalements, dont ceux de visiteurs (nom, adresse électronique) ; journal de modération
-- [ ] Comptes fermés (nom, adresse électronique, empreinte du mot de passe)
+- [ ] Comptes fermés (nom, adresse électronique)
 - [ ] Autres : [à préciser]
 
 **Personnes concernées** : [membres, visiteurs signaleurs, personnes nommées dans un prêt…], nombre [exact ou approché,

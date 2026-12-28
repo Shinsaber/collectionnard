@@ -88,6 +88,9 @@ func (rd *readable) public() model.PublicCollection {
 func (h *Handler) respondReadableItems(w http.ResponseWriter, r *http.Request, rd *readable) {
 	pg := parsePagination(r)
 	var f store.CollectionItemFilters
+	if !parseLotGroup(w, r, &f) {
+		return
+	}
 	h.applyDefaultSort(r, &f, rd.col) // P7-1b : the order chosen by the owner
 	items, total, err := h.Store.ListCollectionItems(r.Context(), rd.col.ID, pg, f)
 	if err != nil {
@@ -107,6 +110,11 @@ func (h *Handler) respondReadableItems(w http.ResponseWriter, r *http.Request, r
 		items = []model.CollectionItem{}
 	}
 	respondJSON(w, http.StatusOK, model.NewPaginatedResponse(items, total, pg))
+}
+
+// respondReadableGroups: the parents are items of the catalogue, already in the statistics; nothing of the lots is read.
+func (h *Handler) respondReadableGroups(w http.ResponseWriter, r *http.Request, rd *readable) {
+	h.respondGroups(w, r, rd.col, store.CollectionItemFilters{})
 }
 
 func (h *Handler) respondReadableStats(w http.ResponseWriter, r *http.Request, rd *readable) {
@@ -137,6 +145,12 @@ func (h *Handler) GetPublicCollection(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) ListPublicCollectionItems(w http.ResponseWriter, r *http.Request) {
 	if rd, ok := h.publicCollection(w, r); ok {
 		h.respondReadableItems(w, r, rd)
+	}
+}
+
+func (h *Handler) ListPublicCollectionGroups(w http.ResponseWriter, r *http.Request) {
+	if rd, ok := h.publicCollection(w, r); ok {
+		h.respondReadableGroups(w, r, rd)
 	}
 }
 
@@ -171,6 +185,12 @@ func (h *Handler) GetSharedCollection(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) ListSharedCollectionItems(w http.ResponseWriter, r *http.Request) {
 	if rd, ok := h.sharedCollection(w, r); ok {
 		h.respondReadableItems(w, r, rd)
+	}
+}
+
+func (h *Handler) ListSharedCollectionGroups(w http.ResponseWriter, r *http.Request) {
+	if rd, ok := h.sharedCollection(w, r); ok {
+		h.respondReadableGroups(w, r, rd)
 	}
 }
 

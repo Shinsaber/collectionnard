@@ -50,6 +50,7 @@
     </section>
 
     <aside
+      :aria-label="t('schema.builder.settings')"
       class="flex min-w-0 flex-[1_1_320px] flex-col gap-4 lg:sticky lg:top-6"
     >
       <slot name="aside" />
@@ -60,6 +61,7 @@
         v-model:title="xTitle"
         v-model:description="xDescription"
         v-model:completeness="xCompleteness"
+        v-model:unlisted="xUnlisted"
         v-model:lendable="xLendable"
         v-model:reservable="xReservable"
         :labels="ft.labels"
@@ -67,6 +69,7 @@
         :sort="keptSort"
         :sort-options="sortOptions"
         :show-sort="ft.completeness"
+        :show-unlisted="ft.unlisted"
         :show-lendable="ft.lendable"
         @update:sort="xSort = $event"
       />
@@ -113,20 +116,22 @@ import {
   isCompleteness,
   isLendable,
   isReservable,
+  isUnlisted,
+  labelTemplates,
   sortKeys,
 } from "@/lib/schema";
 import SchemaFieldCard from "./SchemaFieldCard.vue";
 import SchemaRootCard from "./SchemaRootCard.vue";
-import { buildProperty, parseSchema } from "./schemaBuilderConvert";
+import {
+  buildProperty,
+  parseSchema,
+  rootKeywords,
+} from "./schemaBuilderConvert";
 import {
   MANAGED_ROOT_KEYS,
-  arrayTypeOption,
-  baseTypeOptions,
   defaultFeatures,
   emptyField,
-  i18nTypeOption,
-  imageGalleryTypeOption,
-  linksTypeOption,
+  fieldTypeOptions,
   stringMap,
   type SchemaBuilderFeatures,
   type SchemaField,
@@ -163,14 +168,7 @@ const ft = computed<SchemaBuilderFeatures>(() => ({
   ...props.features,
 }));
 
-const availableTypeOptions = computed(() => {
-  const opts = [...baseTypeOptions];
-  if (ft.value.i18nText) opts.push(i18nTypeOption);
-  if (ft.value.imageGallery) opts.push(imageGalleryTypeOption);
-  if (ft.value.links) opts.push(linksTypeOption);
-  if (ft.value.array) opts.push(arrayTypeOption);
-  return opts;
-});
+const availableTypeOptions = computed(() => fieldTypeOptions(ft.value));
 
 const fields = ref<SchemaField[]>([]);
 // Identifiant stable de chaque champ (clé de rendu, état déplié), aligné sur `fields`.
@@ -178,13 +176,15 @@ const ids = ref<number[]>([]);
 let nextId = 1;
 const expanded = ref(new Set<number>());
 const showRaw = ref(false);
-// Gabarit du libellé des instances (extension racine x-label), ex. "{number}. {title}".
+// Gabarits du libellé des instances (extension racine x-label), un par ligne, ex. "{number}. {title}".
 const xLabel = ref("");
 // Nom et description affichés du méta-type, par langue (extensions racine x-title / x-description).
 const xTitle = ref<Record<string, string>>({});
 const xDescription = ref<Record<string, string>>({});
 // Relation de composition (x-completeness) : compte des cibles possédées dans les statistiques.
 const xCompleteness = ref(false);
+// Masqué par défaut dans le catalogue (x-unlisted, types d'item).
+const xUnlisted = ref(false);
 // Prêts possibles (x-lendable, types de collection, P7-3).
 const xLendable = ref(false);
 // Cadeaux réservables (x-reservable, listes de souhaits, P7-4).
@@ -225,14 +225,17 @@ const schema = computed<Record<string, unknown>>(() => {
   }
 
   const result: Record<string, unknown> = {
-    ...rootExtra.value,
+    ...rootKeywords(rootExtra.value, fields.value),
     type: "object",
     properties,
     additionalProperties: false,
   };
   // Sans champ, pas d'ordre : un type de relation vide ressort tel qu'il est (audit C-019).
   if (named.length > 0) result["x-order"] = named.map((f) => f.key);
-  if (xLabel.value.trim()) result["x-label"] = xLabel.value.trim();
+  // Une ligne : une chaîne ; plusieurs : une liste, dont le premier gabarit complet s'applique.
+  const templates = labelTemplates({ "x-label": xLabel.value.split("\n") });
+  if (templates.length)
+    result["x-label"] = templates.length > 1 ? templates : templates[0];
   if (requiredKeys.length > 0) result.required = requiredKeys;
   if (Object.keys(xLabels).length > 0) result["x-labels"] = xLabels;
   if (Object.keys(xTitle.value).length > 0) result["x-title"] = xTitle.value;
@@ -240,6 +243,7 @@ const schema = computed<Record<string, unknown>>(() => {
     result["x-description"] = xDescription.value;
   if (xCompleteness.value) result["x-completeness"] = true;
   if (keptSort.value.length > 0) result["x-sort"] = keptSort.value;
+  if (xUnlisted.value) result["x-unlisted"] = true;
   if (xLendable.value) result["x-lendable"] = true;
   if (xReservable.value) result["x-reservable"] = true;
   return result;
@@ -284,11 +288,12 @@ function loadFrom(value: Record<string, unknown>) {
   fields.value = parseSchema(value);
   ids.value = fields.value.map(() => nextId++);
   expanded.value = new Set();
-  xLabel.value = typeof value["x-label"] === "string" ? value["x-label"] : "";
+  xLabel.value = labelTemplates(value).join("\n");
   xTitle.value = stringMap(value["x-title"]);
   xDescription.value = stringMap(value["x-description"]);
   xCompleteness.value = isCompleteness(value);
   xSort.value = sortKeys(value);
+  xUnlisted.value = isUnlisted(value);
   xLendable.value = isLendable(value);
   xReservable.value = isReservable(value);
   rootExtra.value = Object.fromEntries(
@@ -354,7 +359,8 @@ function addField(at: number) {
 
 /**
  * Supprime un champ après confirmation : ses libellés, valeurs et catégories partiraient d'un clic. Le focus passe à la
- * carte qui prend sa place, sinon à la précédente, sinon à « Ajouter un champ » (audit U-040, décision 6).
+ * carte qui prend sa place, sinon à la précédente, sinon à « Ajouter un champ » (audit U-040 ; decisions.md § 9,
+ * décision 6).
  */
 async function removeField(idx: number) {
   const key = fields.value[idx]?.key.trim();

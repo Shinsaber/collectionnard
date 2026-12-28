@@ -72,6 +72,38 @@ describe("textes légaux", () => {
     en: /reports a review, a comment, an article or a profile/,
   };
 
+  // Audit C-038 : la politique de confidentialité nomme tout ce que closed_accounts garde d'un compte fermé, à la
+  // finalité comme aux durées. Une langue ajoutée donne ici ses formules.
+  const closedAccount: Record<string, RegExp[]> = {
+    fr: [
+      /identifiant/,
+      /dates de création et de fermeture/,
+      /version des conditions acceptée/,
+      /qui l['’]a fermé/,
+      /cinq ans/,
+    ],
+    en: [
+      /identifier/,
+      /creation and closing dates/,
+      /version of the terms accepted/,
+      /who closed it/,
+      /five years/,
+    ],
+  };
+
+  it("nomme toutes les données gardées d'un compte fermé", async () => {
+    for (const lang of LANGS) {
+      const formulas = closedAccount[lang];
+      expect(formulas, `formules de ${lang}`).toBeDefined();
+      const privacy = (await legalTemplate("privacy", lang)).replace(
+        /\s+/g,
+        " ",
+      );
+      for (const formula of formulas!)
+        expect(privacy, `${lang}/privacy`).toMatch(formula);
+    }
+  });
+
   it("exclut les textes d'éditeurs de la licence du catalogue dans les conditions comme dans les sources", async () => {
     for (const lang of LANGS) {
       const formula = publisherTexts[lang];

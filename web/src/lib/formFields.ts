@@ -3,6 +3,7 @@
 // deux aides de saisie : le pavé numérique pour un motif en chiffres seuls (audit U-054) et
 // l'exemple d'un champ saisi en JSON (audit U-053), et la mention d'un texte d'un tiers (lot M6).
 import {
+  fieldHelp,
   fieldLabel,
   imageCategories,
   isIdentifier,
@@ -21,6 +22,8 @@ export interface SchemaField {
   type: string;
   required: boolean;
   enum?: string[];
+  /** Liste de valeurs libres (texte ou nombre) : schéma d'une valeur, saisie par étiquettes. */
+  items?: Schema;
   /** Tableau dont les éléments sont un enum (`items.enum`) : sélection multiple. */
   multiple?: boolean;
   format?: string;
@@ -37,11 +40,16 @@ export interface SchemaField {
    * lecture de texte rappelle (lot M6).
    */
   publisherField?: { name: string; label: string };
+  /** `x-help` : ce qu'on attend de la saisie, dit sous le champ. */
+  help?: string;
   /** Motif en chiffres seuls : `inputmode="numeric"`. */
   numeric?: boolean;
   /** Champ saisi en JSON (objet, liste d'objets) : exemple tiré de ses `properties`. */
   example?: string;
 }
+
+/** Valeurs qui se saisissent en une ligne, dans une liste de valeurs. */
+const SCALARS = ["string", "integer", "number"];
 
 /** Widgets qui saisissent eux-mêmes un objet ou une liste ; les autres objets se saisissent en JSON. */
 const OBJECT_WIDGETS = ["i18n-text", "image-gallery", "links"];
@@ -61,14 +69,22 @@ export function formFields(
     .map((name) => {
       const prop = properties[name]!;
       const type = (prop.type as string | undefined) ?? "string";
-      const itemsEnum =
-        type === "array"
-          ? ((prop.items as Schema | undefined)?.enum as string[] | undefined)
-          : undefined;
+      const element =
+        type === "array" ? (prop.items as Schema | undefined) : undefined;
+      const itemsEnum = element?.enum as string[] | undefined;
       const widget = widgetOf(schema, name);
+      const items =
+        element &&
+        !itemsEnum &&
+        !widget &&
+        SCALARS.includes(element.type as string)
+          ? element
+          : undefined;
       const json =
         (type === "object" || type === "array") &&
         !itemsEnum &&
+        !items &&
+        widget !== "language" &&
         !OBJECT_WIDGETS.includes(widget ?? "");
       return {
         name,
@@ -76,6 +92,7 @@ export function formFields(
         type,
         required: required.includes(name),
         enum: (prop.enum as string[] | undefined) ?? itemsEnum,
+        items,
         multiple: !!itemsEnum,
         format: prop.format as string | undefined,
         minimum: prop.minimum as number | undefined,
@@ -91,10 +108,16 @@ export function formFields(
                 label: fieldLabel(schema, publisher, lang, "pretty"),
               }
             : undefined,
-        numeric: isNumericPattern(prop.pattern),
+        help: fieldHelp(prop, lang) || undefined,
+        numeric: isNumericPattern((items ?? prop).pattern),
         example: json ? jsonExample(prop) : undefined,
       };
     });
+}
+
+/** Le champ a une ligne d'aide (`common/FieldHint.vue`), que son contrôle désigne. */
+export function hasHint(field: SchemaField): boolean {
+  return !!(field.help || field.example || field.thirdParty);
 }
 
 /**
@@ -104,6 +127,7 @@ export function formFields(
  */
 export function isWideField(field: SchemaField): boolean {
   if (OBJECT_WIDGETS.includes(field.widget ?? "")) return true;
+  if (field.widget === "language") return field.type === "array";
   if (field.enum) return !!field.multiple;
   if (field.type === "integer" || field.type === "number")
     return field.minimum != null && field.maximum != null;

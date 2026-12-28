@@ -2,9 +2,9 @@
 # Sauvegarde chiffrée d'une instance (Phase 8, lot 7 ; docs/exploitation.md § 4), exemple de déploiement à adapter à
 # son hébergement (voir « Bonnes pratiques » au § 4) : la base (pg_dump, format
 # personnalisé) et les images envoyées (volume uploads, vignettes exclues : elles se refont), dans un dépôt restic hors
-# du serveur, chiffré par restic (AES-256), gardées COLEC_KEEP (30 jours glissants, décision 7). Chaque partie passe
-# par --stdin-from-command : une commande qui échoue ne laisse aucun instantané. Lancée chaque nuit par
-# colec-sauvegarde.timer ; le dimanche, ou avec « --verifier », elle relit en plus un dixième des données du dépôt
+# du serveur, chiffré par restic (AES-256), gardées COLEC_KEEP (30 jours glissants : docs/decisions.md § 11, décision 7).
+# Chaque partie passe par --stdin-from-command : une commande qui échoue ne laisse aucun instantané. Lancée chaque nuit
+# par colec-sauvegarde.timer ; le dimanche, ou avec « --verifier », elle relit en plus un dixième des données du dépôt
 # (restic check).
 #
 # Réglages, lus dans COLEC_BACKUP_ENV (défaut /etc/collectionnard/sauvegarde.env, modèle sauvegarde.env.example) :

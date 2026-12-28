@@ -4,6 +4,7 @@
     v-model="visible"
     :title="t('collections.detail.editTitle')"
     width="30rem"
+    :before-close="guard.beforeClose"
   >
     <div class="flex flex-col gap-4">
       <div class="flex flex-col gap-1">
@@ -13,6 +14,7 @@
         <ElInput
           id="col-name"
           v-model="form.name"
+          maxlength="255"
           :placeholder="t('collections.list.namePlaceholder')"
         />
       </div>
@@ -30,13 +32,12 @@
       <CollectionSettingsFields
         v-model:item-type-ids="form.item_type_ids"
         v-model:default-sort="form.default_sort"
+        v-model:group-by="form.group_by"
         :collection-type="collection.collection_type"
       />
     </div>
     <template #footer>
-      <ElButton text @click="visible = false">{{
-        t("common.cancel")
-      }}</ElButton>
+      <ElButton text @click="guard.close()">{{ t("common.cancel") }}</ElButton>
       <ElButton
         type="primary"
         :loading="saving"
@@ -55,6 +56,7 @@
 import { ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { collectionApi } from "@/api/client";
+import { useCloseGuard } from "@/composables/useCloseGuard";
 import { useDirty } from "@/composables/useDirty";
 import { useNotify } from "@/composables/useNotify";
 import CollectionSettingsFields from "./CollectionSettingsFields.vue";
@@ -71,10 +73,15 @@ const form = ref({
   description: "",
   item_type_ids: [] as string[],
   default_sort: "",
+  group_by: null as string | null,
 });
 const saving = ref(false);
 // « Enregistrer » reste grisé tant que rien n'a changé.
 const { dirty, markClean } = useDirty(() => form.value);
+const guard = useCloseGuard(
+  () => dirty.value,
+  () => (visible.value = false),
+);
 
 function reset() {
   form.value = {
@@ -82,6 +89,7 @@ function reset() {
     description: props.collection.description ?? "",
     item_type_ids: [...(props.collection.item_type_ids ?? [])],
     default_sort: props.collection.default_sort ?? "",
+    group_by: props.collection.group_by ?? null,
   };
   markClean();
 }
@@ -97,6 +105,7 @@ async function save() {
       description: form.value.description,
       item_type_ids: form.value.item_type_ids,
       default_sort: form.value.default_sort,
+      group_by: form.value.group_by,
     });
     notifySuccess(t("collections.detail.updated"));
     visible.value = false;

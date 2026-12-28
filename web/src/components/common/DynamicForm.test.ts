@@ -45,12 +45,14 @@ describe("DynamicForm", () => {
 
     expect(labels(w)).toEqual([
       "Titre",
-      "Synopsis",
+      "Description",
       "Année de début",
       "Année de fin",
+      "État",
       "Titre original",
       "Pays d'origine",
       "Langue originale",
+      "Genres",
       "Saisons",
       "Épisodes",
       "Images",
@@ -61,8 +63,9 @@ describe("DynamicForm", () => {
     // titre est requis → astérisque
     const titre = w.findAll('label[id$="-label"]')[0]!;
     expect(titre.find('span[aria-hidden="true"]').text()).toBe("*");
-    // synopsis : widget i18n-text → deux zones de texte FR / EN ; pays, identifiants et sources : JSON
-    expect(w.findAll("textarea")).toHaveLength(5);
+    // titre et description : widget i18n-text → deux zones de texte FR / EN chacun ; identifiants et
+    // sources : JSON ; pays : liste de valeurs
+    expect(w.findAll("textarea")).toHaveLength(6);
     // images : galerie avec les 3 catégories déclarées dans x-image-categories (dans l'ordre de
     // l'objet, celui que PostgreSQL rend : les clés d'un JSONB sont triées)
     const cats = w
@@ -78,9 +81,9 @@ describe("DynamicForm", () => {
 
   it("texte multilingue : un onglet par langue, ● si renseignée, une seule zone visible", async () => {
     const w = mountForm(serieSchema, {
-      synopsis: { fr: "Un professeur de chimie…" },
+      title: { fr: "Un professeur de chimie…" },
     });
-    const tabs = w.findAll('[role="tab"]');
+    const tabs = w.findAll('[role="tab"]').slice(0, 2);
     expect(tabs.map((b) => b.text())).toEqual(["● fr renseigné", "○ en vide"]);
     expect(tabs[0]!.attributes("aria-selected")).toBe("true");
     const panels = w.findAll('[role="tabpanel"]');
@@ -171,7 +174,10 @@ describe("DynamicForm", () => {
           code: {
             type: "string",
             pattern: "^[0-9]{3}$",
-            description: "trois chiffres",
+            "x-help": {
+              fr: "Trois chiffres. Au dos du livre",
+              en: "Three digits",
+            },
           },
           ids: {
             type: "object",
@@ -186,10 +192,16 @@ describe("DynamicForm", () => {
     expect(w.text()).not.toContain("Format attendu");
     await code.trigger("focus");
     await code.trigger("blur");
-    expect(w.text()).toContain("Format attendu : trois chiffres");
+    expect(w.text()).toContain("Format attendu : Trois chiffres");
+    // L'erreur ne reprend que la première phrase de l'aide (version 1.0, lot 8b).
+    expect(w.get('[role="alert"]').text()).not.toContain("Au dos");
+    // Version 1.0, lot 8 : l'aide (x-help) est sous le champ, que son contrôle désigne.
+    const hint = w.get('[data-test="field-help"]').element.parentElement!;
+    expect(hint.textContent).toContain("Trois chiffres");
+    expect(code.attributes("aria-describedby")).toContain(hint.id);
     // En erreur : revérifié à chaque saisie, le message disparaît dès que la valeur convient.
     await code.setValue("123");
-    expect(w.text()).not.toContain("trois chiffres");
+    expect(w.text()).not.toContain("Format attendu");
 
     const json = w.find("textarea");
     await json.setValue('{"wd": ');
@@ -436,7 +448,7 @@ describe("DynamicForm", () => {
 });
 
 describe("DynamicForm — tableau d'enum (rôles)", () => {
-  const rolesSchema = fixtures.find((f) => f.name === "created_by")!
+  const rolesSchema = fixtures.find((f) => f.name === "credited")!
     .schema as Schema;
 
   it("rend une sélection multiple ; la vider rend le champ absent", async () => {
@@ -448,5 +460,95 @@ describe("DynamicForm — tableau d'enum (rôles)", () => {
     await select.vm.$emit("update:modelValue", []);
     const emitted = w.emitted("update:modelValue")!;
     expect(emitted[emitted.length - 1]![0]).toEqual({ roles: undefined });
+  });
+});
+
+// Un avis se note à 0 sans bouger le curseur, déjà à sa borne basse quand il est vide.
+describe("DynamicForm — curseur vide", () => {
+  const schema = {
+    type: "object",
+    properties: { art: { type: "integer", minimum: 0, maximum: 10 } },
+  };
+  it("un clic ou la touche Début sur un curseur vide donne la borne basse", async () => {
+    for (const event of ["click", "keydown"]) {
+      const w = mountForm(schema);
+      await w
+        .findComponent(ElSlider)
+        .trigger(event, event === "keydown" ? { key: "Home" } : {});
+      await flushPromises();
+      expect(lastEmitted(w), event).toEqual({ art: 0 });
+    }
+  });
+  it("ne touche pas à une valeur déjà donnée", async () => {
+    const w = mountForm(schema, { art: 7 });
+    await w.findComponent(ElSlider).trigger("click");
+    await flushPromises();
+    expect(w.emitted("update:modelValue") ?? []).not.toContainEqual([
+      { art: 0 },
+    ]);
+  });
+});
+
+// Version 1.0, lot 2 : un tome porte un numéro ou un titre (anyOf racine de Volume).
+describe("DynamicForm — au moins un de ces champs", () => {
+  const volume = fixtures.find((f) => f.name === "Volume")!.schema as Schema;
+  const message = "Renseignez au moins un de ces champs : Numéro, Titre";
+  const valid = (w: ReturnType<typeof mountForm>) =>
+    (w.vm as unknown as { validate: () => boolean }).validate();
+
+  it("refuse le formulaire vide, l'erreur sur le premier champ, et l'accepte avec l'un ou l'autre", async () => {
+    const w = mountForm(volume);
+    expect(valid(w)).toBe(false);
+    await flushPromises();
+    const alert = w.find('[data-field="number"] [role="alert"]');
+    expect(alert.text()).toBe(message);
+    expect(w.findAll('[role="alert"]')).toHaveLength(1);
+
+    await w.setProps({ modelValue: { title: { fr: "Akira" } } });
+    w.findComponent(I18nTextField).vm.$emit("update:modelValue", {
+      fr: "Akira",
+    });
+    await flushPromises();
+    expect(w.find('[role="alert"]').exists()).toBe(false);
+    expect(valid(w)).toBe(true);
+    await w.setProps({ modelValue: { number: 3 } });
+    expect(valid(w)).toBe(true);
+  });
+
+  it("montre un nombre tel qu'il est écrit, sans décimales ajoutées", async () => {
+    const shown = (w: ReturnType<typeof mountForm>, key: string) =>
+      (w.find(`[data-field="${key}"] input`).element as HTMLInputElement).value;
+    const w = mountForm(volume, { number: 1, retail_price: 8.7 });
+    await flushPromises();
+    expect([shown(w, "number"), shown(w, "retail_price")]).toEqual([
+      "1",
+      "8.7",
+    ]);
+    const half = mountForm(volume, { number: 12.5 });
+    await flushPromises();
+    expect(shown(half, "number")).toBe("12.5");
+  });
+
+  // Version 1.0, lot 8b : une liste de valeurs se saisissait en JSON.
+  it("liste de valeurs : étiquettes, et l'aide du champ quand l'une d'elles est refusée", async () => {
+    const isbn = {
+      type: "array",
+      items: { type: "string", pattern: "^[0-9]{13}$" },
+      "x-help": { fr: "13 chiffres, sans tirets" },
+    };
+    const w = mountForm({ type: "object", properties: { isbn } });
+    await w.get("input").setValue("978");
+    await w.get("input").trigger("blur");
+    expect(w.emitted("update:modelValue")?.slice(-1)[0]).toEqual([
+      { isbn: ["978"] },
+    ]);
+    await w.setProps({ modelValue: { isbn: ["978"] } });
+    const vm = w.vm as unknown as { validate: () => boolean };
+    expect(vm.validate()).toBe(false);
+    await flushPromises();
+    expect(w.get('[role="alert"]').text()).toBe(
+      "1 : Format attendu : 13 chiffres, sans tirets",
+    );
+    expect(w.get("input").attributes("aria-invalid")).toBe("true");
   });
 });

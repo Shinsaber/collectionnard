@@ -14,7 +14,7 @@ import (
 	"github.com/shinsaber/colec/internal/store"
 )
 
-// Articles (I-3, docs/phases/interactions.md): news about an item, on every
+// Articles (I-3, docs/decisions.md § 6): news about an item, on every
 // item type. The article of a member waits for a moderator before it is
 // published (and again after an edit); the admins and moderators publish
 // directly. The server never fetches the link (no preview: SSRF).

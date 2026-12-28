@@ -1,7 +1,7 @@
 -- =============================================================================
 -- Collectionnard — Domaine Vidéo (P3-5, docs/domaines/video.md)
 -- Chargé après seed.sql (utilisateurs) ; les types viennent des paquets de domaine
--- « video » et « people » (server/internal/domains/packages), installés avant les seeds.
+-- « video » et « common » (server/internal/domains/packages), installés avant les seeds.
 --
 -- Généré par le connecteur « films » (Wikidata CC0 + BnF Licence Ouverte, récupérés le
 -- 2026-10-17) : Le Fabuleux Destin d'Amélie Poulain, son générique (réalisation, scénario,
@@ -41,16 +41,16 @@ INSERT INTO items (id, item_type_id, attributes) VALUES
 -- person : wikidata:Q2848938
 ('e0000000-0000-0000-0000-000000000414', 'b0000000-0000-0000-0000-000000000016', '{"biography":{"en":"French actress (1929–2022)","fr":"actrice française"},"birth_date":"1929-09-20","external_ids":{"bnf_ark":"ark:/12148/cb14168787w","wikidata":"Q2848938"},"first_name":"Andrée","last_name":"Damant","nationality":"FR","sources":[{"retrieved_at":"2026-10-17","source":"wikidata"}]}'),
 -- edition : bnf:cb42284132m
-('e0000000-0000-0000-0000-000000000415', 'b0000000-0000-0000-0000-000000000005', '{"audio_languages":["fr"],"disc_count":1,"ean":"3384442196406","edition":"édition collector","external_ids":{"bnf_ark":"ark:/12148/cb42284132m"},"format":"blu_ray","notes":"Contient aussi : commentaire audio du réalisateur, interview du réalisateur (21 min), making of (13 min), bande-annonce, photos, extrait du storyboard, essais des comédiens (6 min), projets d''affiches, etc.","publisher":"TF1 vidéo","release_year":2010,"runtime":120,"sources":[{"retrieved_at":"2026-10-17","source":"bnf"}],"title":"Le fabuleux destin d''Amélie Poulain"}'),
+('e0000000-0000-0000-0000-000000000415', 'b0000000-0000-0000-0000-000000000005', '{"audio_languages":["fr"],"barcode":["3384442196406"],"disc_count":1,"duration":120,"edition":"édition collector","external_ids":{"bnf_ark":"ark:/12148/cb42284132m"},"formats":["blu_ray"],"notes":"Contient aussi : commentaire audio du réalisateur, interview du réalisateur (21 min), making of (13 min), bande-annonce, photos, extrait du storyboard, essais des comédiens (6 min), projets d''affiches, etc.","release_year":2010,"sources":[{"retrieved_at":"2026-10-17","source":"bnf"}],"title":{"fr":"Le fabuleux destin d''Amélie Poulain"}}'),
 -- publisher : publisher:tf1 vidéo
 ('e0000000-0000-0000-0000-000000000416', 'b0000000-0000-0000-0000-000000000017', '{"name":"TF1 vidéo","sources":[{"retrieved_at":"2026-10-17","source":"bnf"}]}');
 
 INSERT INTO item_relations (relation_type_id, source_item_id, target_item_id, attributes) VALUES
 ('c0000000-0000-0000-0000-000000000004', 'e0000000-0000-0000-0000-000000000400', 'e0000000-0000-0000-0000-000000000415', '{}'),
 ('c0000000-0000-0000-0000-000000000030', 'e0000000-0000-0000-0000-000000000400', 'e0000000-0000-0000-0000-000000000403', '{"roles":["composer"]}'),
-('c0000000-0000-0000-0000-000000000030', 'e0000000-0000-0000-0000-000000000400', 'e0000000-0000-0000-0000-000000000402', '{"roles":["screenwriter"]}'),
+('c0000000-0000-0000-0000-000000000030', 'e0000000-0000-0000-0000-000000000400', 'e0000000-0000-0000-0000-000000000402', '{"roles":["writer"]}'),
 ('c0000000-0000-0000-0000-000000000030', 'e0000000-0000-0000-0000-000000000400', 'e0000000-0000-0000-0000-000000000413', '{"order":9,"roles":["actor"]}'),
-('c0000000-0000-0000-0000-000000000030', 'e0000000-0000-0000-0000-000000000400', 'e0000000-0000-0000-0000-000000000401', '{"roles":["director","screenwriter"]}'),
+('c0000000-0000-0000-0000-000000000030', 'e0000000-0000-0000-0000-000000000400', 'e0000000-0000-0000-0000-000000000401', '{"roles":["director","writer"]}'),
 ('c0000000-0000-0000-0000-000000000030', 'e0000000-0000-0000-0000-000000000400', 'e0000000-0000-0000-0000-000000000409', '{"order":5,"roles":["actor"]}'),
 ('c0000000-0000-0000-0000-000000000030', 'e0000000-0000-0000-0000-000000000400', 'e0000000-0000-0000-0000-000000000414', '{"order":10,"roles":["actor"]}'),
 ('c0000000-0000-0000-0000-000000000030', 'e0000000-0000-0000-0000-000000000400', 'e0000000-0000-0000-0000-000000000405', '{"order":1,"roles":["actor"]}'),

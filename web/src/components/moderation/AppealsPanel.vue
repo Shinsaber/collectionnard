@@ -45,7 +45,9 @@
             }}
           </p>
           <p class="whitespace-pre-line">
-            <strong>{{ t("appeals.decision.reason") }} :</strong>
+            <strong>{{
+              t("common.colon", { label: t("appeals.decision.reason") })
+            }}</strong>
             {{ a.hide.reason }}
           </p>
           <blockquote
@@ -125,6 +127,7 @@ import { appealApi } from "@/api/client";
 import type { Appeal, AppealDecision } from "@/api/types";
 import { useAnnounce } from "@/composables/useAnnounce";
 import { useLang } from "@/composables/useLang";
+import { useLeaveGuard } from "@/composables/useLeaveGuard";
 import { useNotify } from "@/composables/useNotify";
 import { usePagination } from "@/composables/usePagination";
 import { useAuthStore } from "@/stores/auth";
@@ -161,6 +164,10 @@ const {
     drafts[a.id] ??= { outcome: "upheld", decision: "" };
   return res;
 });
+useLeaveGuard(
+  () => Object.values(drafts).some((d) => d.decision.trim() !== ""),
+  () => t("common.leaveGuard.unsent"),
+);
 const saving = ref<string | null>(null);
 const loadError = ref<unknown>(null);
 
@@ -199,6 +206,7 @@ async function decide(a: Appeal) {
       decision: drafts[a.id]!.decision.trim(),
     });
     Object.assign(a, decided);
+    drafts[a.id]!.decision = "";
     notifySuccess(t("appeals.moderation.saved"));
     announce(t("appeals.moderation.saved"));
     void notifications.refresh();

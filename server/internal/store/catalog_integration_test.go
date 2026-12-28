@@ -323,3 +323,37 @@ func TestListItems_ArrayAndDateFilters(t *testing.T) {
 		t.Errorf("sort by date: %v %v", ids(byDate), err)
 	}
 }
+
+// Listed leaves out the types marked x-unlisted, and only them.
+func TestListItems_Listed(t *testing.T) {
+	st := seededStore(t, "colec_test_listed")
+	pg := model.Pagination{Page: 1, PerPage: 100}
+	all, total, err := st.ListItems(ctx, pg, store.ItemFilters{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	types, _, err := st.ListItemTypes(ctx, pg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	unlisted := map[uuid.UUID]bool{}
+	for _, it := range types {
+		var root struct {
+			Unlisted bool `json:"x-unlisted"`
+		}
+		if err := json.Unmarshal(it.AttributesSchema, &root); err != nil {
+			t.Fatal(err)
+		}
+		unlisted[it.ID] = root.Unlisted
+	}
+	var want []uuid.UUID
+	for _, it := range all {
+		if !unlisted[it.ItemTypeID] {
+			want = append(want, it.ID)
+		}
+	}
+	listed, n, err := st.ListItems(ctx, pg, store.ItemFilters{Listed: true})
+	if err != nil || n != len(want) || !slices.Equal(ids(listed), want) || n == 0 || n == total {
+		t.Errorf("listed: %v (total %d of %d), want %v, err %v", ids(listed), n, total, want, err)
+	}
+}

@@ -2,8 +2,8 @@
 
 Avant de mettre le nom en avant (instance publique, domaine, application installable), vérifier qu'aucun droit
 antérieur ne le couvre pour des services voisins : une marque enregistrée, une dénomination sociale, un nom de domaine
-ou un nom d'application déjà utilisés ([`ouverture-publique.md`](../phases/ouverture-publique.md) § 2.5). Une
-recherche faite par soi-même ne vaut pas avis d'un conseil en propriété industrielle ; elle dit s'il y a un obstacle
+ou un nom d'application déjà utilisés ([`cadre-legal.md`](../cadre-legal.md) § 2.5). Une recherche
+faite par soi-même ne vaut pas avis d'un conseil en propriété industrielle ; elle dit s'il y a un obstacle
 visible. Garder ce fichier rempli dans le dépôt est possible : il ne nomme personne d'autre que les titulaires de
 marques publiques.
 
@@ -53,4 +53,5 @@ marques publiques.
 classes] ; options : changer de nom, consulter un conseil en propriété industrielle, demander un accord.]
 
 Déposer soi-même la marque n'est pas nécessaire pour l'utiliser ; cela protège le nom contre un dépôt ultérieur par
-un autre (INPI : dépôt en ligne, une à trois classes, [tarif en vigueur à vérifier]).
+un autre (INPI : dépôt en ligne, 190 € pour une classe et 40 € par classe de plus, d'après un tarif du 2 juillet 2026
+à confirmer sur inpi.fr).

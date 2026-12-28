@@ -4,13 +4,21 @@
 // quels dans l'URL du catalogue : une recherche se partage par lien.
 // Pendant Go : server/internal/itemquery (mêmes règles type → opérateurs).
 import type { LocationQuery } from "vue-router";
-import { orderedKeys, widgetOf, type Schema } from "./schema";
+import {
+  isLanguage,
+  isUnlisted,
+  labelTemplates,
+  orderedKeys,
+  widgetOf,
+  type Schema,
+} from "./schema";
 
 export const ATTR_PREFIX = "attr.";
 
 /** Contrôle de saisie d'un filtre, selon le type de la propriété. */
 export type FilterControl =
   | "enum" // liste de valeurs (enum, tableau d'enum) : égalité, plusieurs = OU
+  | "language" // langue, ou liste de langues : égalité, plusieurs = OU
   | "boolean" // oui / non
   | "numberRange" // integer / number : gte + lte
   | "dateRange" // string format date / date-time : gte + lte
@@ -45,6 +53,7 @@ export function filterField(
 ): FilterField | null {
   const prop = props(schema)[key] ?? {};
   const type = prop.type;
+  if (isLanguage(schema, key)) return { key, control: "language" };
   const en = Array.isArray(prop.enum)
     ? (prop.enum as unknown[]).map(String)
     : undefined;
@@ -91,12 +100,19 @@ export function filterFields(schema: Schema | null | undefined): FilterField[] {
     .filter((f): f is FilterField => f !== null);
 }
 
-/** Champs triables d'un schéma (scalaires), dans l'ordre `x-order`. */
+/** Champs triables d'un schéma : scalaires et textes par langue de son libellé (titre), dans l'ordre `x-order`. */
 export function sortFields(schema: Schema | null | undefined): SortField[] {
   const p = props(schema);
+  const inLabel = (k: string) =>
+    labelTemplates(schema).some((t) => t.includes(`{${k}}`));
   return orderedKeys(schema)
-    .filter((k) =>
-      ["string", "integer", "number", "boolean"].includes(p[k]!.type as string),
+    .filter(
+      (k) =>
+        ["string", "integer", "number", "boolean"].includes(
+          p[k]!.type as string,
+        ) ||
+        // Une description se trierait aussi : sans intérêt, non proposé.
+        (widgetOf(schema, k) === "i18n-text" && inLabel(k)),
     )
     .map((k) => ({
       key: k,
@@ -121,6 +137,8 @@ export interface ItemSearch {
   related_to?: string;
   relation_type_id?: string;
   page?: number;
+  /** Liste sans recherche ni filtre : montrer aussi les types masqués par défaut (`x-unlisted`, `all=1`). */
+  all?: boolean;
   /** Filtres d'attributs : nom de paramètre (`attr.…`) → valeurs. */
   attrs: Record<string, string[]>;
 }
@@ -146,6 +164,7 @@ export function toQuery(s: ItemSearch): Record<string, string | string[]> {
     if (v) out[k] = v;
   }
   if (s.page && s.page > 1) out.page = String(s.page);
+  if (s.all) out.all = "1";
   for (const [name, values] of Object.entries(s.attrs)) {
     const kept = values.map((v) => v.trim()).filter(Boolean);
     if (kept.length === 1) out[name] = kept[0]!;
@@ -164,6 +183,7 @@ export function fromQuery(q: LocationQuery): ItemSearch {
   for (const k of SCALAR_KEYS) s[k] = one(q[k]);
   const page = Number(one(q.page));
   if (Number.isInteger(page) && page > 1) s.page = page;
+  if (one(q.all) === "1") s.all = true;
   for (const [name, v] of Object.entries(q)) {
     if (!name.startsWith(ATTR_PREFIX)) continue;
     const values = (Array.isArray(v) ? v : [v]).filter(
@@ -172,6 +192,30 @@ export function fromQuery(q: LocationQuery): ItemSearch {
     if (values.length > 0) s.attrs[name] = values;
   }
   return s;
+}
+
+/** Liste du catalogue sans recherche ni filtre : la seule où des types se masquent. */
+export function isPlainList(s: ItemSearch): boolean {
+  return !s.search && !s.item_type_id && !s.tag && !s.related_to;
+}
+
+/** La liste laisse des types de côté : vide, elle n'est pas un catalogue vide. */
+export function hidesTypes(
+  s: ItemSearch,
+  types: { attributes_schema: unknown }[],
+): boolean {
+  return (
+    isPlainList(s) &&
+    !s.all &&
+    types.some((it) => isUnlisted(it.attributes_schema))
+  );
+}
+
+/** Paramètres de `GET /items`, hors pagination. */
+export function toParams(s: ItemSearch): Record<string, string | string[]> {
+  const params = toQuery({ ...s, page: undefined, all: undefined });
+  if (isPlainList(s) && !s.all) params.listed = "true";
+  return params;
 }
 
 /** Nombre de filtres d'attributs actifs (badge du panneau). */

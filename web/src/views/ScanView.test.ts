@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createMemoryHistory, createRouter } from "vue-router";
 import type { Item } from "@/api/types";
 import BarcodeScannerDialog from "@/components/common/BarcodeScannerDialog.vue";
+import BatchAddDialog from "@/components/collection/BatchAddDialog.vue";
 import ScanView from "./ScanView.vue";
 
 const api = vi.hoisted(() => ({
@@ -48,6 +49,7 @@ const stubs = {
   BarcodeScannerDialog: true,
   ItemCover: true,
   AddToCollectionDialog: true,
+  BatchAddDialog: true,
   ItemEditDialog: true,
 };
 
@@ -126,6 +128,30 @@ describe("ScanView", () => {
       .map((n) => n.text());
     expect(codes).toEqual(["1111111111116", "2222222222222"]);
     expect(w.text()).toContain("2 codes");
+  });
+});
+
+describe("ScanView — ajout groupé", () => {
+  it("dès deux items trouvés, les propose ensemble, le premier scanné en tête, puis relit leurs collections", async () => {
+    const second = { ...volume, id: "i2", attributes: { title: "Tome 2" } };
+    api.list
+      .mockResolvedValueOnce({ data: [volume], total: 1 })
+      .mockResolvedValueOnce({ data: [second], total: 1 });
+    const w = await mountView();
+    await scan(w, "9782505000945");
+    expect(w.find('[data-test="scan-add-all"]').exists()).toBe(false);
+    await scan(w, "9782505000952");
+    await w.get('[data-test="scan-add-all"]').trigger("click");
+    const dialog = w.findComponent(BatchAddDialog);
+    expect(dialog.props("visible")).toBe(true);
+    expect(dialog.props("candidates").map((c) => c.label)).toEqual([
+      "Tome 1",
+      "Tome 2",
+    ]);
+    api.collections.mockClear();
+    dialog.vm.$emit("added");
+    await flushPromises();
+    expect(api.collections).toHaveBeenCalledTimes(2);
   });
 });
 

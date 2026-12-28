@@ -15,7 +15,7 @@ Une partie des fiches vient de bases ouvertes ; chaque fiche nomme ses sources e
 - [Wikidata](https://www.wikidata.org) : données structurées sous licence
   [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.fr).
 - [Bibliothèque nationale de France](https://data.bnf.fr) (catalogue général, dépôt légal) :
-  [Licence Ouverte](https://www.etalab.gouv.fr/licence-ouverte-open-licence/), source « BnF » et date de récupération.
+  [Licence Ouverte](https://data.bnf.fr/fr/licence), source « BnF » et date de récupération.
 - [MusicBrainz](https://musicbrainz.org) : données de base sous licence
   [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.fr).
 - [TVmaze](https://www.tvmaze.com) : données sous licence

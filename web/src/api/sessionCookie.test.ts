@@ -92,9 +92,12 @@ describe("session par cookie", () => {
     vi.spyOn(axios, "post")
       .mockRejectedValueOnce(new AxiosError("Network Error", "ERR_NETWORK"))
       .mockRejectedValueOnce(refused);
-    await collectionApi.get("c1");
+    // Audit S-036 : l'appel échoue avec l'erreur du renouvellement, sans partir sans jeton.
+    await expect(collectionApi.get("c1")).rejects.toMatchObject({
+      code: "ERR_NETWORK",
+    });
     expect(sessionAccount()).toBe("u1");
-    expect(seen).toEqual([undefined]);
+    expect(seen).toEqual([]);
     await collectionApi.get("c1");
     expect(sessionAccount()).toBeNull();
   });

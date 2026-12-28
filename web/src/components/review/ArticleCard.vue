@@ -96,14 +96,17 @@
         </template>
       </span>
     </footer>
-    <CommentThread
-      v-if="published && threadOpen"
-      :target="article"
-      target-kind="article"
-      :can-write="canWrite"
-      :own-target="article.mine"
-      @count="(n) => (commentCount = n)"
-    />
+    <!-- Replié, le fil garde le commentaire commencé. -->
+    <KeepAlive>
+      <CommentThread
+        v-if="published && threadOpen"
+        :target="article"
+        target-kind="article"
+        :can-write="canWrite"
+        :own-target="article.mine"
+        @count="(n) => (commentCount = n)"
+      />
+    </KeepAlive>
     <ReportDialog
       v-if="reporting"
       :visible="reporting"

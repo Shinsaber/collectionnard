@@ -1,14 +1,16 @@
 <template>
   <AppSpinner v-if="loading" />
-  <p
-    v-else-if="!proposal"
-    class="rounded-2xl bg-surface p-6 text-muted shadow-card"
-  >
-    {{ t("proposals.notFound") }}
-  </p>
-  <div v-else class="flex max-w-4xl flex-col gap-6">
+  <LoadError
+    v-else-if="loadError"
+    :error="loadError"
+    :not-found-text="t('proposals.notFound')"
+    :back="{ to: back, label: t('proposals.title') }"
+    @retry="load"
+  />
+  <div v-else-if="proposal" class="flex max-w-4xl flex-col gap-6">
     <RouterLink
-      to="/proposals"
+      :to="back"
+      data-test="proposals-back"
       class="-mb-2 inline-flex items-center gap-1.5 text-sm font-semibold text-link pointer-coarse:min-h-11"
     >
       <i class="pi pi-arrow-left text-xs" aria-hidden="true"></i>
@@ -72,6 +74,7 @@
       v-if="payload"
       v-model:payload="payload"
       :base="proposal.base"
+      :linked="proposal.linked_items"
       :editable="authorCanEdit || canModerate"
     />
     <ProposalConflicts
@@ -178,16 +181,26 @@
 // Une proposition (P4-3b) : changements, conflits et décision pour les modérateurs (jamais sur les
 // siennes), soumission et retrait pour l'auteur, discussion.
 import { computed, onMounted, ref, useId, watch } from "vue";
+import { useRoute } from "vue-router";
 import { useI18n } from "vue-i18n";
-import { proposalApi } from "@/api/client";
+import { extractApiError, proposalApi } from "@/api/client";
+import { formSnapshot } from "@/composables/useDirty";
 import { useLang } from "@/composables/useLang";
+import { useLeaveGuard } from "@/composables/useLeaveGuard";
+import { useLoad } from "@/composables/useLoad";
 import { useNotify } from "@/composables/useNotify";
 import { useConfirmDialog } from "@/composables/useConfirmDialog";
 import type { InputInstance } from "element-plus";
 import { useAuthStore } from "@/stores/auth";
 import { useMetaTypes } from "@/stores/metaTypes";
-import { resolvePayload, statusClass, type Side } from "@/lib/proposals";
+import {
+  listQuery,
+  resolvePayload,
+  statusClass,
+  type Side,
+} from "@/lib/proposals";
 import AppSpinner from "@/components/common/AppSpinner.vue";
+import LoadError from "@/components/common/LoadError.vue";
 import PageHeader from "@/components/common/PageHeader.vue";
 import ProposalChanges from "@/components/proposals/ProposalChanges.vue";
 import ProposalConflicts from "@/components/proposals/ProposalConflicts.vue";
@@ -202,6 +215,12 @@ const { confirm } = useConfirmDialog();
 const auth = useAuthStore();
 const metaTypes = useMetaTypes();
 const uid = useId();
+const route = useRoute();
+/** Retour à la file et à la page d'où l'on vient. */
+const back = computed(() => ({
+  path: "/proposals",
+  query: listQuery(route.query),
+}));
 
 const proposal = ref<Proposal | null>(null);
 const payload = ref<ProposalPayload | null>(null);
@@ -211,7 +230,6 @@ const comment = ref("");
 const commentError = ref("");
 const commentInput = ref<InputInstance | null>(null);
 watch(comment, () => (commentError.value = ""));
-const loading = ref(true);
 const busy = ref(false);
 
 const isAuthor = computed(
@@ -236,38 +254,53 @@ function date(iso: string): string {
   return new Date(iso).toLocaleDateString(lang.value, { dateStyle: "medium" });
 }
 
-async function load() {
-  loading.value = true;
-  try {
-    const [p] = await Promise.all([
-      proposalApi.get(props.id),
-      metaTypes.loadItemTypes(),
-      metaTypes.loadRelationTypes(),
-    ]);
+const {
+  loading,
+  error: loadError,
+  load,
+} = useLoad(async () => {
+  const [p] = await Promise.all([
+    proposalApi.get(props.id),
+    metaTypes.loadItemTypes(),
+    metaTypes.loadRelationTypes(),
+  ]);
+  return async () => {
     proposal.value = p;
     payload.value = p.payload ? structuredClone(p.payload) : null;
     choices.value = {};
-    conflicts.value =
+    const found =
       canModerate.value && p.kind === "catalog"
         ? await proposalApi.conflicts(p.id)
         : [];
-  } catch (e) {
-    proposal.value = null;
-    const status = (e as { response?: { status?: number } })?.response?.status;
-    if (status !== 404) notifyError(e);
-  } finally {
-    loading.value = false;
-  }
-}
+    if (proposal.value?.id === p.id) conflicts.value = found;
+  };
+});
+
+/** Contenu corrigé (par l'auteur ou un modérateur) ou commentaire de décision, pas encore envoyés. */
+const dirty = computed(
+  () =>
+    !busy.value &&
+    !loading.value &&
+    !final.value &&
+    ((canModerate.value && comment.value.trim() !== "") ||
+      formSnapshot(payload.value) !== formSnapshot(proposal.value?.payload)),
+);
+useLeaveGuard(() => dirty.value);
 
 async function run(fn: () => Promise<Proposal>, message: string) {
   busy.value = true;
   try {
     proposal.value = await fn();
     notifySuccess(message);
+    comment.value = "";
     await load();
   } catch (e) {
     notifyError(e);
+    // Une fiche a changé pendant l'acceptation (audit Q-049) : le conflit s'affiche, les corrections restent.
+    if (extractApiError(e).code === "proposal_conflict")
+      conflicts.value = await proposalApi
+        .conflicts(props.id)
+        .catch(() => conflicts.value);
   } finally {
     busy.value = false;
   }
@@ -343,5 +376,11 @@ async function decide(kind: "changes" | "reject") {
 }
 
 onMounted(load);
-watch(() => props.id, load);
+watch(
+  () => props.id,
+  () => {
+    comment.value = "";
+    void load();
+  },
+);
 </script>

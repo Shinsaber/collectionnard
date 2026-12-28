@@ -3,6 +3,7 @@ import {
   conflictFields,
   itemPayload,
   mergeConflict,
+  mergeTags,
   resolvePayload,
 } from "./proposals";
 import type { ProposalConflict } from "@/api/types";
@@ -37,13 +38,32 @@ describe("proposals", () => {
     expect(mergeConflict({ ...conflict, current: null }).title).toBe("A3");
   });
 
+  it("réunit les étiquettes changées des deux côtés", () => {
+    const tags = {
+      base: ["bd", "humour"],
+      current: ["bd", "gaulois", "humour"],
+      proposed: ["antiquité", "bd"],
+    };
+    expect(mergeTags(tags)).toEqual(["antiquité", "bd", "gaulois"]);
+    const p = itemPayload({
+      id: "i1",
+      item_type_id: "t",
+      attributes: {},
+      tags: tags.proposed,
+    });
+    expect(
+      resolvePayload(p, [{ ...conflict, tags }], {}).items![0]!.tags,
+    ).toEqual(["antiquité", "bd", "gaulois"]);
+  });
+
   it("applique la fusion à la charge et construit la charge d'un item", () => {
     const p = itemPayload({
       id: "i1",
       item_type_id: "t",
       attributes: { title: "A3" },
     });
-    expect(p.items![0]!.tags).toEqual([]);
+    // Sans étiquettes données, la charge n'en parle pas : celles de l'item restent.
+    expect(p.items![0]).not.toHaveProperty("tags");
     const out = resolvePayload(p, [conflict], { i1: { title: "current" } });
     expect(out.items![0]!.attributes).toEqual({
       title: "A2",

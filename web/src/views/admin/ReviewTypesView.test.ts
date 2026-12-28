@@ -6,6 +6,7 @@ import { createMemoryHistory, createRouter } from "vue-router";
 import { defineComponent } from "vue";
 import { useMetaTypes } from "@/stores/metaTypes";
 import type { ReviewType } from "@/api/types";
+import fixtures from "../../../tests/fixtures/seed-schemas.json";
 
 const api = vi.hoisted(() => ({ list: vi.fn(), delete: vi.fn() }));
 vi.mock("@/api/client", () => ({
@@ -22,30 +23,15 @@ import ReviewTypesView from "./ReviewTypesView.vue";
 
 const BASE = "/admin/review-types";
 
-// La fixture seed-schemas.json ne porte pas les types d'avis : schémas recopiés des paquets
-// `books` (ComicReview) et `music` (TrackReview), server/internal/domains/packages/.
+/** Schéma d'un type d'avis des paquets de domaine (fixture tirée des paquets). */
+const schemaOf = (name: string) =>
+  fixtures.find((f) => f.name === name)!.schema as Record<string, unknown>;
+
 const comicReview: ReviewType = {
   id: "f1000000-0000-0000-0000-000000000001",
   name: "ComicReview",
   description: "Critères d'une BD ou d'un manga",
-  attributes_schema: {
-    type: "object",
-    additionalProperties: false,
-    properties: {
-      art: { type: "integer", minimum: 0, maximum: 10 },
-      story: { type: "integer", minimum: 0, maximum: 10 },
-    },
-    "x-description": {
-      en: "Criteria of a comic or a manga",
-      fr: "Critères d'une BD ou d'un manga",
-    },
-    "x-labels": {
-      en: { art: "Art", story: "Story" },
-      fr: { art: "Dessin", story: "Scénario" },
-    },
-    "x-order": ["story", "art"],
-    "x-title": { en: "Comic review", fr: "Avis de BD ou manga" },
-  },
+  attributes_schema: schemaOf("ComicReview"),
   context_relation_type_ids: ["c0000000-0000-0000-0000-000000000013"],
   context_label: { en: "Read in", fr: "Lu dans" },
   created_at: "",
@@ -55,18 +41,7 @@ const trackReview: ReviewType = {
   id: "f1000000-0000-0000-0000-000000000006",
   name: "TrackReview",
   description: "Note globale d'une piste, sans critère",
-  attributes_schema: {
-    type: "object",
-    additionalProperties: false,
-    properties: {},
-    "x-description": {
-      en: "Overall rating of a track, without criteria",
-      fr: "Note globale d'une piste, sans critère",
-    },
-    "x-labels": { en: {}, fr: {} },
-    "x-order": [],
-    "x-title": { en: "Track review", fr: "Avis de piste" },
-  },
+  attributes_schema: schemaOf("TrackReview"),
   context_relation_type_ids: [],
   created_at: "",
   updated_at: "",
@@ -177,11 +152,18 @@ describe("ReviewTypesView", () => {
     expect(api.delete).not.toHaveBeenCalled();
   });
 
-  it("signale un échec du chargement", async () => {
-    api.list.mockRejectedValue(new Error("réseau coupé"));
+  // Audit U-027 : un échec laissait une liste vide, sous un message éphémère.
+  it("une liste qui ne se charge pas ne passe pas pour vide ; « Réessayer » recharge", async () => {
+    api.list.mockRejectedValueOnce(new Error("réseau coupé"));
+    api.list.mockResolvedValue(page([comicReview]));
     const { w } = await mountView();
-    expect(message("error")).toBe("Chargement impossible : réseau coupé");
+    expect(w.get('[data-test="load-error"]').text()).toContain("réseau coupé");
+    expect(w.text()).not.toContain("0 type");
     expect(w.findAll("ul li")).toHaveLength(0);
+    await w.get('[data-test="load-retry"]').trigger("click");
+    await flushPromises();
+    expect(w.find('[data-test="load-error"]').exists()).toBe(false);
+    expect(w.findAll("ul li")).toHaveLength(1);
   });
 
   it("signale un refus de suppression et garde la liste", async () => {

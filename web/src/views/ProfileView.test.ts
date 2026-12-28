@@ -1,24 +1,19 @@
 import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
-import ElementPlus, { ElMessage } from "element-plus";
+import ElementPlus, { ElMessageBox } from "element-plus";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createMemoryHistory, createRouter } from "vue-router";
+import { createMemoryHistory, createRouter, RouterView } from "vue-router";
 import fixtures from "../../tests/fixtures/seed-schemas.json";
-import { closeSession, getAccessToken } from "@/api/session";
+import { answerConfirm, confirmMessage } from "../../tests/messageBox";
 import { useAuthStore } from "@/stores/auth";
 import type { Item, Review, User } from "@/api/types";
 
-const me = vi.hoisted(() => ({
-  updateProfile: vi.fn(),
-  changePassword: vi.fn(),
-}));
 const reviews = vi.hoisted(() => ({ listMine: vi.fn() }));
-const uploads = vi.hoisted(() => ({ upload: vi.fn() }));
 const invitations = vi.hoisted(() => ({ list: vi.fn() }));
 vi.mock("@/api/client", () => ({
-  meApi: me,
+  meApi: {},
   reviewApi: reviews,
-  uploadApi: uploads,
+  uploadApi: {},
   invitationApi: invitations,
   blockApi: {
     list: vi.fn().mockResolvedValue({ data: [], total: 0, page: 1 }),
@@ -63,37 +58,38 @@ const user = (over: Partial<User> = {}): User => ({
   ...over,
 });
 
-async function mountAs(u: User) {
+async function mountAt(path: string, u: User) {
   useAuthStore().user = u;
   const router = createRouter({
     history: createMemoryHistory(),
-    routes: [{ path: "/:any(.*)*", component: { template: "<div />" } }],
+    routes: [
+      { path: "/profile", component: ProfileView },
+      { path: "/:any(.*)*", component: { template: "<div />" } },
+    ],
   });
-  const w = mount(ProfileView, {
+  await router.push(path);
+  const w = mount(RouterView, {
     global: { plugins: [ElementPlus, router] },
     attachTo: document.body,
   });
   await flushPromises();
-  return w;
+  return { w, router };
 }
-
-const profileForm = (w: VueWrapper) => w.find('[data-test="profile-form"]');
-const nameInput = (w: VueWrapper) => profileForm(w).find('input[id$="-name"]');
-const bioInput = (w: VueWrapper) => profileForm(w).find("textarea");
-const passwordForm = (w: VueWrapper) =>
-  w
-    .findAll("form")
-    .find((f) => f.find('[autocomplete="current-password"]').exists())!;
-const passwordSubmit = (w: VueWrapper) =>
-  passwordForm(w).find('button[type="submit"]');
-
-const errorShown = () =>
-  document.querySelector(".el-message--error")?.textContent ?? "";
+const tabNames = (w: VueWrapper) =>
+  w.findAll('[role="tab"]').map((t) => t.text());
+const active = (w: VueWrapper) =>
+  w.get('[role="tab"][aria-selected="true"]').text();
+async function open(w: VueWrapper, name: string) {
+  await w
+    .findAll('[role="tab"]')
+    .find((t) => t.text() === name)!
+    .trigger("click");
+  await flushPromises();
+}
 
 describe("ProfileView", () => {
   beforeEach(() => {
     setActivePinia(createPinia());
-    Object.values(me).forEach((m) => m.mockReset());
     reviews.listMine.mockReset().mockResolvedValue({
       data: [review],
       total: 1,
@@ -101,238 +97,85 @@ describe("ProfileView", () => {
       per_page: 10,
       total_pages: 1,
     });
-    uploads.upload.mockReset();
     invitations.list.mockReset().mockResolvedValue([]);
   });
   afterEach(() => {
-    ElMessage.closeAll();
-    closeSession();
+    ElMessageBox.close();
     document.body.innerHTML = "";
   });
 
-  it("présente le compte, pré-remplit le profil et liste mes avis avec leur visibilité", async () => {
-    const w = await mountAs(user());
+  // Retours d'essai du 2026-12-28 : six cartes à la suite, la page était longue à parcourir.
+  it("ouvre sur le profil, le reste rangé en onglets", async () => {
+    const { w } = await mountAt("/profile", user());
     expect(w.text()).toContain("Compte camille · camille@exemple.org");
-    expect((nameInput(w).element as HTMLInputElement).value).toBe("Camille");
-    expect((bioInput(w).element as HTMLTextAreaElement).value).toBe("Lectrice");
-    expect(
-      (
-        w.find('[data-test="visibility-members"] input')
-          .element as HTMLInputElement
-      ).checked,
-    ).toBe(true);
-    expect(
-      w.find('[data-test="profile-recommendations"] .el-switch').classes(),
-    ).toContain("is-checked");
-    expect(
-      w.find('[data-test="profile-visibility"] a').attributes("href"),
-    ).toBe("/u/camille");
+    expect(tabNames(w)).toEqual([
+      "Profil",
+      "Mes avis",
+      "Sécurité",
+      "Mes données",
+    ]);
+    expect(active(w)).toBe("Profil");
+    expect(w.find('[data-test="profile-form"]').exists()).toBe(true);
+    // Un onglet ne se charge qu'ouvert.
+    expect(reviews.listMine).not.toHaveBeenCalled();
+    w.unmount();
+  });
 
+  it("chaque onglet montre ses cartes et se retrouve par l'adresse", async () => {
+    const { w, router } = await mountAt("/profile", user());
+    await open(w, "Mes avis");
+    expect(router.currentRoute.value.query.tab).toBe("reviews");
     expect(reviews.listMine).toHaveBeenCalledWith({ page: 1, per_page: 10 });
     const mine = w.find('[data-test="my-reviews"]');
     expect(mine.find('[data-test="review-item"]').text()).toBe("Blacksad");
     expect(mine.text()).toContain("Amis");
-    expect(w.find('[data-test="blocks"]').exists()).toBe(true);
-    // Sans droit d'inviter, pas de carte d'invitations.
-    expect(w.find('[data-test="invitation-form"]').exists()).toBe(false);
+    w.unmount();
+
+    const security = await mountAt("/profile?tab=security", user());
+    expect(active(security.w)).toBe("Sécurité");
+    expect(security.w.find('[autocomplete="current-password"]').exists()).toBe(
+      true,
+    );
+    expect(security.w.find('[data-test="blocks"]').exists()).toBe(true);
+    security.w.unmount();
+
+    const data = await mountAt("/profile?tab=data", user());
+    expect(data.w.find('[data-test="export-account"]').exists()).toBe(true);
+    expect(data.w.find('[data-test="offline-copy"]').exists()).toBe(true);
+    data.w.unmount();
+  });
+
+  it("montre les invitations à qui peut inviter ; sinon leur adresse mène au profil", async () => {
+    const guest = await mountAt("/profile?tab=invitations", user());
+    expect(active(guest.w)).toBe("Profil");
     expect(invitations.list).not.toHaveBeenCalled();
-    w.unmount();
-  });
+    guest.w.unmount();
 
-  it("ne propose pas de voir un profil public resté privé", async () => {
-    const w = await mountAs(user({ profile_visibility: "private" }));
-    expect(w.find('[data-test="profile-visibility"] a').exists()).toBe(false);
-    w.unmount();
-  });
-
-  // Phase 8, lot 4c : un profil masqué le dit, avec son motif et le chemin vers la décision et sa contestation.
-  it("dit qu'un profil est masqué par la modération, et mène à la décision", async () => {
-    const w = await mountAs(
-      user({
-        profile_hidden: {
-          reason: "Présentation injurieuse",
-          hidden_at: "2026-11-21T10:00:00Z",
-        },
-      }),
+    const host = await mountAt(
+      "/profile?tab=invitations",
+      user({ can_invite: true }),
     );
-    const notice = w.get('[data-test="profile-hidden"]');
-    expect(notice.text()).toContain("Présentation injurieuse");
-    expect(notice.get("a").attributes("href")).toBe("/decision/profile/u1");
-    w.unmount();
-    const visible = await mountAs(user());
-    expect(visible.find('[data-test="profile-hidden"]').exists()).toBe(false);
-    visible.unmount();
-  });
-
-  it("montre les invitations à qui peut inviter", async () => {
-    const w = await mountAs(user({ can_invite: true }));
-    expect(w.find('[data-test="invitation-form"]').exists()).toBe(true);
+    expect(active(host.w)).toBe("Invitations");
+    expect(host.w.find('[data-test="invitation-form"]').exists()).toBe(true);
     expect(invitations.list).toHaveBeenCalled();
-    w.unmount();
+    host.w.unmount();
   });
 
-  it("enregistre le profil : nom et présentation sans espaces autour, visibilité, recommandations refusées", async () => {
-    me.updateProfile.mockImplementation((data) =>
-      Promise.resolve(user({ ...data })),
-    );
-    const w = await mountAs(user({ can_invite: true }));
-    await nameInput(w).setValue("  Camille D. ");
-    await bioInput(w).setValue(" Lectrice de BD  ");
-    await w.find('[data-test="visibility-friends"] input').setValue(true);
-    await w
-      .find('[data-test="profile-recommendations"] .el-switch')
-      .trigger("click");
-    await profileForm(w).trigger("submit");
-    await flushPromises();
-    expect(me.updateProfile).toHaveBeenCalledWith({
-      display_name: "Camille D.",
-      bio: "Lectrice de BD",
-      avatar: "",
-      profile_visibility: "friends",
-      accepts_recommendations: false,
-    });
-    const auth = useAuthStore();
-    expect(auth.user?.display_name).toBe("Camille D.");
-    // La réponse de PUT /me/profile ne porte pas can_invite : la carte d'invitations reste.
-    expect(auth.user?.can_invite).toBe(true);
-    expect(w.find('[data-test="invitation-form"]').exists()).toBe(true);
-    w.unmount();
-  });
+  it("changer d'onglet garde la saisie du profil, sans rien demander ; quitter la page demande", async () => {
+    const { w, router } = await mountAt("/profile", user());
+    const name = () => w.get('[data-test="profile-form"] input[id$="-name"]');
+    await name().setValue("En cours");
+    await open(w, "Sécurité");
+    expect(router.currentRoute.value.query.tab).toBe("security");
+    expect(confirmMessage()).toBeNull();
+    await open(w, "Profil");
+    expect((name().element as HTMLInputElement).value).toBe("En cours");
 
-  it("garde le compte inchangé quand l'enregistrement du profil échoue", async () => {
-    me.updateProfile.mockRejectedValue(new Error("nom trop long"));
-    const w = await mountAs(user());
-    await nameInput(w).setValue("Autre nom");
-    await profileForm(w).trigger("submit");
-    await flushPromises();
-    expect(errorShown()).toContain("nom trop long");
-    expect(useAuthStore().user?.display_name).toBe("Camille");
-    expect((nameInput(w).element as HTMLInputElement).value).toBe("Autre nom");
-    w.unmount();
-  });
-
-  it("envoie un avatar, le montre en aperçu, l'enregistre avec le profil, et le retire", async () => {
-    uploads.upload.mockResolvedValue({
-      url: "/api/v1/uploads/avatar.png",
-      filename: "avatar.png",
-      size: 10,
-      reused: false,
-    });
-    me.updateProfile.mockImplementation((data) =>
-      Promise.resolve(user({ ...data })),
-    );
-    const w = await mountAs(user());
-    expect(profileForm(w).find("img").exists()).toBe(false);
-    const file = new File(["x"], "avatar.png", { type: "image/png" });
-    const input = profileForm(w).find('input[type="file"]');
-    Object.defineProperty(input.element, "files", { value: [file] });
-    await input.trigger("change");
-    await flushPromises();
-    expect(uploads.upload).toHaveBeenCalledWith(file);
-    expect(profileForm(w).find("img").attributes("src")).toBe(
-      "/api/v1/uploads/avatar.png?w=240",
-    );
-    await profileForm(w).trigger("submit");
-    await flushPromises();
-    expect(me.updateProfile).toHaveBeenLastCalledWith(
-      expect.objectContaining({ avatar: "/api/v1/uploads/avatar.png" }),
-    );
-
-    await profileForm(w)
-      .findAll("button")
-      .find((b) => b.text() === "Retirer l'avatar")!
-      .trigger("click");
-    expect(profileForm(w).find("img").exists()).toBe(false);
-    w.unmount();
-  });
-
-  // Audit U-025 : Tab atteignait une entrée de fichier invisible, sous une étiquette sans style de focus.
-  it("choisit l'avatar par un vrai bouton, qui ouvre le sélecteur de fichier", async () => {
-    const w = await mountAs(user());
-    const button = profileForm(w).get('[data-test="avatar-choose"]');
-    expect(button.element.tagName).toBe("BUTTON");
-    expect(button.text()).toBe("Choisir un avatar");
-    const input = profileForm(w).get<HTMLInputElement>('input[type="file"]');
-    expect(input.classes()).toContain("hidden");
-    const click = vi.spyOn(input.element, "click");
-    await button.trigger("click");
-    expect(click).toHaveBeenCalledOnce();
-    w.unmount();
-  });
-
-  it("signale un avatar refusé, sans changer l'aperçu", async () => {
-    uploads.upload.mockRejectedValue(new Error("fichier trop gros"));
-    const w = await mountAs(user());
-    const input = profileForm(w).find('input[type="file"]');
-    Object.defineProperty(input.element, "files", {
-      value: [new File(["x"], "énorme.png", { type: "image/png" })],
-    });
-    await input.trigger("change");
-    await flushPromises();
-    expect(errorShown()).toContain("fichier trop gros");
-    expect(profileForm(w).find("img").exists()).toBe(false);
-    w.unmount();
-  });
-
-  it("change le mot de passe une fois le nouveau confirmé, garde la session et vide le formulaire", async () => {
-    me.changePassword.mockResolvedValue({
-      token: "nouveau-jeton",
-
-      expires_in: 900,
-      user: user(),
-    });
-    const w = await mountAs(user({ can_invite: true }));
-    expect(passwordSubmit(w).attributes("disabled")).toBeDefined();
-    await passwordForm(w)
-      .find('[autocomplete="current-password"]')
-      .setValue("ancien-mdp");
-    const [next, confirm] = passwordForm(w).findAll(
-      '[autocomplete="new-password"]',
-    );
-    await next!.setValue("nouveau-mdp-1");
-    await confirm!.setValue("nouveau-mdp-2");
-    // Les deux saisies diffèrent : rien à envoyer.
-    expect(passwordSubmit(w).attributes("disabled")).toBeDefined();
-    await confirm!.setValue("nouveau-mdp-1");
-    expect(passwordSubmit(w).attributes("disabled")).toBeUndefined();
-    await passwordForm(w).trigger("submit");
-    await flushPromises();
-    expect(me.changePassword).toHaveBeenCalledWith({
-      current_password: "ancien-mdp",
-      new_password: "nouveau-mdp-1",
-    });
-    expect(getAccessToken()).toBe("nouveau-jeton");
-    expect(useAuthStore().user?.can_invite).toBe(true);
-    const fields = passwordForm(w).findAll("input");
-    expect(fields.map((f) => (f.element as HTMLInputElement).value)).toEqual([
-      "",
-      "",
-      "",
-    ]);
-    w.unmount();
-  });
-
-  it("signale un mot de passe actuel refusé et garde la saisie", async () => {
-    me.changePassword.mockRejectedValue(new Error("mot de passe incorrect"));
-    const w = await mountAs(user());
-    await passwordForm(w)
-      .find('[autocomplete="current-password"]')
-      .setValue("faux");
-    const [next, confirm] = passwordForm(w).findAll(
-      '[autocomplete="new-password"]',
-    );
-    await next!.setValue("nouveau-mdp-1");
-    await confirm!.setValue("nouveau-mdp-1");
-    await passwordForm(w).trigger("submit");
-    await flushPromises();
-    expect(errorShown()).toContain("mot de passe incorrect");
-    expect(getAccessToken()).toBeNull();
-    expect(
-      (
-        passwordForm(w).find('[autocomplete="current-password"]')
-          .element as HTMLInputElement
-      ).value,
-    ).toBe("faux");
+    // Depuis un autre onglet aussi : la saisie, cachée, serait perdue.
+    await open(w, "Sécurité");
+    void router.push("/items");
+    await answerConfirm(false);
+    expect(router.currentRoute.value.path).toBe("/profile");
     w.unmount();
   });
 });

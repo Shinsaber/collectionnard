@@ -1,9 +1,10 @@
 <template>
   <!-- Échec d'un chargement (audit U-027), distinct d'un état vide : un 404 dit « introuvable », toute autre erreur
-       dit l'échec avec le message de l'API, et propose « Réessayer ». -->
+       dit l'échec avec le message de l'API, et propose « Réessayer ». Une carte à part, sauf `inset`. -->
   <div
     role="alert"
-    class="flex flex-col items-center gap-3 rounded-2xl bg-surface px-6 py-10 text-center shadow-card"
+    class="flex flex-col items-center gap-3 text-center"
+    :class="inset ? 'py-2' : 'rounded-2xl bg-surface px-6 py-10 shadow-card'"
     data-test="load-error"
   >
     <i
@@ -38,6 +39,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
+import type { RouteLocationRaw } from "vue-router";
 import { extractApiError } from "@/api/client";
 
 const props = defineProps<{
@@ -46,7 +48,9 @@ const props = defineProps<{
   /** Texte d'un 404 propre à la page (« Collection introuvable »). */
   notFoundText?: string;
   /** Lien de retour facultatif (liste, accueil). */
-  back?: { to: string; label: string };
+  back?: { to: RouteLocationRaw; label: string };
+  /** Dans une carte ou un dialogue : ni fond, ni ombre. */
+  inset?: boolean;
 }>();
 const emit = defineEmits<{ retry: [] }>();
 const { t } = useI18n();

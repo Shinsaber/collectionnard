@@ -4,20 +4,21 @@ export default {
   unknown: "Erreur inconnue",
   network: "Serveur injoignable",
   required: "Ce champ est requis",
+  requiredOneOf: "Renseignez au moins un de ces champs : {fields}",
   // Vérification d'un champ contre son schéma avant l'envoi (lib/validateValue.ts).
   check: {
     type: "Type attendu : {type}",
     enum: "Valeur non permise",
     pattern: "Format attendu : {hint}",
-    minLength: "Au moins {n} caractère(s)",
-    maxLength: "Au plus {n} caractères",
+    minLength: "Au moins {n} caractère | Au moins {n} caractères",
+    maxLength: "Au plus {n} caractère | Au plus {n} caractères",
     minimum: "Valeur minimale : {n}",
     maximum: "Valeur maximale : {n}",
     date: "Date invalide (AAAA-MM-JJ)",
     uri: "URL invalide",
     email: "Adresse e-mail invalide",
-    minItems: "Au moins {n} élément(s)",
-    maxItems: "Au plus {n} éléments",
+    minItems: "Au moins {n} élément | Au moins {n} éléments",
+    maxItems: "Au plus {n} élément | Au plus {n} éléments",
     uniqueItems: "Éléments en double",
     requiredKey: "« {key} » est requis",
     keyPattern: "Clé non permise : {key}",
@@ -60,6 +61,11 @@ export default {
       "Tri impossible : un tri par attribut demande une collection qui n'accepte qu'un type d'item",
     invalid_quantity:
       "Quantité impossible : de 1 à 100 000 exemplaires, et un lot scindé en garde au moins un",
+    lot_lent: "Un de ces lots est prêté : terminez ses prêts d'abord.",
+    attributes_too_large:
+      "Les détails de cet exemplaire sont trop longs (16 Kio au plus) : raccourcissez-les.",
+    import_running:
+      "Un import est déjà en cours sur votre compte : attendez qu'il se termine.",
     lots_not_mergeable:
       "Seuls deux lots différents du même item peuvent fusionner",
     account_disabled:
@@ -129,5 +135,7 @@ export default {
       "Cette contestation ne peut plus changer : le contenu n'est plus masqué, ou la décision est prise.",
     own_decision:
       "Un autre modérateur, ou un administrateur, décide de la contestation de votre propre masquage.",
+    item_merged: "Cette fiche a été fusionnée dans une autre.",
+    merge_types: "Ces deux fiches ne sont pas du même type.",
   },
 };

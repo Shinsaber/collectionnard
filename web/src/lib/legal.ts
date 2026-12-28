@@ -1,4 +1,4 @@
-// Textes légaux de l'instance (Phase 8, lot 1 : docs/phases/ouverture-publique.md) : pages publiques, choix de la
+// Textes légaux de l'instance (Phase 8, lot 1 : docs/decisions.md § 11) : pages publiques, choix de la
 // langue d'un texte, modèles livrés avec le logiciel.
 import type { LegalDocument, LegalKind } from "@/api/types";
 import { DEFAULT_LANG, LANGS, type Lang } from "@/i18n/langs";

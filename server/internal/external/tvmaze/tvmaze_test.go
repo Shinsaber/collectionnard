@@ -26,7 +26,7 @@ func TestClient(t *testing.T) {
 	}))
 	defer srv.Close()
 	c := New(external.NewClient("test"))
-	c.BaseURL = srv.URL
+	c.BaseURL, c.RetryDelay = srv.URL, 0
 	s, err := c.LookupIMDb(context.Background(), "tt0903747")
 	if err != nil || s.ID != 169 || s.Network.Name != "AMC" || calls != 2 {
 		t.Errorf("LookupIMDb = %+v, %v after %d calls", s, err, calls)

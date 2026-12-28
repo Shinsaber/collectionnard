@@ -7,12 +7,14 @@
       "x-label": "{title}",
       "x-order": [
         "title",
-        "synopsis",
+        "description",
         "start_year",
         "end_year",
+        "status",
         "original_title",
         "countries",
         "original_language",
+        "genres",
         "season_count",
         "episode_count",
         "images",
@@ -30,7 +32,7 @@
           "title": "Title",
           "images": "Images",
           "end_year": "End Year",
-          "synopsis": "Synopsis",
+          "description": "Description",
           "start_year": "Start Year",
           "original_title": "Original title",
           "countries": "Countries of origin",
@@ -39,13 +41,15 @@
           "episode_count": "Episodes",
           "external_ids": "External IDs",
           "sources": "Sources",
-          "links": "Links"
+          "links": "Links",
+          "status": "Status",
+          "genres": "Genres"
         },
         "fr": {
           "title": "Titre",
           "images": "Images",
           "end_year": "Année de fin",
-          "synopsis": "Synopsis",
+          "description": "Description",
           "start_year": "Année de début",
           "original_title": "Titre original",
           "countries": "Pays d'origine",
@@ -54,13 +58,29 @@
           "episode_count": "Épisodes",
           "external_ids": "Identifiants externes",
           "sources": "Sources",
-          "links": "Liens"
+          "links": "Liens",
+          "status": "État",
+          "genres": "Genres"
         }
       },
       "properties": {
         "title": {
-          "type": "string",
-          "minLength": 1
+          "type": "object",
+          "x-widget": "i18n-text",
+          "properties": {
+            "en": {
+              "type": "string"
+            },
+            "fr": {
+              "type": "string"
+            }
+          },
+          "propertyNames": {
+            "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$"
+          },
+          "additionalProperties": {
+            "type": "string"
+          }
         },
         "images": {
           "type": "object",
@@ -117,7 +137,7 @@
           "type": "integer",
           "minimum": 1900
         },
-        "synopsis": {
+        "description": {
           "type": "object",
           "x-widget": "i18n-text",
           "properties": {
@@ -149,12 +169,15 @@
             "type": "string",
             "pattern": "^[A-Z]{2}$"
           },
-          "description": "Pays d'origine (ISO 3166-1 alpha-2)"
+          "x-help": {
+            "fr": "Codes des pays en deux lettres : FR, BE, JP…",
+            "en": "Two-letter country codes: FR, BE, JP…"
+          }
         },
         "original_language": {
           "type": "string",
           "pattern": "^[a-z]{2,3}$",
-          "description": "Code ISO 639-1 (fr, en, ja…), à défaut ISO 639-2"
+          "x-widget": "language"
         },
         "season_count": {
           "type": "integer",
@@ -225,6 +248,150 @@
               }
             }
           }
+        },
+        "status": {
+          "type": "string",
+          "enum": ["ongoing", "completed", "on_hold", "cancelled"],
+          "x-enum-labels": {
+            "fr": {
+              "ongoing": "En cours",
+              "completed": "Terminée",
+              "on_hold": "En pause",
+              "cancelled": "Annulée"
+            },
+            "en": {
+              "ongoing": "Ongoing",
+              "completed": "Completed",
+              "on_hold": "On hold",
+              "cancelled": "Cancelled"
+            }
+          }
+        },
+        "genres": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "enum": [
+              "drama",
+              "comedy",
+              "comedy_drama",
+              "sitcom",
+              "crime",
+              "mystery",
+              "thriller",
+              "action",
+              "adventure",
+              "science_fiction",
+              "fantasy",
+              "horror",
+              "superhero",
+              "romance",
+              "romantic_comedy",
+              "historical",
+              "biographical",
+              "war",
+              "western",
+              "spy",
+              "medical",
+              "legal",
+              "animation",
+              "children",
+              "teen",
+              "family",
+              "musical",
+              "martial_arts",
+              "sports",
+              "anthology",
+              "soap_opera",
+              "telenovela",
+              "documentary",
+              "reality",
+              "game_show",
+              "talk_show",
+              "variety"
+            ]
+          },
+          "x-enum-labels": {
+            "fr": {
+              "drama": "Drame",
+              "comedy": "Comédie",
+              "comedy_drama": "Comédie dramatique",
+              "sitcom": "Sitcom",
+              "crime": "Policier",
+              "mystery": "Mystère",
+              "thriller": "Thriller",
+              "action": "Action",
+              "adventure": "Aventure",
+              "science_fiction": "Science-fiction",
+              "fantasy": "Fantasy",
+              "horror": "Horreur",
+              "superhero": "Super-héros",
+              "romance": "Romance",
+              "romantic_comedy": "Comédie romantique",
+              "historical": "Historique",
+              "biographical": "Biographique",
+              "war": "Guerre",
+              "western": "Western",
+              "spy": "Espionnage",
+              "medical": "Médical",
+              "legal": "Judiciaire",
+              "animation": "Animation",
+              "children": "Jeunesse",
+              "teen": "Adolescents",
+              "family": "Familial",
+              "musical": "Musical",
+              "martial_arts": "Arts martiaux",
+              "sports": "Sport",
+              "anthology": "Anthologie",
+              "soap_opera": "Feuilleton",
+              "telenovela": "Telenovela",
+              "documentary": "Documentaire",
+              "reality": "Téléréalité",
+              "game_show": "Jeu télévisé",
+              "talk_show": "Talk-show",
+              "variety": "Variétés"
+            },
+            "en": {
+              "drama": "Drama",
+              "comedy": "Comedy",
+              "comedy_drama": "Comedy drama",
+              "sitcom": "Sitcom",
+              "crime": "Crime",
+              "mystery": "Mystery",
+              "thriller": "Thriller",
+              "action": "Action",
+              "adventure": "Adventure",
+              "science_fiction": "Science fiction",
+              "fantasy": "Fantasy",
+              "horror": "Horror",
+              "superhero": "Superhero",
+              "romance": "Romance",
+              "romantic_comedy": "Romantic comedy",
+              "historical": "Historical",
+              "biographical": "Biographical",
+              "war": "War",
+              "western": "Western",
+              "spy": "Spy",
+              "medical": "Medical",
+              "legal": "Legal",
+              "animation": "Animation",
+              "children": "Children",
+              "teen": "Teen",
+              "family": "Family",
+              "musical": "Musical",
+              "martial_arts": "Martial arts",
+              "sports": "Sports",
+              "anthology": "Anthology",
+              "soap_opera": "Soap opera",
+              "telenovela": "Telenovela",
+              "documentary": "Documentary",
+              "reality": "Reality",
+              "game_show": "Game show",
+              "talk_show": "Talk show",
+              "variety": "Variety show"
+            }
+          }
         }
       },
       "x-description": {
@@ -236,30 +403,46 @@
   },
   {
     "id": "b0000000-0000-0000-0000-000000000002",
-    "name": "Broadcast",
+    "name": "Broadcaster",
     "schema": {
       "type": "object",
       "x-label": "{name}",
-      "x-order": ["name", "type", "channel", "links", "sources"],
+      "x-order": [
+        "name",
+        "kind",
+        "country",
+        "images",
+        "links",
+        "external_ids",
+        "sources"
+      ],
       "x-title": {
-        "en": "Broadcast",
-        "fr": "Diffusion"
+        "fr": "Diffuseur",
+        "en": "Broadcaster"
+      },
+      "x-description": {
+        "fr": "Chaîne, plateforme de streaming ou site qui diffuse des séries (AMC, Netflix, Arte…)",
+        "en": "Channel, streaming platform or website showing series (AMC, Netflix, Arte…)"
       },
       "required": ["name"],
       "x-labels": {
-        "en": {
-          "name": "Name",
-          "type": "Type",
-          "channel": "Support",
-          "sources": "Sources",
-          "links": "Links"
-        },
         "fr": {
           "name": "Nom",
-          "type": "Type",
-          "channel": "Support",
-          "sources": "Sources",
-          "links": "Liens"
+          "kind": "Type",
+          "country": "Pays (code)",
+          "images": "Images",
+          "links": "Liens",
+          "external_ids": "Identifiants externes",
+          "sources": "Sources"
+        },
+        "en": {
+          "name": "Name",
+          "kind": "Kind",
+          "country": "Country (code)",
+          "images": "Images",
+          "links": "Links",
+          "external_ids": "External IDs",
+          "sources": "Sources"
         }
       },
       "properties": {
@@ -267,44 +450,56 @@
           "type": "string",
           "minLength": 1
         },
-        "type": {
-          "enum": ["tv", "streaming", "cable", "web"],
+        "kind": {
           "type": "string",
+          "enum": ["tv", "cable", "streaming", "web"],
           "x-enum-labels": {
-            "en": {
-              "tv": "TV",
-              "web": "Web",
-              "cable": "Cable",
-              "streaming": "Streaming"
-            },
             "fr": {
               "tv": "Télévision",
-              "web": "Web",
               "cable": "Câble",
-              "streaming": "Streaming"
+              "streaming": "Streaming",
+              "web": "Web"
+            },
+            "en": {
+              "tv": "TV",
+              "cable": "Cable",
+              "streaming": "Streaming",
+              "web": "Web"
             }
           }
         },
-        "channel": {
-          "type": "string"
+        "country": {
+          "type": "string",
+          "pattern": "^[A-Z]{2}$",
+          "x-help": {
+            "fr": "Code du pays en deux lettres : FR, BE, JP…",
+            "en": "Two-letter country code: FR, BE, JP…"
+          }
         },
-        "sources": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "required": ["source"],
-            "additionalProperties": false,
-            "properties": {
-              "source": {
-                "type": "string",
-                "enum": ["wikidata", "tvmaze", "bnf", "manual"]
-              },
-              "retrieved_at": {
-                "type": "string",
-                "format": "date"
+        "images": {
+          "type": "object",
+          "x-widget": "image-gallery",
+          "properties": {
+            "logo": {
+              "type": "array",
+              "items": {
+                "type": "string"
               }
+            },
+            "default_image": {
+              "type": "string"
             }
-          }
+          },
+          "x-image-categories": {
+            "logo": {
+              "label": {
+                "fr": "Logo",
+                "en": "Logo"
+              },
+              "ratio": "1/1"
+            }
+          },
+          "additionalProperties": false
         },
         "links": {
           "type": "array",
@@ -323,13 +518,39 @@
               }
             }
           }
+        },
+        "external_ids": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "wikidata": {
+              "type": "string",
+              "pattern": "^Q[1-9][0-9]*$",
+              "x-identifier": true
+            }
+          }
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["source"],
+            "additionalProperties": false,
+            "properties": {
+              "source": {
+                "type": "string",
+                "enum": ["wikidata", "tvmaze", "bnf", "manual"]
+              },
+              "retrieved_at": {
+                "type": "string",
+                "format": "date"
+              }
+            }
+          }
         }
       },
-      "x-description": {
-        "en": "Broadcast medium (TV, streaming…)",
-        "fr": "Mode de diffusion (TV, streaming…)"
-      },
-      "additionalProperties": false
+      "additionalProperties": false,
+      "x-unlisted": true
     }
   },
   {
@@ -337,12 +558,14 @@
     "name": "Season",
     "schema": {
       "type": "object",
-      "x-label": "{name}",
+      "x-label": ["{title}", "#{number}"],
       "x-order": [
-        "name",
+        "title",
         "number",
-        "year",
+        "release_year",
         "episode_count",
+        "description",
+        "images",
         "links",
         "external_ids",
         "sources"
@@ -354,36 +577,58 @@
       "required": ["number"],
       "x-labels": {
         "en": {
-          "name": "Name",
-          "year": "Year",
+          "title": "Title",
+          "release_year": "Year",
           "number": "Number",
           "episode_count": "Episodes",
           "external_ids": "External IDs",
           "sources": "Sources",
-          "links": "Links"
+          "links": "Links",
+          "description": "Description",
+          "images": "Images"
         },
         "fr": {
-          "name": "Nom",
-          "year": "Année",
+          "title": "Titre",
+          "release_year": "Année",
           "number": "Numéro",
           "episode_count": "Épisodes",
           "external_ids": "Identifiants externes",
           "sources": "Sources",
-          "links": "Liens"
+          "links": "Liens",
+          "description": "Description",
+          "images": "Images"
         }
       },
       "properties": {
-        "name": {
-          "type": "string",
-          "minLength": 1
+        "title": {
+          "type": "object",
+          "x-widget": "i18n-text",
+          "properties": {
+            "en": {
+              "type": "string"
+            },
+            "fr": {
+              "type": "string"
+            }
+          },
+          "propertyNames": {
+            "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$"
+          },
+          "additionalProperties": {
+            "type": "string"
+          }
         },
-        "year": {
+        "release_year": {
           "type": "integer",
           "minimum": 1900
         },
         "number": {
           "type": "integer",
-          "minimum": 1
+          "minimum": 0,
+          "x-help": {
+            "fr": "0 pour les épisodes spéciaux",
+            "en": "0 for special episodes"
+          }
         },
         "episode_count": {
           "type": "integer",
@@ -440,13 +685,57 @@
               }
             }
           }
+        },
+        "description": {
+          "type": "object",
+          "x-widget": "i18n-text",
+          "properties": {
+            "en": {
+              "type": "string"
+            },
+            "fr": {
+              "type": "string"
+            }
+          },
+          "propertyNames": {
+            "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$"
+          },
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "images": {
+          "type": "object",
+          "x-widget": "image-gallery",
+          "properties": {
+            "poster": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "default_image": {
+              "type": "string"
+            }
+          },
+          "x-image-categories": {
+            "poster": {
+              "label": {
+                "fr": "Affiche",
+                "en": "Poster"
+              },
+              "ratio": "2/3"
+            }
+          },
+          "additionalProperties": false
         }
       },
       "x-description": {
-        "en": "Season of a series",
-        "fr": "Saison d'une série"
+        "fr": "Saison d'une série, ou d'un autre ordre de ses épisodes",
+        "en": "Season of a series, or of another order of its episodes"
       },
-      "additionalProperties": false
+      "additionalProperties": false,
+      "x-unlisted": true
     }
   },
   {
@@ -454,12 +743,11 @@
     "name": "Episode",
     "schema": {
       "type": "object",
-      "x-label": "{number}. {title}",
+      "x-label": "{title}",
       "x-order": [
-        "number",
         "title",
         "duration",
-        "synopsis",
+        "description",
         "original_title",
         "air_date",
         "links",
@@ -470,13 +758,12 @@
         "en": "Episode",
         "fr": "Épisode"
       },
-      "required": ["number", "title"],
+      "required": ["title"],
       "x-labels": {
         "en": {
           "title": "Title",
-          "number": "Number",
           "duration": "Duration (min)",
-          "synopsis": "Synopsis",
+          "description": "Description",
           "original_title": "Original title",
           "air_date": "First aired",
           "external_ids": "External IDs",
@@ -485,9 +772,8 @@
         },
         "fr": {
           "title": "Titre",
-          "number": "Numéro",
           "duration": "Durée (min)",
-          "synopsis": "Synopsis",
+          "description": "Description",
           "original_title": "Titre original",
           "air_date": "Première diffusion",
           "external_ids": "Identifiants externes",
@@ -497,19 +783,28 @@
       },
       "properties": {
         "title": {
-          "type": "string",
-          "minLength": 1
-        },
-        "number": {
-          "type": "integer",
-          "minimum": 1
+          "type": "object",
+          "x-widget": "i18n-text",
+          "properties": {
+            "en": {
+              "type": "string"
+            },
+            "fr": {
+              "type": "string"
+            }
+          },
+          "propertyNames": {
+            "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$"
+          },
+          "additionalProperties": {
+            "type": "string"
+          }
         },
         "duration": {
           "type": "integer",
-          "minimum": 1,
-          "description": "Durée en minutes"
+          "minimum": 1
         },
-        "synopsis": {
+        "description": {
           "type": "object",
           "x-widget": "i18n-text",
           "properties": {
@@ -596,7 +891,8 @@
         "en": "Episode of a series",
         "fr": "Épisode d'une série"
       },
-      "additionalProperties": false
+      "additionalProperties": false,
+      "x-unlisted": true
     }
   },
   {
@@ -616,16 +912,13 @@
       "x-labels": {
         "fr": {
           "title": "Titre",
-          "format": "Support",
+          "formats": "Supports",
           "disc_count": "Nombre de disques",
           "region": "Zone",
           "edition": "Édition",
-          "collection": "Collection",
-          "collection_number": "N° dans la collection",
-          "publisher": "Éditeur",
           "release_year": "Année de sortie",
-          "ean": "EAN",
-          "runtime": "Durée (min)",
+          "barcode": "Code-barres",
+          "duration": "Durée (min)",
           "audio_languages": "Langues audio",
           "subtitle_languages": "Sous-titres",
           "aspect_ratio": "Format d'image",
@@ -634,20 +927,19 @@
           "sources": "Sources",
           "images": "Images",
           "links": "Liens",
-          "back_cover": "Texte au dos"
+          "back_cover": "Texte au dos",
+          "packaging": "Boîtier",
+          "release_date": "Date de sortie"
         },
         "en": {
           "title": "Title",
-          "format": "Format",
+          "formats": "Formats",
           "disc_count": "Number of Discs",
           "region": "Region",
           "edition": "Edition",
-          "collection": "Collection",
-          "collection_number": "Number in collection",
-          "publisher": "Publisher",
           "release_year": "Release Year",
-          "ean": "EAN",
-          "runtime": "Runtime (min)",
+          "barcode": "Barcode",
+          "duration": "Duration (min)",
           "audio_languages": "Audio languages",
           "subtitle_languages": "Subtitles",
           "aspect_ratio": "Aspect ratio",
@@ -656,22 +948,23 @@
           "sources": "Sources",
           "images": "Images",
           "links": "Links",
-          "back_cover": "Back cover text"
+          "back_cover": "Back cover text",
+          "packaging": "Packaging",
+          "release_date": "Release date"
         }
       },
       "x-label": "{title}",
       "x-order": [
         "title",
-        "format",
+        "formats",
+        "packaging",
         "disc_count",
         "region",
         "edition",
-        "collection",
-        "collection_number",
-        "publisher",
         "release_year",
-        "ean",
-        "runtime",
+        "release_date",
+        "barcode",
+        "duration",
         "audio_languages",
         "subtitle_languages",
         "aspect_ratio",
@@ -685,20 +978,38 @@
       "required": ["title"],
       "properties": {
         "title": {
-          "type": "string",
-          "minLength": 1
+          "type": "object",
+          "x-widget": "i18n-text",
+          "properties": {
+            "en": {
+              "type": "string"
+            },
+            "fr": {
+              "type": "string"
+            }
+          },
+          "propertyNames": {
+            "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$"
+          },
+          "additionalProperties": {
+            "type": "string"
+          }
         },
-        "format": {
-          "type": "string",
-          "enum": [
-            "dvd",
-            "blu_ray",
-            "uhd_blu_ray",
-            "vhs",
-            "hd_dvd",
-            "laserdisc",
-            "other"
-          ],
+        "formats": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "enum": [
+              "dvd",
+              "blu_ray",
+              "uhd_blu_ray",
+              "vhs",
+              "hd_dvd",
+              "laserdisc",
+              "other"
+            ]
+          },
           "x-enum-labels": {
             "fr": {
               "dvd": "DVD",
@@ -726,61 +1037,70 @@
         },
         "region": {
           "type": "string",
-          "description": "Zone : 1 à 8 (DVD), A à C (Blu-ray)"
+          "x-help": {
+            "fr": "De 1 à 8 pour un DVD, de A à C pour un Blu-ray",
+            "en": "1 to 8 for a DVD, A to C for a Blu-ray"
+          }
         },
         "edition": {
           "type": "string",
-          "description": "Mention d'édition : collector, version longue…"
-        },
-        "collection": {
-          "type": "string",
-          "description": "Collection de l'éditeur (Collection Studio Ghibli)"
-        },
-        "collection_number": {
-          "type": "string"
-        },
-        "publisher": {
-          "type": "string",
-          "description": "Éditeur en texte libre (l'éditeur lié passe par « Publiée par »)"
+          "x-help": {
+            "fr": "Mention d'édition : collector, version longue…",
+            "en": "Edition statement: collector's, extended cut…"
+          }
         },
         "release_year": {
           "type": "integer",
           "minimum": 1900
         },
-        "ean": {
-          "type": "string",
-          "pattern": "^[0-9]{8,14}$",
-          "x-identifier": true
+        "barcode": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[0-9]{8,14}$"
+          },
+          "uniqueItems": true,
+          "x-identifier": true,
+          "x-help": {
+            "fr": "8 à 14 chiffres. Un code par réédition du même produit",
+            "en": "8 to 14 digits. One code per reissue of the same product"
+          }
         },
-        "runtime": {
+        "duration": {
           "type": "integer",
           "minimum": 1,
-          "description": "Durée totale en minutes"
+          "x-help": {
+            "fr": "Durée totale, bonus compris",
+            "en": "Total running time, extras included"
+          }
         },
         "audio_languages": {
           "type": "array",
           "uniqueItems": true,
           "items": {
             "type": "string",
-            "pattern": "^[a-z]{2,3}$",
-            "description": "Code ISO 639-1 (fr, en, ja…), à défaut ISO 639-2"
-          }
+            "pattern": "^[a-z]{2,3}$"
+          },
+          "x-widget": "language"
         },
         "subtitle_languages": {
           "type": "array",
           "uniqueItems": true,
           "items": {
             "type": "string",
-            "pattern": "^[a-z]{2,3}$",
-            "description": "Code ISO 639-1 (fr, en, ja…), à défaut ISO 639-2"
-          }
+            "pattern": "^[a-z]{2,3}$"
+          },
+          "x-widget": "language"
         },
         "aspect_ratio": {
           "type": "string"
         },
         "notes": {
           "type": "string",
-          "description": "Contenu, bonus"
+          "x-help": {
+            "fr": "Ce que contient l'édition, bonus compris",
+            "en": "What the edition contains, extras included"
+          }
         },
         "images": {
           "type": "object",
@@ -898,8 +1218,187 @@
           "additionalProperties": {
             "type": "string"
           }
+        },
+        "packaging": {
+          "type": "string",
+          "enum": [
+            "keep_case",
+            "steelbook",
+            "digipak",
+            "slipcase",
+            "box_set",
+            "cardboard",
+            "other"
+          ],
+          "x-enum-labels": {
+            "fr": {
+              "keep_case": "Boîtier plastique",
+              "steelbook": "Steelbook",
+              "digipak": "Digipack",
+              "slipcase": "Fourreau",
+              "box_set": "Coffret",
+              "cardboard": "Pochette carton",
+              "other": "Autre"
+            },
+            "en": {
+              "keep_case": "Keep case",
+              "steelbook": "Steelbook",
+              "digipak": "Digipak",
+              "slipcase": "Slipcase",
+              "box_set": "Box set",
+              "cardboard": "Cardboard sleeve",
+              "other": "Other"
+            }
+          }
+        },
+        "release_date": {
+          "type": "string",
+          "format": "date"
         }
-      }
+      },
+      "x-unlisted": true
+    }
+  },
+  {
+    "id": "b0000000-0000-0000-0000-000000000006",
+    "name": "EpisodeOrder",
+    "schema": {
+      "type": "object",
+      "x-label": "{title}",
+      "x-order": ["title", "kind", "description", "links", "sources"],
+      "x-title": {
+        "fr": "Ordre d'épisodes",
+        "en": "Episode order"
+      },
+      "x-description": {
+        "fr": "Autre ordre des épisodes d'une série (DVD, streaming, numérotation absolue…), avec ses propres saisons",
+        "en": "Another order of the episodes of a series (DVD, streaming, absolute numbering…), with its own seasons"
+      },
+      "required": ["title"],
+      "x-labels": {
+        "fr": {
+          "title": "Titre",
+          "kind": "Type",
+          "description": "Description",
+          "links": "Liens",
+          "sources": "Sources"
+        },
+        "en": {
+          "title": "Title",
+          "kind": "Kind",
+          "description": "Description",
+          "links": "Links",
+          "sources": "Sources"
+        }
+      },
+      "properties": {
+        "title": {
+          "type": "object",
+          "x-widget": "i18n-text",
+          "properties": {
+            "en": {
+              "type": "string"
+            },
+            "fr": {
+              "type": "string"
+            }
+          },
+          "propertyNames": {
+            "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$"
+          },
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "dvd",
+            "streaming",
+            "absolute",
+            "production",
+            "story_arc",
+            "regional",
+            "other"
+          ],
+          "x-enum-labels": {
+            "fr": {
+              "dvd": "DVD",
+              "streaming": "Streaming",
+              "absolute": "Numérotation absolue",
+              "production": "Production",
+              "story_arc": "Arc narratif",
+              "regional": "Régional",
+              "other": "Autre"
+            },
+            "en": {
+              "dvd": "DVD",
+              "streaming": "Streaming",
+              "absolute": "Absolute numbering",
+              "production": "Production",
+              "story_arc": "Story arc",
+              "regional": "Regional",
+              "other": "Other"
+            }
+          }
+        },
+        "description": {
+          "type": "object",
+          "x-widget": "i18n-text",
+          "properties": {
+            "en": {
+              "type": "string"
+            },
+            "fr": {
+              "type": "string"
+            }
+          },
+          "propertyNames": {
+            "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$"
+          },
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "links": {
+          "type": "array",
+          "x-widget": "links",
+          "items": {
+            "type": "object",
+            "required": ["url"],
+            "additionalProperties": false,
+            "properties": {
+              "label": {
+                "type": "string"
+              },
+              "url": {
+                "type": "string",
+                "format": "uri"
+              }
+            }
+          }
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["source"],
+            "additionalProperties": false,
+            "properties": {
+              "source": {
+                "type": "string",
+                "enum": ["wikidata", "tvmaze", "bnf", "manual"]
+              },
+              "retrieved_at": {
+                "type": "string",
+                "format": "date"
+              }
+            }
+          }
+        }
+      },
+      "additionalProperties": false,
+      "x-unlisted": true
     }
   },
   {
@@ -1096,7 +1595,6 @@
       "x-order": [
         "title",
         "description",
-        "order",
         "images",
         "links",
         "external_ids",
@@ -1109,7 +1607,6 @@
       "required": ["title"],
       "x-labels": {
         "en": {
-          "order": "Order",
           "title": "Title",
           "images": "Images",
           "sources": "Sources",
@@ -1118,7 +1615,6 @@
           "links": "Links"
         },
         "fr": {
-          "order": "Ordre",
           "title": "Titre",
           "images": "Images",
           "sources": "Sources",
@@ -1128,10 +1624,6 @@
         }
       },
       "properties": {
-        "order": {
-          "type": "integer",
-          "minimum": 1
-        },
         "title": {
           "type": "object",
           "x-widget": "i18n-text",
@@ -1247,8 +1739,8 @@
         }
       },
       "x-description": {
-        "en": "Story arc or subset of a universe",
-        "fr": "Arc narratif ou sous-ensemble d'un univers"
+        "fr": "Suite d'œuvres ou arc narratif : trilogie de films, cycle de romans, série de jeux…",
+        "en": "Series of works or story arc: film trilogy, novel cycle, game series…"
       },
       "additionalProperties": false
     }
@@ -1262,13 +1754,15 @@
       "x-order": [
         "title",
         "original_title",
+        "original_language",
         "description",
         "sub_type",
         "demographic",
+        "genres",
         "status",
         "start_year",
         "end_year",
-        "volumes_vo",
+        "original_volume_count",
         "images",
         "links",
         "external_ids",
@@ -1288,12 +1782,14 @@
           "end_year": "End year",
           "sub_type": "Sub-type",
           "start_year": "Start year",
-          "volumes_vo": "Volumes (original)",
           "demographic": "Demographic",
           "description": "Synopsis",
           "external_ids": "External IDs",
           "original_title": "Original title",
-          "links": "Links"
+          "links": "Links",
+          "original_language": "Original language",
+          "genres": "Genres",
+          "original_volume_count": "Volumes (original)"
         },
         "fr": {
           "title": "Titre",
@@ -1303,12 +1799,14 @@
           "end_year": "Année de fin",
           "sub_type": "Sous-type",
           "start_year": "Année de début",
-          "volumes_vo": "Tomes (VO)",
           "demographic": "Public",
           "description": "Synopsis",
           "external_ids": "Identifiants externes",
           "original_title": "Titre original",
-          "links": "Liens"
+          "links": "Liens",
+          "original_language": "Langue d'origine",
+          "genres": "Genres",
+          "original_volume_count": "Nombre de tomes (VO)"
         }
       },
       "properties": {
@@ -1443,7 +1941,7 @@
           "type": "integer",
           "minimum": 1800
         },
-        "volumes_vo": {
+        "original_volume_count": {
           "type": "integer",
           "minimum": 1
         },
@@ -1521,6 +2019,89 @@
               }
             }
           }
+        },
+        "original_language": {
+          "type": "string",
+          "pattern": "^[a-z]{2,3}$",
+          "x-widget": "language"
+        },
+        "genres": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "enum": [
+              "action",
+              "adventure",
+              "autobiography",
+              "children",
+              "comedy",
+              "crime",
+              "drama",
+              "fantasy",
+              "historical",
+              "horror",
+              "mystery",
+              "romance",
+              "school",
+              "science_fiction",
+              "slice_of_life",
+              "sports",
+              "superhero",
+              "supernatural",
+              "thriller",
+              "war",
+              "western"
+            ]
+          },
+          "x-enum-labels": {
+            "fr": {
+              "action": "Action",
+              "adventure": "Aventure",
+              "autobiography": "Autobiographie",
+              "children": "Jeunesse",
+              "comedy": "Humour",
+              "crime": "Policier",
+              "drama": "Drame",
+              "fantasy": "Fantasy",
+              "historical": "Historique",
+              "horror": "Horreur",
+              "mystery": "Mystère",
+              "romance": "Romance",
+              "school": "Vie scolaire",
+              "science_fiction": "Science-fiction",
+              "slice_of_life": "Tranche de vie",
+              "sports": "Sport",
+              "superhero": "Super-héros",
+              "supernatural": "Surnaturel",
+              "thriller": "Thriller",
+              "war": "Guerre",
+              "western": "Western"
+            },
+            "en": {
+              "action": "Action",
+              "adventure": "Adventure",
+              "autobiography": "Autobiography",
+              "children": "Children",
+              "comedy": "Comedy",
+              "crime": "Crime",
+              "drama": "Drama",
+              "fantasy": "Fantasy",
+              "historical": "Historical",
+              "horror": "Horror",
+              "mystery": "Mystery",
+              "romance": "Romance",
+              "school": "School",
+              "science_fiction": "Science fiction",
+              "slice_of_life": "Slice of life",
+              "sports": "Sports",
+              "superhero": "Superhero",
+              "supernatural": "Supernatural",
+              "thriller": "Thriller",
+              "war": "War",
+              "western": "Western"
+            }
+          }
         }
       },
       "x-description": {
@@ -1539,12 +2120,14 @@
       "x-order": [
         "title",
         "original_title",
+        "original_language",
         "description",
         "sub_type",
+        "genres",
         "status",
         "start_year",
         "end_year",
-        "volumes_vo",
+        "original_volume_count",
         "images",
         "links",
         "external_ids",
@@ -1564,11 +2147,13 @@
           "end_year": "End year",
           "sub_type": "Sub-type",
           "start_year": "Start year",
-          "volumes_vo": "Albums (original)",
           "description": "Synopsis",
           "external_ids": "External IDs",
           "original_title": "Original title",
-          "links": "Links"
+          "links": "Links",
+          "original_language": "Original language",
+          "genres": "Genres",
+          "original_volume_count": "Volumes (original)"
         },
         "fr": {
           "title": "Titre",
@@ -1578,11 +2163,13 @@
           "end_year": "Année de fin",
           "sub_type": "Sous-type",
           "start_year": "Année de début",
-          "volumes_vo": "Albums (VO)",
           "description": "Synopsis",
           "external_ids": "Identifiants externes",
           "original_title": "Titre original",
-          "links": "Liens"
+          "links": "Liens",
+          "original_language": "Langue d'origine",
+          "genres": "Genres",
+          "original_volume_count": "Nombre de tomes (VO)"
         }
       },
       "properties": {
@@ -1717,7 +2304,7 @@
           "type": "integer",
           "minimum": 1800
         },
-        "volumes_vo": {
+        "original_volume_count": {
           "type": "integer",
           "minimum": 1
         },
@@ -1775,6 +2362,89 @@
               }
             }
           }
+        },
+        "original_language": {
+          "type": "string",
+          "pattern": "^[a-z]{2,3}$",
+          "x-widget": "language"
+        },
+        "genres": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "enum": [
+              "action",
+              "adventure",
+              "autobiography",
+              "children",
+              "comedy",
+              "crime",
+              "drama",
+              "fantasy",
+              "historical",
+              "horror",
+              "mystery",
+              "romance",
+              "school",
+              "science_fiction",
+              "slice_of_life",
+              "sports",
+              "superhero",
+              "supernatural",
+              "thriller",
+              "war",
+              "western"
+            ]
+          },
+          "x-enum-labels": {
+            "fr": {
+              "action": "Action",
+              "adventure": "Aventure",
+              "autobiography": "Autobiographie",
+              "children": "Jeunesse",
+              "comedy": "Humour",
+              "crime": "Policier",
+              "drama": "Drame",
+              "fantasy": "Fantasy",
+              "historical": "Historique",
+              "horror": "Horreur",
+              "mystery": "Mystère",
+              "romance": "Romance",
+              "school": "Vie scolaire",
+              "science_fiction": "Science-fiction",
+              "slice_of_life": "Tranche de vie",
+              "sports": "Sport",
+              "superhero": "Super-héros",
+              "supernatural": "Surnaturel",
+              "thriller": "Thriller",
+              "war": "Guerre",
+              "western": "Western"
+            },
+            "en": {
+              "action": "Action",
+              "adventure": "Adventure",
+              "autobiography": "Autobiography",
+              "children": "Children",
+              "comedy": "Comedy",
+              "crime": "Crime",
+              "drama": "Drama",
+              "fantasy": "Fantasy",
+              "historical": "Historical",
+              "horror": "Horror",
+              "mystery": "Mystery",
+              "romance": "Romance",
+              "school": "School",
+              "science_fiction": "Science fiction",
+              "slice_of_life": "Slice of life",
+              "sports": "Sports",
+              "superhero": "Superhero",
+              "supernatural": "Supernatural",
+              "thriller": "Thriller",
+              "war": "War",
+              "western": "Western"
+            }
+          }
         }
       },
       "x-description": {
@@ -1789,17 +2459,11 @@
     "name": "Edition",
     "schema": {
       "type": "object",
-      "x-label": "{title}",
+      "x-label": ["{title} · {languages}", "{title}"],
       "x-order": [
         "title",
-        "language",
+        "languages",
         "format",
-        "collection",
-        "collection_number",
-        "isbn",
-        "publication_date",
-        "page_count",
-        "retail_price",
         "status",
         "volume_count",
         "start_year",
@@ -1813,7 +2477,7 @@
         "en": "Edition",
         "fr": "Édition"
       },
-      "required": ["title", "language"],
+      "required": ["title", "languages"],
       "x-labels": {
         "en": {
           "title": "Title",
@@ -1822,16 +2486,10 @@
           "status": "Status",
           "sources": "Sources",
           "end_year": "End year",
-          "language": "Language",
+          "languages": "Languages",
           "start_year": "Start year",
           "external_ids": "External IDs",
           "volume_count": "Number of volumes",
-          "isbn": "ISBN",
-          "publication_date": "Publication date",
-          "page_count": "Pages",
-          "retail_price": "List price (€)",
-          "collection": "Series (imprint)",
-          "collection_number": "Number in series",
           "links": "Links"
         },
         "fr": {
@@ -1841,16 +2499,10 @@
           "status": "Statut",
           "sources": "Sources",
           "end_year": "Année de fin",
-          "language": "Langue",
+          "languages": "Langues",
           "start_year": "Année de début",
           "external_ids": "Identifiants externes",
           "volume_count": "Nombre de tomes",
-          "isbn": "ISBN",
-          "publication_date": "Date de publication",
-          "page_count": "Pages",
-          "retail_price": "Prix catalogue (€)",
-          "collection": "Collection",
-          "collection_number": "N° dans la collection",
           "links": "Liens"
         }
       },
@@ -1876,8 +2528,8 @@
         "format": {
           "enum": [
             "tankobon",
-            "grand_format",
-            "poche",
+            "large_format",
+            "pocket",
             "perfect",
             "deluxe",
             "collector",
@@ -1890,25 +2542,25 @@
           "x-enum-labels": {
             "en": {
               "album": "Album",
-              "poche": "Pocket",
+              "pocket": "Pocket",
               "deluxe": "Deluxe",
               "omnibus": "Omnibus",
               "perfect": "Perfect edition",
               "tankobon": "Tankōbon",
               "collector": "Collector",
-              "grand_format": "Large format",
+              "large_format": "Large format",
               "hardcover": "Hardcover",
               "paperback": "Paperback"
             },
             "fr": {
               "album": "Album",
-              "poche": "Poche",
+              "pocket": "Poche",
               "deluxe": "Deluxe",
               "omnibus": "Omnibus",
               "perfect": "Perfect edition",
               "tankobon": "Tankōbon",
               "collector": "Collector",
-              "grand_format": "Grand format",
+              "large_format": "Grand format",
               "hardcover": "Relié",
               "paperback": "Broché"
             }
@@ -1953,20 +2605,28 @@
           "additionalProperties": false
         },
         "status": {
-          "enum": ["ongoing", "completed", "on_hold", "out_of_print"],
+          "enum": [
+            "ongoing",
+            "completed",
+            "on_hold",
+            "cancelled",
+            "out_of_print"
+          ],
           "type": "string",
           "x-enum-labels": {
             "en": {
               "on_hold": "On hold",
               "ongoing": "Ongoing",
               "completed": "Completed",
-              "out_of_print": "Out of print"
+              "out_of_print": "Out of print",
+              "cancelled": "Cancelled"
             },
             "fr": {
               "on_hold": "En pause",
               "ongoing": "En cours",
               "completed": "Terminée",
-              "out_of_print": "Épuisée"
+              "out_of_print": "Épuisée",
+              "cancelled": "Annulée"
             }
           }
         },
@@ -1992,31 +2652,15 @@
           "type": "integer",
           "minimum": 1800
         },
-        "language": {
-          "enum": ["fr", "ja", "en", "ko", "zh", "es", "de", "it"],
-          "type": "string",
-          "x-enum-labels": {
-            "en": {
-              "de": "German",
-              "en": "English",
-              "es": "Spanish",
-              "fr": "French",
-              "it": "Italian",
-              "ja": "Japanese",
-              "ko": "Korean",
-              "zh": "Chinese"
-            },
-            "fr": {
-              "de": "Allemand",
-              "en": "Anglais",
-              "es": "Espagnol",
-              "fr": "Français",
-              "it": "Italien",
-              "ja": "Japonais",
-              "ko": "Coréen",
-              "zh": "Chinois"
-            }
-          }
+        "languages": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z]{2,3}$"
+          },
+          "x-widget": "language",
+          "minItems": 1
         },
         "start_year": {
           "type": "integer",
@@ -2042,31 +2686,6 @@
           "type": "integer",
           "minimum": 1
         },
-        "isbn": {
-          "type": "string",
-          "pattern": "^97[89][0-9]{10}$",
-          "description": "ISBN-13, chiffres seuls",
-          "x-identifier": true
-        },
-        "publication_date": {
-          "type": "string",
-          "format": "date"
-        },
-        "page_count": {
-          "type": "integer",
-          "minimum": 1
-        },
-        "retail_price": {
-          "type": "number",
-          "minimum": 0
-        },
-        "collection": {
-          "type": "string",
-          "description": "Collection éditoriale (Folio, Le Livre de Poche…)"
-        },
-        "collection_number": {
-          "type": "string"
-        },
         "links": {
           "type": "array",
           "x-widget": "links",
@@ -2087,10 +2706,11 @@
         }
       },
       "x-description": {
-        "fr": "Publication d'une œuvre ; pour un roman en un seul volume, c'est le livre lui-même (ISBN, collection…)",
-        "en": "Publication of a work; for a single-volume novel, the book itself (ISBN, imprint series…)"
+        "fr": "Publication d'une œuvre par un éditeur ; elle contient toujours au moins un tome, même pour un roman",
+        "en": "Publication of a work by a publisher; it always contains at least one volume, even for a novel"
       },
-      "additionalProperties": false
+      "additionalProperties": false,
+      "x-unlisted": true
     }
   },
   {
@@ -2098,13 +2718,26 @@
     "name": "Volume",
     "schema": {
       "type": "object",
-      "x-label": "{number}. {title}",
+      "x-label": [
+        "{number}. {title} · {variant} ({variant_details})",
+        "{number}. {title} · {variant}",
+        "{number}. {title}",
+        "{title} · {variant} ({variant_details})",
+        "{title} · {variant}",
+        "{title}",
+        "#{number} · {variant} ({variant_details})",
+        "#{number} · {variant}",
+        "#{number}"
+      ],
       "x-order": [
         "number",
         "title",
         "subtitle",
+        "variant",
+        "variant_details",
         "isbn",
-        "publication_date",
+        "release_date",
+        "release_year",
         "page_count",
         "retail_price",
         "back_cover",
@@ -2117,7 +2750,6 @@
         "en": "Volume",
         "fr": "Tome"
       },
-      "required": ["number", "title"],
       "x-labels": {
         "en": {
           "isbn": "ISBN",
@@ -2129,9 +2761,12 @@
           "page_count": "Page count",
           "external_ids": "External IDs",
           "retail_price": "Retail price (€)",
-          "publication_date": "Publication date",
           "links": "Links",
-          "back_cover": "Back cover"
+          "back_cover": "Back cover",
+          "release_date": "Release date",
+          "variant": "Variant",
+          "release_year": "Release year",
+          "variant_details": "Variant details"
         },
         "fr": {
           "isbn": "ISBN",
@@ -2143,17 +2778,27 @@
           "page_count": "Nombre de pages",
           "external_ids": "Identifiants externes",
           "retail_price": "Prix catalogue (€)",
-          "publication_date": "Date de publication",
           "links": "Liens",
-          "back_cover": "Quatrième de couverture"
+          "back_cover": "Quatrième de couverture",
+          "release_date": "Date de parution",
+          "variant": "Variante",
+          "release_year": "Année de parution",
+          "variant_details": "Précision sur la variante"
         }
       },
       "properties": {
         "isbn": {
-          "type": "string",
-          "pattern": "^97[89][0-9]{10}$",
-          "description": "ISBN-13, chiffres seuls",
-          "x-identifier": true
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^97[89][0-9]{10}$"
+          },
+          "uniqueItems": true,
+          "x-identifier": true,
+          "x-help": {
+            "fr": "13 chiffres, sans tirets. Un ISBN par réimpression du même livre ; un collector a sa propre fiche",
+            "en": "13 digits, without hyphens. One ISBN per reprint of the same book; a collector's edition has its own record"
+          }
         },
         "title": {
           "type": "object",
@@ -2171,7 +2816,8 @@
           },
           "additionalProperties": {
             "type": "string"
-          }
+          },
+          "minProperties": 1
         },
         "images": {
           "type": "object",
@@ -2225,8 +2871,12 @@
           "additionalProperties": false
         },
         "number": {
-          "type": "integer",
-          "minimum": 0
+          "type": "number",
+          "minimum": 0,
+          "x-help": {
+            "fr": "Numéro imprimé sur le tome",
+            "en": "Number printed on the volume"
+          }
         },
         "sources": {
           "type": "array",
@@ -2273,7 +2923,7 @@
           "type": "number",
           "minimum": 0
         },
-        "publication_date": {
+        "release_date": {
           "type": "string",
           "format": "date"
         },
@@ -2313,13 +2963,56 @@
           "additionalProperties": {
             "type": "string"
           }
+        },
+        "variant": {
+          "type": "string",
+          "enum": ["collector", "limited_edition", "alternate_cover", "other"],
+          "x-enum-labels": {
+            "fr": {
+              "collector": "Collector",
+              "limited_edition": "Édition limitée",
+              "alternate_cover": "Couverture alternative",
+              "other": "Autre version"
+            },
+            "en": {
+              "collector": "Collector's edition",
+              "limited_edition": "Limited edition",
+              "alternate_cover": "Alternate cover",
+              "other": "Other version"
+            }
+          },
+          "x-help": {
+            "fr": "À laisser vide pour la version courante",
+            "en": "Leave empty for the regular version"
+          }
+        },
+        "release_year": {
+          "type": "integer",
+          "minimum": 1400
+        },
+        "variant_details": {
+          "type": "string",
+          "maxLength": 100,
+          "x-help": {
+            "fr": "Ce qui distingue cette version : couverture de Boichi, exclusivité Fnac…",
+            "en": "What sets this version apart: cover by Boichi, bookshop exclusive…"
+          }
         }
       },
       "x-description": {
-        "en": "Individual physical volume",
-        "fr": "Volume physique individuel (tome, album)"
+        "fr": "Livre qu'on possède : tome, album ou roman en un seul volume",
+        "en": "Book you own: volume, album or single-volume novel"
       },
-      "additionalProperties": false
+      "additionalProperties": false,
+      "anyOf": [
+        {
+          "required": ["number"]
+        },
+        {
+          "required": ["title"]
+        }
+      ],
+      "x-unlisted": true
     }
   },
   {
@@ -2447,7 +3140,10 @@
         "nationality": {
           "type": "string",
           "pattern": "^[A-Z]{2}$",
-          "description": "ISO 3166-1 alpha-2"
+          "x-help": {
+            "fr": "Code du pays en deux lettres : FR, BE, JP…",
+            "en": "Two-letter country code: FR, BE, JP…"
+          }
         },
         "native_name": {
           "type": "string"
@@ -2463,6 +3159,11 @@
             "wikidata": {
               "type": "string",
               "pattern": "^Q[1-9][0-9]*$",
+              "x-identifier": true
+            },
+            "musicbrainz": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
               "x-identifier": true
             }
           },
@@ -2491,7 +3192,8 @@
         "en": "Person: author, writer, artist, translator, director, actor, composer…",
         "fr": "Personne : auteur, scénariste, dessinateur, traducteur, réalisateur, acteur, compositeur…"
       },
-      "additionalProperties": false
+      "additionalProperties": false,
+      "x-unlisted": true
     }
   },
   {
@@ -2570,7 +3272,10 @@
         "country": {
           "type": "string",
           "pattern": "^[A-Z]{2}$",
-          "description": "ISO 3166-1 alpha-2"
+          "x-help": {
+            "fr": "Code du pays en deux lettres : FR, BE, JP…",
+            "en": "Two-letter country code: FR, BE, JP…"
+          }
         },
         "sources": {
           "type": "array",
@@ -2651,7 +3356,8 @@
         "en": "Company: publishing house, video or game publisher, studio, manufacturer",
         "fr": "Maison d'édition, éditeur vidéo ou de jeux, studio, constructeur (Glénat, TF1 Vidéo, Nintendo…)"
       },
-      "additionalProperties": false
+      "additionalProperties": false,
+      "x-unlisted": true
     }
   },
   {
@@ -2674,7 +3380,7 @@
         "original_language",
         "form",
         "genres",
-        "first_publication_year",
+        "release_year",
         "description",
         "images",
         "links",
@@ -2688,12 +3394,12 @@
           "original_language": "Langue d'origine",
           "form": "Forme",
           "genres": "Genres",
-          "first_publication_year": "Première publication",
           "description": "Résumé",
           "images": "Images",
           "external_ids": "Identifiants externes",
           "sources": "Sources",
-          "links": "Liens"
+          "links": "Liens",
+          "release_year": "Première publication"
         },
         "en": {
           "title": "Title",
@@ -2701,12 +3407,12 @@
           "original_language": "Original language",
           "form": "Form",
           "genres": "Genres",
-          "first_publication_year": "First published",
           "description": "Summary",
           "images": "Images",
           "external_ids": "External IDs",
           "sources": "Sources",
-          "links": "Links"
+          "links": "Links",
+          "release_year": "First published"
         }
       },
       "required": ["title"],
@@ -2736,7 +3442,7 @@
         "original_language": {
           "type": "string",
           "pattern": "^[a-z]{2,3}$",
-          "description": "Code ISO 639-1 (fr, en, ja…)"
+          "x-widget": "language"
         },
         "form": {
           "type": "string",
@@ -2815,7 +3521,7 @@
             }
           }
         },
-        "first_publication_year": {
+        "release_year": {
           "type": "integer"
         },
         "description": {
@@ -2917,6 +3623,159 @@
     }
   },
   {
+    "id": "b0000000-0000-0000-0000-000000000019",
+    "name": "PublisherCollection",
+    "schema": {
+      "type": "object",
+      "x-label": "{name}",
+      "x-order": [
+        "name",
+        "website",
+        "description",
+        "images",
+        "links",
+        "external_ids",
+        "sources"
+      ],
+      "x-title": {
+        "en": "Publisher's collection",
+        "fr": "Collection d'éditeur"
+      },
+      "required": ["name"],
+      "x-labels": {
+        "en": {
+          "name": "Name",
+          "images": "Images",
+          "sources": "Sources",
+          "website": "Website",
+          "description": "Description",
+          "external_ids": "External IDs",
+          "links": "Links"
+        },
+        "fr": {
+          "name": "Nom",
+          "images": "Images",
+          "sources": "Sources",
+          "website": "Site web",
+          "description": "Description",
+          "external_ids": "Identifiants externes",
+          "links": "Liens"
+        }
+      },
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "images": {
+          "type": "object",
+          "x-widget": "image-gallery",
+          "properties": {
+            "logo": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "default_image": {
+              "type": "string"
+            }
+          },
+          "x-image-categories": {
+            "logo": {
+              "label": {
+                "fr": "Logo",
+                "en": "Logo"
+              },
+              "ratio": "1/1"
+            }
+          },
+          "additionalProperties": false
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["source"],
+            "properties": {
+              "source": {
+                "enum": ["wikidata", "bnf", "manual"],
+                "type": "string"
+              },
+              "retrieved_at": {
+                "type": "string",
+                "format": "date"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "website": {
+          "type": "string",
+          "format": "uri"
+        },
+        "description": {
+          "type": "object",
+          "x-widget": "i18n-text",
+          "properties": {
+            "en": {
+              "type": "string"
+            },
+            "fr": {
+              "type": "string"
+            }
+          },
+          "propertyNames": {
+            "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$"
+          },
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "external_ids": {
+          "type": "object",
+          "properties": {
+            "bnf_ark": {
+              "type": "string",
+              "pattern": "^ark:/12148/[a-z0-9]+$",
+              "x-identifier": true
+            },
+            "wikidata": {
+              "type": "string",
+              "pattern": "^Q[1-9][0-9]*$",
+              "x-identifier": true
+            }
+          },
+          "additionalProperties": false
+        },
+        "links": {
+          "type": "array",
+          "x-widget": "links",
+          "items": {
+            "type": "object",
+            "required": ["url"],
+            "additionalProperties": false,
+            "properties": {
+              "label": {
+                "type": "string"
+              },
+              "url": {
+                "type": "string",
+                "format": "uri"
+              }
+            }
+          }
+        }
+      },
+      "x-description": {
+        "en": "Collection a publisher gathers books or video releases in, numbered or not (Folio, la Pléiade, Label 619…)",
+        "fr": "Collection où un éditeur réunit des livres ou des éditions vidéo, numérotés ou non (Folio, la Pléiade, Label 619…)"
+      },
+      "additionalProperties": false,
+      "x-unlisted": true
+    }
+  },
+  {
     "id": "b0000000-0000-0000-0000-000000000020",
     "name": "Artist",
     "schema": {
@@ -3013,7 +3872,10 @@
         "country": {
           "type": "string",
           "pattern": "^[A-Z]{2}$",
-          "description": "ISO 3166-1 alpha-2 (XE : Europe, XW : monde)"
+          "x-help": {
+            "fr": "Code du pays en deux lettres : FR, JP… ; XE pour l'Europe, XW pour le monde entier",
+            "en": "Two-letter country code: FR, JP…; XE for Europe, XW for worldwide"
+          }
         },
         "begin_year": {
           "type": "integer"
@@ -3123,21 +3985,25 @@
           "title": "Titre",
           "primary_type": "Type",
           "secondary_types": "Précisions",
-          "first_release_year": "Première parution",
+          "release_year": "Première parution",
           "external_ids": "Identifiants externes",
           "sources": "Sources",
           "images": "Images",
-          "links": "Liens"
+          "links": "Liens",
+          "genres": "Genres",
+          "description": "Description"
         },
         "en": {
           "title": "Title",
           "primary_type": "Type",
           "secondary_types": "Secondary types",
-          "first_release_year": "First released",
+          "release_year": "First released",
           "external_ids": "External IDs",
           "sources": "Sources",
           "images": "Images",
-          "links": "Links"
+          "links": "Links",
+          "genres": "Genres",
+          "description": "Description"
         }
       },
       "x-label": "{title}",
@@ -3145,7 +4011,9 @@
         "title",
         "primary_type",
         "secondary_types",
-        "first_release_year",
+        "genres",
+        "release_year",
+        "description",
         "images",
         "links",
         "external_ids",
@@ -3154,8 +4022,22 @@
       "required": ["title"],
       "properties": {
         "title": {
-          "type": "string",
-          "minLength": 1
+          "type": "object",
+          "x-widget": "i18n-text",
+          "properties": {
+            "en": {
+              "type": "string"
+            },
+            "fr": {
+              "type": "string"
+            }
+          },
+          "propertyNames": {
+            "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$"
+          },
+          "additionalProperties": {
+            "type": "string"
+          }
         },
         "primary_type": {
           "type": "string",
@@ -3222,7 +4104,7 @@
             }
           }
         },
-        "first_release_year": {
+        "release_year": {
           "type": "integer"
         },
         "images": {
@@ -3301,6 +4183,135 @@
               }
             }
           }
+        },
+        "genres": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "enum": [
+              "rock",
+              "pop",
+              "electronic",
+              "hip_hop",
+              "jazz",
+              "classical",
+              "opera",
+              "metal",
+              "hard_rock",
+              "punk",
+              "alternative",
+              "progressive",
+              "folk",
+              "country",
+              "blues",
+              "soul",
+              "funk",
+              "rnb",
+              "disco",
+              "reggae",
+              "ska",
+              "latin",
+              "world",
+              "chanson",
+              "ambient",
+              "house",
+              "techno",
+              "trip_hop",
+              "gospel",
+              "new_age",
+              "children",
+              "other"
+            ]
+          },
+          "x-enum-labels": {
+            "fr": {
+              "rock": "Rock",
+              "pop": "Pop",
+              "electronic": "Électronique",
+              "hip_hop": "Hip-hop / rap",
+              "jazz": "Jazz",
+              "classical": "Classique",
+              "opera": "Opéra",
+              "metal": "Metal",
+              "hard_rock": "Hard rock",
+              "punk": "Punk",
+              "alternative": "Alternatif / indé",
+              "progressive": "Progressif",
+              "folk": "Folk",
+              "country": "Country",
+              "blues": "Blues",
+              "soul": "Soul",
+              "funk": "Funk",
+              "rnb": "R&B",
+              "disco": "Disco",
+              "reggae": "Reggae / dub",
+              "ska": "Ska",
+              "latin": "Musique latine",
+              "world": "Musiques du monde",
+              "chanson": "Chanson française",
+              "ambient": "Ambient",
+              "house": "House",
+              "techno": "Techno",
+              "trip_hop": "Trip-hop",
+              "gospel": "Gospel",
+              "new_age": "New age",
+              "children": "Jeunesse",
+              "other": "Autre"
+            },
+            "en": {
+              "rock": "Rock",
+              "pop": "Pop",
+              "electronic": "Electronic",
+              "hip_hop": "Hip hop / rap",
+              "jazz": "Jazz",
+              "classical": "Classical",
+              "opera": "Opera",
+              "metal": "Metal",
+              "hard_rock": "Hard rock",
+              "punk": "Punk",
+              "alternative": "Alternative / indie",
+              "progressive": "Progressive",
+              "folk": "Folk",
+              "country": "Country",
+              "blues": "Blues",
+              "soul": "Soul",
+              "funk": "Funk",
+              "rnb": "R&B",
+              "disco": "Disco",
+              "reggae": "Reggae / dub",
+              "ska": "Ska",
+              "latin": "Latin",
+              "world": "World",
+              "chanson": "French chanson",
+              "ambient": "Ambient",
+              "house": "House",
+              "techno": "Techno",
+              "trip_hop": "Trip hop",
+              "gospel": "Gospel",
+              "new_age": "New age",
+              "children": "Children",
+              "other": "Other"
+            }
+          }
+        },
+        "description": {
+          "type": "object",
+          "x-widget": "i18n-text",
+          "properties": {
+            "en": {
+              "type": "string"
+            },
+            "fr": {
+              "type": "string"
+            }
+          },
+          "propertyNames": {
+            "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$"
+          },
+          "additionalProperties": {
+            "type": "string"
+          }
         }
       }
     }
@@ -3322,49 +4333,61 @@
       "x-labels": {
         "fr": {
           "title": "Titre",
-          "format": "Support",
-          "media_count": "Disques",
+          "formats": "Supports",
+          "media_count": "Nombre de disques",
           "release_date": "Date de parution",
           "release_year": "Année",
           "country": "Pays",
           "barcode": "Code-barres",
           "catalog_number": "Référence catalogue",
-          "status": "Statut",
-          "packaging": "Conditionnement",
+          "release_status": "Statut",
+          "packaging": "Boîtier",
           "external_ids": "Identifiants externes",
           "sources": "Sources",
           "images": "Images",
-          "links": "Liens"
+          "links": "Liens",
+          "disc_size": "Diamètre du vinyle",
+          "disc_speed": "Vitesse du vinyle",
+          "disc_color": "Couleur du disque",
+          "notes": "Contenu"
         },
         "en": {
           "title": "Title",
-          "format": "Format",
-          "media_count": "Discs",
+          "formats": "Formats",
+          "media_count": "Number of discs",
           "release_date": "Release date",
           "release_year": "Year",
           "country": "Country",
           "barcode": "Barcode",
           "catalog_number": "Catalog number",
-          "status": "Status",
+          "release_status": "Status",
           "packaging": "Packaging",
           "external_ids": "External IDs",
           "sources": "Sources",
           "images": "Images",
-          "links": "Links"
+          "links": "Links",
+          "disc_size": "Vinyl size",
+          "disc_speed": "Vinyl speed",
+          "disc_color": "Disc colour",
+          "notes": "Contents"
         }
       },
       "x-label": "{title}",
       "x-order": [
         "title",
-        "format",
+        "formats",
         "media_count",
+        "disc_size",
+        "disc_speed",
+        "disc_color",
         "release_date",
         "release_year",
         "country",
         "barcode",
         "catalog_number",
-        "status",
+        "release_status",
         "packaging",
+        "notes",
         "images",
         "links",
         "external_ids",
@@ -3373,21 +4396,39 @@
       "required": ["title"],
       "properties": {
         "title": {
-          "type": "string",
-          "minLength": 1
+          "type": "object",
+          "x-widget": "i18n-text",
+          "properties": {
+            "en": {
+              "type": "string"
+            },
+            "fr": {
+              "type": "string"
+            }
+          },
+          "propertyNames": {
+            "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$"
+          },
+          "additionalProperties": {
+            "type": "string"
+          }
         },
-        "format": {
-          "type": "string",
-          "enum": [
-            "cd",
-            "vinyl",
-            "cassette",
-            "digital",
-            "sacd",
-            "dvd",
-            "blu_ray",
-            "other"
-          ],
+        "formats": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "enum": [
+              "cd",
+              "vinyl",
+              "cassette",
+              "digital",
+              "sacd",
+              "dvd",
+              "blu_ray",
+              "other"
+            ]
+          },
           "x-enum-labels": {
             "fr": {
               "cd": "CD",
@@ -3425,17 +4466,28 @@
         "country": {
           "type": "string",
           "pattern": "^[A-Z]{2}$",
-          "description": "ISO 3166-1 alpha-2 (XE : Europe, XW : monde)"
+          "x-help": {
+            "fr": "Code du pays en deux lettres : FR, JP… ; XE pour l'Europe, XW pour le monde entier",
+            "en": "Two-letter country code: FR, JP…; XE for Europe, XW for worldwide"
+          }
         },
         "barcode": {
-          "type": "string",
-          "pattern": "^[0-9]{8,14}$",
-          "x-identifier": true
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[0-9]{8,14}$"
+          },
+          "uniqueItems": true,
+          "x-identifier": true,
+          "x-help": {
+            "fr": "8 à 14 chiffres. Un code par réédition du même produit",
+            "en": "8 to 14 digits. One code per reissue of the same product"
+          }
         },
         "catalog_number": {
           "type": "string"
         },
-        "status": {
+        "release_status": {
           "type": "string",
           "enum": ["official", "promotion", "bootleg", "pseudo_release"],
           "x-enum-labels": {
@@ -3454,7 +4506,42 @@
           }
         },
         "packaging": {
-          "type": "string"
+          "type": "string",
+          "enum": [
+            "jewel_case",
+            "slim_case",
+            "digipak",
+            "cardboard",
+            "gatefold",
+            "book",
+            "keep_case",
+            "box_set",
+            "other"
+          ],
+          "x-enum-labels": {
+            "fr": {
+              "jewel_case": "Boîtier cristal",
+              "slim_case": "Boîtier fin",
+              "digipak": "Digipack",
+              "cardboard": "Pochette carton",
+              "gatefold": "Pochette ouvrante",
+              "book": "Livre-disque",
+              "keep_case": "Boîtier plastique",
+              "box_set": "Coffret",
+              "other": "Autre"
+            },
+            "en": {
+              "jewel_case": "Jewel case",
+              "slim_case": "Slim case",
+              "digipak": "Digipak",
+              "cardboard": "Cardboard sleeve",
+              "gatefold": "Gatefold",
+              "book": "Book",
+              "keep_case": "Keep case",
+              "box_set": "Box set",
+              "other": "Other"
+            }
+          }
         },
         "images": {
           "type": "object",
@@ -3553,8 +4640,51 @@
               }
             }
           }
+        },
+        "disc_size": {
+          "type": "string",
+          "enum": ["7", "10", "12"],
+          "x-enum-labels": {
+            "fr": {
+              "7": "7 pouces (17 cm)",
+              "10": "10 pouces (25 cm)",
+              "12": "12 pouces (30 cm)"
+            },
+            "en": {
+              "7": "7 inches",
+              "10": "10 inches",
+              "12": "12 inches"
+            }
+          }
+        },
+        "disc_speed": {
+          "type": "string",
+          "enum": ["33", "45", "78"],
+          "x-enum-labels": {
+            "fr": {
+              "33": "33 tours",
+              "45": "45 tours",
+              "78": "78 tours"
+            },
+            "en": {
+              "33": "33 rpm",
+              "45": "45 rpm",
+              "78": "78 rpm"
+            }
+          }
+        },
+        "disc_color": {
+          "type": "string"
+        },
+        "notes": {
+          "type": "string",
+          "x-help": {
+            "fr": "Livret, poster… ; pour un coffret, ce que porte chaque disque",
+            "en": "Booklet, poster…; for a box set, what each disc holds"
+          }
         }
-      }
+      },
+      "x-unlisted": true
     }
   },
   {
@@ -3601,13 +4731,26 @@
       "required": ["title"],
       "properties": {
         "title": {
-          "type": "string",
-          "minLength": 1
+          "type": "object",
+          "x-widget": "i18n-text",
+          "properties": {
+            "en": {
+              "type": "string"
+            },
+            "fr": {
+              "type": "string"
+            }
+          },
+          "propertyNames": {
+            "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$"
+          },
+          "additionalProperties": {
+            "type": "string"
+          }
         },
         "length": {
           "type": "integer",
-          "minimum": 0,
-          "description": "Durée en secondes"
+          "minimum": 0
         },
         "isrc": {
           "type": "string"
@@ -3659,7 +4802,8 @@
             }
           }
         }
-      }
+      },
+      "x-unlisted": true
     }
   },
   {
@@ -3712,7 +4856,10 @@
         "country": {
           "type": "string",
           "pattern": "^[A-Z]{2}$",
-          "description": "ISO 3166-1 alpha-2 (XE : Europe, XW : monde)"
+          "x-help": {
+            "fr": "Code du pays en deux lettres : FR, JP… ; XE pour l'Europe, XW pour le monde entier",
+            "en": "Two-letter country code: FR, JP…; XE for Europe, XW for worldwide"
+          }
         },
         "disambiguation": {
           "type": "string"
@@ -3764,7 +4911,8 @@
             }
           }
         }
-      }
+      },
+      "x-unlisted": true
     }
   },
   {
@@ -3878,8 +5026,7 @@
         },
         "duration": {
           "type": "integer",
-          "minimum": 1,
-          "description": "Durée en minutes"
+          "minimum": 1
         },
         "countries": {
           "type": "array",
@@ -3888,12 +5035,15 @@
             "type": "string",
             "pattern": "^[A-Z]{2}$"
           },
-          "description": "Pays d'origine (ISO 3166-1 alpha-2)"
+          "x-help": {
+            "fr": "Codes des pays en deux lettres : FR, BE, JP…",
+            "en": "Two-letter country codes: FR, BE, JP…"
+          }
         },
         "original_language": {
           "type": "string",
           "pattern": "^[a-z]{2,3}$",
-          "description": "Code ISO 639-1 (fr, en, ja…), à défaut ISO 639-2"
+          "x-widget": "language"
         },
         "genres": {
           "type": "array",
@@ -4126,7 +5276,8 @@
           "external_ids": "Identifiants externes",
           "sources": "Sources",
           "images": "Images",
-          "links": "Liens"
+          "links": "Liens",
+          "kind": "Nature"
         },
         "en": {
           "title": "Title",
@@ -4139,13 +5290,15 @@
           "external_ids": "External IDs",
           "sources": "Sources",
           "images": "Images",
-          "links": "Links"
+          "links": "Links",
+          "kind": "Kind"
         }
       },
       "x-label": "{title}",
       "x-order": [
         "title",
         "original_title",
+        "kind",
         "release_year",
         "genres",
         "game_modes",
@@ -4432,6 +5585,38 @@
               }
             }
           }
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "original",
+            "expansion",
+            "enhanced",
+            "remaster",
+            "remake",
+            "port",
+            "compilation"
+          ],
+          "x-enum-labels": {
+            "fr": {
+              "original": "Jeu original",
+              "expansion": "Extension",
+              "enhanced": "Version enrichie",
+              "remaster": "Remaster",
+              "remake": "Remake",
+              "port": "Portage",
+              "compilation": "Compilation"
+            },
+            "en": {
+              "original": "Original game",
+              "expansion": "Expansion",
+              "enhanced": "Enhanced version",
+              "remaster": "Remaster",
+              "remake": "Remake",
+              "port": "Port",
+              "compilation": "Compilation"
+            }
+          }
         }
       }
     }
@@ -4457,14 +5642,16 @@
           "edition": "Édition",
           "release_year": "Année",
           "pegi": "PEGI",
-          "ean": "EAN",
+          "barcode": "Code-barres",
           "languages": "Langues",
           "notes": "Contenu",
           "external_ids": "Identifiants externes",
           "sources": "Sources",
           "images": "Images",
           "links": "Liens",
-          "back_cover": "Texte au dos"
+          "back_cover": "Texte au dos",
+          "release_date": "Date de sortie",
+          "region": "Zone"
         },
         "en": {
           "title": "Title",
@@ -4472,24 +5659,28 @@
           "edition": "Edition",
           "release_year": "Year",
           "pegi": "PEGI",
-          "ean": "EAN",
+          "barcode": "Barcode",
           "languages": "Languages",
           "notes": "Contents",
           "external_ids": "External IDs",
           "sources": "Sources",
           "images": "Images",
           "links": "Links",
-          "back_cover": "Back cover text"
+          "back_cover": "Back cover text",
+          "release_date": "Release date",
+          "region": "Region"
         }
       },
       "x-label": "{title}",
       "x-order": [
         "title",
         "format",
+        "region",
         "edition",
         "release_year",
+        "release_date",
         "pegi",
-        "ean",
+        "barcode",
         "languages",
         "notes",
         "back_cover",
@@ -4501,8 +5692,22 @@
       "required": ["title"],
       "properties": {
         "title": {
-          "type": "string",
-          "minLength": 1
+          "type": "object",
+          "x-widget": "i18n-text",
+          "properties": {
+            "en": {
+              "type": "string"
+            },
+            "fr": {
+              "type": "string"
+            }
+          },
+          "propertyNames": {
+            "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$"
+          },
+          "additionalProperties": {
+            "type": "string"
+          }
         },
         "format": {
           "type": "string",
@@ -4535,7 +5740,10 @@
         },
         "edition": {
           "type": "string",
-          "description": "Mention d'édition : collector, édition limitée…"
+          "x-help": {
+            "fr": "Mention d'édition : collector, édition limitée…",
+            "en": "Edition statement: collector's, limited edition…"
+          }
         },
         "release_year": {
           "type": "integer",
@@ -4561,10 +5769,18 @@
             }
           }
         },
-        "ean": {
-          "type": "string",
-          "pattern": "^[0-9]{8,14}$",
-          "x-identifier": true
+        "barcode": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[0-9]{8,14}$"
+          },
+          "uniqueItems": true,
+          "x-identifier": true,
+          "x-help": {
+            "fr": "8 à 14 chiffres. Un code par réédition du même produit",
+            "en": "8 to 14 digits. One code per reissue of the same product"
+          }
         },
         "languages": {
           "type": "array",
@@ -4572,11 +5788,15 @@
           "items": {
             "type": "string",
             "pattern": "^[a-z]{2,3}$"
-          }
+          },
+          "x-widget": "language"
         },
         "notes": {
           "type": "string",
-          "description": "Contenu, matériel d'accompagnement"
+          "x-help": {
+            "fr": "Ce que contient la boîte : manuel, carte, figurine…",
+            "en": "What the box contains: manual, map, figurine…"
+          }
         },
         "images": {
           "type": "object",
@@ -4694,8 +5914,33 @@
           "additionalProperties": {
             "type": "string"
           }
+        },
+        "release_date": {
+          "type": "string",
+          "format": "date"
+        },
+        "region": {
+          "type": "string",
+          "enum": ["pal", "ntsc_u", "ntsc_j", "region_free", "other"],
+          "x-enum-labels": {
+            "fr": {
+              "pal": "PAL (Europe)",
+              "ntsc_u": "NTSC-U (Amérique du Nord)",
+              "ntsc_j": "NTSC-J (Japon)",
+              "region_free": "Toutes zones",
+              "other": "Autre"
+            },
+            "en": {
+              "pal": "PAL (Europe)",
+              "ntsc_u": "NTSC-U (North America)",
+              "ntsc_j": "NTSC-J (Japan)",
+              "region_free": "Region free",
+              "other": "Other"
+            }
+          }
         }
-      }
+      },
+      "x-unlisted": true
     }
   },
   {
@@ -4863,7 +6108,8 @@
             }
           }
         }
-      }
+      },
+      "x-unlisted": true
     }
   },
   {
@@ -4871,28 +6117,34 @@
     "name": "broadcast_on",
     "schema": {
       "type": "object",
-      "x-order": ["broadcast_start_year"],
+      "x-order": ["start_year", "end_year"],
       "x-title": {
         "en": "Broadcast on",
         "fr": "Diffusée sur"
       },
       "x-labels": {
-        "en": {
-          "broadcast_start_year": "Broadcast Start Year"
-        },
         "fr": {
-          "broadcast_start_year": "Année de début de diffusion"
+          "start_year": "Début de diffusion",
+          "end_year": "Fin de diffusion"
+        },
+        "en": {
+          "start_year": "First aired",
+          "end_year": "Last aired"
         }
       },
       "properties": {
-        "broadcast_start_year": {
+        "start_year": {
+          "type": "integer",
+          "minimum": 1900
+        },
+        "end_year": {
           "type": "integer",
           "minimum": 1900
         }
       },
       "x-description": {
-        "en": "Series broadcast through a medium",
-        "fr": "Série diffusée via un mode de diffusion"
+        "fr": "Chaîne ou plateforme qui diffuse la série",
+        "en": "Channel or platform showing the series"
       },
       "additionalProperties": false
     }
@@ -4902,16 +6154,32 @@
     "name": "contains_season",
     "schema": {
       "type": "object",
+      "x-order": ["order"],
+      "x-sort": ["order"],
       "x-title": {
-        "en": "Contains season",
-        "fr": "Contient la saison"
+        "fr": "Contient la saison",
+        "en": "Contains season"
       },
-      "properties": {},
+      "x-labels": {
+        "fr": {
+          "order": "Ordre"
+        },
+        "en": {
+          "order": "Order"
+        }
+      },
+      "properties": {
+        "order": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
       "x-description": {
-        "en": "Broadcast contains a season",
-        "fr": "Diffusion contient une saison"
+        "fr": "Une série, ou un autre ordre de ses épisodes, contient une saison",
+        "en": "A series, or another order of its episodes, contains a season"
       },
-      "additionalProperties": false
+      "additionalProperties": false,
+      "x-completeness": true
     }
   },
   {
@@ -4919,29 +6187,49 @@
     "name": "contains_episode",
     "schema": {
       "type": "object",
-      "x-order": ["order"],
-      "x-sort": ["order"],
+      "x-order": ["number", "part", "number_end"],
+      "x-sort": ["number", "part"],
       "x-title": {
-        "en": "Contains episode",
-        "fr": "Contient l'épisode"
+        "fr": "Contient l'épisode",
+        "en": "Contains episode"
       },
       "x-labels": {
-        "en": {
-          "order": "Order"
-        },
         "fr": {
-          "order": "Ordre"
+          "number": "Numéro",
+          "part": "Partie",
+          "number_end": "Dernier numéro"
+        },
+        "en": {
+          "number": "Number",
+          "part": "Part",
+          "number_end": "Last number"
         }
       },
       "properties": {
-        "order": {
+        "number": {
           "type": "integer",
-          "minimum": 1
+          "minimum": 0
+        },
+        "part": {
+          "type": "integer",
+          "minimum": 1,
+          "x-help": {
+            "fr": "Pour des épisodes réunis en un seul : même numéro, parties 1 et 2",
+            "en": "For episodes joined into one: same number, parts 1 and 2"
+          }
+        },
+        "number_end": {
+          "type": "integer",
+          "minimum": 1,
+          "x-help": {
+            "fr": "Pour un épisode double qui occupe plusieurs numéros : le dernier",
+            "en": "For a double episode that takes several numbers: the last one"
+          }
         }
       },
       "x-description": {
-        "en": "Season contains an episode",
-        "fr": "Saison contient un épisode"
+        "fr": "Une saison contient un épisode, dans l'ordre de première diffusion",
+        "en": "A season contains an episode, in first broadcast order"
       },
       "additionalProperties": false,
       "x-completeness": true
@@ -5011,11 +6299,80 @@
         }
       },
       "x-description": {
-        "en": "DVD includes an episode",
-        "fr": "DVD inclut un épisode"
+        "fr": "Une édition vidéo (coffret, DVD…) inclut un épisode",
+        "en": "A video release (box set, DVD…) includes an episode"
       },
       "additionalProperties": false,
       "x-completeness": true
+    }
+  },
+  {
+    "id": "c0000000-0000-0000-0000-000000000006",
+    "name": "ordered_as",
+    "schema": {
+      "type": "object",
+      "x-title": {
+        "fr": "Autre ordre",
+        "en": "Other order"
+      },
+      "x-description": {
+        "fr": "Une série a un autre ordre d'épisodes : DVD, streaming, numérotation absolue…",
+        "en": "A series has another episode order: DVD, streaming, absolute numbering…"
+      },
+      "properties": {},
+      "additionalProperties": false
+    }
+  },
+  {
+    "id": "c0000000-0000-0000-0000-000000000007",
+    "name": "arranges_episode",
+    "schema": {
+      "type": "object",
+      "x-order": ["number", "part", "number_end"],
+      "x-sort": ["number", "part"],
+      "x-title": {
+        "fr": "Range l'épisode",
+        "en": "Arranges episode"
+      },
+      "x-labels": {
+        "fr": {
+          "number": "Numéro",
+          "part": "Partie",
+          "number_end": "Dernier numéro"
+        },
+        "en": {
+          "number": "Number",
+          "part": "Part",
+          "number_end": "Last number"
+        }
+      },
+      "properties": {
+        "number": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "part": {
+          "type": "integer",
+          "minimum": 1,
+          "x-help": {
+            "fr": "Pour des épisodes réunis en un seul : même numéro, parties 1 et 2",
+            "en": "For episodes joined into one: same number, parts 1 and 2"
+          }
+        },
+        "number_end": {
+          "type": "integer",
+          "minimum": 1,
+          "x-help": {
+            "fr": "Pour un épisode double qui occupe plusieurs numéros : le dernier",
+            "en": "For a double episode that takes several numbers: the last one"
+          }
+        }
+      },
+      "x-description": {
+        "fr": "Un autre ordre, ou une de ses saisons, range un épisode déjà contenu dans sa saison de référence",
+        "en": "Another order, or one of its seasons, arranges an episode already contained in its reference season"
+      },
+      "additionalProperties": false
     }
   },
   {
@@ -5084,71 +6441,6 @@
     }
   },
   {
-    "id": "c0000000-0000-0000-0000-000000000012",
-    "name": "created_by",
-    "schema": {
-      "type": "object",
-      "x-order": ["roles"],
-      "x-title": {
-        "en": "Created by",
-        "fr": "Créée par"
-      },
-      "x-description": {
-        "fr": "Œuvre ou édition créée par une personne (rôles)",
-        "en": "Work or edition created by a person (roles)"
-      },
-      "required": ["roles"],
-      "x-labels": {
-        "en": {
-          "roles": "Roles"
-        },
-        "fr": {
-          "roles": "Rôles"
-        }
-      },
-      "properties": {
-        "roles": {
-          "type": "array",
-          "items": {
-            "enum": [
-              "author",
-              "writer",
-              "artist",
-              "colorist",
-              "translator",
-              "illustrator",
-              "preface"
-            ],
-            "type": "string"
-          },
-          "minItems": 1,
-          "uniqueItems": true,
-          "x-enum-labels": {
-            "en": {
-              "artist": "Artist",
-              "author": "Author",
-              "writer": "Writer",
-              "colorist": "Colorist",
-              "translator": "Translator",
-              "illustrator": "Illustrator",
-              "preface": "Preface"
-            },
-            "fr": {
-              "artist": "Dessinateur",
-              "author": "Auteur",
-              "writer": "Scénariste",
-              "colorist": "Coloriste",
-              "translator": "Traducteur",
-              "illustrator": "Illustrateur",
-              "preface": "Préfacier"
-            }
-          }
-        }
-      },
-      "additionalProperties": false
-    }
-  },
-  {
     "id": "c0000000-0000-0000-0000-000000000013",
     "name": "published_as",
     "schema": {
@@ -5160,23 +6452,6 @@
       "x-description": {
         "fr": "Œuvre publiée sous forme d'une édition",
         "en": "Work published as an edition"
-      },
-      "properties": {},
-      "additionalProperties": false
-    }
-  },
-  {
-    "id": "c0000000-0000-0000-0000-000000000014",
-    "name": "edited_by",
-    "schema": {
-      "type": "object",
-      "x-title": {
-        "en": "Edited by",
-        "fr": "Éditée par"
-      },
-      "x-description": {
-        "fr": "Édition publiée par une maison d'édition",
-        "en": "Edition published by a publisher"
       },
       "properties": {},
       "additionalProperties": false
@@ -5207,7 +6482,7 @@
       },
       "properties": {
         "order": {
-          "type": "integer",
+          "type": "number",
           "minimum": 0
         }
       },
@@ -5226,8 +6501,8 @@
         "fr": "Adaptée en"
       },
       "x-description": {
-        "fr": "Œuvre adaptée en anime, en film…",
-        "en": "Work adapted as an anime, a film…"
+        "fr": "Œuvre adaptée en une autre : roman en film, manga en série, série en jeu…",
+        "en": "Work adapted as another one: novel as a film, manga as a series, series as a game…"
       },
       "x-labels": {
         "en": {
@@ -5239,18 +6514,16 @@
       },
       "properties": {
         "adaptation_type": {
-          "enum": ["anime", "film", "ova", "live_action"],
+          "enum": ["anime", "live_action", "ova"],
           "type": "string",
           "x-enum-labels": {
             "en": {
               "ova": "OVA",
-              "film": "Film",
               "anime": "Anime",
               "live_action": "Live action"
             },
             "fr": {
               "ova": "OAV",
-              "film": "Film",
               "anime": "Anime",
               "live_action": "Prises de vues réelles"
             }
@@ -5258,6 +6531,60 @@
         }
       },
       "additionalProperties": false
+    }
+  },
+  {
+    "id": "c0000000-0000-0000-0000-000000000017",
+    "name": "soundtrack_of",
+    "schema": {
+      "type": "object",
+      "additionalProperties": false,
+      "x-title": {
+        "fr": "Bande originale de",
+        "en": "Soundtrack of"
+      },
+      "x-description": {
+        "fr": "Album qui est la bande originale d'un film, d'une série ou d'un jeu",
+        "en": "Album that is the soundtrack of a film, a series or a game"
+      },
+      "properties": {}
+    }
+  },
+  {
+    "id": "c0000000-0000-0000-0000-000000000018",
+    "name": "contains_publication",
+    "schema": {
+      "type": "object",
+      "x-order": ["order"],
+      "x-sort": ["order"],
+      "x-title": {
+        "en": "Contains publication",
+        "fr": "Contient la publication"
+      },
+      "x-description": {
+        "fr": "Une collection d'éditeur contient un tome ou une édition vidéo",
+        "en": "A publisher's collection contains a volume or a video release"
+      },
+      "x-labels": {
+        "en": {
+          "order": "Number"
+        },
+        "fr": {
+          "order": "Numéro"
+        }
+      },
+      "properties": {
+        "order": {
+          "type": "number",
+          "minimum": 0,
+          "x-help": {
+            "fr": "Numéro imprimé dans la collection ; vide si elle n'est pas numérotée",
+            "en": "Number printed in the collection; empty when it has none"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "x-completeness": true
     }
   },
   {
@@ -5271,8 +6598,8 @@
         "en": "Performed by"
       },
       "x-description": {
-        "fr": "Album, édition ou piste interprété par un artiste",
-        "en": "Album, release or track performed by an artist"
+        "fr": "Album, édition ou piste interprété par un artiste : un groupe, ou une personne déjà créditée ailleurs",
+        "en": "Album, release or track performed by an artist: a band, or a person already credited elsewhere"
       },
       "x-order": ["credited_as"],
       "properties": {
@@ -5321,32 +6648,35 @@
         "fr": "Une édition contient une piste",
         "en": "A release contains a track"
       },
-      "x-order": ["order", "disc", "position"],
-      "x-sort": ["disc", "position"],
+      "x-order": ["disc", "track", "printed_number"],
+      "x-sort": ["disc", "track"],
       "properties": {
-        "order": {
-          "type": "integer",
-          "minimum": 1
-        },
         "disc": {
           "type": "integer",
           "minimum": 1
         },
-        "position": {
+        "track": {
           "type": "integer",
           "minimum": 1
+        },
+        "printed_number": {
+          "type": "string",
+          "x-help": {
+            "fr": "S'il diffère du rang : A1, B2 sur un vinyle",
+            "en": "If it differs from the position: A1, B2 on a vinyl record"
+          }
         }
       },
       "x-labels": {
         "fr": {
-          "order": "Ordre",
           "disc": "Disque",
-          "position": "Piste"
+          "track": "Piste",
+          "printed_number": "Numéro imprimé"
         },
         "en": {
-          "order": "Order",
           "disc": "Disc",
-          "position": "Track"
+          "track": "Track",
+          "printed_number": "Printed number"
         }
       },
       "x-completeness": true
@@ -5369,7 +6699,11 @@
       "x-order": ["catalog_number"],
       "properties": {
         "catalog_number": {
-          "type": "string"
+          "type": "string",
+          "x-help": {
+            "fr": "Si elle diffère de celle de l'édition",
+            "en": "If it differs from the edition's"
+          }
         }
       },
       "x-labels": {
@@ -5389,12 +6723,12 @@
       "type": "object",
       "additionalProperties": false,
       "x-title": {
-        "fr": "Au générique",
-        "en": "Credited"
+        "fr": "Crédits",
+        "en": "Credits"
       },
       "x-description": {
-        "fr": "Créateur, réalisateur, scénariste, acteur, compositeur… d'un film ou d'une série",
-        "en": "Creator, director, screenwriter, actor, composer… of a film or a series"
+        "fr": "Auteur, scénariste, dessinateur, traducteur, réalisateur, compositeur… d'une œuvre, d'une édition ou d'un tome : une personne, ou un groupe",
+        "en": "Author, writer, artist, translator, director, composer… of a work, an edition or a volume: a person, or a band"
       },
       "x-order": ["roles", "character", "order"],
       "x-sort": ["order"],
@@ -5406,36 +6740,66 @@
           "items": {
             "type": "string",
             "enum": [
+              "author",
+              "writer",
+              "artist",
+              "inker",
+              "colorist",
+              "letterer",
+              "cover_artist",
+              "illustrator",
+              "translator",
+              "preface",
               "creator",
               "director",
-              "screenwriter",
               "actor",
               "composer",
+              "lyricist",
               "cinematographer",
-              "producer",
-              "editor"
+              "film_editor",
+              "producer"
             ]
           },
           "x-enum-labels": {
             "fr": {
+              "author": "Auteur",
+              "writer": "Scénario",
+              "artist": "Dessin",
+              "inker": "Encrage",
+              "colorist": "Couleurs",
+              "letterer": "Lettrage",
+              "cover_artist": "Couverture",
+              "illustrator": "Illustration",
+              "translator": "Traduction",
+              "preface": "Préface",
               "creator": "Création",
               "director": "Réalisation",
-              "screenwriter": "Scénario",
               "actor": "Interprétation",
               "composer": "Musique",
+              "lyricist": "Paroles",
               "cinematographer": "Image",
-              "producer": "Production",
-              "editor": "Montage"
+              "film_editor": "Montage",
+              "producer": "Production"
             },
             "en": {
+              "author": "Author",
+              "writer": "Writer",
+              "artist": "Artist",
+              "inker": "Inker",
+              "colorist": "Colorist",
+              "letterer": "Letterer",
+              "cover_artist": "Cover artist",
+              "illustrator": "Illustrator",
+              "translator": "Translator",
+              "preface": "Preface",
               "creator": "Creator",
               "director": "Director",
-              "screenwriter": "Screenwriter",
               "actor": "Actor",
               "composer": "Composer",
+              "lyricist": "Lyrics",
               "cinematographer": "Cinematographer",
-              "producer": "Producer",
-              "editor": "Editor"
+              "film_editor": "Film editor",
+              "producer": "Producer"
             }
           },
           "minItems": 1
@@ -5452,7 +6816,7 @@
         "fr": {
           "roles": "Rôles",
           "character": "Personnage",
-          "order": "Ordre au générique"
+          "order": "Ordre dans les crédits"
         },
         "en": {
           "roles": "Roles",
@@ -5469,12 +6833,12 @@
       "type": "object",
       "additionalProperties": false,
       "x-title": {
-        "fr": "Publiée par",
+        "fr": "Publié par",
         "en": "Published by"
       },
       "x-description": {
-        "fr": "Éditeur ou distributeur d'une édition vidéo",
-        "en": "Publisher or distributor of a video release"
+        "fr": "Éditeur, distributeur, développeur ou constructeur d'une édition, d'une collection d'éditeur, d'un jeu ou d'une plateforme",
+        "en": "Publisher, distributor, developer or manufacturer of an edition, a publisher's collection, a game or a platform"
       },
       "x-order": ["roles"],
       "properties": {
@@ -5483,18 +6847,23 @@
           "uniqueItems": true,
           "items": {
             "type": "string",
-            "enum": ["publisher", "distributor"]
+            "enum": ["publisher", "distributor", "developer", "manufacturer"]
           },
           "x-enum-labels": {
             "fr": {
-              "publisher": "Éditeur",
-              "distributor": "Distributeur"
+              "publisher": "Édition",
+              "distributor": "Distribution",
+              "developer": "Développement",
+              "manufacturer": "Fabrication"
             },
             "en": {
               "publisher": "Publisher",
-              "distributor": "Distributor"
+              "distributor": "Distributor",
+              "developer": "Developer",
+              "manufacturer": "Manufacturer"
             }
-          }
+          },
+          "minItems": 1
         }
       },
       "x-labels": {
@@ -5504,7 +6873,8 @@
         "en": {
           "roles": "Roles"
         }
-      }
+      },
+      "required": ["roles"]
     }
   },
   {
@@ -5521,7 +6891,22 @@
         "fr": "Jeu paru dans une édition",
         "en": "Game released as an edition"
       },
-      "properties": {}
+      "properties": {
+        "order": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "x-order": ["order"],
+      "x-sort": ["order"],
+      "x-labels": {
+        "fr": {
+          "order": "Rang dans la compilation"
+        },
+        "en": {
+          "order": "Rank in the compilation"
+        }
+      }
     }
   },
   {
@@ -5543,53 +6928,36 @@
   },
   {
     "id": "c0000000-0000-0000-0000-000000000042",
-    "name": "produced_by",
+    "name": "extended_by",
     "schema": {
       "type": "object",
       "additionalProperties": false,
       "x-title": {
-        "fr": "Produit par",
-        "en": "Produced by"
+        "fr": "Complété par",
+        "en": "Extended by"
       },
       "x-description": {
-        "fr": "Développeur, éditeur, distributeur ou constructeur",
-        "en": "Developer, publisher, distributor or manufacturer"
+        "fr": "Jeu complété par une extension ou un contenu additionnel",
+        "en": "Game extended by an expansion or downloadable content"
       },
-      "x-order": ["roles"],
-      "required": ["roles"],
-      "properties": {
-        "roles": {
-          "type": "array",
-          "uniqueItems": true,
-          "items": {
-            "type": "string",
-            "enum": ["developer", "publisher", "distributor", "manufacturer"]
-          },
-          "x-enum-labels": {
-            "fr": {
-              "developer": "Développement",
-              "publisher": "Édition",
-              "distributor": "Distribution",
-              "manufacturer": "Fabrication"
-            },
-            "en": {
-              "developer": "Developer",
-              "publisher": "Publisher",
-              "distributor": "Distributor",
-              "manufacturer": "Manufacturer"
-            }
-          },
-          "minItems": 1
-        }
+      "properties": {}
+    }
+  },
+  {
+    "id": "c0000000-0000-0000-0000-000000000043",
+    "name": "reworked_as",
+    "schema": {
+      "type": "object",
+      "additionalProperties": false,
+      "x-title": {
+        "fr": "Repris en",
+        "en": "Reworked as"
       },
-      "x-labels": {
-        "fr": {
-          "roles": "Rôles"
-        },
-        "en": {
-          "roles": "Roles"
-        }
-      }
+      "x-description": {
+        "fr": "Jeu repris en une nouvelle version : remaster, remake, portage… (la nature est sur le jeu cible)",
+        "en": "Game reworked as a new version: remaster, remake, port… (the kind is on the target game)"
+      },
+      "properties": {}
     }
   },
   {
@@ -5600,6 +6968,7 @@
       "x-lendable": true,
       "x-order": [
         "condition",
+        "printing",
         "purchase_price",
         "estimated_value",
         "acquisition_date",
@@ -5615,14 +6984,16 @@
           "purchase_price": "Purchase Price (per Copy)",
           "acquisition_date": "Acquisition Date",
           "photos": "Photos of the copy",
-          "estimated_value": "Estimated Value (per Copy)"
+          "estimated_value": "Estimated Value (per Copy)",
+          "printing": "Printing"
         },
         "fr": {
           "condition": "État physique",
           "purchase_price": "Prix d'achat (unitaire)",
           "acquisition_date": "Date d'acquisition",
           "photos": "Photos de l'exemplaire",
-          "estimated_value": "Valeur estimée (unitaire)"
+          "estimated_value": "Valeur estimée (unitaire)",
+          "printing": "Tirage"
         }
       },
       "properties": {
@@ -5684,6 +7055,14 @@
           "type": "number",
           "minimum": 0,
           "x-private": true
+        },
+        "printing": {
+          "type": "string",
+          "maxLength": 100,
+          "x-help": {
+            "fr": "Tirage de cet exemplaire : « 3e tirage, 2019 », ou l'ISBN lu au dos",
+            "en": "Printing of this copy: “3rd printing, 2019”, or the ISBN on its back"
+          }
         }
       },
       "x-description": {
@@ -5717,8 +7096,7 @@
         "progress": {
           "type": "integer",
           "maximum": 100,
-          "minimum": 0,
-          "description": "Percentage"
+          "minimum": 0
         },
         "watched_at": {
           "type": "string",
@@ -6048,6 +7426,45 @@
       "x-title": {
         "en": "Game review",
         "fr": "Avis de jeu"
+      }
+    }
+  },
+  {
+    "id": "f1000000-0000-0000-0000-000000000008",
+    "name": "SagaReview",
+    "schema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "story": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10
+        },
+        "coherence": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10
+        }
+      },
+      "x-order": ["story", "coherence"],
+      "x-labels": {
+        "fr": {
+          "story": "Histoire",
+          "coherence": "Cohérence"
+        },
+        "en": {
+          "story": "Story",
+          "coherence": "Consistency"
+        }
+      },
+      "x-title": {
+        "fr": "Avis de saga",
+        "en": "Saga review"
+      },
+      "x-description": {
+        "fr": "Critères d'une saga, tous domaines confondus",
+        "en": "Criteria of a saga, whatever its domain"
       }
     }
   }

@@ -12,32 +12,24 @@ import {
   vi,
 } from "vitest";
 import { createMemoryHistory, createRouter } from "vue-router";
-import type { OfflineSnapshot } from "@/api/types";
+import type { OfflineSnapshot, User } from "@/api/types";
+import { useAuthStore } from "@/stores/auth";
+import { fakeIndexedDB } from "../../tests/indexedDB";
 import { useOfflineStore } from "@/stores/offline";
 import fixtures from "../../tests/fixtures/seed-schemas.json";
 import OfflineView from "./OfflineView.vue";
 
-const api = vi.hoisted(() => ({ snapshot: vi.fn() }));
+const api = vi.hoisted(() => ({
+  snapshot: vi.fn(),
+  setEnabled: vi.fn(),
+  me: vi.fn(),
+}));
 vi.mock("@/api/client", () => ({
   offlineApi: api,
+  authApi: { me: api.me },
   extractApiError: () => ({ message: "" }),
 }));
 
-/** IndexedDB réduite à ce que lib/offlineDb.ts emploie : un magasin clé → valeur. */
-function fakeIndexedDB(data: Map<string, unknown>) {
-  const request = (result: unknown) => {
-    const req: { result: unknown; onsuccess?: () => void } = { result };
-    queueMicrotask(() => req.onsuccess?.());
-    return req;
-  };
-  const store = {
-    get: (key: string) => request(data.get(key)),
-    put: (value: unknown, key: string) => request(void data.set(key, value)),
-    clear: () => request(data.clear()),
-  };
-  const db = { transaction: () => ({ objectStore: () => store }) };
-  return { open: () => request(db) };
-}
 // lib/offlineDb.ts garde la base ouverte : une seule fausse base pour tout le fichier.
 const stored = new Map<string, unknown>();
 
@@ -99,10 +91,17 @@ function snapshot(over: Partial<OfflineSnapshot> = {}): OfflineSnapshot {
   } as unknown as OfflineSnapshot;
 }
 
+/** Le membre connecté, qui a demandé la copie (audit C-029) sauf mention contraire. */
+const member = (offline_copy = true) => ({ id: USER, offline_copy }) as User;
+
 /** La copie gardée sur l'appareil, relue comme au démarrage de l'application. */
 async function keep(snap: OfflineSnapshot | null) {
   if (snap) stored.set("snapshot", snap);
-  await useOfflineStore().load();
+  useAuthStore().user = member();
+  // La synchro d'entrée échoue sans bruit ; chaque test prépare la sienne.
+  api.snapshot.mockRejectedValueOnce(new Error("pas de réponse préparée"));
+  await useOfflineStore().follow(true);
+  api.snapshot.mockReset();
 }
 
 async function mountView() {
@@ -144,7 +143,7 @@ describe("OfflineView", () => {
   });
   beforeEach(() => {
     setActivePinia(createPinia());
-    api.snapshot.mockReset();
+    Object.values(api).forEach((m) => m.mockReset());
     stored.clear();
     // Session ouverte sur l'appareil : son compte reconnaît le propriétaire de la copie (audit S-012, Phase 8 lot 5b).
     localStorage.setItem("colec-session", USER);
@@ -257,11 +256,38 @@ describe("OfflineView", () => {
     );
     const w = await mountView();
     expect(w.text()).toContain(
-      "Aucune copie hors ligne : ouvrez l'application une fois avec du réseau pour la constituer.",
+      "Aucune copie hors ligne sur cet appareil : demandez-la dans Mon profil, puis ouvrez l'application une fois avec du réseau.",
     );
     expect(w.text()).toContain("Pas encore de copie sur cet appareil");
     expect(w.find("ul").exists()).toBe(false);
     expect(stored.has("snapshot")).toBe(false);
+  });
+
+  // Audit C-029 : la copie se demande ; la page le propose au lieu de la dire absente.
+  it("non demandée, la page propose de la demander, sans bouton de synchronisation", async () => {
+    useAuthStore().user = member(false);
+    const w = await mountView();
+    expect(w.find('[data-test="sync"]').exists()).toBe(false);
+    expect(w.text()).not.toContain("Couvertures hors ligne");
+    api.setEnabled.mockResolvedValue(undefined);
+    await w.get('[data-test="offline-copy"] .el-switch').trigger("click");
+    await flushPromises();
+    expect(api.setEnabled).toHaveBeenCalledWith(true);
+    expect(w.find('[data-test="sync"]').exists()).toBe(true);
+    expect(w.text()).toContain("Couvertures hors ligne");
+  });
+
+  // Audit S-036 : page ouverte pendant une panne du serveur, sans copie : « Réessayer » relit le compte.
+  it("sans copie ni compte lu, « Réessayer » relit le compte et rouvre l'application", async () => {
+    useOfflineStore().reachable = false;
+    api.me.mockResolvedValue(member(false));
+    const w = await mountView();
+    await w.get('[data-test="sync"]').trigger("click");
+    await flushPromises();
+    expect(api.me).toHaveBeenCalledOnce();
+    expect(useOfflineStore().reachable).toBe(true);
+    expect(api.snapshot).not.toHaveBeenCalled();
+    expect(w.text()).toContain("En ligne");
   });
 
   it("synchronise à la demande et affiche la nouvelle copie", async () => {

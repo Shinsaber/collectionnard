@@ -4,6 +4,7 @@
     v-model="visible"
     :title="t('loans.lendTitle', { label })"
     width="32rem"
+    :before-close="guard.beforeClose"
     @open="reset"
   >
     <form
@@ -25,7 +26,14 @@
           <ElRadio value="friend">{{ t("loans.friend") }}</ElRadio>
           <ElRadio value="name">{{ t("loans.name") }}</ElRadio>
         </ElRadioGroup>
-        <template v-if="mode === 'friend'">
+        <!-- L'échec ne passe pas pour « pas encore d'amis » ; un simple nom reste possible (audit C-030). -->
+        <LoadError
+          v-if="mode === 'friend' && friendsError"
+          inset
+          :error="friendsError"
+          @retry="loadFriends"
+        />
+        <template v-else-if="mode === 'friend'">
           <ElSelect
             v-model="friend"
             filterable
@@ -118,9 +126,7 @@
       </div>
     </form>
     <template #footer>
-      <ElButton text @click="visible = false">{{
-        t("common.cancel")
-      }}</ElButton>
+      <ElButton text @click="guard.close()">{{ t("common.cancel") }}</ElButton>
       <ElButton
         type="primary"
         :loading="saving"
@@ -137,8 +143,13 @@
 import { computed, ref, useId } from "vue";
 import { useI18n } from "vue-i18n";
 import { friendApi, loanApi } from "@/api/client";
+import { fetchAll } from "@/lib/fetchAll";
+import { useCloseGuard } from "@/composables/useCloseGuard";
+import { useDirty } from "@/composables/useDirty";
+import { useLoad } from "@/composables/useLoad";
 import { useNotify } from "@/composables/useNotify";
 import { availableCopies, today } from "@/lib/loans";
+import LoadError from "@/components/common/LoadError.vue";
 import type { CollectionItem, Friendship } from "@/api/types";
 
 const props = defineProps<{
@@ -156,13 +167,26 @@ const uid = useId();
 
 const mode = ref<"friend" | "name">("friend");
 const friends = ref<Friendship[]>([]);
-const loadingFriends = ref(false);
 const friend = ref("");
 const name = ref("");
 const quantity = ref(1);
 const lentAt = ref(today());
 const dueAt = ref("");
 const note = ref("");
+
+// Une saisie perdue à la fermeture (croix, « Annuler », retour du navigateur) se confirme.
+const { dirty, markClean } = useDirty(() => [
+  friend.value,
+  name.value,
+  quantity.value,
+  lentAt.value,
+  dueAt.value,
+  note.value,
+]);
+const guard = useCloseGuard(
+  () => dirty.value,
+  () => (visible.value = false),
+);
 const saving = ref(false);
 
 const available = computed(() => (props.lot ? availableCopies(props.lot) : 0));
@@ -173,20 +197,25 @@ const ready = computed(
     (mode.value === "friend" ? !!friend.value : !!name.value.trim()),
 );
 
-async function reset() {
+const {
+  loading: loadingFriends,
+  error: friendsError,
+  load: loadFriends,
+} = useLoad(async () => {
+  const data = await fetchAll(friendApi.list);
+  return () => {
+    friends.value = data;
+    mode.value = data.length ? "friend" : "name";
+  };
+});
+
+function reset() {
   friend.value = name.value = note.value = "";
   quantity.value = 1;
   lentAt.value = today();
   dueAt.value = "";
-  loadingFriends.value = true;
-  try {
-    friends.value = (await friendApi.list({ per_page: 100 })).data;
-    mode.value = friends.value.length ? "friend" : "name";
-  } catch (e) {
-    notifyError(e);
-  } finally {
-    loadingFriends.value = false;
-  }
+  markClean();
+  loadFriends();
 }
 
 async function submit() {

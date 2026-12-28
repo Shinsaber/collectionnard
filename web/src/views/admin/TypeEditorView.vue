@@ -1,6 +1,14 @@
 <template>
   <AppSpinner v-if="loading" />
-  <div v-else class="pb-20 md:pb-0">
+  <!-- Jamais de formulaire vierge sur un type existant : l'enregistrer l'écraserait (audit U-027). -->
+  <LoadError
+    v-else-if="loadError"
+    :error="loadError"
+    :not-found-text="t('admin.shared.notFound')"
+    :back="{ to: back, label: t(cfg.listTitleKey) }"
+    @retry="load"
+  />
+  <div v-else>
     <RouterLink
       :to="back"
       class="mb-4 inline-flex items-center gap-1.5 text-sm font-semibold text-link pointer-coarse:min-h-11"
@@ -39,6 +47,7 @@
       v-model="form.attributes_schema"
       :features="{
         completeness: kind === 'relation',
+        unlisted: kind === 'item',
         lendable: kind === 'collection',
         private: kind === 'collection',
         identifier: kind === 'item',
@@ -60,6 +69,7 @@
 
     <!-- Mobile : enregistrement en barre fixe au-dessus des onglets -->
     <div
+      data-save-bar
       class="fixed inset-x-0 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-10 flex gap-2.5 bg-surface px-4 py-3 shadow-bar-up md:hidden"
     >
       <ElButton class="flex-1" @click="router.push(back)">
@@ -81,14 +91,16 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import { onBeforeRouteLeave, useRoute, useRouter } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
+import { useLoad } from "@/composables/useLoad";
 import { useNotify } from "@/composables/useNotify";
-import { useConfirmDialog } from "@/composables/useConfirmDialog";
+import { useLeaveGuard } from "@/composables/useLeaveGuard";
 import { useLang } from "@/composables/useLang";
 import { useMetaTypes } from "@/stores/metaTypes";
 import { typeTitle } from "@/lib/schema";
 import { extractApiError } from "@/api/client";
 import AppSpinner from "@/components/common/AppSpinner.vue";
+import LoadError from "@/components/common/LoadError.vue";
 import PageHeader from "@/components/common/PageHeader.vue";
 import SchemaBuilder from "@/components/common/SchemaBuilder.vue";
 import TypeIdentityCard from "@/components/admin/TypeIdentityCard.vue";
@@ -104,7 +116,6 @@ const { lang } = useLang();
 const router = useRouter();
 const route = useRoute();
 const { notifyError, notifySuccess, notifyWarning } = useNotify();
-const { confirm } = useConfirmDialog();
 const metaTypes = useMetaTypes();
 
 const cfg = computed(() => TYPE_KINDS[props.kind]);
@@ -113,7 +124,6 @@ const back = computed(() => ({
   path: cfg.value.listPath,
   query: route.query.from ? { page: route.query.from } : {},
 }));
-const loading = ref(true);
 const saving = ref(false);
 const form = ref<TypeForm>(formOf());
 const builderRef = ref<InstanceType<typeof SchemaBuilder> | null>(null);
@@ -126,10 +136,14 @@ watch(
 );
 /** Instantané de la dernière version enregistrée (détection des changements). */
 const saved = ref("");
+/** Type chargé et instantané pris : avant, le formulaire vide n'est pas une modification (audit Q-056). */
+const ready = ref(false);
 /** Champ sans clé ou en double : absent du schéma émis, il compte pourtant comme une modification (audit U-039). */
 const schemaInvalid = ref(false);
 const dirty = computed(
-  () => schemaInvalid.value || JSON.stringify(form.value) !== saved.value,
+  () =>
+    ready.value &&
+    (schemaInvalid.value || JSON.stringify(form.value) !== saved.value),
 );
 
 const eyebrow = computed(
@@ -148,20 +162,25 @@ const title = computed(
     ) || t("admin.shared.newType"),
 );
 
-async function load() {
-  loading.value = true;
-  try {
-    const type = props.id ? await cfg.value.get(props.id) : null;
+const {
+  loading,
+  error: loadError,
+  load: loadType,
+} = useLoad(async () => {
+  const type = props.id ? await cfg.value.get(props.id) : null;
+  return () => {
     form.value = formOf(type);
     builderRef.value?.resetFromSchema(form.value.attributes_schema);
-  } catch (e) {
-    notifyError(e, t("admin.shared.notFound"));
-  } finally {
-    loading.value = false;
-  }
+  };
+});
+
+async function load() {
+  ready.value = false;
+  if (!(await loadType())) return;
   // Le constructeur normalise le schéma à l'ouverture : l'instantané suit ce premier rendu.
   setTimeout(() => {
     saved.value = JSON.stringify(form.value);
+    ready.value = true;
   });
 }
 
@@ -197,14 +216,7 @@ async function save() {
   }
 }
 
-onBeforeRouteLeave(async () => {
-  if (!dirty.value || saving.value) return true;
-  return confirm({
-    message: t("admin.shared.leaveConfirm"),
-    confirmText: t("admin.shared.leave"),
-    danger: true,
-  });
-});
+useLeaveGuard(() => dirty.value && !saving.value);
 
 onMounted(() => {
   if (props.kind === "item")
@@ -217,8 +229,5 @@ onMounted(() => {
       .catch((e) => notifyError(e, t("admin.relationTypes.itemTypesFailed")));
   load();
 });
-watch(
-  () => [props.kind, props.id],
-  () => load(),
-);
+watch([() => props.kind, () => props.id], () => load());
 </script>

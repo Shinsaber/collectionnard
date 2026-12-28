@@ -2,47 +2,128 @@ package connectors
 
 import (
 	"context"
+	"errors"
 	"regexp"
 	"sort"
 	"strconv"
 	"strings"
 
+	"github.com/shinsaber/colec/internal/external"
 	"github.com/shinsaber/colec/internal/external/bnf"
-	"github.com/shinsaber/colec/internal/external/tvmaze"
 	"github.com/shinsaber/colec/internal/external/wikidata"
 	"github.com/shinsaber/colec/internal/model"
 )
 
-// Series profile (P3-6, docs/domaines/video.md § Séries): a TV series on Wikidata, its
-// broadcaster, seasons and episodes (TVmaze for the seasons Wikidata leaves
-// without episodes); its box sets at the BnF (video records found by title or
+// Series profile (docs/domaines/series.md): a TV series on Wikidata, its
+// broadcasters, seasons and episodes (series_seasons.go; TVmaze for the episodes
+// Wikidata does not have); its box sets at the BnF (video records found by title or
 // EAN), linked to the episodes of the seasons they contain (200 $h).
 
 // Wikidata classes and properties of the series profile (labels checked on
 // Wikidata on 2026-10-17).
 const (
-	qTVSeries        = "Q5398426"
-	qMiniseries      = "Q1259759"
-	qWebSeries       = "Q526877"
-	qAnimeSeries     = "Q63952888"
-	qAnimatedTV      = "Q117467246"
-	qAnimatedSeries  = "Q581714"
-	qStreamingVideo  = "Q59152282"
-	qCableChannel    = "Q5009242"
-	pHasParts        = "P527"
-	pBroadcaster     = "P449"
-	pCreator         = "P170"
-	pSeasonCount     = "P2437"
-	pEpisodeCount    = "P1113"
-	pTVmazeSeries    = "P8600"
-	pSeriesOrdinal   = "P1545"
-	maxSeriesSeasons = 60
+	qTVSeries       = "Q5398426"
+	qMiniseries     = "Q1259759"
+	qWebSeries      = "Q526877"
+	qAnimeSeries    = "Q63952888"
+	qAnimatedTV     = "Q117467246"
+	qAnimatedSeries = "Q581714"
+	qStreamingVideo = "Q59152282"
+	qCableChannel   = "Q5009242"
+	pHasParts       = "P527"
+	pBroadcaster    = "P449"
+	pCreator        = "P170"
+	pSeasonCount    = "P2437"
+	pEpisodeCount   = "P1113"
+	pTVmazeSeries   = "P8600"
+	pSeriesOrdinal  = "P1545"
 )
 
 var (
 	seriesClasses    = []string{qTVSeries, qMiniseries, qWebSeries, qAnimeSeries, qAnimatedTV, qAnimatedSeries}
 	seriesClassesSet = map[string]bool{qTVSeries: true, qMiniseries: true, qWebSeries: true, qAnimeSeries: true, qAnimatedTV: true, qAnimatedSeries: true}
 )
+
+// tvmazeStatuses: publication status by TVmaze status.
+var tvmazeStatuses = map[string]string{"Running": "ongoing", "Ended": "completed"}
+
+// seriesGenres: genres of television on Wikidata (P136, labels checked on
+// 2026-12-23); a series also carries genres of films (filmGenres).
+var seriesGenres = map[string]string{
+	"Q1366112":   "drama",
+	"Q25372":     "drama",
+	"Q21010853":  "drama",
+	"Q1287716":   "drama",
+	"Q9335576":   "comedy",
+	"Q40831":     "comedy",
+	"Q7696995":   "comedy",
+	"Q20652466":  "comedy",
+	"Q170238":    "sitcom",
+	"Q9335577":   "crime",
+	"Q2321734":   "crime",
+	"Q11396323":  "crime",
+	"Q186424":    "crime",
+	"Q56878968":  "crime",
+	"Q101898470": "mystery",
+	"Q67175872":  "thriller",
+	"Q182015":    "thriller",
+	"Q343782":    "action",
+	"Q56064758":  "adventure",
+	"Q140472311": "science_fiction",
+	"Q98526245":  "fantasy",
+	"Q5434357":   "fantasy",
+	"Q20220309":  "horror",
+	"Q84270297":  "romance",
+	"Q3038946":   "romance",
+	"Q7168625":   "historical",
+	"Q20267837":  "historical",
+	"Q7988576":   "western",
+	"Q78528852":  "western",
+	"Q1786567":   "medical",
+	"Q643873":    "legal",
+	"Q1273568":   "children",
+	"Q1711400":   "children",
+	"Q775344":    "teen",
+	"Q17113138":  "teen",
+	"Q178840":    "family",
+	"Q29621749":  "family",
+	"Q23653":     "anthology",
+	"Q23739":     "soap_opera",
+	"Q23745":     "telenovela",
+	"Q7603925":   "documentary",
+	"Q4164344":   "documentary",
+	"Q137613441": "documentary",
+	"Q1760864":   "documentary",
+	"Q182415":    "reality",
+	"Q3421644":   "reality",
+	"Q338632":    "reality",
+	"Q846662":    "game_show",
+	"Q2123557":   "game_show",
+	"Q2049337":   "game_show",
+	"Q622812":    "talk_show",
+	"Q336181":    "variety",
+}
+
+// seriesGenresOf lists the genres of a series; the animated classes give « animation ».
+func seriesGenresOf(e *wikidata.Entity) []any {
+	var out []any
+	add := func(g string) {
+		if g != "" && !slicesContainsAny(out, g) {
+			out = append(out, g)
+		}
+	}
+	for _, id := range e.IDs(pGenre) {
+		if g := seriesGenres[id]; g != "" {
+			add(g)
+		} else {
+			add(filmGenres[id])
+		}
+	}
+	if e.HasID(pInstanceOf, map[string]bool{qAnimeSeries: true, qAnimatedTV: true, qAnimatedSeries: true}) {
+		add("animation")
+	}
+	return out
+}
 
 // ── Series ──────────────────────────────────────────────────────────
 
@@ -68,114 +149,45 @@ func (p *planner) addSeries(ctx context.Context, qid string) (string, error) {
 		attrs: attrs, keys: wikidataKeys(e), selected: true, sourceURL: wikidata.EntityURL(qid),
 	})
 
-	// Seasons (P527, ordered by P1545), their episodes, the broadcasters of both.
-	type part struct {
-		id    string
-		order int
-	}
-	var seasonIDs []part
-	for _, st := range e.Claims[pHasParts] {
-		if st.Value.ID == "" {
-			continue
-		}
-		n := 0
-		if q := st.Qualifiers[pSeriesOrdinal]; len(q) > 0 {
-			n, _ = strconv.Atoi(q[0].Text)
-		}
-		seasonIDs = append(seasonIDs, part{st.Value.ID, n})
-	}
-	if len(seasonIDs) > maxSeriesSeasons {
-		seasonIDs = seasonIDs[:maxSeriesSeasons]
-	}
-	ids := make([]string, len(seasonIDs))
-	for i, s := range seasonIDs {
-		ids[i] = s.id
-	}
-	seasons, err := p.c.WD.Entities(ctx, ids, fetchLangs, true)
+	parts, err := p.readParts(ctx, e)
 	if err != nil {
 		return "", err
 	}
 	var episodeIDs []string
-	for _, s := range seasonIDs {
-		if se := seasons[s.id]; se != nil {
-			for _, st := range se.Claims[pHasParts] {
-				if st.Value.ID != "" {
-					episodeIDs = append(episodeIDs, st.Value.ID)
-				}
-			}
-		}
+	for _, s := range parts.seasons {
+		episodeIDs = append(episodeIDs, partIDs(partsOf(parts.entities[s.id]))...)
 	}
 	people := p.seriesPeople(e)
-	broadcasters := compactNonEmpty(e.IDs(pBroadcaster))
-	for _, s := range seasons {
-		broadcasters = compactNonEmpty(append(broadcasters, s.IDs(pBroadcaster)...))
+	broadcasters := e.IDs(pBroadcaster)
+	for _, s := range parts.seasons {
+		broadcasters = append(broadcasters, parts.entities[s.id].IDs(pBroadcaster)...)
 	}
+	broadcasters = compactNonEmpty(broadcasters)
 	linked, err := p.c.WD.Entities(ctx, compactNonEmpty(append(append(slicesClone(episodeIDs), broadcasters...), people.ids...)), fetchLangs, true)
 	if err != nil {
 		return "", err
 	}
 
-	defaultBroadcast := ""
-	if len(broadcasters) > 0 {
-		defaultBroadcast = p.broadcast(series, linked[e.IDs(pBroadcaster)[0]], attrs)
+	if err := p.addBroadcasters(ctx, series, e, broadcasters, linked); err != nil {
+		return "", err
 	}
-	withEpisodes := map[int]string{} // season number → season key, when Wikidata lists its episodes
-	seasonKeys := map[int]string{}
-	for i, s := range seasonIDs {
-		se := seasons[s.id]
-		if se == nil {
-			continue
-		}
-		number := s.order
-		if number == 0 {
-			number = i + 1
-		}
-		sa := map[string]any{
-			"name":         seasonName(number),
-			"number":       number,
-			"external_ids": map[string]any{"wikidata": se.ID},
-			"sources":      p.sources("wikidata"),
-		}
-		if y, ok := se.Year(pStart, pPublication); ok {
-			sa["year"] = y
-		}
-		if n, ok := se.Quantity(pEpisodeCount, "1"); ok && n > 0 {
-			sa["episode_count"] = n
-		}
-		parent := defaultBroadcast
-		if b := firstID(se, pBroadcaster); b != "" && linked[b] != nil {
-			parent = p.broadcast(series, linked[b], attrs)
-		}
-		season := p.add(&node{
-			key: wikidataKey(se.ID), role: model.NodeSeason, typeID: p.d.typeID(typeSeason),
-			attrs: sa, keys: wikidataKeys(se), selected: true, parent: series.key, sourceURL: wikidata.EntityURL(se.ID),
-		})
-		seasonKeys[number] = season.key
-		if parent != "" {
-			p.link(relContainsSeason, parent, season.key, nil)
-		}
-		for j, st := range se.Claims[pHasParts] {
-			ep := linked[st.Value.ID]
-			if ep == nil {
-				continue
-			}
-			n := j + 1
-			if q := st.Qualifiers[pSeriesOrdinal]; len(q) > 0 {
-				if v, err := strconv.Atoi(q[0].Text); err == nil {
-					n = v
-				}
-			}
-			p.addEpisode(season.key, n, wikidataKey(ep.ID), wikidata.EntityURL(ep.ID), wikidataKeys(ep), p.wikidataEpisode(ep, n))
-			withEpisodes[number] = season.key
-		}
-	}
-
-	// Seasons without episodes on Wikidata: TVmaze, found by the IMDb id of the series.
-	if imdb, _ := e.Text(pIMDb); imdb != "" && (len(seasonIDs) == 0 || len(withEpisodes) < len(seasonIDs)) {
-		if err := p.tvmazeEpisodes(ctx, series, imdb, defaultBroadcast, seasonKeys, withEpisodes); err != nil && !IsNotFound(err) {
+	grid := &seasonGrid{p: p, series: series, seasons: map[int]*gridSeason{}}
+	grid.addWikidataSeasons(parts, linked)
+	// TVmaze, found by the IMDb id of the series, unless Wikidata has every episode of its seasons.
+	if imdb, _ := e.Text(pIMDb); imdb != "" && !grid.complete() {
+		switch show, err := p.readTVmaze(ctx, series, imdb); {
+		case err == nil:
+			grid.tv = show
+		case IsNotFound(err):
+		case ctx.Err() == nil && errors.Is(err, external.ErrUnavailable):
+			// TVmaze only completes Wikidata: the plan goes on without it, and says so.
+			p.unavailable = append(p.unavailable, "tvmaze")
+		default:
 			return "", err
 		}
 	}
+	grid.addLooseEpisodes(parts)
+	grid.addTVmazeEpisodes()
 
 	names, err := p.personNames(ctx, people.ids, linked)
 	if err != nil {
@@ -213,23 +225,24 @@ func (p *planner) seriesAttrs(ctx context.Context, e *wikidata.Entity) (map[stri
 	if v, _ := e.Text(pTVmazeSeries); v != "" {
 		ids["tvmaze"] = v
 	}
-	label := e.Label("fr", "en", "mul")
 	a := map[string]any{
-		"title":        label,
-		"synopsis":     i18n(e.Descriptions),
+		"title":        title(e),
+		"description":  i18n(e.Descriptions),
 		"external_ids": ids,
 		"sources":      p.sources("wikidata"),
 	}
-	if t := originalTitle(e); t != "" && t != label {
+	if t := originalTitle(e); t != "" {
 		a["original_title"] = t
-	} else if en := e.Label("en"); en != "" && en != label {
-		a["original_title"] = en
 	}
 	if y, ok := e.Year(pStart, pPublication); ok {
 		a["start_year"] = y
 	}
 	if y, ok := e.Year(pEnd); ok {
 		a["end_year"] = y
+		a["status"] = "completed"
+	}
+	if genres := seriesGenresOf(e); len(genres) > 0 {
+		a["genres"] = genres
 	}
 	if n, ok := e.Quantity(pSeasonCount, "1"); ok && n > 0 {
 		a["season_count"] = n
@@ -303,155 +316,73 @@ func (p *planner) seriesPeople(e *wikidata.Entity) seriesCredits {
 	return out
 }
 
-// broadcast adds the broadcast of a series by a broadcaster (« AMC »), with
-// broadcast_on from the series; returns its key.
-func (p *planner) broadcast(series *node, network *wikidata.Entity, seriesAttrs map[string]any) string {
-	if network == nil {
-		return ""
-	}
-	key := "broadcast:" + series.key + ":" + network.ID
-	if p.byKey[key] != nil {
-		return key
-	}
-	name := network.Label("fr", "en", "mul")
-	attrs := map[string]any{"name": name, "channel": name, "sources": p.sources("wikidata")}
-	switch {
-	case network.HasID(pInstanceOf, map[string]bool{qStreamingVideo: true}):
-		attrs["type"] = "streaming"
-	case network.HasID(pInstanceOf, map[string]bool{qCableChannel: true}):
-		attrs["type"] = "cable"
-	default:
-		attrs["type"] = "tv"
-	}
-	if start, ok := seriesAttrs["start_year"].(int); ok {
-		years := strconv.Itoa(start)
-		if end, ok := seriesAttrs["end_year"].(int); ok && end != start {
-			years += "-" + strconv.Itoa(end)
-		}
-		attrs["name"] = name + " " + years
-	}
-	// The broadcast belongs to its series: matched through broadcast_on (same channel), never by name alone.
-	p.add(&node{
-		key: key, role: model.NodeUniverse, typeID: p.d.typeID(typeBroadcast), via: &viaMatch{relBroadcastOn, "channel"},
-		attrs: attrs, selected: true, parent: series.key, sourceURL: wikidata.EntityURL(network.ID),
-	})
-	var rel map[string]any
-	if start, ok := seriesAttrs["start_year"].(int); ok {
-		rel = map[string]any{"broadcast_start_year": start}
-	}
-	p.link(relBroadcastOn, series.key, key, rel)
-	return key
-}
-
-func seasonName(n int) string { return "Saison " + strconv.Itoa(n) }
-
-// wikidataEpisode: attributes of an episode entity (French title, else English).
-func (p *planner) wikidataEpisode(e *wikidata.Entity, number int) map[string]any {
-	ids := map[string]any{"wikidata": e.ID}
-	if v, _ := e.Text(pIMDb); strings.HasPrefix(v, "tt") {
-		ids["imdb"] = v
-	}
-	title := e.Label("fr", "en", "mul")
-	a := map[string]any{
-		"number":       number,
-		"title":        title,
-		"external_ids": ids,
-		"sources":      p.sources("wikidata"),
-	}
-	if en := e.Label("en"); en != "" && en != title {
-		a["original_title"] = en
-	}
-	if m, ok := e.Quantity(pDuration, unitMinute); ok && m > 0 {
-		a["duration"] = m
-	}
-	if d, ok := e.EarliestDate(pPublication); ok {
-		a["air_date"] = d
-	}
-	return a
-}
-
-// addEpisode adds an episode under its season (contains_episode, order = number).
-func (p *planner) addEpisode(seasonKey string, number int, key, url string, match []matchKey, attrs map[string]any) {
-	ep := p.add(&node{
-		key: key, role: model.NodeVolume, typeID: p.d.typeID(typeEpisode),
-		attrs: dropEmpty(attrs), keys: match, selected: true, parent: seasonKey, sourceURL: url,
-	})
-	p.link(relContainsEpisode, seasonKey, ep.key, map[string]any{"order": number})
-}
-
-// tvmazeEpisodes completes from TVmaze the seasons Wikidata leaves without
-// episodes (seasons it does not know are created).
-func (p *planner) tvmazeEpisodes(ctx context.Context, series *node, imdb, broadcast string, seasonKeys, withEpisodes map[int]string) error {
-	show, err := p.c.TV.LookupIMDb(ctx, imdb)
-	if err != nil {
-		return err
-	}
-	ids, _ := series.attrs["external_ids"].(map[string]any)
-	if ids != nil && ids["tvmaze"] == nil {
-		ids["tvmaze"] = strconv.Itoa(show.ID)
-	}
-	seasons, err := p.c.TV.Seasons(ctx, show.ID)
-	if err != nil {
-		return err
-	}
-	episodes, err := p.c.TV.Episodes(ctx, show.ID)
-	if err != nil {
-		return err
-	}
-	source := tvmaze.ShowURL(show.ID)
-	for _, s := range seasons {
-		if s.Number <= 0 || withEpisodes[s.Number] != "" {
+// addBroadcasters adds the original broadcasters of a series and of its seasons
+// (P449), shared by every series they show, with broadcast_on from the series.
+// The years come from the statement (P580, P582), else from the series when it
+// has a single broadcaster.
+func (p *planner) addBroadcasters(ctx context.Context, series *node, e *wikidata.Entity, ids []string, linked map[string]*wikidata.Entity) error {
+	for _, id := range ids {
+		network := linked[id]
+		if network == nil {
 			continue
 		}
-		key := seasonKeys[s.Number]
-		if key == "" {
-			sa := map[string]any{
-				"name": seasonName(s.Number), "number": s.Number,
-				"external_ids": map[string]any{"tvmaze": strconv.Itoa(s.ID)}, "sources": p.sources("tvmaze"),
+		name := network.Label("fr", "en", "mul")
+		a := map[string]any{
+			"name":         name,
+			"kind":         "tv",
+			"external_ids": map[string]any{"wikidata": id},
+			"sources":      p.sources("wikidata"),
+		}
+		switch {
+		case network.HasID(pInstanceOf, map[string]bool{qStreamingVideo: true}):
+			a["kind"] = "streaming"
+		case network.HasID(pInstanceOf, map[string]bool{qCableChannel: true}):
+			a["kind"] = "cable"
+		}
+		if c := firstID(network, pCountry); c != "" {
+			codes, err := p.c.WD.StringClaims(ctx, c, pISOAlpha2)
+			if err != nil {
+				return err
 			}
-			if y, _ := strconv.Atoi(firstN(s.PremiereDate, 4)); y > 0 {
-				sa["year"] = y
-			}
-			if s.EpisodeOrder > 0 {
-				sa["episode_count"] = s.EpisodeOrder
-			}
-			season := p.add(&node{
-				key: "tvmaze-season:" + strconv.Itoa(s.ID), role: model.NodeSeason, typeID: p.d.typeID(typeSeason),
-				attrs: sa, keys: []matchKey{{path: []string{"external_ids", "tvmaze"}, value: strconv.Itoa(s.ID)}},
-				selected: true, parent: series.key, sourceURL: source,
-			})
-			key = season.key
-			seasonKeys[s.Number] = key
-			if broadcast != "" {
-				p.link(relContainsSeason, broadcast, key, nil)
+			if len(codes) > 0 && len(codes[0]) == 2 {
+				a["country"] = strings.ToUpper(codes[0])
 			}
 		}
-		for _, ep := range episodes {
-			if ep.Season != s.Number || ep.Number <= 0 || ep.Type != "regular" {
-				continue
+		p.add(&node{
+			key: wikidataKey(id), role: model.NodeUniverse, typeID: p.d.typeID(typeBroadcaster), attrs: a,
+			keys:     []matchKey{{path: []string{"external_ids", "wikidata"}, value: id}, {path: []string{"name"}, value: name, fold: true}},
+			selected: true, parent: series.key, sourceURL: wikidata.EntityURL(id),
+		})
+		rel := broadcastYears(e, id)
+		if len(rel) == 0 && len(ids) == 1 {
+			for _, k := range []string{"start_year", "end_year"} {
+				if y, ok := series.attrs[k]; ok {
+					rel[k] = y
+				}
 			}
-			a := map[string]any{
-				"number": ep.Number, "title": ep.Name,
-				"external_ids": map[string]any{"tvmaze": strconv.Itoa(ep.ID)}, "sources": p.sources("tvmaze"),
-			}
-			if ep.Runtime > 0 {
-				a["duration"] = ep.Runtime
-			}
-			if len(ep.Airdate) == len("2006-01-02") {
-				a["air_date"] = ep.Airdate
-			}
-			p.addEpisode(key, ep.Number, "tvmaze:"+strconv.Itoa(ep.ID), source,
-				[]matchKey{{path: []string{"external_ids", "tvmaze"}, value: strconv.Itoa(ep.ID)}}, a)
 		}
+		p.link(relBroadcastOn, series.key, wikidataKey(id), rel)
 	}
 	return nil
 }
 
-func firstN(s string, n int) string {
-	if len(s) < n {
-		return s
+// broadcastYears reads the qualifiers of the broadcaster id of a series.
+func broadcastYears(e *wikidata.Entity, id string) map[string]any {
+	out := map[string]any{}
+	for _, st := range e.Claims[pBroadcaster] {
+		if st.Value.ID != id {
+			continue
+		}
+		for k, prop := range map[string]string{"start_year": pStart, "end_year": pEnd} {
+			for _, v := range st.Qualifiers[prop] {
+				one := wikidata.Entity{Claims: map[string][]wikidata.Statement{prop: {{Value: v}}}}
+				if y, ok := one.Year(prop); ok {
+					out[k] = y
+				}
+			}
+		}
 	}
-	return s[:n]
+	return out
 }
 
 // ── Box sets ────────────────────────────────────────────────────────
@@ -568,19 +499,22 @@ func (p *planner) addBoxSet(ctx context.Context, ark, workKey string) error {
 				last = n
 			}
 		}
-		numbers = []int{last}
+		if last > 0 {
+			numbers = []int{last}
+		}
 	}
 	for _, season := range seasons {
 		n, _ := season.attrs["number"].(int)
-		if !all && !containsInt(numbers, n) {
+		// Season 0 holds what is in no season: a complete set does not say it has it.
+		if n == 0 || (!all && !containsInt(numbers, n)) {
 			continue
 		}
 		episodes := p.childrenOf(season.key, model.NodeVolume)
-		sort.SliceStable(episodes, func(i, j int) bool {
-			a, _ := episodes[i].attrs["number"].(int)
-			b, _ := episodes[j].attrs["number"].(int)
-			return a < b
-		})
+		number := func(ep *node) int {
+			n, _ := p.link(relContainsEpisode, season.key, ep.key, nil).attrs["number"].(int)
+			return n
+		}
+		sort.SliceStable(episodes, func(i, j int) bool { return number(episodes[i]) < number(episodes[j]) })
 		for _, ep := range episodes {
 			p.link(relIncludesEpisode, release.key, ep.key, nil)
 		}

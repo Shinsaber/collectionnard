@@ -34,6 +34,8 @@ export interface User {
   profile_visibility?: Visibility;
   /** Les autres membres peuvent lui recommander des items (I-4). */
   accepts_recommendations?: boolean;
+  /** Copie hors ligne demandée, à l'inscription ou dans le compte (audit C-029). */
+  offline_copy?: boolean;
   can_invite?: boolean;
   /** GET /auth/me et réponses de connexion : version des conditions d'utilisation à accepter (Phase 8). */
   pending_terms_version?: number;
@@ -43,7 +45,7 @@ export interface User {
   updated_at: string;
 }
 
-// ---------- Comptes, invitations, profils (P4-0, docs/phases/social.md) ----------
+// ---------- Comptes, invitations, profils (P4-0, docs/decisions.md § 5) ----------
 export interface UserUpdate {
   role?: Role;
   disabled?: boolean;
@@ -104,6 +106,8 @@ export interface RegisterRequest {
   password: string;
   /** Version des conditions d'utilisation acceptée ; requise dès qu'une version est publiée. */
   terms_version?: number;
+  /** Demande la copie hors ligne des collections ; absent = non. */
+  offline_copy?: boolean;
 }
 
 /** PUT /me/email (Phase 8, lot 2). */
@@ -184,7 +188,7 @@ export interface RelationTypeUpdate {
   attributes_schema?: Record<string, unknown>;
 }
 
-// ---------- ReviewType et avis (I-0, docs/phases/interactions.md) ----------
+// ---------- ReviewType et avis (I-0, docs/decisions.md § 6) ----------
 export interface ReviewType {
   id: string;
   name: string;
@@ -249,7 +253,7 @@ export interface Review {
   updated_at: string;
 }
 
-/** Une note globale (`rating`) ou la note de chaque critère (`criteria`), jamais les deux. */
+/** Une note globale (`rating`) ou celle des critères notés, un au moins (`criteria`), jamais les deux. */
 export interface ReviewPut {
   rating?: number;
   criteria?: Record<string, number>;
@@ -559,6 +563,8 @@ export interface Collection {
   item_type_ids: string[];
   /** Tri des lots à l'ouverture (`sort` de la liste) ; vide = ajout le plus récent. */
   default_sort: string;
+  /** Type d'item des parents qui regroupent la collection à l'ouverture (version 1.0, lot 6) ; `null` = liste simple. */
+  group_by: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -569,6 +575,7 @@ export interface CollectionCreate {
   description?: string;
   item_type_ids?: string[];
   default_sort?: string;
+  group_by?: string | null;
 }
 
 export interface CollectionUpdate {
@@ -580,6 +587,8 @@ export interface CollectionUpdate {
   /** Absent : inchangé ; `[]` : tous ceux du type de collection. */
   item_type_ids?: string[];
   default_sort?: string;
+  /** Absent : inchangé ; `null` : liste simple. */
+  group_by?: string | null;
 }
 
 // ---------- Visibilité et partage (P4-2) : miroir de server/internal/model/sharing.go ----------
@@ -733,7 +742,35 @@ export interface CollectionItemUpdate {
   quantity?: number;
 }
 
-/** Bornes de `quantity` (CHECK de la migration 020). */
+/** Items ou lots d'une action groupée (`model.MaxBatch`). */
+export const MAX_BATCH = 500;
+
+/** Ajout de plusieurs items : un nouveau lot chacun, mêmes attributs, même quantité. */
+export interface CollectionItemsAdd {
+  item_ids: string[];
+  attributes?: Record<string, unknown>;
+  quantity?: number;
+}
+
+/** Propriétés écrites dans plusieurs lots ; les autres ne changent pas. */
+export interface CollectionLotsUpdate {
+  lot_ids: string[];
+  attributes: Record<string, unknown>;
+}
+
+/** Déplacement de lots ; `attributes` remplace les leurs si le type de collection change. */
+export interface CollectionLotsMove {
+  lot_ids: string[];
+  collection_id: string;
+  attributes?: Record<string, unknown>;
+}
+
+/** Lots créés, modifiés, déplacés ou retirés par une action groupée. */
+export interface BatchResult {
+  count: number;
+}
+
+/** Bornes de `quantity` (CHECK de `collection_items`). */
 export const MAX_QUANTITY = 100000;
 
 // ---------- Item Collection Membership ----------
@@ -836,6 +873,21 @@ export interface Completeness {
   total: number;
 }
 
+/** Groupe d'une collection : un parent et ce qu'elle en contient (version 1.0, lot 6). */
+export interface CollectionGroup extends Completeness {
+  /** Lots que la recherche retient. */
+  lots: number;
+}
+
+export interface CollectionGroups extends PaginatedResponse<CollectionGroup> {
+  /** Types d'item qui peuvent regrouper la collection. */
+  options: ItemType[];
+  /** Type des groupes renvoyés ; `null` = liste simple. */
+  group_by: string | null;
+  /** Lots sans parent de ce type. */
+  without_parent: number;
+}
+
 export interface CollectionStats {
   collection_id: string;
   total_items: number;
@@ -875,10 +927,11 @@ export interface HistoryAuthor {
 }
 
 export type HistoryOrigin =
-  "direct" | "import" | "external" | "proposal" | "revert" | "system";
+  "direct" | "import" | "external" | "proposal" | "revert" | "merge" | "system";
 
 export interface HistoryEntry {
-  kind: "item" | "relation";
+  /** `merged` : doublon fusionné dans cet item (`entity_id` : le doublon, `before` : ce qu'il disait). */
+  kind: "item" | "relation" | "merged";
   entity_id: string;
   version: number;
   origin: HistoryOrigin;
@@ -891,7 +944,37 @@ export interface HistoryEntry {
     source_item_id: string;
     target_item_id: string;
   };
+  /** Type de l'item changé par cette écriture (un import). */
+  type_change?: { from: string; to: string };
   created_at: string;
+}
+
+/** Corps de `POST /items/{id}/merge` : l'item du chemin est gardé (version 1.0, lot 7). */
+export interface ItemMerge {
+  /** Le doublon, qui disparaît. */
+  item_id: string;
+  /** Attributs de l'item gardé ; absents : les siens, complétés par ceux du doublon. */
+  attributes?: Record<string, unknown>;
+  dry_run?: boolean;
+}
+
+/** Ce qu'une fusion a fait, ou ferait (`dry_run`). */
+export interface ItemMergeReport {
+  dry_run: boolean;
+  kept_id: string;
+  retired_id: string;
+  attributes: Record<string, unknown>;
+  /** Champs que les deux items remplissent différemment. */
+  conflicts: string[];
+  relations_moved: number;
+  relations_merged: number;
+  relations_removed: number;
+  lots: number;
+  reviews_moved: number;
+  reviews_removed: number;
+  articles: number;
+  recommendations: number;
+  proposals: number;
 }
 
 export interface ItemHistory {
@@ -945,7 +1028,12 @@ export interface Proposal {
   base?: {
     items?: Record<string, Record<string, unknown>>;
     relations?: Record<string, Record<string, unknown>>;
+    tags?: Record<string, string[]>;
+    /** Entités qui ont remplacé un doublon : leur instantané est ce que l'auteur a lu, le doublon. */
+    merged?: string[];
   };
+  /** Fiches du catalogue que la charge relie sans les modifier (lecture d'une proposition seulement). */
+  linked_items?: ProposalItemRef[];
   item_id?: string;
   author: Owner;
   author_disabled?: boolean;
@@ -956,6 +1044,12 @@ export interface Proposal {
   updated_at: string;
   submitted_at?: string;
   decided_at?: string;
+}
+
+export interface ProposalItemRef {
+  id: string;
+  item_type_id: string;
+  label: string;
 }
 
 export interface ProposalQuota {
@@ -985,6 +1079,14 @@ export interface ProposalConflict {
   base: Record<string, unknown> | null;
   current: Record<string, unknown> | null;
   proposed: Record<string, unknown> | null;
+  /** Étiquettes changées depuis la soumission, quand la proposition en donne. */
+  tags?: TagConflict;
+}
+
+export interface TagConflict {
+  base: string[];
+  current: string[];
+  proposed: string[];
 }
 
 export interface ProposalComment {
@@ -1010,6 +1112,7 @@ export type NotificationKind =
   | "review_hidden"
   | "review_restored"
   | "review_comment"
+  | "review_merged"
   | "comment_hidden"
   | "comment_restored"
   | "article_published"
@@ -1103,6 +1206,8 @@ export type ItemListParams = PaginationParams & {
   sort?: string;
   related_to?: string;
   relation_type_id?: string;
+  /** Sans les types marqués `x-unlisted`. */
+  listed?: boolean;
   /** Filtres d'attributs : `attr.<clé>`, `attr.<clé>.gte|lte|contains`. */
   [attr: `attr.${string}`]: string | string[] | undefined;
 };
@@ -1210,8 +1315,8 @@ export interface ExternalEditionHit {
   title: string;
   publishers: string[];
   start_year?: number;
-  /** Langue du texte (ISO 639-1, sinon code BnF à trois lettres). */
-  language?: string;
+  /** Langues du texte, plusieurs pour un livre bilingue (ISO 639-1, sinon code BnF à trois lettres). */
+  languages?: string[];
   /** Collection éditoriale et numéro : « Folio 2 ». */
   collection?: string;
   /** Roman en un volume : l'ISBN du livre. */
@@ -1231,11 +1336,27 @@ export interface ExternalEditionHit {
 export interface ExternalImportRequest {
   work?: string;
   editions?: string[];
+  /** Œuvre de chaque édition, par clé du nœud de l'édition ; à défaut, celle que le serveur propose. */
+  placements?: Record<string, ExternalPlacement>;
+  /** Univers des œuvres ; objet vide : aucun. */
+  universe?: ExternalUniverse;
   /** Import seulement : clés des nœuds à écrire. */
   selected?: string[];
   /** Import seulement : attributs corrigés dans l'aperçu (clé de nœud → attributs complets). */
   overrides?: Record<string, Record<string, unknown>>;
   /** `propose` seulement : titre de la proposition. */
+  title?: string;
+}
+
+/** Item du catalogue, ou nouvelle œuvre (type et titre), ou objet vide : l'œuvre choisie à la recherche. */
+export interface ExternalPlacement {
+  item_id?: string;
+  item_type_id?: string;
+  title?: string;
+}
+
+export interface ExternalUniverse {
+  item_id?: string;
   title?: string;
 }
 
@@ -1246,6 +1367,7 @@ export type ExternalNodeRole =
   | "edition"
   | "season"
   | "publisher"
+  | "collection"
   | "volume";
 
 export type ExternalNodeStatus = "new" | "update" | "unchanged";
@@ -1261,8 +1383,9 @@ export interface ExternalNode {
   /** Sélection par défaut. */
   selected: boolean;
   parent?: string;
+  /** Vide pour un item du catalogue et pour un univers proposé. */
   source_url: string;
-  note?: "reprint" | "no_number";
+  note?: "reprint" | "variant" | "no_number" | "numbering";
 }
 
 export interface ExternalRelation {
@@ -1278,6 +1401,10 @@ export interface ExternalPlan {
   retrieved_at: string;
   nodes: ExternalNode[];
   relations: ExternalRelation[];
+  /** Présent quand l'œuvre de chaque édition et l'univers se choisissent. */
+  placement?: { work_type_ids: string[]; universe_type_id: string };
+  /** Sources d'appoint sans réponse : l'aperçu n'a pas ce qu'elles complètent. */
+  unavailable_sources?: "tvmaze"[];
 }
 
 /** Rapport de POST /external/{connector}/import : celui de /import + l'id de chaque item écrit. */
@@ -1337,6 +1464,8 @@ export interface DomainInstallEntry {
   /** Chemins modifiés des deux côtés : valeur locale gardée. */
   conflicts?: string[];
   missing_types?: string[];
+  /** Propriétés retirées par le paquet, et nombre d'instances dont la valeur est effacée. */
+  removed?: { property: string; instances: number }[];
 }
 
 export interface DomainInstallReport {
@@ -1349,6 +1478,8 @@ export interface DomainInstallReport {
   errors: ImportReport["errors"];
   /** Paquets requis non installés : installés d'abord, dans la même transaction. */
   required?: DomainInstallReport[];
+  /** Autres paquets installés qui ne se fusionnent plus après celui-ci (audit Q-047). */
+  not_refreshed?: DomainInstallReport[];
 }
 
 /** Connecteur de sources externes (GET /external/connectors). */
@@ -1362,7 +1493,7 @@ export interface ConnectorInfo {
   edition_code: "isbn" | "barcode";
 }
 
-// ---------- Textes légaux (Phase 8, lot 1 : docs/phases/ouverture-publique.md) ----------
+// ---------- Textes légaux (Phase 8, lot 1 : docs/decisions.md § 11) ----------
 export type LegalKind = "legal_notice" | "terms" | "privacy" | "sources";
 
 /** Une version publiée : Markdown par langue de l'interface (au moins une). */

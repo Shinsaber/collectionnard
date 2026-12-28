@@ -53,6 +53,7 @@ describe("formFields", () => {
       ).map((f) => [f.name, f]),
     );
     expect(byName.isbn?.numeric).toBe(true);
+    expect(byName.isbn?.items).toBeDefined();
     expect(byName.title?.numeric).toBe(false);
   });
 
@@ -65,10 +66,15 @@ describe("formFields", () => {
       '{"bnf_ark":"…","imdb":"…","tvmaze":"…","wikidata":"…"}',
     );
     expect(byName.sources?.example).toMatch(/^\[\{.*"source":"wikidata"/);
-    expect(byName.countries?.example).toBe('["…"]');
+    // Une liste de valeurs se saisit par étiquettes (version 1.0, lot 8b), une liste de choix par un sélecteur.
+    expect(byName.countries).toMatchObject({
+      items: { pattern: "^[A-Z]{2}$" },
+      example: undefined,
+    });
+    expect(byName.genres?.items).toBeUndefined();
     expect(byName.images?.example).toBeUndefined();
     expect(byName.links?.example).toBeUndefined();
-    expect(byName.synopsis?.example).toBeUndefined();
+    expect(byName.description?.example).toBeUndefined();
     expect(byName.title?.example).toBeUndefined();
   });
 
@@ -100,7 +106,7 @@ describe("formFields", () => {
     expect(volume.back_cover?.publisherField).toBeUndefined();
     expect(volume.isbn?.publisherField).toBeUndefined();
     // Un type sans texte d'un tiers ne rappelle rien.
-    expect(fieldsOf("Series").synopsis?.publisherField).toBeUndefined();
+    expect(fieldsOf("Series").description?.publisherField).toBeUndefined();
   });
 });
 

@@ -74,11 +74,7 @@ var mayNameTypes = []string{
 	"internal/testutil/",
 }
 
-// lastNamingMigration is the last migration allowed to name the types of a
-// package: 013 renamed them before the packages existed (audit C-018).
-const lastNamingMigration = 13
-
-var migrationNumber = regexp.MustCompile(`^(\d+)_`)
+var migrationNumber = regexp.MustCompile(`^\d+_`)
 
 func TestNothingHardCoded(t *testing.T) {
 	names, ids := map[string]bool{}, map[string]string{}
@@ -159,17 +155,13 @@ func TestNothingHardCoded(t *testing.T) {
 	}
 
 	migrations, err := filepath.Glob("../../../db/migrations/*.sql")
-	if err != nil || len(migrations) < lastNamingMigration {
+	if err != nil || len(migrations) == 0 {
 		t.Fatalf("migrations: %d files, %v", len(migrations), err)
 	}
 	for _, path := range migrations {
 		base := filepath.Base(path)
-		m := migrationNumber.FindStringSubmatch(base)
-		if m == nil {
+		if !migrationNumber.MatchString(base) {
 			t.Fatalf("%s: migration without a number", base)
-		}
-		if n, _ := strconv.Atoi(m[1]); n <= lastNamingMigration {
-			continue
 		}
 		raw, err := os.ReadFile(path)
 		if err != nil {
@@ -222,8 +214,11 @@ type propertyView struct {
 	Properties map[string]*propertyView `json:"properties"`
 	// Texte d'un tiers, hors de la licence du catalogue (lot M6).
 	ThirdParty json.RawMessage `json:"x-third-party"`
-	Type       any             `json:"type"`
-	Widget     string          `json:"x-widget"`
+	// Aide de saisie par langue (version 1.0, lot 8) ; `description`, sans langue, ne s'affiche nulle part.
+	Help        map[string]string `json:"x-help"`
+	Description string            `json:"description"`
+	Type        any               `json:"type"`
+	Widget      string            `json:"x-widget"`
 }
 
 func TestPackageConventions(t *testing.T) {
@@ -294,6 +289,14 @@ func TestPackageConventions(t *testing.T) {
 				t.Fatalf("%s.%s: %v", where, key, err)
 			}
 			checkProperty(key, &prop, gap)
+			if prop.Description != "" {
+				gap("%s : description, que rien n'affiche : x-help, en fr et en", key)
+			}
+			for _, lang := range langs {
+				if prop.Help != nil && strings.TrimSpace(prop.Help[lang]) == "" {
+					gap("%s : x-help sans %s", key, lang)
+				}
+			}
 			if prop.ThirdParty != nil {
 				checkThirdParty(key, pt.kind, &prop, gap)
 			}

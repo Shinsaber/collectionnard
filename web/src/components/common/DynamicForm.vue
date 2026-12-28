@@ -22,8 +22,18 @@
         </label>
 
         <!-- String (texte, url, date) ; pavé numérique pour un motif en chiffres seuls (audit U-054) -->
+        <LanguageField
+          v-if="field.widget === 'language'"
+          :id="`${uid}-${field.name}`"
+          :model-value="model[field.name]"
+          :multiple="field.type === 'array'"
+          :control="aria(field)"
+          :class="{ 'is-error': !!errors[field.name] }"
+          @update:model-value="update(field.name, $event)"
+          @blur="touch(field.name)"
+        />
         <ElInput
-          v-if="field.type === 'string' && !field.enum"
+          v-else-if="field.type === 'string' && !field.enum"
           :id="`${uid}-${field.name}`"
           v-control-aria="aria(field)"
           :model-value="getString(field.name)"
@@ -53,6 +63,7 @@
           @update:model-value="updateEnum(field, $event)"
           @blur="touch(field.name)"
         >
+          <template #tag="tags"><SelectTags v-bind="tags" /></template>
           <ElOption
             v-for="opt in field.enum"
             :key="opt"
@@ -61,42 +72,38 @@
           />
         </ElSelect>
 
-        <!-- Integer / Number with slider (when min & max defined). Sans valeur : « — » et curseur atténué,
-             la borne basse n'est pas une valeur ; « Effacer » vide un champ facultatif (audit U-020). -->
-        <div
+        <!-- Liste de valeurs libres : une étiquette par valeur (version 1.0, lot 8b) -->
+        <ValueListField
+          v-else-if="field.items"
+          :id="`${uid}-${field.name}`"
+          :label="field.label"
+          :model-value="model[field.name]"
+          :items="field.items"
+          :control="aria(field)"
+          :scan="field.identifier"
+          :numeric="field.numeric"
+          :class="{ 'is-error': !!errors[field.name] }"
+          @update:model-value="update(field.name, $event)"
+          @blur="touch(field.name)"
+        />
+
+        <!-- Nombre entre deux bornes : curseur -->
+        <SliderField
           v-else-if="
             (field.type === 'integer' || field.type === 'number') &&
             field.minimum != null &&
             field.maximum != null
           "
-          class="flex items-center gap-3"
-        >
-          <ElSlider
-            :model-value="getNumber(field.name) ?? field.minimum"
-            :min="field.minimum"
-            :max="field.maximum"
-            :step="field.type === 'integer' ? 1 : 0.01"
-            class="flex-1"
-            :class="{ 'opacity-50': getNumber(field.name) === undefined }"
-            :aria-label="field.label"
-            :format-value-text="(v: number) => sliderText(field.name, v)"
-            @update:model-value="update(field.name, $event)"
-          />
-          <output
-            :id="`${uid}-${field.name}`"
-            class="text-sm font-mono w-12 text-right"
-            >{{ getNumber(field.name) ?? "—" }}</output
-          >
-          <ElButton
-            v-if="!field.required && getNumber(field.name) !== undefined"
-            text
-            size="small"
-            :aria-label="t('schema.form.clearField', { field: field.label })"
-            :data-test="`clear-${field.name}`"
-            @click="update(field.name, undefined)"
-            >{{ t("schema.form.clear") }}</ElButton
-          >
-        </div>
+          :id="`${uid}-${field.name}`"
+          :name="field.name"
+          :label="field.label"
+          :model-value="getNumber(field.name)"
+          :min="field.minimum"
+          :max="field.maximum"
+          :integer="field.type === 'integer'"
+          :clearable="!field.required"
+          @update:model-value="update(field.name, $event)"
+        />
 
         <!-- Integer / Number (no slider) -->
         <ElInputNumber
@@ -106,8 +113,7 @@
           :model-value="getNumber(field.name)"
           :min="field.minimum"
           :max="field.maximum"
-          :precision="field.type === 'integer' ? 0 : 2"
-          :step="field.type === 'integer' ? 1 : 0.1"
+          :precision="field.type === 'integer' ? 0 : undefined"
           class="w-full! font-mono"
           :class="{ 'is-error': !!errors[field.name] }"
           @update:model-value="update(field.name, $event ?? undefined)"
@@ -118,6 +124,7 @@
         <ElCheckbox
           v-else-if="field.type === 'boolean'"
           :id="`${uid}-${field.name}`"
+          v-control-aria="aria(field)"
           :model-value="!!model[field.name]"
           @update:model-value="update(field.name, $event)"
         />
@@ -168,18 +175,11 @@
           @update:model-value="updateJson(field.name, String($event ?? ''))"
           @blur="blurJson(field.name)"
         />
-        <small
-          v-if="field.example || field.thirdParty"
+        <FieldHint
+          v-if="hasHint(field)"
           :id="`${uid}-${field.name}-hint`"
-          class="text-xs text-muted"
-        >
-          <template v-if="field.example">
-            {{ t("schema.form.example") }}
-            <code class="font-mono break-all">{{ field.example }}</code>
-          </template>
-          <!-- Texte d'un tiers (x-third-party, lot M6) -->
-          <template v-else>{{ t("schema.form.thirdParty") }}</template>
-        </small>
+          :field="field"
+        />
 
         <!-- Message d'erreur, relié au contrôle par aria-describedby -->
         <small
@@ -206,12 +206,22 @@ import { useLang } from "@/composables/useLang";
 import { useNotify } from "@/composables/useNotify";
 import { enumLabel } from "@/lib/schema";
 import { appendText } from "@/lib/ocr";
-import { formFields, isWideField, type SchemaField } from "@/lib/formFields";
+import {
+  formFields,
+  hasHint,
+  isWideField,
+  type SchemaField,
+} from "@/lib/formFields";
 import { vControlAria, type ControlAria } from "@/lib/controlAria";
+import FieldHint from "./FieldHint.vue";
 import ImageGalleryField from "./ImageGalleryField.vue";
+import LanguageField from "./LanguageField.vue";
 import LinksField from "./LinksField.vue";
 import I18nTextField from "./I18nTextField.vue";
 import ScanButton from "./ScanButton.vue";
+import SelectTags from "./SelectTags.vue";
+import SliderField from "./SliderField.vue";
+import ValueListField from "./ValueListField.vue";
 
 const props = defineProps<{
   schema: Record<string, unknown>;
@@ -239,7 +249,7 @@ function aria(field: SchemaField): ControlAria {
   const error = !!errors[field.name];
   const described = [
     error && `${uid}-${field.name}-error`,
-    (field.example || field.thirdParty) && `${uid}-${field.name}-hint`,
+    hasHint(field) && `${uid}-${field.name}-hint`,
   ].filter(Boolean);
   return {
     "aria-required": field.required ? "true" : undefined,
@@ -277,11 +287,6 @@ function inputType(field: SchemaField): string {
 function getNumber(name: string): number | undefined {
   const v = model.value[name];
   return typeof v === "number" ? v : undefined;
-}
-
-/** Valeur lue par un lecteur d'écran : « Non renseigné » plutôt que la borne basse. */
-function sliderText(name: string, v: number): string {
-  return getNumber(name) === undefined ? t("schema.form.noValue") : String(v);
 }
 
 function galleryValue(name: string): Record<string, unknown> | undefined {

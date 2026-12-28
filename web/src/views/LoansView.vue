@@ -15,7 +15,7 @@
     </ElTabs>
     <ReceivedGiftsPanel v-if="tab === 'received'" />
     <template v-else>
-      <ElCheckbox v-model="all" data-test="loans-all" @change="reload">{{
+      <ElCheckbox v-model="all" data-test="loans-all">{{
         tab === "gifts" ? t("gifts.receivedAll") : t("loans.status.all")
       }}</ElCheckbox>
       <LoadError v-if="loadError" :error="loadError" @retry="reload" />
@@ -56,7 +56,7 @@
         :total="current.total.value"
         :page-size="current.perPage.value"
         :current-page="current.page.value"
-        @current-change="onPage"
+        @current-change="current.goToPage"
       />
     </template>
   </div>
@@ -65,12 +65,13 @@
 <script setup lang="ts">
 // Prêts et cadeaux (P7-3, P7-4) : ce que j'ai prêté (actions du prêteur), ce que mes amis m'ont prêté (lecture), les
 // cadeaux que je compte leur offrir, et ceux qu'on m'a offerts (P7-4c). L'onglet suit `?tab=borrowed|gifts|received`,
-// cible des notifications.
-import { computed, onMounted, ref, watch } from "vue";
+// cible des notifications ; la page et « tous » sont aussi dans l'adresse (audit C-035).
+import { computed, onMounted, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import { useRoute, useRouter } from "vue-router";
 import { giftApi, loanApi } from "@/api/client";
+import { useLoad } from "@/composables/useLoad";
 import { usePagination } from "@/composables/usePagination";
+import { useQueryState } from "@/composables/useQueryState";
 import AppSpinner from "@/components/common/AppSpinner.vue";
 import LoadError from "@/components/common/LoadError.vue";
 import PageHeader from "@/components/common/PageHeader.vue";
@@ -89,54 +90,57 @@ const tabLabel = (side: Side) =>
       : t(`loans.tabs.${side}`);
 
 const { t } = useI18n();
-const route = useRoute();
-const router = useRouter();
 
+const page = useQueryState("page", 1);
+const askedTab = useQueryState<Side>("tab", "lent");
 const tab = computed<Side>({
-  get: () =>
-    SIDES.includes(route.query.tab as Side)
-      ? (route.query.tab as Side)
-      : "lent",
+  get: () => (SIDES.includes(askedTab.value) ? askedTab.value : "lent"),
   set: (v) => {
-    router.replace({ query: v === "lent" ? {} : { tab: v } });
+    askedTab.value = v;
+    page.value = 1;
   },
 });
+const askedAll = useQueryState("all", "");
 /** Sans cette case : les prêts en cours, les cadeaux pas encore reçus. */
-const all = ref(false);
-
-const loans = usePagination((params: Record<string, unknown>) => {
-  const p = { ...params, ...(all.value ? {} : { status: "active" as const }) };
-  return tab.value === "borrowed" ? loanApi.borrowings(p) : loanApi.mine(p);
+const all = computed({
+  get: () => askedAll.value === "true",
+  set: (v) => {
+    askedAll.value = v ? "true" : "";
+    page.value = 1;
+  },
 });
-const gifts = usePagination((params: Record<string, unknown>) =>
-  giftApi.mine({
-    ...params,
-    ...(all.value ? {} : { status: "open" as const }),
-  }),
+
+// Une seule liste se voit à la fois : elles se partagent la page de l'adresse.
+const loans = usePagination(
+  (params: Record<string, unknown>) => {
+    const p = {
+      ...params,
+      ...(all.value ? {} : { status: "active" as const }),
+    };
+    return tab.value === "borrowed" ? loanApi.borrowings(p) : loanApi.mine(p);
+  },
+  { page },
+);
+const gifts = usePagination(
+  (params: Record<string, unknown>) =>
+    giftApi.mine({
+      ...params,
+      ...(all.value ? {} : { status: "open" as const }),
+    }),
+  { page },
 );
 const current = computed(() => (tab.value === "gifts" ? gifts : loans));
 /** Échec du chargement, montré à la place de la page (audit U-027). */
-const loadError = ref<unknown>(null);
+const { error: loadError, load: reload } = useLoad(() => current.value.load());
 const empty = computed(() =>
   tab.value === "gifts"
     ? gifts.data.value.length === 0
     : loans.data.value.length === 0,
 );
 
-function reload() {
-  loadError.value = null;
-  current.value.load().catch((e) => (loadError.value = e));
-}
-
-function onPage(p: number) {
-  current.value.goToPage(p);
-  reload();
-}
-
-watch(tab, (side) => {
+watch([tab, all, page], ([side], [before]) => {
   if (side === "received") return; // l'onglet « Reçus » charge lui-même
-  loans.data.value = [];
-  current.value.goToPage(1);
+  if (side !== before) loans.data.value = [];
   reload();
 });
 onMounted(() => {

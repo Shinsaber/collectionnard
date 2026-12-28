@@ -46,6 +46,10 @@
           <i class="pi pi-flag mr-2" aria-hidden="true"></i>
           {{ t("proposals.report.title") }}
         </ElDropdownItem>
+        <ElDropdownItem v-else command="merge" divided data-test="more-merge">
+          <i class="pi pi-clone mr-2" aria-hidden="true"></i>
+          {{ t("merge.action") }}
+        </ElDropdownItem>
       </ElDropdownMenu>
     </template>
   </ElDropdown>
@@ -56,30 +60,48 @@
     :item-label="itemLabel"
   />
   <RecommendDialog v-model:visible="recommendOpen" :item-id="itemId" />
+  <ItemMergeDialog
+    v-if="auth.isAdmin"
+    v-model:visible="mergeOpen"
+    :item-id="itemId"
+    @merged="onMerged"
+  />
 </template>
 
 <script setup lang="ts">
 // Menu « Plus » d'une fiche : modifier (ou suggérer une correction pour un membre, P4-3b),
-// items liés, graphe, recommander à un membre (I-4), signaler (P4-3c ; l'admin corrige ou supprime lui-même).
+// items liés, graphe, recommander à un membre (I-4), signaler (P4-3c ; l'admin corrige ou supprime lui-même,
+// et fusionne un doublon, version 1.0 lot 7).
 import { ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
 import { useAuthStore } from "@/stores/auth";
 import NavIcon from "@/components/layout/NavIcon.vue";
 import TextProposalDialog from "@/components/proposals/TextProposalDialog.vue";
+import ItemMergeDialog from "./ItemMergeDialog.vue";
 import RecommendDialog from "./RecommendDialog.vue";
 
 const props = defineProps<{ itemId: string; itemLabel: string }>();
-const emit = defineEmits<{ edit: [] }>();
+const emit = defineEmits<{ edit: []; merged: [] }>();
 const { t } = useI18n();
 const auth = useAuthStore();
 const router = useRouter();
 const reportOpen = ref(false);
 const recommendOpen = ref(false);
+const mergeOpen = ref(false);
 
-function onCommand(cmd: "edit" | "related" | "graph" | "recommend" | "report") {
+/** Fiche gardée : relue si c'est celle-ci, sinon ouverte à la place de celle qui n'existe plus. */
+function onMerged(keptId: string) {
+  if (keptId === props.itemId) emit("merged");
+  else router.replace(`/items/${keptId}`);
+}
+
+function onCommand(
+  cmd: "edit" | "related" | "graph" | "recommend" | "report" | "merge",
+) {
   if (cmd === "edit") emit("edit");
   else if (cmd === "recommend") recommendOpen.value = true;
+  else if (cmd === "merge") mergeOpen.value = true;
   else if (cmd === "related")
     router.push({ path: "/items", query: { related_to: props.itemId } });
   else if (cmd === "graph") router.push(`/items/${props.itemId}/graph`);

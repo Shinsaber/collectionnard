@@ -2,6 +2,7 @@ import axios, { type InternalAxiosRequestConfig } from "axios";
 import {
   closeSession,
   getAccessToken,
+  isSessionRefused,
   markSessionExpired,
   openSession,
   sessionAccount,
@@ -86,8 +87,13 @@ import type {
   CollectionCreate,
   CollectionUpdate,
   CollectionItem,
+  CollectionGroups,
   CollectionItemAdd,
+  BatchResult,
   CollectionItemUpdate,
+  CollectionItemsAdd,
+  CollectionLotsMove,
+  CollectionLotsUpdate,
   GraphResponse,
   Stats,
   MeStats,
@@ -100,6 +106,8 @@ import type {
   ProposalPayload,
   ProposalQuota,
   ItemHistory,
+  ItemMerge,
+  ItemMergeReport,
   CollectionStats,
   PublicCollection,
   PublicProfile,
@@ -156,12 +164,16 @@ const sessionless = (url: string) =>
   url.startsWith("/auth/") && !url.startsWith("/auth/me");
 
 // Jeton d'accès de chaque appel. La page n'en a pas au chargement (il vit en mémoire, Phase 8 lot 5b) : si une
-// session est ouverte sur l'appareil, le cookie en redonne un avant l'appel. Une coupure de réseau laisse l'appel
-// partir sans jeton, et la session ouverte.
+// session est ouverte sur l'appareil, le cookie en redonne un avant l'appel. Serveur injoignable : l'appel échoue avec
+// cette erreur (une lecture publique part sans jeton), et la session reste ouverte.
+// `Accept-Language` : langue de l'interface, dans laquelle le serveur trie les textes par langue.
 http.interceptors.request.use(async (config) => {
+  config.headers["Accept-Language"] = i18n.global.locale.value;
   if (config._anonymous) return config;
-  if (!getAccessToken() && sessionAccount() && !sessionless(config.url ?? ""))
-    await refreshOnce();
+  if (!getAccessToken() && sessionAccount() && !sessionless(config.url ?? "")) {
+    const { failure } = await refreshOnce();
+    if (failure && !config.publicRead) throw failure;
+  }
   const token = getAccessToken();
   if (token) config.headers.Authorization = `Bearer ${token}`;
   return config;
@@ -170,19 +182,20 @@ http.interceptors.request.use(async (config) => {
 // ── Refresh automatique ──────────────────────────────────────────────
 // Sur un 401, on tente une fois de renouveler l'access token par le cookie de
 // session, puis on rejoue la requête. Un seul refresh est en vol à la fois
-// (les requêtes concurrentes attendent la même promesse). En cas d'échec,
-// la session est purgée et l'utilisateur renvoyé sur /login. La copie hors ligne
-// suit la session : refusée par le serveur, elle quitte l'appareil (audit S-012).
+// (les requêtes concurrentes attendent la même promesse). Refusée par le serveur,
+// la session est purgée et l'utilisateur renvoyé sur /login ; la copie hors ligne
+// quitte l'appareil avec elle (audit S-012). Un renouvellement qui n'aboutit pas pour
+// une autre raison ne dit rien de la session : l'appel échoue, elle reste (audit S-036).
 
 type RetriableConfig = InternalAxiosRequestConfig & { _retried?: boolean };
 
 // Endpoints dont un 401 ne doit pas déclencher de refresh.
 const NO_REFRESH_PATHS = ["/auth/login", "/auth/refresh", "/auth/logout"];
 
-/** Jeton renouvelé, ou `null` ; `unreachable` : faute de réseau, pas par un refus du serveur. */
+/** Jeton renouvelé, ou `null` ; `failure` : l'erreur qui l'a empêché, quand ce n'est pas un refus du serveur. */
 interface Refreshed {
   token: string | null;
-  unreachable: boolean;
+  failure?: unknown;
 }
 
 let refreshing: Promise<Refreshed> | null = null;
@@ -200,10 +213,10 @@ export const navigation = {
 /**
  * Nouveau jeton d'accès par le cookie de session, qu'il remplace (rotation). Un onglet à la fois (Web Locks) : un
  * second onglet présenterait sinon un cookie que le premier vient de consommer, et perdrait sa session. Un refus du
- * serveur ferme la session de l'appareil ; une coupure de réseau la laisse.
+ * serveur (401, 403) ferme la session de l'appareil ; une coupure, un 429 ou un 5xx la laissent.
  */
 async function refreshAccessToken(): Promise<Refreshed> {
-  if (!sessionAccount()) return { token: null, unreachable: false };
+  if (!sessionAccount()) return { token: null };
   const run = async (): Promise<Refreshed> => {
     try {
       // axios « nu » : on ne veut pas repasser par les intercepteurs de `http`. Le cookie part seul (même origine).
@@ -213,11 +226,11 @@ async function refreshAccessToken(): Promise<Refreshed> {
         { headers: SESSION_HEADER },
       );
       openSession(data.token, data.user.id);
-      return { token: data.token, unreachable: false };
+      return { token: data.token };
     } catch (e) {
-      const unreachable = axios.isAxiosError(e) && !e.response;
-      if (!unreachable) closeSession();
-      return { token: null, unreachable };
+      if (!isSessionRefused(e)) return { token: null, failure: e };
+      closeSession();
+      return { token: null };
     }
   };
   return typeof navigator !== "undefined" && navigator.locks
@@ -233,28 +246,24 @@ function refreshOnce(): Promise<Refreshed> {
   return refreshing;
 }
 
-function sessionExpired(error: unknown, unreachable = false): Promise<never> {
+function sessionExpired(error: unknown): Promise<never> {
   markSessionExpired(error);
-  redirectToLogin(unreachable);
+  redirectToLogin();
   return Promise.reject(error);
 }
 
 /**
- * Session perdue : jetons purgés, retour à la connexion. Fermée par le serveur (expirée, révoquée, compte
- * désactivé), elle emporte la copie hors ligne et les couvertures gardées, comme une déconnexion volontaire
- * (audit S-012) ; `keepOfflineCopy` les laisse quand seul le réseau a manqué.
+ * Session fermée par le serveur (expirée, révoquée, compte désactivé) : jetons purgés, retour à la connexion. Elle
+ * emporte la copie hors ligne et les couvertures gardées, comme une déconnexion volontaire (audit S-012).
  */
-function redirectToLogin(keepOfflineCopy = false): void {
+function redirectToLogin(): void {
   closeSession();
   const leave = () => {
     if (window.location.pathname !== "/login") navigation.toLogin();
   };
   // L'effacement d'abord : quitter la page l'interromprait. La liste du scanner (audit U-030) part avec.
-  if (keepOfflineCopy) leave();
-  else {
-    clearScanEntries();
-    void clearOfflineData().finally(leave);
-  }
+  clearScanEntries();
+  void clearOfflineData().finally(leave);
 }
 
 /**
@@ -291,16 +300,19 @@ http.interceptors.response.use(
     if (!config || config._retried) return sessionExpired(error);
     config._retried = true;
 
-    const { token: newToken, unreachable } = await refreshOnce();
+    const { token: newToken, failure } = await refreshOnce();
     if (!newToken && config.publicRead) {
-      closeSession();
       // Session refusée par le serveur : la copie hors ligne part avec elle, même sans quitter la page.
-      if (!unreachable) void clearOfflineData();
+      if (!failure) {
+        closeSession();
+        void clearOfflineData();
+      }
       config._anonymous = true;
       delete config.headers.Authorization;
       return http(config);
     }
-    if (!newToken) return sessionExpired(error, unreachable);
+    if (failure) return Promise.reject(failure);
+    if (!newToken) return sessionExpired(error);
     config.headers.Authorization = `Bearer ${newToken}`;
     return http(config);
   },
@@ -321,6 +333,8 @@ export function extractApiError(e: unknown): {
   fieldErrors?: Record<string, string>;
   /** Motif d'une désactivation, donné à la connexion (`account_disabled`, Phase 8 lot 4b). */
   reason?: string;
+  /** Item qui a remplacé celui demandé (`item_merged`, version 1.0 lot 7). */
+  mergedInto?: string;
 } {
   const { t, te } = i18n.global;
   if (axios.isAxiosError(e) && e.response?.data) {
@@ -328,7 +342,12 @@ export function extractApiError(e: unknown): {
     const code = typeof data.error === "string" ? data.error : undefined;
     const key = `errors.api.${code}`;
     const details = data.details as
-      | { fields?: Record<string, string>; missing?: string[]; reason?: string }
+      | {
+          fields?: Record<string, string>;
+          missing?: string[];
+          reason?: string;
+          merged_into?: string;
+        }
       | undefined;
     // `missing` (connector_unavailable) : noms introuvables, insérés dans le message traduit.
     const params = { missing: details?.missing?.join(", ") ?? "?" };
@@ -340,6 +359,7 @@ export function extractApiError(e: unknown): {
       code,
       message,
       reason: typeof details?.reason === "string" ? details.reason : undefined,
+      mergedInto: details?.merged_into,
       fieldErrors: details?.fields
         ? Object.fromEntries(
             Object.entries(details.fields).map(([k, v]) => [
@@ -678,9 +698,11 @@ export const proposalApi = {
     http
       .post<Proposal>(`/proposals/${id}/request-changes`, { comment })
       .then((r) => r.data),
-  comments: (id: string) =>
+  comments: (id: string, params: PaginationParams) =>
     http
-      .get<ProposalComment[]>(`/proposals/${id}/comments`)
+      .get<PaginatedResponse<ProposalComment>>(`/proposals/${id}/comments`, {
+        params,
+      })
       .then((r) => r.data),
   comment: (id: string, body: string) =>
     http
@@ -711,6 +733,9 @@ export const itemApi = {
   /** Historique de l'item et de ses relations (P4-3a). */
   history: (id: string) =>
     http.get<ItemHistory>(`/items/${id}/history`).then((r) => r.data),
+  /** Fusion d'un doublon dans l'item `id`, ou son aperçu (`dry_run`) (admin). */
+  merge: (id: string, data: ItemMerge) =>
+    http.post<ItemMergeReport>(`/items/${id}/merge`, data).then((r) => r.data),
   /** Retour à une version (admins, contributeurs). */
   revert: (id: string, version: number) =>
     http.post<Item>(`/items/${id}/revert`, { version }).then((r) => r.data),
@@ -746,6 +771,13 @@ export const itemApi = {
     http
       .get<PaginatedResponse<ItemRelation>>(`/items/${id}/relations`, {
         params,
+      })
+      .then((r) => r.data),
+  /** Ceux de ces items que contiennent mes collections (`MAX_BATCH` au plus). */
+  ownedAmong: (itemIds: string[]) =>
+    http
+      .post<RelatedItemCollections[]>("/items/collections", {
+        item_ids: itemIds,
       })
       .then((r) => r.data),
   /** Items liés présents dans mes collections (indicateur de la liste des relations). */
@@ -800,9 +832,33 @@ export const collectionApi = {
         { params },
       )
       .then((r) => r.data),
+  /** Groupes par parent (version 1.0, lot 6) ; les lots d'un groupe : `listItems` avec `parent`. */
+  groups: (collectionId: string, params?: Record<string, unknown>) =>
+    http
+      .get<CollectionGroups>(`/collections/${collectionId}/groups`, { params })
+      .then((r) => r.data),
   addItem: (collectionId: string, data: CollectionItemAdd) =>
     http
       .post<CollectionItem>(`/collections/${collectionId}/items`, data)
+      .then((r) => r.data),
+  /** Actions groupées, tout ou rien (`MAX_BATCH` au plus). */
+  addItems: (collectionId: string, data: CollectionItemsAdd) =>
+    http
+      .post<BatchResult>(`/collections/${collectionId}/items/batch`, data)
+      .then((r) => r.data),
+  updateLots: (collectionId: string, data: CollectionLotsUpdate) =>
+    http
+      .post<BatchResult>(`/collections/${collectionId}/lots/batch/update`, data)
+      .then((r) => r.data),
+  moveLots: (collectionId: string, data: CollectionLotsMove) =>
+    http
+      .post<BatchResult>(`/collections/${collectionId}/lots/batch/move`, data)
+      .then((r) => r.data),
+  removeLots: (collectionId: string, lotIds: string[]) =>
+    http
+      .post<BatchResult>(`/collections/${collectionId}/lots/batch/remove`, {
+        lot_ids: lotIds,
+      })
       .then((r) => r.data),
   /** Lot (P7-1) : routes adressées par l'identifiant du lot, pas de l'item. */
   updateLot: (
@@ -895,6 +951,13 @@ export const publicApi = {
         },
       )
       .then((r) => r.data),
+  groups: (id: string, params?: Record<string, unknown>) =>
+    http
+      .get<CollectionGroups>(`/public/collections/${id}/groups`, {
+        ...publicRead,
+        params,
+      })
+      .then((r) => r.data),
   stats: (id: string) =>
     http
       .get<CollectionStats>(`/public/collections/${id}/stats`, publicRead)
@@ -910,6 +973,14 @@ export const sharedApi = {
   items: (token: string, params?: PaginationParams) =>
     http
       .get<PaginatedResponse<CollectionItem>>("/share/items", {
+        ...publicRead,
+        params,
+        ...linkToken(token),
+      })
+      .then((r) => r.data),
+  groups: (token: string, params?: Record<string, unknown>) =>
+    http
+      .get<CollectionGroups>("/share/groups", {
         ...publicRead,
         params,
         ...linkToken(token),
@@ -1092,6 +1163,9 @@ export const domainApi = {
 
 // ── Copie hors ligne ───────────────────────────────────────────────────
 export const offlineApi = {
+  /** Demande ou arrête la copie hors ligne, pour tous les appareils du compte (audit C-029). */
+  setEnabled: (enabled: boolean) =>
+    http.put<void>("/me/offline", { enabled }).then(() => undefined),
   /** Mes collections, leurs items et les méta-types, pour la consultation sans réseau. */
   snapshot: () => http.get<OfflineSnapshot>("/me/offline").then((r) => r.data),
 };

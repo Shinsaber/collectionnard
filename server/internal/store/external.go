@@ -16,7 +16,8 @@ func (s *PgStore) FindItemsByAttribute(ctx context.Context, itemTypeID uuid.UUID
 	if len(values) == 0 || len(path) == 0 {
 		return nil, nil
 	}
-	cond := `i.attributes #>> $2 = ANY($3)`
+	// A text, or a list with one of the values (several ISBN, version 1.0, lot 8b).
+	cond := `(i.attributes #>> $2 = ANY($3) OR (jsonb_typeof(i.attributes #> $2) = 'array' AND i.attributes #> $2 ?| $3))`
 	if fold {
 		cond = `lower(f_unaccent(i.attributes #>> $2)) = ANY(SELECT lower(f_unaccent(v)) FROM unnest($3::text[]) v)`
 	}

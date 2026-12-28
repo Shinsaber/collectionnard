@@ -36,7 +36,7 @@ func TestSetPassword(t *testing.T) {
 		t.Errorf("login reads the new hash: %q %v", hash, err)
 	}
 	// Changing the password closes the sessions.
-	if _, err := s.ConsumeRefreshToken(ctx, session); !errors.Is(err, store.ErrNotFound) {
+	if _, err := s.RotateRefreshToken(ctx, session, tokenHash(), time.Now().Add(time.Hour)); !errors.Is(err, store.ErrNotFound) {
 		t.Errorf("refresh token kept: %v", err)
 	}
 	if err := s.SetPassword(ctx, uuid.New(), "x"); !errors.Is(err, store.ErrNotFound) {
@@ -182,6 +182,8 @@ func TestImportCollection_FileErrors(t *testing.T) {
 		"format":  {Format: "colec-catalog", Version: model.ExportVersion, Collection: model.CollectionExportHeader{Name: "x"}},
 		"version": {Format: model.CollectionFormat, Version: model.ExportVersion + 1, Collection: model.CollectionExportHeader{Name: "x"}},
 		"name":    {Format: model.CollectionFormat, Version: model.ExportVersion},
+		"too many entries (audit S-034)": {Format: model.CollectionFormat, Version: model.ExportVersion,
+			Collection: model.CollectionExportHeader{Name: "x"}, Items: make([]model.CollectionExportItem, model.MaxImportEntries+1)},
 	} {
 		rep, err := s.ImportCollection(ctx, u.ID, exp, false)
 		if err != nil || rep.Applied || len(rep.Errors) != 1 || rep.Errors[0].Index != -1 {

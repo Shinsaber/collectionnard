@@ -1,5 +1,6 @@
 <template>
   <AppSpinner v-if="loading" />
+  <LoadError v-else-if="error" inset :error="error" @retry="load" />
   <p v-else-if="reviews.length === 0" class="text-sm text-muted">
     {{ emptyText }}
   </p>
@@ -15,7 +16,7 @@
         <component
           :is="auth.isAuthenticated ? RouterLink : 'span'"
           :to="auth.isAuthenticated ? `/items/${r.item_id}` : undefined"
-          class="font-bold text-ink"
+          class="inline-flex items-center font-bold text-ink pointer-coarse:min-h-11"
           data-test="review-item"
         >
           {{ r.item ? itemLabel(r.item, lang) : "?" }}
@@ -46,9 +47,10 @@ import { RouterLink } from "vue-router";
 import { useI18n } from "vue-i18n";
 import { useAuthStore } from "@/stores/auth";
 import { useLang } from "@/composables/useLang";
-import { useNotify } from "@/composables/useNotify";
+import { useLoad } from "@/composables/useLoad";
 import { itemLabel } from "@/lib/schema";
 import AppSpinner from "@/components/common/AppSpinner.vue";
+import LoadError from "@/components/common/LoadError.vue";
 import ReviewCard from "./ReviewCard.vue";
 import type { PaginatedResponse, PaginationParams, Review } from "@/api/types";
 
@@ -64,25 +66,18 @@ const props = defineProps<{
 const { t } = useI18n();
 const { lang } = useLang();
 const auth = useAuthStore();
-const { notifyError } = useNotify();
 
 const reviews = ref<Review[]>([]);
 const total = ref(0);
 const page = ref(1);
-const loading = ref(true);
 
-async function load() {
-  loading.value = true;
-  try {
-    const res = await props.fetch({ page: page.value, per_page: PER_PAGE });
+const { loading, error, load } = useLoad(async () => {
+  const res = await props.fetch({ page: page.value, per_page: PER_PAGE });
+  return () => {
     reviews.value = res.data;
     total.value = res.total;
-  } catch (e) {
-    notifyError(e);
-  } finally {
-    loading.value = false;
-  }
-}
+  };
+});
 
 function onPage(p: number) {
   page.value = p;

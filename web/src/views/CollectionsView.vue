@@ -3,7 +3,7 @@
     <PageHeader
       :title="t('collections.list.title')"
       :meta="
-        pag.loading.value
+        pag.loading.value || loadError
           ? undefined
           : t('collections.list.count', pag.total.value)
       "
@@ -27,7 +27,6 @@
       size="large"
       class="mb-5 w-full! sm:w-64!"
       :aria-label="t('collections.list.filterByType')"
-      @change="reload"
     >
       <ElOption
         v-for="ct in collectionTypes"
@@ -38,6 +37,7 @@
     </ElSelect>
 
     <AppSpinner v-if="pag.loading.value" />
+    <LoadError v-else-if="loadError" :error="loadError" @retry="load" />
 
     <!-- Cartes : le titre est un lien étendu à toute la carte ; modifier et supprimer sont dans la page
          de la collection, la place libérée va au compteur d'items (retours v0.4.0). -->
@@ -108,7 +108,7 @@
       :total="pag.total.value"
       :page-size="pag.perPage.value"
       :current-page="pag.page.value"
-      @current-change="onPageChange"
+      @current-change="pag.goToPage"
     />
 
     <!-- Création (la modification et la suppression sont dans la page de la collection, retours v0.4.0) -->
@@ -116,6 +116,7 @@
       v-model="dialogVisible"
       :title="t('collections.list.new')"
       width="28rem"
+      :before-close="guard.beforeClose"
     >
       <div class="flex flex-col gap-4">
         <div class="flex flex-col gap-1">
@@ -142,6 +143,7 @@
           <ElInput
             id="col-name"
             v-model="form.name"
+            maxlength="255"
             :placeholder="t('collections.list.namePlaceholder')"
           />
         </div>
@@ -160,11 +162,12 @@
           v-if="selectedType"
           v-model:item-type-ids="form.item_type_ids"
           v-model:default-sort="form.default_sort"
+          v-model:group-by="form.group_by"
           :collection-type="selectedType"
         />
       </div>
       <template #footer>
-        <ElButton text @click="dialogVisible = false">{{
+        <ElButton text @click="guard.close()">{{
           t("common.cancel")
         }}</ElButton>
         <ElButton type="primary" :loading="saving" @click="save">
@@ -182,17 +185,21 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
 import { collectionApi } from "@/api/client";
 import { usePagination } from "@/composables/usePagination";
+import { useQueryState } from "@/composables/useQueryState";
 import { useLang } from "@/composables/useLang";
 import { MOBILE_QUERY, useMediaQuery } from "@/composables/useMediaQuery";
+import { useCloseGuard } from "@/composables/useCloseGuard";
+import { useDirty } from "@/composables/useDirty";
 import { useNotify } from "@/composables/useNotify";
 import { useMetaTypes } from "@/stores/metaTypes";
 import { typeTitle } from "@/lib/schema";
 import AppSpinner from "@/components/common/AppSpinner.vue";
+import LoadError from "@/components/common/LoadError.vue";
 import PageHeader from "@/components/common/PageHeader.vue";
 import NavIcon from "@/components/layout/NavIcon.vue";
 import CollectionImportDialog from "@/components/collection/CollectionImportDialog.vue";
@@ -204,15 +211,34 @@ const importVisible = ref(false);
 const { t } = useI18n();
 const { lang } = useLang();
 const { notifyError, notifySuccess } = useNotify();
-const pag = usePagination(collectionApi.list);
+// Page et filtre dans l'adresse : le retour d'une collection les retrouve (audit C-035).
+const page = useQueryState("page", 1);
+const typeQuery = useQueryState("type", "");
+const pag = usePagination(collectionApi.list, { page });
 const metaTypes = useMetaTypes();
 const collectionTypes = computed(() => metaTypes.collectionTypes);
-const filterTypeId = ref<string>();
+/** Type filtré ; `undefined` : tous (la croix du sélecteur). */
+const filterTypeId = computed({
+  get: () => typeQuery.value || undefined,
+  set: (id) => {
+    typeQuery.value = id ?? "";
+    page.value = 1;
+  },
+});
+/** Échec du chargement, montré à la place de la liste (audit U-027). */
+const loadError = ref<unknown>(null);
 const isMobile = useMediaQuery(MOBILE_QUERY);
 
 const dialogVisible = ref(false);
 const saving = ref(false);
 const form = ref<Required<CollectionCreate>>(emptyForm());
+
+// Une saisie perdue à la fermeture (croix, « Annuler », retour du navigateur) se confirme.
+const { dirty, markClean } = useDirty(() => form.value);
+const guard = useCloseGuard(
+  () => dirty.value,
+  () => (dialogVisible.value = false),
+);
 const selectedType = computed(() =>
   collectionTypes.value.find((ct) => ct.id === form.value.collection_type_id),
 );
@@ -224,6 +250,7 @@ function emptyForm(): Required<CollectionCreate> {
     description: "",
     item_type_ids: [],
     default_sort: "",
+    group_by: null,
   };
 }
 
@@ -231,27 +258,20 @@ onMounted(async () => {
   await metaTypes
     .loadCollectionTypes()
     .catch((e) => notifyError(e, t("collections.typesUnavailable")));
-  reload();
+  load();
 });
+watch([page, typeQuery], load);
 
 function load() {
+  loadError.value = null;
   pag
     .load(filterTypeId.value ? { collection_type_id: filterTypeId.value } : {})
-    .catch((e) => notifyError(e, t("collections.loadFailed")));
-}
-
-function reload() {
-  pag.page.value = 1;
-  load();
-}
-
-function onPageChange(p: number) {
-  pag.goToPage(p);
-  load();
+    .catch((e) => (loadError.value = e));
 }
 
 function openCreate() {
   form.value = emptyForm();
+  markClean();
   dialogVisible.value = true;
 }
 
@@ -261,7 +281,8 @@ async function save() {
     await collectionApi.create(form.value);
     notifySuccess(t("collections.list.created"));
     dialogVisible.value = false;
-    reload();
+    if (page.value === 1) load();
+    else page.value = 1;
   } catch (e) {
     notifyError(e);
   } finally {

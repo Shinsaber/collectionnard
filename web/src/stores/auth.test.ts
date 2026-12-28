@@ -14,6 +14,7 @@ const api = vi.hoisted(() => ({
   changePassword: vi.fn(),
   deleteAccount: vi.fn(),
   acceptTerms: vi.fn(),
+  setOfflineCopy: vi.fn(),
 }));
 vi.mock("@/api/client", () => ({
   authApi: {
@@ -27,14 +28,17 @@ vi.mock("@/api/client", () => ({
     deleteAccount: api.deleteAccount,
   },
   legalApi: { acceptTerms: api.acceptTerms },
-  offlineApi: { snapshot: vi.fn() },
+  offlineApi: { snapshot: vi.fn(), setEnabled: api.setOfflineCopy },
 }));
 const db = vi.hoisted(() => ({
   idbGet: vi.fn(),
   idbSet: vi.fn(),
   clearOfflineData: vi.fn(),
 }));
-vi.mock("@/lib/offlineDb", () => ({ ...db, COVERS_CACHE: "colec-covers" }));
+vi.mock("@/lib/offlineDb", async (original) => ({
+  ...(await original<typeof import("@/lib/offlineDb")>()),
+  ...db,
+}));
 
 import {
   closeSession,
@@ -185,6 +189,16 @@ describe("useAuthStore", () => {
     expect(auth.user?.pending_terms_version).toBeUndefined();
   });
 
+  it("demande la copie hors ligne, réglage du compte (audit C-029)", async () => {
+    api.login.mockResolvedValue(loginResponse("jeton"));
+    api.setOfflineCopy.mockResolvedValue(undefined);
+    const auth = useAuthStore();
+    await auth.login({ username: "shinsaber", password: "secret" });
+    await auth.setOfflineCopy(true);
+    expect(api.setOfflineCopy).toHaveBeenCalledWith(true);
+    expect(auth.user?.offline_copy).toBe(true);
+  });
+
   describe("fetchMe", () => {
     it("sans session sur l'appareil, ne demande rien", async () => {
       const auth = useAuthStore();
@@ -231,6 +245,26 @@ describe("useAuthStore", () => {
       expect(auth.isAuthenticated).toBe(true);
     });
 
+    // Audit S-036 : un redémarrage de l'API ou une limite de débit ne dit rien de la session.
+    it.each([502, 429])(
+      "sur un %d, garde la session et la copie",
+      async (status) => {
+        reloaded();
+        api.me.mockRejectedValue(refused(status));
+        db.idbGet.mockResolvedValue(snapshot);
+        const auth = useAuthStore();
+        await auth.fetchMe();
+        expect(useOfflineStore().reachable).toBe(false);
+        expect(auth.user).toEqual(snapshot.user);
+        expect(sessionAccount()).toBe("u1");
+        expect(db.clearOfflineData).not.toHaveBeenCalled();
+        // Le serveur répond de nouveau : l'application rouvre.
+        api.me.mockResolvedValue(user());
+        await auth.fetchMe();
+        expect(useOfflineStore().reachable).toBe(true);
+      },
+    );
+
     it("refusé par le serveur, ferme la session", async () => {
       openSession("jeton", "u1");
       api.me.mockRejectedValue(refused(401));
@@ -242,6 +276,8 @@ describe("useAuthStore", () => {
       expect(auth.token).toBeNull();
       expect(auth.user).toBeNull();
       expect(auth.isAuthenticated).toBe(false);
+      // Audit S-038 : la copie part avec la session, quelle que soit la cause de sa fin.
+      expect(db.clearOfflineData).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -299,11 +335,14 @@ describe("useAuthStore", () => {
       await useAuthStore().finishLogout();
       api.logout.mockRejectedValueOnce(refused(503));
       await useAuthStore().finishLogout();
+      // Audit S-036 : un 429 passait pour une déconnexion faite, et le cookie restait valide.
+      api.logout.mockRejectedValueOnce(refused(429));
+      await useAuthStore().finishLogout();
       api.logout.mockResolvedValue(undefined);
       await useAuthStore().finishLogout();
-      expect(api.logout).toHaveBeenCalledTimes(3);
+      expect(api.logout).toHaveBeenCalledTimes(4);
       await useAuthStore().finishLogout();
-      expect(api.logout).toHaveBeenCalledTimes(3);
+      expect(api.logout).toHaveBeenCalledTimes(4);
     });
 
     it("s'arrête quand le serveur répond qu'il n'y a plus de session", async () => {

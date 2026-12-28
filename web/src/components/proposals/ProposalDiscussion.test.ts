@@ -1,3 +1,4 @@
+import { expectLoadErrorThenRetry } from "../../../tests/loadError";
 import { flushPromises, mount } from "@vue/test-utils";
 import ElementPlus from "element-plus";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -9,6 +10,7 @@ vi.mock("@/api/client", () => ({
   extractApiError: () => ({ message: "" }),
 }));
 
+import { testRouter } from "../../../tests/router";
 import ProposalDiscussion from "./ProposalDiscussion.vue";
 
 function comment(over: Partial<ProposalComment> = {}): ProposalComment {
@@ -22,10 +24,16 @@ function comment(over: Partial<ProposalComment> = {}): ProposalComment {
   };
 }
 
+/** Une page de `list`, dans un fil de `total` messages. */
+const thread = (list: ProposalComment[], total = list.length) => ({
+  data: list,
+  total,
+});
+
 async function mountDiscussion(canWrite = true) {
   const w = mount(ProposalDiscussion, {
     props: { proposalId: "p1", canWrite },
-    global: { plugins: [ElementPlus] },
+    global: { plugins: [ElementPlus, testRouter()] },
     attachTo: document.body,
   });
   await flushPromises();
@@ -42,10 +50,16 @@ async function write(
 describe("ProposalDiscussion", () => {
   beforeEach(() => {
     Object.values(api).forEach((m) => m.mockReset());
-    api.comments.mockResolvedValue([
-      comment(),
-      comment({ id: "pc2", author: { username: "lou" }, body: "La première." }),
-    ]);
+    api.comments.mockResolvedValue(
+      thread([
+        comment(),
+        comment({
+          id: "pc2",
+          author: { username: "lou" },
+          body: "La première.",
+        }),
+      ]),
+    );
   });
   afterEach(() => {
     document.body.innerHTML = "";
@@ -53,7 +67,7 @@ describe("ProposalDiscussion", () => {
 
   it("charge le fil de la proposition, chaque message avec son auteur et sa date", async () => {
     const w = await mountDiscussion();
-    expect(api.comments).toHaveBeenCalledWith("p1");
+    expect(api.comments).toHaveBeenCalledWith("p1", { page: 1, per_page: 50 });
     const items = w.findAll("li");
     expect(items).toHaveLength(2);
     expect(items[0]!.find("strong").text()).toBe("Camille");
@@ -64,10 +78,11 @@ describe("ProposalDiscussion", () => {
     // Sans nom affiché, le nom d'utilisateur.
     expect(items[1]!.find("strong").text()).toBe("lou");
     expect(w.text()).not.toContain("Aucun message.");
+    expect(w.find(".el-pagination").exists()).toBe(false);
   });
 
   it("dit que le fil est vide, et ne propose pas d'écrire à qui ne le peut pas", async () => {
-    api.comments.mockResolvedValue([]);
+    api.comments.mockResolvedValue(thread([]));
     const w = await mountDiscussion(false);
     expect(w.text()).toContain("Aucun message.");
     expect(w.find("form").exists()).toBe(false);
@@ -75,14 +90,14 @@ describe("ProposalDiscussion", () => {
   });
 
   it("publie un message rogné, l'ajoute au fil et prévient le parent", async () => {
-    api.comment.mockResolvedValue(
-      comment({
-        id: "pc3",
-        author: { username: "moi" },
-        body: "Celle de 2024.",
-      }),
-    );
+    const posted = comment({
+      id: "pc3",
+      author: { username: "moi" },
+      body: "Celle de 2024.",
+    });
+    api.comment.mockResolvedValue(posted);
     const w = await mountDiscussion();
+    api.comments.mockResolvedValue(thread([comment(), comment(), posted]));
     const send = w.find('[data-test="comment-send"]');
     expect(send.attributes("disabled")).toBeDefined();
     await write(w, "   ");
@@ -112,10 +127,31 @@ describe("ProposalDiscussion", () => {
     expect(w.emitted("posted")).toBeUndefined();
   });
 
-  it("signale un fil impossible à charger", async () => {
-    api.comments.mockRejectedValue(new Error("réseau"));
+  // Audit S-040 : le fil entier venait d'un coup, sans borne.
+  it("un long fil se lit par pages, et un message publié montre la dernière", async () => {
+    api.comments.mockImplementation(async (_: string, p: { page: number }) =>
+      thread([comment({ id: `p${p.page}`, body: `Page ${p.page}` })], 100),
+    );
+    api.comment.mockResolvedValue(comment());
     const w = await mountDiscussion();
-    expect(document.body.querySelector(".el-message--error")).not.toBeNull();
-    expect(w.text()).toContain("Aucun message.");
+    w.findComponent({ name: "ElPagination" }).vm.$emit("current-change", 2);
+    await flushPromises();
+    expect(w.find("ol").text()).toContain("Page 2");
+    await write(w, "Le cent unième.");
+    await w.find("form").trigger("submit");
+    await flushPromises();
+    expect(api.comments).toHaveBeenLastCalledWith("p1", {
+      page: 3,
+      per_page: 50,
+    });
+    expect(w.find("ol").text()).toContain("Page 3");
+  });
+
+  // Audit U-027 : un échec passait pour un état vide, sous un message éphémère.
+  it("un fil qui ne se charge pas : l'échec est dit, « Réessayer » recharge", async () => {
+    api.comments.mockRejectedValueOnce(new Error("réseau"));
+    const w = await mountDiscussion();
+    await expectLoadErrorThenRetry(w.element, "Aucun message.");
+    expect(w.findAll("li")).toHaveLength(2);
   });
 });

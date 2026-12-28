@@ -4,7 +4,8 @@
       <h3 class="font-bold">{{ t("sharing.share.links.title") }}</h3>
       <p class="text-sm text-muted">{{ t("sharing.share.links.help") }}</p>
     </div>
-    <ul v-if="links.length > 0" class="flex flex-col gap-1.5">
+    <LoadError v-if="error" inset :error="error" @retry="load" />
+    <ul v-else-if="links.length > 0" class="flex flex-col gap-1.5">
       <li
         v-for="l in links"
         :key="l.id"
@@ -25,7 +26,7 @@
         </ElButton>
       </li>
     </ul>
-    <p v-else class="text-sm text-muted">
+    <p v-else-if="!loading" class="text-sm text-muted">
       {{ t("sharing.share.links.none") }}
     </p>
     <ElButton
@@ -51,9 +52,11 @@ import { onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { shareLinkApi } from "@/api/client";
 import { useLang } from "@/composables/useLang";
+import { useLoad } from "@/composables/useLoad";
 import { useNotify } from "@/composables/useNotify";
 import { useConfirmDialog } from "@/composables/useConfirmDialog";
 import OneTimeLinkDialog from "@/components/account/OneTimeLinkDialog.vue";
+import LoadError from "@/components/common/LoadError.vue";
 import type { ShareLink } from "@/api/types";
 
 const props = defineProps<{ collectionId: string }>();
@@ -75,13 +78,9 @@ function shareURL(token: string): string {
   return `${window.location.origin}/share?token=${encodeURIComponent(token)}`;
 }
 
-async function load() {
-  try {
-    links.value = await shareLinkApi.list(props.collectionId);
-  } catch (e) {
-    notifyError(e);
-  }
-}
+const { loading, error, load } = useLoad(async () => {
+  links.value = await shareLinkApi.list(props.collectionId);
+});
 
 async function create() {
   creating.value = true;

@@ -1,149 +1,130 @@
-# Collectionnard
+# Conception
 
-## Le document
+Ce document décrit Collectionnard tel qu'il est : son modèle, ses extensions de schéma, ses rôles et ses mécanismes. À
+lire en premier quand on découvre le projet. Les raisons des choix sont dans [decisions.md](decisions.md).
 
-Ce document est la **base documentaire de référence** du projet Collectionnard.
-Il compile la vision, les décisions de conception et le modèle de données.
-Il sera maintenu à jour au fil des échanges et itérations.
-
-> **Voir aussi** :
->
-> - [README.md](../README.md) — Démarrage rapide, stack, structure du projet, index de la documentation
-> - [docs/domaines/](domaines/) — Modèles de données : livres, musique, vidéo, jeux vidéo ; [sources-externes.md](sources-externes.md) — bases ouvertes
-> - [docs/phases/](phases/) — Notes de conception des lots : évolutions du socle, social (Phase 4), mobile (Phase 5), interactions (Phase 6) ; [idées.md](idées.md) — pistes futures
-> - [api/openapi.yaml](../api/openapi.yaml) — Spécification complète de l'API REST
-> - [db/migrations/001_init.sql](../db/migrations/001_init.sql) — Schéma de base de données commenté (migrations tern)
+| Pour… | Lire |
+| --- | --- |
+| Installer, lancer, vérifier | [README.md](../README.md) |
+| Les types d'un domaine | [domaines/commun.md](domaines/commun.md), puis le document du domaine |
+| Savoir pourquoi un choix a été fait | [decisions.md](decisions.md) |
+| Écrire un test | [tests.md](tests.md) |
+| L'API | [api/openapi.yaml](../api/openapi.yaml), source de vérité |
+| La base | [db/migrations/001_init.sql](../db/migrations/001_init.sql), schéma complet et commenté |
+| Le code | [server/CLAUDE.md](../server/CLAUDE.md), [web/CLAUDE.md](../web/CLAUDE.md) |
 
 ---
 
 ## 1. Vue d'ensemble
 
-### Description
+Collectionnard gère des collections de toutes sortes : livres, disques, films, séries, jeux, cartes… Son principe
+central : **aucun type de collection n'est codé en dur**. Un admin crée des types d'items, de relations et de
+collections, et leur donne des champs, sans modifier le code.
 
-Collectionnard est une application de gestion de collections générique. Elle a pour but de rassembler et faciliter la gestion de collections de tous types (livres, cartes à collectionner, figurines, vinyles, DVD, séries TV, etc.).
-
-Le **concept clé** est le dynamisme : le système doit permettre de créer des types de collections, d'items et de relations de manière entièrement dynamique, sans modification de code.
-
-### Architecture
-
-- **API-first** : backend exposant une API REST, les interfaces (web, mobile, CLI) s'y connectent
-- **Multi-utilisateur** dès le MVP avec authentification
-- **Self-hosted** (pour usage personnel et entre amis) V0
-- **Stack** : Go (API REST), PostgreSQL (JSONB), SPA Vue 3 installable (PWA), Docker Compose — détail en § 9
-
-### Objectifs Principaux
-
-- **Flexibilité** : supporter différents types de collections avec leurs attributs spécifiques
-- **Extensibilité** : permettre l'ajout de nouveaux types de collections sans modification du code
-- **Dynamisme** : les types, attributs et relations sont tous configurables par les administrateurs
-- **Graphe de relations** : les items forment un graphe libre (pas d'arborescence stricte), un même item peut être atteint par plusieurs chemins
-- **Partage** : faciliter le partage et la découverte de collections entre utilisateurs (post-MVP)
-- **Recherche** : offrir des capacités de recherche et de filtrage avancées
-- **Visualisation** : présenter les collections et leurs graphes de manière attractive
+- **Des attributs dynamiques** : chaque type porte un JSON Schema, chaque instance des valeurs vérifiées contre lui.
+- **Un graphe, pas un arbre** : un épisode s'atteint par sa saison et par son coffret DVD. C'est le même item.
+- **Un catalogue partagé, des collections personnelles** : un item existe une fois ; chaque membre le lie à ses
+  collections.
+- **L'API d'abord** : une API REST décrite par OpenAPI. L'application web en est le client.
+- **À héberger soi-même**, pour soi, entre amis ou en public.
 
 ---
 
 ## 2. Modèle conceptuel
 
-### Principe fondamental : les attributs dynamiques
+### Un seul motif, quatre fois
 
-Le système repose sur **un pattern unique appliqué à 3 niveaux**. Chaque niveau a un "méta-type" qui définit un schéma d'attributs dynamiques, et des instances qui portent les valeurs.
+Un **méta-type** définit un schéma. Ses **instances** portent les valeurs.
 
-| Méta-type          | Définit le schéma de…                                      | Instance           | Exemple de valeurs dynamiques          |
-| ------------------ | ---------------------------------------------------------- | ------------------ | -------------------------------------- |
-| **ItemType**       | Attributs d'un item                                        | **Item**           | titre, année, ISBN…                    |
-| **RelationType**   | Attributs d'un lien inter-items + contrainte source→target | **ItemRelation**   | disque, piste, rôle…                   |
-| **CollectionType** | Attributs du lien user↔item + sémantique de la collection  | **CollectionItem** | état physique, prix d'achat, date vue… |
-| **ReviewType**     | Critères notés d'un avis, entiers de 0 à 10                | **Review**         | scénario, dessin, jouabilité…          |
+| Méta-type | Définit les champs… | Instance | Exemples de valeurs |
+| --- | --- | --- | --- |
+| **ItemType** | d'un item | **Item** | titre, année, ISBN |
+| **RelationType** | d'un lien entre deux items, et les types permis à chaque bout | **ItemRelation** | disque, piste, rôle |
+| **CollectionType** | du lien entre un membre et un item | **CollectionItem** | état, prix payé, date vue |
+| **ReviewType** | des critères notés d'un avis | **Review** | scénario, dessin, jouabilité |
 
-### Schéma d'architecture
-
-```
-                    ┌──────────────────────────────┐
-                    │  attributes_schema (JSONB)   │
-                    │  = JSON Schema draft 2020-12 │
-                    │  + extensions x-* (voir §3)  │
-                    └──────────┬───────────────────┘
-                               │ porté par chaque méta-type
-              ┌────────────────┼────────────────┐
-              ▼                ▼                ▼
-        ┌──────────┐    ┌────────────────┐ ┌────────────────┐
-        │ ItemType │    │ RelationType   │ │ CollectionType │
-        │          │    │ source_types[] │ │                │
-        │          │    │ target_types[] │ │                │
-        └────┬─────┘    └──────┬─────────┘ └───────┬────────┘
-             │                 │                  │
-     définit le schéma  définit le schéma   définit le schéma
-             │                 │                  │
-             ▼                 ▼                  ▼
-        ┌──────────┐    ┌──────────────┐   ┌────────────────┐
-        │   Item   │    │ ItemRelation │   │ CollectionItem │
-        │ (values) │◀───│   (values)   │──▶│    (values)    │
-        └──────────┘    └──────────────┘   └───────┬────────┘
-                                                   │
-                                            ┌──────▼───────┐
-                                            │  Collection  │
-                                  ┌────────▶│   (name)     │
-                                  │         └──────────────┘
-                             ┌────┴───┐
-                             │  User  │
-                             └────────┘
+```mermaid
+flowchart TB
+    subgraph types["Méta-types : un JSON Schema chacun"]
+        IT["ItemType"]
+        RT["RelationType"]
+        CT["CollectionType"]
+        VT["ReviewType"]
+    end
+    subgraph valeurs["Instances : des valeurs JSONB"]
+        I["Item"]
+        R["ItemRelation"]
+        L["CollectionItem, un lot"]
+        V["Review"]
+    end
+    IT -->|"valide"| I
+    RT -->|"valide"| R
+    CT -->|"valide"| L
+    VT -->|"valide"| V
 ```
 
-### Entités du système
+### Les entités et leurs liens
 
-#### User
+```mermaid
+erDiagram
+    USER ||--o{ COLLECTION : "possède"
+    COLLECTION_TYPE ||--o{ COLLECTION : "définit"
+    COLLECTION ||--o{ COLLECTION_ITEM : contient
+    ITEM ||--o{ COLLECTION_ITEM : "présent dans"
+    ITEM_TYPE ||--o{ ITEM : "définit"
+    ITEM ||--o{ ITEM_RELATION : source
+    ITEM ||--o{ ITEM_RELATION : cible
+    RELATION_TYPE ||--o{ ITEM_RELATION : "définit"
+    USER ||--o{ REVIEW : "écrit"
+    ITEM ||--o{ REVIEW : "reçoit"
+    REVIEW_TYPE |o--o{ ITEM_TYPE : "ouvre les avis de"
+    COLLECTION_ITEM ||--o{ LOAN : "prêté"
+    COLLECTION_ITEM ||--o{ GIFT_RESERVATION : "réservé"
+```
 
-Utilisateur authentifié. Possède des collections.
+- **Item** : un nœud du graphe, unique dans l'instance. Une série, un tome, un DVD, mais aussi une personne ou un
+  éditeur : il n'y a pas de table à part pour eux.
+- **ItemRelation** : un lien orienté. Deux items ne sont liés qu'une fois par un même RelationType, et jamais à
+  eux-mêmes.
+- **RelationType** : il a **plusieurs** types source et cible possibles (tables `relation_type_sources` et
+  `relation_type_targets`).
+- **Collection** : elle appartient à un membre et suit un CollectionType. Elle peut se limiter à certains types d'item.
+- **CollectionItem** : un **lot**, un ou plusieurs exemplaires identiques d'un item (`quantity`). Un même item peut
+  former plusieurs lots.
+- **Review** : un avis par membre et par item. Un ItemType sans `review_type_id` n'ouvre pas les avis.
+- **Tag** : une étiquette libre sur un item.
 
-#### Collection
+### Où ranger une donnée ?
 
-Conteneur explicite. Associe un utilisateur à des items.
-L'utilisateur ajoute manuellement des items à ses collections.
+| La donnée… | Va sur |
+| --- | --- |
+| est vraie pour tout le monde (titre, ISBN) | l'`Item` |
+| dépend du chemin (numéro d'un épisode, rôle d'une personne) | l'`ItemRelation` |
+| est propre à mon exemplaire (état, prix payé) | le `CollectionItem`, **jamais** l'`Item` |
+| est mon opinion (note, texte) | la `Review` |
 
-#### CollectionType
+### Exemple : deux chemins vers un épisode
 
-Définit la sémantique et les attributs dynamiques d'une collection.
-Exemples : "Possession", "Visionnage", "Wishlist".
-Les attributs dynamiques s'appliquent au lien `CollectionItem`.
+```mermaid
+flowchart LR
+    bb["Breaking Bad, série"]
+    amc["AMC, diffuseur"]
+    s1["Saison 1"]
+    dvd["Coffret Intégrale, édition vidéo"]
+    ep["Chute libre, épisode"]
+    lot["Lot : état neuf, 45 €"]
+    col["Mes DVD, collection de Possession"]
 
-#### Item
+    bb -->|"broadcast_on, 2008 à 2013"| amc
+    bb -->|"contains_season, order 1"| s1
+    bb -->|"released_as"| dvd
+    s1 -->|"contains_episode, number 1"| ep
+    dvd -->|"includes_episode, disc 1, track 1"| ep
+    col --> lot
+    lot --> dvd
+```
 
-Nœud unique dans le graphe. Représente n'importe quel objet : une série, un épisode, un DVD, un auteur, un studio, etc.
-Un item est unique dans le système — plusieurs utilisateurs peuvent le lier à leurs collections respectives.
-Les données spécifiques à un utilisateur (état, prix d'achat…) sont portées par le lien `CollectionItem`, pas par l'item lui-même ;
-la note et l'avis sur une œuvre vont sur `Review` (un par utilisateur et par item, phase 6).
-
-#### ItemType
-
-Définit le schéma d'attributs dynamiques d'un item.
-Exemples : "Série", "Épisode", "Livre", "Personne", "Studio".
-
-> **Note** : Les Personnes et Entreprises (auteurs, éditeurs, studios…) sont gérées comme des ItemTypes standards. Un auteur est un Item de type "Personne" relié à des livres par une relation "écrit_par". Cela évite des tables spécifiques et permet des liaisons transversales (un auteur lié à des livres ET des BD).
-
-#### RelationType
-
-Définit les liens possibles entre items, avec :
-
-- **Contraintes source→target** : **listes** d'ItemTypes autorisés de chaque côté (`source_item_type_ids`,
-  `target_item_type_ids`, tables de jonction `relation_type_sources` / `relation_type_targets`). Ex. `diffuse_en`
-  ne lie que Serie→Diffusion ; `contains_work` accepte Univers ou Saga → Manga ou BD. Permet de proposer les
-  types pertinents lors de la création de liens.
-- **Attributs dynamiques** : données portées par le lien (ex: disque, piste, rôle…)
-
-#### ItemRelation
-
-Instance d'un lien entre deux items, avec les valeurs des attributs dynamiques définis par le RelationType.
-
-#### CollectionItem
-
-**Lot** d'une collection (P7-1) : un ou plusieurs exemplaires identiques d'un item (`quantity`), avec les valeurs des
-attributs dynamiques définis par le CollectionType (état, prix unitaire…). Un même item peut former plusieurs lots d'une
-collection (un état ou une finition différents).
-
-#### Tag
-
-Étiquettes libres associables aux items pour faciliter la recherche.
+L'épisode est un seul item. Son rang dépend du chemin, il est donc sur le lien. Le prix payé est sur le lot.
 
 ---
 
@@ -151,621 +132,249 @@ collection (un état ou une finition différents).
 
 ### Un JSON Schema par méta-type
 
-Chaque méta-type (ItemType, RelationType, CollectionType, ReviewType) porte un **JSON Schema** (draft 2020-12) dans sa
-colonne `attributes_schema` (JSONB). Les instances (Item, ItemRelation, CollectionItem) portent un objet
-`attributes` (JSONB) validé contre ce schéma à chaque écriture, côté serveur
-(`santhosh-tekuri/jsonschema`). Le schéma lui-même est vérifié à l'enregistrement du méta-type : objet JSON
-de racine `"type": "object"`, compilable, sans `$ref` externe.
+Chaque méta-type porte un **JSON Schema** (draft 2020-12) dans sa colonne `attributes_schema`. Le serveur vérifie :
 
-Les mots-clés standards couvrent les besoins du catalogue : `type` (string, integer, number, boolean, object,
-array), `required`, `enum`, `format` (`date`, `uri`…), `minimum` / `maximum`, `minLength`, `pattern`,
-`items`, `description`, `default`. L'« `AttributeDefinition` » des premières versions de ce document était
-une abstraction de ce schéma ; elle n'existe pas dans l'implémentation.
+- le schéma lui-même à l'enregistrement du méta-type : racine `"type": "object"`, compilable, sans `$ref` externe ;
+- les valeurs de l'instance **à chaque écriture**. Un écart répond 422.
 
-### Extensions `x-*` (pilotent le front)
+```mermaid
+flowchart LR
+    schema["JSON Schema du type"]
+    form["DynamicForm, formulaire"]
+    api["API"]
+    valid["Validation, 422 si écart"]
+    base["PostgreSQL, JSONB"]
+    fiche["Fiche, libellés, tri, filtres"]
+    schema -->|"génère les champs"| form
+    form -->|"valeurs"| api
+    api --> valid
+    schema -->|"contrôle"| valid
+    valid --> base
+    base --> fiche
+    schema -->|"pilote l'affichage"| fiche
+```
 
-| Extension            | Niveau    | Rôle                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| -------------------- | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `x-order`            | racine    | Ordre d'affichage des champs (tableau de clés ; les clés absentes suivent)                                                                                                                                                                                                                                                                                                                                                    |
-| `x-labels`           | racine    | Libellés par langue : `{ "fr": { "title": "Titre" }, "en": { "title": "Title" } }`                                                                                                                                                                                                                                                                                                                                            |
-| `x-title`            | racine    | Nom affiché du méta-type par langue : `{ "fr": "Série", "en": "Series" }` ; repli sur la colonne `name` (identifiant technique anglais)                                                                                                                                                                                                                                                                                       |
-| `x-description`      | racine    | Description du méta-type par langue ; repli sur la colonne `description`                                                                                                                                                                                                                                                                                                                                                      |
-| `x-enum-labels`      | propriété | Libellés des valeurs d'un `enum` par langue : `{ "fr": { "tv": "Télévision" }, "en": { "tv": "TV" } }` ; repli sur la valeur brute                                                                                                                                                                                                                                                                                            |
-| `x-widget`           | propriété | Widget dédié : `i18n-text` (objet `{fr, en, …}` : une chaîne par langue, codes supplémentaires acceptés), `image-gallery` (objet de catégories), `links` (tableau de `{label?, url}`, URL http(s) en format `uri` : liens cliquables sur la fiche, libellé facultatif, nom du site à défaut)                                                                                                                                  |
-| `x-image-categories` | propriété | Catégories d'images et ratios : `{ "poster": { "ratio": "2/3" } }` (avec `image-gallery`). Libellé affiché facultatif par langue, `label: { "fr": "Affiche", "en": "Poster" }` (repli sur la clé ; renseigné dans les paquets, garde G4). Contrôles facultatifs à l'envoi, dans le navigateur : `tolerance` (écart de ratio permis, %), `min_width` / `min_height` (px), `strict` (proposer le recadrage ; sinon avertissement). Le ratio contraint aussi le cadre du recadrage (photo prise sur écran tactile, ou fichier hors format), `docs/phases/mobile.md` M1          |
-| `x-private`          | propriété | CollectionType : champ caché par défaut à tout autre lecteur que le propriétaire (prix payé, budget max), même dans une collection publique ; le propriétaire peut remplacer ce défaut par collection (`hidden_fields`). Retiré **par le serveur** des pages publiques, liens de partage et statistiques, administrateurs compris                                                                                             |
-| `x-identifier`       | propriété | ItemType : identifiant (ISBN, EAN, QID Wikidata, ARK BnF, MBID…), au premier niveau ou dans un objet (`external_ids.wikidata`). Un autre item du même type portant la même valeur est signalé comme doublon possible avant l'enregistrement ou la proposition (`POST /items/duplicates`). Dans les formulaires, un champ `x-identifier` de premier niveau a un bouton « scanner un code-barres » (`docs/phases/mobile.md` M2) |
-| `x-third-party`      | propriété | ItemType, champ de texte (`string` ou `i18n-text`) de premier niveau : la valeur appartient à un tiers (quatrième de couverture, texte au dos d'un DVD ou d'une boîte de jeu) et reste hors de la licence du catalogue, comme les images ; le marqueur voyage avec le schéma dans l'export. Mention sous le champ et sur la fiche ; la lecture de texte (M6) rappelle ce champ quand elle en vise un autre. Garde G4          |
-| `x-completeness`     | racine    | RelationType seulement : `true` marque une relation de composition (la cible fait partie de la source : `contains_volume`, `contains_track`, `contains_episode`, `includes_episode`, `contains_work`). Les statistiques d'une collection comptent, pour chaque source, les cibles présentes sur le total (« 30 tomes sur 42 »)                                                                                                |
-| `x-sort`             | racine    | RelationType seulement : liste, dans l'ordre, d'une à trois propriétés numériques du schéma (`["disc", "track"]`). Les relations se trient par ces valeurs, croissantes, absentes en dernier, puis par date de création (SQL : `store/relation.go`, sans interpolation) ; le badge de rang les joint par un point (« #2.3 »). Écriture refusée (422) si une clé est absente, non numérique ou répétée (`model.CheckSortKeys`, TS `sortKeys`). Audit C-008, migration 030 |
-| `x-lendable`         | racine    | CollectionType seulement : `true` ouvre les prêts des lots de ses collections (P7-3, `Ownership` du paquet `collections` v6). Le serveur refuse un prêt ailleurs (422 `not_lendable`)                                                                                                                                                                                                                                         |
-| `x-reservable`       | racine    | CollectionType seulement : `true` ouvre les réservations de cadeau des amis du propriétaire (P7-4, `Wishlist` du paquet `collections` v7). Jamais renvoyées au propriétaire ; refusées ailleurs (404)                                                                                                                                                                                                                         |
-| `x-label`            | racine    | Gabarit du libellé des instances : `"{title}"`, `"{number}. {title}"`, `"{last_name} {first_name}"` ; sans gabarit, repli sur `title`, `name`, `label` (Go `internal/label`, TS `web/src/lib/schema.ts`)                                                                                                                                                                                                                      |
+Mots-clés employés : `type`, `properties`, `required`, `enum`, `format` (`date`, `uri`), `minimum` et `maximum`,
+`minLength`, `maxLength`, `pattern`, `items`, `uniqueItems`, `default`, `additionalProperties`. Un `anyOf` à la racine
+dit « au moins un de ces champs ».
 
-Règles d'affichage dérivées du schéma lui-même (pas d'extension) : un `integer` / `number` avec `minimum`
-**et** `maximum` est rendu par un curseur ; un `enum` par une liste déroulante ; `format: date` / `uri` par
-le champ adapté. Toute nouvelle extension doit être gérée par `DynamicForm.vue` **et** `SchemaBuilder.vue`,
-et documentée ici et dans le README.
+Le formulaire se déduit du schéma : un nombre borné des deux côtés devient un curseur, un `enum` une liste déroulante,
+une date ou une adresse le champ adapté.
 
-### Langues (i18n)
+### Extensions `x-*`
 
-L'interface (vue-i18n) et les données suivent la même langue, choisie dans l'en-tête (mémorisée, sinon
-langue du navigateur, sinon `fr`). Toute valeur multilingue (objet `i18n-text`, `x-title`, `x-labels`,
-`x-enum-labels`) se lit avec le même repli : langue demandée → `fr` → autres langues connues → toute autre
-clé (ordre alphabétique) — `i18nText` côté TS, `label.Stringify` côté Go. L'API renvoie des codes d'erreur
-stables (`error`) traduits par le front ; son `message` est un texte technique en anglais.
+Elles pilotent l'affichage et quelques comportements du serveur, sans que le code nomme jamais un type.
 
-Ajouter une langue (ex. `de`) : l'ajouter à `LANGS` et `LANG_NAMES` (`web/src/i18n/langs.ts`) et à `Langs`
-(`server/internal/label/label.go`) ; créer `web/src/i18n/locales/de/` (même forme que `fr`, imposée par le
-compilateur et vérifiée par `i18n.test.ts`) ; brancher son catalogue, chargé à la demande (entrée de `catalogs`, audit
-Q-032), et sa locale Element Plus dans `web/src/i18n/index.ts` ; écrire les quatre modèles des textes légaux
-(`web/src/legal/templates/de/` : `legal_notice`, `terms`, `privacy`, `sources`), que `lib/legal.test.ts` exige ; donner son modèle à la lecture de texte (M6) : paquet `@tesseract.js-data/<code>` (code
-Tesseract, `deu`) en dépendance et entrée dans `OCR_MODELS` (`langs.ts`), que `lib/ocr.test.ts` exige. Les schémas
-existants n'ont pas à migrer : les objets `i18n-text` acceptent déjà d'autres codes de langue, et les traductions de
-types / champs / enums se complètent dans le SchemaBuilder.
+**À la racine d'un schéma**
+
+| Extension | Types | Rôle |
+| --- | --- | --- |
+| `x-title`, `x-description` | tous | Nom et description affichés, par langue : `{"fr": "Série", "en": "Series"}`. Repli sur `name` et `description` |
+| `x-labels` | tous | Libellés des champs : `{"fr": {"title": "Titre"}, "en": {"title": "Title"}}` |
+| `x-order` | tous | Ordre des champs. Les clés absentes suivent, par ordre alphabétique |
+| `x-label` | ItemType | Libellé d'une instance : un gabarit (`"{first_name} {last_name}"`), ou une liste dont le premier aux clés toutes remplies s'applique (`["{number}. {title}", "{title}", "#{number}"]`). Une valeur d'`enum` y est rendue par son libellé. Sans gabarit, ou si aucun n'a toutes ses clés : le premier rempli de `title`, `name`, `label`, `titre`, `nom`, `number`, `numero`, sinon le début de l'identifiant |
+| `x-unlisted` | ItemType | `true` masque ce type dans la liste du catalogue, sans recherche ni filtre |
+| `x-completeness` | RelationType | `true` marque une composition : la cible fait partie de la source. Compte « 30 tomes sur 42 ». Les cibles d'un même type au même rang complet sont des versions d'une même place |
+| `x-sort` | RelationType | Une à trois propriétés numériques qui rangent les liens : `["disc", "track"]`, affiché « #2.3 ». Absentes en dernier, puis par date de création. Une clé absente, non numérique ou répétée est refusée (422) |
+| `x-lendable` | CollectionType | `true` ouvre les prêts des lots ; refusés ailleurs (422 `not_lendable`) |
+| `x-reservable` | CollectionType | `true` ouvre la réservation de cadeaux par les amis, jamais montrée au propriétaire |
+
+**Sur une propriété**
+
+| Extension | Types | Rôle |
+| --- | --- | --- |
+| `x-enum-labels` | tous | Libellés des valeurs d'un `enum`, par langue. Repli sur la valeur brute |
+| `x-help` | tous | Aide du champ, par langue, montrée sous lui. La `description` du JSON Schema n'est pas affichée |
+| `x-widget` | tous | `i18n-text` (un texte par langue), `image-gallery` (images par catégorie), `links` (liste de liens `{label?, url}`), `language` (code ISO 639, choisi et lu par son nom, ou liste de codes) |
+| `x-image-categories` | galerie | Catégories et leurs contrôles à l'envoi : `{"poster": {"label": {…}, "ratio": "2/3", "tolerance": 5, "min_width": 600, "min_height": 900, "strict": true}}`. `strict` retient l'image et propose le recadrage ; sinon, simple avertissement |
+| `x-identifier` | ItemType | Identifiant (ISBN, EAN, QID…), texte ou liste de textes. Une valeur commune avec un item du même type signale un doublon possible. Un champ de premier niveau reçoit le bouton du scanner |
+| `x-third-party` | ItemType | Texte appartenant à un tiers (quatrième de couverture), hors de la licence du catalogue. La mention s'affiche sous le champ et sur la fiche |
+| `x-private` | CollectionType | Champ caché par défaut aux autres lecteurs (prix payé), **retiré par le serveur**, statistiques et admins compris. Le propriétaire peut remplacer ce défaut (`hidden_fields`) |
+
+**Ajouter une extension** : la lire par `web/src/lib/schema.ts`, la gérer dans `DynamicForm.vue` **et**
+`SchemaBuilder.vue`, puis la décrire ici et dans le README. L'éditeur conserve les mots-clés qu'il ne connaît pas. La
+lecture des libellés et de l'ordre des champs existe aussi en Go (`server/internal/label`) : les cas de
+`web/tests/fixtures/label-cases.json` tiennent les deux côtés alignés.
+
+### Langues
+
+L'interface et les données suivent la même langue : celle choisie dans l'en-tête, sinon celle du navigateur, sinon le
+français. Une valeur multilingue se lit avec un repli : langue demandée, puis `fr`, puis les autres langues connues,
+puis toute autre clé.
+
+L'API renvoie des codes d'erreur stables (`error`), traduits par le front. Son `message` est un texte technique en
+anglais.
+
+**Ajouter une langue**, par exemple `de` :
+
+1. l'ajouter à `LANGS` et `LANG_NAMES` (`web/src/i18n/langs.ts`), à `Langs` (`server/internal/label/label.go`), que
+   suivent les avis, les articles et les textes légaux, et à chaque `enum` de langue d'`api/openapi.yaml` :
+   `TestLanguagesMatchEverywhere` compare les trois ;
+2. créer `web/src/i18n/locales/de/`, de même forme que `fr` : le compilateur et `i18n.test.ts` l'imposent ;
+3. brancher son catalogue et sa locale Element Plus dans `web/src/i18n/index.ts` ;
+4. écrire les quatre modèles de textes légaux dans `web/src/legal/templates/de/`, et leurs formules dans
+   `web/src/lib/legal.test.ts` ;
+5. donner son modèle à la lecture de texte : dépendance `@tesseract.js-data/<code>` et entrée dans `OCR_MODELS`.
+
+Les schémas existants ne migrent pas : un texte `i18n-text` accepte déjà d'autres langues. Les traductions des types se
+complètent dans l'éditeur de schéma.
 
 ---
 
-## 4. Exemples concrets
+## 4. Domaines et paquets
 
-### Série TV — Cas de référence MVP
+Les types ne sont pas dans le code ni dans les migrations : ils viennent de **paquets de domaine**, des fichiers JSON
+embarqués dans le serveur. Un admin les installe depuis la page « Domaines », ou en ligne de commande
+(`install-domain`).
 
-**ItemTypes :**
+| Paquet | Contenu | Modèle |
+| --- | --- | --- |
+| `common`, `collections` | Univers, personnes, sociétés ; possession, visionnage, envies | [commun.md](domaines/commun.md) |
+| `books` | BD, mangas, romans | [livres.md](domaines/livres.md) |
+| `tv` | Séries, saisons, épisodes | [series.md](domaines/series.md) |
+| `video` | Films, éditions vidéo | [video.md](domaines/video.md) |
+| `music` | Albums, éditions, pistes | [musique.md](domaines/musique.md) |
+| `games` | Jeux vidéo, éditions, plateformes | [jeux-video.md](domaines/jeux-video.md) |
 
-| ItemType  | Attributs (clés JSON)                                | `x-label`           |
-| --------- | ---------------------------------------------------- | ------------------- |
-| Series    | title, synopsis (i18n), start_year, end_year, images | `{title}`           |
-| Broadcast | name, type (tv/streaming/cable/web), channel         | `{name}`            |
-| Season    | name, number, year                                   | `{name}`            |
-| Episode   | number, title, duration, synopsis (i18n)             | `{number}. {title}` |
-| DVD       | title, publisher, release_year, disc_count           | `{title}`           |
-
-**RelationTypes :**
-
-| RelationType     | Source → Target    | Attributs du lien         |
-| ---------------- | ------------------ | ------------------------- |
-| broadcast_on     | Series → Broadcast | broadcast_start_year      |
-| contains_season  | Broadcast → Season | —                         |
-| contains_episode | Season → Episode   | order (rang : `x-sort`)   |
-| released_as      | Series → DVD       | order (rang dans un coffret) |
-| includes_episode | DVD → Episode      | disc, track (rang : `x-sort`) |
-
-**CollectionTypes :**
-
-| CollectionType | Attributs du lien CollectionItem |
-| -------------- | -------------------------------------------------------------------------- |
-| Ownership | condition (new/very_good/good/fair/poor), purchase_price et estimated_value (unitaires, privés), acquisition_date, photos |
-| Watching | watched_at, progress (la note est un avis, `Review`, depuis la migration 013) |
-| Wishlist | priority, max_budget |
-
-Les critères notés d'un avis vivent sur un `ReviewType` (`ComicReview` : `story`, `art`…), décrit dans
-[`docs/phases/interactions.md`](phases/interactions.md).
-
-**Graphe de données :**
-
-```
-Breaking Bad (Series)
-├──broadcast_on──▶ "AMC 2008-2013" (Broadcast)
-│                 ├──contains_season──▶ Saison 1
-│                 │                     ├──contains_episode──▶ Ep1 "Pilot"
-│                 │                     └──contains_episode──▶ Ep2 "Cat's in the Bag"
-│                 └──contains_season──▶ Saison 2 ──...
-└──released_as──▶ "Coffret DVD Intégrale" (DVD)
-                  ├──includes_episode {disc:1, track:1}──▶ Ep1 "Pilot"     ← même item !
-                  └──includes_episode {disc:1, track:2}──▶ Ep2 "Cat's..."  ← même item !
-```
-
-Les épisodes sont les **mêmes nœuds**, accessibles par deux chemins. C'est la force du graphe.
-
-**Collections utilisateur :**
-
-```
-User "shinsaber" :
-├── Collection "Mes DVDs" (type: Ownership)
-│     └── Coffret DVD Intégrale {condition: "new", purchase_price: 45, acquisition_date: 2020-12-25}
-└── Collection "Séries vues" (type: Watching)
-      └── Breaking Bad {watched_at: 2023-03-15, progress: 100}   (sa note : un avis, `Review`)
-```
-
-### Autres cas d'usage (post-MVP)
-
-- **Livres/BD** : gestion des versions, reprints, auteurs comme Items de type "Personne"
-- **Cartes à collectionner** : sets, raretés, conditions, valeur estimée
-- **Vinyles** : artiste, label, pressages
-- **Sagas inter-média** : une Saga comme Item reliant livres, films, séries
+- **Une mise à jour fusionne** : les modifications locales sont gardées, les conflits signalés.
+- **Un type installé reste modifiable** : c'est un type comme un autre. On peut aussi en créer sans paquet.
+- **Les connecteurs** remplissent le catalogue depuis des sources ouvertes ([sources-externes.md](sources-externes.md)).
 
 ---
 
 ## 5. Permissions et rôles
 
-| Rôle                | Droits                                                                                                                                                                                                                             |
-| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Admin**           | Crée / modifie les ItemTypes, RelationTypes, CollectionTypes et installe les paquets de domaine. Écrit et supprime dans le catalogue. Gère les comptes, les invitations, l'import / export et les images. Modère les propositions. Publie les textes légaux (Phase 8). |
-| **Contributeur**    | (Phase 4, P4-3) Écrit directement dans le catalogue (items, relations, images, sources externes), sans supprimer d'item ; modère les propositions des autres. Ni méta-types ni administration.                                     |
-| **Modérateur**      | (Phase 6, I-1) Traite les signalements avec les admins : masque, rétablit ou classe sans suite un avis, un commentaire ou un article (I-1 à I-3), valide les articles proposés, consulte le journal et l'historique d'un membre ; n'écrit pas dans le catalogue (rôle unique par compte)                   |
-| **Membre** (`user`) | Crée ses collections (visibilité au choix), y ajoute des items existants, consulte le catalogue ; propose des créations ou corrections, modérées ; signale ; invite si `MEMBER_INVITES`.                                           |
-| **Visiteur**        | Sans compte : profils et collections publics (`/u/…`, `/c/…`) et liens de partage (`/share`), en lecture seule ; les champs `x-private` sont retirés par le serveur.                                                               |
+Chaque compte a un seul rôle.
 
-### Décisions de sécurité consignées (audit du 2026-11-01)
+| Rôle | Droits |
+| --- | --- |
+| **Visiteur** | Sans compte. Lit les profils et collections publics, et ce qu'ouvre un lien de partage. Peut signaler un contenu |
+| **Membre** (`user`) | Crée ses collections, consulte le catalogue, propose des créations ou des corrections, écrit des avis et des commentaires, prête, réserve, signale. Invite si `MEMBER_INVITES` |
+| **Contributeur** (`contributor`) | Écrit directement dans le catalogue, sans supprimer d'item. Importe depuis les sources externes. Modère les propositions des autres |
+| **Modérateur** (`moderator`) | Traite les signalements, valide les articles, lit le journal de modération. N'écrit pas dans le catalogue |
+| **Admin** (`admin`) | Tout ce qui précède. Gère les types, les paquets, les comptes, les imports, les images et les textes légaux. Supprime et fusionne des items |
 
-- **Jetons côté client** (S-005 ; revu au lot 5b de la Phase 8, décision 12) : le refresh token (30 jours, à usage
-  unique) vit dans le cookie `__Secure-colec_refresh` (`HttpOnly; Secure; SameSite=Strict; Path=/api/v1/auth`), qu'aucun
-  script ne lit ; `/auth/refresh` et `/auth/logout` exigent en plus l'en-tête `X-Colec-Client`. L'access token (15 min)
-  reste en mémoire (`web/src/api/session.ts`), perdu au rechargement : le cookie en redonne un, un onglet à la fois (Web
-  Locks). Sur l'appareil ne reste que le compte de la session, sans secret. Un script injecté pourrait encore se servir
-  du jeton d'accès de la page pendant qu'elle est ouverte, plus emporter la session. La CSP de nginx
-  n'autorise que les scripts de l'application (`script-src 'self' 'wasm-unsafe-eval'`, aucun `unsafe-inline`) et
-  les liens externes sont filtrés (`http(s)` seulement, `rel="noopener noreferrer"`). Depuis la phase 6, un gabarit
-  emploie `v-html`, et un seul : `components/review/MarkdownBody.vue`, pour le texte des avis et des commentaires
-  (S-014). Il n'injecte que la sortie de `lib/markdown.ts` : markdown-it sans HTML brut, puis DOMPurify en liste
-  blanche de balises (`a`, `blockquote`, `br`, `code`, `em`, `li`, `ol`, `p`, `pre`, `s`, `strong`, `ul`) et
-  d'attributs (`href` en `http(s)` ou `mailto`). Le risque accepté repose donc sur ces deux bibliothèques et sur la
-  CSP ; un test de garde interdit tout autre `v-html` et des entrées hostiles sont rejouées à chaque exécution des
-  tests. La copie hors ligne suit la session : fermée par le serveur, elle quitte l'appareil (S-012).
-- **Jetons dans les liens** (S-003, S-010) : les liens de partage, d'invitation, de réinitialisation et d'ami portent
-  leur jeton dans la chaîne de requête de la page (`?token=…`), jamais dans un chemin, et les appels d'API le passent
-  dans l'en-tête `X-Token` ou dans le corps (Phase 8, lot 5) : le journal d'erreurs de nginx, dont le format ne se
-  règle pas, écrit la ligne de requête entière quand le serveur échoue. Le journal d'accès de nginx n'écrit ni la
-  chaîne de requête ni le `Referer`, et `Referrer-Policy: no-referrer` empêche les pages d'envoyer leur URL avec chaque
-  appel.
-- **Images servies sans authentification** (S-006) : `/api/v1/uploads/<sha256>.<ext>` est public, car une balise `<img>`
-  n'envoie pas d'en-tête `Authorization`, et nginx le met en cache un an (`immutable`). La protection tient au nom
-  (empreinte du contenu, non devinable). Conséquence acceptée : une URL connue (page publique un temps, lien de partage
-  révoqué, journal, capture) reste valable jusqu'à la purge de l'image, caches intermédiaires compris ; cela vaut aussi
-  pour les photos de l'état d'un exemplaire (lot M5), qui sont des données personnelles. Piste si nécessaire : servir les
-  galeries des `collection_items` par une route authentifiée (`fetch` + `blob:`, déjà permis par la CSP) ou en
-  `Cache-Control: private`.
-- **Compte relu à chaque requête** (audits S-022 et S-026 du 2026-12-21, décisions du mainteneur du 2026-12-22) : le
-  jeton d'accès dit qui, la base dit ce que ce compte peut faire maintenant. `Authenticate` lit à chaque requête
-  connectée le rôle, la désactivation, `sessions_valid_after` et les conditions à accepter (`Store.SessionState`, une
-  lecture par clé primaire, sans cache : un cache remettrait un délai). Désactiver un compte (401 `account_disabled`),
-  le supprimer, changer son rôle, ou changer son mot de passe — par le membre ou par un lien, qui pose
-  `sessions_valid_after` et refuse les jetons émis avant (migration 043) — agit dès la requête suivante, au lieu
-  d'attendre l'échéance du jeton (`ACCESS_TOKEN_TTL`). Un membre qui n'a pas accepté la dernière version des conditions
-  qui le demande n'écrit plus rien (403 `terms_pending`, admins compris, quel que soit le client) : il lit, accepte, ou
-  part — export et `DELETE /me` restent permis, que l'écran `/accept-terms` propose —, comme les conditions l'annoncent.
+**La visibilité** d'une collection et d'un profil se règle sur quatre niveaux : `private`, `friends`, `members`,
+`public`. Le serveur filtre, jamais l'interface, et un admin est un lecteur comme un autre ([decisions.md](decisions.md)
+§ 5).
 
----
+### Mécanismes de sécurité
 
-## 6. Performance et optimisation
+**Session.** Deux jetons : l'un court, en mémoire ; l'autre long, hors de portée des scripts.
 
-La table unique d'items avec attributs dynamiques nécessite une attention particulière :
+```mermaid
+sequenceDiagram
+    participant N as Navigateur
+    participant S as Serveur
+    participant B as Base
+    N->>S: POST /auth/login
+    S-->>N: jeton d'accès (15 min) et cookie HttpOnly (30 jours)
+    N->>S: requête avec le jeton d'accès
+    S->>B: relit le compte : rôle, désactivation, conditions
+    S-->>N: réponse
+    Note over N: rechargement, le jeton en mémoire est perdu
+    N->>S: POST /auth/refresh avec le cookie et X-Colec-Client
+    S-->>N: nouveau jeton et nouveau cookie, l'ancien est consommé
+```
 
-- **Stockage JSONB** (PostgreSQL) pour les attributs dynamiques : performant en lecture, indexable
-- **Index GIN** sur les colonnes JSONB `attributes` (items, relations, collection items) — exploité par la
-  recherche avancée (Phase 2, opérateur `@>`)
-- **Index sur les relations** (source, cible, type) pour les traversées de graphe, qui se font en parcours en
-  largeur borné (`GRAPH_MAX_NODES`, profondeur max, timeout)
-- `statement_timeout` sur le pool de connexions
-- _Piste_ : vues matérialisées par ItemType si des requêtes fréquentes l'exigent (aucune aujourd'hui)
+- **Le jeton d'accès** vit en mémoire (`web/src/api/session.ts`). **Le refresh token** vit dans le cookie
+  `__Secure-colec_refresh` (`HttpOnly; Secure; SameSite=Strict; Path=/api/v1/auth`), à usage unique. Les renouvellements
+  sont coordonnés entre onglets (Web Locks).
+- **Le compte est relu à chaque requête**, sans cache. Le jeton dit qui, la base dit ce que ce compte peut faire
+  maintenant. Une désactivation, un changement de rôle ou de mot de passe agissent dès la requête suivante.
+- **Un membre qui n'a pas accepté les dernières conditions n'écrit plus** (403 `terms_pending`), quel que soit son rôle.
+  Il peut lire, accepter, exporter ses données ou supprimer son compte.
+
+**Contenus.** La CSP n'autorise que les scripts de l'application (`script-src 'self' 'wasm-unsafe-eval'`). Les liens
+externes sont limités à `http(s)`. Un seul composant emploie `v-html`, `MarkdownBody.vue` : il n'injecte que la sortie
+de `lib/markdown.ts`, produite par markdown-it sans HTML brut, puis assainie par DOMPurify en liste blanche.
+
+**Jetons des liens** (partage, invitation, réinitialisation, ami). Ils sont dans la chaîne de requête de la page, jamais
+dans un chemin. Les appels d'API les passent dans l'en-tête `X-Token` ou dans le corps. Les journaux n'écrivent ni la
+chaîne de requête ni le `Referer`.
+
+**Images.** `/api/v1/uploads/<sha256>.<ext>` est public et mis en cache un an. La protection tient au nom, non
+devinable. Une adresse divulguée reste valable jusqu'à la purge de l'image : c'est une limite acceptée, photos
+d'exemplaires comprises. Piste si nécessaire : servir les photos des exemplaires par une route authentifiée.
 
 ---
 
-## 7. Fonctionnalités détaillées
+## 6. Performance
 
-### Gestion de Collections
+- **Une seule table d'items**, attributs en JSONB. Des index GIN servent la recherche par attribut (`@>`) et le plein
+  texte.
+- **Le graphe se parcourt en largeur**, borné par `GRAPH_MAX_NODES`, une profondeur maximale et un délai.
+- Un `statement_timeout` protège le pool de connexions.
+- **Côté navigateur**, les bibliothèques lourdes (graphe, graphiques, scanner, lecture de texte) se chargent à la
+  demande, sous un budget contrôlé par la CI.
+- _Piste_ : des vues matérialisées par ItemType, si des requêtes fréquentes l'exigent.
 
-- Créer et organiser plusieurs collections avec des types différents
-- Ajouter/retirer des items avec les attributs contextuels (état, prix, note…)
-- Un item peut appartenir à plusieurs collections du même ou de différents utilisateurs
-- Import/Export de données (CSV, JSON)
+---
 
-### Recherche et Statistiques
+## 7. Fonctionnalités
 
-- Recherche multi-critères sur les attributs dynamiques
-- Filtres avancés par type, tag, relation
-- Statistiques sur les collections (valeur totale, tendances, complétude…)
-- Graphiques et visualisations
-
-### Fonctionnalités sociales (Phase 4, livrée — `docs/phases/social.md`)
-
-- Comptes sur invitation, profils (nom affiché, avatar, présentation), rôles admin / contributeur / membre
-- Visibilité par collection et pour le profil (privé, amis, membres, public), liens de partage secrets, champs privés retirés par le serveur
-- Listes de souhaits partageables ; statistiques personnelles et complétude (« 30 tomes sur 42 »)
-- Contributions : propositions modérées, rôle contributeur, historique des fiches, notifications
-- _Reporté_ : système d'échange entre collectionneurs (exemplaires « à échanger », correspondances avec les listes de souhaits, messagerie)
-
-### Sources de données externes (Phase 3, livrée — `docs/sources-externes.md`)
-
-- Sources **ouvertes uniquement** : Wikidata (CC0), BnF (Licence Ouverte), MusicBrainz (CC0), TVmaze (CC BY-SA) ; TMDB, IGDB, AniList… écartés (conditions non ouvertes)
-- Connecteurs par domaine (page admin « Sources externes », `server/internal/external/connectors`) : BD / manga, romans, musique, films, séries, jeux vidéo ; aperçu à cocher, rapprochement du catalogue, simulation puis import
-- Scan de codes-barres / ISBN (Phase 5, livrée) : recherche du catalogue, champs identifiants, sources externes, page « Scanner »
-- _Pistes, non planifiées_ : cartes à collectionner (Scryfall pour Magic, TCGdex pour Pokémon, licences à vérifier), Open Library, GCD et libretro-database (CC BY-SA)
+| Domaine | Ce que l'application fait |
+| --- | --- |
+| **Catalogue** | Recherche plein texte sans accents, filtres et tris déduits du schéma, graphe des relations, étiquettes, historique et retour à une version, fusion de doublons |
+| **Collections** | Lots avec quantité, ajout et actions groupés, regroupement par parent avec les manquants, statistiques et complétude |
+| **Import et export** | Catalogue en JSON (tout ou rien, avec simulation), collection en JSON ou CSV, items d'un type en CSV. L'import CSV n'existe pas |
+| **Sources externes** | Six connecteurs : BD et manga, romans, films, séries, musique, jeux vidéo |
+| **Contributions** | Propositions modérées, signalement d'une fiche, notifications |
+| **Partage** | Profils et collections visibles par niveau, liens de partage révocables, champs sensibles retirés |
+| **Avis** | Note globale ou par critère, texte en Markdown restreint, commentaires, réactions, articles |
+| **Entre membres** | Amis, prêts avec rappel, cadeaux réservés en secret, recommandations, blocage |
+| **Mobile** | Application installable, caméra et recadrage, redressement, scanner de codes-barres, lecture de texte, consultation hors ligne |
+| **Modération** | Signalements des membres et des visiteurs, motifs exposés, contestation, journal |
+| **Données personnelles** | Export et suppression du compte, durées de conservation, textes légaux versionnés |
 
 ---
 
 ## 8. Phases de développement
 
-### Phase 1 : MVP — Valider le dynamisme
+Le projet avance par lots. L'apport de chaque version est dans [versions.md](versions.md).
 
-- [x] Schéma de BDD avec attributs dynamiques (PostgreSQL 16, JSONB, index GIN)
-- [x] Tests des requêtes BDD : `db/queries_test.sql` (manuel) puis tests d'intégration Go sur PostgreSQL
-      (`go test -tags integration`, Phase 1.5)
-- [x] API REST (CRUD sur tous les objets) — spécification OpenAPI 3.1 dans `api/openapi.yaml`
-- [x] Authentification utilisateur (admin/user) — JWT Bearer
-- [x] Jeu de données de test : Séries TV (multi-chemin Série→Diffusion→Saison→Épisode + Série→DVD→Épisode)
-- [x] Interface web de visualisation (SPA Vue 3 ; PrimeVue, remplacé par Element Plus au lot 10 de la Phase 1.5)
-- [x] Upload d'images (galerie, catégories avec ratios, onglets)
-- [x] Visualisation de graphe (Cytoscape.js, traversée récursive avec profondeur configurable)
-- [x] Gestion des collections utilisateur (CRUD, ajout/retrait d'items, attributs contextuels)
-- [x] Gestion des relations (CRUD, arbre groupé par type, direction source/target)
-- [x] Formulaires dynamiques générés depuis JSON Schema (DynamicForm)
-- [x] Éditeur de JSON Schema visuel (SchemaBuilder) avec `x-order`, `x-labels`, `x-widget`, `x-image-categories`
-- [x] Recherche et filtres (par type, texte libre `ILIKE` sur les attributs, tags, tri `created_at` / `updated_at`)
-- [x] Statistiques (dashboard avec compteurs par type)
-- [x] Tags libres sur les items
-- [x] Déploiement Docker Compose (4 services : postgres, migrate, server, web)
+| Phase | Version | État |
+| --- | --- | --- |
+| 1 — Valider le dynamisme (MVP), puis remise à niveau | 0.1.0 | livrée |
+| 2 — Langues, recherche avancée, import et export, livres | 0.1.0 | livrée |
+| 3 — Domaines installables et sources externes | 0.2.0 | livrée |
+| 4 — Comptes, statistiques, partage, contributions | 0.3.0 | livrée |
+| 5 — Mobile : photo, scanner, lecture de texte | 0.4.0, 1.0.0 | livrée |
+| 6 — Avis, modération, commentaires, recommandations | 0.6.0 | livrée |
+| 7 — Exemplaires, amis, prêts, cadeaux | 0.7.0 | livrée |
+| 8 — Ouverture au public | 0.9.0 | livrée |
+| Version 1.0 — Remise à plat du socle | 1.0.0 | livrée |
 
-### Phase 1.5 : Remise à niveau (audit du 2026-10-11)
+### Ensuite
 
-Lots de la feuille de route de l'audit (documents retirés du dépôt une fois la remise à niveau terminée), branche `remise-a-niveau` :
-
-- [x] Lot 0 — sécurité : JWT courts + refresh tokens à rotation, secrets obligatoires, limites de corps,
-      rate limit `/auth/*`, 422 sur PUT sans `attributes`
-- [x] Lot 1 — outillage : flake suivi, gofmt/vet/golangci-lint, ESLint/Prettier/Vitest, CI GitHub Actions
-- [x] Lot 2 — migrations tern (`db/migrations`), `/healthz`, conteneurs non-root, nginx durci, logs `slog`
-- [x] Lot 3 — Go 1.27, pgx 5.11, chi 5.3, zéro vulnérabilité `govulncheck`
-- [x] Lot 4 — front : axios, vue, cytoscape, vite, `/themes` ; `npm audit --omit=dev` propre
-- [x] Lot 5 — API : graphe borné (BFS, `GRAPH_MAX_NODES`, `truncated`), schémas validés à l'écriture,
-      `per_page` borné, UUID/tri invalides → 400, jokers échappés, `statement_timeout`
-- [x] Lot 6 — tests : 100 % des handlers, intégration PostgreSQL, Vitest (DynamicForm, SchemaBuilder, LoginView)
-- [x] Lot 7 — cohérence : spec OpenAPI = code (test routes ↔ spec, `redocly lint` en CI), docs à jour
-- [x] Lot 8 — extension `x-label` (Go + TS), seed TV en anglais avec `x-order`, langue d'affichage fr/en, requêtes groupées (tags, jonctions)
-- [x] Lot 9 — découpage d'`ItemDetailView` / `SchemaBuilder` / `DynamicForm` / `GraphView` (< 400 lignes), `notifyError` partout, accessibilité (aria-label, alt, label/for, clavier), cache des méta-types, `baseUrl` retiré
-- [x] Lot 10 — Vite 8, TypeScript 6, vue-tsc 3, Pinia 4, vue-router 5 ; PrimeVue 5 d'abord, puis **remplacé par Element Plus** (lot 10 ter) : PrimeVue 5 et primeicons 8 sont passés sous la « PrimeUI License » (clé requise, usage gratuit sous conditions), incompatible avec un projet open source — primeicons reste en 7.0 (MIT)
-- [x] Lot 11 — Tailwind 4 (@tailwindcss/vite, config en CSS, outil de migration officiel, `npm audit` complet à zéro)
-
-### Phase 2 : Enrichissement
-
-- [x] Couverture multilingue : interface entière traduite (vue-i18n, fr/en, langues ajoutables via un registre), locale Element Plus, noms de types (`x-title` / `x-description`), valeurs d'enum (`x-enum-labels`), erreurs API traduites par code (messages serveur en anglais), langue du navigateur détectée
-- [x] Recherche avancée (lot 14) : plein texte indexé (`search_tsv`, préfixes, sans accents), filtres par attribut pilotés par le schéma (`attr.<clé>[.gte|lte|contains]`, égalité via l'index GIN `@>`), tri par attribut, filtre `related_to`, critères dans l'URL du catalogue
-- [x] Import/Export (lot 12) : export JSON du catalogue et réimportation idempotente (UUID conservés, mise à jour par id, jamais de suppression, tout ou rien, simulation `dry_run` avec rapport par entité) ; exports CSV des items d'un type (filtres de la recherche) ; export d'une collection (JSON ou CSV) et réimportation JSON dans son compte (la collection devient le contenu du fichier, sinon copie), BOM UTF-8, séparateur au choix, protection contre l'injection de formules
-- [x] Domaine BD / Manga (lot 13) : 8 ItemTypes et 7 RelationTypes (`db/seed_bd_manga.sql`), exemples réels Dragon Ball et Astérix tirés de Wikidata (CC0) et de la BnF (Licence Ouverte) avec `external_ids` / `sources` ; rôles multiples (`roles` en tableau d'enum, sélection multiple dans les formulaires) ; seeds chargés en liste (`SEED_FILE`)
-- [x] Refonte graphique et responsive (branche `refonte-graphique`, lots R0 à R8) : identité « Étiquette » (pétrole, ambre, ombres légères ; thème sombre à halos pétrole), menu latéral sur bureau et barre d'onglets sur mobile, catalogue à filtres latéraux ou en feuille, tableaux en cartes sur mobile, dialogues en feuille du bas, éditeur de schéma en page dédiée, nombres et dates mis en forme selon la langue
-
-### Évolutions du socle (entre les phases 2 et 3)
-
-Branche `evolutions-socle`, fusionnée le 2026-10-16 ; détail des lots dans `docs/phases/evolutions-socle.md`.
-
-- [x] **E1 — Identifiants insensibles à la casse** : index unique sur `lower(username)` (migration 004), connexion sans casse
-- [x] **E2 — Ordre d'affichage des types d'item** : `display_order` (migration 005), listes et répartition par type dans cet ordre, lignes de l'accueil menant au catalogue filtré
-- [x] **E3 — Type de collection limité à des types d'item** : `item_type_ids` (migration 006, jonction `collection_type_item_types`) ; seuls les nouveaux ajouts sont contrôlés, les items déjà présents sont conservés
-- [x] **E4 — Images** : fichiers nommés par SHA-256 (doublons), purge des images non référencées (page admin « Images », simulation puis suppression), contrôles à l'envoi (`tolerance`, `strict`, `min_width` / `min_height`)
-- [x] **E5 — Mobile hors ligne (lecture seule)** : application installable (vite-plugin-pwa), copie locale des collections (`GET /me/offline`, IndexedDB), mode hors ligne (collections, détail, recherche), vignettes serveur `?w=240` et espace borné
-
-### Phase 3 : Récupération automatique externe
-
-Décisions du 2026-10-16 : sources **ouvertes uniquement** (une clé d'API est acceptable si elle est gratuite) ;
-ordre des domaines : romans, puis CD / vinyles, films en DVD / Blu-ray, séries en DVD / Blu-ray. Branche
-`phase3-sources`, un commit par lot.
-
-- [x] Livre/BD/manga (wikidata, BnF) : connecteur `bd-manga` (admin, page « Sources externes ») — recherche d'une œuvre sur Wikidata et d'éditions françaises à la BnF (titre ou ISBN d'un tome), aperçu à cocher (œuvre, univers, auteurs avec rôles, éditeurs, tomes ; réimpressions décochées) et corrigeable avant la simulation (formulaire du type, ex. tome sans numéro), rapprochement du catalogue (QID, ARK, ISBN, nom d'éditeur) où seuls les champs vides sont complétés, simulation puis import par `POST /import` (tout ou rien) ; `sources` porte la date de récupération (attribution BnF)
-- [x] **P3-0 — Domaines installables** : en production (`docker-compose.prod.yml`, sans seed), aucun type n'existait.
-      Chaque domaine (`collections`, `tv`, `books`, puis musique, vidéo…) est un paquet de méta-types au format de
-      l'import (`server/internal/domains/packages/*.json`, UUID fixes) embarqué dans le serveur, installable depuis la
-      page d'administration « Domaines » ou `colec-server install-domain`. Mise à jour **par fusion à trois versions**
-      (copie de référence en base, migration 007) : les modifications locales sont gardées, seuls les ajouts du paquet
-      sont appliqués, les conflits sont signalés ; une relation dont un domaine lié manque est ajoutée plus tard. Les
-      connecteurs trouvent leurs types par identifiant de paquet (un type renommé reste reconnu). Les seeds ne gardent
-      que les données de démonstration.
-- [x] **P3-1 — Modèle Romans** : paquet `books` v2 — type `Novel` (b…18), Édition = le livre quand il n'y a qu'un
-      volume (ISBN, date, pages, prix, collection, n°, formats relié / broché), `created_by` ouvert aux romans et aux
-      éditions (rôles `illustrator`, `preface`), `contains_work` et `published_as` ouverts aux romans (voir
-      `docs/domaines/livres.md` § « Romans »). Mise à jour v1 → v2 vérifiée : 1 type créé, 4 mis à jour. L'exemple du seed
-      viendra du connecteur (P3-3), avec des données réelles.
-- [x] **P3-2 — Connecteurs génériques** : interface `external.Connector` (œuvres, éditions par titre ou ISBN / EAN,
-      aperçu, import), registre (`GET /external/connectors`), routes `/external/{connector}/*` (les chemins
-      `/external/bd-manga/*` restent valables) ; page « Sources externes » avec le choix de la sorte de collection ;
-      erreur `connector_unavailable` qui renvoie à la page « Domaines ».
-- [x] **P3-3 — Connecteur Romans** (`novels`, Wikidata + BnF) : roman cherché sur Wikidata, toutes ses éditions BnF
-      par sa notice d'œuvre (`bib.work2bib`, traductions comprises, françaises d'abord), ou par titre / ISBN ; cycle (Saga,
-      ordre), auteurs ; édition en un volume (le livre : ISBN, pages, prix, collection, reliure) ou multivolume (ensemble +
-      tomes) ; traducteurs, illustrateurs et préfaciers de l'édition. Même profil de code que BD / Manga (planificateur,
-      rapprochement, import partagés). Exemples réels dans le seed (L'Étranger, Les Misérables en Pocket 3 tomes).
-- [x] **P3-4 — Musique (CD / vinyles)** : étude des sources (`docs/sources-externes.md` : MusicBrainz retenu, données
-      de base CC0, sans genres ni tags sous licence non commerciale ; Cover Art Archive écarté, sans licence ; Discogs à
-      revoir), modèle (`docs/domaines/musique.md`), paquet `music` (Album, Édition musicale, Piste, Artiste, Label), connecteur `music` :
-      album cherché par titre et artiste, ses éditions listées des plus anciennes aux rééditions, ou cherchées par titre /
-      code-barres ; supports, pays, label et référence, pistes (enregistrements partagés entre éditions), artistes crédités
-      quand ils diffèrent ; client MusicBrainz espacé d'une seconde par requête. Exemple réel dans `db/seed_music.sql`
-      (Discovery, double vinyle Virgin 2001).
-- [x] **P3-5 — Films (DVD / Blu-ray)** : étude des sources (Wikidata pour l'œuvre, BnF pour les vidéogrammes
-      français par EAN ; TMDB écarté sauf licence ouverte), modèle, paquet, connecteur.
-  - [x] **P3-5a — Paquet commun « people »** : `Person` et `Publisher` sortis de `books` (v3) vers « people » (mêmes
-        UUID, choix du mainteneur : une même personne relie livres et films) ; dépendances entre paquets (`requires`) :
-        un paquet installe d'abord ceux qu'il requiert, dans la même transaction (simulation comprise, rapport
-        `required`) ; sur une instance existante, la mise à jour de `books` transfère les deux types à « people » en
-        gardant leurs modifications locales. Page « Domaines » : paquets requis affichés.
-  - [x] **P3-5b — Modèle et paquet vidéo** : étude des sources (`docs/sources-externes.md` : Wikidata pour le film,
-        BnF pour les vidéogrammes — notice d'œuvre `bib.work2bib`, EAN `bib.ean` ; TMDB écarté), modèle `docs/domaines/video.md`, paquet
-        `video` : `Film` (b…30) et l'édition vidéo partagée avec les séries (`VideoRelease`, ancien `DVD` b…05 enrichi :
-        support, disques, zone, EAN, langues, sous-titres, collection, contenu) ; relations `released_as` (films et séries),
-        `credited` (générique, rôles et personnage), `published_by` (éditeur, distributeur) ; `tv` v2 requiert `video`
-        (mise à jour testée depuis la v1).
-  - [x] **P3-5c — Connecteur Films** (`films`, Wikidata + BnF) : film cherché sur Wikidata, ses éditions vidéo BnF
-        par sa notice d'œuvre, ou par titre / code-barres (`bib.ean`) ; générique (rôles fusionnés par personne, dix
-        interprètes dont cinq cochés), édition (support, disques, zone, durée, EAN, langues, sous-titres, collection,
-        contenu), éditeurs et distributeurs ; une édition seule retrouve son film (`P268`), à défaut le crée depuis la
-        notice. Exemple réel dans `db/seed_video.sql`.
-- [x] **P3-6 — Séries (DVD / Blu-ray)** : étude (Wikidata, TVmaze pour saisons et épisodes, BnF pour les coffrets),
-      en réutilisant le modèle TV existant (Series, Season, Episode) et l'édition vidéo partagée (`VideoRelease`), connecteur.
-  - [x] **P3-6a — Étude et modèle** : sources (`docs/sources-externes.md` : Wikidata pour la série, ses saisons et
-        épisodes ; TVmaze, CC BY-SA sans clé, à défaut ; BnF pour les coffrets, par titre ou EAN, saisons lues en 200 `$h`),
-        modèle (`docs/domaines/video.md` § Séries) ; `tv` v3 (identifiants, sources, titres originaux, date de diffusion, nombres de
-        saisons et d'épisodes ; ajouts seulement) et `video` v2 (`credited` ouvert aux séries, rôle `creator`).
-  - [x] **P3-6b — Connecteur Séries** (`series`) : série, diffusion, saisons et épisodes sur Wikidata (titres français),
-        TVmaze pour les saisons sans épisodes ; créateurs et interprètes ; coffrets BnF par titre ou EAN, saisons lues dans
-        le titre et reliées aux épisodes (`includes_episode`, le chemin « par le DVD » du graphe) ; un coffret seul retrouve
-        sa série ; la diffusion est rapprochée par sa relation à la série. Client `tvmaze` (espacé, 429 retenté).
-
-- [x] **P3-7 — Jeux vidéo** (demande des utilisateurs, V1 centrée sur les éditions françaises) : sources libres
-      (Wikidata, BnF ; libretro-database pour la suite), modèle, paquet, connecteur.
-  - [x] **P3-7a — Étude et modèle** : `docs/sources-externes.md` § Jeux vidéo, modèle `docs/domaines/jeux-video.md`, paquet `games`
-        (`Game`, `GameRelease`, `Platform` rattachée à son constructeur ; `game_released_as`, `on_platform`,
-        `produced_by`) ; `people` v2 : `Publisher` affiché « Société » (éditeur, studio, constructeur).
-  - [x] **P3-7b — Connecteur Jeux vidéo** (`games`, Wikidata + BnF) : jeu, sociétés, plateformes rattachées à leur
-        constructeur ; éditions françaises par titre ou code-barres (EAN au zéro perdu retrouvé), plateforme lue dans la
-        notice ; une même société n'est proposée qu'une fois ; une édition seule retrouve son jeu. Exemple :
-        `db/seed_games.sql`. Hors V1 : libretro-database, générique, séries de jeux.
-
-- [x] **Liens des sources** : champ « Liens » (`x-widget: links`) sur tous les types des paquets ; chaque import y ajoute
-      les liens vers ses fiches sources (Wikidata, Wikipédia, BnF, MusicBrainz, TVmaze, IMDb), fusionnés par adresse.
-
-### Phase 4 : Social
-
-Raffinée le 2026-10-17 (conception : `docs/phases/social.md`), branche `phase4-social`, un commit par lot. Décisions : visibilité
-au choix (privé, membres, public) par collection et pour le profil ; inscription sur invitation ; contributions par
-propositions modérées **et** rôle contributeur ; échanges reportés.
-
-- [x] **P4-0 — Comptes, invitations, profils** : invitations à usage unique (admin, membres si permis), inscription
-      depuis un lien, page admin « Utilisateurs » (rôle, désactivation, lien de réinitialisation sans SMTP), profil (nom
-      affiché, avatar, présentation, mot de passe).
-- [x] **P4-1 — Statistiques personnelles** : par collection, sommes et moyennes des attributs numériques, répartition
-      des enums, courbe des dates ; **complétude** par le graphe (« 30 tomes sur 42 ») via une extension
-      `x-completeness` des relations de composition ; graphiques ECharts ; `GET /me/stats`, `/collections/{id}/stats`.
-- [x] **P4-2 — Visibilité et partage** : collection et profil privés, visibles des membres ou publics ; pages publiques
-      en lecture seule ; liens de partage secrets et révocables ; extension `x-private` (défaut du type) et `hidden_fields` (choix du propriétaire par collection) pour retirer, côté serveur, les attributs
-      sensibles (prix payé) ; annuaire des membres ; listes de souhaits partageables.
-- [x] **P4-3 — Contributions** (raffiné et livré le 2026-10-18) : P4-3a (livré) historique des items et relations (origine, retour à
-      une version, attribution selon la visibilité actuelle) + rôle contributeur (écriture directe, sans suppression) ;
-      P4-3b (livré) propositions au format de l'import avec version de départ et conflits, brouillons, discussion, modération par
-      admins et contributeurs, doublons, quota ; P4-3c (livré) notifications dans l'application, signalements, suggestions de
-      champ. Plus tard : résumé e-mail, contributeur par domaine, fusion de doublons, gamification.
-- [ ] Système d'échange : reporté (exemplaires « à échanger », correspondances avec les listes de souhaits, messagerie),
-      à raffiner après P4-2.
-
-### Phase 5 : Mobile — appareil photo et scanner
-
-Raffinée le 2026-10-25 (conception : `docs/phases/mobile.md`), branche `phase5-mobile`, un commit par lot. Décisions : l'application
-installable existante (pas d'app native), cropperjs (MIT) pour le recadrage, `BarcodeDetector` natif sinon
-barcode-detector / zxing-wasm (MIT, `.wasm` servi localement) pour les codes-barres ; HTTPS requis par l'appareil photo.
-
-- [x] **M1 — Photo de couverture et recadrage** : tuile « Photo » sur écran tactile, dialogue de recadrage au ratio de
-      la catégorie (rotation, zoom, « sans recadrage »), photos réduites à 2000 px ; un fichier hors format est
-      recadré au lieu d'être refusé.
-- [x] **M2 — Scanner de codes-barres** : lecture par la caméra (ou dans une photo), bouton scanner dans la recherche du
-      catalogue, l'ajout à une collection, la consultation hors ligne, les champs `x-identifier` des formulaires et la
-      recherche d'éditions des sources externes ; nginx autorise la caméra et le WebAssembly (`Permissions-Policy`, CSP).
-- [x] **M3 — Page « Scanner »** (`/scan`) : « est-ce que je l'ai déjà ? » (fiche, « dans N de mes collections », ajout),
-      raccourcis vers les sources externes (`?code=`) et la création avec les identifiants préremplis, mode continu
-      pour inventorier une pile (résultat affiché sous la caméra).
-- [x] **M4 — Redressement de la perspective** : bords d'une couverture photographiée de biais détectés d'office (fond
-      contrasté), quatre coins ajustables, homographie en JavaScript pur (sans OpenCV) ; étape avant le recadrage.
-- [x] **M5 — Photos de l'état d'un exemplaire** : propriété `photos` (galerie, ratio 3/4) du type « Possession »
-      (paquet `collections` v3) ; vignettes dans les collections, la fiche d'un item et les pages publiques.
-- [x] **Retours de la v0.4.0** (essais sur téléphone, `docs/phases/mobile.md`) : prise de vue dans l'application (caméra dans la
-      page, `ImageCapture`, repli sur l'appareil du téléphone), loupe et prise élargie des coins au redressement,
-      rotation à l'étape de redressement, visionneuse plein écran maison (zoom borné, balayage, rotation ; couverture,
-      onglet « Images », vignettes) ; vignette et menu « ⋮ » dans les relations, menu « Plus » d'une collection (export,
-      modifier, supprimer) et compteur d'items agrandi sur les cartes de « Mes collections », thème appliqué dès le démarrage et
-      bascule sur les pages publiques. Fusionnés dans `main` (v0.4.1).
-- [x] **M6 — Lecture de texte (OCR)** : texte imprimé lu dans une photo cadrée (Tesseract.js dans le navigateur,
-      fichiers servis par l'application, deux lectures dont une à l'éclairage corrigé), relu puis inséré dans tout champ
-      `i18n-text` ; champ `back_cover` du Tome et des éditions vidéo et de jeu, marqué `x-third-party` (hors de la
-      licence du catalogue ; paquets `books` v10, `video` v8, `games` v7).
-      Essai sur photos réelles, décisions du mainteneur et livraison le 2026-12-21, branche `lecture-de-texte`, fusionnée
-      dans `main` le même jour (#28) (`docs/phases/mobile.md` M6) ; recadrage rendu à la résolution de la photo ; reste la mesure sur téléphone.
-- [ ] Plus tard (voir `docs/phases/mobile.md`) : recadrage d'une image déjà en galerie, titre lu pour préremplir la
-      recherche, QR code des liens de partage, scan d'étagère.
-
-### Phase 6 : Interactions entre utilisateurs
-
-Raffinée entre le 2026-11-02 et le 2026-11-07, branche `phase6-interactions`, un commit par lot (conception : `docs/phases/interactions.md`, pistes reportées : `docs/idées.md`).
-Cible : une instance publique à terme.  
-Décisions : avis dans une entité dédiée (un par utilisateur et par item), critères génériques
-notés sur 10 portés par un méta-type, note de _Visionnage_ supprimée, modération humaine
-par les admins et un rôle `moderator`.
-Avant l'ouverture publique : cadre légal et RGPD (voir les « Questions transverses » de `docs/phases/interactions.md`).
-
-- [x] **I-0 — Avis et critères** (livré le 2026-11-06) : méta-type `ReviewType` rattaché aux types d'item (fermé sur les personnes), note
-      globale ou moyenne des critères, en étoiles, texte, spoiler, langue, visibilité ; suppression de `Visionnage.rating`.
-- [x] **I-1 — Signalements, modération et réactions** (livré le 2026-11-07) : rôle `moderator`, bouton « Signaler » (avis, commentaire, article),
-      file de modération, masquage, journal de modération et récapitulatif par membre, réactions (intention ou émotion).
-- [x] **I-2 — Commentaires** (livré le 2026-11-07) : fil sur les avis, notifications.
-- [x] **I-3 — Articles sur la fiche d'un item** (livré le 2026-11-07) : partage de nouvelles (titre, message, lien), fil de commentaires.
-- [x] **I-4 — Recommandations** (livré le 2026-11-07) : envoyer une fiche à un membre avec un mot ; refus et blocage d'un membre.
-
-### Phase 7 : Exemplaires, amis, prêts et cadeaux
-
-Ouverte le 2026-11-07 après la fusion de la Phase 6 (conception et décisions : `docs/phases/exemplaires.md`), un commit par lot.
-Décisions : une ligne de collection par lot, avec une quantité, sur tous les types ; amitié réciproque et visibilité `friends` ;
-prêts et réservations dans deux tables distinctes ; emprunteur et offrant choisis parmi les amis (ou un simple nom pour un prêt).
-
-- [x] **P7-1 — Exemplaires multiples** (livré le 2026-11-08) : lots avec quantité, scission et fusion, routes adressées par lot (rupture d'API),
-      `estimated_value` sur Possession (paquet `collections` v5), statistiques, import / export, hors ligne.
-- [x] **P7-1b — Types d'item acceptés et tri par défaut** (livré le 2026-11-08) : une collection resserre les types d'item de son type de collection
-      (spécialisée = un seul type, tris par ses attributs) ; tri par défaut appliqué aussi aux pages publiques.
-- [x] **P7-2 — Amis** (livré le 2026-11-08) : invitation d'un profil visible ou par lien d'ami à usage unique, acceptation,
-      niveau de visibilité `friends` (collections, profil, avis), rupture par le blocage, onglets Amis / Annuaire de « Membres ».
-- [x] **P7-3 — Prêts** (livré le 2026-11-08) : à un ami (notifié) ou à un simple nom, retour prévu, rappel de retard aux deux,
-      historique des prêts rendus, drapeau privé sur le lot, page « Prêts » (prêtés / empruntés), `x-lendable` (paquet `collections` v6).
-- [x] **P7-4 — Cadeaux réservés** (livré le 2026-11-08) : réservation par les amis dans une liste de souhaits, jamais visible du
-      propriétaire ; offrants nommés aux autres amis, « Ma réservation », durée limitée (60 jours par défaut, un an au plus, rappel
-      7 jours avant), onglet « À offrir », rappel quand le lot quitte la liste,
-      `x-reservable` (paquet `collections` v7). Phase 7 close (hors échanges, reportés).
-- [x] **P7-4b — Remise d'un cadeau** (livré le 2026-11-10) : « Je l'ai remis » lève la surprise, le propriétaire est notifié et
-      confirme (« Bien reçu », vers une autre collection ou simplement retiré) ou refuse (« Pas reçu », réservation invalidée) ;
-      historique « Reçu le … » de l'offrant.
-- [x] **P7-4c — Cadeaux reçus** (livré le 2026-11-10) : onglet « Reçus » (à confirmer, puis historique), cadeaux reçus gardés
-      des deux côtés.
-
-### Correctifs de l'audit du 2026-11-11
-
-Branche `correctifs-audit-2026-11`, ouverte le 2026-11-11 : l'audit a relu les phases 6 et 7 pour la première fois
-(`docs/audits/2026-11-11.md`, 37 constats ouverts, dont un haut). Détail des lots, décisions du mainteneur et test de
-non-régression de chaque constat : `docs/phases/correctifs-audit-2026-11.md`. Les règles de test adoptées le même jour
-(planchers de couverture, tests de garde) sont dans `docs/tests.md`. Un commit par lot. Décisions du 2026-11-11 : on ne
-bloque plus depuis un contenu qui ne nomme pas son auteur (le signalement suffit) ; extension `x-sort` ; Node 26
-partout ; planchers de couverture validés.
-
-- [x] **Lot 0 — Filet** (2026-11-11) : couverture mesurée en CI contre des planchers (Go : `covercheck` et
-      `server/coverage-floors.txt` ; front : fournisseur istanbul et seuils de `vite.config.ts`), tests de garde G1 à G8
-      avec leurs listes d'exceptions, `-race` et `-shuffle` sur les tests unitaires Go, `enum` du schéma `Error`, modèle
-      de pull request, mises à jour mineures des dépendances.
-- [x] **Lot A — Anonymat et blocage** (S-008, S-011 ; 2026-11-11) : plus de blocage depuis un contenu qui ne nomme pas
-      son auteur (422 `author_not_named`, migration 028), un blocage n'agit que sur ce qui nomme le bloqué au
-      bloqueur ; il coupe aussi les prêts (rappels, 120 prêts à un membre par heure), les cadeaux (modification et
-      remise refusées) et les demandes d'ami (blocage depuis la demande reçue).
-- [x] **Lot B — Durcissement rapide** (S-009, S-010, S-012, S-013, S-014 ; 2026-11-11) : charge d'une proposition
-      en liste blanche, jeton d'un lien d'ami hors du chemin et `Referer` hors du journal d'accès
-      (`Referrer-Policy: no-referrer`), copie hors ligne purgée avec la session, import et réception d'un cadeau
-      respectant les prêts, un seul `v-html` (`MarkdownBody`).
-- [x] **Lot C — Modération et fiabilité** (Q-013, Q-016 à Q-020, Q-023 ; 2026-11-11) : signalements clos avec leur
-      cible (migration 029), état des réservations gardé en SQL et verrous dans le même ordre, arrêt du serveur qui
-      attend les requêtes en vol, rappels qui ne se bloquent plus entre eux, six index et un garde sur les clés
-      étrangères, prêts d'un lot et articles en attente paginés, `errors.Is` vérifié par `errorlint`.
-- [x] **Lot D — Contrat** (C-009 à C-012, C-015 à C-017 ; 2026-11-11) : codes d'erreur traduits et déclarés,
-      réponses nommées des propositions, garde G2 étendu (tout code répondu est nommé par la réponse de même statut,
-      500 partout, 401 où le routeur refuse un jeton), variables transmises par compose et garde de `.env.example`,
-      Node 26 partout avec son garde de version, images construites sur les pull requests.
-- [x] **Lot E — Tests** (Q-005, Q-012, Q-024 ; 2026-11-13) : toutes les routes testées (G1 vide), 83 fichiers de
-      test du front (G5 : 22 composants sans fonctionnel admis, décision 6), tests d'intégration mélangés (copie du
-      seed par test), redirection vérifiable ; cinq défauts trouvés et corrigés ; planchers au-dessus des cibles
-      (Go 84 %, front 83 % de lignes).
-- [x] **Lot F — Généricité** (C-008, C-019 à C-022 ; 2026-11-13) : extension `x-sort` à la place de la clé `order`
-      (migration 030, qui la pose aussi sur la copie de référence des paquets), éditeur de schéma sans perte sur les
-      54 schémas des paquets, onze `x-description`, libellés des catégories d'images, lectures des extensions
-      ramenées à `lib/schema.ts` et cas partagés Go / TypeScript ; C-018 consigné, à accepter par le mainteneur.
-- [x] **Lot G — Documentation et dette** (C-013, C-014, Q-014, Q-015, Q-021, Q-022, Q-025 ; 2026-11-13) : documentation à
-      jour et contrôlée à l'audit (`docs.txt`), `ModerationView` et `ItemDetailView` sous 400 lignes, file de modération
-      en dix requêtes, fiche allégée de markdown-it et garde du budget du bundle, appartenance lue à part
-      (`part_of`), mesures d'`outils.sh` justes.
-
-### Correctifs de l'audit d'ergonomie du 2026-11-14
-
-Premier audit d'ergonomie et d'accessibilité du front (`docs/audits/2026-11-14.md`, 63 constats `U-`, dont 7 hauts).
-Lots, décisions et test de chaque constat : `docs/phases/correctifs-ux-2026-11.md` ; branche `correctifs-ux-2026-11`,
-ouverte le 2026-11-15, un commit par lot. Décisions du 2026-11-15 : l'accessibilité des sources externes attend leur ouverture aux
-membres (U-007, U-060 à U-063) ; l'ajout d'un item à une collection est revu en étapes ; axe-core dans Vitest et
-Playwright (documenté) retenus ; cibles de 44 px au toucher et 24 px à la souris ; bordure des champs à 3:1, validée sur
-captures ; confirmation des actions qui détruisent ; dimension « ergonomie » de `/audit` et sorties d'une recherche
-d'ajout sans résultat notées dans `docs/idées.md`.
-
-- [x] **Lot 0 — Filet** (2026-11-15) : règle des tableaux de `web/CLAUDE.md` corrigée, gardes G9 (sélection par ligne
-      de tableau), G10 (contrastes des jetons) et G11 (pagination affichée) ; axe-core dans les tests de montage ;
-      contrôles de mise en page dans un navigateur (Playwright, pile jetable, job CI `e2e`), documentés. U-004 corrigé
-      avant le lot.
-- [x] **Lot 1 — Parcours bloqués et pertes de données** (2026-11-15 : U-001, U-002, U-004 à U-006, U-017, U-020,
-      U-021, U-038, U-039) : pagination de « Mes collections », place du bouton flottant, panneau des notifications en
-      dialogue, demandes d'ami lisibles sur téléphone, rien ne s'enregistre pendant un envoi d'image, curseur vide,
-      date enregistrée à la sortie du champ (`DateField`), une action d'administration à la fois, clé de champ vérifiée ;
-      règles « coupé » et « tronqué » des contrôles du navigateur.
-- [x] **Lot 2 — Tactile, mise en page et contrastes** (2026-11-16 : U-008 à U-015, U-043 à U-045, U-059, U-064) :
-      44 px au toucher (bloc `pointer: coarse` et variante `pointer-coarse:`), radios qui passent à la ligne, en-tête
-      public, colonne d'actions fixe, bordure des champs à 3:1 validée sur captures, déconnexion à part,
-      `scroll-padding`, textes de 11 px au moins (garde G12), onglets de la fiche à la ligne ; contrôles du navigateur
-      sans écart connu, dialogue « Bien reçu » et focus compris.
-- [x] **Lot 3 — Ajout d'un item à une collection en étapes** (2026-11-16 : U-003) : Trouver, Exemplaires, Détails ;
-      résultats en cartes radio natives (`ItemSearchPicker`), annonces, focus sur chaque étape, fermeture confirmée
-      (`useCloseGuard`).
-- [x] **Lot 4 — Focus, annonces et erreurs de chargement** (2026-11-17 : U-026 à U-028, U-031 à U-033, U-056) :
-      titre et focus à chaque page, `LoadError` aux onze emplacements, région d'annonce commune (`useAnnounce`),
-      visionneuse qui rend le focus, modération qui le garde, graphe lisible sans le dessin.
-- [x] **Lot 5 — Formulaires et images** (2026-11-17 : U-016, U-018, U-019, U-022, U-024, U-025, U-042, U-049,
-      U-053, U-054) : erreurs des formulaires générés reliées et marquées, focus sur la première ; envoi d'image
-      repris par « Réessayer » ; fermetures confirmées ; mot de passe trop court dit en toutes lettres ; cadre du
-      recadrage par boutons et focus visible sur les coins ; avatar, nom d'un type, note et commentaire ; exemple et
-      position de l'erreur des champs JSON, pavé numérique des EAN et ISBN.
-- [x] **Lot 6 — Confirmations et état dans l'URL** (2026-11-17 : U-023, U-029, U-030, U-040, U-041, U-051, U-052) :
-      confirmations avant d'écarter une recommandation, de bloquer par nom, de révoquer un lien d'ami, de supprimer un
-      champ du schéma, de changer un rôle sensible, de refuser une proposition et de clore un prêt ; état des pages
-      dans l'URL (`useQueryState`) ; liste du scanner gardée pour la session de l'onglet.
-- [x] **Lot 7 — Sémantique et finitions** (2026-11-17 : U-034 à U-037, U-046 à U-048, U-050, U-055, U-057, U-058) :
-      noms accessibles (résumé des avis, « Plus », boutons répétés, groupes), sens des relations, retard d'un prêt en
-      mots, résumé et tableau des courbes, titres de la fiche, `aria-current` des sous-pages, réinitialisation sans
-      jeton, journal vide, « réduire les animations », couleur de la barre du navigateur.
-
-### Phase 8 : Ouverture au public
-
-Ouverte le 2026-11-19, branche `ouverture-publique`, fusionnée dans `main` le 2026-12-20 (#27) (état des lieux, obligations légales, décisions et lots :
-`docs/phases/ouverture-publique.md`), un commit par lot. Décisions du 2026-11-20 : éditeur anonyme, hébergé chez OVH ;
-inscription sur invitation pour la V1 ; 15 ans ; suppression immédiate du compte, le membre choisissant d'effacer ou
-d'anonymiser ses contributions ; traces LCEN d'un an ; journaux à 6 mois ; textes légaux édités en base ; catalogue en
-CC BY-SA 4.0 ; refresh token en cookie `HttpOnly`.
-
-- [x] **Lot 0 — Filet de la vie privée** (2026-11-20) : registre des stockages du navigateur, gardes G13 à G16
-      (stockages déclarés, CSP sans tiers, cookies déclarés, carte des données personnelles par colonne).
-- [x] **Lot 1a — Textes légaux** (2026-11-20) : mentions légales, conditions d'utilisation et confidentialité éditées
-      et versionnées par un admin (modèles fr / en livrés), pied de page partout, acceptation des conditions à
-      l'inscription et à chaque version qui la demande.
-- [x] **Lot 1b — Sources et licences** (2026-11-20) : quatrième texte édité (licence du catalogue, sources ouvertes,
-      lien éventuel vers le code ; migration 032), notices des logiciels et polices produites à la construction, lien
-      depuis chaque fiche, licence `CATALOG_LICENSE` dans l'export du catalogue.
-- [x] **Lot 2 — Droits sur ses données** (2026-11-21) : export du compte, rectification de l'e-mail, suppression du
-      compte (contributions effacées ou anonymisées sous le compte « membre supprimé », identifiants gardés un an ;
-      migration 033).
-- [x] **Lot 3 — Conservation** (2026-11-21) : traces d'identification d'un an (migration 034), tâche
-      `RunRetention` qui applique les durées décidées, journaux du serveur et de nginx en fichiers quotidiens purgés à
-      `LOG_RETENTION_DAYS` (183 jours).
-- [x] **Lot 4a — Signalement par toute personne** (2026-11-21) : formulaire public `/report` et lien de suivi à jeton
-      (migration 035), anti-robot par preuve de travail sans tiers, onglet « Visiteurs » de la modération, motif
-      « illicite » en tête de la file.
-- [x] **Lot 4b — Décisions de modération** (2026-11-21) : fondement d'un masquage, page de la décision et ses
-      motifs, contestation décidée par un autre modérateur ou un admin (migration 036), motif d'une désactivation à
-      la connexion.
-- [x] **Lot 4c — Profil signalable** (2026-11-21) : signalé par son nom, masqué par une mise à l'écart réversible
-      du nom affiché, de la présentation et de l'avatar (migration 037), que le titulaire voit et corrige.
-- [x] **Lot 5a — Durcissement** (2026-11-21) : lectures publiques limitées par adresse IP, jetons des liens dans
-      l'en-tête `X-Token`, plafond des notifications, journal de modération en ajout seul (migration 038), plafond
-      cumulé de stockage, `mem_limit`, binaire de l'image analysé par `govulncheck`.
-- [x] **Lot 5b — Refresh token** (2026-11-21) en cookie `__Secure-colec_refresh` `HttpOnly`, jeton d'accès en mémoire,
-      renouvellements sérialisés entre onglets (Web Locks) ; rupture d'`/auth/*`.
-- [x] **Lot 6 — Accueil et parcours** (2026-11-21) : page d'accueil des visiteurs (`/welcome`), parcours Playwright
-      de bout en bout (inscription, collection, avis, export et suppression ; signalement par un visiteur).
-- [x] **Lot 7a — Données d'identification et notices** (2026-11-23) : décret n° 2021-1362 relu (nom et e-mail d'un
-      compte fermé cinq ans, empreinte du mot de passe un an, migration 039), suppressions et écritures du catalogue
-      tracées avec leur nature, notices des modules Go dans l'image du serveur.
-- [x] **Lot 7b — Exploitation et documents internes** (2026-11-23) : `docs/exploitation.md`, sauvegardes chiffrées et
-      restauration essayée (`deploy/`, restic), modèles des documents internes (`docs/modeles/` : registre des
-      traitements, des violations, réponses aux demandes, réquisitions), recherche d'antériorité préparée.
-- [x] **Audit final** (2026-12-21, `docs/audits/2026-12-21.md`) : `/audit tout` avant l'ouverture, aucun constat
-      critique ni haut ; ses 34 constats corrigés par les lots A à F (branche `correctifs-audit-2026-12`, 2026-12-22).
+- [ ] Vérifications à la main : téléphones, Firefox et Safari, lecteurs d'écran ([decisions.md](decisions.md) § 12)
+- [ ] Avant d'ouvrir une instance au public : [cadre-legal.md](cadre-legal.md) § 4
+- [ ] Inscription libre, indexation par les moteurs, envoi d'e-mails : remis à plus tard, ensemble
+- [ ] Échanges entre collectionneurs et autres pistes : [idées.md](idées.md)
 
 ---
 
 ## 9. Stack technique
 
-| Composant       | Choix                                                                                          | Version              |
-| --------------- | ---------------------------------------------------------------------------------------------- | -------------------- |
-| Backend         | Go (chi 5.5, pgx 5.12, JWT 5.3, jsonschema v5 — v6 différé, API incompatible, sans CVE)        | 1.27 (go.mod ≥ 1.26) |
-| Base de données | PostgreSQL                                                                                     | 16                   |
-| Frontend        | Vue 3 + TypeScript                                                                             | 3.5 / 6.0            |
-| UI              | Element Plus (MIT) + Tailwind CSS ; identité « Étiquette » (Schibsted Grotesk, IBM Plex Mono)  | 2.14 / 4.3           |
-| Graphes         | Cytoscape.js                                                                                   | 3.35                 |
-| Statistiques    | Apache ECharts (Apache 2.0), modules à la carte, rendu SVG, chargé à la demande                | 6.1                  |
-| Langues         | vue-i18n (fr / en, registre `web/src/i18n/langs.ts`)                                           | 11.4                 |
-| Mobile          | vite-plugin-pwa (Workbox), cropperjs (recadrage), barcode-detector + zxing-wasm (codes-barres), tesseract.js (lecture de texte) | 1.3 / 2.3 / 3.1 / 7.0 |
-| Build           | Vite (Rolldown), vue-tsc 3, Pinia 4, vue-router 5                                              | 8.3                  |
-| Déploiement     | Docker Compose (4 services : postgres, migrate, server, web)                                   | —                    |
-| Dev             | Nix flake (Go, Node, PostgreSQL, golangci-lint) + direnv                                       | flake.lock           |
+Les versions exactes sont dans `server/go.mod`, `web/package.json` et `flake.nix`.
+
+| Composant | Choix | Remarque |
+| --- | --- | --- |
+| Backend | Go 1.27, chi, pgx, golang-jwt | |
+| Validation | santhosh-tekuri/jsonschema v5 | La v6 change d'API ; pas de vulnérabilité connue en v5 |
+| Base de données | PostgreSQL 16, migrations tern | |
+| Frontend | Vue 3, TypeScript, Pinia, vue-router, vue-i18n | |
+| Interface | Element Plus (MIT), Tailwind CSS 4 | Identité « Étiquette » : Schibsted Grotesk, IBM Plex Mono |
+| Graphe, graphiques | Cytoscape.js, Apache ECharts | Chargés à la demande |
+| Mobile | vite-plugin-pwa, cropperjs, barcode-detector et zxing-wasm, tesseract.js | Servis par l'application |
+| Build | Vite, vue-tsc | |
+| Déploiement | Docker Compose : postgres, migrate, server, web | Exemple à adapter ([exploitation.md](exploitation.md)) |
+| Développement | Nix flake, direnv | Go, Node 26, PostgreSQL, golangci-lint |
 
 ---
 
 ## Contribuer
 
-Phases 1 à 8 livrées (6 à 8 en test ; voir § 8) ; le projet évolue par lots, une branche et une pull request par lot, avec la CI
-(`.github/workflows/ci.yml`) comme garde-fou. Retours, questions et suggestions : issues du dépôt. Licence MIT (`LICENSE`).
-
----
-
-**Dernière mise à jour** : 2026-12-22
+Une branche et une pull request par lot, avec la CI (`.github/workflows/ci.yml`) comme garde-fou. Les règles de test
+sont dans [tests.md](tests.md). Retours, questions et suggestions : issues du dépôt. Licence MIT
+([LICENSE](../LICENSE)).

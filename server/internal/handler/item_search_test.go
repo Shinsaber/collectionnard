@@ -75,11 +75,28 @@ func TestListItems_AttributeFiltersAndSort(t *testing.T) {
 		f.Attrs[1].Op != itemquery.OpGte || f.Attrs[1].Values[0] != int64(2008) {
 		t.Errorf("unexpected attribute filters: %+v", f.Attrs)
 	}
-	if f.SortAttr == nil || *f.SortAttr != (itemquery.Sort{Key: "start_year", Numeric: true, Desc: true}) {
+	if f.SortAttr == nil || *f.SortAttr != (itemquery.Sort{Key: "start_year", Numeric: true, Desc: true, Lang: "fr"}) {
 		t.Errorf("unexpected sort: %+v", f.SortAttr)
 	}
 	if f.RelatedTo == nil || *f.RelatedTo != related || f.RelationTypeID == nil || *f.RelationTypeID != relType {
 		t.Errorf("unexpected relation filter: %v %v", f.RelatedTo, f.RelationTypeID)
+	}
+}
+
+// The catalogue without search leaves out the types marked x-unlisted; the API
+// answers every type unless asked.
+func TestListItems_Listed(t *testing.T) {
+	for value, want := range map[string]bool{"": false, "true": true, "false": false} {
+		q := url.Values{}
+		if value != "" {
+			q.Set("listed", value)
+		}
+		if status, f := listItems(t, q); status != http.StatusOK || f.Listed != want {
+			t.Errorf("listed=%q: %d %v", value, status, f.Listed)
+		}
+	}
+	if status, _ := listItems(t, url.Values{"listed": {"maybe"}}); status != http.StatusBadRequest {
+		t.Errorf("listed=maybe: %d, want 400", status)
 	}
 }
 
@@ -99,7 +116,7 @@ func TestListItems_SearchErrors(t *testing.T) {
 		"unknown attribute":          {"item_type_id": {typeID}, "attr.nope": {"x"}},
 		"bad operator":               {"item_type_id": {typeID}, "attr.title.gte": {"x"}},
 		"bad integer":                {"item_type_id": {typeID}, "attr.start_year": {"abc"}},
-		"unsortable attribute":       {"item_type_id": {typeID}, "sort": {"attr.synopsis"}},
+		"unsortable attribute":       {"item_type_id": {typeID}, "sort": {"attr.nope"}},
 		"bad sort with attr":         {"item_type_id": {typeID}, "attr.kind": {"tv"}, "sort": {"title"}},
 		"bad sort":                   {"sort": {"title"}},
 		"relation type without item": {"relation_type_id": {uuid.NewString()}},

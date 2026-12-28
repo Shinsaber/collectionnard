@@ -1,3 +1,4 @@
+import { expectLoadErrorThenRetry } from "../../../tests/loadError";
 import { flushPromises, mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import ElementPlus from "element-plus";
@@ -66,9 +67,9 @@ describe("NotificationBell", () => {
 
   it("compte les non-lues, et les propositions à relire pour un modérateur", async () => {
     const w = await mountBell("contributor");
-    expect(
-      w.find('[data-test="notification-bell"]').attributes("aria-label"),
-    ).toBe("Notifications (4 non lues)");
+    expect(w.find('[data-test="notification-bell"] .sr-only').text()).toBe(
+      "Notifications (4 non lues)",
+    );
     await w.find('[data-test="notification-bell"]').trigger("click");
     await flushPromises();
     const panel = document.querySelector('[data-test="notification-panel"]')!;
@@ -165,8 +166,9 @@ describe("NotificationBell", () => {
           decision: "Injure confirmée.",
         }),
         note("n3", "review_hidden", { item_id: "i2", reason: "Ancien" }),
+        note("n4", "review_merged", { item_id: "i3" }),
       ],
-      total: 3,
+      total: 4,
       page: 1,
       per_page: 10,
       unread: 3,
@@ -184,9 +186,30 @@ describe("NotificationBell", () => {
       "/decision/review/r1",
       // Masquage antérieur au lot 4b : sans contenu visé, la fiche.
       "/items/i2",
+      // Version 1.0, lot 7 : deux fiches fusionnées, la fiche gardée.
+      "/items/i3",
     ]);
+    expect(links[3]!.textContent).toContain("le plus récent est gardé");
     expect(links[1]!.textContent).toContain(
       "Votre contestation a été rejetée : Injure confirmée.",
     );
+  });
+
+  // Audit U-027 : un échec passait pour un état vide, sous un message éphémère.
+  it("ouverte sans réponse du serveur, dit l'échec ; « Réessayer » recharge et garde le focus dans le panneau", async () => {
+    const answer = await api.list();
+    api.list.mockRejectedValue(new Error("réseau"));
+    const w = await mountBell("user");
+    await w.find('[data-test="notification-bell"]').trigger("click");
+    const panel = () =>
+      document.querySelector('[data-test="notification-panel"]')!;
+    await vi.waitFor(() =>
+      expect(panel().querySelector('[data-test="load-error"]')).not.toBeNull(),
+    );
+    api.list.mockResolvedValue(answer);
+    await expectLoadErrorThenRetry(panel(), "Aucune notification.");
+    expect(panel().textContent).toContain("dominique a accepté « Tome 3 »");
+    expect(panel().contains(document.activeElement)).toBe(true);
+    w.unmount();
   });
 });

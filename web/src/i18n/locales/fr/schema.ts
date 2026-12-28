@@ -6,10 +6,12 @@ export default {
     integer: "Entier",
     number: "Nombre",
     boolean: "Booléen",
-    array: "Tableau",
+    array: "Liste de valeurs",
     i18nText: "Texte multilingue",
     imageGallery: "Galerie d'images",
     links: "Liens",
+    language: "Langue",
+    languageList: "Liste de langues",
     object: "Objet",
   },
   formats: {
@@ -33,6 +35,8 @@ export default {
     noValue: "Non renseigné",
     clear: "Effacer",
     clearField: "Effacer {field}",
+    listPlaceholder: "Saisir une valeur, puis Entrée",
+    listRemove: "Retirer {value}",
     example: "Exemple :",
     thirdParty: "Texte de l'éditeur, hors de la licence du catalogue",
   },
@@ -113,6 +117,7 @@ export default {
       "Format {type} non accepté tel quel : l'image sera convertie en JPEG à l'envoi.",
   },
   builder: {
+    settings: "Identité et réglages du type",
     fixKeys:
       "Un champ n'a pas de clé, ou partage la sienne avec un autre : corrigez-le avant d'enregistrer.",
     empty:
@@ -134,7 +139,7 @@ export default {
     xLabelPlaceholder:
       "ex. {'{'}title{'}'} ou {'{'}number{'}'}. {'{'}title{'}'}",
     xLabelHelp:
-      "Gabarit avec les clés des champs entre accolades ; sans gabarit, le premier champ title, name ou label est utilisé.",
+      "Gabarit avec les clés des champs entre accolades. Plusieurs lignes : le premier gabarit dont tous les champs sont remplis s'applique. Sans gabarit, le premier champ title, name ou label est utilisé.",
     completeness: "Relation de composition",
     completenessHelp:
       "La cible fait partie de la source (tome d'une édition, épisode d'une saison…) : les statistiques comptent les cibles possédées sur le total (« 30 tomes sur 42 »).",
@@ -145,6 +150,9 @@ export default {
     reservable: "Cadeaux réservables",
     reservableHelp:
       "Liste de souhaits : les amis du propriétaire y réservent des cadeaux, sans qu'il le sache (Liste d'envies).",
+    unlisted: "Masqué par défaut dans le catalogue",
+    unlistedHelp:
+      "La liste sans recherche ni filtre laisse ces items de côté (saisons, tomes…) ; la recherche, le filtre par type et les fiches les montrent toujours.",
     lendable: "Prêts possibles",
     lendableHelp:
       "Les lots des collections de ce type peuvent être prêtés, à un ami ou à un simple nom (Possession).",
@@ -179,7 +187,8 @@ export default {
   constraints: {
     label: "Libellé {lang}",
     labelPlaceholder: "ex. Titre",
-    descriptionPlaceholder: "Description du champ",
+    help: "Aide {lang}",
+    helpPlaceholder: "Ce qu'on attend de la saisie",
     minLength: "Min. caractères",
     maxLength: "Max. caractères",
     pattern: "Motif (regex)",
@@ -193,6 +202,8 @@ export default {
     multipleOf: "Multiple de",
     linksHelp:
       "Liste de liens : une adresse (http ou https) et un libellé facultatif par ligne ; sans libellé, le nom du site est affiché.",
+    languageHelp:
+      "La langue se choisit par son nom ; son code ISO 639 (fr, en, ja…) est enregistré.",
     i18nTextHelp:
       "Génère un objet avec une chaîne par langue ({langs}) : les utilisateurs saisiront une valeur par langue.",
     imageCategories: "Catégories d'images",
@@ -213,10 +224,11 @@ export default {
       "Facultatif. Sans écart toléré, le ratio n'est pas contrôlé. Sans « Refuser », une image hors contrôles est ajoutée avec un avertissement.",
     imageGalleryHelp:
       "Génère un objet avec un tableau d'URLs par catégorie et un sélecteur d'image par défaut. Le ratio est au format CSS (ex. 2/3, 16/9, 3/1).",
-    itemsType: "Type des éléments",
-    uniqueItems: "Éléments uniques",
-    minItems: "Min. éléments",
-    maxItems: "Max. éléments",
+    itemsType: "Type d'une valeur",
+    itemsPattern: "Motif d'une valeur (regex)",
+    uniqueItems: "Refuser les doublons",
+    minItems: "Nombre min. de valeurs",
+    maxItems: "Nombre max. de valeurs",
   },
   enumLabels: {
     caption: "Libellés affichés des valeurs",

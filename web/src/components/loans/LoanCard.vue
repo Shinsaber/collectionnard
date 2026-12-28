@@ -139,7 +139,10 @@ async function save(change: Partial<LoanUpdate>, done = "loans.dueSaved") {
   }
 }
 
-/** Clore le prêt : la carte quitte la liste et rien ne le rouvre, d'où la confirmation (audit U-052, décision 6). */
+/**
+ * Clore le prêt : la carte quitte la liste et rien ne le rouvre, d'où la confirmation (audit U-052 ; decisions.md § 9,
+ * décision 6).
+ */
 async function markReturned() {
   const ok = await confirm({
     message: t("loans.returnConfirm", { name: borrowerName(props.loan) }),

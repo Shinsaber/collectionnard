@@ -147,7 +147,7 @@ func TestPackages(t *testing.T) {
 			}
 		}
 	}
-	for _, id := range []string{"books", "collections", "music", "games", "people", "tv", "video"} {
+	for _, id := range []string{"books", "collections", "common", "music", "games", "tv", "video"} {
 		if !ids[id] {
 			t.Errorf("package %s missing", id)
 		}
@@ -159,47 +159,56 @@ func TestPlanInstall(t *testing.T) {
 	if err != nil || books == nil {
 		t.Fatal(err)
 	}
-	series := uuid.MustParse("b0000000-0000-0000-0000-000000000001") // tv
+	common, err := Get("common")
+	if err != nil || common == nil {
+		t.Fatal(err)
+	}
 
-	// Personnes et éditeurs : paquet « people », installé avant books (Requires).
-	person, publisher := uuid.MustParse("b0000000-0000-0000-0000-000000000016"), uuid.MustParse("b0000000-0000-0000-0000-000000000017")
+	// Socle commun seul : ses types sont créés ; ses relations dont tous les types d'un bout vivent
+	// dans d'autres paquets attendent leur installation.
+	alone, err := PlanInstall(common, State{Local: map[uuid.UUID]Snapshot{}, Base: map[uuid.UUID]Snapshot{}, ItemTypes: map[uuid.UUID]bool{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range alone.Entries {
+		want := model.DomainCreated
+		if slices.Contains([]string{"contains_work", "contains_publication", "credited", "adapted_as", "soundtrack_of"}, e.Name) {
+			want = model.DomainSkipped
+		}
+		// published_by a déjà une source dans ce paquet, la collection d'éditeur : créée, complétée ensuite.
+		if e.Outcome != want || (want == model.DomainSkipped || e.Name == "published_by") != (len(e.MissingTypes) > 0) {
+			t.Errorf("common/%s: %s (missing %v), want %s", e.Name, e.Outcome, e.MissingTypes, want)
+		}
+	}
+	installed := map[uuid.UUID]bool{}
+	for _, it := range common.ItemTypes {
+		installed[it.ID] = true
+	}
 
-	// Instance sans livres : tout est créé, sauf adapted_as dont la seule cible, Series (tv), manque.
-	plan, err := PlanInstall(books, State{Local: map[uuid.UUID]Snapshot{}, Base: map[uuid.UUID]Snapshot{}, ItemTypes: map[uuid.UUID]bool{person: true, publisher: true}})
+	// Instance avec le seul socle : tous les types des livres sont créés.
+	plan, err := PlanInstall(books, State{Local: map[uuid.UUID]Snapshot{}, Base: map[uuid.UUID]Snapshot{}, ItemTypes: installed})
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, e := range plan.Entries {
-		if e.Name == "adapted_as" {
-			if e.Outcome != model.DomainSkipped || len(e.MissingTypes) != 1 || e.MissingTypes[0] != series {
-				t.Errorf("adapted_as: %s, missing %v", e.Outcome, e.MissingTypes)
-			}
-			continue
-		}
 		if e.Outcome != model.DomainCreated {
 			t.Errorf("%s: %s", e.Name, e.Outcome)
 		}
 	}
-	if len(plan.Catalog.ItemTypes) != len(books.ItemTypes) || len(plan.Catalog.RelationTypes) != len(books.RelationTypes)-1 {
+	if len(plan.Catalog.ItemTypes) != len(books.ItemTypes) || len(plan.Catalog.RelationTypes) != len(books.RelationTypes) {
 		t.Errorf("catalog: %d item types, %d relation types", len(plan.Catalog.ItemTypes), len(plan.Catalog.RelationTypes))
 	}
 
-	// Réinstallation à l'identique (tv présent) : rien à écrire.
+	// Réinstallation à l'identique : rien à écrire.
 	local := map[uuid.UUID]Snapshot{}
 	for id, s := range plan.Bases {
 		local[id] = s
 	}
-	again, err := PlanInstall(books, State{Local: local, Base: plan.Bases, ItemTypes: map[uuid.UUID]bool{series: true, person: true, publisher: true}})
+	again, err := PlanInstall(books, State{Local: local, Base: plan.Bases, ItemTypes: installed})
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, e := range again.Entries {
-		if e.Name == "adapted_as" {
-			if e.Outcome != model.DomainCreated {
-				t.Errorf("adapted_as: %s (cible Series désormais présente)", e.Outcome)
-			}
-			continue
-		}
 		if e.Outcome != model.DomainUnchanged {
 			t.Errorf("%s: %s, want unchanged", e.Name, e.Outcome)
 		}
@@ -208,7 +217,7 @@ func TestPlanInstall(t *testing.T) {
 	// Type supprimé localement depuis l'installation : pas recréé.
 	comic := uuid.MustParse("b0000000-0000-0000-0000-000000000013")
 	delete(local, comic)
-	skipped, _ := PlanInstall(books, State{Local: local, Base: plan.Bases, ItemTypes: map[uuid.UUID]bool{series: true, person: true, publisher: true}})
+	skipped, _ := PlanInstall(books, State{Local: local, Base: plan.Bases, ItemTypes: installed})
 	for _, e := range skipped.Entries {
 		if e.ID == comic && e.Outcome != model.DomainSkipped {
 			t.Errorf("deleted Comic: %s", e.Outcome)
@@ -216,9 +225,9 @@ func TestPlanInstall(t *testing.T) {
 	}
 }
 
-// Every relation has a source within its package and the packages it requires;
-// a target outside them must belong to another package (optional cross-domain
-// end, such as adapted_as → Series).
+// Every relation has a source and a target within its package and the packages
+// it requires, except the relations of common, which join the works of the
+// other packages; every type they name belongs to a package.
 func TestRequirements(t *testing.T) {
 	all, err := All()
 	if err != nil {
@@ -242,7 +251,7 @@ func TestRequirements(t *testing.T) {
 			}
 		}
 		for _, rt := range p.RelationTypes {
-			if !slices.ContainsFunc(rt.SourceItemTypeIDs, func(id uuid.UUID) bool { return own[id] }) {
+			if p.ID != "common" && !slices.ContainsFunc(rt.SourceItemTypeIDs, func(id uuid.UUID) bool { return own[id] }) {
 				t.Errorf("%s/%s: no source within the package and its requirements %v", p.ID, rt.Name, p.Requires)
 			}
 			for _, id := range append(slices.Clone(rt.SourceItemTypeIDs), rt.TargetItemTypeIDs...) {
@@ -250,13 +259,13 @@ func TestRequirements(t *testing.T) {
 					t.Errorf("%s/%s: item type %s in no package", p.ID, rt.Name, id)
 				}
 			}
-			if !slices.ContainsFunc(rt.TargetItemTypeIDs, func(id uuid.UUID) bool { return own[id] }) && rt.Name != "adapted_as" {
+			if p.ID != "common" && !slices.ContainsFunc(rt.TargetItemTypeIDs, func(id uuid.UUID) bool { return own[id] }) {
 				t.Errorf("%s/%s: no target within the package and its requirements %v", p.ID, rt.Name, p.Requires)
 			}
 		}
 	}
 	books, _ := Get("books")
-	if reqs, _ := Requirements(books); len(reqs) != 1 || reqs[0].ID != "people" {
+	if reqs, _ := Requirements(books); len(reqs) != 1 || reqs[0].ID != "common" {
 		t.Errorf("books requires %v", reqs)
 	}
 	loop := &model.DomainPackage{ID: "x", Requires: []string{"nope"}}

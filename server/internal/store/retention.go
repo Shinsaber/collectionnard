@@ -41,13 +41,13 @@ type retentionRule struct {
 	query string
 }
 
-// retentionRules are the durations of the decision 7 (docs/phases/ouverture-publique.md § 3), one rule per kind of
+// retentionRules are the durations of the decision 7 (docs/cadre-legal.md § 3), one rule per kind of
 // row; a row still in use (an open report, a link not yet expired) is never touched.
 var retentionRules = []retentionRule{
 	{"content_traces", model.RetainIdentification, `DELETE FROM content_traces WHERE created_at < $1`},
-	// Décret n° 2021-1362 (lot 7): the password a year, the username and e-mail five.
-	{"closed_accounts_password", model.RetainIdentification,
-		`UPDATE closed_accounts SET password_hash = NULL WHERE password_hash IS NOT NULL AND closed_at < $1`},
+	// Décret n° 2021-1362 (decision 13): the username a year, the e-mail five.
+	{"closed_accounts_username", model.RetainIdentification,
+		`UPDATE closed_accounts SET username = NULL WHERE username IS NOT NULL AND closed_at < $1`},
 	{"closed_accounts", model.RetainCivilIdentity, `DELETE FROM closed_accounts WHERE closed_at < $1`},
 	{"reserved_usernames", model.RetainReservedName, `DELETE FROM reserved_usernames WHERE reserved_at < $1`},
 	{"notifications_read", model.RetainReadNotification, `DELETE FROM notifications WHERE read_at < $1`},
@@ -58,7 +58,7 @@ var retentionRules = []retentionRule{
 	{"friend_links", model.RetainSpentLink, `DELETE FROM friend_links WHERE expires_at < $1`},
 	{"share_links", model.RetainSpentLink, `DELETE FROM share_links WHERE revoked_at < $1`},
 	{"reports", model.RetainClosedReport, `DELETE FROM reports WHERE status <> 'open' AND COALESCE(handled_at, created_at) < $1`},
-	// The role of the server may not delete from the moderation log (audit S-021, migration 041): its purge runs with
+	// The role of the server may not delete from the moderation log (audit S-021): its purge runs with
 	// the rights of the owner of the table, never more recent than two years.
 	{"moderation_log", model.RetainModerationLog, `SELECT purge_moderation_log($1)`},
 	{"notices", model.RetainClosedReport, `DELETE FROM notices WHERE status <> 'open' AND decided_at < $1`},

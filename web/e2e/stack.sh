@@ -28,7 +28,7 @@ createdb -h 127.0.0.1 -p "$PG_PORT" -U colec colec
 export DATABASE_URL="postgres://colec@127.0.0.1:$PG_PORT/colec?sslmode=disable"
 (cd "$server" && go build -o "$dir/colec-server" .)
 # Migrations, paquets de domaine et seed (le serveur cherche db/ depuis server/), par le propriétaire des tables, qui
-# ouvre au serveur son rôle colec_app, comme en production (audit S-021, migration 041) : les parcours éprouvent ses
+# ouvre au serveur son rôle colec_app, comme en production (audit S-021) : les parcours éprouvent ses
 # droits (mot de passe sans effet ici, `--auth=trust`).
 (cd "$server" && SEED_ON_EMPTY=true POSTGRES_APP_PASSWORD=e2e LOG_LEVEL=warn "$dir/colec-server" migrate)
 

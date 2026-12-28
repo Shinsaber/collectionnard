@@ -18,9 +18,11 @@ const (
 	TraceComment  = "comment"
 	TraceArticle  = "article"
 	TraceProposal = "proposal"
-	TraceImage    = "image"
-	TraceItem     = "item"
-	TraceRelation = "relation"
+	// TraceProposalComment: a message in the discussion of a proposal (audit S-040).
+	TraceProposalComment = "proposal_comment"
+	TraceImage           = "image"
+	TraceItem            = "item"
+	TraceRelation        = "relation"
 	// TraceImport: a catalogue import (file, external source, accepted
 	// proposal), its history naming the entities it wrote.
 	TraceImport = "import"
@@ -55,8 +57,8 @@ type Trace struct {
 // access logs keep LOG_RETENTION_DAYS. A year counts 366 days, five 1,827: a
 // duration the law sets is never cut short by a leap day.
 const (
-	RetainIdentification   = 366 * 24 * time.Hour  // content_traces, password of a closed account (décret, art. 3 and 5)
-	RetainCivilIdentity    = 1827 * 24 * time.Hour // username and e-mail of a closed account (décret, art. 2)
+	RetainIdentification   = 366 * 24 * time.Hour  // content_traces, username of a closed account (décret, art. 3 and 5)
+	RetainCivilIdentity    = 1827 * 24 * time.Hour // e-mail of a closed account (décret, art. 2)
 	RetainReadNotification = 183 * 24 * time.Hour
 	RetainNotification     = 365 * 24 * time.Hour
 	RetainExpiredInvite    = 92 * 24 * time.Hour

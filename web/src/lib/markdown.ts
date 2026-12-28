@@ -1,7 +1,7 @@
 import DOMPurify from "dompurify";
 import MarkdownIt from "markdown-it";
 
-// Markdown restreint des avis et commentaires (docs/phases/interactions.md, I-0) : ni HTML brut, ni
+// Markdown restreint des avis et commentaires (docs/decisions.md § 6, I-0) : ni HTML brut, ni
 // image, ni titre, ni tableau. Le serveur stocke le source ; le rendu, assaini, se fait ici.
 // Mode « document » (textes légaux écrits par un admin, Phase 8) : les titres en plus, rangés sous le
 // titre de la page (le moins profond devient un h2), et les liens vers une page de l'application, qui restent dans

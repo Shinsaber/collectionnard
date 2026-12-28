@@ -1,3 +1,5 @@
+import { expectLoadErrorThenRetry } from "../../../tests/loadError";
+import { slowly } from "../../../tests/slowApi";
 import { flushPromises, mount } from "@vue/test-utils";
 import ElementPlus from "element-plus";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -18,7 +20,7 @@ const glenat: ExternalEditionHit = {
   title: "Dragon Ball",
   publishers: ["Glénat"],
   start_year: 1993,
-  language: "fr",
+  languages: ["fr"],
   source_url: "https://catalogue.bnf.fr/ark:/12148/cb343384394",
 };
 const perfect: ExternalEditionHit = {
@@ -35,7 +37,7 @@ const folio: ExternalEditionHit = {
   title: "L'Étranger",
   publishers: ["Gallimard"],
   start_year: 1972,
-  language: "fr",
+  languages: ["fr"],
   collection: "Folio 2",
   isbn: "9782070360024",
   source_url: "https://catalogue.bnf.fr/ark:/12148/cb35084567x",
@@ -45,7 +47,7 @@ const stranger: ExternalEditionHit = {
   title: "The Stranger",
   publishers: ["Vintage"],
   start_year: 1989,
-  language: "en",
+  languages: ["en"],
   source_url: "https://catalogue.bnf.fr/ark:/12148/cb41234567z",
 };
 
@@ -91,10 +93,22 @@ describe("ExternalEditionSearch", () => {
     document.body.innerHTML = "";
   });
 
+  // Version 1.0, lot 8c : un livre bilingue dit ses deux langues, et n'est pas caché avec les traductions.
+  it("montre les langues par leur nom, un livre bilingue parmi les éditions françaises", async () => {
+    api.searchEditions.mockResolvedValue([
+      { ...stranger, languages: ["en", "fr"] },
+      stranger,
+    ]);
+    const w = await mountSearch({ connector: "novels" });
+    await search(w, "stranger");
+    expect(rows(w)).toHaveLength(1);
+    expect(rows(w)[0]!.text()).toContain("Anglais, Français");
+  });
+
   it("cherche par titre et liste les éditions, éditeurs et années", async () => {
     api.searchEditions.mockResolvedValue([glenat, perfect]);
     const w = await mountSearch();
-    expect(w.find("h2").text()).toBe("Éditions (BnF)");
+    expect(w.find("h3").text()).toBe("Éditions (BnF)");
     await search(w, " dragon ball ");
     expect(api.searchEditions).toHaveBeenCalledWith("bd-manga", {
       q: "dragon ball",
@@ -148,7 +162,7 @@ describe("ExternalEditionSearch", () => {
     expect(lastEmitted(w)).toEqual([glenat, perfect]);
 
     await w
-      .find('[data-test="chosen-editions"] .el-tag__close')
+      .find('[data-test="chosen-editions"] button[aria-label^="Retirer"]')
       .trigger("click");
     expect(lastEmitted(w)).toEqual([]);
   });
@@ -164,7 +178,44 @@ describe("ExternalEditionSearch", () => {
     await search(w, "dragon ball");
     expect((checkbox(w, 0).element as HTMLInputElement).disabled).toBe(false);
     expect((checkbox(w, 1).element as HTMLInputElement).disabled).toBe(true);
-    expect(w.text()).toContain("10 éditions au plus");
+    const count = w.find('[data-test="edition-count"]');
+    expect(count.text()).toContain("10 / 10");
+    expect(count.text()).toContain("Limite atteinte");
+  });
+
+  // Retour du mainteneur du 2026-12-26 : la limite se lit avant de l'atteindre, au-dessus de la liste.
+  it("montre la limite et le nombre d'éditions choisies dès les premiers résultats", async () => {
+    api.searchEditions.mockResolvedValue([glenat, perfect]);
+    const w = await mountSearch({ modelValue: [glenat] });
+    await search(w, "dragon ball");
+    const count = w.find('[data-test="edition-count"]');
+    expect(count.text()).toContain("1 / 10");
+    expect(count.text()).toContain("10 éditions au plus par import");
+    expect(count.text()).not.toContain("Limite atteinte");
+    expect(
+      count.element.compareDocumentPosition(
+        w.find('[data-test="edition-hits"]').element,
+      ) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  // Retour du mainteneur du 2026-12-26 : le tableau dépassait du téléphone, le lien vers la source était rogné.
+  it("sur téléphone, montre éditeurs et année sous le titre, sans leurs colonnes", async () => {
+    const media = vi.spyOn(window, "matchMedia").mockImplementation(
+      (query) =>
+        ({
+          matches: query.includes("767.98"),
+          media: query,
+          addEventListener: () => {},
+          removeEventListener: () => {},
+        }) as unknown as MediaQueryList,
+    );
+    api.searchEditions.mockResolvedValue([glenat]);
+    const w = await mountSearch();
+    await search(w, "dragon ball");
+    expect(rows(w)[0]!.findAll("td")).toHaveLength(3);
+    expect(rows(w)[0]!.text()).toContain("Glénat · 1993");
+    media.mockRestore();
   });
 
   it("masque les traductions par défaut, et les montre à la demande", async () => {
@@ -172,7 +223,7 @@ describe("ExternalEditionSearch", () => {
     const w = await mountSearch({ connector: "novels" });
     await search(w, "l'étranger");
     expect(rows(w)).toHaveLength(1);
-    expect(rows(w)[0]!.text()).toContain("FR · Folio 2 · 9782070360024");
+    expect(rows(w)[0]!.text()).toContain("Français · Folio 2 · 9782070360024");
     expect(w.text()).toContain("Afficher les traductions (1)");
     await w.find('[role="switch"]').trigger("click");
     expect(rows(w)).toHaveLength(2);
@@ -258,13 +309,41 @@ describe("ExternalEditionSearch", () => {
     );
   });
 
-  it("signale une recherche en échec", async () => {
-    api.searchEditions.mockRejectedValue(new Error("502"));
+  // Audit C-030 : l'échec ne laissait rien à l'écran, sous un message éphémère.
+  it("une recherche en échec se dit à la place des éditions, « Réessayer » la refait", async () => {
+    api.searchEditions
+      .mockRejectedValueOnce(new Error("502"))
+      .mockResolvedValue([glenat]);
     const w = await mountSearch();
     await search(w, "dragon ball");
-    expect(document.body.querySelector(".el-message")?.textContent).toContain(
-      "Recherche impossible",
-    );
     expect(w.find('[data-test="edition-hits"]').exists()).toBe(false);
+    await expectLoadErrorThenRetry(w.element, "Aucune édition trouvée");
+    expect(api.searchEditions).toHaveBeenLastCalledWith("bd-manga", {
+      q: "dragon ball",
+    });
+    expect(rows(w)).toHaveLength(1);
+  });
+
+  // Audit Q-040 : les éditions de l'œuvre A s'affichaient sous l'œuvre B.
+  it("ne montre que les éditions de la dernière œuvre choisie", async () => {
+    const slow = slowly(api.searchEditions);
+    const w = await mountSearch({
+      connector: "novels",
+      byWork: true,
+      work: "Q1",
+    });
+    await w.setProps({ work: "Q2" });
+    await slow.answer(1, [folio]);
+    await slow.answer(0, [glenat, perfect]);
+    expect(rows(w)).toHaveLength(1);
+    expect(rows(w)[0]!.text()).toContain("L'Étranger");
+    // Passé en recherche par code, une réponse tardive par titre ne revient pas.
+    await search(w, "étranger");
+    await w.findAll('input[type="radio"]')[1]!.setValue(true);
+    await slow.answer(2, [folio]);
+    expect(w.find('[data-test="edition-hits"]').exists()).toBe(false);
+    expect(w.find('button[type="submit"]').classes()).not.toContain(
+      "is-loading",
+    );
   });
 });

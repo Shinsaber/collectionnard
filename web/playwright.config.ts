@@ -28,6 +28,8 @@ export default defineConfig({
     channel: "chromium",
     locale: "fr-FR",
     colorScheme: "light",
+    // Sans transitions : une couleur ou une place mesurée en route n'est pas celle que voit le lecteur.
+    contextOptions: { reducedMotion: "reduce" },
     // Le service worker (PWA) n'a rien à faire ici et garderait d'anciennes versions entre deux lancements.
     serviceWorkers: "block",
     trace: "retain-on-failure",

@@ -3,6 +3,7 @@ package handler
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"strings"
 	"time"
@@ -25,6 +26,23 @@ const externalTimeout = 2 * time.Minute
 func externalContext(w http.ResponseWriter, r *http.Request) (context.Context, context.CancelFunc) {
 	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(externalTimeout + 10*time.Second))
 	return context.WithTimeout(r.Context(), externalTimeout)
+}
+
+// askSources admits a request to the external sources (audit S-033): the hourly limit of the account, then one of its
+// slots, awaited, so that one member neither slows the sources down for the others nor gets the address of the
+// instance refused. It answers the error itself; otherwise done, deferred by the caller, frees the slot.
+func (h *Handler) askSources(w http.ResponseWriter, r *http.Request) (ctx context.Context, done func(), ok bool) {
+	if h.limited(w, r, "external", rateExternal) {
+		return nil, nil, false
+	}
+	ctx, cancel := externalContext(w, r)
+	free, err := h.externals.wait(ctx, middleware.GetUserID(r.Context()))
+	if err != nil {
+		cancel()
+		respondExternalError(w, r, fmt.Errorf("%w: %v", external.ErrUnavailable, err))
+		return nil, nil, false
+	}
+	return ctx, func() { free(); cancel() }, true
 }
 
 // ListConnectors answers GET /external/connectors (any authenticated account): the connectors and the
@@ -67,8 +85,11 @@ func (h *Handler) SearchExternalWorks(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	ctx, cancel := externalContext(w, r)
-	defer cancel()
+	ctx, done, ok := h.askSources(w, r)
+	if !ok {
+		return
+	}
+	defer done()
 	hits, err := conn.SearchWorks(ctx, q)
 	if err != nil {
 		respondExternalError(w, r, err)
@@ -116,8 +137,11 @@ func (h *Handler) SearchExternalEditions(w http.ResponseWriter, r *http.Request)
 			return
 		}
 	}
-	ctx, cancel := externalContext(w, r)
-	defer cancel()
+	ctx, done, ok := h.askSources(w, r)
+	if !ok {
+		return
+	}
+	defer done()
 	hits, err := conn.SearchEditions(ctx, query)
 	if err != nil {
 		respondExternalError(w, r, err)
@@ -138,8 +162,11 @@ func (h *Handler) PreviewExternal(w http.ResponseWriter, r *http.Request) {
 		respondDecodeError(w, err)
 		return
 	}
-	ctx, cancel := externalContext(w, r)
-	defer cancel()
+	ctx, done, ok := h.askSources(w, r)
+	if !ok {
+		return
+	}
+	defer done()
 	plan, err := conn.Preview(ctx, req)
 	if err != nil {
 		respondExternalError(w, r, err)
@@ -164,8 +191,11 @@ func (h *Handler) ImportExternal(w http.ResponseWriter, r *http.Request) {
 		respondDecodeError(w, err)
 		return
 	}
-	ctx, cancel := externalContext(w, r)
-	defer cancel()
+	ctx, done, ok := h.askSources(w, r)
+	if !ok {
+		return
+	}
+	defer done()
 	cat, ids, err := conn.Build(ctx, req)
 	if err != nil {
 		respondExternalError(w, r, err)
@@ -200,8 +230,11 @@ func (h *Handler) ProposeExternal(w http.ResponseWriter, r *http.Request) {
 	if !h.dailyQuota(w, r) {
 		return
 	}
-	ctx, cancel := externalContext(w, r)
-	defer cancel()
+	ctx, done, ok := h.askSources(w, r)
+	if !ok {
+		return
+	}
+	defer done()
 	cat, _, err := conn.Build(ctx, req)
 	if err != nil {
 		respondExternalError(w, r, err)
@@ -219,6 +252,7 @@ func (h *Handler) ProposeExternal(w http.ResponseWriter, r *http.Request) {
 		handleStoreError(w, r, err)
 		return
 	}
+	h.trace(r, middleware.GetUserID(r.Context()), model.TraceProposal, model.TraceCreate, p.ID.String()) // audit S-040
 	h.submit(w, r, p, http.StatusCreated)
 }
 

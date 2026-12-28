@@ -1,3 +1,4 @@
+import { expectLoadErrorThenRetry } from "../../../tests/loadError";
 import { flushPromises, mount } from "@vue/test-utils";
 import ElementPlus from "element-plus";
 import { createPinia, setActivePinia } from "pinia";
@@ -19,6 +20,7 @@ vi.mock("@/api/client", () => ({
   extractApiError: () => ({ message: "" }),
 }));
 
+import { testRouter } from "../../../tests/router";
 import ArticleSection from "./ArticleSection.vue";
 
 function article(over: Partial<Article> = {}): Article {
@@ -53,7 +55,7 @@ async function mountSection(role: Role = "user") {
   const w = mount(ArticleSection, {
     props: { itemId: "i1" },
     global: {
-      plugins: [ElementPlus],
+      plugins: [ElementPlus, testRouter()],
       stubs: { RouterLink: { template: "<a><slot /></a>" } },
     },
     attachTo: document.body,
@@ -257,11 +259,13 @@ describe("ArticleSection", () => {
     expect(api.list).toHaveBeenCalledTimes(1);
   });
 
-  it("signale une liste impossible à charger", async () => {
-    api.list.mockRejectedValue(new Error("réseau"));
+  // Audit U-027 : un échec passait pour un état vide, sous un message éphémère.
+  it("des articles qui ne se chargent pas : l'échec est dit, « Réessayer » recharge", async () => {
+    api.list.mockRejectedValueOnce(new Error("réseau"));
     const w = await mountSection();
-    expect(document.body.querySelector(".el-message--error")).not.toBeNull();
-    expect(w.text()).toContain("Pas encore d'article sur cette fiche.");
     expect(w.emitted("count")).toBeUndefined();
+    await expectLoadErrorThenRetry(w.element, "Pas encore d'article");
+    expect(w.text()).toContain("Saison 2 annoncée");
+    expect(w.emitted("count")).toEqual([[1]]);
   });
 });

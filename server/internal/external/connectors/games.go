@@ -20,12 +20,20 @@ import (
 // Wikidata on 2026-10-17, docs/sources-externes.md).
 const (
 	qVideoGame      = "Q7889"
+	qExpansion      = "Q209163"  // extension de jeu vidéo
+	qDLC            = "Q1066707" // contenu téléchargeable additionnel
+	qRemaster       = "Q65963104"
+	qRemake         = "Q4393107"
+	qCompilation    = "Q16070115"
+	qGameSeries     = "Q7058673" // série de jeux vidéo
 	qHomeConsole    = "Q8076"
 	qHomeConsoleMod = "Q115187350"
 	qHandheld       = "Q941818"
 	qPersonalComp   = "Q16338"
 
 	pPlatform     = "P400"
+	pExpansionOf  = "P8646" // extension de
+	pBasedOn      = "P144"  // basé sur
 	pDeveloper    = "P178"
 	pGamePublish  = "P123"
 	pGameMode     = "P404"
@@ -37,12 +45,22 @@ const (
 
 	maxGameEditionHits = 150
 	maxMakers          = 3
+	maxGamePeople      = 10
 )
 
 var (
-	gameClasses    = []string{qVideoGame}
-	gameClassesSet = map[string]bool{qVideoGame: true}
-	gameGenres     = map[string]string{
+	gameClasses    = []string{qVideoGame, qExpansion, qDLC, qRemaster, qRemake, qCompilation}
+	gameClassesSet = map[string]bool{
+		qVideoGame: true, qExpansion: true, qDLC: true, qRemaster: true, qRemake: true, qCompilation: true,
+	}
+	gameKinds = map[string]string{
+		qExpansion: "expansion", qDLC: "expansion", qRemaster: "remaster", qRemake: "remake", qCompilation: "compilation",
+	}
+	// gameCrew: people credited on a game (the voices, often dozens, are left out).
+	gameCrew = []struct{ prop, role string }{
+		{pDirector, "director"}, {pScreenwriter, "writer"}, {pComposer, "composer"},
+	}
+	gameGenres = map[string]string{
 		"Q270948": "action", "Q23916": "adventure", "Q343568": "action_adventure", "Q744038": "rpg", "Q5923834": "rpg",
 		"Q105906396": "rpg", "Q1422746": "action_rpg", "Q1529437": "tactical_rpg", "Q828322": "platform", "Q54767": "puzzle",
 		"Q472055": "strategy", "Q2176159": "strategy", "Q1610017": "simulation", "Q1199309": "life_simulation",
@@ -86,6 +104,13 @@ func (p *planner) addGame(ctx context.Context, qid string) (string, error) {
 		attrs: p.gameAttrs(e), keys: wikidataKeys(e), selected: true, sourceURL: wikidata.EntityURL(qid),
 	})
 
+	if err := p.gameRelatives(ctx, e, game.key); err != nil {
+		return "", err
+	}
+	if err := p.gamePeople(ctx, e, game.key); err != nil {
+		return "", err
+	}
+
 	platforms := compactNonEmpty(e.IDs(pPlatform))
 	roles := map[string][]any{}
 	var companies []string
@@ -113,7 +138,7 @@ func (p *planner) addGame(ctx context.Context, qid string) (string, error) {
 			return "", err
 		}
 		if key != "" {
-			p.link(relProducedBy, game.key, key, map[string]any{"roles": roles[id]})
+			p.link(relPublishedBy, game.key, key, map[string]any{"roles": roles[id]})
 		}
 	}
 	for _, id := range platforms {
@@ -128,6 +153,99 @@ func (p *planner) addGame(ctx context.Context, qid string) (string, error) {
 	return game.key, nil
 }
 
+// gameRelatives adds the game an expansion completes (extended_by), the one a
+// remaster or a remake starts from (reworked_as) and the series of the game (a Saga).
+func (p *planner) gameRelatives(ctx context.Context, e *wikidata.Entity, game string) error {
+	rels := map[string]string{} // id → relation from that game
+	for _, id := range compactNonEmpty(e.IDs(pBasedOn)) {
+		rels[id] = relReworkedAs
+	}
+	for _, id := range compactNonEmpty(e.IDs(pExpansionOf)) {
+		rels[id] = relExtendedBy
+	}
+	series := compactNonEmpty(e.IDs(pSeries))
+	origins := compactNonEmpty(append(e.IDs(pExpansionOf), e.IDs(pBasedOn)...))
+	ids := append(slicesClone(series), origins...)
+	if len(ids) == 0 {
+		return nil
+	}
+	linked, err := p.c.WD.Entities(ctx, ids, fetchLangs, true)
+	if err != nil {
+		return err
+	}
+	for _, id := range origins {
+		o := linked[id]
+		if o == nil || id == e.ID || !o.HasID(pInstanceOf, gameClassesSet) {
+			continue // based on a novel, a film: another kind of work
+		}
+		p.add(&node{
+			key: wikidataKey(id), role: model.NodeUniverse, typeID: p.d.typeID(typeGame), attrs: p.gameAttrs(o),
+			keys: wikidataKeys(o), selected: true, parent: game, sourceURL: wikidata.EntityURL(id),
+		})
+		p.link(rels[id], wikidataKey(id), game, nil)
+	}
+	for _, id := range series {
+		s := linked[id]
+		if s == nil || !s.HasID(pInstanceOf, map[string]bool{qGameSeries: true}) {
+			continue
+		}
+		p.add(&node{
+			key: wikidataKey(id), role: model.NodeUniverse, typeID: p.d.typeID(typeSaga),
+			attrs: map[string]any{
+				"title": title(s), "description": i18n(s.Descriptions),
+				"external_ids": externalIDs(s), "sources": p.sources("wikidata"),
+			},
+			keys: wikidataKeys(s), selected: true, parent: game, sourceURL: wikidata.EntityURL(id),
+		})
+		p.link(relContainsWork, wikidataKey(id), game, nil)
+	}
+	return nil
+}
+
+// gamePeople adds the directors, writers and composers of a game (credited).
+func (p *planner) gamePeople(ctx context.Context, e *wikidata.Entity, game string) error {
+	roles := map[string][]any{}
+	var people []string
+	for _, cr := range gameCrew {
+		for _, id := range compactNonEmpty(e.IDs(cr.prop)) {
+			if _, ok := roles[id]; !ok {
+				if len(people) == maxGamePeople {
+					continue
+				}
+				people = append(people, id)
+			}
+			roles[id] = append(roles[id], cr.role)
+		}
+	}
+	if len(people) == 0 {
+		return nil
+	}
+	linked, err := p.c.WD.Entities(ctx, people, fetchLangs, true)
+	if err != nil {
+		return err
+	}
+	names, err := p.personNames(ctx, people, linked)
+	if err != nil {
+		return err
+	}
+	for _, id := range people {
+		person := linked[id]
+		if person == nil {
+			continue
+		}
+		attrs, err := p.personAttrs(ctx, person, names)
+		if err != nil {
+			return err
+		}
+		p.add(&node{
+			key: wikidataKey(id), role: model.NodePerson, typeID: p.d.typeID(typePerson), attrs: attrs,
+			keys: wikidataKeys(person), selected: true, parent: game, sourceURL: wikidata.EntityURL(id),
+		})
+		p.link(relCredited, game, wikidataKey(id), map[string]any{"roles": roles[id]})
+	}
+	return nil
+}
+
 func (p *planner) gameAttrs(e *wikidata.Entity) map[string]any {
 	a := map[string]any{
 		"title":        title(e),
@@ -137,6 +255,12 @@ func (p *planner) gameAttrs(e *wikidata.Entity) map[string]any {
 	}
 	if t := originalTitle(e); t != "" {
 		a["original_title"] = t
+	}
+	for _, id := range e.IDs(pInstanceOf) {
+		if k := gameKinds[id]; k != "" {
+			a["kind"] = k
+			break
+		}
 	}
 	if y, ok := e.EarliestYear(pPublication); ok {
 		a["release_year"] = y
@@ -165,7 +289,7 @@ func (p *planner) gameAttrs(e *wikidata.Entity) map[string]any {
 	return dropEmpty(a)
 }
 
-// company adds a Wikidata company (type Publisher of the « people » package).
+// company adds a Wikidata company (type Publisher of the « common » package).
 func (p *planner) company(ctx context.Context, e *wikidata.Entity, parent string) (string, error) {
 	if e == nil {
 		return "", nil
@@ -178,7 +302,7 @@ func (p *planner) company(ctx context.Context, e *wikidata.Entity, parent string
 	a := map[string]any{
 		"name":         name,
 		"description":  i18n(e.Descriptions),
-		"external_ids": map[string]any{"wikidata": e.ID},
+		"external_ids": externalIDs(e),
 		"sources":      p.sources("wikidata"),
 	}
 	if w, _ := e.Text(pWebsite); strings.HasPrefix(w, "http") {
@@ -201,7 +325,7 @@ func (p *planner) company(ctx context.Context, e *wikidata.Entity, parent string
 	return key, nil
 }
 
-// platform adds a Wikidata platform and its manufacturer (produced_by {manufacturer}).
+// platform adds a Wikidata platform and its manufacturer (published_by {manufacturer}).
 func (p *planner) platform(ctx context.Context, e *wikidata.Entity, parent string) (string, error) {
 	if e == nil {
 		return "", nil
@@ -247,7 +371,7 @@ func (p *planner) platform(ctx context.Context, e *wikidata.Entity, parent strin
 				return "", err
 			}
 			if mk != "" {
-				p.link(relProducedBy, key, mk, map[string]any{"roles": []any{"manufacturer"}})
+				p.link(relPublishedBy, key, mk, map[string]any{"roles": []any{"manufacturer"}})
 			}
 		}
 	}
@@ -465,7 +589,7 @@ func (p *planner) addGameRelease(ctx context.Context, ark, workKey string) error
 	}
 	g := parseGame(rec)
 	attrs := map[string]any{
-		"title":        gameTitle(rec),
+		"title":        map[string]any{"fr": gameTitle(rec)}, // French legal deposit
 		"external_ids": map[string]any{"bnf_ark": ark},
 		"sources":      p.sources("bnf"),
 	}
@@ -475,7 +599,7 @@ func (p *planner) addGameRelease(ctx context.Context, ark, workKey string) error
 		}
 	}
 	set("format", g.format, g.format != "")
-	set("ean", g.ean, g.ean != "")
+	set("barcode", []any{g.ean}, g.ean != "")
 	set("release_year", g.year, g.year > 0)
 	set("languages", g.languages, len(g.languages) > 0)
 	edition := strings.TrimSpace(rec.Get("205", "a"))
@@ -504,7 +628,7 @@ func (p *planner) addGameRelease(ctx context.Context, ark, workKey string) error
 	for _, c := range gameCompanies(rec) {
 		// The same company already proposed (« Nintendo co. » of the BnF, « Nintendo » of Wikidata).
 		if same := p.sameCompany(c.name); same != "" {
-			p.link(relProducedBy, release.key, same, map[string]any{"roles": c.roles})
+			p.link(relPublishedBy, release.key, same, map[string]any{"roles": c.roles})
 			continue
 		}
 		pa := map[string]any{"name": c.name, "sources": p.sources("bnf")}
@@ -517,7 +641,7 @@ func (p *planner) addGameRelease(ctx context.Context, ark, workKey string) error
 			key: publisherKey(c.name), role: model.NodePublisher, typeID: p.d.typeID(typePublisher),
 			attrs: pa, keys: keys, selected: true, parent: release.key, sourceURL: release.sourceURL,
 		})
-		p.link(relProducedBy, release.key, n.key, map[string]any{"roles": c.roles})
+		p.link(relPublishedBy, release.key, n.key, map[string]any{"roles": c.roles})
 	}
 	return nil
 }

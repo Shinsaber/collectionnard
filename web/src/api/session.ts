@@ -35,6 +35,16 @@ export function sessionAccount(): string | null {
   return readStored("session");
 }
 
+/**
+ * Le serveur dit-il la session fermée (expirée, révoquée, compte désactivé) ? Seuls 401 et 403 le disent : une absence
+ * de réponse, un 429 ou un 5xx passager laissent la session et la copie hors ligne en place (audit S-036).
+ */
+export function isSessionRefused(e: unknown): boolean {
+  const status = (e as { response?: { status?: number } } | null)?.response
+    ?.status;
+  return status === 401 || status === 403;
+}
+
 // Session perdue (jeton refusé, non renouvelable) : l'intercepteur de client.ts marque l'erreur
 // et renvoie vers la connexion ; useNotify ne l'affiche pas (ce serait du bruit).
 

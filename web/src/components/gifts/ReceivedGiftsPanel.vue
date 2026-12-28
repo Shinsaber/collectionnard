@@ -7,6 +7,7 @@
         loading && toConfirm.length === 0 && received.data.value.length === 0
       "
     />
+    <LoadError v-else-if="error" :error="error" @retry="reload" />
     <template v-else>
       <section v-if="toConfirm.length" class="flex flex-col gap-2">
         <h2 class="text-lg font-extrabold tracking-tight">
@@ -50,7 +51,7 @@
         :total="received.total.value"
         :page-size="received.perPage.value"
         :current-page="received.page.value"
-        @current-change="onPage"
+        @current-change="received.goToPage"
       />
     </template>
 
@@ -66,45 +67,47 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref } from "vue";
+import { onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { giftApi } from "@/api/client";
+import { fetchAll } from "@/lib/fetchAll";
 import { useGiftDecline } from "@/composables/useGiftDecline";
 import { useLang } from "@/composables/useLang";
-import { useNotify } from "@/composables/useNotify";
+import { useLoad } from "@/composables/useLoad";
 import { usePagination } from "@/composables/usePagination";
+import { useQueryState } from "@/composables/useQueryState";
 import { itemLabel } from "@/lib/schema";
 import AppSpinner from "@/components/common/AppSpinner.vue";
+import LoadError from "@/components/common/LoadError.vue";
 import ReceiveGiftDialog from "./ReceiveGiftDialog.vue";
 import ReceivedGiftCard from "./ReceivedGiftCard.vue";
 import type { GiftReservation } from "@/api/types";
 
 const { t } = useI18n();
 const { lang } = useLang();
-const { notifyError } = useNotify();
 const { decline } = useGiftDecline();
 
 /** Remises à confirmer : peu nombreuses, chargées d'un coup. */
 const toConfirm = ref<GiftReservation[]>([]);
-const received = usePagination((params: Record<string, unknown>) =>
-  giftApi.received({ ...params, status: "received" }),
+// Clé à part : les autres onglets de la page se partagent `page`.
+const page = useQueryState("rpage", 1);
+const received = usePagination(
+  (params: Record<string, unknown>) =>
+    giftApi.received({ ...params, status: "received" }),
+  { page },
 );
-const loading = ref(false);
 
-async function reload() {
-  loading.value = true;
-  try {
-    const [pending] = await Promise.all([
-      giftApi.received({ status: "given", per_page: 100 }),
-      received.load(),
-    ]);
-    toConfirm.value = pending.data;
-  } catch (e) {
-    notifyError(e);
-  } finally {
-    loading.value = false;
-  }
-}
+const {
+  loading,
+  error,
+  load: reload,
+} = useLoad(async () => {
+  const [pending] = await Promise.all([
+    fetchAll((page) => giftApi.received({ status: "given", ...page })),
+    received.load(),
+  ]);
+  return () => (toConfirm.value = pending);
+});
 
 const receiveVisible = ref(false);
 const target = ref<GiftReservation | null>(null);
@@ -117,10 +120,6 @@ async function onDecline(g: GiftReservation) {
   if (g.collection_id && (await decline(g.collection_id, g))) await reload();
 }
 
-function onPage(p: number) {
-  received.goToPage(p);
-  received.load().catch(notifyError);
-}
-
+watch(page, reload);
 onMounted(reload);
 </script>

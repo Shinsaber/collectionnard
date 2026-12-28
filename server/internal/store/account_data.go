@@ -10,7 +10,7 @@ import (
 	"github.com/shinsaber/colec/internal/model"
 )
 
-// Rights of a member on their data (Phase 8, lot 2, migration 033): changing
+// Rights of a member on their data (Phase 8, lot 2): changing
 // the email, exporting the account, deleting it. What becomes of each column
 // that names a member is declared in testdata/personal_data.txt (guard G16).
 
@@ -173,7 +173,7 @@ func exportSection(ctx context.Context, tx pgx.Tx, sec accountSection, id uuid.U
 	return rows.Err()
 }
 
-// ghostUsername is the « membre supprimé » account (migration 033): outside the
+// ghostUsername is the « membre supprimé » account: outside the
 // format of a username, it cannot be registered; without a usable password, it
 // cannot sign in.
 const ghostUsername = "~deleted"
@@ -193,9 +193,9 @@ func ensureGhost(ctx context.Context, tx pgx.Tx) (uuid.UUID, error) {
 	return id, err
 }
 
-// DeleteAccount deletes an account (decision 5). Its identifiers stay in
-// closed_accounts (decision 6, LCEN): username and e-mail five years, the hash
-// of its password one (décret n° 2021-1362, lot 7). Its reviews, comments, articles and
+// DeleteAccount deletes an account (docs/decisions.md § 11, decision 5). Its identifiers stay in
+// closed_accounts (decision 6, LCEN): e-mail five years, username one (décret
+// n° 2021-1362, decision 13); never its password (decision 14). Its reviews, comments, articles and
 // reactions are anonymised — given to the « membre supprimé » account, still
 // counted — or erased, a comment then keeping its empty place in its thread as
 // when its author deletes it. Its reports stay with the moderation, under the
@@ -236,9 +236,9 @@ func (s *PgStore) DeleteAccount(ctx context.Context, id uuid.UUID, erase, byAdmi
 	if err != nil {
 		return err
 	}
-	if _, err := tx.Exec(ctx, `INSERT INTO closed_accounts (user_id, username, email, password_hash, created_at,
+	if _, err := tx.Exec(ctx, `INSERT INTO closed_accounts (user_id, username, email, created_at,
 			terms_version, terms_accepted_at, closed_by_admin)
-		SELECT id, username, email, password, created_at, terms_version, terms_accepted_at, $2 FROM users WHERE id = $1
+		SELECT id, username, email, created_at, terms_version, terms_accepted_at, $2 FROM users WHERE id = $1
 		ON CONFLICT (user_id) DO NOTHING`, id, byAdmin); err != nil {
 		return err
 	}
@@ -271,16 +271,19 @@ func (s *PgStore) DeleteAccount(ctx context.Context, id uuid.UUID, erase, byAdmi
 			return err
 		}
 	}
+	if err := withdrawGrants(ctx, tx, id); err != nil {
+		return err
+	}
 	if _, err := tx.Exec(ctx, `DELETE FROM users WHERE id = $1`, id); err != nil {
 		return err
 	}
 	return tx.Commit(ctx)
 }
 
-// Reserved usernames (audit S-023, migration 040; decision of the maintainer of 2026-12-22): the username of a
+// Reserved usernames (audit S-023; decision of the maintainer of 2026-12-22): the username of a
 // deleted account stays out of reach for model.RetainReservedName, its former holder included, whom nothing
 // recognises (no address is ever verified). An admin frees it (ReleaseUsername). Compared without case, like the
-// uniqueness of the accounts (migration 004).
+// uniqueness of the accounts.
 
 // refuseReservedName gives ErrConflict when username is reserved. Called after the INSERT into users, in its
 // transaction: a deletion of the same name running at that moment has committed before the INSERT went through (the

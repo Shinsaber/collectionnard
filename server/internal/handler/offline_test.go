@@ -46,3 +46,27 @@ func TestGetOfflineSnapshot(t *testing.T) {
 	}
 	_ = anon.Body.Close()
 }
+
+// Audit C-029 : le membre demande la copie hors ligne, ou l'arrête.
+func TestSetOfflineCopy(t *testing.T) {
+	got := map[uuid.UUID]bool{}
+	srv := testutil.NewTestServer(&testutil.MockStore{
+		SetOfflineCopyFn: func(_ context.Context, id uuid.UUID, enabled bool) error {
+			got[id] = enabled
+			return nil
+		},
+	})
+	defer srv.Close()
+	for _, enabled := range []bool{true, false} {
+		status, _, raw := callJSON(t, srv, http.MethodPut, "/api/v1/me/offline", testutil.UserToken(), model.OfflineCopySetting{Enabled: &enabled})
+		if v, ok := got[testutil.UserID]; status != http.StatusNoContent || !ok || v != enabled {
+			t.Errorf("%t: %d %s, stored %v", enabled, status, raw, got)
+		}
+	}
+	if status, code, _ := callJSON(t, srv, http.MethodPut, "/api/v1/me/offline", testutil.UserToken(), map[string]any{}); status != http.StatusBadRequest || code != "bad_request" {
+		t.Errorf("no value: %d %s", status, code)
+	}
+	if status, _, _ := callJSON(t, srv, http.MethodPut, "/api/v1/me/offline", "", map[string]any{"enabled": true}); status != http.StatusUnauthorized {
+		t.Errorf("anonymous: %d", status)
+	}
+}

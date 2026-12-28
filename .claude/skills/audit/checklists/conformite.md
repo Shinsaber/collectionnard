@@ -72,10 +72,13 @@ chaque règle : est-elle respectée partout ? Citer les écarts en `fichier:lign
 
 - README : tableaux des variables d'environnement, des routes et de l'arborescence alignés avec `config.go`,
   `handler.go`, le dépôt ; tableau « Documentation » complet (tout fichier de `docs/` y figure, et dans `CLAUDE.md`).
-- `docs/conception.md` § 8 : cases cochées réellement livrées (sonder deux ou trois), rien de livré non coché ; § 3 à
+- `docs/conception.md` § 8 : ce qui est dit livré l'est (sonder deux ou trois points), rien de livré ne manque ; § 3 à
   jour des extensions ; § 9 versions alignées avec `go.mod`, `web/package.json`, Dockerfiles, `flake.nix`.
-- `docs/domaines/*.md` ↔ paquets : attributs et relations décrits = ceux des `packages/*.json` (sonder un type par domaine).
+- `docs/domaines/*.md` ↔ paquets : attributs et relations décrits = ceux des `packages/*.json` (sonder un type par domaine), schémas mermaid
+  compris.
 - `web/CLAUDE.md` : avis `npm audit` acceptés encore exacts ; procédure de régénération des fixtures valide.
+- `docs/decisions.md` : les décisions citées sont suivies par le code (en sonder trois) ; les « § N » et « décision N » des
+  commentaires du code mènent au bon endroit.
 - CI (`.github/workflows/ci.yml`) : rejoue exactement les étapes de `CLAUDE.md` § Règles 4 (gofmt, vet, lint, test,
   govulncheck, intégration, lint, lint:openapi, format, type-check, test, build, audit).
 - Langue : documentation, commits et commentaires destinés au projet en français ; identifiants, clés et messages

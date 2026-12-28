@@ -5,7 +5,9 @@
 package model
 
 import (
+	"bytes"
 	"encoding/json"
+	"fmt"
 	"math"
 	"reflect"
 	"slices"
@@ -50,7 +52,9 @@ type User struct {
 	ProfileVisibility string `json:"profile_visibility"`
 	// AcceptsRecommendations: other members may recommend items to them (I-4).
 	AcceptsRecommendations bool `json:"accepts_recommendations"`
-	CanInvite              bool `json:"can_invite,omitempty"`
+	// OfflineCopy: the member asked for the offline copy of their collections (audit C-029).
+	OfflineCopy bool `json:"offline_copy"`
+	CanInvite   bool `json:"can_invite,omitempty"`
 	// ProfileHidden: GET /auth/me, PUT /me/profile and sign-in answers only (Phase 8, lot 4c) — the profile is hidden by
 	// the moderation; the display name, bio and avatar above are its copy set aside, read by its holder alone.
 	ProfileHidden *ProfileHidden `json:"profile_hidden,omitempty"`
@@ -229,6 +233,8 @@ type Collection struct {
 	ItemTypeIDs []uuid.UUID `json:"item_type_ids"`
 	// DefaultSort: order of the lots when the list is read without `sort`; "" = latest added.
 	DefaultSort string `json:"default_sort"`
+	// GroupBy: item type of the parents that group the lots when the collection opens (version 1.0, lot 6); nil = plain list.
+	GroupBy *uuid.UUID `json:"group_by"`
 	// HiddenFields: nil = the x-private properties of the CollectionType (JSON null).
 	HiddenFields []string  `json:"hidden_fields"`
 	CreatedAt    time.Time `json:"created_at"`
@@ -241,6 +247,7 @@ type CollectionCreate struct {
 	Description      *string     `json:"description,omitempty"`
 	ItemTypeIDs      []uuid.UUID `json:"item_type_ids,omitempty"`
 	DefaultSort      string      `json:"default_sort,omitempty"`
+	GroupBy          *uuid.UUID  `json:"group_by,omitempty"`
 }
 
 type CollectionUpdate struct {
@@ -250,6 +257,7 @@ type CollectionUpdate struct {
 	HiddenFields OptionalStrings `json:"hidden_fields"`
 	ItemTypeIDs  *[]uuid.UUID    `json:"item_type_ids,omitempty"` // absent: unchanged; [] = all those of the type
 	DefaultSort  *string         `json:"default_sort,omitempty"`
+	GroupBy      OptionalUUID    `json:"group_by"`
 }
 
 // AcceptedItemTypes lists the item types the collection accepts: its own list
@@ -310,7 +318,7 @@ type CollectionItem struct {
 	Gifts []GiftReservation `json:"gifts,omitempty"`
 }
 
-// MaxQuantity bounds the copies of a lot (CHECK of migration 020).
+// MaxQuantity bounds the copies of a lot (CHECK of collection_items).
 const MaxQuantity = 100000
 
 type CollectionItemAdd struct {
@@ -322,6 +330,70 @@ type CollectionItemAdd struct {
 type CollectionItemUpdate struct {
 	Attributes json.RawMessage `json:"attributes"`
 	Quantity   *int            `json:"quantity,omitempty"` // absent: unchanged
+}
+
+// MaxBatch bounds the items or lots of one batch action.
+const MaxBatch = 500
+
+// Bounds of what an account keeps in its collections, whatever the type
+// (docs/decisions.md § 12, « Seuils à revoir quand l'instance grandit »).
+const (
+	// MaxLotAttributes is the size in bytes of the attributes of a lot (audit
+	// S-032): a page of a public collection returns those of a hundred lots.
+	MaxLotAttributes = 16 << 10
+	// MaxImportEntries is the number of entries of an imported collection (audit S-034).
+	MaxImportEntries = 20_000
+)
+
+// ErrLotAttributesTooLarge: the attributes of a lot exceed MaxLotAttributes.
+var ErrLotAttributesTooLarge = fmt.Errorf("the attributes of a lot take %d bytes at most", MaxLotAttributes)
+
+// CheckLotAttributes refuses attributes over MaxLotAttributes, as they are stored: without the blanks of the request.
+func CheckLotAttributes(attrs json.RawMessage) error {
+	if len(attrs) <= MaxLotAttributes {
+		return nil
+	}
+	var compact bytes.Buffer
+	if json.Compact(&compact, attrs) != nil || compact.Len() > MaxLotAttributes {
+		return ErrLotAttributesTooLarge
+	}
+	return nil
+}
+
+// CollectionItemsAdd adds several items at once, one new lot each, with the same attributes and quantity.
+type CollectionItemsAdd struct {
+	ItemIDs    []uuid.UUID     `json:"item_ids"`
+	Attributes json.RawMessage `json:"attributes,omitempty"`
+	Quantity   *int            `json:"quantity,omitempty"` // absent: 1
+}
+
+// CollectionLotsUpdate writes the given properties in every lot; the others are unchanged.
+type CollectionLotsUpdate struct {
+	LotIDs     []uuid.UUID     `json:"lot_ids"`
+	Attributes json.RawMessage `json:"attributes"`
+}
+
+// CollectionLotsMove moves lots to another collection of the user; Attributes
+// replace theirs when the collection type changes.
+type CollectionLotsMove struct {
+	LotIDs       []uuid.UUID     `json:"lot_ids"`
+	CollectionID uuid.UUID       `json:"collection_id"`
+	Attributes   json.RawMessage `json:"attributes,omitempty"`
+}
+
+// CollectionLotsRemove removes several lots.
+type CollectionLotsRemove struct {
+	LotIDs []uuid.UUID `json:"lot_ids"`
+}
+
+// ItemIDs names several items of the catalogue.
+type ItemIDs struct {
+	ItemIDs []uuid.UUID `json:"item_ids"`
+}
+
+// BatchResult counts the lots of a batch action.
+type BatchResult struct {
+	Count int `json:"count"`
 }
 
 // CollectionLotSplit moves Quantity copies of a lot to a new lot of the same item.

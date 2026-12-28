@@ -16,7 +16,8 @@
       >
     </div>
     <p class="text-sm text-muted">{{ t("friends.links.help") }}</p>
-    <p v-if="links.length === 0" class="text-sm text-muted">
+    <LoadError v-if="error" inset :error="error" @retry="reload" />
+    <p v-else-if="!loading && links.length === 0" class="text-sm text-muted">
       {{ t("friends.links.none") }}
     </p>
     <ul v-else class="flex flex-col gap-2">
@@ -62,7 +63,9 @@ import { useI18n } from "vue-i18n";
 import { friendLinkApi } from "@/api/client";
 import { useConfirmDialog } from "@/composables/useConfirmDialog";
 import { useLang } from "@/composables/useLang";
+import { useLoad } from "@/composables/useLoad";
 import { useNotify } from "@/composables/useNotify";
+import LoadError from "@/components/common/LoadError.vue";
 import OneTimeLinkDialog from "./OneTimeLinkDialog.vue";
 import type { FriendLink } from "@/api/types";
 
@@ -79,13 +82,13 @@ const canShare = typeof navigator !== "undefined" && !!navigator.share;
 
 const day = (iso: string) => new Date(iso).toLocaleDateString(lang.value);
 
-async function reload() {
-  try {
-    links.value = await friendLinkApi.list();
-  } catch (e) {
-    notifyError(e);
-  }
-}
+const {
+  loading,
+  error,
+  load: reload,
+} = useLoad(async () => {
+  links.value = await friendLinkApi.list();
+});
 
 async function create() {
   creating.value = true;

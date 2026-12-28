@@ -69,7 +69,7 @@ describe("CompletenessList", () => {
           30,
           42,
         ),
-        entry("e2", season, { name: "Saison 1", number: 1 }, 7, 7),
+        entry("e2", season, { title: { fr: "Saison 1" }, number: 1 }, 7, 7),
       ],
     });
     const [first, second] = rows(w);

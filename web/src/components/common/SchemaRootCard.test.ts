@@ -3,6 +3,7 @@ import ElementPlus from "element-plus";
 import { describe, expect, it } from "vitest";
 import { nextTick } from "vue";
 import fixtures from "../../../tests/fixtures/seed-schemas.json";
+import { labelTemplates } from "@/lib/schema";
 import SchemaRootCard from "./SchemaRootCard.vue";
 
 type Root = Record<string, unknown>;
@@ -12,14 +13,14 @@ const schema = (name: string) =>
 const ownership = schema("Ownership"); // x-lendable
 const wishlist = schema("Wishlist"); // x-reservable
 const containsVolume = schema("contains_volume"); // x-completeness
-const volume = schema("Volume"); // x-label « {number}. {title} »
+const volume = schema("Volume"); // x-label : trois gabarits
 
 type Props = InstanceType<typeof SchemaRootCard>["$props"];
 
 /** Props tirées d'un schéma réel, comme SchemaBuilder les passe. */
 function propsOf(root: Root, over: Partial<Props> = {}) {
   return {
-    xLabel: (root["x-label"] as string | undefined) ?? "",
+    xLabel: labelTemplates(root).join("\n"),
     title: (root["x-title"] as Record<string, string> | undefined) ?? {},
     description:
       (root["x-description"] as Record<string, string> | undefined) ?? {},
@@ -27,6 +28,7 @@ function propsOf(root: Root, over: Partial<Props> = {}) {
     completeness: root["x-completeness"] === true,
     lendable: root["x-lendable"] === true,
     reservable: root["x-reservable"] === true,
+    unlisted: root["x-unlisted"] === true,
     ...over,
   };
 }
@@ -86,7 +88,9 @@ describe("SchemaRootCard", () => {
     expect(
       w.findAll("label").some((l) => l.text().startsWith("Nom affiché")),
     ).toBe(false);
-    expect(inputValue(w, "Libellé des instances")).toBe("{number}. {title}");
+    expect(inputValue(w, "Libellé des instances").split("\n")).toEqual(
+      volume["x-label"],
+    );
     expect(w.find('[data-test="x-completeness"]').exists()).toBe(false);
     expect(w.find('[data-test="x-lendable"]').exists()).toBe(false);
   });
@@ -114,6 +118,16 @@ describe("SchemaRootCard", () => {
       [{ fr: "Items souhaités" }],
     ]);
     expect(w.emitted("update:title")).toBeUndefined();
+  });
+
+  it("type d'item : la case « masqué par défaut » (x-unlisted), à cocher ou décocher", async () => {
+    const w = await mountCard(propsOf(volume, { showUnlisted: true }));
+    const box = checkbox(w, "x-unlisted");
+    expect((box.element as HTMLInputElement).checked).toBe(true);
+    await box.setValue(false);
+    expect(w.emitted("update:unlisted")).toEqual([[false]]);
+    const other = await mountCard(propsOf(ownership, { showLendable: true }));
+    expect(other.find('[data-test="x-unlisted"]').exists()).toBe(false);
   });
 
   it("émet chaque case cochée ou décochée", async () => {

@@ -1,3 +1,4 @@
+import { expectLoadErrorThenRetry } from "../../../tests/loadError";
 import { flushPromises, mount } from "@vue/test-utils";
 import ElementPlus from "element-plus";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -43,7 +44,12 @@ async function open() {
     global: {
       plugins: [ElementPlus],
       stubs: {
-        DynamicForm: { template: "<div />", methods: { validate: () => true } },
+        DynamicForm: {
+          name: "DynamicForm",
+          template: "<div />",
+          emits: ["update:modelValue"],
+          methods: { validate: () => true },
+        },
       },
     },
     attachTo: document.body,
@@ -108,6 +114,51 @@ describe("ReceiveGiftDialog", () => {
     click('[data-test="receive-submit"]');
     await flushPromises();
     expect(api.receive).toHaveBeenCalledWith("wish", "g1", {});
+    w.unmount();
+  });
+
+  // Audit U-027 : sans la liste des collections, seul « le retirer » restait, prêt à être validé.
+  it("des collections qui ne se chargent pas : l'échec est dit, rien ne se valide, « Réessayer » recharge", async () => {
+    api.list.mockRejectedValueOnce(new Error("réseau"));
+    const w = await open();
+    const submit = () =>
+      document.querySelector<HTMLButtonElement>(
+        '[data-test="receive-submit"]',
+      )!;
+    expect(submit().disabled).toBe(true);
+    expect(
+      document.querySelector('[data-test="receive-remove-only"]'),
+    ).toBeNull();
+    await expectLoadErrorThenRetry(document.body, "Aucune autre");
+    expect(submit().disabled).toBe(false);
+    submit().click();
+    await flushPromises();
+    expect(api.receive).toHaveBeenCalledWith("wish", "g1", {
+      collection_id: "possession",
+      attributes: {},
+    });
+    w.unmount();
+  });
+
+  // Audit Q-041 : les détails saisis pour une collection partaient avec la suivante, qui les refusait.
+  it("changer de type de collection vide les détails saisis", async () => {
+    const w = await open();
+    w.findComponent({ name: "DynamicForm" }).vm.$emit("update:modelValue", {
+      price: 12,
+    });
+    await flushPromises();
+    document
+      .querySelector<HTMLInputElement>(
+        '[data-test="receive-into-autre"] input',
+      )!
+      .click();
+    await flushPromises();
+    click('[data-test="receive-submit"]');
+    await flushPromises();
+    expect(api.receive).toHaveBeenCalledWith("wish", "g1", {
+      collection_id: "autre",
+      attributes: {},
+    });
     w.unmount();
   });
 });

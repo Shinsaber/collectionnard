@@ -33,6 +33,8 @@ type ItemFilters struct {
 	// optionally through RelationTypeID only.
 	RelatedTo      *uuid.UUID
 	RelationTypeID *uuid.UUID
+	// Listed leaves out the types marked `x-unlisted` (seasons, volumes…).
+	Listed bool
 }
 
 // CollectionItemFilters searches the lots of a collection (P7-1): the item part
@@ -40,7 +42,8 @@ type ItemFilters struct {
 // accepts quantity.
 type CollectionItemFilters struct {
 	ItemFilters
-	Multiple bool // lots of more than one copy only
+	Multiple bool      // lots of more than one copy only
+	Group    *LotGroup // one group of the collection (version 1.0, lot 6)
 }
 
 // Store defines all data operations.
@@ -53,10 +56,11 @@ type Store interface {
 	GetUserByID(ctx context.Context, id uuid.UUID) (*model.User, error)
 	GetUserPasswordHash(ctx context.Context, id uuid.UUID) (string, error)
 
-	// Accounts, invitations, password resets (P4-0, docs/phases/social.md)
+	// Accounts, invitations, password resets (P4-0, docs/decisions.md § 5)
 	ListUsers(ctx context.Context, pg model.Pagination) ([]model.User, int, error)
 	UpdateUser(ctx context.Context, id uuid.UUID, in model.UserUpdate) (*model.User, error)
 	UpdateProfile(ctx context.Context, id uuid.UUID, in model.ProfileUpdate) (*model.User, error)
+	SetOfflineCopy(ctx context.Context, id uuid.UUID, enabled bool) error
 	// SetPassword and ResetPassword also refuse the access tokens issued before (sessions_valid_after, audit S-022).
 	SetPassword(ctx context.Context, id uuid.UUID, passwordHash string) error
 	// SessionState: what Authenticate reads of an account at each request (audits S-022 and S-026).
@@ -66,7 +70,7 @@ type Store interface {
 	ListInvitations(ctx context.Context, createdBy *uuid.UUID) ([]model.Invitation, error)
 	DeleteInvitation(ctx context.Context, id uuid.UUID) error
 	CheckInvitation(ctx context.Context, tokenHash string) (time.Time, error)
-	RegisterWithInvitation(ctx context.Context, tokenHash, username, email, passwordHash string, termsVersion *int) (*model.User, error)
+	RegisterWithInvitation(ctx context.Context, tokenHash, username, email, passwordHash string, termsVersion *int, offlineCopy bool) (*model.User, error)
 	CreatePasswordReset(ctx context.Context, userID uuid.UUID, tokenHash string, createdBy uuid.UUID, expiresAt time.Time) error
 	// ResetPassword returns the account of the link (audit C-026: its trace).
 	ResetPassword(ctx context.Context, tokenHash, passwordHash string) (uuid.UUID, error)
@@ -108,7 +112,7 @@ type Store interface {
 
 	// RefreshToken (hash SHA-256 du token, jamais le token brut)
 	CreateRefreshToken(ctx context.Context, userID uuid.UUID, tokenHash string, expiresAt time.Time) error
-	ConsumeRefreshToken(ctx context.Context, tokenHash string) (uuid.UUID, error)
+	RotateRefreshToken(ctx context.Context, tokenHash, newHash string, expiresAt time.Time) (*model.User, error)
 	DeleteRefreshToken(ctx context.Context, tokenHash string) error
 	DeleteExpiredRefreshTokens(ctx context.Context) (int64, error)
 
@@ -246,6 +250,8 @@ type Store interface {
 	CreateItem(ctx context.Context, in model.ItemCreate) (*model.Item, error)
 	UpdateItem(ctx context.Context, id uuid.UUID, in model.ItemUpdate) (*model.Item, error)
 	DeleteItem(ctx context.Context, id uuid.UUID) error
+	MergeItems(ctx context.Context, keptID uuid.UUID, in model.ItemMerge, check func(schema, attrs json.RawMessage) error) (*model.ItemMergeReport, error)
+	MergedInto(ctx context.Context, id uuid.UUID) (uuid.UUID, error)
 
 	// Relation
 	ListItemRelations(ctx context.Context, itemID uuid.UUID, relationTypeID *uuid.UUID) ([]model.ItemRelation, error)
@@ -269,10 +275,19 @@ type Store interface {
 	DeleteCollection(ctx context.Context, id uuid.UUID) error
 
 	// CollectionItem
+	// Grouping by parent (version 1.0, lot 6, store/collection_groups.go).
+	ListCollectionGroupings(ctx context.Context, collectionID uuid.UUID) ([]model.ItemType, error)
+	ListCollectionGroups(ctx context.Context, collectionID, parentType uuid.UUID, f CollectionItemFilters) ([]model.CollectionGroup, int, error)
 	ListCollectionItems(ctx context.Context, collectionID uuid.UUID, pg model.Pagination, f CollectionItemFilters) ([]model.CollectionItem, int, error)
 	AddCollectionItem(ctx context.Context, collectionID uuid.UUID, in model.CollectionItemAdd) (*model.CollectionItem, error)
 	UpdateCollectionItem(ctx context.Context, collectionID, lotID uuid.UUID, in model.CollectionItemUpdate) (*model.CollectionItem, error)
 	RemoveCollectionItem(ctx context.Context, collectionID, lotID uuid.UUID) error
+	// Batch actions, all or nothing (collection_batch.go).
+	AddCollectionItems(ctx context.Context, collectionID uuid.UUID, in model.CollectionItemsAdd, accepted []uuid.UUID) (int, error)
+	UpdateCollectionLots(ctx context.Context, collectionID uuid.UUID, in model.CollectionLotsUpdate, check func(attrs json.RawMessage) error) (int, error)
+	MoveCollectionLots(ctx context.Context, collectionID uuid.UUID, lotIDs []uuid.UUID, to LotDestination) (int, error)
+	RemoveCollectionLots(ctx context.Context, collectionID uuid.UUID, lotIDs []uuid.UUID) (int, error)
+	ListItemsCollections(ctx context.Context, userID uuid.UUID, itemIDs []uuid.UUID) ([]model.RelatedItemCollections, error)
 	SplitCollectionLot(ctx context.Context, collectionID, lotID uuid.UUID, quantity int, attrs json.RawMessage) (*model.CollectionItem, error)
 	MergeCollectionLots(ctx context.Context, collectionID, lotID, into uuid.UUID, galleries []string) (*model.CollectionItem, error)
 
@@ -288,7 +303,7 @@ type Store interface {
 	// Domain packages (P3-0): state on the instance, install / update by merge.
 	ListDomains(ctx context.Context) ([]model.DomainInfo, error)
 	InstallDomain(ctx context.Context, pkg *model.DomainPackage, dryRun bool) (*model.DomainInstallReport, error)
-	RefreshInstalledDomains(ctx context.Context, except string) error
+	RefreshInstalledDomains(ctx context.Context, except string) ([]*model.DomainInstallReport, error)
 
 	// Tag
 	ListTags(ctx context.Context, search string) ([]model.Tag, error)
@@ -317,11 +332,14 @@ type Store interface {
 	SubmitProposal(ctx context.Context, id uuid.UUID, base *model.ProposalBase) (*model.Proposal, error)
 	WithdrawProposal(ctx context.Context, id uuid.UUID) (*model.Proposal, error)
 	ReviewProposal(ctx context.Context, id uuid.UUID, status string, reviewerID uuid.UUID, comment string) (*model.Proposal, error)
-	AcceptCatalogProposal(ctx context.Context, id, reviewerID uuid.UUID, payload *model.CatalogExport, comment string) (*model.ImportReport, error)
+	AcceptCatalogProposal(ctx context.Context, id, reviewerID uuid.UUID, payload *model.CatalogExport, seen *model.ProposalBase, comment string) (*model.ImportReport, error)
 	ProposalQuotaUsage(ctx context.Context, authorID uuid.UUID) (waiting, accepted, today int, err error)
 	CountProposalsToReview(ctx context.Context, reviewerID uuid.UUID) (int, error)
 	EntitySnapshot(ctx context.Context, itemIDs, relationIDs []uuid.UUID) (*model.ProposalBase, error)
-	ListProposalComments(ctx context.Context, proposalID uuid.UUID) ([]model.ProposalComment, error)
+	// ItemRefs names the given items that exist, in the language lang.
+	ItemRefs(ctx context.Context, ids []uuid.UUID, lang string) ([]model.ProposalItemRef, error)
+	ListProposalComments(ctx context.Context, proposalID uuid.UUID, pg model.Pagination) ([]model.ProposalComment, int, error)
+	ProposalCommenters(ctx context.Context, proposalID uuid.UUID) ([]uuid.UUID, error)
 	CreateProposalComment(ctx context.Context, proposalID, authorID uuid.UUID, body string) (*model.ProposalComment, error)
 
 	// Notifications (P4-3c)

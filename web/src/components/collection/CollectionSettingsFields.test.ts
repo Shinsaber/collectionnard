@@ -6,9 +6,10 @@ import fixtures from "../../../tests/fixtures/seed-schemas.json";
 import type { CollectionType, ItemType } from "@/api/types";
 import CollectionSettingsFields from "./CollectionSettingsFields.vue";
 
-const api = vi.hoisted(() => ({ list: vi.fn() }));
+const api = vi.hoisted(() => ({ list: vi.fn(), relations: vi.fn() }));
 vi.mock("@/api/client", () => ({
   itemTypeApi: api,
+  relationTypeApi: { list: api.relations },
   extractApiError: () => ({ message: "" }),
 }));
 
@@ -38,14 +39,17 @@ async function mountFields(
   ct: CollectionType,
   itemTypeIds: string[] = [],
   defaultSort = "",
+  groupBy: string | null = null,
 ) {
   const w = mount(CollectionSettingsFields, {
     props: {
       collectionType: ct,
       itemTypeIds,
       defaultSort,
+      groupBy,
       "onUpdate:itemTypeIds": (v: string[]) => w.setProps({ itemTypeIds: v }),
       "onUpdate:defaultSort": (v: string) => w.setProps({ defaultSort: v }),
+      "onUpdate:groupBy": (v: string | null) => w.setProps({ groupBy: v }),
     },
     global: { plugins: [ElementPlus] },
     attachTo: document.body,
@@ -62,7 +66,9 @@ async function openSelect(w: W, dataTest: string): Promise<string[]> {
     .trigger("click");
   await flushPromises();
   const select =
-    w.findAllComponents(ElSelect)[dataTest === "settings-types" ? 0 : 1]!;
+    w.findAllComponents(ElSelect)[
+      ["settings-types", "settings-sort", "settings-group"].indexOf(dataTest)
+    ]!;
   return select.findAllComponents(ElOption).map((o) => o.text());
 }
 async function pick(label: string) {
@@ -78,6 +84,18 @@ enableAutoUnmount(afterEach);
 
 describe("CollectionSettingsFields", () => {
   beforeEach(() => {
+    api.relations.mockReset().mockResolvedValue({
+      data: [
+        {
+          id: "contains",
+          source_item_type_ids: [manga.id],
+          target_item_type_ids: [volume.id],
+          attributes_schema: { "x-completeness": true },
+        },
+      ],
+      total: 1,
+      total_pages: 1,
+    });
     document.body.innerHTML = "";
     setActivePinia(createPinia());
     api.list.mockReset().mockResolvedValue({
@@ -167,5 +185,20 @@ describe("CollectionSettingsFields", () => {
     const w = await mountFields(collectionType([]));
     expect(document.body.querySelector(".el-message--error")).not.toBeNull();
     expect(await openSelect(w, "settings-types")).toEqual([]);
+  });
+
+  it("propose de regrouper par ce qui contient les types acceptés (version 1.0, lot 6)", async () => {
+    const w = await mountFields(collectionType([]), [volume.id]);
+    expect(await openSelect(w, "settings-group")).toEqual([
+      "Sans regroupement",
+      "Par : Manga",
+    ]);
+    await pick("Par : Manga");
+    expect(w.props("groupBy")).toBe(manga.id);
+    // Plus aucun type accepté n'a de parent : le regroupement s'efface.
+    await w.setProps({ itemTypeIds: [film.id] });
+    await flushPromises();
+    expect(w.props("groupBy")).toBeNull();
+    expect(w.find('[data-test="settings-group"]').exists()).toBe(false);
   });
 });

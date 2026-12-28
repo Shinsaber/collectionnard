@@ -1,3 +1,4 @@
+import { expectLoadErrorThenRetry } from "../../../tests/loadError";
 import { flushPromises, mount } from "@vue/test-utils";
 import ElementPlus from "element-plus";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -89,6 +90,19 @@ describe("LoanDialog", () => {
       (document.querySelector('[data-test="loan-submit"]') as HTMLButtonElement)
         .disabled,
     ).toBe(true);
+    w.unmount();
+  });
+
+  // Audit C-030 : l'échec passait pour « pas encore d'amis ».
+  it("des amis qui ne se chargent pas : l'échec est dit, « Réessayer » recharge, un simple nom reste possible", async () => {
+    api.friends.mockRejectedValueOnce(new Error("réseau")).mockResolvedValue({
+      data: [{ user: { username: "cam", display_name: "Camille" } }],
+      total: 1,
+    });
+    const w = await open();
+    expect(document.querySelector('[data-test="loan-mode"]')).not.toBeNull();
+    await expectLoadErrorThenRetry(document.body, "Pas encore d'amis");
+    expect(document.querySelector('[data-test="loan-friend"]')).not.toBeNull();
     w.unmount();
   });
 });
