@@ -158,7 +158,7 @@ function onPage(p: number) {
   reload();
 }
 
-/** Écarter supprime le message d'un membre : confirmé (audit U-023, décision 6). */
+/** Écarter supprime le message d'un membre : confirmé (audit U-023 ; decisions.md § 9, décision 6). */
 const dismissing = ref<string | null>(null);
 async function dismiss(rc: Recommendation) {
   const ok = await confirm({

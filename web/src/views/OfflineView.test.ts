@@ -256,7 +256,7 @@ describe("OfflineView", () => {
     );
     const w = await mountView();
     expect(w.text()).toContain(
-      "Aucune copie hors ligne sur cet appareil : demandez-la dans Mon compte, puis ouvrez l'application une fois avec du réseau.",
+      "Aucune copie hors ligne sur cet appareil : demandez-la dans Mon profil, puis ouvrez l'application une fois avec du réseau.",
     );
     expect(w.text()).toContain("Pas encore de copie sur cet appareil");
     expect(w.find("ul").exists()).toBe(false);

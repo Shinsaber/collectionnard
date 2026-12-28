@@ -104,8 +104,8 @@ jobs:
         run: nix develop -c sh -c 'cd web && npm run format:check'
       - name: type-check
         run: nix develop -c sh -c 'cd web && npm run type-check'
-      # Tests, gardes G5 à G13 et G18, planchers de couverture (scripts/coverage-floors.mjs, docs/tests.md § 2). Un
-      # garde compare aussi le Node de ce shell à celui de web/Dockerfile, qui construit l'image publiée (audit C-011).
+      # Tests, gardes G5 à G13, G18 et G19, planchers de couverture (scripts/coverage-floors.mjs, docs/tests.md § 2).
+      # Un garde compare aussi le Node de ce shell à celui de web/Dockerfile, qui construit l'image publiée (C-011).
       - name: test et couverture
         run: nix develop -c sh -c 'cd web && npm run test:coverage'
       - name: build

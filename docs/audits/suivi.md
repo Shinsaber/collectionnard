@@ -47,25 +47,25 @@ U-076 sont clos : [`docs/decisions.md`](../decisions.md) § 13 et § 14.
 | Q-059 | basse | Gestes de la visionneuse et synchronisation des couvertures sans test | [composables/useLightboxGestures.ts:1](../../web/src/composables/useLightboxGestures.ts#L1) | 2026-12-28 | ouvert | |
 | Q-060 | basse | Saisie faite pendant l'enregistrement du profil perdue | [account/ProfileCard.vue:211](../../web/src/components/account/ProfileCard.vue#L211) | 2026-12-28 | ouvert | |
 | Q-061 | basse | Pluriels et deux-points composés à la main | [fr/offline.ts:29](../../web/src/i18n/locales/fr/offline.ts#L29) | 2026-12-28 | ouvert | |
-| Q-062 | basse | `outils.sh` faussé par un `NODE_ENV=production` hérité | [scripts/outils.sh:74](../../.claude/skills/audit/scripts/outils.sh#L74) | 2026-12-28 | ouvert | |
-| Q-063 | basse | Aucun test ne valide les seeds musique, vidéo et jeux | [store/export_integration_test.go:380](../../server/internal/store/export_integration_test.go#L380) | 2026-12-28 | ouvert | |
+| Q-062 | basse | `outils.sh` faussé par un `NODE_ENV=production` hérité | [scripts/outils.sh:74](../../.claude/skills/audit/scripts/outils.sh#L74) | 2026-12-28 | corrigé | Lot F, 2026-12-28 |
+| Q-063 | basse | Aucun test ne valide les seeds musique, vidéo et jeux | [store/export_integration_test.go:380](../../server/internal/store/export_integration_test.go#L380) | 2026-12-28 | corrigé | Lot F, 2026-12-28 |
 | C-029 | moyenne | Politique de confidentialité : copie hors ligne dite « demandée », elle est automatique | [fr/privacy.md:72](../../web/src/legal/templates/fr/privacy.md#L72) | 2026-12-28 | corrigé | Lot B ; réglage du compte (`users.offline_copy`), décision dans [decisions.md](../decisions.md) § 8 |
 | C-030 | moyenne | Quatre chargements en échec encore montrés comme un état vide | [composables/useSubRelations.ts:55](../../web/src/composables/useSubRelations.ts#L55) | 2026-12-28 | corrigé | Lot E, 2026-12-28 |
-| C-031 | basse | La spec ne déclare que 5 des 29 sortes de notification | [api/openapi.yaml:3113](../../api/openapi.yaml#L3113) | 2026-12-28 | ouvert | |
-| C-032 | basse | Quinze schémas de réponse sans `required` | [api/openapi.yaml:1632](../../api/openapi.yaml#L1632) | 2026-12-28 | ouvert | |
-| C-033 | basse | Paramètres, réponses et statuts inexacts dans la spec | [api/openapi.yaml:10112](../../api/openapi.yaml#L10112) | 2026-12-28 | ouvert | |
-| C-034 | basse | Exemples de la spec restés à l'ancien vocabulaire | [api/openapi.yaml:1029](../../api/openapi.yaml#L1029) | 2026-12-28 | ouvert | |
+| C-031 | basse | La spec ne déclare que 5 des 29 sortes de notification | [api/openapi.yaml:3113](../../api/openapi.yaml#L3113) | 2026-12-28 | corrigé | Lot F, 2026-12-28 |
+| C-032 | basse | Quinze schémas de réponse sans `required` | [api/openapi.yaml:1632](../../api/openapi.yaml#L1632) | 2026-12-28 | corrigé | Lot F, 2026-12-28 |
+| C-033 | basse | Paramètres, réponses et statuts inexacts dans la spec | [api/openapi.yaml:10112](../../api/openapi.yaml#L10112) | 2026-12-28 | corrigé | Lot F, 2026-12-28 |
+| C-034 | basse | Exemples de la spec restés à l'ancien vocabulaire | [api/openapi.yaml:1029](../../api/openapi.yaml#L1029) | 2026-12-28 | corrigé | Lot F, 2026-12-28 |
 | C-035 | basse | État de page encore dans des `ref` locaux | [views/ProposalsView.vue:117](../../web/src/views/ProposalsView.vue#L117) | 2026-12-28 | ouvert | |
 | C-036 | basse | `watch(() => [a, b])` : sept écarts, dont une double lecture | [item/ItemHistoryCard.vue:252](../../web/src/components/item/ItemHistoryCard.vue#L252) | 2026-12-28 | ouvert | |
-| C-037 | basse | « Ajouter une langue » : la procédure mène à des refus du serveur | [docs/conception.md:208](../../docs/conception.md#L208) | 2026-12-28 | ouvert | |
-| C-038 | basse | Politique de confidentialité : données d'un compte fermé incomplètes | [fr/privacy.md:26](../../web/src/legal/templates/fr/privacy.md#L26) | 2026-12-28 | ouvert | |
+| C-037 | basse | « Ajouter une langue » : la procédure mène à des refus du serveur | [docs/conception.md:208](../../docs/conception.md#L208) | 2026-12-28 | corrigé | Lot F, 2026-12-28 |
+| C-038 | basse | Politique de confidentialité : données d'un compte fermé incomplètes | [fr/privacy.md:26](../../web/src/legal/templates/fr/privacy.md#L26) | 2026-12-28 | corrigé | Lot F, 2026-12-28 |
 | C-039 | basse | Clé `title` lue en dur dans l'aperçu d'import | [lib/externalPlan.ts:79](../../web/src/lib/externalPlan.ts#L79) | 2026-12-28 | ouvert | |
 | C-040 | basse | Exemple de valeurs en dur dans l'éditeur de schéma | [common/SchemaFieldConstraints.vue:119](../../web/src/components/common/SchemaFieldConstraints.vue#L119) | 2026-12-28 | ouvert | |
-| C-041 | basse | Six petits écarts de la documentation | [docs/versions.md:47](../../docs/versions.md#L47) | 2026-12-28 | ouvert | |
-| C-042 | basse | Renvois de décisions ambigus, exception de `released_as` non dite | [config/config.go:67](../../server/config/config.go#L67) | 2026-12-28 | ouvert | |
+| C-041 | basse | Six petits écarts de la documentation | [docs/versions.md:47](../../docs/versions.md#L47) | 2026-12-28 | corrigé | Lot F, 2026-12-28 |
+| C-042 | basse | Renvois de décisions ambigus, exception de `released_as` non dite | [config/config.go:67](../../server/config/config.go#L67) | 2026-12-28 | corrigé | Lot F, 2026-12-28 |
 
 ## Audits réalisés
 
 | Date | Commit | Périmètre | Rapport | Nouveaux | Corrigés |
 | ---- | ------ | --------- | ------- | -------- | -------- |
-| 2026-12-28 | 6ac89d7 | tout | [rapport](2026-12-28.md) | 55 | 25 |
+| 2026-12-28 | 6ac89d7 | tout | [rapport](2026-12-28.md) | 55 | 35 |

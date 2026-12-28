@@ -14,7 +14,7 @@ const en: typeof fr = {
   dataOf: "Data from {date}",
   never: "No copy on this device yet",
   noCopy:
-    "No offline copy on this device: ask for it in My account, then open the app once with network.",
+    "No offline copy on this device: ask for it in My profile, then open the app once with network.",
   copyTitle: "Offline copy",
   copyHelp:
     "To browse your collections without network, in a shop for example. The copy, thumbnails included, is kept on every device you sign in on, and erased when you sign out.",

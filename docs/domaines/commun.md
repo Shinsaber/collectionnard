@@ -34,7 +34,8 @@ flowchart BT
 
 Une relation du paquet `common` cite des types d'autres paquets (un univers contient des films). Si un paquet manque,
 ses types sont laissés de côté, puis la relation est complétée quand il s'installe. Une relation dont tous les types
-d'un bout manquent attend de même.
+d'un bout manquent attend de même. Une seule relation d'un autre paquet fait pareil : `released_as`, du paquet `video`,
+cite aussi `Series` de `tv`, que `video` ne requiert pas (c'est `tv` qui requiert `video`).
 
 ## La forme d'un domaine
 

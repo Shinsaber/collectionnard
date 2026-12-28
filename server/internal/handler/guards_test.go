@@ -86,15 +86,16 @@ func routeGuards() []string {
 	}
 	hits := testutil.RouteHits()
 
-	var untested, undeclared, unnamed []string
+	var untested, undeclared, unnamed, unforbidden []string
 	for _, route := range routes {
-		var success, refusal bool
+		var success, refusal, forbidden bool
 		for _, answer := range hits[route] {
 			if answer.Status < http.StatusBadRequest {
 				success = true
 				continue
 			}
 			refusal = true
+			forbidden = forbidden || answer.Code == "forbidden"
 			response, ok := declared[specKey(route)][strconv.Itoa(answer.Status)]
 			switch {
 			case !ok:
@@ -102,6 +103,9 @@ func routeGuards() []string {
 			case answer.Code != "" && !response.named[answer.Code]:
 				unnamed = append(unnamed, fmt.Sprintf("%s %d %s", route, answer.Status, answer.Code))
 			}
+		}
+		if response, ok := declared[specKey(route)]["403"]; ok && response.named["forbidden"] && !forbidden {
+			unforbidden = append(unforbidden, route+" : la spec réserve cette route à un rôle (403 forbidden), aucun test ne le voit refuser")
 		}
 		switch {
 		case !success && !refusal:
@@ -113,7 +117,8 @@ func routeGuards() []string {
 		}
 	}
 
-	var problems []string
+	// Audit C-033: reads open to every member were declared reserved.
+	problems := unforbidden
 	for file, found := range map[string][]string{untestedFile: untested, statusesFile: undeclared, unnamedFile: unnamed} {
 		list, err := guard.Load(file)
 		if err != nil {
@@ -153,8 +158,9 @@ type apiSpec struct {
 	} `yaml:"servers"`
 	Paths      map[string]map[string]yaml.Node `yaml:"paths"`
 	Components struct {
-		Schemas   map[string]yaml.Node    `yaml:"schemas"`
-		Responses map[string]specResponse `yaml:"responses"`
+		Schemas    map[string]yaml.Node    `yaml:"schemas"`
+		Responses  map[string]specResponse `yaml:"responses"`
+		Parameters map[string]yaml.Node    `yaml:"parameters"`
 	} `yaml:"components"`
 }
 

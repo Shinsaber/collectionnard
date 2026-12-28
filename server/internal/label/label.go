@@ -27,7 +27,8 @@ var placeholder = regexp.MustCompile(`\{([A-Za-z0-9_.-]+)\}`)
 var FallbackKeys = []string{"title", "name", "label", "titre", "nom", "number", "numero"}
 
 // Langs is the preference order used to pick a value in an i18n object ({fr, en});
-// Langs[0] is the default language. It must stay aligned with web/src/i18n/langs.ts.
+// Langs[0] is the default language. It must stay aligned with web/src/i18n/langs.ts and with the enums of
+// api/openapi.yaml (TestLanguagesMatchEverywhere).
 var Langs = []string{"fr", "en"}
 
 // PropertyKeys lists the property keys of a schema in display order: those of

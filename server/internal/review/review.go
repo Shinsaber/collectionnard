@@ -25,9 +25,8 @@ const (
 	MaxRating = 10
 )
 
-// Languages of a review: those of the interface. To keep aligned with
-// web/src/i18n/langs.ts.
-var Languages = []string{"fr", "en"}
+// Languages of a review: those of the interface (audit C-037: one list on the Go side).
+var Languages = label.Langs
 
 // ValidLang tells whether lang is a language of the interface.
 func ValidLang(lang string) bool { return slices.Contains(Languages, lang) }

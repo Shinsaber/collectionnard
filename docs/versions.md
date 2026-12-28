@@ -24,7 +24,7 @@ leurs sauvegardes ne se restaurent pas ([exploitation](exploitation.md), § 6).
   protégée du CSRF, rôle `colec_app` du serveur, restauration à côté puis permutation, conteneurs sans capacité, nom
   d'un compte supprimé réservé un an, écritures refusées tant que de nouvelles conditions attendent, export du compte en
   flux.
-- **Audit du 2026-12-28** (lots A à E) :
+- **Audit du 2026-12-28** (lots A à F) :
   - une proposition ne change plus le type d'un item ni les extrémités d'une relation, et l'écran de relecture montre les
     étiquettes et chaque relation ; des étiquettes absentes d'un import sont gardées ;
   - modérer un avis ne change plus sa date, donc une fusion garde bien le dernier avis écrit ;
@@ -48,7 +48,11 @@ leurs sauvegardes ne se restaurent pas ([exploitation](exploitation.md), § 6).
     l'autre type refusait ;
   - les listes et les galeries chargent des vignettes au lieu des images d'origine ;
   - les sous-relations, les amis d'un prêt, les éditions d'une source et les types de relation qui ne se chargent pas le
-    disent, avec « Réessayer ».
+    disent, avec « Réessayer » ;
+  - la spécification de l'API dit ce que le serveur fait : champs toujours présents, 29 sortes de notification et leur
+    contenu, paramètres d'export, droits de chaque route, exemples au vocabulaire actuel. Rien ne change à l'usage ;
+  - la politique de confidentialité proposée nomme tout ce qui est gardé d'un compte fermé. Une instance qui a déjà
+    publié la sienne la complète à la main.
 - **Corrections** : une notice de film au format « 4/3 » ne fait plus échouer l'aperçu, ni une panne de TVmaze celui
   d'une série ; une société de jeux garde l'identifiant de sa notice BnF ; la session d'un compte supprimé perd son
   cookie au renouvellement ; une liste, un onglet ou un dialogue qui ne se charge pas le dit, avec « Réessayer », au
@@ -57,7 +61,7 @@ leurs sauvegardes ne se restaurent pas ([exploitation](exploitation.md), § 6).
   avis quand le sien est illisible.
 - **Fiche d'un item** : l'onglet « Dans vos collections » est plus compact, les détails d'un exemplaire se suivent sur
   une ligne.
-- **Mon compte** : la page est en onglets (profil, avis, sécurité, données, invitations). Quitter la page ou fermer
+- **Mon profil** : la page est en onglets (profil, avis, sécurité, données, invitations). Quitter la page ou fermer
   l'onglet avec un profil modifié pose la question, et changer de mot de passe n'efface plus cette saisie. L'éditeur de
   types et les textes légaux préviennent aussi quand on ferme ou recharge l'onglet.
 - **Textes commencés** : un avis, un article, un commentaire, un message sur une proposition, un signalement, un recours
@@ -70,8 +74,8 @@ leurs sauvegardes ne se restaurent pas ([exploitation](exploitation.md), § 6).
 - **Application installée plus légère** : 2,8 Mo gardés sur l'appareil au lieu de 4. Une page restée ouverte pendant une
   mise à jour propose de recharger quand il lui manque un fichier, au lieu de ne rien faire.
 - **Import de séries** : une mini-série a ses épisodes au lieu d'une saison par épisode ; un épisode sans saison va en
-  saison 0 ; TVmaze complète les saisons partielles ; une saison ou un épisode venus de l'autre source ne sont plus créés
-  en double.
+  saison 1 si la série n'a pas de vraie saison, en saison 0 sinon ; TVmaze complète les saisons partielles ; une saison
+  ou un épisode venus de l'autre source ne sont plus créés en double.
 - **Import de BD** : une œuvre créée depuis la BnF ne reçoit plus l'année de l'édition.
 - **Sources externes** : les limites publiées par Wikimedia en 2026 sont tenues (moins de 200 requêtes par minute, une à
   la fois), et le délai qu'une source demande après un refus est respecté. Un aperçu de film ou de série est un peu plus

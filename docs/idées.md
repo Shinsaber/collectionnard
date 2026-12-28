@@ -41,7 +41,6 @@ attend est dans [decisions.md](decisions.md) § 12.
 
 | Piste | Idée | Remarques |
 | --- | --- | --- |
-| **Recadrer une image déjà en galerie** | Reprendre le recadrage après coup | Simple à ajouter |
 | **Lire un titre** | Préremplir la recherche depuis une couverture sans code-barres | L'essai du 2026-12-21 ne le rend pas prometteur : les polices de titre sont mal lues |
 | **QR code des liens** | Passer un lien de partage ou d'ami d'un écran à l'autre | Une bibliothèque de plus ; la feuille de partage du téléphone suffit souvent |
 | **Scan d'étagère** | Plusieurs codes dans une même image | `BarcodeDetector` sait déjà les rendre |

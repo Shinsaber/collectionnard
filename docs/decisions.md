@@ -494,7 +494,7 @@ Besoin : en magasin, sans réseau, savoir si l'on possède déjà un item.
 
 - **En lecture seule.** Le service worker garde les fichiers de l'application, **jamais une réponse de l'API**.
 - **La copie se demande** (2026-12-28, audit C-029) : c'est un réglage du compte (`users.offline_copy`), coupé par
-  défaut, proposé à l'inscription par une case jamais cochée d'avance, puis modifiable dans « Mon compte » et sur la page
+  défaut, proposé à l'inscription par une case jamais cochée d'avance, puis modifiable dans « Mon profil » et sur la page
   « Hors ligne ». Il vaut pour tous les appareils où le membre se connecte ; coupé, il efface la copie de chacun à sa
   prochaine ouverture. L'exemption de consentement repose sur cette demande ([cadre-legal.md](cadre-legal.md) § 2.1).
 - La copie des collections est dans IndexedDB. **Elle appartient au membre, pas à l'appareil** : elle s'efface quand la

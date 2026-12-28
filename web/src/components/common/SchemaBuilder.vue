@@ -359,7 +359,8 @@ function addField(at: number) {
 
 /**
  * Supprime un champ après confirmation : ses libellés, valeurs et catégories partiraient d'un clic. Le focus passe à la
- * carte qui prend sa place, sinon à la précédente, sinon à « Ajouter un champ » (audit U-040, décision 6).
+ * carte qui prend sa place, sinon à la précédente, sinon à « Ajouter un champ » (audit U-040 ; decisions.md § 9,
+ * décision 6).
  */
 async function removeField(idx: number) {
   const key = fields.value[idx]?.key.trim();

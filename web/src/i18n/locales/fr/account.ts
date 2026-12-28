@@ -18,7 +18,7 @@ export default {
     usernameHelp:
       "2 à 100 caractères : lettres, chiffres, « _ », « . » ou « - ».",
     offlineCopyHelp:
-      "Pour les consulter sans réseau. Ce choix se change à tout moment dans Mon compte.",
+      "Pour les consulter sans réseau. Ce choix se change à tout moment dans Mon profil.",
     submit: "Créer mon compte",
   },
   reset: {

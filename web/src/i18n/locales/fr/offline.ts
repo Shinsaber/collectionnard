@@ -13,7 +13,7 @@ export default {
   dataOf: "Données du {date}",
   never: "Pas encore de copie sur cet appareil",
   noCopy:
-    "Aucune copie hors ligne sur cet appareil : demandez-la dans Mon compte, puis ouvrez l'application une fois avec du réseau.",
+    "Aucune copie hors ligne sur cet appareil : demandez-la dans Mon profil, puis ouvrez l'application une fois avec du réseau.",
   // Réglage du compte (audit C-029)
   copyTitle: "Copie hors ligne",
   copyHelp:

@@ -4,6 +4,9 @@
 #   --depuis : borne basse pour les diffs (dernier audit) ; --rapide : sans build ni govulncheck ni tests.
 # Lecture seule sur le dépôt ; écrit uniquement dans <dossier-de-sortie>. Sortie : un fichier par mesure + RESUME.md.
 set -u
+# Hérité à « production », NODE_ENV fausse les mesures du front : Vue sans ses outils de test, outillage caché par npm
+# (audit Q-062).
+unset NODE_ENV
 ROOT=$(cd "$(dirname "$0")/../../../.." && pwd)
 OUT=${1:?dossier de sortie requis}; shift
 DEPUIS=""; RAPIDE=0
@@ -74,9 +77,9 @@ if [ $RAPIDE = 0 ]; then
   run npm-test web sh -c 'npx vitest run --coverage --coverage.reporter=text-summary --coverage.reporter=json-summary --coverage.reportsDirectory="$0" && node scripts/coverage-ratchet.mjs "$0/coverage-summary.json"' "$OUT/web-coverage"
   run npm-build web npm run build
 fi
-# --include=dev : sous NODE_ENV=production, npm audit laisserait de côté l'outillage, sans le dire.
+# --include=dev : l'outillage aussi, quelle que soit la configuration de npm (« omit=dev » le cacherait sans le dire).
 run npm-audit web npm audit --audit-level=high --include=dev
-run npm-outdated web npm outdated
+run npm-outdated web npm outdated --include=dev
 run npm-licences web node -e '
 const fs=require("fs");const p=require("./package.json");
 for (const [k,v] of Object.entries({...p.dependencies})) {

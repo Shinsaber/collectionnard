@@ -172,7 +172,7 @@ Elles pilotent l'affichage et quelques comportements du serveur, sans que le cod
 | `x-title`, `x-description` | tous | Nom et description affichés, par langue : `{"fr": "Série", "en": "Series"}`. Repli sur `name` et `description` |
 | `x-labels` | tous | Libellés des champs : `{"fr": {"title": "Titre"}, "en": {"title": "Title"}}` |
 | `x-order` | tous | Ordre des champs. Les clés absentes suivent, par ordre alphabétique |
-| `x-label` | ItemType | Libellé d'une instance : un gabarit (`"{first_name} {last_name}"`), ou une liste dont le premier aux clés toutes remplies s'applique (`["{number}. {title}", "{title}", "#{number}"]`). Une valeur d'`enum` y est rendue par son libellé. Sans gabarit : `title`, `name`, puis `label` |
+| `x-label` | ItemType | Libellé d'une instance : un gabarit (`"{first_name} {last_name}"`), ou une liste dont le premier aux clés toutes remplies s'applique (`["{number}. {title}", "{title}", "#{number}"]`). Une valeur d'`enum` y est rendue par son libellé. Sans gabarit, ou si aucun n'a toutes ses clés : le premier rempli de `title`, `name`, `label`, `titre`, `nom`, `number`, `numero`, sinon le début de l'identifiant |
 | `x-unlisted` | ItemType | `true` masque ce type dans la liste du catalogue, sans recherche ni filtre |
 | `x-completeness` | RelationType | `true` marque une composition : la cible fait partie de la source. Compte « 30 tomes sur 42 ». Les cibles d'un même type au même rang complet sont des versions d'une même place |
 | `x-sort` | RelationType | Une à trois propriétés numériques qui rangent les liens : `["disc", "track"]`, affiché « #2.3 ». Absentes en dernier, puis par date de création. Une clé absente, non numérique ou répétée est refusée (422) |
@@ -207,10 +207,13 @@ anglais.
 
 **Ajouter une langue**, par exemple `de` :
 
-1. l'ajouter à `LANGS` et `LANG_NAMES` (`web/src/i18n/langs.ts`), et à `Langs` (`server/internal/label/label.go`) ;
+1. l'ajouter à `LANGS` et `LANG_NAMES` (`web/src/i18n/langs.ts`), à `Langs` (`server/internal/label/label.go`), que
+   suivent les avis, les articles et les textes légaux, et à chaque `enum` de langue d'`api/openapi.yaml` :
+   `TestLanguagesMatchEverywhere` compare les trois ;
 2. créer `web/src/i18n/locales/de/`, de même forme que `fr` : le compilateur et `i18n.test.ts` l'imposent ;
 3. brancher son catalogue et sa locale Element Plus dans `web/src/i18n/index.ts` ;
-4. écrire les quatre modèles de textes légaux dans `web/src/legal/templates/de/` ;
+4. écrire les quatre modèles de textes légaux dans `web/src/legal/templates/de/`, et leurs formules dans
+   `web/src/lib/legal.test.ts` ;
 5. donner son modèle à la lecture de texte : dépendance `@tesseract.js-data/<code>` et entrée dans `OCR_MODELS`.
 
 Les schémas existants ne migrent pas : un texte `i18n-text` accepte déjà d'autres langues. Les traductions des types se

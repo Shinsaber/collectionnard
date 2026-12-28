@@ -310,7 +310,7 @@ racine, et [`docs/domaines/commun.md`](../docs/domaines/commun.md) pour le vocab
 - **Mise à jour** : `Merge3` compare référence, version locale et paquet. Les modifications locales sont gardées. Les
   copies de référence vivent dans `meta_type_origins`.
 - **`requires`** : les paquets requis s'installent d'abord, dans la même transaction. Les relations de `common` vers les
-  œuvres se complètent à l'installation des autres paquets.
+  œuvres, et `released_as` de `video` vers `Series` de `tv`, se complètent à l'installation des autres paquets.
 - **`removals`** : une propriété retirée l'est aussi des types modifiés localement, et ses valeurs sont effacées des
   instances (`store/domain_removal.go`).
 

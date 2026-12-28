@@ -20,7 +20,7 @@ const en: typeof fr = {
     usernameHelp:
       "2 to 100 characters: letters, digits, « _ », « . » or « - ».",
     offlineCopyHelp:
-      "To browse them without network. You can change this at any time in My account.",
+      "To browse them without network. You can change this at any time in My profile.",
     submit: "Create my account",
   },
   reset: {

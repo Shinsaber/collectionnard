@@ -10,7 +10,8 @@ const MEMBRE = { username: "dominique", password: "dominique-parcours" };
 test("un membre invité s'inscrit, range un item, donne son avis, exporte puis supprime son compte", async ({
   page,
 }) => {
-  // Inscription par invitation : les conditions d'utilisation publiées sont à accepter (décision 3, lot 1a).
+  // Inscription par invitation : les conditions d'utilisation publiées sont à accepter (docs/decisions.md § 11,
+  // décision 3 ; les numéros qui suivent sont de la même section).
   await page.goto(
     `/register?token=${encodeURIComponent(donnees().invitation)}`,
   );

@@ -177,7 +177,7 @@ non expiré.
 | Compte actif et ce qu'il contient | Tant que le compte existe | Contrat |
 | Compte inactif | Pas de suppression automatique : aucun moyen de prévenir le membre (pas d'e-mail) | À revoir avec un SMTP |
 | Compte désactivé par la modération | Jusqu'à sa suppression par un admin, ou par une demande d'effacement du membre (RGPD), reçue au contact puisqu'il ne peut plus se connecter | Intérêt légitime |
-| Identifiants d'un compte fermé | Adresse électronique et dates : 5 ans après la fermeture ; nom d'utilisateur : 1 an (décision 13) ; mot de passe : effacé avec le compte (décision 14) | Obligation légale (LCEN) |
+| Identifiants d'un compte fermé | Adresse électronique, identifiant du compte, dates de création et de fermeture, version et date des conditions acceptées, auteur de la fermeture (membre ou admin) : 5 ans après la fermeture ; nom d'utilisateur : 1 an (décision 13) ; mot de passe : effacé avec le compte (décision 14) | Obligation légale (LCEN) |
 | Nom réservé d'un compte supprimé | 1 an ([decisions.md](decisions.md) § 10) | Intérêt légitime (usurpation) |
 | Traces de création, modification ou suppression (IP, date, nature) | 1 an (366 jours : un jour bissextile ne l'écourte pas) | Obligation légale (LCEN) |
 | Journaux d'accès (nginx, serveur) | 6 mois, appliqués par le compose ; hors Docker, consigne du README (CNIL : de six mois à un an) | Intérêt légitime (sécurité) |

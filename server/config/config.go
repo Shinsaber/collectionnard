@@ -64,8 +64,8 @@ type Config struct {
 	LogRetention time.Duration
 }
 
-// catalogLicenseID is the only licence CATALOG_LICENSE accepts (decision 11): a more permissive
-// one does not suit a catalogue that holds data of TVmaze (CC BY-SA 4.0, share-alike).
+// catalogLicenseID is the only licence CATALOG_LICENSE accepts (docs/decisions.md § 11, decision 11):
+// a more permissive one does not suit a catalogue that holds data of TVmaze (CC BY-SA 4.0, share-alike).
 const catalogLicenseID = "CC-BY-SA-4.0"
 
 // Load reads the configuration from the environment. DATABASE_URL and

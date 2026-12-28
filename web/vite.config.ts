@@ -9,6 +9,10 @@ import { previewCsp } from "./scripts/preview-csp.mjs";
 import { coverageFloors } from "./scripts/coverage-floors.mjs";
 import { precacheIgnores } from "./scripts/precache-ignores.mjs";
 
+// Un NODE_ENV=production hérité du shell ferait tester le Vue de production, sans ses outils de test : des centaines
+// d'échecs factices (audit Q-062). Posé avant que Vite ne lise la configuration ; un build n'est pas concerné.
+if (process.env.VITEST) process.env.NODE_ENV = "test";
+
 export default defineConfig({
   plugins: [
     vue(),

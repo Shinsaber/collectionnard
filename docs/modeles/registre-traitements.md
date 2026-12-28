@@ -151,11 +151,11 @@ Mesures de sécurité communes à toutes les fiches (« Mesures » ci-dessous le
 | Finalité | Permettre l'identification de l'auteur d'un contenu à la demande de l'autorité judiciaire (LCEN, art. 6 ; décret n° 2021-1362) |
 | Base légale | Obligation légale (RGPD, art. 6, 1, c) ; l'emporte sur l'effacement (art. 17, 3, b) |
 | Personnes concernées | Membres auteurs de contenus ; membres dont le compte est fermé |
-| Données | Pour chaque création, modification ou suppression d'un contenu (compte, profil, avis, commentaire, article, proposition, image, fiche ou relation du catalogue, import) et chaque changement d'adresse électronique ou de mot de passe (par le membre ou par un lien de réinitialisation) : compte et nom du moment, contenu, nature de l'opération, adresse IP, date et heure, adresse remplacée pour un changement d'adresse ; d'un compte fermé : identifiant, nom d'utilisateur, adresse électronique, dates, conditions acceptées |
+| Données | Pour chaque création, modification ou suppression d'un contenu (compte, profil, avis, commentaire, article, proposition, image, fiche ou relation du catalogue, import) et chaque changement d'adresse électronique ou de mot de passe (par le membre ou par un lien de réinitialisation) : compte et nom du moment, contenu, nature de l'opération, adresse IP, date et heure, adresse remplacée pour un changement d'adresse ; d'un compte fermé : identifiant, nom d'utilisateur, adresse électronique, dates de création et de fermeture, conditions acceptées (version et date), auteur de la fermeture |
 | Source | Le membre ; le serveur (adresse IP) |
 | Destinataires | Exploitant seul (lecture en base, aucune route ne les expose) ; autorité judiciaire sur réquisition (fiche 9) ; le membre pour ses propres traces (export) |
 | Transferts hors UE | Aucun |
-| Durées | Traces : 1 an ; nom d'utilisateur d'un compte fermé : 1 an (décret, art. 3) ; son adresse électronique : 5 ans (identité civile, art. 2) |
+| Durées | Traces : 1 an ; nom d'utilisateur d'un compte fermé : 1 an (décret, art. 3) ; son adresse électronique et ses autres données : 5 ans (identité civile, art. 2) |
 | Mesures | Communes ; tables à part, sans clé étrangère, purgées chaque jour à échéance ; port source non relevé (non exigé d'un hébergeur, minimisation) |
 
 ## 7. Sécurité du service

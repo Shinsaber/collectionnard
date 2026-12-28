@@ -57,7 +57,7 @@
 </template>
 
 <script setup lang="ts">
-// Mon compte, en onglets liés à l'URL : profil ; mes avis ; mot de passe et membres bloqués ; mes données (copie hors
+// Mon profil, en onglets liés à l'URL : profil ; mes avis ; mot de passe et membres bloqués ; mes données (copie hors
 // ligne, export, e-mail, suppression du compte, Phase 8) ; invitations si permises.
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";

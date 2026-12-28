@@ -193,7 +193,7 @@ func ensureGhost(ctx context.Context, tx pgx.Tx) (uuid.UUID, error) {
 	return id, err
 }
 
-// DeleteAccount deletes an account (decision 5). Its identifiers stay in
+// DeleteAccount deletes an account (docs/decisions.md § 11, decision 5). Its identifiers stay in
 // closed_accounts (decision 6, LCEN): e-mail five years, username one (décret
 // n° 2021-1362, decision 13); never its password (decision 14). Its reviews, comments, articles and
 // reactions are anonymised — given to the « membre supprimé » account, still

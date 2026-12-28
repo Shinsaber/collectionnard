@@ -373,6 +373,18 @@ components:
     User:
       type: object
       description: Profil utilisateur. Le rôle détermine les droits d'accès (admin ou user).
+      required:
+        [
+          id,
+          username,
+          email,
+          role,
+          profile_visibility,
+          accepts_recommendations,
+          offline_copy,
+          created_at,
+          updated_at,
+        ]
       properties:
         id:
           type: string
@@ -874,6 +886,16 @@ components:
       description: |
         Type d'item. Définit le schéma d'attributs (JSON Schema) que devront
         respecter tous les items de ce type. Exemples : "Série", "Épisode", "DVD".
+      required:
+        [
+          id,
+          name,
+          display_order,
+          review_type_id,
+          attributes_schema,
+          created_at,
+          updated_at,
+        ]
       properties:
         id:
           type: string
@@ -931,7 +953,7 @@ components:
         name:
           type: string
           maxLength: 100
-          description: Nom unique du type. Ne peut pas être modifié après création s'il existe des items.
+          description: Nom unique du type.
         description:
           type: string
           description: Description libre.
@@ -975,6 +997,16 @@ components:
       description: |
         Type de relation entre items. Définit les contraintes de liaison (quels types source
         peuvent être liés à quels types cible) et le schéma d'attributs portés par le lien.
+      required:
+        [
+          id,
+          name,
+          source_item_type_ids,
+          target_item_type_ids,
+          attributes_schema,
+          created_at,
+          updated_at,
+        ]
       properties:
         id:
           type: string
@@ -986,7 +1018,7 @@ components:
         description:
           type: string
           description: Description de la sémantique de cette relation.
-          example: Série diffusée via un mode de diffusion (TV, streaming…)
+          example: Série diffusée par un diffuseur (chaîne, plateforme)
         source_item_type_ids:
           type: array
           items:
@@ -1039,7 +1071,7 @@ components:
         name:
           type: string
           maxLength: 100
-          description: 'Nom unique (ex: "broadcast_on", "contains_episode", "written_by").'
+          description: 'Nom unique (ex: "broadcast_on", "contains_episode", "credited").'
         description:
           type: string
           description: Description de la sémantique de cette relation.
@@ -1092,9 +1124,11 @@ components:
         que l'utilisateur remplit quand il ajoute un item à sa collection.
 
         Exemples :
-        - **Ownership** : état_physique, purchase_price, acquisition_date
+        - **Ownership** : condition, purchase_price, acquisition_date
         - **Watching** : watched_at, progress (%)
         - **Wishlist** : priority (1-5), max_budget
+      required:
+        [id, name, item_type_ids, attributes_schema, created_at, updated_at]
       properties:
         id:
           type: string
@@ -1125,10 +1159,7 @@ components:
             type: object
             properties:
               condition:
-                {
-                  type: string,
-                  enum: [neuf, très bon, bon, acceptable, mauvais],
-                }
+                { type: string, enum: [new, very_good, good, fair, poor] }
               purchase_price: { type: number, minimum: 0 }
               acquisition_date: { type: string, format: date }
             additionalProperties: false
@@ -1181,7 +1212,15 @@ components:
     ReviewType:
       type: object
       description: Type d'avis. Son schéma liste les critères notés, chacun un entier de 0 à 10.
-      required: [id, name, attributes_schema, created_at, updated_at]
+      required:
+        [
+          id,
+          name,
+          attributes_schema,
+          context_relation_type_ids,
+          created_at,
+          updated_at,
+        ]
       properties:
         id:
           type: string
@@ -1298,6 +1337,8 @@ components:
           spoiler,
           lang,
           visibility,
+          comment_count,
+          comments_closed,
           created_at,
           updated_at,
         ]
@@ -1826,6 +1867,7 @@ components:
 
         Un item est partagé entre tous les utilisateurs. Les données spécifiques à un
         utilisateur (état, prix, note…) sont dans le lien CollectionItem.
+      required: [id, item_type_id, attributes, created_at, updated_at]
       properties:
         id:
           type: string
@@ -1911,6 +1953,16 @@ components:
       description: |
         Relation entre deux items (arête orientée du graphe). Porte les attributs
         définis par le RelationType (ex: numéro de disc/track pour un lien DVD→Épisode).
+      required:
+        [
+          id,
+          relation_type_id,
+          source_item_id,
+          target_item_id,
+          attributes,
+          created_at,
+          updated_at,
+        ]
       properties:
         id:
           type: string
@@ -2009,6 +2061,22 @@ components:
         Collection personnelle d'un utilisateur. Conteneur explicite qui associe
         l'utilisateur à des items du catalogue, avec des attributs contextuels
         (état, prix, note…) définis par le CollectionType.
+      required:
+        [
+          id,
+          user_id,
+          collection_type_id,
+          name,
+          item_type_ids,
+          default_sort,
+          group_by,
+          item_count,
+          copy_count,
+          visibility,
+          hidden_fields,
+          created_at,
+          updated_at,
+        ]
       properties:
         id:
           type: string
@@ -2324,6 +2392,16 @@ components:
 
         C'est ici que se trouvent les données spécifiques à l'utilisateur pour un item donné.
         L'item lui-même reste partagé et immuable pour tous les utilisateurs.
+      required:
+        [
+          id,
+          collection_id,
+          item_id,
+          quantity,
+          attributes,
+          created_at,
+          updated_at,
+        ]
       properties:
         id:
           type: string
@@ -2353,7 +2431,7 @@ components:
             le `attributes_schema` du CollectionType de la collection parente.
 
             Exemple pour un CollectionType "Ownership" :
-            `{"condition": "neuf", "purchase_price": 45.00, "acquisition_date": "2020-12-25"}`
+            `{"condition": "new", "purchase_price": 45.00, "acquisition_date": "2020-12-25"}`
           example:
             condition: new
             purchase_price: 45.00
@@ -2557,6 +2635,7 @@ components:
     Tag:
       type: object
       description: Étiquette libre partagée globalement. Utilisée pour catégoriser et filtrer les items.
+      required: [id, name]
       properties:
         id:
           type: string
@@ -2575,6 +2654,7 @@ components:
         Lot d'un item dans une collection de l'utilisateur (une entrée par lot : un item peut former
         plusieurs lots d'une même collection). Contient la collection complète, l'identifiant et la
         quantité du lot, et ses attributs contextuels (état, prix, note…).
+      required: [lot_id, quantity, collection, attributes]
       properties:
         lot_id:
           type: string
@@ -2602,6 +2682,7 @@ components:
     GraphNode:
       type: object
       description: Nœud du graphe, représentant un item avec ses métadonnées de traversée.
+      required: [id, type, label, attributes, depth]
       properties:
         id:
           type: string
@@ -2663,6 +2744,7 @@ components:
         - **D3.js** : `nodes` → nœuds, `edges` → links
         - **Cytoscape.js** : conversion directe en éléments
         - **vis.js** : mapping trivial nœuds/arêtes
+      required: [root, truncated, nodes, edges]
       properties:
         root:
           $ref: "#/components/schemas/GraphNode"
@@ -2689,6 +2771,7 @@ components:
       description: |
         Enveloppe de réponse paginée. Tous les endpoints de listing (GET sur une collection)
         retournent ce format. Le client peut naviguer avec `page` et `per_page`.
+      required: [data, total, page, per_page, total_pages]
       properties:
         data:
           type: array
@@ -3025,7 +3108,16 @@ components:
         Collection lue par un autre que son propriétaire (page publique, lien de partage). Le schéma du
         CollectionType a perdu ses champs cachés (propriétés, `x-order`, `required`, `x-labels`).
       required:
-        [id, name, collection_type, item_count, owner, visibility, created_at]
+        [
+          id,
+          name,
+          collection_type,
+          item_count,
+          owner,
+          visibility,
+          created_at,
+          updated_at,
+        ]
       properties:
         id: { type: string, format: uuid }
         name: { type: string }
@@ -3159,7 +3251,8 @@ components:
     HistoryEntry:
       type: object
       description: Une écriture d'un item ou d'une relation qui le touche (instantanés des attributs).
-      required: [kind, entity_id, version, origin, author, created_at]
+      required:
+        [kind, entity_id, version, origin, author, before, after, created_at]
       properties:
         kind:
           type: string
@@ -3337,7 +3430,7 @@ components:
     ProposalConflict:
       type: object
       description: Entité modifiée par la proposition et changée depuis sa soumission (départ / actuel / proposé).
-      required: [kind, id]
+      required: [kind, id, base, current, proposed]
       properties:
         kind: { type: string, enum: [item, relation] }
         id: { type: string, format: uuid }
@@ -3398,11 +3491,25 @@ components:
     Notification:
       type: object
       description: |
-        Événement pour l'utilisateur connecté (P4-3c). `kind` : `proposal_accepted`, `proposal_rejected`,
-        `review_merged` (deux items fusionnés : seul mon avis le plus récent est gardé, `payload.item_id`),
-        `proposal_changes_requested` (décision sur une de mes propositions), `proposal_comment` (nouveau message
-        dans une discussion à laquelle je participe). `payload` : `proposal_id`, `title`, et `by` (auteur de
-        l'événement, nom d'utilisateur).
+        Événement pour l'utilisateur connecté (P4-3c). `payload` dépend de `kind` ; `by` est le nom d'utilisateur de
+        l'auteur de l'événement, absent quand il ne m'est pas nommé.
+
+        | `kind` | Événement | `payload` |
+        | --- | --- | --- |
+        | `proposal_accepted`, `proposal_rejected`, `proposal_changes_requested` | Décision sur une de mes propositions | `proposal_id`, `title`, `by` |
+        | `proposal_comment` | Message dans une discussion à laquelle je participe | `proposal_id`, `title`, `by` |
+        | `review_merged` | Deux items fusionnés : seul mon avis le plus récent est gardé | `item_id` |
+        | `review_hidden`, `comment_hidden`, `article_hidden`, `profile_hidden` et leurs `_restored` | Modération d'un de mes contenus, ou de mon profil | `target_kind`, `target_id`, `reason`, `ground`, `item_id` (sauf profil) |
+        | `appeal_upheld`, `appeal_overturned` | Ma contestation est tranchée : décision maintenue, ou annulée | `target_kind`, `target_id`, `decision` |
+        | `article_published`, `article_rejected` | Relecture d'un de mes articles | `item_id`, `reason` |
+        | `review_comment`, `article_comment` | Commentaire dans un fil que je suis | `item_id`, `review_id` ou `article_id`, puis `by`, `by_member` (profil privé) ou `by_review_author` (auteur d'un avis anonyme) |
+        | `recommendation` | Item recommandé | `recommendation_id`, `item_id`, `by` |
+        | `friend_request`, `friend_accepted` | Demande d'ami reçue, ou acceptée | `friendship_id`, `by` |
+        | `loan_started` | Exemplaire qu'on me prête | `loan_id`, `item_id`, `by` |
+        | `loan_overdue` | Prêt en retard | `loan_id`, `item_id`, puis `borrower` (au prêteur), ou `by` et `borrowed` (à l'emprunteur) |
+        | `gift_left_list`, `gift_expiring` | Cadeau réservé : retiré de la liste, ou réservation bientôt expirée | `reservation_id`, `item_id`, `by`, et `expires_at` pour la seconde |
+        | `gift_given` | Cadeau remis, à confirmer dans ma liste | `reservation_id`, `item_id`, `collection_id`, `by` |
+        | `gift_received`, `gift_declined` | Réponse à un cadeau que j'ai remis | `reservation_id`, `item_id`, `by` |
       required: [id, kind, payload, created_at]
       properties:
         id: { type: string, format: uuid }
@@ -3414,7 +3521,31 @@ components:
               proposal_rejected,
               proposal_changes_requested,
               proposal_comment,
+              review_hidden,
+              review_restored,
+              review_comment,
               review_merged,
+              comment_hidden,
+              comment_restored,
+              article_published,
+              article_rejected,
+              article_hidden,
+              article_restored,
+              article_comment,
+              profile_hidden,
+              profile_restored,
+              appeal_upheld,
+              appeal_overturned,
+              recommendation,
+              friend_request,
+              friend_accepted,
+              loan_started,
+              loan_overdue,
+              gift_left_list,
+              gift_expiring,
+              gift_given,
+              gift_received,
+              gift_declined,
             ]
         payload:
           type: object
@@ -3430,6 +3561,7 @@ components:
         `message` n'est qu'un repli technique (en anglais, non traduit, susceptible d'évoluer).
         Le champ `details` est optionnel et peut contenir des informations
         spécifiques au type d'erreur (ex: erreurs de validation par champ).
+      required: [error, message]
       properties:
         error:
           type: string
@@ -3980,6 +4112,21 @@ components:
                 additionalProperties: true
                 description: Attributs contextuels (schéma du CollectionType).
               added_at: { type: string, format: date-time }
+    ConnectorInfo:
+      type: object
+      description: Un connecteur et ce qu'il sait chercher.
+      required: [id, domain, editions_by_work, edition_code]
+      properties:
+        id: { type: string, example: bd-manga }
+        domain: { type: string, example: books }
+        editions_by_work:
+          type: boolean
+          description: Les éditions se listent depuis une œuvre (`editions?work=`).
+        edition_code:
+          type: string
+          enum: [isbn, barcode]
+          description: Code de recherche d'une édition (`editions?isbn=` ou `editions?barcode=`).
+
     ExternalWorkHit:
       type: object
       description: Œuvre trouvée par un connecteur — œuvre Wikidata (livres) ou groupe de parutions MusicBrainz (album).
@@ -4251,6 +4398,7 @@ components:
     UploadResponse:
       type: object
       description: Réponse après un upload réussi.
+      required: [url, filename, size, reused]
       properties:
         url:
           type: string
@@ -4331,6 +4479,73 @@ components:
       in: query
       description: "`active` : en cours ; `returned` : rendus ; absent : tous."
       schema: { type: string, enum: [active, returned] }
+    itemSort:
+      name: sort
+      in: query
+      description: |
+        `created_at`, `updated_at`, `relevance` ou `attr.<clé>`, préfixe `-` pour descendant.
+        Toute autre valeur renvoie 400.
+      schema:
+        type: string
+      examples:
+        recent: { value: "-created_at" }
+        byYear: { value: "-attr.start_year" }
+    itemSearch:
+      name: search
+      in: query
+      description: |
+        Recherche plein texte dans les attributs (préfixes, tous les mots requis, sans casse ni
+        accents). Exemple : `search=breaking ba` trouve « Breaking Bad ». 200 caractères au plus.
+      schema:
+        type: string
+        maxLength: 200
+    itemTag:
+      name: tag
+      in: query
+      description: Filtrer par tag (nom exact, insensible à la casse).
+      schema:
+        type: string
+        maxLength: 200
+    itemRelatedTo:
+      name: related_to
+      in: query
+      description: Ne garder que les items liés à cet item (source ou cible d'une relation).
+      schema:
+        type: string
+        format: uuid
+    itemRelationTypeId:
+      name: relation_type_id
+      in: query
+      description: Avec `related_to`, ne considérer que les relations de ce type (400 sans `related_to`).
+      schema:
+        type: string
+        format: uuid
+    itemListed:
+      name: listed
+      in: query
+      description: |
+        `true` : sans les types marqués `x-unlisted` (saisons, tomes, éditions… : ce qu'on atteint par la fiche de
+        l'œuvre). C'est la liste du catalogue sans recherche ni filtre. Par défaut, tous les types.
+      schema:
+        type: boolean
+        default: false
+    itemAttr:
+      name: attr
+      in: query
+      description: |
+        Filtres par attribut, un paramètre par condition : `attr.<clé>` (égalité, répétable = OU),
+        `attr.<clé>.gte`, `attr.<clé>.lte`, `attr.<clé>.contains`. Voir la description de
+        l'opération pour les opérateurs acceptés selon le type de la propriété.
+        Exemple : `attr.start_year.gte=2008&attr.type=tv&attr.type=cable`.
+      style: form
+      explode: true
+      schema:
+        type: object
+        additionalProperties:
+          type: string
+        example:
+          attr.start_year.gte: "2008"
+          attr.title.contains: "bad"
     lotId:
       name: lotId
       in: path
@@ -8062,10 +8277,7 @@ paths:
                 type: object
                 properties:
                   condition:
-                    {
-                      type: string,
-                      enum: [neuf, très bon, bon, acceptable, mauvais],
-                    }
+                    { type: string, enum: [new, very_good, good, fair, poor] }
                   purchase_price: { type: number, minimum: 0 }
                   acquisition_date: { type: string, format: date }
                 additionalProperties: false
@@ -8231,72 +8443,19 @@ paths:
       parameters:
         - $ref: "#/components/parameters/page"
         - $ref: "#/components/parameters/per_page"
-        - name: sort
-          in: query
-          description: |
-            `created_at`, `updated_at`, `relevance` ou `attr.<clé>`, préfixe `-` pour descendant.
-            Toute autre valeur renvoie 400.
-          schema:
-            type: string
-          examples:
-            recent: { value: "-created_at" }
-            byYear: { value: "-attr.start_year" }
+        - $ref: "#/components/parameters/itemSort"
         - name: item_type_id
           in: query
           description: Filtrer par type d'item (UUID du ItemType). Requis par `attr.*` et `sort=attr.*`.
           schema:
             type: string
             format: uuid
-        - name: search
-          in: query
-          description: |
-            Recherche plein texte dans les attributs (préfixes, tous les mots requis, sans casse ni
-            accents). Exemple : `search=breaking ba` trouve « Breaking Bad ». 200 caractères au plus.
-          schema:
-            type: string
-            maxLength: 200
-        - name: tag
-          in: query
-          description: Filtrer par tag (nom exact, insensible à la casse).
-          schema:
-            type: string
-            maxLength: 200
-        - name: related_to
-          in: query
-          description: Ne garder que les items liés à cet item (source ou cible d'une relation).
-          schema:
-            type: string
-            format: uuid
-        - name: relation_type_id
-          in: query
-          description: Avec `related_to`, ne considérer que les relations de ce type (400 sans `related_to`).
-          schema:
-            type: string
-            format: uuid
-        - name: listed
-          in: query
-          description: |
-            `true` : sans les types marqués `x-unlisted` (saisons, tomes, éditions… : ce qu'on atteint par la fiche de
-            l'œuvre). C'est la liste du catalogue sans recherche ni filtre. Par défaut, tous les types.
-          schema:
-            type: boolean
-            default: false
-        - name: attr
-          in: query
-          description: |
-            Filtres par attribut, un paramètre par condition : `attr.<clé>` (égalité, répétable = OU),
-            `attr.<clé>.gte`, `attr.<clé>.lte`, `attr.<clé>.contains`. Voir la description de
-            l'opération pour les opérateurs acceptés selon le type de la propriété.
-            Exemple : `attr.start_year.gte=2008&attr.type=tv&attr.type=cable`.
-          style: form
-          explode: true
-          schema:
-            type: object
-            additionalProperties:
-              type: string
-            example:
-              attr.start_year.gte: "2008"
-              attr.title.contains: "bad"
+        - $ref: "#/components/parameters/itemSearch"
+        - $ref: "#/components/parameters/itemTag"
+        - $ref: "#/components/parameters/itemRelatedTo"
+        - $ref: "#/components/parameters/itemRelationTypeId"
+        - $ref: "#/components/parameters/itemListed"
+        - $ref: "#/components/parameters/itemAttr"
       responses:
         "400":
           $ref: "#/components/responses/BadRequest"
@@ -8870,6 +9029,7 @@ paths:
                       end_year: 2013,
                     }
                   depth: 0
+                truncated: false
                 nodes:
                   - id: e0000000-0000-0000-0000-000000000050
                     type: Person
@@ -10372,7 +10532,7 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
-          $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/TermsPending"
         "429":
           description: |
             Quota horaire d'envoi du compte atteint (`UPLOAD_RATE_LIMIT` fichiers ou `UPLOAD_RATE_BYTES`
@@ -10747,6 +10907,13 @@ paths:
           in: query
           required: true
           schema: { type: string, format: uuid }
+        - $ref: "#/components/parameters/itemSort"
+        - $ref: "#/components/parameters/itemSearch"
+        - $ref: "#/components/parameters/itemTag"
+        - $ref: "#/components/parameters/itemRelatedTo"
+        - $ref: "#/components/parameters/itemRelationTypeId"
+        - $ref: "#/components/parameters/itemListed"
+        - $ref: "#/components/parameters/itemAttr"
         - $ref: "#/components/parameters/csvDelimiter"
         - $ref: "#/components/parameters/lang"
       responses:
@@ -10887,23 +11054,9 @@ paths:
             application/json:
               schema:
                 type: array
-                items:
-                  type: object
-                  required: [id, domain]
-                  properties:
-                    id: { type: string, example: bd-manga }
-                    domain: { type: string, example: books }
-                    editions_by_work:
-                      type: boolean
-                      description: Les éditions se listent depuis une œuvre (`editions?work=`).
-                    edition_code:
-                      type: string
-                      enum: [isbn, barcode]
-                      description: Code de recherche d'une édition (`editions?isbn=` ou `editions?barcode=`).
+                items: { $ref: "#/components/schemas/ConnectorInfo" }
         "401":
           $ref: "#/components/responses/Unauthorized"
-        "403":
-          $ref: "#/components/responses/Forbidden"
         "500":
           $ref: "#/components/responses/InternalError"
 
@@ -10935,7 +11088,6 @@ paths:
                 items: { $ref: "#/components/schemas/ExternalWorkHit" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/ConnectorUnavailable" }
         "429": { $ref: "#/components/responses/TooManyRequests" }
@@ -10992,7 +11144,6 @@ paths:
                 items: { $ref: "#/components/schemas/ExternalEditionHit" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/ConnectorUnavailable" }
         "429": { $ref: "#/components/responses/TooManyRequests" }
@@ -11026,7 +11177,7 @@ paths:
               schema: { $ref: "#/components/schemas/ExternalPlan" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/TermsPending" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/ConnectorUnavailable" }
         "413": { $ref: "#/components/responses/PayloadTooLarge" }
@@ -11149,7 +11300,7 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [data, total, page, per_page]
+                required: [data, total, page, per_page, total_pages]
                 properties:
                   data:
                     type: array
@@ -11158,6 +11309,7 @@ paths:
                   total: { type: integer }
                   page: { type: integer }
                   per_page: { type: integer }
+                  total_pages: { type: integer }
 
   /public/users/{username}:
     get:
@@ -12270,7 +12422,7 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [data, total, page, per_page, unread]
+                required: [data, total, page, per_page, total_pages, unread]
                 properties:
                   data:
                     type: array
@@ -12279,6 +12431,7 @@ paths:
                   total: { type: integer }
                   page: { type: integer }
                   per_page: { type: integer }
+                  total_pages: { type: integer }
                   unread: { type: integer }
 
   /me/recommendations/read:
@@ -12727,7 +12880,7 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [data, total, page, per_page, unread]
+                required: [data, total, page, per_page, total_pages, unread]
                 properties:
                   data:
                     type: array
@@ -12736,6 +12889,7 @@ paths:
                   total: { type: integer }
                   page: { type: integer }
                   per_page: { type: integer }
+                  total_pages: { type: integer }
                   unread: { type: integer }
 
   /me/notifications/read:
