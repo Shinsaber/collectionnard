@@ -347,7 +347,7 @@ Le projet avance par lots. L'apport de chaque version est dans [versions.md](ver
 
 ### Ce qui reste pour la 1.0
 
-- [ ] Audit complet (`/audit tout`) et ses correctifs
+- [x] Audit complet (`/audit tout`) et ses correctifs, clos le 2026-12-28
 - [ ] Étiquette `v1.0.0`
 
 ### Ensuite

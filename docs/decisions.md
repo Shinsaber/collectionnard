@@ -124,7 +124,10 @@ stateDiagram-v2
 - **Conflits** : le serveur garde l'état des fiches à la soumission. Les étiquettes changées des deux côtés se réunissent
   d'elles-mêmes. Le modérateur tranche champ par champ une fiche
   changée depuis (départ, actuel, proposé).
-- L'acceptation et l'écriture se font dans une seule transaction, créditée à l'**auteur** de la proposition.
+- L'acceptation et l'écriture se font dans une seule transaction, créditée à l'**auteur** de la proposition. La
+  comparaison y est refaite : un conflit que le modérateur n'a pas vu arrête l'écriture (Q-049).
+- **Une fiche fusionnée entre-temps** reste comparée au doublon que l'auteur avait lu : ce qui diffère de la fiche
+  gardée se tranche comme un conflit (Q-050).
 - **Un quota** protège la file : `PROPOSAL_QUOTA` propositions en attente (5 par défaut), plus une par proposition
   acceptée, 50 au plus, et 20 créations par 24 heures. Admins et contributeurs n'en ont pas.
 - La file « À relire » est une pastille calculée, pas une notification par proposition.
@@ -559,7 +562,9 @@ Citées dans le code comme « décision N de l'audit d'ergonomie ».
   « introuvable ».
 - Une annonce passe par une région permanente (`useAnnounce`) : une région insérée avec son contenu n'est pas lue.
 - Après une action qui retire un élément, le focus va à celui qui prend sa place.
-- L'état d'une page (recherche, tri, onglet, page) vit dans l'URL (`useQueryState`).
+- L'état d'une page (recherche, tri, onglet, page) vit dans l'URL (`useQueryState`). **Exception**, gardée pour le
+  moment (2026-12-28) : la liste secondaire d'une carte garde sa page en mémoire ([web/CLAUDE.md](../web/CLAUDE.md)
+  § 6). On y revient rarement, et l'adresse porterait une clé par carte.
 - Un nom accessible commence par le texte visible et nomme son objet (« Installer : Livres »). Un sens, un retard ou un
   graphique se lisent aussi en mots.
 - Les animations suivent le réglage « réduire les animations ».
@@ -718,6 +723,8 @@ Ce qui reste avant d'ouvrir une instance au public est dans [cadre-legal.md](cad
 - Aucun connecteur ne remplit un ordre d'épisodes ni une adaptation (`adapted_as`).
 - Un épisode importé en saison 0, que Wikidata range plus tard dans sa saison, se retrouve dans les deux : un import
   ajoute des liens, il n'en retire pas.
+- Une fiche déjà en conflit à l'écran d'une proposition, et modifiée encore avant « Accepter », est écrite sans nouvel
+  avertissement. L'historique permet d'y revenir.
 
 ### Seuils à revoir quand l'instance grandit
 
@@ -768,9 +775,9 @@ La numérotation ne repart jamais à zéro.
 
 | Famille | Dernier numéro | Ouverts | Acceptés |
 | --- | --- | --- | --- |
-| `S-` | S-030 | 0 | 0 |
-| `Q-` | Q-037 | 0 | 0 |
-| `C-` | C-028 | 0 | C-018 |
+| `S-` | S-045 | 0 | 0 |
+| `Q-` | Q-063 | 0 | 0 |
+| `C-` | C-042 | 0 | C-018 |
 | `U-` | U-076 | 0 | 0 |
 
 **C-018** (accepté le 2026-11-14) : une migration des versions 0.x nommait un type de paquet. Sans objet depuis que les
@@ -782,6 +789,7 @@ migrations sont réunies en une seule.
 | 2026-11-11 | `6e3db72` | tout | 36 |
 | 2026-11-14 | `50ab704` | ergonomie | 63 |
 | 2026-12-21 | `6f57c5d` | tout | 34 |
+| 2026-12-28 | `6ac89d7` | tout | 55 |
 
 ### Décisions du 2026-11-11
 
@@ -810,6 +818,20 @@ Relevées par les audits, sans constat ouvert : `MockStore` généré depuis l'i
 la spec, ou découpé par domaine ; un nouvel essai des dépendances épinglées à chaque audit
 ([web/CLAUDE.md](../web/CLAUDE.md)) ; la surcharge de Go dans `flake.nix`, à retirer dès que nixpkgs fournit la version.
 
+### À regarder au prochain audit
+
+Ce que celui du 2026-12-28 n'a pas couvert :
+
+- **Lu en partie** : `store/gift.go`, `store/loan.go`, `store/appeal.go`, `store/notice.go`, `MockStore` ; côté front,
+  éditeur de textes légaux, comptes, domaines, recadrage, caméra, cartes de `SchemaBuilder`.
+- **Non essayé** : la charge que supportent les [seuils](#seuils-à-revoir-quand-linstance-grandit) ; la publication
+  des images par la CI (S-037) ; une restauration avec les vrais restic et Docker, que les tests remplacent par des
+  doublures (S-042, S-043).
+- **Non vérifié** : clés i18n orphelines ; identifiants QID, ARK et MBID des seeds face aux sources ; références
+  juridiques.
+- **Piste** : les lectures anonymes hors `/public` (avis et articles d'un item, commentaires, images) n'ont pas de
+  limite de débit dans `web/nginx.conf`.
+
 ## 14. Repères : codes de lots et constats
 
 Les commentaires du code et des tests citent des lots et des constats. Ce tableau dit ce qu'ils désignent.
@@ -828,15 +850,19 @@ Les commentaires du code et des tests citent des lots et des constats. Ce tablea
 | Correctifs UX 0 à 7 | Audit d'ergonomie du 2026-11-14 | 0.8.0 | § 9 |
 | Phase 8, lots 0 à 7b | Ouverture au public | 0.9.0 | § 10, 11 |
 | Lots A à F du 2026-12-22 | Audit du 2026-12-21 | 1.0.0 | § 10, 11 |
+| Lots A à H du 2026-12-28 | Audit du 2026-12-28 | 1.0.0 | § 2, 4, 8 à 10, 12 |
 | Version 1.0, lots 0 à 10 | Remise à plat du socle | 1.0.0 | § 1 à 4, 9 |
 
 **Relire un ancien document.** Les notes de phase et les rapports d'audit restent dans l'historique git :
 
 - `6e6a6cb`, sur `main` : les rapports d'audit et les notes des phases 4 à 8, dans leur version longue ;
-- `57f57c4`, étiquette `archive-docs-0.9` : le plan de la 1.0, les notes condensées et le suivi complet, jusqu'à U-076.
+- `57f57c4`, étiquette `archive-docs-0.9` : le plan de la 1.0, les notes condensées et le suivi complet, jusqu'à U-076 ;
+- `7612551`, sur `version-1` : le rapport et le suivi de l'audit du 2026-12-28, de S-031, Q-038 et C-029 à S-045,
+  Q-063 et C-042.
 
 ```bash
 git show 57f57c4:docs/audits/suivi.md | grep S-008     # un constat : titre, emplacement, correctif
+git show 7612551:docs/audits/2026-12-28.md             # le rapport du 2026-12-28
 git show 6e6a6cb:docs/phases/exemplaires.md            # une note de phase
 git ls-tree --name-only 57f57c4 docs/phases/ docs/audits/
 ```
