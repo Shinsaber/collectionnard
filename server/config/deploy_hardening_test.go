@@ -13,7 +13,11 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-const prodCompose = "../../docker-compose.prod.yml"
+const (
+	prodCompose = "../../docker-compose.prod.yml"
+	ciFile      = "../../.github/workflows/ci.yml"
+	weeklyFile  = "../../.github/workflows/images-hebdo.yml"
+)
 
 type composeService struct {
 	Environment map[string]string `yaml:"environment"`
@@ -41,20 +45,23 @@ func composeServices(t *testing.T, file string) map[string]composeService {
 }
 
 // Audit S-020 : sans réglage, le port publié ne répond que sur la boucle locale, pour le reverse-proxy de l'hôte ;
-// Docker publie ses ports avant le pare-feu de l'hôte.
-func TestProductionPublishesOnLoopbackOnly(t *testing.T) {
+// Docker publie ses ports avant le pare-feu de l'hôte. Audit S-045 : le fichier de développement aussi, dont le jeu de
+// démonstration crée le compte admin / admin.
+func TestComposePublishesOnLoopbackOnly(t *testing.T) {
 	loopback := regexp.MustCompile(`^(127\.0\.0\.1:\d+|\$\{[A-Z_]+:-127\.0\.0\.1:\d+\}):\d+$`)
-	published := 0
-	for name, service := range composeServices(t, prodCompose) {
-		for _, port := range service.Ports {
-			published++
-			if !loopback.MatchString(port) {
-				t.Errorf("%s : le service %s publie %q, hors de 127.0.0.1 par défaut", prodCompose, name, port)
+	for _, file := range composeFiles {
+		published := 0
+		for name, service := range composeServices(t, file) {
+			for _, port := range service.Ports {
+				published++
+				if !loopback.MatchString(port) {
+					t.Errorf("%s : le service %s publie %q, hors de 127.0.0.1 par défaut", file, name, port)
+				}
 			}
 		}
-	}
-	if published == 0 {
-		t.Errorf("%s : aucun port publié lu", prodCompose)
+		if published == 0 {
+			t.Errorf("%s : aucun port publié lu", file)
+		}
 	}
 	if !regexp.MustCompile(`(?m)^# ?WEB_PORT=127\.0\.0\.1:\d+$`).MatchString(readFile(t, envExampleFile)) {
 		t.Errorf("%s : WEB_PORT n'y est pas proposé sur 127.0.0.1", envExampleFile)
@@ -107,6 +114,66 @@ func TestLogDirectoryIsOpenToItsGroupOnly(t *testing.T) {
 	}
 }
 
+// Audit S-037 : la couche des correctifs d'Alpine (apk upgrade) d'une image publiée n'est jamais relue du cache, sans
+// quoi l'image partie n'est pas celle que Trivy a vue ; et l'image publiée est analysée chaque semaine.
+func TestPublishedImagesAreFreshAndScanned(t *testing.T) {
+	for _, file := range []string{dockerfile, "../../web/Dockerfile"} {
+		raw := readFile(t, file)
+		stages := regexp.MustCompile(`(?m)^FROM .*$`).FindAllStringIndex(raw, -1)
+		last := raw[stages[len(stages)-1][0]:]
+		if !regexp.MustCompile(`^FROM \S+ AS final\n`).MatchString(last) || !strings.Contains(last, "RUN apk upgrade") {
+			t.Errorf("%s : l'étape finale, qui met Alpine à jour, ne s'appelle pas « final »", file)
+		}
+	}
+	type step struct {
+		Uses string         `yaml:"uses"`
+		With map[string]any `yaml:"with"`
+	}
+	var ci struct {
+		Jobs map[string]struct {
+			Steps []step `yaml:"steps"`
+		} `yaml:"jobs"`
+	}
+	if err := yaml.Unmarshal([]byte(readFile(t, ciFile)), &ci); err != nil {
+		t.Fatal(err)
+	}
+	pushed := 0
+	for name, job := range ci.Jobs {
+		for _, s := range job.Steps {
+			if !strings.HasPrefix(s.Uses, "docker/build-push-action@") || s.With["push"] != true {
+				continue
+			}
+			pushed++
+			if s.With["no-cache-filters"] != "final" {
+				t.Errorf("ci.yml : le job %s publie une étape finale qui peut venir du cache", name)
+			}
+		}
+	}
+	if pushed == 0 {
+		t.Error("ci.yml : aucune publication d'image lue")
+	}
+	weekly := readFile(t, weeklyFile)
+	for _, want := range []string{"schedule:", "- cron:", "trivy image", "--exit-code 1", "-server", "-web"} {
+		if !strings.Contains(weekly, want) {
+			t.Errorf("%s : %q absent, l'image publiée n'est plus analysée chaque semaine", weeklyFile, want)
+		}
+	}
+}
+
+// Audit S-044 : « always » gardait un an, dans le navigateur, la réponse 404 ou 502 d'un fichier.
+func TestImmutableCacheIsNotForErrors(t *testing.T) {
+	conf := readFile(t, "../../web/nginx.conf")
+	headers := regexp.MustCompile(`(?m)^\s*add_header Cache-Control "[^"]*immutable"[^;]*;`).FindAllString(conf, -1)
+	if len(headers) < 2 {
+		t.Fatalf("web/nginx.conf : %d en-têtes immutable lus", len(headers))
+	}
+	for _, h := range headers {
+		if strings.Contains(h, "always") {
+			t.Errorf("web/nginx.conf : %s vaut aussi pour les erreurs", strings.TrimSpace(h))
+		}
+	}
+}
+
 // Audit S-030 : aucun conteneur de la production ne garde de capacité, ni ne peut en gagner.
 func TestProductionContainersDropTheirCapabilities(t *testing.T) {
 	for name, service := range composeServices(t, prodCompose) {
@@ -120,7 +187,10 @@ func TestProductionContainersDropTheirCapabilities(t *testing.T) {
 // Audit S-030 : une action de la CI est épinglée sur une seule empreinte, et `npm ci` n'exécute aucun script
 // d'installation (en CI comme dans l'image).
 func TestSupplyChainPinsAndScripts(t *testing.T) {
-	ci := readFile(t, "../../.github/workflows/ci.yml")
+	ci := readFile(t, ciFile) + readFile(t, weeklyFile)
+	if loose := regexp.MustCompile(`uses: [^\n]*@[^0-9a-f\n][^\n]*`).FindAllString(ci, -1); len(loose) != 0 {
+		t.Errorf("actions sans empreinte : %q", loose)
+	}
 	pins := map[string]map[string]bool{}
 	for _, m := range regexp.MustCompile(`uses: ([\w.-]+/[\w.-]+)@([0-9a-f]{40})`).FindAllStringSubmatch(ci, -1) {
 		if pins[m[1]] == nil {
@@ -136,7 +206,7 @@ func TestSupplyChainPinsAndScripts(t *testing.T) {
 			t.Errorf("ci.yml : %s est épinglée sur %d empreintes", action, len(shas))
 		}
 	}
-	for _, file := range []string{"../../.github/workflows/ci.yml", "../../web/Dockerfile"} {
+	for _, file := range []string{ciFile, "../../web/Dockerfile"} {
 		// Une commande (pas l'intitulé d'une étape) : après `run:`, `&&` ou `RUN`.
 		calls := regexp.MustCompile(`(?:run:|&&|RUN)\s*npm ci[^\n'"&]*`).FindAllString(readFile(t, file), -1)
 		if len(calls) == 0 {

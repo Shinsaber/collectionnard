@@ -37,7 +37,10 @@ leurs sauvegardes ne se restaurent pas ([exploitation](exploitation.md), § 6).
     ([seuils](decisions.md#seuils-à-revoir-quand-linstance-grandit)). Une grosse collection s'importe bien plus vite, et
     jusqu'à 20 Mio à travers nginx ;
   - la discussion d'une proposition est tracée et se lit par pages ; un texte trop long ou un numéro de page absurde ne
-    provoque plus d'erreur du serveur.
+    provoque plus d'erreur du serveur ;
+  - une image publiée contient toujours les derniers correctifs d'Alpine, et se réanalyse chaque semaine ; l'essai de
+    restauration échoue sur une archive illisible ; une image demandée pendant un redémarrage ne reste plus cassée dans
+    le navigateur ; `docker-compose.yml` n'écoute que sur la machine (`WEB_PORT` pour l'ouvrir).
 - **Corrections** : une notice de film au format « 4/3 » ne fait plus échouer l'aperçu, ni une panne de TVmaze celui
   d'une série ; une société de jeux garde l'identifiant de sa notice BnF ; la session d'un compte supprimé perd son
   cookie au renouvellement ; une liste, un onglet ou un dialogue qui ne se charge pas le dit, avec « Réessayer », au

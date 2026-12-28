@@ -85,7 +85,8 @@ services:
       context: ./web
     container_name: colec-web
     ports:
-      - "3000:8080"
+      # Boucle locale : le jeu de démonstration crée admin / admin (audit S-045). WEB_PORT=3000 ouvre au réseau local.
+      - "${WEB_PORT:-127.0.0.1:3000}:8080"
     environment:
       # Adresse ou réseau du reverse-proxy TLS placé devant (web/nginx-real-ip.conf.template) ;
       # 127.0.0.1 : aucun X-Forwarded-For relu.

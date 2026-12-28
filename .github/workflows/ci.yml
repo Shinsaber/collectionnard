@@ -213,4 +213,7 @@ jobs:
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha,scope=${{ matrix.image }}
+          # L'étape finale met Alpine à jour (apk upgrade) : relue du cache, elle publierait des paquets que Trivy n'a
+          # pas vus, image-vuln construisant sans cache (audit S-037).
+          no-cache-filters: final
           cache-to: type=gha,mode=max,scope=${{ matrix.image }}

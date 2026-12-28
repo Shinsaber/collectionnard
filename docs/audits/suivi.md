@@ -14,15 +14,15 @@ U-076 sont clos : [`docs/decisions.md`](../decisions.md) § 13 et § 14.
 | S-034 | moyenne | Import de collection : travail non borné, une connexion tenue de bout en bout | [store/collection_import.go:225](../../server/internal/store/collection_import.go#L225) | 2026-12-28 | corrigé | Lot C, 2026-12-28 |
 | S-035 | moyenne | Cache des sources borné en nombre de réponses, pas en octets | [external/client.go:42](../../server/internal/external/client.go#L42) | 2026-12-28 | corrigé | Lot C, 2026-12-28 |
 | S-036 | moyenne | Un 429 ou un 5xx passager ferme la session ; une déconnexion refusée passe pour réussie | [api/client.ts:226](../../web/src/api/client.ts#L226) | 2026-12-28 | corrigé | Lot B ; `sessionExpiry.test.ts`, `auth.test.ts`, `TestRateLimit_SeparateCounters` |
-| S-037 | moyenne | L'image publiée peut garder des paquets Alpine que Trivy n'a pas vus | [workflows/ci.yml:215](../../.github/workflows/ci.yml#L215) | 2026-12-28 | ouvert | |
+| S-037 | moyenne | L'image publiée peut garder des paquets Alpine que Trivy n'a pas vus | [workflows/ci.yml:215](../../.github/workflows/ci.yml#L215) | 2026-12-28 | corrigé | Lot D, 2026-12-28 |
 | S-038 | moyenne | Copie hors ligne réécrite après la déconnexion, absente après une reconnexion | [stores/offline.ts:46](../../web/src/stores/offline.ts#L46) | 2026-12-28 | corrigé | Lot B ; `stores/offline.test.ts` |
 | S-039 | basse | Invitations et liens créés par un admin écarté : toujours valables | [store/account.go:237](../../server/internal/store/account.go#L237) | 2026-12-28 | corrigé | Lot B ; `TestFormerAdmin_LosesItsGrants` |
 | S-040 | basse | Discussion des propositions sans limite ni trace ; proposition externe non tracée | [handler/proposal.go:594](../../server/internal/handler/proposal.go#L594) | 2026-12-28 | corrigé | Lot C, 2026-12-28 |
 | S-041 | basse | Rotation du refresh token non atomique avec un changement de mot de passe | [handler/auth.go:99](../../server/internal/handler/auth.go#L99) | 2026-12-28 | corrigé | Lot B ; `TestRotateRefreshToken_WaitsForANewPassword` |
-| S-042 | basse | Restauration : une commande SQL lit la même entrée que la sauvegarde | [deploy/restauration.sh:59](../../deploy/restauration.sh#L59) | 2026-12-28 | ouvert | |
-| S-043 | basse | L'essai de restauration réussit même si l'archive des images est illisible | [deploy/restauration.sh:86](../../deploy/restauration.sh#L86) | 2026-12-28 | ouvert | |
-| S-044 | basse | Erreurs 404 et 502 des fichiers servies « immutable » pour un an | [web/nginx.conf:47](../../web/nginx.conf#L47) | 2026-12-28 | ouvert | |
-| S-045 | basse | Le compose de développement ouvre `admin` / `admin` sur toutes les interfaces | [docker-compose.yml:88](../../docker-compose.yml#L88) | 2026-12-28 | ouvert | |
+| S-042 | basse | Restauration : une commande SQL lit la même entrée que la sauvegarde | [deploy/restauration.sh:59](../../deploy/restauration.sh#L59) | 2026-12-28 | corrigé | Lot D, 2026-12-28 |
+| S-043 | basse | L'essai de restauration réussit même si l'archive des images est illisible | [deploy/restauration.sh:86](../../deploy/restauration.sh#L86) | 2026-12-28 | corrigé | Lot D, 2026-12-28 |
+| S-044 | basse | Erreurs 404 et 502 des fichiers servies « immutable » pour un an | [web/nginx.conf:47](../../web/nginx.conf#L47) | 2026-12-28 | corrigé | Lot D, 2026-12-28 |
+| S-045 | basse | Le compose de développement ouvre `admin` / `admin` sur toutes les interfaces | [docker-compose.yml:88](../../docker-compose.yml#L88) | 2026-12-28 | corrigé | Lot D, 2026-12-28 |
 | Q-038 | moyenne | Modérer un avis change sa date : une fusion supprime alors le mauvais avis | [migrations/001_init.sql:711](../../db/migrations/001_init.sql#L711) | 2026-12-28 | corrigé | Lot A ; `TestReviewDate_OnlyItsAuthorChangesIt` |
 | Q-039 | moyenne | « Quitter » sans effet et « retour » ignoré quand une saisie est gardée | [lib/overlayBack.ts:62](../../web/src/lib/overlayBack.ts#L62) | 2026-12-28 | ouvert | |
 | Q-040 | moyenne | Requêtes concurrentes : la réponse la plus lente écrase la bonne | [composables/usePagination.ts:16](../../web/src/composables/usePagination.ts#L16) | 2026-12-28 | ouvert | |
@@ -68,4 +68,4 @@ U-076 sont clos : [`docs/decisions.md`](../decisions.md) § 13 et § 14.
 
 | Date | Commit | Périmètre | Rapport | Nouveaux | Corrigés |
 | ---- | ------ | --------- | ------- | -------- | -------- |
-| 2026-12-28 | 6ac89d7 | tout | [rapport](2026-12-28.md) | 55 | 15 |
+| 2026-12-28 | 6ac89d7 | tout | [rapport](2026-12-28.md) | 55 | 20 |

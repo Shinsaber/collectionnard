@@ -1,0 +1,32 @@
+# Analyse hebdomadaire des images publiées (audit S-037) : une faille découverte après la publication n'apparaît dans
+# aucun job de ci.yml tant que rien n'est poussé. En échec, GitHub prévient le mainteneur : relancer le job « images » de
+# la dernière version (docs/exploitation.md § 6), qui reconstruit l'image finale avec les correctifs d'Alpine.
+name: Images publiées
+
+on:
+  schedule:
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  trivy:
+    name: Paquets des images publiées (Trivy, ${{ matrix.image }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [collectionnard-server, collectionnard-web]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31.11.5
+      - name: Trivy
+        env:
+          TRIVY_USERNAME: ${{ github.actor }}
+          TRIVY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          nix develop .#ops -c trivy image --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 \
+            "ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/${{ matrix.image }}:latest"

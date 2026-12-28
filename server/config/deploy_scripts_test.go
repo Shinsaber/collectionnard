@@ -24,7 +24,12 @@ snapshots)
 	while [[ $# -gt 0 ]]; do [[ $1 == --path ]] && path=$2; shift; done
 	if [[ $last == 00000000 ]]; then echo "no matching ID found for prefix \"00000000\"" >&2; exit 1; fi
 	echo "[{\"paths\":[\"${path:-/colec.dump}\"],\"short_id\":\"4c9c0347\"}]" ;;
-dump) [[ ${STUB_FAIL:-} == dump ]] && exit 1; echo data ;;
+dump)
+	[[ ${STUB_FAIL:-} == dump ]] && exit 1
+	if [[ $* == *uploads.tar* ]]; then
+		mkdir -p images && head -c 4096 /dev/zero | tee images/a.webp >images/b.webp
+		tar -cf - images | if [[ ${STUB_FAIL:-} == images ]]; then head -c 3000; else cat; fi
+	else echo data; fi ;;
 esac
 exit 0
 `
@@ -35,10 +40,12 @@ line="compose $*"; printf '%s\n' "${line//$'\n'/ }" >>"$STUB_LOG"
 args="$*"
 case $args in
 "config --services") printf 'postgres\nmigrate\nserver\nweb\n' ;;
-*pg_restore*) cat >/dev/null; [[ ${STUB_FAIL:-} == pg_restore ]] && exit 1 ;;
+*pg_restore*) [[ $(cat) == data && ${STUB_FAIL:-} != pg_restore ]] || exit 1 ;; # the whole backup, nothing eaten before
 *"-xf -"*) cat >/dev/null; [[ ${STUB_FAIL:-} == tar ]] && exit 1 ;;
 *schema_version*) [[ ${STUB_FAIL:-} == before1 ]] && echo t || echo f ;;
-*-AtF*) echo "migration 1" ;;
+*-AtF*) [[ ${STUB_FAIL:-} == counts ]] && exit 1; echo "migration 1" ;;
+"exec -T postgres psql "*) cat >/dev/null ;; # exec -T hands its input over, whether psql needs it or not
+"exec -T server find "*) printf '/data/uploads/a.webp\n/data/uploads/b.webp\n' ;;
 esac
 exit 0
 `
@@ -50,7 +57,7 @@ type scriptRun struct {
 }
 
 // runScript runs deploy/<script> with args, stdin, and the doubles; fail names the step that fails (pg_restore, tar,
-// dump), env adds variables.
+// dump, images: a truncated archive, counts), env adds variables.
 func runScript(t *testing.T, script, stdin, fail string, args []string, env ...string) scriptRun {
 	t.Helper()
 	dir := t.TempDir()
@@ -179,6 +186,20 @@ func TestRestoreTrialRemovesItsCopy(t *testing.T) {
 	}
 	if r.first(" stop ") >= 0 {
 		t.Errorf("the trial stopped the instance:\n%s", strings.Join(r.log, "\n"))
+	}
+}
+
+// Audit S-042 : la première commande SQL héritait du tube de la sauvegarde, et pouvait en avaler le début.
+// Audit S-043 : une archive d'images tronquée, ou un compte impossible, donnait un essai réussi.
+func TestRestoreTrial(t *testing.T) {
+	r := runScript(t, "restauration.sh", "", "", []string{"--essai"})
+	if r.err != nil || !strings.Contains(r.out, "2 dans la sauvegarde, 2 sur l'instance") || !strings.Contains(r.out, "migration") {
+		t.Errorf("%v\n%s", r.err, r.out)
+	}
+	for _, fail := range []string{"images", "counts"} {
+		if r := runScript(t, "restauration.sh", "", fail, []string{"--essai"}); r.err == nil {
+			t.Errorf("%s fails: the trial succeeds\n%s", fail, r.out)
+		}
 	}
 }
 

@@ -349,7 +349,8 @@ qui ne trouve jamais rien ne protège pas.
 
 ## 7. Ce que la CI vérifie
 
-Tout est dans `.github/workflows/ci.yml`.
+Tout est dans `.github/workflows/ci.yml`, sauf l'analyse hebdomadaire des images publiées
+(`.github/workflows/images-hebdo.yml`, Trivy).
 
 | Job | Contrôles |
 | --- | --- |
@@ -359,7 +360,7 @@ Tout est dans `.github/workflows/ci.yml`.
 | `e2e` | Mise en page, axe-core et parcours dans un navigateur (`npm run e2e`) |
 | `image-vuln` | Construction des deux images, `govulncheck` sur le binaire, Trivy (niveaux élevé et critique), `shellcheck` des scripts |
 | `images-build` | Sur une pull request : les deux images se construisent (`linux/amd64`), sans publication |
-| `images` | Sur `main` et les étiquettes `v*`, après tous les jobs de contrôle : publication (`amd64` et `arm64`) |
+| `images` | Sur `main` et les étiquettes `v*`, après tous les jobs de contrôle : publication (`amd64` et `arm64`), l'étape finale reconstruite sans cache (S-037) |
 
 Hors CI : le modèle de pull request (`.github/pull_request_template.md`) reprend la liste « terminé », et l'audit
 (`/audit`) compare la couverture aux planchers et relève les listes d'exceptions, qui ne doivent que baisser.

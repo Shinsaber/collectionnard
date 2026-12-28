@@ -56,7 +56,8 @@ snapshot "$images" /uploads.tar
 dump_base() { restic dump "${tags[@]}" --path /colec.dump "$base" /colec.dump; }
 dump_images() { restic dump "${tags[@]}" --path /uploads.tar "$images" /uploads.tar; }
 pg() { "${compose[@]}" exec -T postgres "$@"; }
-sql() { pg psql -U colec -d postgres -v ON_ERROR_STOP=1 -qAt "$@"; }
+# Sans entrée : dans « dump_base | restore_into », exec -T lui passerait le début de la sauvegarde (audit S-042).
+sql() { pg psql -U colec -d postgres -v ON_ERROR_STOP=1 -qAt "$@" </dev/null; }
 # restore_into DB : la base DB, neuve, reçoit la sauvegarde (lue sur l'entrée standard). Le rôle du serveur (audit
 # S-021) doit exister pour que ses droits soient restaurés : sur un serveur refait, il n'existe pas encore.
 restore_into() {
@@ -73,7 +74,7 @@ restore_into() {
 counts() {
 	pg psql -U colec -d "$1" -AtF ' ' -c "SELECT 'migration', max(version) FROM schema_migrations
 		UNION ALL SELECT 'comptes', count(*) FROM users UNION ALL SELECT 'items', count(*) FROM items
-		UNION ALL SELECT 'collections', count(*) FROM collections UNION ALL SELECT 'avis', count(*) FROM reviews"
+		UNION ALL SELECT 'collections', count(*) FROM collections UNION ALL SELECT 'avis', count(*) FROM reviews" </dev/null
 }
 uploads() { "${compose[@]}" run --rm -T --no-deps --entrypoint sh server -c "$1"; }
 
@@ -82,8 +83,12 @@ if [[ $mode == --essai ]]; then
 	trap 'sql -c "DROP DATABASE IF EXISTS colec_essai WITH (FORCE)" >/dev/null 2>&1 || true' EXIT
 	dump_base | restore_into colec_essai
 	echo "restauration : base relue (à gauche : la sauvegarde ; à droite : l'instance)"
-	paste <(counts colec_essai) <(counts colec) | column -t
-	saved=$(dump_images | tar -tf - | grep -vc '/$' || true)
+	# Lus dans des variables d'abord : une sauvegarde illisible fait échouer l'essai (audit S-043).
+	restored=$(counts colec_essai)
+	current=$(counts colec)
+	paste <(echo "$restored") <(echo "$current") | column -t
+	archive=$(dump_images | tar -tf -)
+	saved=$(grep -c '[^/]$' <<<"$archive" || true)
 	live=$("${compose[@]}" exec -T server find /data/uploads -path /data/uploads/.thumbs -prune -o -type f -print | wc -l)
 	echo "restauration : images relues : $saved dans la sauvegarde, $live sur l'instance"
 	exit 0
