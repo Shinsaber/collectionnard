@@ -3,6 +3,7 @@
 // dans l'URL (`rpage`) : le retour sur la fiche la retrouve (audit U-029).
 import { ref } from "vue";
 import { useRoute } from "vue-router";
+import { useLatest } from "./useLatest";
 import { readQuery, useQueryState } from "./useQueryState";
 import { itemApi } from "@/api/client";
 import { useMetaTypes } from "@/stores/metaTypes";
@@ -20,12 +21,14 @@ export function useItemRelations() {
   const total = ref(0);
   const route = useRoute();
   const page = useQueryState("rpage", 1);
+  const begin = useLatest();
 
   /** Charge une page (celle de l'URL par défaut) ; les méta-types sont chargés une fois. */
   async function load(
     itemId: string,
     p: number = readQuery(route.query, "rpage", 1),
   ) {
+    const isLast = begin();
     await Promise.all([
       metaTypes.loadItemTypes(),
       metaTypes.loadRelationTypes(),
@@ -37,6 +40,7 @@ export function useItemRelations() {
         per_page: RELATIONS_PER_PAGE,
       }),
     ]);
+    if (!isLast()) return; // passé à une autre fiche ou à une autre page (audit Q-040)
     const itemTypes = byId(metaTypes.itemTypes);
     const relationTypes = byId(metaTypes.relationTypes);
     const typed = (list: ItemRelation[] | undefined) =>

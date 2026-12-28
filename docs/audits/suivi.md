@@ -24,10 +24,10 @@ U-076 sont clos : [`docs/decisions.md`](../decisions.md) § 13 et § 14.
 | S-044 | basse | Erreurs 404 et 502 des fichiers servies « immutable » pour un an | [web/nginx.conf:47](../../web/nginx.conf#L47) | 2026-12-28 | corrigé | Lot D, 2026-12-28 |
 | S-045 | basse | Le compose de développement ouvre `admin` / `admin` sur toutes les interfaces | [docker-compose.yml:88](../../docker-compose.yml#L88) | 2026-12-28 | corrigé | Lot D, 2026-12-28 |
 | Q-038 | moyenne | Modérer un avis change sa date : une fusion supprime alors le mauvais avis | [migrations/001_init.sql:711](../../db/migrations/001_init.sql#L711) | 2026-12-28 | corrigé | Lot A ; `TestReviewDate_OnlyItsAuthorChangesIt` |
-| Q-039 | moyenne | « Quitter » sans effet et « retour » ignoré quand une saisie est gardée | [lib/overlayBack.ts:62](../../web/src/lib/overlayBack.ts#L62) | 2026-12-28 | ouvert | |
-| Q-040 | moyenne | Requêtes concurrentes : la réponse la plus lente écrase la bonne | [composables/usePagination.ts:16](../../web/src/composables/usePagination.ts#L16) | 2026-12-28 | ouvert | |
-| Q-041 | moyenne | Changer de collection garde les détails saisis pour la précédente | [item/AddToCollectionDialog.vue:127](../../web/src/components/item/AddToCollectionDialog.vue#L127) | 2026-12-28 | ouvert | |
-| Q-042 | moyenne | Les couvertures des listes chargent l'image d'origine, pas la vignette | [item/ItemCover.vue:46](../../web/src/components/item/ItemCover.vue#L46) | 2026-12-28 | ouvert | |
+| Q-039 | moyenne | « Quitter » sans effet et « retour » ignoré quand une saisie est gardée | [lib/overlayBack.ts:62](../../web/src/lib/overlayBack.ts#L62) | 2026-12-28 | corrigé | Lot E, 2026-12-28 |
+| Q-040 | moyenne | Requêtes concurrentes : la réponse la plus lente écrase la bonne | [composables/usePagination.ts:16](../../web/src/composables/usePagination.ts#L16) | 2026-12-28 | corrigé | Lot E, 2026-12-28 |
+| Q-041 | moyenne | Changer de collection garde les détails saisis pour la précédente | [item/AddToCollectionDialog.vue:127](../../web/src/components/item/AddToCollectionDialog.vue#L127) | 2026-12-28 | corrigé | Lot E, 2026-12-28 |
+| Q-042 | moyenne | Les couvertures des listes chargent l'image d'origine, pas la vignette | [item/ItemCover.vue:46](../../web/src/components/item/ItemCover.vue#L46) | 2026-12-28 | corrigé | Lot E, 2026-12-28 |
 | Q-043 | basse | Des saisies invalides répondent 500 au lieu de 4xx | [handler/handler.go:537](../../server/internal/handler/handler.go#L537) | 2026-12-28 | corrigé | Lot C, 2026-12-28 |
 | Q-044 | basse | Filtres et tris en 500 pour un type à propriété nullable | [itemquery/itemquery.go:69](../../server/internal/itemquery/itemquery.go#L69) | 2026-12-28 | ouvert | |
 | Q-045 | basse | Les retraits d'un paquet entrent dans l'historique sans auteur | [store/domain.go:135](../../server/internal/store/domain.go#L135) | 2026-12-28 | ouvert | |
@@ -50,7 +50,7 @@ U-076 sont clos : [`docs/decisions.md`](../decisions.md) § 13 et § 14.
 | Q-062 | basse | `outils.sh` faussé par un `NODE_ENV=production` hérité | [scripts/outils.sh:74](../../.claude/skills/audit/scripts/outils.sh#L74) | 2026-12-28 | ouvert | |
 | Q-063 | basse | Aucun test ne valide les seeds musique, vidéo et jeux | [store/export_integration_test.go:380](../../server/internal/store/export_integration_test.go#L380) | 2026-12-28 | ouvert | |
 | C-029 | moyenne | Politique de confidentialité : copie hors ligne dite « demandée », elle est automatique | [fr/privacy.md:72](../../web/src/legal/templates/fr/privacy.md#L72) | 2026-12-28 | corrigé | Lot B ; réglage du compte (`users.offline_copy`), décision dans [decisions.md](../decisions.md) § 8 |
-| C-030 | moyenne | Quatre chargements en échec encore montrés comme un état vide | [composables/useSubRelations.ts:55](../../web/src/composables/useSubRelations.ts#L55) | 2026-12-28 | ouvert | |
+| C-030 | moyenne | Quatre chargements en échec encore montrés comme un état vide | [composables/useSubRelations.ts:55](../../web/src/composables/useSubRelations.ts#L55) | 2026-12-28 | corrigé | Lot E, 2026-12-28 |
 | C-031 | basse | La spec ne déclare que 5 des 29 sortes de notification | [api/openapi.yaml:3113](../../api/openapi.yaml#L3113) | 2026-12-28 | ouvert | |
 | C-032 | basse | Quinze schémas de réponse sans `required` | [api/openapi.yaml:1632](../../api/openapi.yaml#L1632) | 2026-12-28 | ouvert | |
 | C-033 | basse | Paramètres, réponses et statuts inexacts dans la spec | [api/openapi.yaml:10112](../../api/openapi.yaml#L10112) | 2026-12-28 | ouvert | |
@@ -68,4 +68,4 @@ U-076 sont clos : [`docs/decisions.md`](../decisions.md) § 13 et § 14.
 
 | Date | Commit | Périmètre | Rapport | Nouveaux | Corrigés |
 | ---- | ------ | --------- | ------- | -------- | -------- |
-| 2026-12-28 | 6ac89d7 | tout | [rapport](2026-12-28.md) | 55 | 20 |
+| 2026-12-28 | 6ac89d7 | tout | [rapport](2026-12-28.md) | 55 | 25 |

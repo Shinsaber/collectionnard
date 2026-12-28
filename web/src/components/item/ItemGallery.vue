@@ -48,7 +48,7 @@
                 @click="open(cat.name, imgIdx)"
               >
                 <img
-                  :src="url"
+                  :src="thumbUrl(url)"
                   :alt="
                     t('items.gallery.imageAlt', {
                       category: categoryLabel(cat, lang),
@@ -94,6 +94,7 @@ import {
   isImageGallery,
   type Schema,
 } from "@/lib/schema";
+import { thumbUrl } from "@/lib/uploads";
 import ImageLightbox from "@/components/common/ImageLightbox.vue";
 
 // Galerie d'images d'un item : premier champ `x-widget: image-gallery` du schéma,

@@ -15,7 +15,7 @@
       @click.stop="open(i)"
     >
       <img
-        :src="thumb(url)"
+        :src="thumbUrl(url)"
         :alt="`${label} ${i + 1}`"
         class="object-cover"
         :style="{
@@ -47,6 +47,7 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
+import { thumbUrl } from "@/lib/uploads";
 import ImageLightbox from "./ImageLightbox.vue";
 
 const props = withDefaults(
@@ -70,10 +71,5 @@ const viewerIndex = ref(0);
 function open(i: number) {
   viewerIndex.value = i;
   viewerOpen.value = true;
-}
-
-/** Vignette servie par le serveur pour les envois ; image telle quelle sinon. */
-function thumb(url: string): string {
-  return url.startsWith("/api/v1/uploads/") ? `${url}?w=240` : url;
 }
 </script>

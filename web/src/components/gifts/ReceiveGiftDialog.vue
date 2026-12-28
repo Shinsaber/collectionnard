@@ -43,7 +43,7 @@
           {{ t("gifts.owner.attributes") }}
         </h3>
         <DynamicForm
-          :key="target"
+          :key="targetType?.id"
           ref="formRef"
           v-model="attributes"
           :schema="targetSchema"
@@ -65,7 +65,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { collectionApi, giftApi } from "@/api/client";
 import { useLang } from "@/composables/useLang";
@@ -126,10 +126,16 @@ const targets = computed(() => {
         Number(isLendable(a.collection_type?.attributes_schema)),
     );
 });
+const targetType = computed(
+  () => collections.value.find((c) => c.id === target.value)?.collection_type,
+);
 const targetSchema = computed(
-  () =>
-    collections.value.find((c) => c.id === target.value)?.collection_type
-      ?.attributes_schema as Schema | undefined,
+  () => targetType.value?.attributes_schema as Schema | undefined,
+);
+// Les détails saisis suivent d'une collection à l'autre du même type ; un autre type les refuserait (audit Q-041).
+watch(
+  () => targetType.value?.id,
+  () => (attributes.value = {}),
 );
 
 // Sans mes collections, rien ne se valide : seul « le retirer » resterait proposé (audit U-027).

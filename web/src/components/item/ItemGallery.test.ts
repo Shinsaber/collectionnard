@@ -39,9 +39,9 @@ describe("ItemGallery", () => {
     expect(tabs).toEqual(["Bannière(0)", "Affiche(2)", "Capture d'écran(1)"]);
     const images = w.findAll('[data-test="gallery-image"]');
     expect(images.map((b) => b.find("img").attributes("src"))).toEqual([
-      "/api/v1/uploads/p1.jpg",
-      "/api/v1/uploads/p2.jpg",
-      "/api/v1/uploads/s1.jpg",
+      "/api/v1/uploads/p1.jpg?w=240",
+      "/api/v1/uploads/p2.jpg?w=240",
+      "/api/v1/uploads/s1.jpg?w=240",
     ]);
     expect(images[1]!.attributes("aria-label")).toBe("Agrandir : Affiche 2");
     // Seule l'image par défaut porte le badge.

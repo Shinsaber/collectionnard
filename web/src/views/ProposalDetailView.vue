@@ -251,13 +251,16 @@ const {
     metaTypes.loadItemTypes(),
     metaTypes.loadRelationTypes(),
   ]);
-  proposal.value = p;
-  payload.value = p.payload ? structuredClone(p.payload) : null;
-  choices.value = {};
-  conflicts.value =
-    canModerate.value && p.kind === "catalog"
-      ? await proposalApi.conflicts(p.id)
-      : [];
+  return async () => {
+    proposal.value = p;
+    payload.value = p.payload ? structuredClone(p.payload) : null;
+    choices.value = {};
+    const found =
+      canModerate.value && p.kind === "catalog"
+        ? await proposalApi.conflicts(p.id)
+        : [];
+    if (proposal.value?.id === p.id) conflicts.value = found;
+  };
 });
 
 /** Contenu corrigé (par l'auteur ou un modérateur) ou commentaire de décision, pas encore envoyés. */

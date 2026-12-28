@@ -48,9 +48,11 @@ export function useCollectionLots(
   /** Page de lots : son échec se dit à la place de la liste, pas des lots d'autres critères (audit U-027). */
   const { error, load: loadList } = useLoad(() => list.load());
 
-  async function load() {
-    if (grouping.current.value) version.value++;
-    else await loadList();
+  /** Vrai si une page de lots vient de s'afficher (pas en vue regroupée, ni après un échec). */
+  async function load(): Promise<boolean> {
+    if (!grouping.current.value) return loadList();
+    version.value++;
+    return false;
   }
 
   /** Sans les choix de regroupement, la liste simple reste lisible. */
@@ -71,8 +73,8 @@ export function useCollectionLots(
   function onFilter() {
     url.write();
     list.goToPage(1);
-    void load().then(() => {
-      if (!grouping.current.value && !error.value)
+    void load().then((shown) => {
+      if (shown && !grouping.current.value)
         announce(t("collections.toolbar.results", list.total.value));
     });
   }

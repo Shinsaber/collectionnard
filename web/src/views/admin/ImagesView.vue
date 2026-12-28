@@ -61,7 +61,7 @@
             class="flex flex-col gap-1"
           >
             <img
-              :src="`/api/v1/uploads/${f.filename}`"
+              :src="thumbUrl(uploadUrl(f.filename))"
               :alt="f.filename"
               loading="lazy"
               class="aspect-square w-full rounded-lg bg-soft object-cover shadow-cover"
@@ -94,6 +94,7 @@ import { useLang } from "@/composables/useLang";
 import { useNotify } from "@/composables/useNotify";
 import { useConfirmDialog } from "@/composables/useConfirmDialog";
 import { formatBytes } from "@/lib/format";
+import { thumbUrl, uploadUrl } from "@/lib/uploads";
 import PageHeader from "@/components/common/PageHeader.vue";
 import type { UploadPurgeReport } from "@/api/types";
 

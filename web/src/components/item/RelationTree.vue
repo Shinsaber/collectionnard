@@ -180,6 +180,12 @@
               <i class="pi pi-spin pi-spinner mr-1" aria-hidden="true"></i>
               {{ t("common.loading") }}
             </p>
+            <LoadError
+              v-else-if="errors[rel.id]"
+              inset
+              :error="errors[rel.id]"
+              @retry="read(rel)"
+            />
             <p
               v-else-if="!children[rel.id]?.length"
               class="py-2 text-xs italic text-muted"
@@ -215,6 +221,7 @@ import { ref, computed, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { itemApi } from "@/api/client";
 import { useLang } from "@/composables/useLang";
+import { useLatest } from "@/composables/useLatest";
 import { useNotify } from "@/composables/useNotify";
 import { useSubRelations } from "@/composables/useSubRelations";
 import {
@@ -228,6 +235,7 @@ import {
   typeTitle,
   type Schema,
 } from "@/lib/schema";
+import LoadError from "@/components/common/LoadError.vue";
 import ItemCover from "./ItemCover.vue";
 import RelationCollectionsBadge from "./RelationCollectionsBadge.vue";
 import type { RelatedCollection, Item, ItemRelation } from "@/api/types";
@@ -258,23 +266,27 @@ const { t } = useI18n();
 const { lang } = useLang();
 const { notifyError } = useNotify();
 // Sous-relations dépliées à la demande, avec ce qui dépasse la page (composables/useSubRelations).
-const { expanded, loading, children, more, toggle } = useSubRelations({
+const sub = useSubRelations({
   contextItemId: () => props.contextItemId,
   linkedId: (rel) => linkedId(rel),
   maxDepth: () => props.maxDepth,
 });
+const { expanded, loading, errors, children, more, toggle, read } = sub;
 
 // Items liés présents dans mes collections (pastille) : une requête par niveau affiché, relancée
 // quand la liste change (relation ajoutée ou supprimée).
 const collectedIn = ref(new Map<string, RelatedCollection[]>());
+const beginCollected = useLatest();
 watch(
   () => [props.contextItemId, props.relations] as const,
   async ([id]) => {
+    const isLast = beginCollected();
     try {
       const rows = await itemApi.relatedCollections(id);
+      if (!isLast()) return;
       collectedIn.value = new Map(rows.map((r) => [r.item_id, r.collections]));
     } catch (e) {
-      notifyError(e, t("items.relations.collectionsUnavailable"));
+      if (isLast()) notifyError(e, t("items.relations.collectionsUnavailable"));
     }
   },
   { immediate: true },

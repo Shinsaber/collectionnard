@@ -276,12 +276,15 @@ const { loading, error, load } = useLoad(async () => {
     page: page.value,
     per_page: PER_PAGE,
   });
-  comments.value = res.data;
-  total.value = res.total;
-  emit(
-    "count",
-    res.data.filter((c) => !c.hidden_at && !c.deleted_at && !c.blocked).length,
-  );
+  return () => {
+    comments.value = res.data;
+    total.value = res.total;
+    emit(
+      "count",
+      res.data.filter((c) => !c.hidden_at && !c.deleted_at && !c.blocked)
+        .length,
+    );
+  };
 });
 
 async function send() {

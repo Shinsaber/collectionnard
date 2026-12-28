@@ -3,7 +3,7 @@ import {
   loadCoverSettings,
   planEviction,
   saveCoverSettings,
-  thumbUrl,
+  coverThumb,
   wantedThumbs,
 } from "./offlineCovers";
 import type { OfflineSnapshot } from "@/api/types";
@@ -36,10 +36,10 @@ describe("couvertures hors ligne", () => {
 
   it("ne garde que les vignettes des images envoyées sur le serveur", () => {
     expect(
-      thumbUrl(gallery, { images: { cover: ["/api/v1/uploads/a.jpg"] } }),
+      coverThumb(gallery, { images: { cover: ["/api/v1/uploads/a.jpg"] } }),
     ).toBe("/api/v1/uploads/a.jpg?w=240");
     expect(
-      thumbUrl(gallery, { images: { cover: ["https://ext/a.jpg"] } }),
+      coverThumb(gallery, { images: { cover: ["https://ext/a.jpg"] } }),
     ).toBe("");
     const snap = {
       item_types: [{ id: "t", attributes_schema: gallery }],

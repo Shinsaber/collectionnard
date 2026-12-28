@@ -166,9 +166,11 @@ const { loading, error, load } = useLoad(async () => {
     page: page.value,
     per_page: PER_PAGE,
   });
-  articles.value = res.data;
-  total.value = res.total;
-  emit("count", res.total);
+  return () => {
+    articles.value = res.data;
+    total.value = res.total;
+    emit("count", res.total);
+  };
 });
 
 function startNew() {

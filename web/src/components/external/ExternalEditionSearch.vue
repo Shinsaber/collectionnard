@@ -4,7 +4,7 @@
       {{ t(`admin.external.connectors.${connector}.editionTitle`) }}
     </h3>
     <form class="btn-row flex flex-wrap gap-2 mb-3" @submit.prevent="search">
-      <ElRadioGroup v-model="mode" size="small" @change="hits = null">
+      <ElRadioGroup v-model="mode" size="small" @change="clear">
         <ElRadioButton value="title">{{
           t("admin.external.edition.byTitle")
         }}</ElRadioButton>
@@ -88,8 +88,9 @@
         }}
       </span>
     </p>
+    <LoadError v-if="error" inset :error="error" @retry="find()" />
     <ElTable
-      v-if="hits"
+      v-else-if="hits"
       :data="shownHits"
       size="small"
       row-key="id"
@@ -185,8 +186,9 @@ import { languageName } from "@/lib/schema";
 import { externalApi } from "@/api/client";
 import { useAnnounce } from "@/composables/useAnnounce";
 import { MOBILE_QUERY, useMediaQuery } from "@/composables/useMediaQuery";
-import { useNotify } from "@/composables/useNotify";
+import { useLoad } from "@/composables/useLoad";
 import type { ExternalEditionHit } from "@/api/types";
+import LoadError from "@/components/common/LoadError.vue";
 import RemovableTag from "@/components/common/RemovableTag.vue";
 import ScanButton from "@/components/common/ScanButton.vue";
 
@@ -211,7 +213,6 @@ const emit = defineEmits<{
 
 const { t } = useI18n();
 const { lang } = useLang();
-const { notifyError } = useNotify();
 const { announce } = useAnnounce();
 const inputId = useId();
 const isMobile = useMediaQuery(MOBILE_QUERY);
@@ -220,7 +221,28 @@ const full = computed(() => props.modelValue.length >= MAX);
 const mode = ref<"title" | "code">("title");
 const query = ref("");
 const hits = ref<ExternalEditionHit[] | null>(null);
-const loading = ref(false);
+
+type Search = Parameters<typeof externalApi.searchEditions>[1];
+let asked: Search | null = null;
+// Une seule recherche à la fois, par œuvre, par titre ou par code : la dernière demandée l'emporte (audit Q-040).
+const { loading, error, load, cancel } = useLoad(
+  async (search: Search) => {
+    const found = await externalApi.searchEditions(props.connector, search);
+    return () => (hits.value = found);
+  },
+  { idle: true, onFail: () => (hits.value = null) },
+);
+/** Sans argument, refait la dernière recherche (« Réessayer »). */
+async function find(search = asked) {
+  if (!search) return;
+  asked = search;
+  await load(search);
+}
+/** Autre façon de chercher : ni les résultats d'avant, ni ceux qui arriveraient encore. */
+function clear() {
+  cancel();
+  hits.value = null;
+}
 
 watch(
   () => props.suggestion,
@@ -236,17 +258,10 @@ watch(
 // Œuvre choisie : toutes ses éditions (roman : notice d'œuvre BnF ; album : parutions MusicBrainz), sans saisie.
 watch(
   () => [props.work, props.byWork] as const,
-  async ([work, byWork]) => {
+  ([work, byWork]) => {
     if (!work || !byWork) return;
     if (props.suggestion) query.value = props.suggestion;
-    loading.value = true;
-    try {
-      hits.value = await externalApi.searchEditions(props.connector, { work });
-    } catch (e) {
-      notifyError(e, t("admin.external.searchFailed"));
-    } finally {
-      loading.value = false;
-    }
+    void find({ work });
   },
   { immediate: true },
 );
@@ -295,26 +310,13 @@ watch(hits, (list) => {
 async function search() {
   const q = query.value.trim();
   if (q.length < 2) return;
-  loading.value = true;
-  try {
-    hits.value = await externalApi.searchEditions(
-      props.connector,
-      mode.value === "title"
-        ? { q }
-        : props.code === "barcode"
-          ? { barcode: q }
-          : { isbn: q },
-    );
-  } catch (e) {
-    notifyError(e, t("admin.external.searchFailed"));
-  } finally {
-    loading.value = false;
-  }
+  if (mode.value === "title") await find({ q });
+  else await find(props.code === "barcode" ? { barcode: q } : { isbn: q });
 }
 
 function onScanned(code: string) {
   mode.value = "code";
-  hits.value = null;
+  clear();
   query.value = code;
   void search();
 }

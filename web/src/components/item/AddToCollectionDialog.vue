@@ -42,6 +42,7 @@
             >{{ t("items.addToCollection.contextAttributes") }}</span
           >
           <DynamicForm
+            :key="selectedType?.id"
             ref="formRef"
             :schema="selectedSchema"
             :model-value="attrs"
@@ -133,14 +134,19 @@ const availableCollections = computed(() =>
   collections.value.filter((c) => acceptsType(c, props.item.item_type_id)),
 );
 
-const selectedSchema = computed(() => {
-  const col = collections.value.find(
-    (c) => c.id === selectedCollectionId.value,
-  );
-  return (
-    (col?.collection_type?.attributes_schema as Schema | undefined) ?? null
-  );
-});
+const selectedType = computed(
+  () =>
+    collections.value.find((c) => c.id === selectedCollectionId.value)
+      ?.collection_type,
+);
+const selectedSchema = computed(
+  () => (selectedType.value?.attributes_schema as Schema | undefined) ?? null,
+);
+// Les détails saisis suivent d'une collection à l'autre du même type ; un autre type les refuserait (audit Q-041).
+watch(
+  () => selectedType.value?.id,
+  () => (attrs.value = {}),
+);
 
 const { loading, error, load } = useLoad(async () => {
   collections.value = [];

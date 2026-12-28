@@ -40,7 +40,15 @@ leurs sauvegardes ne se restaurent pas ([exploitation](exploitation.md), § 6).
     provoque plus d'erreur du serveur ;
   - une image publiée contient toujours les derniers correctifs d'Alpine, et se réanalyse chaque semaine ; l'essai de
     restauration échoue sur une archive illisible ; une image demandée pendant un redémarrage ne reste plus cassée dans
-    le navigateur ; `docker-compose.yml` n'écoute que sur la machine (`WEB_PORT` pour l'ouvrir).
+    le navigateur ; `docker-compose.yml` n'écoute que sur la machine (`WEB_PORT` pour l'ouvrir) ;
+  - « Quitter » quitte vraiment une page ouverte directement, et appuyer plusieurs fois sur « retour » devant la question
+    garde la page et son adresse ;
+  - sur un réseau lent, une liste, une fiche ou une recherche n'affiche plus la réponse d'une demande précédente ;
+  - changer de type de collection dans « Ajouter à une collection » ou « Bien reçu » vide les détails saisis, que
+    l'autre type refusait ;
+  - les listes et les galeries chargent des vignettes au lieu des images d'origine ;
+  - les sous-relations, les amis d'un prêt, les éditions d'une source et les types de relation qui ne se chargent pas le
+    disent, avec « Réessayer ».
 - **Corrections** : une notice de film au format « 4/3 » ne fait plus échouer l'aperçu, ni une panne de TVmaze celui
   d'une série ; une société de jeux garde l'identifiant de sa notice BnF ; la session d'un compte supprimé perd son
   cookie au renouvellement ; une liste, un onglet ou un dialogue qui ne se charge pas le dit, avec « Réessayer », au

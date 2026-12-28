@@ -1,3 +1,4 @@
+import { slowly } from "../../../tests/slowApi";
 import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
 import ElementPlus from "element-plus";
 import { createPinia, setActivePinia } from "pinia";
@@ -172,5 +173,22 @@ describe("ItemSearchPicker", () => {
     ).toContain("Recherche impossible");
     expect(radios(w)).toHaveLength(0);
     expect(status(w)).toBe("");
+  });
+
+  // Audit Q-040
+  it("ne montre que les résultats de la dernière recherche", async () => {
+    const w = await mountPicker();
+    const slow = slowly(api.list);
+    await search(w, "tin");
+    await search(w, "tintin");
+    await slow.answer(1, { data: [lotus], total: 1 });
+    await slow.answer(0, { data: [lotus, cigares], total: 2 });
+    expect(radios(w)).toHaveLength(1);
+    expect(status(w)).toBe("1 résultat pour « tintin »");
+    // Dialogue rouvert : la recherche d'avant ne revient pas.
+    await search(w, "tard");
+    await (w.vm as unknown as { reset: () => Promise<void> }).reset();
+    await slow.answer(2, { data: [cigares], total: 1 });
+    expect(radios(w)).toHaveLength(0);
   });
 });

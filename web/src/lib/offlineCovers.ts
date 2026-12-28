@@ -6,9 +6,9 @@
 import { defaultImage, type Schema } from "@/lib/schema";
 import { COVERS_CACHE, idbGet, idbSet, offlineGuard } from "@/lib/offlineDb";
 import { readStored, writeStored } from "@/lib/storage";
+import { isUpload, thumbUrl } from "@/lib/uploads";
 import type { OfflineSnapshot } from "@/api/types";
 
-export const THUMB_WIDTH = 240;
 export const COVER_LIMITS_MB = [20, 50, 100, 200] as const;
 const MB = 1024 * 1024;
 
@@ -38,12 +38,12 @@ export function saveCoverSettings(s: CoverSettings): void {
 }
 
 /** Vignette de l'image par défaut d'un item ; vide pour une image externe ou absente. */
-export function thumbUrl(
+export function coverThumb(
   schema: Schema | undefined,
   attributes: Record<string, unknown>,
 ): string {
   const url = defaultImage(schema, attributes);
-  return url.startsWith("/api/v1/uploads/") ? `${url}?w=${THUMB_WIDTH}` : "";
+  return isUpload(url) ? thumbUrl(url) : "";
 }
 
 /** Vignettes voulues pour la copie : une par item qui a une image envoyée sur le serveur. */
@@ -52,7 +52,7 @@ export function wantedThumbs(snap: OfflineSnapshot): string[] {
     snap.item_types.map((t) => [t.id, t.attributes_schema as Schema]),
   );
   const urls = snap.items
-    .map((i) => thumbUrl(schemas.get(i.item_type_id), i.attributes))
+    .map((i) => coverThumb(schemas.get(i.item_type_id), i.attributes))
     .filter(Boolean);
   return [...new Set(urls)];
 }

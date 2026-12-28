@@ -44,7 +44,12 @@ async function open() {
     global: {
       plugins: [ElementPlus],
       stubs: {
-        DynamicForm: { template: "<div />", methods: { validate: () => true } },
+        DynamicForm: {
+          name: "DynamicForm",
+          template: "<div />",
+          emits: ["update:modelValue"],
+          methods: { validate: () => true },
+        },
       },
     },
     attachTo: document.body,
@@ -130,6 +135,28 @@ describe("ReceiveGiftDialog", () => {
     await flushPromises();
     expect(api.receive).toHaveBeenCalledWith("wish", "g1", {
       collection_id: "possession",
+      attributes: {},
+    });
+    w.unmount();
+  });
+
+  // Audit Q-041 : les détails saisis pour une collection partaient avec la suivante, qui les refusait.
+  it("changer de type de collection vide les détails saisis", async () => {
+    const w = await open();
+    w.findComponent({ name: "DynamicForm" }).vm.$emit("update:modelValue", {
+      price: 12,
+    });
+    await flushPromises();
+    document
+      .querySelector<HTMLInputElement>(
+        '[data-test="receive-into-autre"] input',
+      )!
+      .click();
+    await flushPromises();
+    click('[data-test="receive-submit"]');
+    await flushPromises();
+    expect(api.receive).toHaveBeenCalledWith("wish", "g1", {
+      collection_id: "autre",
       attributes: {},
     });
     w.unmount();

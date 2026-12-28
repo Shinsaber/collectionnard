@@ -7,7 +7,14 @@
     @update:model-value="$emit('update:visible', $event)"
   >
     <div class="flex flex-col gap-4">
-      <div class="flex flex-col gap-1">
+      <!-- Sans les types, la liste vide ferait croire qu'aucune relation n'est possible (audit C-030). -->
+      <LoadError
+        v-if="typesError"
+        inset
+        :error="typesError"
+        @retry="loadTypes"
+      />
+      <div v-else class="flex flex-col gap-1">
         <label
           for="relation-type-select"
           class="text-sm font-medium text-ink"
@@ -112,12 +119,15 @@ import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { itemApi, relationApi } from "@/api/client";
 import { useLang } from "@/composables/useLang";
+import { useLatest } from "@/composables/useLatest";
+import { useLoad } from "@/composables/useLoad";
 import { useCloseGuard } from "@/composables/useCloseGuard";
 import { useNotify } from "@/composables/useNotify";
 import { useMetaTypes } from "@/stores/metaTypes";
 import { nextRankFrom } from "@/composables/useNextRank";
 import { itemLabel, sortKeys, typeTitle } from "@/lib/schema";
 import DynamicForm from "@/components/common/DynamicForm.vue";
+import LoadError from "@/components/common/LoadError.vue";
 import type { Item, ItemRelation } from "@/api/types";
 
 type Direction = "source" | "target";
@@ -189,9 +199,14 @@ const hasFields = computed(
   () => !!schema.value && Object.keys(schema.value.properties ?? {}).length > 0,
 );
 
+const { error: typesError, load: loadTypes } = useLoad(() =>
+  metaTypes.loadRelationTypes(),
+);
+const beginSearch = useLatest();
+
 watch(
   () => props.visible,
-  async (open) => {
+  (open) => {
     if (!open) return;
     relationTypeId.value = null;
     targetItemId.value = null;
@@ -199,11 +214,9 @@ watch(
     attrs.value = {};
     suggested = {};
     candidates.value = [];
-    try {
-      await metaTypes.loadRelationTypes();
-    } catch (e) {
-      notifyError(e, t("items.relationCreate.typesUnavailable"));
-    }
+    beginSearch(); // la recherche d'avant ne revient pas
+    searching.value = false;
+    loadTypes();
   },
 );
 
@@ -248,6 +261,8 @@ watch([relationType, direction, targetItemId], async ([rt, dir, target]) => {
 
 /** Items de « l'autre côté » de la relation, hors item courant et items déjà liés. */
 async function loadCandidates(search: string) {
+  const isLast = beginSearch(); // type, sens ou texte changé : la recherche en cours est dépassée (audit Q-040)
+  searching.value = false;
   const rt = relationType.value;
   if (!rt) return;
   const linkedTypeIds =
@@ -266,6 +281,7 @@ async function loadCandidates(search: string) {
         }),
       ),
     );
+    if (!isLast()) return;
     const alreadyLinked = new Set(
       props.relations
         .filter((r) => r.relation_type_id === rt.id)
@@ -278,9 +294,9 @@ async function loadCandidates(search: string) {
       .filter((i) => i.id !== props.item.id && !alreadyLinked.has(i.id))
       .map((i) => ({ ...i, _label: itemLabel(i, lang.value) }));
   } catch (e) {
-    notifyError(e, t("items.relationCreate.searchFailed"));
+    if (isLast()) notifyError(e, t("items.relationCreate.searchFailed"));
   } finally {
-    searching.value = false;
+    if (isLast()) searching.value = false;
   }
 }
 

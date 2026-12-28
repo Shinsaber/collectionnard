@@ -259,6 +259,7 @@ import { useAuthStore } from "@/stores/auth";
 import { useLang } from "@/composables/useLang";
 import { usePageTitle } from "@/composables/usePageTitle";
 import { useItemCollections } from "@/composables/useItemCollections";
+import { useLoad } from "@/composables/useLoad";
 import { useQueryState } from "@/composables/useQueryState";
 import {
   MOBILE_QUERY,
@@ -315,9 +316,6 @@ const {
 const mine = reactive(useItemCollections());
 // Notes du premier bloc et compteur des actualités (composables/useItemReviews).
 const reviews = reactive(useItemReviews());
-const loading = ref(true);
-/** Échec du chargement, montré à la place de la page (audit U-027). */
-const loadError = ref<unknown>(null);
 
 const editDialogVisible = ref(false);
 const addToCollectionVisible = ref(false);
@@ -371,24 +369,27 @@ const relationActions = reactive(
   ),
 );
 
-async function loadItem(id: string) {
-  loading.value = true;
-  loadError.value = null;
+// Un échec se montre à la place de la page (audit U-027) ; la réponse d'une fiche quittée se perd (Q-040).
+const {
+  loading,
+  error: loadError,
+  load: loadItem,
+} = useLoad(async (id: string) => {
   try {
     const [i] = await Promise.all([itemApi.get(id), fetchRelations(id)]);
-    item.value = i;
-    historyVersion.value++;
-    mine.load(id);
-    reviews.load(id);
+    return () => {
+      item.value = i;
+      historyVersion.value++;
+      mine.load(id);
+      reviews.load(id);
+    };
   } catch (e) {
     // Fiche fusionnée dans une autre : son ancienne adresse y mène.
     const kept = extractApiError(e).mergedInto;
-    if (kept) await router.replace(`/items/${kept}`);
-    else loadError.value = e;
-  } finally {
-    loading.value = false;
+    if (kept) return () => router.replace(`/items/${kept}`);
+    throw e;
   }
-}
+});
 
 onMounted(() => loadItem(props.id));
 watch(

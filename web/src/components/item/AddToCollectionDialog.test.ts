@@ -113,4 +113,36 @@ describe("AddToCollectionDialog (P7-1)", () => {
     await expectLoadErrorThenRetry(document.body, "Aucune ");
     expect(document.querySelectorAll('input[type="radio"]')).toHaveLength(2);
   });
+
+  // Audit Q-041 : le prix saisi pour une collection partait avec la suivante, qui le refusait.
+  it("changer de type de collection vide les détails saisis ; le même type les garde", async () => {
+    const other = { ...cards, id: "c3", name: "Mes doubles" } as Collection;
+    api.list.mockResolvedValue({ data: [cards, wishlist, other], total: 3 });
+    const w = await open();
+    await w.setProps({ memberships: [] });
+    const fill = async (id: string) => {
+      await choose(id);
+      w.findComponent({ name: "DynamicForm" }).vm.$emit("update:modelValue", {
+        condition: "good",
+      });
+      await flushPromises();
+    };
+    await fill("c1");
+    await choose("c3");
+    await submit();
+    expect(api.addItem).toHaveBeenLastCalledWith(
+      "c3",
+      expect.objectContaining({ attributes: { condition: "good" } }),
+    );
+    await w.setProps({ visible: false });
+    await w.setProps({ visible: true });
+    await flushPromises();
+    await fill("c1");
+    await choose("c2");
+    await submit();
+    expect(api.addItem).toHaveBeenLastCalledWith(
+      "c2",
+      expect.objectContaining({ attributes: {} }),
+    );
+  });
 });

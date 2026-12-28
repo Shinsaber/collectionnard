@@ -133,7 +133,7 @@ import OfflineItemRow from "@/components/offline/OfflineItemRow.vue";
 import OfflineCover from "@/components/offline/OfflineCover.vue";
 import OfflineCopyCard from "@/components/offline/OfflineCopyCard.vue";
 import OfflineCoversSettings from "@/components/offline/OfflineCoversSettings.vue";
-import { thumbUrl } from "@/lib/offlineCovers";
+import { coverThumb } from "@/lib/offlineCovers";
 import type { Schema } from "@/lib/schema";
 import type { OfflineRow } from "@/lib/offlineSearch";
 
@@ -185,7 +185,7 @@ const state = computed(() =>
 );
 
 function coverOf(row: OfflineRow): string {
-  return thumbUrl(
+  return coverThumb(
     row.item.item_type?.attributes_schema as Schema | undefined,
     row.item.attributes,
   );

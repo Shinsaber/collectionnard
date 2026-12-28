@@ -119,6 +119,7 @@ des champs, sans connaître le type. Le serveur valide de nouveau tout ce qu'il 
 | Validation d'un schéma, rang suivant | `useSchemaValidation`, `useNextRank` |
 | Relations d'une fiche | `useItemRelations`, `useRelationActions`, `useSubRelations`, `useParts` |
 | Chargement d'un bloc (attente, échec) | `useLoad`, avec `common/LoadError` |
+| Demandes concurrentes, seule la dernière compte | compris dans `useLoad` et `usePagination` ; sinon `useLatest` |
 | Lots d'une collection | `useCollectionLots`, `useGrouping`, `useLotSelection` |
 
 ## 4. Données, API et session
@@ -168,6 +169,11 @@ des champs, sans connaître le type. Le serveur valide de nouveau tout ce qu'il 
   « introuvable » sur un 404) à la place du contenu, jamais un toast suivi d'un état vide, qui ferait croire qu'il n'y a
   rien (U-027). `useLoad` porte l'attente et l'échec ; `inset` retire le fond et l'ombre dans une carte ou un dialogue.
   Un formulaire qui dépend du chargement ne s'ouvre pas et ne se valide pas en cas d'échec.
+- **Demandes concurrentes** : une réponse dépassée par une demande plus récente s'ignore, son échec aussi (Q-040). La
+  fonction donnée à `useLoad` **rend une fonction qui écrit** ce qu'elle a lu (`return () => (list.value = data)`),
+  appelée seulement si le chargement est encore le dernier. `load` de `usePagination` et de `useLoad` rend `true` quand
+  le résultat s'affiche : c'est la condition d'une annonce. Ailleurs, `useLatest`. Le test répond dans l'ordre inverse
+  (`tests/slowApi.ts`).
 - Le test d'un chargement passe par `tests/loadError.ts` : échec montré, état vide absent, « Réessayer » recharge.
 
 ## 5. Schémas, libellés et formulaires
@@ -227,7 +233,8 @@ des champs, sans connaître le type. Le serveur valide de nouveau tout ce qu'il 
   par le seul `RouterLink` (U-047).
 - **« Retour » du navigateur** ferme la fenêtre du dessus en cliquant son bouton de fermeture, donc avec sa confirmation
   (`lib/overlayBack.ts`, installé avant `createWebHistory`). Rien à faire pour `ElDialog`, `ElMessageBox` et
-  `ElDrawer` ; une fenêtre maison marque son bouton de `data-overlay-close`.
+  `ElDrawer` ; une fenêtre maison marque son bouton de `data-overlay-close`. Pendant la question de `useLeaveGuard`, une
+  navigation attend déjà : un retour ferme la question, et aucune entrée d'historique ne s'ajoute (Q-039).
 - Un `watch` sur plusieurs valeurs prend un **tableau de sources** : `watch([() => a, () => b])`. `watch(() => [a, b])`
   rend un tableau neuf à chaque rendu du parent et relit pour rien.
 
@@ -245,7 +252,9 @@ des champs, sans connaître le type. Le serveur valide de nouveau tout ce qu'il 
 - Un dialogue ouvert depuis un autre dialogue, un onglet ou une barre fixe prend `append-to-body` : sinon il reste dans
   le plan de son parent et son pied passe sous la barre d'onglets.
 - Les étapes d'un dialogue ou d'un import déplacent le focus sur le titre de la nouvelle étape.
-- Une réponse dépassée par un choix plus récent s'ignore (exemple : `item/ItemMergeDialog`).
+- Une réponse dépassée par un choix plus récent s'ignore (`useLatest`, § 4).
+- Une collection choisie dans un dialogue décide des détails à saisir : un autre **type** de collection les vide, le même
+  type les garde (Q-041).
 
 ## 8. Mise en page, Element Plus et identité graphique
 
@@ -402,6 +411,9 @@ des champs, sans connaître le type. Le serveur valide de nouveau tout ce qu'il 
 - **Recadrage** (`ImageCropDialog`) : étape « Redresser » (`PerspectiveEditor`, `lib/perspective.ts`, d'office pour une
   photo), puis cadre au ratio de la catégorie. Il est aussi proposé à la place d'un refus `strict`. Recadrer une image
   déjà envoyée ajoute une nouvelle image.
+- **Vignettes** : une image de liste ou de galerie passe par `thumbUrl` (`lib/uploads.ts`, seul à connaître
+  l'adresse des envois et la largeur servie) ; l'original reste à la visionneuse et à la grande couverture d'une fiche
+  (Q-042).
 - **Visionneuse** (`ImageLightbox`) : tout déclencheur porte l'`aria-label` `common.enlarge`. L'image ne sort jamais de
   l'écran (`lib/lightbox.ts`).
 - **Codes-barres** (`lib/barcode.ts`) : détecteur natif s'il lit l'EAN-13, sinon zxing en wasm servi par l'application.
@@ -485,7 +497,7 @@ npx prettier --write tests/fixtures/seed-schemas.json
 ### Couverture
 
 - Planchers dans `../scripts/coverage-floors.mjs`, en instructions / branches / fonctions / lignes : ensemble
-  86 / 85 / 79 / 89 %, `src/lib/**` 92 / 89 / 94 / 94 %. Ils ne baissent pas sans décision du mainteneur.
+  88 / 85 / 79 / 89 %, `src/lib/**` 94 / 91 / 94 / 96 %. Ils ne baissent pas sans décision du mainteneur.
 - `npm run test:coverage` les vérifie, puis lance le cliquet : une mesure qui dépasse son plancher de 2 points échoue.
   Le relever à l'entier sous la mesure, dans le même commit (Q-027).
 - Le fournisseur est **istanbul** : v8 compte pour zéro les fichiers qu'aucun test ne charge.

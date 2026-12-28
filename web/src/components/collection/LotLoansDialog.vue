@@ -97,7 +97,7 @@ function open() {
 
 const { loading, error, load } = useLoad(async () => {
   if (!props.lot) return;
-  await fetchPage();
+  if (!(await fetchPage())) return;
   // Dernier prêt de la page supprimé : on revient à la précédente.
   if (loans.value.length === 0 && page.value > 1) {
     goToPage(page.value - 1);

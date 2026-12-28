@@ -100,10 +100,11 @@ const { loading, error, load } = useLoad(async () => {
   into.value = "";
   lots.value = [];
   if (!props.lot) return;
-  lots.value = lotsIn(
+  const found = lotsIn(
     await itemApi.collections(props.lot.item_id),
     props.collectionId,
   );
+  return () => (lots.value = found);
 });
 
 async function merge() {

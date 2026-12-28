@@ -1,3 +1,5 @@
+import { expectLoadErrorThenRetry } from "../../../tests/loadError";
+import { slowly } from "../../../tests/slowApi";
 import { flushPromises, mount } from "@vue/test-utils";
 import ElementPlus from "element-plus";
 import { createPinia, setActivePinia } from "pinia";
@@ -310,13 +312,26 @@ describe("RelationCreateDialog", () => {
     w.unmount();
   });
 
-  it("signale des types de relation indisponibles", async () => {
-    api.relationTypes.mockRejectedValue(new Error("réseau"));
+  // Audit C-030 : l'échec laissait une liste de types vide, sous un message éphémère.
+  it("des types de relation qui ne se chargent pas : l'échec est dit, « Réessayer » recharge", async () => {
+    api.relationTypes.mockRejectedValueOnce(new Error("réseau"));
     const w = await openDialog();
-    expect(body().querySelector(".el-message--error")?.textContent).toContain(
-      "Types de relation indisponibles",
-    );
-    expect(optionTexts()).toEqual([]);
+    expect(body().querySelector("#relation-type-select")).toBeNull();
+    await expectLoadErrorThenRetry(body(), "Type de relation");
+    expect(optionTexts()).toContain("Contient le tome");
+    w.unmount();
+  });
+
+  // Audit Q-040
+  it("ne propose que les items du dernier type de relation choisi", async () => {
+    const w = await openDialog();
+    const slow = slowly(api.items);
+    await pick("Contient le tome");
+    await pick("Crédits");
+    await slow.answer(1, page([goscinny]));
+    await slow.answer(0, page([vol1]));
+    expect(optionTexts().join()).toContain("Goscinny");
+    expect(optionTexts().join()).not.toContain("Astérix le Gaulois");
     w.unmount();
   });
 

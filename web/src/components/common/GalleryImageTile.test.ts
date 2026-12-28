@@ -23,6 +23,7 @@ describe("GalleryImageTile", () => {
   it("nomme ses actions par le rang et la catégorie de l'image", async () => {
     const w = mountTile();
     expect(w.get("img").attributes("alt")).toBe("Affiche 2");
+    expect(w.get("img").attributes("src")).toBe("/api/v1/uploads/a.jpg?w=240");
     expect(w.get('[data-test="gallery-remove"]').attributes("aria-label")).toBe(
       "Supprimer l'image 2 de Affiche",
     );

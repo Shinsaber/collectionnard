@@ -1,4 +1,4 @@
-import type { Router } from "vue-router";
+import type { RouteLocationNormalized, Router } from "vue-router";
 
 /**
  * Bouton « retour » du navigateur et fenêtres ouvertes (version 1.0, lot 8) : tant qu'un dialogue, un volet, une
@@ -46,9 +46,12 @@ export function installOverlayBack() {
   let position = entryPosition();
   let restoring = false;
   let router: Router | null = null;
+  // Navigation en attente d'un garde (« Quitter sans enregistrer ? ») et rang de l'entrée qu'elle a laissée affichée :
+  // après un retour, c'est déjà celle de la page demandée, que le routeur quittera lui-même s'il renonce (audit Q-039).
+  let pending: { to: RouteLocationNormalized; position: number } | null = null;
 
   function onPopState(event: PopStateEvent) {
-    const delta = entryPosition() - position;
+    const delta = entryPosition() - (pending?.position ?? position);
     if (!restoring && (delta === 0 || !topOverlayClose())) return;
     event.stopImmediatePropagation();
     // L'historique est remis en place d'abord, la fenêtre fermée ensuite : sa fermeture peut changer l'adresse.
@@ -60,7 +63,8 @@ export function installOverlayBack() {
   // Première entrée de l'onglet (lien ouvert, application installée) : un retour quitterait l'application sans que
   // rien puisse l'arrêter. La fenêtre qui s'ouvre prend le focus : on ajoute alors une entrée à la même adresse.
   function onFocusIn() {
-    if (!router || window.history.state?.back !== null) return;
+    // Pas pendant une navigation en attente : cette entrée l'annulerait, et « Quitter » ne quitterait rien.
+    if (!router || pending || window.history.state?.back !== null) return;
     if (!topOverlayClose()) return;
     const { path, query, hash } = router.currentRoute.value;
     void router.push({ path, query, hash, force: true });
@@ -72,8 +76,16 @@ export function installOverlayBack() {
   return {
     attach(r: Router) {
       router = r;
-      r.afterEach((_to, _from, failure) => {
+      // Branché avant les gardes des pages, donc averti avant leurs questions.
+      r.beforeEach((to) => {
+        pending = { to, position: entryPosition() };
+      });
+      r.afterEach((to, _from, failure) => {
+        if (pending?.to === to) pending = null;
         if (!failure) position = entryPosition();
+      });
+      r.onError((_error, to) => {
+        if (pending?.to === to) pending = null;
       });
     },
     dispose() {

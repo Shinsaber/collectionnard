@@ -195,4 +195,35 @@ test.describe("profil modifié, non enregistré", () => {
     await boite.getByRole("button", { name: "Quitter" }).click();
     await expect(page).toHaveURL(/\/items/);
   });
+
+  // Audit Q-039 : depuis une page ouverte directement, « Quitter » restait sur place ; retour après retour, l'adresse
+  // devenait celle d'une autre page.
+  test("« Quitter » quitte une page ouverte directement ; les retours répétés gardent la page", async ({
+    page,
+  }) => {
+    await connecter(page, "shinsaber");
+    const nom = page.locator('[data-test="profile-form"] input[id$="-name"]');
+    const boite = page.locator(".el-message-box");
+    const retour = () => page.evaluate(() => window.history.back());
+
+    await page.goto("/profile");
+    await nom.fill("Nom jamais enregistré");
+    await page.locator('a[href="/items"]:visible').first().click();
+    await boite.getByRole("button", { name: "Quitter" }).click();
+    await expect(page).toHaveURL(/\/items/);
+
+    await page.locator('a[href="/profile"]:visible').first().click();
+    await nom.fill("Nom jamais enregistré");
+    for (let i = 0; i < 2; i++) {
+      await retour();
+      await expect(boite).toContainText("Quitter sans enregistrer");
+      await retour();
+      await expect(boite).toHaveCount(0);
+      await expect(page).toHaveURL(/\/profile/);
+      await expect(nom).toHaveValue("Nom jamais enregistré");
+    }
+    await retour();
+    await boite.getByRole("button", { name: "Quitter" }).click();
+    await expect(page).toHaveURL(/\/items/);
+  });
 });

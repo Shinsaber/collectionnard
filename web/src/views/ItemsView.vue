@@ -339,7 +339,7 @@ function load() {
   loadError.value = null;
   pag
     .load(toParams(state.value))
-    .then(() => announce(t("items.list.count", total.value)))
+    .then((ok) => ok && announce(t("items.list.count", total.value)))
     .catch((e) => (loadError.value = e));
 }
 

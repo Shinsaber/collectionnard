@@ -26,7 +26,14 @@
           <ElRadio value="friend">{{ t("loans.friend") }}</ElRadio>
           <ElRadio value="name">{{ t("loans.name") }}</ElRadio>
         </ElRadioGroup>
-        <template v-if="mode === 'friend'">
+        <!-- L'échec ne passe pas pour « pas encore d'amis » ; un simple nom reste possible (audit C-030). -->
+        <LoadError
+          v-if="mode === 'friend' && friendsError"
+          inset
+          :error="friendsError"
+          @retry="loadFriends"
+        />
+        <template v-else-if="mode === 'friend'">
           <ElSelect
             v-model="friend"
             filterable
@@ -138,8 +145,10 @@ import { useI18n } from "vue-i18n";
 import { friendApi, loanApi } from "@/api/client";
 import { useCloseGuard } from "@/composables/useCloseGuard";
 import { useDirty } from "@/composables/useDirty";
+import { useLoad } from "@/composables/useLoad";
 import { useNotify } from "@/composables/useNotify";
 import { availableCopies, today } from "@/lib/loans";
+import LoadError from "@/components/common/LoadError.vue";
 import type { CollectionItem, Friendship } from "@/api/types";
 
 const props = defineProps<{
@@ -157,7 +166,6 @@ const uid = useId();
 
 const mode = ref<"friend" | "name">("friend");
 const friends = ref<Friendship[]>([]);
-const loadingFriends = ref(false);
 const friend = ref("");
 const name = ref("");
 const quantity = ref(1);
@@ -188,21 +196,25 @@ const ready = computed(
     (mode.value === "friend" ? !!friend.value : !!name.value.trim()),
 );
 
-async function reset() {
+const {
+  loading: loadingFriends,
+  error: friendsError,
+  load: loadFriends,
+} = useLoad(async () => {
+  const { data } = await friendApi.list({ per_page: 100 });
+  return () => {
+    friends.value = data;
+    mode.value = data.length ? "friend" : "name";
+  };
+});
+
+function reset() {
   friend.value = name.value = note.value = "";
   quantity.value = 1;
   lentAt.value = today();
   dueAt.value = "";
   markClean();
-  loadingFriends.value = true;
-  try {
-    friends.value = (await friendApi.list({ per_page: 100 })).data;
-    mode.value = friends.value.length ? "friend" : "name";
-  } catch (e) {
-    notifyError(e);
-  } finally {
-    loadingFriends.value = false;
-  }
+  loadFriends();
 }
 
 async function submit() {

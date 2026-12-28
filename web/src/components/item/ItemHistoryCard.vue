@@ -244,7 +244,7 @@ const { error, load } = useLoad(async () => {
     metaTypes.loadRelationTypes(),
     metaTypes.loadItemTypes(),
   ]);
-  history.value = h;
+  return () => (history.value = h);
 });
 
 async function revert(e: HistoryEntry) {

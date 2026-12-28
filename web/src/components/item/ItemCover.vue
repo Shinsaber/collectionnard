@@ -29,6 +29,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { defaultImage, type Schema } from "@/lib/schema";
+import { THUMB_MAX_CSS_WIDTH, thumbUrl } from "@/lib/uploads";
 import type { Item } from "@/api/types";
 
 const props = withDefaults(
@@ -43,12 +44,14 @@ const props = withDefaults(
   { width: 40, ratio: "2 / 3", alt: undefined },
 );
 
-const src = computed(() =>
-  defaultImage(
+/** La vignette dans les listes, l'original en grand (audit Q-042). */
+const src = computed(() => {
+  const url = defaultImage(
     props.item.item_type?.attributes_schema as Schema | undefined,
     props.item.attributes,
-  ),
-);
+  );
+  return props.width > THUMB_MAX_CSS_WIDTH ? url : thumbUrl(url);
+});
 
 /** Deux premières lettres significatives du titre (« 3. Lost fragment » → « LF »), sans la langue ni la variante qui suivent « · ». */
 const initials = computed(() =>

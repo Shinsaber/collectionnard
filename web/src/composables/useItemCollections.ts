@@ -10,14 +10,13 @@ export function useItemCollections() {
   const memberships = ref<ItemCollectionMembership[]>([]);
   const count = computed(() => collectionCount(memberships.value));
 
-  const { error, load } = useLoad(async (itemId: string) => {
-    try {
-      memberships.value = await itemApi.collections(itemId);
-    } catch (e) {
-      memberships.value = [];
-      throw e;
-    }
-  });
+  const { error, load } = useLoad(
+    async (itemId: string) => {
+      const list = await itemApi.collections(itemId);
+      return () => (memberships.value = list);
+    },
+    { onFail: () => (memberships.value = []) },
+  );
 
   return { memberships, count, error, load };
 }

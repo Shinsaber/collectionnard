@@ -98,8 +98,10 @@ const { loading, error, load } = useLoad(async () => {
     page: page.value,
     per_page: PER_PAGE,
   });
-  comments.value = res.data;
-  total.value = res.total;
+  return () => {
+    comments.value = res.data;
+    total.value = res.total;
+  };
 });
 
 async function send() {

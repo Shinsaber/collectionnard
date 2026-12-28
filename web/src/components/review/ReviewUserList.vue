@@ -73,8 +73,10 @@ const page = ref(1);
 
 const { loading, error, load } = useLoad(async () => {
   const res = await props.fetch({ page: page.value, per_page: PER_PAGE });
-  reviews.value = res.data;
-  total.value = res.total;
+  return () => {
+    reviews.value = res.data;
+    total.value = res.total;
+  };
 });
 
 function onPage(p: number) {

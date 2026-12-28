@@ -92,8 +92,8 @@ describe("ImagesView", () => {
     expect(w.text()).toContain("Celles de moins de 48 h sont conservées");
     const imgs = w.findAll("li img");
     expect(imgs.map((i) => i.attributes("src"))).toEqual([
-      "/api/v1/uploads/3f2a.jpg",
-      "/api/v1/uploads/9c1b.png",
+      "/api/v1/uploads/3f2a.jpg?w=240",
+      "/api/v1/uploads/9c1b.png?w=240",
     ]);
     expect(imgs.map((i) => i.attributes("alt"))).toEqual([
       "3f2a.jpg",

@@ -25,6 +25,7 @@
 // Avatar d'un compte : l'image envoyée (vignette), sinon l'initiale du nom affiché.
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
+import { isUpload, thumbUrl } from "@/lib/uploads";
 
 const props = withDefaults(
   defineProps<{
@@ -39,9 +40,9 @@ const name = computed(
   () => props.user?.display_name || props.user?.username || "",
 );
 const initial = computed(() => name.value.charAt(0).toUpperCase() || "?");
-/** Vignette de 240 px servie par le serveur (seule largeur permise : thumbWidths). */
+/** Une adresse externe n'est pas chargée : seule une image envoyée ici sert d'avatar. */
 const src = computed(() => {
   const a = props.user?.avatar;
-  return a && a.startsWith("/api/v1/uploads/") ? `${a}?w=240` : "";
+  return a && isUpload(a) ? thumbUrl(a) : "";
 });
 </script>

@@ -1,3 +1,4 @@
+import { slowly } from "../../tests/slowApi";
 import { describe, expect, it, vi } from "vitest";
 import { usePagination } from "./usePagination";
 import type { PaginatedResponse } from "@/api/types";
@@ -47,5 +48,29 @@ describe("usePagination", () => {
 
     await expect(p.load()).rejects.toThrow("réseau");
     expect(p.loading.value).toBe(false);
+  });
+
+  // Audit Q-040 : la réponse la plus lente écrasait celle des derniers critères.
+  it("garde la réponse de la dernière demande, quel que soit l'ordre d'arrivée", async () => {
+    const fetchFn = vi.fn();
+    const api = slowly(fetchFn);
+    const p = usePagination<string>(fetchFn);
+    const old = p.load({ search: "a" });
+    void p.load({ search: "ab" });
+    await api.answer(1, response(["récent"], 1));
+    expect(p.loading.value).toBe(false);
+    await api.answer(0, response(["ancien"], 40));
+    expect(await old).toBe(false);
+    expect(p.data.value).toEqual(["récent"]);
+    expect(p.total.value).toBe(1);
+
+    // L'échec d'une demande dépassée ne se dit pas, et n'arrête pas l'attente de la suivante.
+    const lost = p.load({ search: "abc" });
+    void p.load({ search: "abcd" });
+    await api.fail(2);
+    await expect(lost).resolves.toBe(false);
+    expect(p.loading.value).toBe(true);
+    await api.answer(3, response(["dernier"], 1));
+    expect(p.data.value).toEqual(["dernier"]);
   });
 });

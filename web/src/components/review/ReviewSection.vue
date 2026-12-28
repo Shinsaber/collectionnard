@@ -246,8 +246,10 @@ const {
     lang: myLangOnly.value ? lang.value : undefined,
     context_item_id: contextFilter.value ?? undefined,
   });
-  reviews.value = res.data;
-  total.value = res.total;
+  return () => {
+    reviews.value = res.data;
+    total.value = res.total;
+  };
 });
 
 function reload() {
@@ -266,7 +268,8 @@ const {
   load: loadMine,
 } = useLoad(async () => {
   mine.value = null;
-  mine.value = await reviewApi.mine(props.itemId);
+  const own = await reviewApi.mine(props.itemId);
+  return () => (mine.value = own);
 });
 
 function onSaved(review: Review) {

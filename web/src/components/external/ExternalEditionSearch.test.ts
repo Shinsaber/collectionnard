@@ -1,3 +1,5 @@
+import { expectLoadErrorThenRetry } from "../../../tests/loadError";
+import { slowly } from "../../../tests/slowApi";
 import { flushPromises, mount } from "@vue/test-utils";
 import ElementPlus from "element-plus";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -307,13 +309,41 @@ describe("ExternalEditionSearch", () => {
     );
   });
 
-  it("signale une recherche en échec", async () => {
-    api.searchEditions.mockRejectedValue(new Error("502"));
+  // Audit C-030 : l'échec ne laissait rien à l'écran, sous un message éphémère.
+  it("une recherche en échec se dit à la place des éditions, « Réessayer » la refait", async () => {
+    api.searchEditions
+      .mockRejectedValueOnce(new Error("502"))
+      .mockResolvedValue([glenat]);
     const w = await mountSearch();
     await search(w, "dragon ball");
-    expect(document.body.querySelector(".el-message")?.textContent).toContain(
-      "Recherche impossible",
-    );
     expect(w.find('[data-test="edition-hits"]').exists()).toBe(false);
+    await expectLoadErrorThenRetry(w.element, "Aucune édition trouvée");
+    expect(api.searchEditions).toHaveBeenLastCalledWith("bd-manga", {
+      q: "dragon ball",
+    });
+    expect(rows(w)).toHaveLength(1);
+  });
+
+  // Audit Q-040 : les éditions de l'œuvre A s'affichaient sous l'œuvre B.
+  it("ne montre que les éditions de la dernière œuvre choisie", async () => {
+    const slow = slowly(api.searchEditions);
+    const w = await mountSearch({
+      connector: "novels",
+      byWork: true,
+      work: "Q1",
+    });
+    await w.setProps({ work: "Q2" });
+    await slow.answer(1, [folio]);
+    await slow.answer(0, [glenat, perfect]);
+    expect(rows(w)).toHaveLength(1);
+    expect(rows(w)[0]!.text()).toContain("L'Étranger");
+    // Passé en recherche par code, une réponse tardive par titre ne revient pas.
+    await search(w, "étranger");
+    await w.findAll('input[type="radio"]')[1]!.setValue(true);
+    await slow.answer(2, [folio]);
+    expect(w.find('[data-test="edition-hits"]').exists()).toBe(false);
+    expect(w.find('button[type="submit"]').classes()).not.toContain(
+      "is-loading",
+    );
   });
 });

@@ -83,6 +83,7 @@ import { computed, ref, useId } from "vue";
 import { useI18n } from "vue-i18n";
 import { itemApi } from "@/api/client";
 import { useLang } from "@/composables/useLang";
+import { useLatest } from "@/composables/useLatest";
 import { useNotify } from "@/composables/useNotify";
 import { useMetaTypes } from "@/stores/metaTypes";
 import { itemLabel, typeTitle } from "@/lib/schema";
@@ -133,7 +134,10 @@ const status = computed(() => {
     : t("collections.add.foundAll", { n }, n);
 });
 
+const begin = useLatest();
+
 async function search() {
+  const isLast = begin();
   // Audit U-004 : chaque recherche repart de résultats neufs et sans choix.
   results.value = [];
   total.value = 0;
@@ -146,11 +150,12 @@ async function search() {
       per_page: PER_PAGE,
       ...(typeFilter.value ? { item_type_id: typeFilter.value } : {}),
     });
+    if (!isLast()) return; // une recherche plus récente est partie (audit Q-040)
     results.value = res.data.filter((i) => i.id !== props.excludeId);
     total.value = res.total - (res.data.length - results.value.length);
     searched.value = q;
   } catch (e) {
-    notifyError(e, t("collections.detail.searchFailed"));
+    if (isLast()) notifyError(e, t("collections.detail.searchFailed"));
   }
 }
 
@@ -162,6 +167,7 @@ function onScanned(code: string) {
 
 /** Ouverture du dialogue : recherche vide ou proposée (lancée d'office), premier type permis. */
 async function reset(initial = "") {
+  begin(); // la recherche d'avant ne revient pas
   text.value = initial;
   results.value = [];
   total.value = 0;

@@ -8,6 +8,7 @@ import { useLang } from "@/composables/useLang";
 import type { Item } from "@/api/types";
 import fixtures from "../../tests/fixtures/seed-schemas.json";
 import { answerConfirm } from "../../tests/messageBox";
+import { slowly } from "../../tests/slowApi";
 import ItemCollectionsCard from "@/components/item/ItemCollectionsCard.vue";
 import ItemDetailView from "./ItemDetailView.vue";
 
@@ -664,5 +665,47 @@ describe("ItemDetailView — actions sur les relations", () => {
     w.findComponent({ name: "RelationCreateDialog" }).vm.$emit("created");
     await flushPromises();
     expect(message("error")).toBe("Relations indisponibles");
+  });
+
+  // Audit Q-040 : la fiche A s'affichait sous l'adresse de B.
+  it("passée à une autre fiche, ignore la réponse tardive de la première", async () => {
+    const w = await mountDetail({ name: "Glénat" });
+    const slow = slowly(api.get);
+    await w.setProps({ id: "a" });
+    await w.setProps({ id: "b" });
+    await slow.answer(1, { ...item({ name: "Fiche B" }), id: "b" });
+    expect(w.get("h1").text()).toContain("Fiche B");
+    await slow.answer(0, { ...item({ name: "Fiche A" }), id: "a" });
+    expect(w.get("h1").text()).toContain("Fiche B");
+    expect(api.collections).not.toHaveBeenCalledWith("a");
+  });
+
+  it("garde les relations et les notes de la fiche affichée", async () => {
+    const w = await mountDetail({ name: "Glénat" });
+    const relation = (id: string) => ({
+      id,
+      relation_type_id: "rt",
+      source_item_id: "x",
+      target_item_id: "y",
+      attributes: {},
+    });
+    api.get.mockImplementation(async (id: string) => ({
+      ...item({ name: id }),
+      id,
+    }));
+    const slow = slowly(api.relations);
+    await w.setProps({ id: "a" });
+    await flushPromises();
+    await w.setProps({ id: "b" });
+    await flushPromises();
+    // Deux lectures par fiche : une page, et l'appartenance.
+    await slow.answer(2, page([relation("rb")]));
+    await slow.answer(3, page([]));
+    await slow.answer(0, page([relation("ra"), relation("ra2")]));
+    await slow.answer(1, page([]));
+    const tree = w.findComponent({ name: "RelationTree" });
+    expect(
+      (tree.props("relations") as { id: string }[]).map((r) => r.id),
+    ).toEqual(["rb"]);
   });
 });
