@@ -18,6 +18,13 @@ import (
 // freshStore creates an empty migrated database (dropped at the end of the test).
 func freshStore(t *testing.T, name string) *store.PgStore {
 	t.Helper()
+	st, _ := freshStoreURL(t, name)
+	return st
+}
+
+// freshStoreURL also returns the address of the database, for what a test reads or holds outside the store.
+func freshStoreURL(t *testing.T, name string) (*store.PgStore, string) {
+	t.Helper()
 	dbURL := createDatabase(t, name, "")
 	if err := dbmigrate.Migrate(ctx, dbURL, migrationsDir); err != nil {
 		t.Fatal(err)
@@ -27,7 +34,7 @@ func freshStore(t *testing.T, name string) *store.PgStore {
 		t.Fatal(err)
 	}
 	t.Cleanup(st.Close)
-	return st
+	return st, dbURL
 }
 
 func outcomes(rep *model.DomainInstallReport) map[string]int {

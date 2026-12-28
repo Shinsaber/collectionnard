@@ -17,6 +17,8 @@ export default {
       "Ce lien d'invitation n'est plus valable (déjà utilisé, expiré ou retiré). Demandez-en un nouveau.",
     usernameHelp:
       "2 à 100 caractères : lettres, chiffres, « _ », « . » ou « - ».",
+    offlineCopyHelp:
+      "Pour les consulter sans réseau. Ce choix se change à tout moment dans Mon compte.",
     submit: "Créer mon compte",
   },
   reset: {

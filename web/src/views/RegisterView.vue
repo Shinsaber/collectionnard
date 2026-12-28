@@ -53,6 +53,18 @@
           >{{ t("legal.register.link") }}</RouterLink
         >{{ acceptParts[1] }}
       </ElCheckbox>
+      <!-- Audit C-029 : la copie hors ligne se demande ; la case n'est jamais cochée d'avance. -->
+      <div class="flex flex-col">
+        <ElCheckbox
+          v-model="offlineCopy"
+          aria-describedby="reg-offline-help"
+          data-test="offline-copy"
+          >{{ t("offline.copyEnabled") }}</ElCheckbox
+        >
+        <small id="reg-offline-help" class="pl-6 text-xs text-muted">{{
+          t("account.register.offlineCopyHelp")
+        }}</small>
+      </div>
       <ElAlert
         v-if="error"
         type="error"
@@ -109,6 +121,8 @@ const error = ref("");
 /** Conditions d'utilisation à accepter (Phase 8) ; `null` sur une instance qui n'en a pas publié. */
 const terms = ref<LegalDocument | null>(null);
 const accepted = ref(false);
+/** Copie hors ligne des collections, demandée ou non (audit C-029). */
+const offlineCopy = ref(false);
 /** Phrase de la case, coupée autour du lien vers les conditions. */
 const acceptParts = computed(() =>
   t("legal.register.accept", { link: "\u0000" }).split("\u0000"),
@@ -147,6 +161,7 @@ async function submit() {
       email: email.value.trim(),
       password: password.value,
       terms_version: terms.value?.version,
+      offline_copy: offlineCopy.value,
     });
     router.push("/");
   } catch (e) {

@@ -4,7 +4,7 @@
 // plafond, les moins récemment consultées sont retirées. Réglages propres à l'appareil
 // (localStorage).
 import { defaultImage, type Schema } from "@/lib/schema";
-import { COVERS_CACHE, idbGet, idbSet } from "@/lib/offlineDb";
+import { COVERS_CACHE, idbGet, idbSet, offlineGuard } from "@/lib/offlineDb";
 import { readStored, writeStored } from "@/lib/storage";
 import type { OfflineSnapshot } from "@/api/types";
 
@@ -86,6 +86,11 @@ export async function loadCoverIndex(): Promise<CoverIndex> {
   return (await idbGet<CoverIndex>("covers").catch(() => undefined)) ?? {};
 }
 
+/** Écrit l'index, sauf si la copie a été effacée depuis sa lecture : il décrirait des vignettes disparues (S-038). */
+async function saveCoverIndex(index: CoverIndex, current: () => boolean) {
+  if (current()) await idbSet("covers", index).catch(() => undefined);
+}
+
 async function evict(cache: Cache, index: CoverIndex, urls: string[]) {
   for (const url of urls) {
     await cache.delete(url);
@@ -101,6 +106,7 @@ async function evict(cache: Cache, index: CoverIndex, urls: string[]) {
 export async function syncCovers(snap: OfflineSnapshot): Promise<void> {
   const settings = loadCoverSettings();
   if (typeof caches === "undefined") return;
+  const current = offlineGuard();
   const cache = await caches.open(COVERS_CACHE);
   const index = await loadCoverIndex();
   const wanted = settings.enabled ? wantedThumbs(snap) : [];
@@ -119,15 +125,17 @@ export async function syncCovers(snap: OfflineSnapshot): Promise<void> {
     const blob = await resp.blob();
     const evictions = planEviction(index, limit, blob.size);
     if (evictions === null || evictions.length) break; // plafond atteint : on garde l'existant
+    if (!current()) return;
     await cache.put(url, new Response(blob, { headers: resp.headers }));
     index[url] = { size: blob.size, used: 0 };
   }
-  await idbSet("covers", index).catch(() => undefined);
+  await saveCoverIndex(index, current);
 }
 
 /** Applique un nouveau plafond (ou la désactivation) sans attendre la prochaine synchro. */
 export async function enforceCoverSettings(): Promise<void> {
   if (typeof caches === "undefined") return;
+  const current = offlineGuard();
   const settings = loadCoverSettings();
   const cache = await caches.open(COVERS_CACHE);
   const index = await loadCoverIndex();
@@ -135,7 +143,7 @@ export async function enforceCoverSettings(): Promise<void> {
     ? (planEviction(index, settings.limitMb * MB) ?? Object.keys(index))
     : Object.keys(index);
   await evict(cache, index, out);
-  await idbSet("covers", index).catch(() => undefined);
+  await saveCoverIndex(index, current);
 }
 
 // Consultations en attente d'écriture (url → date), fusionnées dans l'index du moment : une
@@ -144,10 +152,11 @@ const pendingUse = new Map<string, number>();
 let useTimer: ReturnType<typeof setTimeout> | undefined;
 
 async function flushUse() {
+  const current = offlineGuard();
   const index = await loadCoverIndex();
   for (const [url, used] of pendingUse) if (index[url]) index[url]!.used = used;
   pendingUse.clear();
-  await idbSet("covers", index).catch(() => undefined);
+  await saveCoverIndex(index, current);
 }
 
 /**

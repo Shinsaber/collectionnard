@@ -5,6 +5,7 @@ import axios, {
   type InternalAxiosRequestConfig,
 } from "axios";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { fakeIndexedDB } from "../../tests/indexedDB";
 import { COVERS_CACHE } from "@/lib/offlineDb";
 import { collectionApi, httpForTests, navigation, publicApi } from "./client";
 import { getAccessToken, openSession, sessionAccount } from "./session";
@@ -13,25 +14,9 @@ import { getAccessToken, openSession, sessionAccount } from "./session";
 // compte désactivé) efface de l'appareil les collections copiées et les couvertures gardées, comme une
 // déconnexion volontaire ; une coupure de réseau ne ferme pas la session et garde la copie.
 
-/** IndexedDB réduite à ce que lib/offlineDb.ts emploie : un magasin clé → valeur. */
-function fakeIndexedDB(data: Map<string, unknown>) {
-  const request = (result: unknown) => {
-    const req: { result: unknown; onsuccess?: () => void } = { result };
-    queueMicrotask(() => req.onsuccess?.());
-    return req;
-  };
-  const store = {
-    get: (key: string) => request(data.get(key)),
-    put: (value: unknown, key: string) => request(void data.set(key, value)),
-    clear: () => request(data.clear()),
-  };
-  const db = { transaction: () => ({ objectStore: () => store }) };
-  return { open: () => request(db) };
-}
-
-function refused(config?: InternalAxiosRequestConfig) {
+function refused(config?: InternalAxiosRequestConfig, status = 401) {
   const response = {
-    status: 401,
+    status,
     statusText: "",
     data: { error: "unauthorized" },
     headers: {},
@@ -124,16 +109,42 @@ describe("session fermée par le serveur", () => {
     expect(navigation.toLogin).not.toHaveBeenCalled();
   });
 
-  it("une coupure de réseau pendant le renouvellement garde la copie", async () => {
-    vi.spyOn(axios, "post").mockRejectedValue(
-      new AxiosError("Network Error", "ERR_NETWORK"),
-    );
-    await expect(collectionApi.get("c1")).rejects.toBeInstanceOf(AxiosError);
+  // Audit S-036 : tout statut reçu fermait la session, un 502 pendant un redémarrage de l'API ou un 429 compris. Seuls
+  // 401 et 403 la disent fermée ; sinon l'appel échoue avec l'erreur du renouvellement, et un nouvel essai passe.
+  it.each([
+    ["une coupure de réseau", new AxiosError("Network Error", "ERR_NETWORK")],
+    ["un 502", refused(undefined, 502)],
+    ["un 429", refused(undefined, 429)],
+  ])(
+    "%s pendant le renouvellement garde la session et la copie",
+    async (_name, failure) => {
+      vi.spyOn(axios, "post").mockRejectedValue(failure);
+      await expect(collectionApi.get("c1")).rejects.toBe(failure);
+      await settle();
+      await settle();
+      expect(sessionAccount()).toBe("u1");
+      expect(stored.has("snapshot")).toBe(true);
+      expect(stored.has("covers")).toBe(true);
+      expect(deleteCache).not.toHaveBeenCalled();
+      expect(navigation.toLogin).not.toHaveBeenCalled();
+    },
+  );
+
+  it("un 502 pendant le renouvellement laisse une lecture publique se rejouer sans jeton, session gardée", async () => {
+    vi.spyOn(axios, "post").mockRejectedValue(refused(undefined, 502));
+    httpForTests.defaults.adapter = (config) =>
+      config.headers?.Authorization
+        ? Promise.reject(refused(config))
+        : Promise.resolve({
+            status: 200,
+            statusText: "",
+            data: { id: "c1" },
+            headers: {},
+            config,
+          });
+    await expect(publicApi.collection("c1")).resolves.toEqual({ id: "c1" });
     await settle();
-    await settle();
+    expect(sessionAccount()).toBe("u1");
     expect(stored.has("snapshot")).toBe(true);
-    expect(stored.has("covers")).toBe(true);
-    expect(deleteCache).not.toHaveBeenCalled();
-    expect(navigation.toLogin).toHaveBeenCalledOnce();
   });
 });

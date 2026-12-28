@@ -149,7 +149,9 @@ func (h *Handler) Router() chi.Router {
 		r.Post("/api/v1/notices", h.CreateNotice)
 		r.Get("/api/v1/notices/status", h.GetNoticeStatus)
 	})
-	sessionLimiter := middleware.NewRateLimiter(h.Config.LoginRateLimit, time.Minute)
+	// Every page loaded refreshes once, and a refresh token cannot be guessed: a wider budget than the credentials, so
+	// that a browser reopening its tabs or a shared address stays signed in (audit S-036).
+	sessionLimiter := middleware.NewRateLimiter(sessionRateFactor*h.Config.LoginRateLimit, time.Minute)
 	r.Group(func(r chi.Router) {
 		r.Use(sessionLimiter.Handler)
 		r.Post("/api/v1/auth/refresh", h.Refresh)
@@ -219,6 +221,7 @@ func (h *Handler) Router() chi.Router {
 		r.Post("/api/v1/invitations", h.CreateInvitation)
 		r.Delete("/api/v1/invitations/{id}", h.DeleteInvitation)
 		r.Get("/api/v1/me/offline", h.GetOfflineSnapshot)
+		r.Put("/api/v1/me/offline", h.SetOfflineCopy)
 		// Envoi d'images : tout compte connecté (avatar du profil, images des propositions) ;
 		// la purge supprime les envois que rien ne référence.
 		r.Post("/api/v1/uploads", h.UploadFile)

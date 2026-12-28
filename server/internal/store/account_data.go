@@ -271,6 +271,9 @@ func (s *PgStore) DeleteAccount(ctx context.Context, id uuid.UUID, erase, byAdmi
 			return err
 		}
 	}
+	if err := withdrawGrants(ctx, tx, id); err != nil {
+		return err
+	}
 	if _, err := tx.Exec(ctx, `DELETE FROM users WHERE id = $1`, id); err != nil {
 		return err
 	}

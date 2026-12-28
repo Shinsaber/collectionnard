@@ -43,7 +43,8 @@ type MockStore struct {
 	ListInvitationsFn            func(ctx context.Context, createdBy *uuid.UUID) ([]model.Invitation, error)
 	DeleteInvitationFn           func(ctx context.Context, id uuid.UUID) error
 	CheckInvitationFn            func(ctx context.Context, tokenHash string) (time.Time, error)
-	RegisterWithInvitationFn     func(ctx context.Context, tokenHash, username, email, passwordHash string, termsVersion *int) (*model.User, error)
+	RegisterWithInvitationFn     func(ctx context.Context, tokenHash, username, email, passwordHash string, termsVersion *int, offlineCopy bool) (*model.User, error)
+	SetOfflineCopyFn             func(ctx context.Context, id uuid.UUID, enabled bool) error
 	ChangeEmailFn                func(ctx context.Context, id uuid.UUID, email string) (*model.User, string, error)
 	ExportAccountFn              func(ctx context.Context, id uuid.UUID, out store.AccountWriter) error
 	DeleteAccountFn              func(ctx context.Context, id uuid.UUID, erase, byAdmin bool) error
@@ -70,7 +71,7 @@ type MockStore struct {
 	CreatePasswordResetFn        func(ctx context.Context, userID uuid.UUID, tokenHash string, createdBy uuid.UUID, expiresAt time.Time) error
 	ResetPasswordFn              func(ctx context.Context, tokenHash, passwordHash string) (uuid.UUID, error)
 	CreateRefreshTokenFn         func(ctx context.Context, userID uuid.UUID, tokenHash string, expiresAt time.Time) error
-	ConsumeRefreshTokenFn        func(ctx context.Context, tokenHash string) (uuid.UUID, error)
+	RotateRefreshTokenFn         func(ctx context.Context, tokenHash, newHash string, expiresAt time.Time) (*model.User, error)
 	DeleteRefreshTokenFn         func(ctx context.Context, tokenHash string) error
 	DeleteExpiredRefreshTokensFn func(ctx context.Context) (int64, error)
 	ListItemTypesFn              func(ctx context.Context, pg model.Pagination) ([]model.ItemType, int, error)
@@ -563,11 +564,11 @@ func (m *MockStore) CreateRefreshToken(ctx context.Context, userID uuid.UUID, to
 	}
 	return nil
 }
-func (m *MockStore) ConsumeRefreshToken(ctx context.Context, tokenHash string) (uuid.UUID, error) {
-	if m.ConsumeRefreshTokenFn != nil {
-		return m.ConsumeRefreshTokenFn(ctx, tokenHash)
+func (m *MockStore) RotateRefreshToken(ctx context.Context, tokenHash, newHash string, expiresAt time.Time) (*model.User, error) {
+	if m.RotateRefreshTokenFn != nil {
+		return m.RotateRefreshTokenFn(ctx, tokenHash, newHash, expiresAt)
 	}
-	return uuid.Nil, store.ErrNotFound
+	return nil, store.ErrNotFound
 }
 func (m *MockStore) DeleteRefreshToken(ctx context.Context, tokenHash string) error {
 	if m.DeleteRefreshTokenFn != nil {

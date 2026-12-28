@@ -50,7 +50,9 @@ type User struct {
 	ProfileVisibility string `json:"profile_visibility"`
 	// AcceptsRecommendations: other members may recommend items to them (I-4).
 	AcceptsRecommendations bool `json:"accepts_recommendations"`
-	CanInvite              bool `json:"can_invite,omitempty"`
+	// OfflineCopy: the member asked for the offline copy of their collections (audit C-029).
+	OfflineCopy bool `json:"offline_copy"`
+	CanInvite   bool `json:"can_invite,omitempty"`
 	// ProfileHidden: GET /auth/me, PUT /me/profile and sign-in answers only (Phase 8, lot 4c) — the profile is hidden by
 	// the moderation; the display name, bio and avatar above are its copy set aside, read by its holder alone.
 	ProfileHidden *ProfileHidden `json:"profile_hidden,omitempty"`

@@ -486,8 +486,13 @@ Décidée le 2026-12-21 après un essai sur neuf photos.
 Besoin : en magasin, sans réseau, savoir si l'on possède déjà un item.
 
 - **En lecture seule.** Le service worker garde les fichiers de l'application, **jamais une réponse de l'API**.
+- **La copie se demande** (2026-12-28, audit C-029) : c'est un réglage du compte (`users.offline_copy`), coupé par
+  défaut, proposé à l'inscription par une case jamais cochée d'avance, puis modifiable dans « Mon compte » et sur la page
+  « Hors ligne ». Il vaut pour tous les appareils où le membre se connecte ; coupé, il efface la copie de chacun à sa
+  prochaine ouverture. L'exemption de consentement repose sur cette demande ([cadre-legal.md](cadre-legal.md) § 2.1).
 - La copie des collections est dans IndexedDB. **Elle appartient au membre, pas à l'appareil** : elle s'efface quand la
-  session est fermée, pas quand le réseau manque, et ne se relit que pour le compte qui l'a écrite.
+  session est fermée, pas quand le réseau manque, et ne se relit que pour le compte qui l'a écrite. Rien de ce qui
+  était en route à cet instant ne la réécrit (audit S-038).
 - Seules les vignettes des items du membre sont gardées, sous un plafond réglable (50 Mo par défaut).
 - Une nouvelle version de l'application est proposée, jamais imposée.
 - **Le service worker ne garde pas les gros morceaux inutiles hors ligne** (2026-12-27) : statistiques, graphe, avis et
@@ -576,6 +581,10 @@ Les mécanismes en place sont décrits dans [conception.md](conception.md) § 5.
   S-026). L'export et la suppression du compte restent possibles.
 - **Le nom d'un compte supprimé est réservé un an pour tous**, ancien titulaire compris, contre l'usurpation
   (2026-12-22, audit S-023). Un admin peut le libérer. À réévaluer à l'ouverture de l'inscription à tous.
+- **Un admin écarté perd ce qu'il pourrait encore utiliser** (2026-12-28, audit S-039) : rétrogradé, désactivé ou
+  supprimé, ses invitations en attente à un rôle supérieur à membre et ses liens de réinitialisation sont effacés.
+- **Seuls 401 et 403 ferment une session** (2026-12-28, audit S-036) : une coupure, un 429 ou un 5xx la laissent ouverte,
+  copie hors ligne comprise. Renouvellement et déconnexion ont une limite de débit six fois plus large que la connexion.
 - Une IPv6 compte pour son /64 dans les limites de débit, et la connexion est aussi limitée par nom d'utilisateur.
 
 ### Jetons et journaux

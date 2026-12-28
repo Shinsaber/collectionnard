@@ -36,7 +36,7 @@ func TestSetPassword(t *testing.T) {
 		t.Errorf("login reads the new hash: %q %v", hash, err)
 	}
 	// Changing the password closes the sessions.
-	if _, err := s.ConsumeRefreshToken(ctx, session); !errors.Is(err, store.ErrNotFound) {
+	if _, err := s.RotateRefreshToken(ctx, session, tokenHash(), time.Now().Add(time.Hour)); !errors.Is(err, store.ErrNotFound) {
 		t.Errorf("refresh token kept: %v", err)
 	}
 	if err := s.SetPassword(ctx, uuid.New(), "x"); !errors.Is(err, store.ErrNotFound) {

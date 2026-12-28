@@ -18,7 +18,8 @@ Ce que l'application détient et fait aujourd'hui, au regard des obligations du 
 
 - **Cookies** : un seul, le jeton de rafraîchissement de la session (décision 12), exempté de consentement.
 - **Stockage dans le navigateur** : témoin de session sans secret, langue, thème, préférences d'affichage, codes du
-  scanner, copie hors ligne demandée par le membre, fichiers de l'application. Tout est exempté (§ 2.1) et déclaré dans
+  scanner, copie hors ligne des collections (réglage du compte, coupé par défaut), fichiers de l'application. Tout est
+  exempté (§ 2.1) et déclaré dans
   [`web/src/lib/storage.ts`](../web/src/lib/storage.ts), que la politique de confidentialité affiche.
 - **Tiers appelés par le navigateur** : aucun. La CSP n'autorise que l'application, polices comprises ; les imports ne
   reprennent aucune image d'une source. L'adresse IP d'un visiteur ne part chez personne.
@@ -41,7 +42,8 @@ Ce que l'application détient et fait aujourd'hui, au regard des obligations du 
 
 - Le consentement préalable vaut pour **toute** lecture ou écriture dans le terminal — cookies, `localStorage`,
   IndexedDB, Cache Storage —, sauf pour ce qui est strictement nécessaire au service demandé : authentification,
-  conservation d'un choix de l'utilisateur (langue, thème), fonction demandée expressément (copie hors ligne).
+  conservation d'un choix de l'utilisateur (langue, thème), fonction demandée expressément (copie hors ligne, que le
+  membre demande à l'inscription ou dans son compte).
 - **Collectionnard n'a donc pas besoin de bandeau de consentement**, à trois conditions : aucune mesure d'audience,
   aucune ressource d'un tiers (polices, vidéos, boutons de partage, CAPTCHA hébergé ailleurs), aucun usage des stockages
   exemptés à une autre fin. Le refresh token en cookie `HttpOnly` (décision 12) est un cookie d'authentification,

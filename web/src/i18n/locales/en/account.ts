@@ -19,6 +19,8 @@ const en: typeof fr = {
       "This invitation link is no longer valid (already used, expired or withdrawn). Ask for a new one.",
     usernameHelp:
       "2 to 100 characters: letters, digits, « _ », « . » or « - ».",
+    offlineCopyHelp:
+      "To browse them without network. You can change this at any time in My account.",
     submit: "Create my account",
   },
   reset: {

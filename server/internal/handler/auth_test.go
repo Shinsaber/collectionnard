@@ -222,19 +222,15 @@ func TestRefresh_Success_Rotates(t *testing.T) {
 	consumed := []string{}
 	created := []string{}
 	mock := &testutil.MockStore{
-		ConsumeRefreshTokenFn: func(_ context.Context, tokenHash string) (uuid.UUID, error) {
-			consumed = append(consumed, tokenHash)
-			return testutil.UserID, nil
+		RotateRefreshTokenFn: func(_ context.Context, tokenHash, newHash string, _ time.Time) (*model.User, error) {
+			consumed, created = append(consumed, tokenHash), append(created, newHash)
+			return testutil.RegularUser(), nil
 		},
 		GetUserByIDFn: func(_ context.Context, id uuid.UUID) (*model.User, error) {
 			if id == testutil.UserID {
 				return testutil.RegularUser(), nil
 			}
 			return nil, store.ErrNotFound
-		},
-		CreateRefreshTokenFn: func(_ context.Context, userID uuid.UUID, tokenHash string, _ time.Time) error {
-			created = append(created, tokenHash)
-			return nil
 		},
 	}
 	srv := testutil.NewTestServer(mock)
@@ -270,17 +266,29 @@ func TestRefresh_Success_Rotates(t *testing.T) {
 	}
 }
 
+// Audit S-041 : le jeton présenté est consommé dès la rotation ; une erreur ensuite garde la session, dont le cookie
+// porte déjà le suivant.
+func TestRefresh_KeepsTheSessionOnALaterFailure(t *testing.T) {
+	srv := testutil.NewTestServer(&testutil.MockStore{
+		RotateRefreshTokenFn: func(context.Context, string, string, time.Time) (*model.User, error) {
+			return testutil.RegularUser(), nil
+		},
+		PendingTermsVersionFn: func(context.Context, uuid.UUID) (*int, error) { return nil, errors.New("base coupée") },
+	})
+	defer srv.Close()
+	resp := postSession(t, srv, "/api/v1/auth/refresh", "old", false)
+	if c := cookieOf(resp); resp.StatusCode != http.StatusInternalServerError || c == nil || c.Value == "" || c.MaxAge <= 0 {
+		t.Errorf("%d, cookie %+v: want 500 with the new session cookie", resp.StatusCode, c)
+	}
+}
+
 // A session that no longer opens (unknown token, deleted or disabled account) answers 401 and loses its cookie.
 func TestRefresh_ClosedSessions(t *testing.T) {
 	at := time.Now()
 	for name, mock := range map[string]*testutil.MockStore{
-		"jeton inconnu": {}, // ConsumeRefreshToken → ErrNotFound by default
-		"compte supprimé": {
-			ConsumeRefreshTokenFn: func(context.Context, string) (uuid.UUID, error) { return testutil.UserID, nil },
-		},
+		"jeton inconnu ou compte supprimé": {}, // RotateRefreshToken → ErrNotFound by default
 		"compte désactivé": {
-			ConsumeRefreshTokenFn: func(context.Context, string) (uuid.UUID, error) { return testutil.UserID, nil },
-			GetUserByIDFn: func(context.Context, uuid.UUID) (*model.User, error) {
+			RotateRefreshTokenFn: func(context.Context, string, string, time.Time) (*model.User, error) {
 				u := testutil.RegularUser()
 				u.DisabledAt = &at
 				return u, nil
@@ -404,8 +412,11 @@ func TestRateLimit_SeparateCounters(t *testing.T) {
 	if resp.StatusCode == http.StatusTooManyRequests {
 		t.Error("refresh blocked by the login counter")
 	}
-	for i := 0; i < 2; i++ {
-		postSession(t, srv, "/api/v1/auth/refresh", "unknown", false)
+	// Audit S-036 : six fois plus d'appels que la connexion, pour les onglets rouverts et les adresses partagées.
+	for i := 1; i < 12; i++ {
+		if resp := postSession(t, srv, "/api/v1/auth/refresh", "unknown", false); resp.StatusCode == http.StatusTooManyRequests {
+			t.Fatalf("refresh %d limited: want 12 calls", i+1)
+		}
 	}
 	resp = postSession(t, srv, "/api/v1/auth/refresh", "unknown", false)
 	if resp.StatusCode != http.StatusTooManyRequests {

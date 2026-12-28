@@ -22,6 +22,7 @@ users.bio                     | supprimée ; exportée
 users.avatar                  | référence supprimée, image laissée à la purge ; exportée (URL)
 users.profile_visibility      | supprimée ; exportée
 users.accepts_recommendations | supprimé ; exporté
+users.offline_copy            | copie hors ligne demandée ou non (audit C-029) ; supprimé ; exporté
 users.disabled_at             | supprimée ; exportée
 users.disabled_reason         | motif d'une désactivation (lot 4b), montré au titulaire à la connexion ; supprimé ; exporté
 users.updated_at              | supprimée ; exportée

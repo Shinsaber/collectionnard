@@ -1,9 +1,10 @@
 import { defineStore } from "pinia";
 import { ref, computed } from "vue";
-import { authApi, legalApi, meApi } from "@/api/client";
+import { authApi, legalApi, meApi, offlineApi } from "@/api/client";
 import {
   closeSession,
   getAccessToken,
+  isSessionRefused,
   openSession as keepSession,
   sessionAccount,
 } from "@/api/session";
@@ -19,7 +20,6 @@ import { clearOfflineData } from "@/lib/offlineDb";
 import { clearScanEntries } from "@/lib/scanEntries";
 import { readStored, removeStored, writeStored } from "@/lib/storage";
 import { useOfflineStore } from "@/stores/offline";
-import axios from "axios";
 
 export const useAuthStore = defineStore("auth", () => {
   const user = ref<User | null>(null);
@@ -72,37 +72,48 @@ export const useAuthStore = defineStore("auth", () => {
     if (user.value) user.value.pending_terms_version = undefined;
   }
 
+  /** Le membre demande la copie hors ligne de ses collections, ou l'arrête, sur tous ses appareils (audit C-029). */
+  async function setOfflineCopy(enabled: boolean) {
+    await offlineApi.setEnabled(enabled);
+    if (user.value) user.value.offline_copy = enabled;
+  }
+
   async function fetchMe() {
     if (!isAuthenticated.value) return;
+    const offline = useOfflineStore();
     try {
       user.value = await authApi.me();
       token.value = getAccessToken();
+      offline.reachable = true;
     } catch (e) {
-      // Pas de réseau : la session reste ouverte, l'utilisateur vient de la copie hors ligne
-      // (lot E5c). Seul un refus du serveur (session expirée, compte supprimé) déconnecte.
-      if (axios.isAxiosError(e) && !e.response) {
-        const offline = useOfflineStore();
+      // Serveur injoignable ou en panne : la session reste ouverte, l'utilisateur vient de la copie hors ligne
+      // (lot E5c). Seul un refus du serveur (session expirée, compte supprimé) déconnecte (audit S-036).
+      if (!isSessionRefused(e)) {
         offline.reachable = false;
         await offline.load();
         user.value = offline.snapshot?.user ?? null;
         return;
       }
-      clearSession();
+      await clearSession();
     }
   }
 
-  function clearSession() {
+  /**
+   * Fin d'une session sur l'appareil, quelle qu'en soit la cause : la copie hors ligne (lot E5) et la liste du scanner
+   * (audit U-030), qui appartiennent au membre, partent avec elle (audit S-038).
+   */
+  async function clearSession() {
     closeSession();
     token.value = null;
     user.value = null;
+    clearScanEntries();
+    await clearOfflineData();
   }
 
   /** Phase 8, lot 2 : le compte est supprimé ; ses sessions avec lui, sa copie sur l'appareil aussi. */
   async function deleteAccount(data: AccountDeletion) {
     await meApi.deleteAccount(data);
-    clearSession();
-    clearScanEntries();
-    await clearOfflineData();
+    await clearSession();
   }
 
   /**
@@ -112,10 +123,7 @@ export const useAuthStore = defineStore("auth", () => {
    */
   async function logout(): Promise<boolean> {
     const open = !!sessionAccount();
-    clearSession();
-    // La copie hors ligne (lot E5) et la liste du scanner (audit U-030) appartiennent à l'utilisateur : effacées.
-    clearScanEntries();
-    await clearOfflineData();
+    await clearSession();
     return open ? revokeSession() : true;
   }
 
@@ -124,10 +132,8 @@ export const useAuthStore = defineStore("auth", () => {
     try {
       await authApi.logout();
     } catch (e) {
-      // Une réponse 4xx dit qu'il n'y a plus rien à révoquer (cookie expiré ou déjà effacé).
-      const answered =
-        axios.isAxiosError(e) && !!e.response && e.response.status < 500;
-      if (!answered) {
+      // Un refus dit qu'il n'y a plus rien à révoquer (cookie expiré ou déjà effacé) ; un 429 ou une panne, non.
+      if (!isSessionRefused(e)) {
         writeStored("pendingLogout", "1");
         return false;
       }
@@ -160,6 +166,7 @@ export const useAuthStore = defineStore("auth", () => {
     register,
     changePassword,
     acceptTerms,
+    setOfflineCopy,
     deleteAccount,
     fetchMe,
     logout,

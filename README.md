@@ -135,7 +135,7 @@ npm run dev
 | `JWT_SECRET` | **requis** | Clé HS256 des jetons d'accès, 32 caractères minimum ; un secret écrit dans le dépôt (shell Nix, exemple ci-dessus) est refusé avec `TRUSTED_PROXY=true` |
 | `ACCESS_TOKEN_TTL` | `15m` | Durée de vie des jetons d'accès (format Go) ; le compte est relu à chaque requête : désactivation, rôle et nouveau mot de passe agissent sans attendre l'échéance |
 | `REFRESH_TOKEN_TTL` | `720h` | Durée de vie d'un jeton de renouvellement, remplacé à chaque utilisation : une session se ferme après ce délai sans visite |
-| `LOGIN_RATE_LIMIT` | `10` | Appels par minute et par adresse IP, en trois compteurs : identifiants et jetons à usage unique (`login`, `register`, `reset-password`, `invitation`), session (`refresh`, `logout`), signalements de visiteurs (`/notices`). À la connexion, autant d'essais par nom d'utilisateur en 15 minutes. Une IPv6 compte pour son /64 |
+| `LOGIN_RATE_LIMIT` | `10` | Appels par minute et par adresse IP, en trois compteurs : identifiants et jetons à usage unique (`login`, `register`, `reset-password`, `invitation`), session (`refresh`, `logout`, six fois plus large), signalements de visiteurs (`/notices`). À la connexion, autant d'essais par nom d'utilisateur en 15 minutes. Une IPv6 compte pour son /64 |
 | `TRUSTED_PROXY` | `false` | `true` derrière un reverse-proxy qui pose `X-Real-IP` (nginx des fichiers compose) ; sinon l'adresse serait usurpable |
 | `GRAPH_MAX_NODES` | `500` | Nombre maximal de nœuds renvoyés par `GET /items/{id}/graph` (au-delà : `truncated: true`) |
 | `PORT` | `8080` | Port HTTP |

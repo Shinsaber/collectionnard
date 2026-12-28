@@ -26,7 +26,7 @@ func TestDeletedUsernameIsReserved(t *testing.T) {
 		}
 	}
 	invite("hash-1")
-	alice, err := st.RegisterWithInvitation(ctx, "hash-1", "Alice", "alice@example.org", "pw", nil)
+	alice, err := st.RegisterWithInvitation(ctx, "hash-1", "Alice", "alice@example.org", "pw", nil, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -35,7 +35,7 @@ func TestDeletedUsernameIsReserved(t *testing.T) {
 	}
 
 	invite("hash-2")
-	if _, err := st.RegisterWithInvitation(ctx, "hash-2", "alice", "alice@example.org", "pw", nil); !errors.Is(err, store.ErrConflict) {
+	if _, err := st.RegisterWithInvitation(ctx, "hash-2", "alice", "alice@example.org", "pw", nil, false); !errors.Is(err, store.ErrConflict) {
 		t.Errorf("the former holder, same address, another case: %v, want ErrConflict", err)
 	}
 	if _, err := st.CreateUser(ctx, "ALICE", "other@example.org", "x", model.RoleUser); !errors.Is(err, store.ErrConflict) {
@@ -52,7 +52,7 @@ func TestDeletedUsernameIsReserved(t *testing.T) {
 	if err := st.ReleaseUsername(ctx, "alice"); !errors.Is(err, store.ErrNotFound) {
 		t.Errorf("release twice: %v, want ErrNotFound", err)
 	}
-	again, err := st.RegisterWithInvitation(ctx, "hash-2", "alice", "alice@example.org", "pw", nil)
+	again, err := st.RegisterWithInvitation(ctx, "hash-2", "alice", "alice@example.org", "pw", nil, false)
 	if err != nil {
 		t.Fatalf("once released, the former holder signs up again: %v", err)
 	}

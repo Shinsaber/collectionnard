@@ -119,6 +119,5 @@ async function handleLogout() {
   if (await router.push("/login")) return;
   // Sans réseau, la session reste à fermer sur le serveur : rejouée plus tard (audit S-027), et dit.
   if (!(await auth.logout())) notifyWarning(t("layout.logoutPending"));
-  offline.clear();
 }
 </script>

@@ -101,6 +101,13 @@ type RegisterRequest struct {
 	Password string `json:"password"`
 	// TermsVersion accepts the terms of use; required once a version is published.
 	TermsVersion *int `json:"terms_version,omitempty"`
+	// OfflineCopy asks for the offline copy of the collections (audit C-029).
+	OfflineCopy bool `json:"offline_copy,omitempty"`
+}
+
+// OfflineCopySetting is the body of PUT /me/offline.
+type OfflineCopySetting struct {
+	Enabled *bool `json:"enabled"`
 }
 
 // ResetLink answers POST /users/{id}/reset-link: the token is shown this once.

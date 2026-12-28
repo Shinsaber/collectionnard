@@ -27,7 +27,12 @@ leurs sauvegardes ne se restaurent pas ([exploitation](exploitation.md), § 6).
 - **Audit du 2026-12-28** (lots A à E) :
   - une proposition ne change plus le type d'un item ni les extrémités d'une relation, et l'écran de relecture montre les
     étiquettes et chaque relation ; des étiquettes absentes d'un import sont gardées ;
-  - modérer un avis ne change plus sa date, donc une fusion garde bien le dernier avis écrit.
+  - modérer un avis ne change plus sa date, donc une fusion garde bien le dernier avis écrit ;
+  - la copie hors ligne est un réglage du compte, coupé par défaut et proposé à l'inscription ; elle ne se réécrit plus
+    après une déconnexion et revient dès la reconnexion ;
+  - un redémarrage du serveur ou une limite de débit ne déconnecte plus, et une déconnexion refusée se rejoue ;
+  - un admin rétrogradé, désactivé ou supprimé perd ses invitations d'admin et ses liens de réinitialisation ; un nouveau
+    mot de passe coupe aussi une session en cours de renouvellement.
 - **Corrections** : une notice de film au format « 4/3 » ne fait plus échouer l'aperçu, ni une panne de TVmaze celui
   d'une série ; une société de jeux garde l'identifiant de sa notice BnF ; la session d'un compte supprimé perd son
   cookie au renouvellement ; une liste, un onglet ou un dialogue qui ne se charge pas le dit, avec « Réessayer », au

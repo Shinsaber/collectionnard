@@ -2,11 +2,10 @@ package store
 
 import (
 	"context"
-	"errors"
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
+	"github.com/shinsaber/colec/internal/model"
 )
 
 // CreateRefreshToken stores the hash of a refresh token for a user.
@@ -17,20 +16,38 @@ func (s *PgStore) CreateRefreshToken(ctx context.Context, userID uuid.UUID, toke
 	return err
 }
 
-// ConsumeRefreshToken atomically deletes a still-valid refresh token and returns
-// its owner. Unknown, already consumed or expired tokens yield ErrNotFound.
-func (s *PgStore) ConsumeRefreshToken(ctx context.Context, tokenHash string) (uuid.UUID, error) {
-	var userID uuid.UUID
-	err := s.pool.QueryRow(ctx,
-		`DELETE FROM refresh_tokens WHERE token_hash = $1 AND expires_at > now() RETURNING user_id`,
-		tokenHash).Scan(&userID)
+// RotateRefreshToken replaces a still-valid refresh token by a new one and
+// returns its account, read in the same transaction: a deleted account or a
+// changed role takes effect at the next refresh at the latest. The account is
+// locked first, in the order of SetPassword: a password changed at the same time
+// revokes both tokens, never the old one alone (audit S-041). Unknown, already
+// consumed or expired tokens yield ErrNotFound; the token of a disabled account
+// is consumed without a successor, and the account returned as it is.
+func (s *PgStore) RotateRefreshToken(ctx context.Context, tokenHash, newHash string, expiresAt time.Time) (*model.User, error) {
+	tx, err := s.pool.Begin(ctx)
 	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return uuid.Nil, ErrNotFound
-		}
-		return uuid.Nil, err
+		return nil, err
 	}
-	return userID, nil
+	defer func() { _ = tx.Rollback(ctx) }()
+	u, err := scanUser(tx.QueryRow(ctx, `SELECT `+userColumns+` FROM users
+		WHERE id = (SELECT user_id FROM refresh_tokens WHERE token_hash = $1) FOR NO KEY UPDATE`, tokenHash))
+	if err != nil {
+		return nil, err
+	}
+	tag, err := tx.Exec(ctx, `DELETE FROM refresh_tokens WHERE token_hash = $1 AND expires_at > now()`, tokenHash)
+	if err != nil {
+		return nil, err
+	}
+	if tag.RowsAffected() == 0 {
+		return nil, ErrNotFound
+	}
+	if u.DisabledAt == nil {
+		if _, err := tx.Exec(ctx, `INSERT INTO refresh_tokens (user_id, token_hash, expires_at) VALUES ($1, $2, $3)`,
+			u.ID, newHash, expiresAt); err != nil {
+			return nil, err
+		}
+	}
+	return u, tx.Commit(ctx)
 }
 
 // DeleteRefreshToken revokes a refresh token. Deleting an unknown token is not an error.

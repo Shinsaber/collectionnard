@@ -481,19 +481,23 @@ func TestRefreshTokens(t *testing.T) {
 	if err := s.CreateRefreshToken(ctx, shinsaberUser, hash, time.Now().Add(time.Hour)); err != nil {
 		t.Fatal(err)
 	}
-	userID, err := s.ConsumeRefreshToken(ctx, hash)
-	if err != nil || userID != shinsaberUser {
-		t.Fatalf("consume: %s, %v", userID, err)
+	next, later := tokenHash(), time.Now().Add(time.Hour)
+	u, err := s.RotateRefreshToken(ctx, hash, next, later)
+	if err != nil || u.ID != shinsaberUser {
+		t.Fatalf("rotate: %+v, %v", u, err)
 	}
-	if _, err := s.ConsumeRefreshToken(ctx, hash); !errors.Is(err, store.ErrNotFound) {
-		t.Errorf("second consume (rotation): expected ErrNotFound, got %v", err)
+	if _, err := s.RotateRefreshToken(ctx, hash, tokenHash(), later); !errors.Is(err, store.ErrNotFound) {
+		t.Errorf("second use of the same token: expected ErrNotFound, got %v", err)
+	}
+	if u, err := s.RotateRefreshToken(ctx, next, tokenHash(), later); err != nil || u.ID != shinsaberUser {
+		t.Errorf("the new token opens the session: %+v, %v", u, err)
 	}
 
 	expired := strings.Repeat("b", 64)
 	if err := s.CreateRefreshToken(ctx, shinsaberUser, expired, time.Now().Add(-time.Minute)); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.ConsumeRefreshToken(ctx, expired); !errors.Is(err, store.ErrNotFound) {
+	if _, err := s.RotateRefreshToken(ctx, expired, tokenHash(), later); !errors.Is(err, store.ErrNotFound) {
 		t.Errorf("expired token: expected ErrNotFound, got %v", err)
 	}
 	n, err := s.DeleteExpiredRefreshTokens(ctx)

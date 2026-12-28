@@ -39,7 +39,10 @@
         </div>
       </ElTabPane>
       <ElTabPane name="data" :label="t('account.myData.title')" lazy>
-        <MyDataCard />
+        <div class="flex flex-col gap-6">
+          <OfflineCopyCard />
+          <MyDataCard />
+        </div>
       </ElTabPane>
       <ElTabPane
         v-if="auth.user?.can_invite"
@@ -54,8 +57,8 @@
 </template>
 
 <script setup lang="ts">
-// Mon compte, en onglets liés à l'URL : profil ; mes avis ; mot de passe et membres bloqués ; mes données (export,
-// e-mail, suppression du compte, Phase 8) ; invitations si permises.
+// Mon compte, en onglets liés à l'URL : profil ; mes avis ; mot de passe et membres bloqués ; mes données (copie hors
+// ligne, export, e-mail, suppression du compte, Phase 8) ; invitations si permises.
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 import { reviewApi } from "@/api/client";
@@ -67,6 +70,7 @@ import InvitationsCard from "@/components/account/InvitationsCard.vue";
 import MyDataCard from "@/components/account/MyDataCard.vue";
 import PasswordCard from "@/components/account/PasswordCard.vue";
 import ProfileCard from "@/components/account/ProfileCard.vue";
+import OfflineCopyCard from "@/components/offline/OfflineCopyCard.vue";
 import ReviewUserList from "@/components/review/ReviewUserList.vue";
 
 const { t } = useI18n();

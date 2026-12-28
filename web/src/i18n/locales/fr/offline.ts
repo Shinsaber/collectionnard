@@ -13,7 +13,14 @@ export default {
   dataOf: "Données du {date}",
   never: "Pas encore de copie sur cet appareil",
   noCopy:
-    "Aucune copie hors ligne : ouvrez l'application une fois avec du réseau pour la constituer.",
+    "Aucune copie hors ligne sur cet appareil : demandez-la dans Mon compte, puis ouvrez l'application une fois avec du réseau.",
+  // Réglage du compte (audit C-029)
+  copyTitle: "Copie hors ligne",
+  copyHelp:
+    "Pour consulter vos collections sans réseau, en magasin par exemple. La copie, vignettes comprises, se garde sur chaque appareil où vous vous connectez, et s'efface à la déconnexion.",
+  copyEnabled: "Garder une copie hors ligne de mes collections",
+  copyOn: "Copie hors ligne demandée",
+  copyOff: "Copie hors ligne arrêtée",
   offlineNow: "Pas de réseau",
   onlineNow: "En ligne",
   sync: "Synchroniser",

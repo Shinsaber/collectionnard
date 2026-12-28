@@ -91,7 +91,7 @@ démarrage.
 | `PORT` | 8080 | |
 | `ACCESS_TOKEN_TTL`, `REFRESH_TOKEN_TTL` | 15m, 720h | Durées du jeton d'accès et du refresh token |
 | `TRUSTED_PROXY` | false | Lit l'adresse dans `X-Real-IP` ; seulement derrière nginx, sinon le client la choisit |
-| `LOGIN_RATE_LIMIT` | 10 | Par minute et par adresse, dans trois compteurs séparés ; à la connexion, autant par nom d'utilisateur en 15 min |
+| `LOGIN_RATE_LIMIT` | 10 | Par minute et par adresse, dans trois compteurs séparés (six fois plus pour `refresh` et `logout`, audit S-036) ; à la connexion, autant par nom d'utilisateur en 15 min |
 | `MEMBER_INVITES` | false | Seuls les admins invitent |
 | `PROPOSAL_QUOTA` | 5 | Propositions en attente par membre, plus une par proposition acceptée |
 | `GRAPH_MAX_NODES` | 500 | Nœuds d'un graphe |
@@ -167,6 +167,10 @@ l'image) et décrite dans le README, sinon le garde `config/deploy_test.go` éch
 
 - **Invitations et liens de réinitialisation** : jeton aléatoire (`newToken`) montré une fois, seule son empreinte est
   stockée, le front construit le lien. L'inscription tient en une transaction, l'invitation verrouillée.
+- **Rotation** : `RotateRefreshToken` tient en une transaction qui verrouille d'abord le compte, comme `SetPassword` ;
+  un nouveau mot de passe coupe donc aussi le jeton qu'elle crée (S-041).
+- **Admin écarté** : `withdrawGrants` efface, dans la transaction qui le rétrograde, le désactive ou le supprime, ses
+  invitations en attente à un rôle supérieur et ses liens de réinitialisation (S-039).
 - **Révocation** : désactiver un compte, changer ou réinitialiser son mot de passe supprime ses refresh tokens. Un
   nouveau mot de passe pose aussi `sessions_valid_after` (`sessionCut` : horloge du serveur, coupée à la seconde comme
   `iat`).

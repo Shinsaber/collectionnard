@@ -13,7 +13,14 @@ const en: typeof fr = {
   subtitle: "Copy of my collections, available without network",
   dataOf: "Data from {date}",
   never: "No copy on this device yet",
-  noCopy: "No offline copy: open the app once with network to build it.",
+  noCopy:
+    "No offline copy on this device: ask for it in My account, then open the app once with network.",
+  copyTitle: "Offline copy",
+  copyHelp:
+    "To browse your collections without network, in a shop for example. The copy, thumbnails included, is kept on every device you sign in on, and erased when you sign out.",
+  copyEnabled: "Keep an offline copy of my collections",
+  copyOn: "Offline copy requested",
+  copyOff: "Offline copy stopped",
   offlineNow: "No network",
   onlineNow: "Online",
   sync: "Synchronize",

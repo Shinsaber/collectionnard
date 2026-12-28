@@ -141,6 +141,7 @@ describe("ProfileView", () => {
 
     const data = await mountAt("/profile?tab=data", user());
     expect(data.w.find('[data-test="export-account"]').exists()).toBe(true);
+    expect(data.w.find('[data-test="offline-copy"]').exists()).toBe(true);
     data.w.unmount();
   });
 

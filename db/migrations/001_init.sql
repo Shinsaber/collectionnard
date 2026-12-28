@@ -64,6 +64,9 @@ CREATE TABLE users (
     profile_visibility       VARCHAR(10)  NOT NULL DEFAULT 'private'
                              CHECK (profile_visibility IN ('private', 'friends', 'members', 'public')),
     accepts_recommendations  BOOLEAN      NOT NULL DEFAULT true,
+    -- Copie hors ligne de ses collections sur les appareils où il se connecte : demandée par le membre, à l'inscription
+    -- ou dans son compte (audit C-029).
+    offline_copy             BOOLEAN      NOT NULL DEFAULT false,
     -- Compte désactivé, et le motif montré à son titulaire à la connexion, une fois son mot de passe vérifié.
     disabled_at              TIMESTAMPTZ,
     disabled_reason          TEXT,

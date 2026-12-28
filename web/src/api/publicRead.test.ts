@@ -37,7 +37,9 @@ describe("lectures publiques", () => {
   beforeEach(() => {
     seen = [];
     httpForTests.defaults.adapter = adapter;
-    vi.spyOn(axios, "post").mockRejectedValue(new Error("refresh refusé"));
+    vi.spyOn(axios, "post").mockImplementation(() =>
+      respond({} as InternalAxiosRequestConfig, 401),
+    );
     // Audit Q-024 : jsdom ne navigue pas, l'espion dit si la page serait quittée.
     vi.spyOn(navigation, "toLogin").mockImplementation(() => {});
     openSession("vieux-jeton", "u1");

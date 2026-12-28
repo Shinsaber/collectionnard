@@ -153,7 +153,11 @@ des champs, sans connaître le type. Le serveur valide de nouveau tout ce qu'il 
 - Tout appel qui ouvre ou renouvelle une session porte l'en-tête `X-Colec-Client` (`sessionCall`, S-015).
 - Une déconnexion faite sans réseau est notée (`pendingLogout`), dite au membre, puis rejouée par `finishLogout` au
   lancement et au retour du réseau. Une nouvelle connexion l'oublie : elle a remplacé le cookie (S-027).
-- `fetchMe` ne déconnecte pas sur une erreur réseau : le routeur mène à `/offline`.
+- **Seul un refus (401, 403) ferme la session** : `isSessionRefused` le dit partout (S-036). Un renouvellement qui
+  échoue autrement (réseau, 429, 5xx) fait échouer l'appel avec cette erreur, session gardée ; `fetchMe` laisse alors
+  le routeur mener à `/offline`.
+- Toute fin de session passe par `clearSession` (`stores/auth`), qui efface aussi la copie hors ligne et la liste du
+  scanner (S-038).
 - Une écriture refusée par un 403 `terms_pending` passe par `termsGate`, qui relit le compte et mène à `/accept-terms`.
 
 ### Erreurs
@@ -416,9 +420,12 @@ des champs, sans connaître le type. Le serveur valide de nouveau tout ce qu'il 
 - `missingFile.ts` : un fichier hors du précache peut avoir disparu du serveur après un déploiement. L'application
   propose alors de recharger ; elle active d'abord le nouveau service worker, l'ancien resservirait l'ancienne page.
   Sans réponse du serveur, elle dit « Serveur injoignable ».
-- La copie de `GET /me/offline` vit dans IndexedDB (`stores/offline.ts`, `lib/offlineDb.ts`). Elle s'efface à la
-  déconnexion et quand le serveur ferme la session, pas sur une coupure de réseau. La copie d'un autre compte est
-  ignorée et effacée (S-012).
+- La copie de `GET /me/offline` vit dans IndexedDB (`stores/offline.ts`, `lib/offlineDb.ts`), pour le membre qui l'a
+  demandée (`offline_copy` du compte, `OfflineCopyCard` ; C-029). `AppLayout` suit ce réglage par `offline.follow`.
+  Elle s'efface à la déconnexion et quand le serveur ferme la session, pas sur une coupure de réseau. La copie d'un
+  autre compte est ignorée et effacée (S-012).
+- **Toute écriture dans la copie prend `offlineGuard()` avant de se préparer et le redemande avant de se faire** : un
+  effacement entre-temps l'annule (S-038).
 - La recherche hors ligne ignore les accents et lit un ISBN avec ou sans tirets (`lib/offlineSearch.ts`).
 - Couvertures : vignettes `?w=240` dans Cache Storage, plafond réglable, les moins récemment vues partent d'abord
   (`lib/offlineCovers.ts`).

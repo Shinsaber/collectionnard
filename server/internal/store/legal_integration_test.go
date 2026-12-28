@@ -91,7 +91,7 @@ func TestTermsAcceptance(t *testing.T) {
 		t.Fatal(err)
 	}
 	one := 1
-	if _, err := st.RegisterWithInvitation(ctx, "hash-terms", "camille", "camille@example.org", "pw", &one); err != nil {
+	if _, err := st.RegisterWithInvitation(ctx, "hash-terms", "camille", "camille@example.org", "pw", &one, false); err != nil {
 		t.Fatal(err)
 	}
 	pending(t, "camille", 0)

@@ -34,6 +34,8 @@ export interface User {
   profile_visibility?: Visibility;
   /** Les autres membres peuvent lui recommander des items (I-4). */
   accepts_recommendations?: boolean;
+  /** Copie hors ligne demandée, à l'inscription ou dans le compte (audit C-029). */
+  offline_copy?: boolean;
   can_invite?: boolean;
   /** GET /auth/me et réponses de connexion : version des conditions d'utilisation à accepter (Phase 8). */
   pending_terms_version?: number;
@@ -104,6 +106,8 @@ export interface RegisterRequest {
   password: string;
   /** Version des conditions d'utilisation acceptée ; requise dès qu'une version est publiée. */
   terms_version?: number;
+  /** Demande la copie hors ligne des collections ; absent = non. */
+  offline_copy?: boolean;
 }
 
 /** PUT /me/email (Phase 8, lot 2). */

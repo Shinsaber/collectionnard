@@ -64,9 +64,10 @@ func noTokens(mock *testutil.MockStore) {
 
 func TestRegister(t *testing.T) {
 	var gotHash string
+	var offline []bool
 	mock := &testutil.MockStore{
-		RegisterWithInvitationFn: func(_ context.Context, tokenHash, username, email, _ string, _ *int) (*model.User, error) {
-			gotHash = tokenHash
+		RegisterWithInvitationFn: func(_ context.Context, tokenHash, username, email, _ string, _ *int, offlineCopy bool) (*model.User, error) {
+			gotHash, offline = tokenHash, append(offline, offlineCopy)
 			switch username {
 			case "taken":
 				return nil, store.ErrConflict
@@ -89,6 +90,12 @@ func TestRegister(t *testing.T) {
 	}
 	if gotHash == "" || gotHash == "tok" {
 		t.Errorf("the store must get the hash of the token, got %q", gotHash)
+	}
+	// Audit C-029 : la copie hors ligne n'est demandée que si le formulaire le dit.
+	callClient(t, srv, "/api/v1/auth/register", model.RegisterRequest{Token: "tok", Username: "dom",
+		Email: "dom@example.org", Password: "longenough", OfflineCopy: true})
+	if len(offline) != 2 || offline[0] || !offline[1] {
+		t.Errorf("offline copy: %v, want false then true", offline)
 	}
 	for _, c := range []struct {
 		req    model.RegisterRequest
@@ -136,9 +143,8 @@ func TestDisabledAccount(t *testing.T) {
 	disabled := testutil.RegularUser()
 	disabled.DisabledAt = &off
 	mock := &testutil.MockStore{
-		GetUserByUsernameFn:   func(context.Context, string) (*model.User, string, error) { return disabled, string(hash), nil },
-		ConsumeRefreshTokenFn: func(context.Context, string) (uuid.UUID, error) { return disabled.ID, nil },
-		GetUserByIDFn:         func(context.Context, uuid.UUID) (*model.User, error) { return disabled, nil },
+		GetUserByUsernameFn:  func(context.Context, string) (*model.User, string, error) { return disabled, string(hash), nil },
+		RotateRefreshTokenFn: func(context.Context, string, string, time.Time) (*model.User, error) { return disabled, nil },
 	}
 	srv := serverWith(mock, false)
 	defer srv.Close()

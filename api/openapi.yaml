@@ -415,6 +415,11 @@ components:
         accepts_recommendations:
           type: boolean
           description: Les autres membres peuvent lui recommander des items (I-4).
+        offline_copy:
+          type: boolean
+          description: |
+            Le membre a demandé une copie hors ligne de ses collections sur les appareils où il se connecte
+            (`PUT /me/offline` ; désactivée par défaut, audit C-029).
         can_invite:
           type: boolean
           description: |
@@ -781,6 +786,18 @@ components:
           description: |
             Version des conditions d'utilisation acceptée (`GET /legal/terms`), avec l'âge minimum qu'elles fixent.
             Requise dès qu'une version est publiée.
+        offline_copy:
+          type: boolean
+          default: false
+          description: Demander la copie hors ligne de ses collections (réglage du compte, `PUT /me/offline`).
+
+    OfflineCopySetting:
+      type: object
+      required: [enabled]
+      properties:
+        enabled:
+          type: boolean
+          description: Garder une copie des collections sur les appareils où le membre se connecte.
 
     LegalKind:
       type: string
@@ -4486,8 +4503,8 @@ components:
 
         - **par adresse IP, sur `/auth/*`** (`LOGIN_RATE_LIMIT` par minute, défaut 10) — deux compteurs
           distincts : l'un pour `login`, `register`, `reset-password` et `invitation` (identifiants et jetons
-          à usage unique), l'autre pour `refresh` et `logout` (appelés par chaque appareil toutes les
-          `ACCESS_TOKEN_TTL`). Une adresse IPv6 compte pour son préfixe /64, qu'un client détient en entier
+          à usage unique), l'autre, six fois plus large, pour `refresh` et `logout` (appelés par chaque page
+          chargée et toutes les `ACCESS_TOKEN_TTL` ; audit S-036). Une adresse IPv6 compte pour son préfixe /64, qu'un client détient en entier
           (audit S-016) ;
         - **par nom d'utilisateur, sur `login`** (`LOGIN_RATE_LIMIT` par quart d'heure, sans casse, que le nom
           existe ou non) : des essais répartis sur de nombreuses adresses restent freinés (audit S-016) ;
@@ -5207,7 +5224,9 @@ paths:
         `SameSite=Strict`). L'utilisateur est relu en base : un compte supprimé ou dont le rôle a changé est pris en
         compte au plus tard au prochain refresh.
 
-        Soumis à la même limitation de débit que `/auth/login`.
+        Un nouveau mot de passe posé au même moment l'emporte : la rotation tient en une transaction, qui verrouille le
+        compte (audit S-041). Limité à six fois `LOGIN_RATE_LIMIT` appels par minute et par adresse IP, `logout`
+        compris. Seuls 401 et 403 disent la session fermée ; un 429 ou un 5xx passager ne dit rien d'elle.
       operationId: refreshToken
       security: []
       parameters:
@@ -5744,7 +5763,8 @@ paths:
         authentifié sans réseau (lecture seule) : ses collections, leurs items (une fois chacun,
         même présents dans plusieurs collections) et entrées (attributs contextuels), ainsi que
         tous les types d'item et de collection (schémas d'affichage). Réponse `Cache-Control:
-        private, no-store` (données personnelles).
+        private, no-store` (données personnelles). Le client ne la demande que si le compte porte
+        `offline_copy` ; le serveur la rend à son titulaire dans tous les cas.
       operationId: getOfflineSnapshot
       responses:
         "200":
@@ -5757,6 +5777,29 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "500":
           $ref: "#/components/responses/InternalError"
+    put:
+      tags: [Collections]
+      summary: Demander ou arrêter la copie hors ligne
+      description: |
+        Réglage du compte (audit C-029) : il vaut pour tous les appareils où le membre se connecte, et se demande aussi
+        à l'inscription. Arrêtée, la copie est effacée de chaque appareil à la prochaine lecture du compte.
+      operationId: setOfflineCopy
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/OfflineCopySetting" }
+      responses:
+        "204":
+          description: Réglage enregistré.
+        "400":
+          description: JSON invalide ou `enabled` manquant (`bad_request`).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/TermsPending" }
+        "500": { $ref: "#/components/responses/InternalError" }
 
   /item-types:
     get:

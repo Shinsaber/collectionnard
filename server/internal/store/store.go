@@ -60,6 +60,7 @@ type Store interface {
 	ListUsers(ctx context.Context, pg model.Pagination) ([]model.User, int, error)
 	UpdateUser(ctx context.Context, id uuid.UUID, in model.UserUpdate) (*model.User, error)
 	UpdateProfile(ctx context.Context, id uuid.UUID, in model.ProfileUpdate) (*model.User, error)
+	SetOfflineCopy(ctx context.Context, id uuid.UUID, enabled bool) error
 	// SetPassword and ResetPassword also refuse the access tokens issued before (sessions_valid_after, audit S-022).
 	SetPassword(ctx context.Context, id uuid.UUID, passwordHash string) error
 	// SessionState: what Authenticate reads of an account at each request (audits S-022 and S-026).
@@ -69,7 +70,7 @@ type Store interface {
 	ListInvitations(ctx context.Context, createdBy *uuid.UUID) ([]model.Invitation, error)
 	DeleteInvitation(ctx context.Context, id uuid.UUID) error
 	CheckInvitation(ctx context.Context, tokenHash string) (time.Time, error)
-	RegisterWithInvitation(ctx context.Context, tokenHash, username, email, passwordHash string, termsVersion *int) (*model.User, error)
+	RegisterWithInvitation(ctx context.Context, tokenHash, username, email, passwordHash string, termsVersion *int, offlineCopy bool) (*model.User, error)
 	CreatePasswordReset(ctx context.Context, userID uuid.UUID, tokenHash string, createdBy uuid.UUID, expiresAt time.Time) error
 	// ResetPassword returns the account of the link (audit C-026: its trace).
 	ResetPassword(ctx context.Context, tokenHash, passwordHash string) (uuid.UUID, error)
@@ -111,7 +112,7 @@ type Store interface {
 
 	// RefreshToken (hash SHA-256 du token, jamais le token brut)
 	CreateRefreshToken(ctx context.Context, userID uuid.UUID, tokenHash string, expiresAt time.Time) error
-	ConsumeRefreshToken(ctx context.Context, tokenHash string) (uuid.UUID, error)
+	RotateRefreshToken(ctx context.Context, tokenHash, newHash string, expiresAt time.Time) (*model.User, error)
 	DeleteRefreshToken(ctx context.Context, tokenHash string) error
 	DeleteExpiredRefreshTokens(ctx context.Context) (int64, error)
 
