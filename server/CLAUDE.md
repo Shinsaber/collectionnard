@@ -231,7 +231,8 @@ Obligations et durées : [`docs/cadre-legal.md`](../docs/cadre-legal.md) § 2 et
 - **Garder l'état dans l'écriture** : `UPDATE … WHERE status = …`, puis zéro ligne → `ErrConflict`, jamais une lecture
   antérieure seule (Q-017).
 - **Verrous toujours dans le même ordre** : plusieurs lots ou items dans l'ordre de leurs identifiants ; un lot, puis sa
-  réservation.
+  réservation ; les items, puis les relations, puis les propositions ; les nouvelles étiquettes dans l'ordre de leurs
+  noms (`upsertItemTags`). Une écriture sur un item le verrouille d'abord (`lockItem`, Q-051).
 - Toute requête est bornée à 10 s par PostgreSQL (`statementTimeout`).
 - Une base d'une version 0.x est refusée (`dbmigrate.CheckBase`).
 
@@ -249,9 +250,9 @@ Obligations et durées : [`docs/cadre-legal.md`](../docs/cadre-legal.md) § 2 et
 - **Rang d'une relation** (`x-sort`, C-008) : `model.SortKeys` et `CheckSortKeys`, contrôlés à l'écriture d'un type, à
   l'import et à l'installation d'un paquet. Le tri SQL (`sortKeysOrder`) lit les clés dans le schéma de chaque ligne.
 - **Historique** : des déclencheurs écrivent `item_history` et `relation_history`. **Toute transaction qui écrit dans le
-  catalogue s'ouvre par `s.begin(ctx)`**, pas `s.pool.Begin`, pour transmettre l'acteur posé par `withActor` ;
-  `store.WithOrigin` précise l'origine. L'auteur d'une version est montré selon la visibilité **actuelle** de son
-  profil ; les admins le voient toujours.
+  catalogue s'ouvre par `s.begin(ctx)`**, pas `s.pool.Begin`, pour transmettre l'acteur posé par `withActor` (garde
+  `TestCatalogWritesHaveAnAuthor`, Q-045) ; `store.WithOrigin` précise l'origine. L'auteur d'une version est montré
+  selon la visibilité **actuelle** de son profil ; les admins le voient toujours.
 
 ## Import et export
 
@@ -279,6 +280,9 @@ Obligations et durées : [`docs/cadre-legal.md`](../docs/cadre-legal.md) § 2 et
   `TestMergeCoversItemReferences`).
 - `item_merges` garde l'ancienne adresse : `GET /items/{id}` y répond 404 `item_merged` avec `details.merged_into`. Les
   imports passent par `mergedItems` pour ne pas recréer le doublon.
+- **Propositions ouvertes** (`retarget`) : une modification du doublon devient une modification de l'item gardé,
+  comparée à ce que l'auteur a lu, le doublon. `ProposalBase.Merged` nomme ces entités, brouillon compris, et
+  `SubmitProposal` garde leur instantané (Q-050).
 - Le compte rendu ne dit rien des cadeaux réservés. Suivre une fusion ne change pas la date de modification d'un avis,
   d'un article ou d'un lot. Celle d'un avis ou d'un article ne suit que ce que son auteur écrit (déclencheurs
   `UPDATE OF`, Q-038) : une nouvelle colonne de leur contenu s'ajoute à la liste.
@@ -291,7 +295,8 @@ Obligations et durées : [`docs/cadre-legal.md`](../docs/cadre-legal.md) § 2 et
   et non par un groupe du routeur. Jamais sur ses propres propositions (403 `own_proposal`).
 - Tout changement d'état est gardé en SQL (409 `proposal_state`).
 - **Acceptation** (`AcceptCatalogProposal`) : import et état dans une transaction ; l'acteur est l'**auteur** de la
-  proposition, l'origine `proposal`.
+  proposition, l'origine `proposal`. Elle reçoit l'instantané où les conflits ont été cherchés, verrouille les entités
+  et le compare : un écart rend `ErrProposalStale`, et le handler 409 `proposal_conflict` (Q-049).
 - **Contenu** : items et relations seulement. `payloadRules` classe chaque champ de `model.CatalogExport` (gardé,
   écarté, refusé par 422 `proposal_meta_types`) ; un champ non classé est refusé (S-009). Le contrôle se fait à la
   création, à la modification et à l'acceptation, charge enregistrée comprise.
@@ -312,7 +317,9 @@ racine, et [`docs/domaines/commun.md`](../docs/domaines/commun.md) pour le vocab
 - **`requires`** : les paquets requis s'installent d'abord, dans la même transaction. Les relations de `common` vers les
   œuvres, et `released_as` de `video` vers `Series` de `tv`, se complètent à l'installation des autres paquets.
 - **`removals`** : une propriété retirée l'est aussi des types modifiés localement, et ses valeurs sont effacées des
-  instances (`store/domain_removal.go`).
+  instances (`store/domain_removal.go`), du contenu et de l'instantané des propositions non décidées (Q-048).
+- **Après une installation**, `RefreshInstalledDomains` fusionne de nouveau les autres paquets et rend les rapports de
+  ceux qui n'y arrivent plus : `not_refreshed` dans la réponse, code de sortie 1 en ligne de commande (Q-047).
 
 ## Connecteurs (sources externes)
 

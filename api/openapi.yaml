@@ -3341,7 +3341,8 @@ components:
           type: object
           description: |
             Instantané des entités existantes modifiées, à la soumission (`items`, `relations` : id → attributs ;
-            `tags` : id de l'item → noms de ses étiquettes).
+            `tags` : id de l'item → noms de ses étiquettes). `merged` : ids des entités qui ont remplacé un doublon
+            visé par la proposition ; leur instantané est celui du doublon, ce que l'auteur a lu, dès le brouillon.
           additionalProperties: true
         linked_items:
           type: array
@@ -3818,6 +3819,13 @@ components:
           description: |
             Paquets requis qui n'étaient pas installés : installés d'abord, dans la même transaction (un rapport
             chacun ; la simulation les inclut).
+          items: { $ref: "#/components/schemas/DomainInstallReport" }
+        not_refreshed:
+          type: array
+          description: |
+            Autres paquets installés qui ne se fusionnent plus après celui-ci (ex. nom pris par un type de l'instance),
+            chacun avec son rapport et ses erreurs. Ce paquet-ci est bien installé ; il manque les relations que son
+            installation devait compléter chez eux.
           items: { $ref: "#/components/schemas/DomainInstallReport" }
         entries:
           type: array
@@ -12162,7 +12170,7 @@ paths:
         Modérateurs (admins, contributeurs), jamais sur leurs propres propositions (403 `own_proposal`), en attente
         seulement. `catalog` : application tout ou rien par l'import, historisée avec l'origine `proposal` et
         l'auteur de la proposition ; 409 `proposal_conflict` (avec les conflits) si une entité a changé et que
-        `conflicts_resolved` n'est pas vrai.
+        `conflicts_resolved` n'est pas vrai, ou si elle change pendant l'acceptation, même quand il l'est.
       operationId: acceptProposal
       parameters:
         - $ref: "#/components/parameters/id"
@@ -12183,7 +12191,8 @@ paths:
         "409":
           description: |
             `proposal_state` : la proposition n'est pas en attente ; `proposal_conflict` : des entités ont changé depuis
-            la soumission (`details.conflicts`), accepter quand même avec `conflicts_resolved`.
+            la soumission, ou pendant l'acceptation (`details.conflicts`) ; accepter quand même avec
+            `conflicts_resolved`.
           content:
             application/json:
               schema:

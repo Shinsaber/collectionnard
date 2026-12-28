@@ -32,6 +32,18 @@ type CatalogExport struct {
 	Relations   []ExportRelation   `json:"relations"`
 }
 
+// EntityIDs lists the items and the relations of a file.
+func (c *CatalogExport) EntityIDs() (items, relations []uuid.UUID) {
+	items, relations = make([]uuid.UUID, 0, len(c.Items)), make([]uuid.UUID, 0, len(c.Relations))
+	for _, it := range c.Items {
+		items = append(items, it.ID)
+	}
+	for _, rel := range c.Relations {
+		relations = append(relations, rel.ID)
+	}
+	return items, relations
+}
+
 // ExportItemType is an ItemType in an export. DisplayOrder absent on import: 100
 // for a new type, the stored value is kept otherwise.
 type ExportItemType struct {

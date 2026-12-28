@@ -132,7 +132,7 @@ import type { DomainInfo, DomainInstallReport } from "@/api/types";
 
 const { t } = useI18n();
 const { lang } = useLang();
-const { notifyError, notifySuccess } = useNotify();
+const { notifyError, notifySuccess, notifyWarning } = useNotify();
 const { announce } = useAnnounce();
 const { confirm } = useConfirmDialog();
 const metaTypes = useMetaTypes();
@@ -177,6 +177,16 @@ function retry() {
   load();
 }
 
+/** Ce que l'installation a fait, et les autres paquets qui ne se mettent plus à jour (audit Q-047). */
+function doneText(d: DomainInfo, rep: DomainInstallReport): string {
+  return [
+    t("admin.domains.done", { name: text(d.title) || d.id }),
+    ...(rep.not_refreshed ?? []).map((r) =>
+      t("admin.domains.notRefreshed", { name: domainName(r.domain) }),
+    ),
+  ].join(". ");
+}
+
 /** Le rapport s'affiche sous le domaine sans être lu : il est annoncé (audit U-056). */
 function announceReport(d: DomainInfo, rep: DomainInstallReport) {
   const name = text(d.title) || d.id;
@@ -184,7 +194,7 @@ function announceReport(d: DomainInfo, rep: DomainInstallReport) {
     rep.errors.length
       ? t("admin.domains.errorsTitle")
       : rep.applied
-        ? t("admin.domains.done", { name })
+        ? doneText(d, rep)
         : t("admin.domains.simulated", { name }),
   );
 }
@@ -213,7 +223,8 @@ async function apply(d: DomainInfo) {
     reports[d.id] = rep;
     announceReport(d, rep);
     if (rep.applied) {
-      notifySuccess(t("admin.domains.done", { name }));
+      if (rep.not_refreshed?.length) notifyWarning(doneText(d, rep));
+      else notifySuccess(doneText(d, rep));
       metaTypes.invalidate();
       await load();
     }

@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"math"
 	"net/url"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -68,7 +69,7 @@ type Sort struct {
 
 // Property is the part of a schema property the parser needs.
 type Property struct {
-	Type   string   `json:"type"`
+	Type   TypeName `json:"type"`
 	Format string   `json:"format"`
 	Enum   []any    `json:"enum"`
 	Widget string   `json:"x-widget"`
@@ -77,7 +78,30 @@ type Property struct {
 
 // ItemDef describes the elements of an array property.
 type ItemDef struct {
-	Type string `json:"type"`
+	Type TypeName `json:"type"`
+}
+
+// TypeName is the JSON type of a property. A schema may give a list: a nullable
+// property (["integer", "null"]) has its other type, any other list has none.
+type TypeName string
+
+// UnmarshalJSON accepts a type or a list of types (audit Q-044).
+func (n *TypeName) UnmarshalJSON(raw []byte) error {
+	var one string
+	if json.Unmarshal(raw, &one) == nil {
+		*n = TypeName(one)
+		return nil
+	}
+	var list []string
+	if err := json.Unmarshal(raw, &list); err != nil {
+		return err
+	}
+	list = slices.DeleteFunc(list, func(t string) bool { return t == "null" })
+	*n = ""
+	if len(list) == 1 {
+		*n = TypeName(list[0])
+	}
+	return nil
 }
 
 // Kind returns the comparison kind of a property, or "" when it cannot be
@@ -107,7 +131,7 @@ func (p Property) Kind() Kind {
 	return ""
 }
 
-func isScalar(t string) bool {
+func isScalar(t TypeName) bool {
 	return t == "string" || t == "integer" || t == "number" || t == "boolean"
 }
 
@@ -135,21 +159,26 @@ func (k Kind) Sortable() bool {
 	return false
 }
 
-// Properties extracts the top-level properties of an attributes schema.
+// Properties extracts the top-level properties of an attributes schema. One it
+// cannot read is left out: it is not filtered, the others are.
 func Properties(schema json.RawMessage) (map[string]Property, error) {
 	if len(schema) == 0 {
 		return map[string]Property{}, nil
 	}
 	var root struct {
-		Properties map[string]Property `json:"properties"`
+		Properties map[string]json.RawMessage `json:"properties"`
 	}
 	if err := json.Unmarshal(schema, &root); err != nil {
 		return nil, fmt.Errorf("invalid item type schema: %w", err)
 	}
-	if root.Properties == nil {
-		root.Properties = map[string]Property{}
+	out := make(map[string]Property, len(root.Properties))
+	for key, raw := range root.Properties {
+		var p Property
+		if json.Unmarshal(raw, &p) == nil {
+			out[key] = p
+		}
 	}
-	return root.Properties, nil
+	return out, nil
 }
 
 // HasAttrParams reports whether the query carries attribute filters or an

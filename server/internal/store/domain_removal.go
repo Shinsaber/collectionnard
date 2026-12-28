@@ -2,7 +2,9 @@ package store
 
 import (
 	"context"
+	"encoding/json"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/shinsaber/colec/internal/domains"
 	"github.com/shinsaber/colec/internal/model"
@@ -39,7 +41,8 @@ var forgetPropertySQL = map[string]string{
 }
 
 // applyRemovals removes the values of the properties the package took away and
-// counts, in the entry of each type, the instances that had one.
+// counts, in the entry of each type, the instances that had one. The proposals
+// not decided yet lose them too.
 func applyRemovals(ctx context.Context, tx pgx.Tx, plan *domains.Plan, rep *model.DomainInstallReport) error {
 	for _, r := range plan.Removals {
 		kind := plan.Kinds[r.Type]
@@ -63,5 +66,74 @@ func applyRemovals(ctx context.Context, tx pgx.Tx, plan *domains.Plan, rep *mode
 			}
 		}
 	}
+	return removeFromProposals(ctx, tx, plan.Removals)
+}
+
+// removeFromProposals takes the removed properties away from the content and the
+// snapshot of the proposals not decided yet: the new schema would refuse the
+// first, and the removal would pass for a conflict with the second (audit Q-048).
+func removeFromProposals(ctx context.Context, tx pgx.Tx, removals []model.DomainRemoval) error {
+	if len(removals) == 0 {
+		return nil
+	}
+	gone := map[uuid.UUID][]string{}
+	for _, r := range removals {
+		gone[r.Type] = append(gone[r.Type], r.Property)
+	}
+	list, err := openProposals(ctx, tx, "")
+	if err != nil {
+		return err
+	}
+	for _, p := range list {
+		var base model.ProposalBase // none before the submission
+		if p.base != nil {
+			base = *p.base
+		}
+		changed := false
+		for i, it := range p.payload.Items {
+			changed = without(&p.payload.Items[i].Attributes, gone[it.ItemTypeID]) || changed
+			changed = withoutIn(base.Items, it.ID, gone[it.ItemTypeID]) || changed
+		}
+		for i, rel := range p.payload.Relations {
+			changed = without(&p.payload.Relations[i].Attributes, gone[rel.RelationTypeID]) || changed
+			changed = withoutIn(base.Relations, rel.ID, gone[rel.RelationTypeID]) || changed
+		}
+		if !changed {
+			continue
+		}
+		if err := p.save(ctx, tx); err != nil {
+			return err
+		}
+	}
 	return nil
+}
+
+// without removes keys from an object of attributes, and tells whether it had one.
+func without(attrs *json.RawMessage, keys []string) bool {
+	var values map[string]json.RawMessage
+	if len(keys) == 0 || json.Unmarshal(*attrs, &values) != nil {
+		return false
+	}
+	before := len(values)
+	for _, k := range keys {
+		delete(values, k)
+	}
+	if len(values) == before {
+		return false
+	}
+	raw, err := json.Marshal(values)
+	if err != nil {
+		return false
+	}
+	*attrs = raw
+	return true
+}
+
+func withoutIn(snapshot map[uuid.UUID]json.RawMessage, id uuid.UUID, keys []string) bool {
+	attrs, ok := snapshot[id]
+	if !ok || !without(&attrs, keys) {
+		return false
+	}
+	snapshot[id] = attrs
+	return true
 }

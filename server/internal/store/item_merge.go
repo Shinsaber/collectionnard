@@ -63,6 +63,9 @@ type itemMerger struct {
 	tx            pgx.Tx
 	kept, retired uuid.UUID
 	rep           *model.ItemMergeReport
+	// What the catalogue said of the duplicate, and of those of its relations the
+	// kept item already had: what the author of a proposal read (retarget).
+	before *model.ProposalBase
 }
 
 // exec runs sql with the kept item as $1 and the retired one as $2.
@@ -109,6 +112,9 @@ func (m *itemMerger) attributes(ctx context.Context, chosen json.RawMessage, che
 	if len(chosen) > 0 {
 		merged = chosen
 	}
+	if m.before, err = entitySnapshot(ctx, m.tx, []uuid.UUID{m.retired}, nil, ""); err != nil {
+		return err
+	}
 	if err := check(kept.schema, merged); err != nil {
 		return err
 	}
@@ -135,13 +141,24 @@ func (m *itemMerger) relations(ctx context.Context) (err error) {
 			AND k.attributes IS DISTINCT FROM r.attributes || k.attributes`); err != nil {
 		return err
 	}
-	if m.rep.RelationsMerged, err = m.exec(ctx, `
+	rows, err := m.tx.Query(ctx, `
 		DELETE FROM item_relations r USING item_relations k
 		WHERE k.relation_type_id = r.relation_type_id AND k.id <> r.id
 			AND ((k.source_item_id = $1 AND r.source_item_id = $2 AND k.target_item_id = r.target_item_id)
-			  OR (k.target_item_id = $1 AND r.target_item_id = $2 AND k.source_item_id = r.source_item_id))`); err != nil {
+			  OR (k.target_item_id = $1 AND r.target_item_id = $2 AND k.source_item_id = r.source_item_id))
+		RETURNING r.id, r.attributes`, m.kept, m.retired)
+	if err != nil {
 		return err
 	}
+	var id uuid.UUID
+	var attrs json.RawMessage
+	if _, err := pgx.ForEachRow(rows, []any{&id, &attrs}, func() error {
+		m.before.Relations[id] = slices.Clone(attrs)
+		return nil
+	}); err != nil {
+		return err
+	}
+	m.rep.RelationsMerged = len(m.before.Relations)
 	m.rep.RelationsMoved, err = m.exec(ctx, `
 		UPDATE item_relations SET
 			source_item_id = CASE WHEN source_item_id = $2 THEN $1 ELSE source_item_id END,
@@ -206,30 +223,16 @@ func (m *itemMerger) proposals(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	rows, err := m.tx.Query(ctx, `SELECT id, payload, base FROM proposals
-		WHERE status = ANY($1) AND payload::text LIKE '%' || $2::text || '%' ORDER BY id FOR UPDATE`,
-		[]string{model.ProposalDraft, model.ProposalPending, model.ProposalChangesRequested}, m.retired.String())
+	list, err := openProposals(ctx, m.tx, m.retired.String())
 	if err != nil {
 		return err
 	}
-	type open struct {
-		id      uuid.UUID
-		payload *model.CatalogExport
-		base    *model.ProposalBase
-	}
-	list, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (open, error) {
-		var o open
-		err := row.Scan(&o.id, &o.payload, &o.base)
-		return o, err
-	})
-	if err != nil {
-		return err
-	}
-	for _, o := range list {
-		if err := m.retarget(ctx, o.payload, o.base); err != nil {
+	for i := range list {
+		o := &list[i]
+		if err := m.retarget(ctx, o); err != nil {
 			return err
 		}
-		if _, err := m.tx.Exec(ctx, `UPDATE proposals SET payload = $2, base = $3 WHERE id = $1`, o.id, o.payload, o.base); err != nil {
+		if err := o.save(ctx, m.tx); err != nil {
 			return err
 		}
 	}
@@ -238,17 +241,32 @@ func (m *itemMerger) proposals(ctx context.Context) error {
 }
 
 // retarget makes a proposal speak of the kept item: a change proposed to the
-// retired one becomes a change of it, compared to the same snapshot, unless the
-// proposal already changes the kept item. base is nil before submission.
-func (m *itemMerger) retarget(ctx context.Context, p *model.CatalogExport, base *model.ProposalBase) error {
-	both := slices.ContainsFunc(p.Items, func(i model.ExportItem) bool { return i.ID == m.kept })
-	if both {
-		p.Items = slices.DeleteFunc(p.Items, func(i model.ExportItem) bool { return i.ID == m.retired })
+// retired one becomes a change of it, unless the proposal already changes the
+// kept item. It stays compared to what its author read: the snapshot of the
+// submission, else the duplicate as it was before the merge. A draft keeps that
+// one until its submission (audit Q-050).
+func (m *itemMerger) retarget(ctx context.Context, o *openProposal) error {
+	p := o.payload
+	base := o.base
+	if base == nil {
+		base = model.NewProposalBase()
 	}
-	for i := range p.Items {
-		if p.Items[i].ID == m.retired {
-			p.Items[i].ID = m.kept
+	is := func(id uuid.UUID) func(model.ExportItem) bool {
+		return func(i model.ExportItem) bool { return i.ID == id }
+	}
+	switch i := slices.IndexFunc(p.Items, is(m.retired)); {
+	case i < 0:
+	case slices.ContainsFunc(p.Items, is(m.kept)):
+		p.Items = slices.DeleteFunc(p.Items, is(m.retired))
+		base.Forget(m.retired)
+	default:
+		p.Items[i].ID = m.kept
+		read := base
+		if _, ok := base.Items[m.retired]; !ok {
+			read = m.before
 		}
+		base.Items[m.kept], base.Tags[m.kept] = read.Items[m.retired], read.Tags[m.retired]
+		base.Follow(m.retired, m.kept)
 	}
 	touched := map[uuid.UUID]bool{}
 	for _, rel := range p.Relations {
@@ -265,11 +283,13 @@ func (m *itemMerger) retarget(ctx context.Context, p *model.CatalogExport, base 
 				return err
 			}
 			if known != uuid.Nil {
-				if base != nil {
-					if snapshot, ok := base.Relations[rel.ID]; ok {
-						base.Relations[known] = snapshot
-						delete(base.Relations, rel.ID)
-					}
+				read, ok := base.Relations[rel.ID]
+				if !ok {
+					read, ok = m.before.Relations[rel.ID]
+				}
+				if ok {
+					base.Relations[known] = read
+					base.Follow(rel.ID, known)
 				}
 				rel.ID = known
 			}
@@ -279,20 +299,8 @@ func (m *itemMerger) retarget(ctx context.Context, p *model.CatalogExport, base 
 			seen[rel.ID] = true
 		}
 	}
-	if base == nil {
-		return nil
-	}
-	if attrs, ok := base.Items[m.retired]; ok {
-		if !both {
-			base.Items[m.kept] = attrs
-		}
-		delete(base.Items, m.retired)
-	}
-	if tags, ok := base.Tags[m.retired]; ok {
-		if !both {
-			base.Tags[m.kept] = tags
-		}
-		delete(base.Tags, m.retired)
+	if o.base != nil || len(base.Merged) > 0 {
+		o.base = base
 	}
 	return nil
 }

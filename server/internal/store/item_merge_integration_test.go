@@ -274,7 +274,11 @@ func TestMergeItems(t *testing.T) {
 	if b, _ := st.GetProposal(ctx, both.ID); len(b.Payload.Items) != 1 || b.Payload.Items[0].ID != c.kept {
 		t.Errorf("proposal on both: %+v", b.Payload.Items)
 	}
-	if rep, err := st.AcceptCatalogProposal(ctx, alone.ID, admin.ID, p.Payload, ""); err != nil || !rep.Applied {
+	seen, err := st.EntitySnapshot(ctx, []uuid.UUID{c.kept}, []uuid.UUID{same, fresh})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rep, err := st.AcceptCatalogProposal(ctx, alone.ID, admin.ID, p.Payload, seen, ""); err != nil || !rep.Applied {
 		t.Errorf("the proposal is still acceptable: %v %+v", err, rep)
 	}
 
@@ -358,6 +362,84 @@ func TestMergeItems_Concurrent(t *testing.T) {
 		if (errs[0] == nil) == (errs[1] == nil) || (errs[0] != nil && !errors.Is(errs[0], store.ErrNotFound)) || (errs[1] != nil && !errors.Is(errs[1], store.ErrNotFound)) {
 			t.Fatalf("one succeeds, the other finds nothing: %v", errs)
 		}
+	}
+}
+
+// Audit Q-050: a draft on the duplicate becomes a change of the kept item. Its snapshot was only taken at the
+// submission, on the kept item: the values of the duplicate passed for a change wanted by the author. It is compared
+// to what the author read, the duplicate, whatever is submitted after.
+func TestMergeItems_DraftKeepsWhatItsAuthorRead(t *testing.T) {
+	c := newMergeCatalog(t, s)
+	read, kept := c.item(t, s, `{"a":2,"b":3}`, "old"), c.item(t, s, `{"a":1}`, "new")
+	c.relate(t, s, kept, c.other, `{"n":1}`)
+	double := c.relate(t, s, read, c.other, `{"n":2}`)
+	alone := c.item(t, s, `{"a":7}`)
+	author := member(t, s, "merge_draft", model.RoleUser)
+	rel := model.ExportRelation{ID: double, RelationTypeID: c.relType, SourceItemID: read, TargetItemID: c.other, Attributes: json.RawMessage(`{"n":2,"m":1}`)}
+	change := func(id uuid.UUID, attrs string) model.ExportItem {
+		return model.ExportItem{ID: id, ItemTypeID: c.itemType, Attributes: json.RawMessage(attrs), Tags: []string{"old", "mine"}}
+	}
+	draft := func(items ...model.ExportItem) *model.Proposal {
+		t.Helper()
+		p, err := s.CreateProposal(ctx, author.ID, model.ProposalInput{Kind: model.ProposalCatalog, Title: "d",
+			Payload: &model.CatalogExport{Format: model.CatalogFormat, Version: model.ExportVersion, Items: items, Relations: []model.ExportRelation{rel}}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	one, both := draft(change(read, `{"a":2,"b":4}`), change(alone, `{"a":8}`)), draft(change(read, `{}`), change(kept, `{"a":5}`))
+	if _, err := s.MergeItems(ctx, kept, model.ItemMerge{ItemID: read}, noCheck); err != nil {
+		t.Fatal(err)
+	}
+
+	submit := func(p *model.Proposal) *model.Proposal {
+		t.Helper()
+		p, err := s.GetProposal(ctx, p.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var items, rels []uuid.UUID
+		for _, it := range p.Payload.Items {
+			items = append(items, it.ID)
+		}
+		for _, r := range p.Payload.Relations {
+			rels = append(rels, r.ID)
+		}
+		now, err := s.EntitySnapshot(ctx, items, rels)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if p, err = s.SubmitProposal(ctx, p.ID, now); err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	check := func(when string, p *model.Proposal, item uuid.UUID) {
+		t.Helper()
+		if len(p.Base.Items) != 2 || string(p.Base.Items[item]) != `{"a": 2, "b": 3}` || !slices.Equal(p.Base.Tags[item], []string{"old"}) {
+			t.Errorf("%s: items %s, tags %v", when, p.Base.Items, p.Base.Tags)
+		}
+		if string(p.Base.Items[alone]) != `{"a": 7}` {
+			t.Errorf("%s: an item no merge touched: %s", when, p.Base.Items[alone])
+		}
+		if r := p.Payload.Relations[0]; len(p.Base.Relations) != 1 || r.ID == double || string(p.Base.Relations[r.ID]) != `{"n": 2}` {
+			t.Errorf("%s: relation %s, snapshot %s", when, r.ID, p.Base.Relations)
+		}
+	}
+	check("submitted", submit(one), kept)
+	// Sent back, then the kept item is merged in its turn: the snapshot follows, and stays at the next submission.
+	if _, err := s.ReviewProposal(ctx, one.ID, model.ProposalChangesRequested, author.ID, "?"); err != nil {
+		t.Fatal(err)
+	}
+	last := c.item(t, s, `{}`)
+	if _, err := s.MergeItems(ctx, last, model.ItemMerge{ItemID: kept}, noCheck); err != nil {
+		t.Fatal(err)
+	}
+	check("submitted again", submit(one), last)
+	// A proposal that already changed the kept item has nothing of the duplicate left.
+	if p := submit(both); len(p.Base.Items) != 1 || string(p.Base.Items[last]) != `{"a": 1, "b": 3}` {
+		t.Errorf("proposal on both: %s", p.Base.Items)
 	}
 }
 

@@ -253,13 +253,14 @@ type importer struct {
 }
 
 func (s *PgStore) ImportCatalog(ctx context.Context, cat *model.CatalogExport, dryRun bool) (*model.ImportReport, error) {
-	return s.importCatalog(ctx, cat, dryRun, nil)
+	return s.importCatalog(ctx, cat, dryRun, nil, nil)
 }
 
-// importCatalog imports cat; before commits, `before` runs in the same
-// transaction (accepting a proposal: its status changes with the import, or
-// neither does). An error of `before` rolls everything back.
-func (s *PgStore) importCatalog(ctx context.Context, cat *model.CatalogExport, dryRun bool, before func(pgx.Tx) error) (*model.ImportReport, error) {
+// importCatalog imports cat. `first` runs at the start of its transaction and
+// `last` before the commit (accepting a proposal: what it changes is compared
+// and locked, then its status changes with the import, or neither does). Their
+// error rolls everything back; both may be nil.
+func (s *PgStore) importCatalog(ctx context.Context, cat *model.CatalogExport, dryRun bool, first, last func(pgx.Tx) error) (*model.ImportReport, error) {
 	rep := model.NewImportReport(dryRun)
 	if cat.Format != model.CatalogFormat || cat.Version != model.ExportVersion {
 		rep.Fail(model.EntityFile, -1, nil, fmt.Sprintf(
@@ -274,6 +275,11 @@ func (s *PgStore) importCatalog(ctx context.Context, cat *model.CatalogExport, d
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 
+	if first != nil {
+		if err := first(tx); err != nil {
+			return nil, err
+		}
+	}
 	im := &importer{s: s, tx: tx, rep: rep, proposal: ActorFrom(ctx).Origin == OriginProposal, retyped: map[uuid.UUID]int{}}
 	steps := []func(context.Context) error{
 		func(ctx context.Context) error { return im.reviewTypes(ctx, cat.ReviewTypes) },
@@ -298,8 +304,8 @@ func (s *PgStore) importCatalog(ctx context.Context, cat *model.CatalogExport, d
 	if len(rep.Errors) > 0 || dryRun {
 		return rep, nil // deferred rollback
 	}
-	if before != nil {
-		if err := before(tx); err != nil {
+	if last != nil {
+		if err := last(tx); err != nil {
 			return nil, err
 		}
 	}

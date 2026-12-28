@@ -374,14 +374,7 @@ func (h *Handler) submit(w http.ResponseWriter, r *http.Request, p *model.Propos
 
 // snapshot: current attributes of the existing entities the payload changes.
 func (h *Handler) snapshot(r *http.Request, p *model.CatalogExport) (*model.ProposalBase, error) {
-	items := make([]uuid.UUID, 0, len(p.Items))
-	for _, it := range p.Items {
-		items = append(items, it.ID)
-	}
-	rels := make([]uuid.UUID, 0, len(p.Relations))
-	for _, rel := range p.Relations {
-		rels = append(rels, rel.ID)
-	}
+	items, rels := p.EntityIDs()
 	return h.Store.EntitySnapshot(r.Context(), items, rels)
 }
 
@@ -442,15 +435,16 @@ func sameJSON(a, b json.RawMessage) bool {
 	return reflect.DeepEqual(x, y)
 }
 
-// conflicts lists the entities of the base changed (or deleted) since.
-func (h *Handler) conflicts(r *http.Request, p *model.Proposal, payload *model.CatalogExport) ([]model.ProposalConflict, error) {
+// conflicts lists the entities of the base changed (or deleted) since, and
+// returns the snapshot it compared the base to.
+func (h *Handler) conflicts(r *http.Request, p *model.Proposal, payload *model.CatalogExport) ([]model.ProposalConflict, *model.ProposalBase, error) {
 	out := []model.ProposalConflict{}
-	if p.Base == nil || payload == nil {
-		return out, nil
+	if payload == nil {
+		return out, nil, nil
 	}
 	cur, err := h.snapshot(r, payload)
-	if err != nil {
-		return nil, err
+	if err != nil || p.Base == nil {
+		return out, cur, err
 	}
 	proposedItems := map[uuid.UUID]json.RawMessage{}
 	for _, it := range payload.Items {
@@ -494,7 +488,14 @@ func (h *Handler) conflicts(r *http.Request, p *model.Proposal, payload *model.C
 		}
 		out[i].Tags = tags
 	}
-	return out, nil
+	return out, cur, nil
+}
+
+func respondConflicts(w http.ResponseWriter, conflicts []model.ProposalConflict) {
+	respondJSON(w, http.StatusConflict, model.APIError{
+		Error: "proposal_conflict", Message: "entities changed since the proposal was submitted",
+		Details: map[string]any{"conflicts": conflicts},
+	})
 }
 
 func (h *Handler) GetProposalConflicts(w http.ResponseWriter, r *http.Request) {
@@ -506,7 +507,7 @@ func (h *Handler) GetProposalConflicts(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	c, err := h.conflicts(r, p, p.Payload)
+	c, _, err := h.conflicts(r, p, p.Payload)
 	if err != nil {
 		handleStoreError(w, r, err)
 		return
@@ -555,21 +556,28 @@ func (h *Handler) AcceptProposal(w http.ResponseWriter, r *http.Request) {
 	if !checkPayload(w, payload) {
 		return
 	}
-	conflicts, err := h.conflicts(r, p, payload)
+	conflicts, seen, err := h.conflicts(r, p, payload)
 	if err != nil {
 		handleStoreError(w, r, err)
 		return
 	}
 	if len(conflicts) > 0 && !in.ConflictsResolved {
-		respondJSON(w, http.StatusConflict, model.APIError{
-			Error: "proposal_conflict", Message: "entities changed since the proposal was submitted",
-			Details: map[string]any{"conflicts": conflicts},
-		})
+		respondConflicts(w, conflicts)
 		return
 	}
 	// The writes are credited to the author of the proposal (history), not to the editor who accepts it.
 	ctx := store.WithActor(r.Context(), store.Actor{UserID: p.AuthorID, Origin: store.OriginProposal, Ref: p.ID.String()})
-	rep, err := h.Store.AcceptCatalogProposal(ctx, p.ID, me, payload, in.Comment)
+	rep, err := h.Store.AcceptCatalogProposal(ctx, p.ID, me, payload, seen, in.Comment)
+	if errors.Is(err, store.ErrProposalStale) {
+		// Changed between the comparison and the write (audit Q-049): the reader has not seen these conflicts, even
+		// when they settled others.
+		if conflicts, _, err = h.conflicts(r, p, payload); err != nil {
+			handleStoreError(w, r, err)
+			return
+		}
+		respondConflicts(w, conflicts)
+		return
+	}
 	if err != nil {
 		proposalStoreError(w, r, err)
 		return

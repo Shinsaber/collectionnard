@@ -29,6 +29,52 @@ type ProposalBase struct {
 	Items     map[uuid.UUID]json.RawMessage `json:"items"`
 	Relations map[uuid.UUID]json.RawMessage `json:"relations"`
 	Tags      map[uuid.UUID][]string        `json:"tags"`
+	// Merged: entities that replaced a duplicate the proposal was about. Their
+	// snapshot is what its author read, the duplicate, and a submission keeps it
+	// (audit Q-050).
+	Merged []uuid.UUID `json:"merged,omitempty"`
+}
+
+// NewProposalBase returns an empty snapshot.
+func NewProposalBase() *ProposalBase {
+	return &ProposalBase{Items: map[uuid.UUID]json.RawMessage{}, Relations: map[uuid.UUID]json.RawMessage{}, Tags: map[uuid.UUID][]string{}}
+}
+
+// Follow makes an entity stand for the duplicate it replaced.
+func (b *ProposalBase) Follow(retired, kept uuid.UUID) {
+	b.Forget(retired)
+	if !slices.Contains(b.Merged, kept) {
+		b.Merged = append(b.Merged, kept)
+	}
+}
+
+// Forget removes what the snapshot says of an entity.
+func (b *ProposalBase) Forget(id uuid.UUID) {
+	delete(b.Items, id)
+	delete(b.Relations, id)
+	delete(b.Tags, id)
+	b.Merged = slices.DeleteFunc(b.Merged, func(m uuid.UUID) bool { return m == id })
+}
+
+// KeepMerged keeps, in a snapshot just taken, what a merge recorded in the
+// former one (nil: none) of the entities the proposal still changes.
+func (b *ProposalBase) KeepMerged(former *ProposalBase) {
+	if former == nil {
+		return
+	}
+	for _, id := range former.Merged {
+		_, item := b.Items[id]
+		_, relation := b.Relations[id]
+		if !item && !relation {
+			continue
+		}
+		if item {
+			b.Items[id], b.Tags[id] = former.Items[id], former.Tags[id]
+		} else {
+			b.Relations[id] = former.Relations[id]
+		}
+		b.Merged = append(b.Merged, id)
+	}
 }
 
 // Proposal is a member's proposal: catalog change, field suggestion or report.

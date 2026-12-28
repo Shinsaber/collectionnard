@@ -131,6 +131,7 @@ const en: typeof fr = {
     modifiedLocally: "Modified locally",
     requires: "Requires: {names} (installed with it)",
     requiredFirst: "Required package, installed first: {name}",
+    notRefreshed: "“{name}” no longer updates: relations are missing from it",
     counts:
       "Item types: {items}, relation types: {relations}, collection types: {collections}, review types: {reviews}",
     simulate: "Simulate",

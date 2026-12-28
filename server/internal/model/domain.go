@@ -100,6 +100,9 @@ type DomainInstallReport struct {
 	// Required: packages this one requires that were not installed, installed first in
 	// the same transaction (one report each).
 	Required []*DomainInstallReport `json:"required,omitempty"`
-	Entries  []DomainInstallEntry   `json:"entries"`
-	Errors   []ImportError          `json:"errors"`
+	// NotRefreshed: other installed packages that no longer merge after this one (their report, with its
+	// errors): the relations this package completes are missing (audit Q-047).
+	NotRefreshed []*DomainInstallReport `json:"not_refreshed,omitempty"`
+	Entries      []DomainInstallEntry   `json:"entries"`
+	Errors       []ImportError          `json:"errors"`
 }

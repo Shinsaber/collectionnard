@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"reflect"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -23,6 +24,9 @@ const proposalColumns = `p.id, p.kind, p.status, p.title, p.description, p.paylo
 	p.created_at, p.updated_at, p.submitted_at, p.decided_at`
 
 const proposalFrom = ` FROM proposals p JOIN users a ON a.id = p.author_id LEFT JOIN users r ON r.id = p.reviewer_id`
+
+// ErrProposalStale: an entity a proposal changes was modified after its conflicts were looked for.
+var ErrProposalStale = errors.New("entities changed since they were compared")
 
 func scanProposal(row pgx.Row) (*model.Proposal, error) {
 	var p model.Proposal
@@ -161,17 +165,37 @@ func (s *PgStore) UpdateProposal(ctx context.Context, id uuid.UUID, in model.Pro
 }
 
 // SubmitProposal moves a draft or a proposal sent back to pending, with the
-// snapshot of the existing entities it changes.
+// snapshot of the existing entities it changes; what a merge recorded in the
+// former one is kept (ProposalBase.KeepMerged).
 func (s *PgStore) SubmitProposal(ctx context.Context, id uuid.UUID, base *model.ProposalBase) (*model.Proposal, error) {
-	b, err := jsonOrNil(base)
+	tx, err := s.pool.Begin(ctx)
 	if err != nil {
 		return nil, err
 	}
-	if base == nil {
-		b = nil
+	defer func() { _ = tx.Rollback(ctx) }()
+	var status string
+	var former *model.ProposalBase
+	err = tx.QueryRow(ctx, `SELECT status, base FROM proposals WHERE id = $1 FOR UPDATE`, id).Scan(&status, &former)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, ErrNotFound
 	}
-	return s.moveProposal(ctx, id, []string{model.ProposalDraft, model.ProposalChangesRequested},
-		`status = 'pending', base = $3, submitted_at = now(), decided_at = NULL`, b)
+	if err != nil {
+		return nil, err
+	}
+	if status != model.ProposalDraft && status != model.ProposalChangesRequested {
+		return nil, ErrConflict
+	}
+	if base != nil {
+		base.KeepMerged(former)
+	}
+	if _, err := tx.Exec(ctx, `UPDATE proposals SET status = 'pending', base = $2, submitted_at = now(), decided_at = NULL,
+		updated_at = now() WHERE id = $1`, id, base); err != nil {
+		return nil, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return nil, err
+	}
+	return s.GetProposal(ctx, id)
 }
 
 // WithdrawProposal: the author takes back a proposal not yet decided.
@@ -209,14 +233,31 @@ func (s *PgStore) moveProposal(ctx context.Context, id uuid.UUID, from []string,
 
 // AcceptCatalogProposal applies payload through the import, in one
 // transaction with the status change: both or neither. ctx carries the
-// author of the proposal as actor (origin `proposal`). The report lists the
-// import errors (nothing applied then).
-func (s *PgStore) AcceptCatalogProposal(ctx context.Context, id, reviewerID uuid.UUID, payload *model.CatalogExport, comment string) (*model.ImportReport, error) {
+// author of the proposal as actor (origin `proposal`). seen is the snapshot of
+// the entities of payload the conflicts were looked for in: if one changed since,
+// nothing is written (ErrProposalStale, audit Q-049). The report lists the import
+// errors (nothing applied then).
+func (s *PgStore) AcceptCatalogProposal(ctx context.Context, id, reviewerID uuid.UUID, payload *model.CatalogExport, seen *model.ProposalBase, comment string) (*model.ImportReport, error) {
 	raw, err := json.Marshal(payload)
 	if err != nil {
 		return nil, err
 	}
-	return s.importCatalog(ctx, payload, false, func(tx pgx.Tx) error {
+	unchanged := func(tx pgx.Tx) error {
+		items, rels := payload.EntityIDs()
+		now, err := entitySnapshot(ctx, tx, items, rels, " ORDER BY id FOR NO KEY UPDATE")
+		if err != nil || reflect.DeepEqual(now, seen) {
+			return err
+		}
+		var status string
+		if err := tx.QueryRow(ctx, `SELECT status FROM proposals WHERE id = $1`, id).Scan(&status); err != nil {
+			return err
+		}
+		if status != model.ProposalPending {
+			return ErrConflict // accepted by someone else: that is what changed them
+		}
+		return ErrProposalStale
+	}
+	return s.importCatalog(ctx, payload, false, unchanged, func(tx pgx.Tx) error {
 		tag, err := tx.Exec(ctx, `UPDATE proposals SET status = 'accepted', reviewer_id = $2, review_comment = NULLIF($3, ''),
 			payload = $4, decided_at = now(), updated_at = now() WHERE id = $1 AND status = 'pending'`,
 			id, reviewerID, comment, raw)
@@ -228,6 +269,34 @@ func (s *PgStore) AcceptCatalogProposal(ctx context.Context, id, reviewerID uuid
 		}
 		return nil
 	})
+}
+
+// openProposal is the content of a proposal not decided yet, which a change of
+// the catalogue may have to follow (merge of items, removal of a property).
+type openProposal struct {
+	id      uuid.UUID
+	payload *model.CatalogExport
+	base    *model.ProposalBase // nil before the submission
+}
+
+// openProposals locks the proposals not decided yet whose content holds text ("": all of them).
+func openProposals(ctx context.Context, tx pgx.Tx, text string) ([]openProposal, error) {
+	rows, err := tx.Query(ctx, `SELECT id, payload, base FROM proposals
+		WHERE status = ANY($1) AND payload::text LIKE '%' || $2::text || '%' ORDER BY id FOR UPDATE`,
+		[]string{model.ProposalDraft, model.ProposalPending, model.ProposalChangesRequested}, text)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (openProposal, error) {
+		var p openProposal
+		err := row.Scan(&p.id, &p.payload, &p.base)
+		return p, err
+	})
+}
+
+func (p openProposal) save(ctx context.Context, tx pgx.Tx) error {
+	_, err := tx.Exec(ctx, `UPDATE proposals SET payload = $2, base = $3 WHERE id = $1`, p.id, p.payload, p.base)
+	return err
 }
 
 // ProposalQuotaUsage counts what limits a member: proposals waiting (pending
@@ -252,8 +321,13 @@ func (s *PgStore) CountProposalsToReview(ctx context.Context, reviewerID uuid.UU
 // EntitySnapshot returns the current attributes of the given items and
 // relations, and the tags of the items, that exist (absent ids: created by the proposal, or deleted).
 func (s *PgStore) EntitySnapshot(ctx context.Context, itemIDs, relationIDs []uuid.UUID) (*model.ProposalBase, error) {
+	return entitySnapshot(ctx, s.pool, itemIDs, relationIDs, "")
+}
+
+// entitySnapshot appends lock to the reading of the items, then of the relations: in this order, as a merge does.
+func entitySnapshot(ctx context.Context, q querier, itemIDs, relationIDs []uuid.UUID, lock string) (*model.ProposalBase, error) {
 	out := &model.ProposalBase{Items: map[uuid.UUID]json.RawMessage{}, Relations: map[uuid.UUID]json.RawMessage{}, Tags: map[uuid.UUID][]string{}}
-	for _, q := range []struct {
+	for _, from := range []struct {
 		sql string
 		ids []uuid.UUID
 		dst map[uuid.UUID]json.RawMessage
@@ -261,10 +335,10 @@ func (s *PgStore) EntitySnapshot(ctx context.Context, itemIDs, relationIDs []uui
 		{`SELECT id, attributes FROM items WHERE id = ANY($1)`, itemIDs, out.Items},
 		{`SELECT id, attributes FROM item_relations WHERE id = ANY($1)`, relationIDs, out.Relations},
 	} {
-		if len(q.ids) == 0 {
+		if len(from.ids) == 0 {
 			continue
 		}
-		rows, err := s.pool.Query(ctx, q.sql, q.ids)
+		rows, err := q.Query(ctx, from.sql+lock, from.ids)
 		if err != nil {
 			return nil, err
 		}
@@ -275,13 +349,13 @@ func (s *PgStore) EntitySnapshot(ctx context.Context, itemIDs, relationIDs []uui
 				rows.Close()
 				return nil, err
 			}
-			q.dst[id] = attrs
+			from.dst[id] = attrs
 		}
 		if err := rows.Err(); err != nil {
 			return nil, err
 		}
 	}
-	tags, err := s.getItemsTags(ctx, itemIDs)
+	tags, err := itemsTags(ctx, q, itemIDs)
 	if err != nil {
 		return nil, err
 	}

@@ -130,7 +130,7 @@ l'intégration. Valeurs : `server/coverage-floors.txt`.
 | Ensemble | **86 %** |
 | `internal/handler` | **84 %** |
 | `internal/store` | **84 %** |
-| `internal/external/connectors` | **87 %** |
+| `internal/external/connectors` | **89 %** |
 | `internal/dbmigrate` | **75 %** |
 | `config` | **71 %** |
 | Chacun des autres paquets de `internal/`, un nouveau compris | **90 %** |
@@ -264,6 +264,7 @@ Dans les tableaux, les chemins Go partent de `server/internal/`, sauf mention co
 | Clés étrangères indexées (intégration) | Toute clé étrangère a un index dont elle est la première colonne (Q-019) | `store/schema_guards_integration_test.go` ; `unindexed_foreign_keys.txt` |
 | Droits du rôle du serveur (intégration) | `colec_app` lit et écrit toute table, sauf `moderation_log` (`SELECT, INSERT`) et `schema_migrations` (`SELECT`). Il ne touche pas au schéma, ne vide pas une table et n'efface le journal que par `purge_moderation_log`, qui garde deux ans (S-021) | `store/app_role_integration_test.go` (`TestAppRoleGrants`, `TestAppRoleLimits`) |
 | Références suivies par une fusion (intégration) | Toute colonne qui référence `items` est traitée par `MergeItems` et figure dans `MergedReferences` | `store/item_merge_integration_test.go` (`TestMergeCoversItemReferences`) |
+| Auteur de l'historique | Toute transaction qui écrit `items` ou `item_relations`, même par une autre fonction, s'ouvre par `s.begin` : avec `pool.Begin`, l'historique n'a pas d'auteur (Q-045) | `store/actor_guard_test.go` (`TestCatalogWritesHaveAnAuthor`) |
 | Requêtes de démonstration (intégration) | Chacune des dix requêtes de `db/queries_test.sql` trouve quelque chose dans le seed | `store/queries_integration_test.go` (`TestDemonstrationQueries`) |
 | G13 — stockages du navigateur déclarés | Seuls `lib/storage.ts` (registre : clé, stockage, motif d'exemption, durée), `lib/offlineDb.ts` et `lib/offlineCovers.ts` touchent aux stockages, chacun à ses API. Aucun cookie posé par le script ; aucun nom de base ou de cache en dur ; chaque entrée du registre sert encore. La politique de confidentialité liste le registre | `web/src/conventions.test.ts` |
 | G14 — aucune origine tierce | La `Content-Security-Policy` du front n'autorise que `'self'`, `'none'`, `'unsafe-inline'`, `'wasm-unsafe-eval'`, `data:` et `blob:`, et a un `default-src` ; `index.html` ne charge rien d'ailleurs. Un tiers obligerait à revoir le consentement ([cadre-legal.md](cadre-legal.md) § 2.1) | `handler/guards_test.go` (`TestCSPNamesNoThirdParty`) |

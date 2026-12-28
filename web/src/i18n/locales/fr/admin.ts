@@ -131,6 +131,8 @@ export default {
     modifiedLocally: "Modifié localement",
     requires: "Requiert : {names} (installé avec)",
     requiredFirst: "Paquet requis, installé d'abord : {name}",
+    notRefreshed:
+      "« {name} » ne se met plus à jour : des relations lui manquent",
     counts:
       "Types d'item : {items}, de relation : {relations}, de collection : {collections}, d'avis : {reviews}",
     simulate: "Simuler",

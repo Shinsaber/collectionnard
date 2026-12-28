@@ -1029,6 +1029,8 @@ export interface Proposal {
     items?: Record<string, Record<string, unknown>>;
     relations?: Record<string, Record<string, unknown>>;
     tags?: Record<string, string[]>;
+    /** Entités qui ont remplacé un doublon : leur instantané est ce que l'auteur a lu, le doublon. */
+    merged?: string[];
   };
   /** Fiches du catalogue que la charge relie sans les modifier (lecture d'une proposition seulement). */
   linked_items?: ProposalItemRef[];
@@ -1476,6 +1478,8 @@ export interface DomainInstallReport {
   errors: ImportReport["errors"];
   /** Paquets requis non installés : installés d'abord, dans la même transaction. */
   required?: DomainInstallReport[];
+  /** Autres paquets installés qui ne se fusionnent plus après celui-ci (audit Q-047). */
+  not_refreshed?: DomainInstallReport[];
 }
 
 /** Connecteur de sources externes (GET /external/connectors). */

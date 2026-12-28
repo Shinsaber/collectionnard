@@ -60,9 +60,9 @@ func (m *MockStore) ReviewProposal(ctx context.Context, id uuid.UUID, status str
 	return nil, store.ErrNotFound
 }
 
-func (m *MockStore) AcceptCatalogProposal(ctx context.Context, id, reviewerID uuid.UUID, payload *model.CatalogExport, comment string) (*model.ImportReport, error) {
+func (m *MockStore) AcceptCatalogProposal(ctx context.Context, id, reviewerID uuid.UUID, payload *model.CatalogExport, seen *model.ProposalBase, comment string) (*model.ImportReport, error) {
 	if m.AcceptCatalogProposalFn != nil {
-		return m.AcceptCatalogProposalFn(ctx, id, reviewerID, payload, comment)
+		return m.AcceptCatalogProposalFn(ctx, id, reviewerID, payload, seen, comment)
 	}
 	return nil, store.ErrNotFound
 }

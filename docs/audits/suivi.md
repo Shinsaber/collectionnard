@@ -29,16 +29,16 @@ U-076 sont clos : [`docs/decisions.md`](../decisions.md) § 13 et § 14.
 | Q-041 | moyenne | Changer de collection garde les détails saisis pour la précédente | [item/AddToCollectionDialog.vue:127](../../web/src/components/item/AddToCollectionDialog.vue#L127) | 2026-12-28 | corrigé | Lot E, 2026-12-28 |
 | Q-042 | moyenne | Les couvertures des listes chargent l'image d'origine, pas la vignette | [item/ItemCover.vue:46](../../web/src/components/item/ItemCover.vue#L46) | 2026-12-28 | corrigé | Lot E, 2026-12-28 |
 | Q-043 | basse | Des saisies invalides répondent 500 au lieu de 4xx | [handler/handler.go:537](../../server/internal/handler/handler.go#L537) | 2026-12-28 | corrigé | Lot C, 2026-12-28 |
-| Q-044 | basse | Filtres et tris en 500 pour un type à propriété nullable | [itemquery/itemquery.go:69](../../server/internal/itemquery/itemquery.go#L69) | 2026-12-28 | ouvert | |
-| Q-045 | basse | Les retraits d'un paquet entrent dans l'historique sans auteur | [store/domain.go:135](../../server/internal/store/domain.go#L135) | 2026-12-28 | ouvert | |
-| Q-046 | basse | `volume_count` d'un roman compte des tomes non retenus | [connectors/novels.go:495](../../server/internal/external/connectors/novels.go#L495) | 2026-12-28 | ouvert | |
-| Q-047 | basse | Un paquet qui ne se fusionne plus échoue en silence | [store/domain.go:383](../../server/internal/store/domain.go#L383) | 2026-12-28 | ouvert | |
-| Q-048 | basse | Les retraits de propriété ignorent les propositions ouvertes | [store/domain_removal.go:14](../../server/internal/store/domain_removal.go#L14) | 2026-12-28 | ouvert | |
-| Q-049 | basse | Acceptation d'une proposition : conflits contrôlés hors transaction | [handler/proposal.go:507](../../server/internal/handler/proposal.go#L507) | 2026-12-28 | ouvert | |
-| Q-050 | basse | Un brouillon reciblé par une fusion peut écraser la fiche gardée | [store/item_merge.go:243](../../server/internal/store/item_merge.go#L243) | 2026-12-28 | ouvert | |
-| Q-051 | basse | Écritures concurrentes : interblocage sur les étiquettes, 500 à la suppression | [store/item.go:254](../../server/internal/store/item.go#L254) | 2026-12-28 | ouvert | |
+| Q-044 | basse | Filtres et tris en 500 pour un type à propriété nullable | [itemquery/itemquery.go:69](../../server/internal/itemquery/itemquery.go#L69) | 2026-12-28 | corrigé | Lot H, 2026-12-28 |
+| Q-045 | basse | Les retraits d'un paquet entrent dans l'historique sans auteur | [store/domain.go:135](../../server/internal/store/domain.go#L135) | 2026-12-28 | corrigé | Lot H, 2026-12-28 |
+| Q-046 | basse | `volume_count` d'un roman compte des tomes non retenus | [connectors/novels.go:495](../../server/internal/external/connectors/novels.go#L495) | 2026-12-28 | corrigé | Lot H, 2026-12-28 |
+| Q-047 | basse | Un paquet qui ne se fusionne plus échoue en silence | [store/domain.go:383](../../server/internal/store/domain.go#L383) | 2026-12-28 | corrigé | Lot H, 2026-12-28 |
+| Q-048 | basse | Les retraits de propriété ignorent les propositions ouvertes | [store/domain_removal.go:14](../../server/internal/store/domain_removal.go#L14) | 2026-12-28 | corrigé | Lot H, 2026-12-28 |
+| Q-049 | basse | Acceptation d'une proposition : conflits contrôlés hors transaction | [handler/proposal.go:507](../../server/internal/handler/proposal.go#L507) | 2026-12-28 | corrigé | Lot H, 2026-12-28 |
+| Q-050 | basse | Un brouillon reciblé par une fusion peut écraser la fiche gardée | [store/item_merge.go:243](../../server/internal/store/item_merge.go#L243) | 2026-12-28 | corrigé | Lot H, 2026-12-28 |
+| Q-051 | basse | Écritures concurrentes : interblocage sur les étiquettes, 500 à la suppression | [store/item.go:254](../../server/internal/store/item.go#L254) | 2026-12-28 | corrigé | Lot H, 2026-12-28 |
 | Q-052 | basse | Chaque import de relations lit toute la table `items` | [store/export.go:817](../../server/internal/store/export.go#L817) | 2026-12-28 | corrigé | Lot A : `itemTypesOf` ne lit que les extrémités du fichier |
-| Q-053 | basse | Film absent de Wikidata : chemin d'import jamais exécuté par les tests | [connectors/films.go:599](../../server/internal/external/connectors/films.go#L599) | 2026-12-28 | ouvert | |
+| Q-053 | basse | Film absent de Wikidata : chemin d'import jamais exécuté par les tests | [connectors/films.go:599](../../server/internal/external/connectors/films.go#L599) | 2026-12-28 | corrigé | Lot H, 2026-12-28 |
 | Q-054 | basse | `001_init.sql` : irréversible sans le dire, cinq index peu utiles | [migrations/001_init.sql:497](../../db/migrations/001_init.sql#L497) | 2026-12-28 | corrigé | Lot A : cinq index retirés, irréversibilité écrite |
 | Q-055 | basse | Import externe : changer de source pendant un aperçu en cours | [admin/ExternalImportView.vue:248](../../web/src/views/admin/ExternalImportView.vue#L248) | 2026-12-28 | corrigé | Lot G, 2026-12-28 |
 | Q-056 | basse | Éditeur de type : « non enregistré » avant la fin du chargement | [admin/TypeEditorView.vue:138](../../web/src/views/admin/TypeEditorView.vue#L138) | 2026-12-28 | corrigé | Lot G, 2026-12-28 |
@@ -68,4 +68,4 @@ U-076 sont clos : [`docs/decisions.md`](../decisions.md) § 13 et § 14.
 
 | Date | Commit | Périmètre | Rapport | Nouveaux | Corrigés |
 | ---- | ------ | --------- | ------- | -------- | -------- |
-| 2026-12-28 | 6ac89d7 | tout | [rapport](2026-12-28.md) | 55 | 46 |
+| 2026-12-28 | 6ac89d7 | tout | [rapport](2026-12-28.md) | 55 | 55 |

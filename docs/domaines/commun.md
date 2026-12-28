@@ -196,7 +196,8 @@ commercial d'un disque n'est pas un état de parution : il a sa propre clé, `re
 
 1. Changer le JSON et incrémenter `package_version`. La mise à jour fusionne avec les types installés et garde les
    modifications locales.
-2. Pour retirer un champ, le déclarer dans `removals` : `{type, property, since}`.
+2. Pour retirer un champ, le déclarer dans `removals` : `{type, property, since}`. Les propositions non décidées le
+   perdent aussi.
 3. Prendre un UUID dans une plage libre : `b…` item, `c…` relation, `d…` collection, `f1…` avis. Ne jamais renuméroter.
 4. Lancer les tests de `server/internal/domains` : ils vérifient les libellés fr et en, l'ordre des champs, le
    vocabulaire et l'absence de nom de type dans le socle.

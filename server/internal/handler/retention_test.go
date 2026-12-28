@@ -219,7 +219,7 @@ func TestWritesLeaveATraceWithTheirNature(t *testing.T) {
 		ImportCatalogFn: func(_ context.Context, _ *model.CatalogExport, dryRun bool) (*model.ImportReport, error) {
 			return report(dryRun), nil
 		},
-		AcceptCatalogProposalFn: func(context.Context, uuid.UUID, uuid.UUID, *model.CatalogExport, string) (*model.ImportReport, error) {
+		AcceptCatalogProposalFn: func(context.Context, uuid.UUID, uuid.UUID, *model.CatalogExport, *model.ProposalBase, string) (*model.ImportReport, error) {
 			return report(false), nil
 		},
 	}

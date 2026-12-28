@@ -70,7 +70,26 @@ func TestProposalLifecycle(t *testing.T) {
 
 	// Acceptation : import et statut ensemble, écritures créditées à l'auteur.
 	actx := store.WithActor(ctx, store.Actor{UserID: author.ID, Origin: store.OriginProposal, Ref: p.ID.String()})
-	rep, err := st.AcceptCatalogProposal(actx, p.ID, mod.ID, payload, "Bien vu")
+	// Audit Q-049: an item or its tags changed after the conflicts were looked for, nothing is written.
+	for what, change := range map[string]model.ItemUpdate{
+		"attributes": {Attributes: json.RawMessage(`{"number":9}`)}, "tags": {Tags: &[]string{"bd"}},
+	} {
+		seen, _ := st.EntitySnapshot(ctx, []uuid.UUID{existing.ID, newID}, nil)
+		if _, err := st.UpdateItem(ctx, existing.ID, change); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := st.AcceptCatalogProposal(actx, p.ID, mod.ID, payload, seen, ""); !errors.Is(err, store.ErrProposalStale) {
+			t.Errorf("%s changed since: %v", what, err)
+		}
+	}
+	if got, _ := st.GetProposal(ctx, p.ID); got.Status != model.ProposalPending {
+		t.Errorf("still to accept: %s", got.Status)
+	}
+	if it, _ := st.GetItem(ctx, existing.ID); string(it.Attributes) != `{"number": 9}` {
+		t.Errorf("change made meanwhile overwritten: %s", it.Attributes)
+	}
+	seen, _ := st.EntitySnapshot(ctx, []uuid.UUID{existing.ID, newID}, nil)
+	rep, err := st.AcceptCatalogProposal(actx, p.ID, mod.ID, payload, seen, "Bien vu")
 	if err != nil || !rep.Applied {
 		t.Fatalf("accept: %v %+v", err, rep)
 	}
@@ -82,7 +101,7 @@ func TestProposalLifecycle(t *testing.T) {
 	if e := h.Entries[0]; e.Origin != store.OriginProposal || *e.UserID != author.ID || *e.OriginRef != p.ID.String() {
 		t.Errorf("history of the accepted write: %+v", e)
 	}
-	if _, err := st.AcceptCatalogProposal(actx, p.ID, mod.ID, payload, ""); !errors.Is(err, store.ErrConflict) {
+	if _, err := st.AcceptCatalogProposal(actx, p.ID, mod.ID, payload, seen, ""); !errors.Is(err, store.ErrConflict) {
 		t.Errorf("accept twice must roll back: %v", err)
 	}
 	if refs, _ := st.ReferencedUploads(ctx); !slices.Contains(refs, "cover.jpg") {

@@ -13,6 +13,7 @@ import (
 func TestDomains(t *testing.T) {
 	var gotDry []bool
 	var refreshed []string
+	var notRefreshed []*model.DomainInstallReport
 	mock := &testutil.MockStore{
 		ListDomainsFn: func(context.Context) ([]model.DomainInfo, error) {
 			return []model.DomainInfo{{ID: "books", Status: model.DomainNotInstalled}}, nil
@@ -26,9 +27,9 @@ func TestDomains(t *testing.T) {
 			}
 			return rep, nil
 		},
-		RefreshInstalledDomainsFn: func(_ context.Context, except string) error {
+		RefreshInstalledDomainsFn: func(_ context.Context, except string) ([]*model.DomainInstallReport, error) {
 			refreshed = append(refreshed, except)
-			return nil
+			return notRefreshed, nil
 		},
 	}
 	srv := testutil.NewTestServer(mock)
@@ -64,13 +65,19 @@ func TestDomains(t *testing.T) {
 	if len(refreshed) != 1 || refreshed[0] != "books" {
 		t.Errorf("refresh after install: %v", refreshed)
 	}
+	// Audit Q-047: another package that no longer merges is told, not taken for a success.
+	notRefreshed = []*model.DomainInstallReport{{Domain: "common", Errors: []model.ImportError{{Entity: model.EntityRelationTypes, Message: "name already used"}}}}
+	if resp, rep := call("POST", "/api/v1/domains/books/install", testutil.AdminToken()); resp.StatusCode != http.StatusOK || !rep.Applied ||
+		len(rep.NotRefreshed) != 1 || rep.NotRefreshed[0].Domain != "common" || len(rep.NotRefreshed[0].Errors) != 1 {
+		t.Errorf("another package that does not merge: %d %+v", resp.StatusCode, rep)
+	}
 	if resp, _ := call("POST", "/api/v1/domains/tv/install", testutil.AdminToken()); resp.StatusCode != http.StatusUnprocessableEntity {
 		t.Errorf("install with errors: %d", resp.StatusCode)
 	}
 	if resp, _ := call("POST", "/api/v1/domains/nope/install", testutil.AdminToken()); resp.StatusCode != http.StatusNotFound {
 		t.Errorf("unknown domain: %d", resp.StatusCode)
 	}
-	if len(gotDry) != 3 || !gotDry[0] || gotDry[1] {
+	if len(gotDry) != 4 || !gotDry[0] || gotDry[1] {
 		t.Errorf("dry_run passed to the store: %v", gotDry)
 	}
 }

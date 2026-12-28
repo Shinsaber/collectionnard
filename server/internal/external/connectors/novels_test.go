@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/shinsaber/colec/internal/external/connectors/connectorstest"
@@ -224,6 +225,52 @@ func TestNovelsPreviewMultiVolume(t *testing.T) {
 	// L'ISBN est porté par les tomes, pas par l'ensemble.
 	if jsonValue(t, edition.Attributes, "isbn") != nil {
 		t.Errorf("set with an ISBN: %s", edition.Attributes)
+	}
+}
+
+// Audit Q-046: a boxed or collector version, added unchecked, is not one more volume of the edition.
+func TestNovelsVolumeCountIgnoresVariants(t *testing.T) {
+	recorded := string(connectorstest.Recorded(t, "novel_mis_volumes.xml"))
+	last := recorded[strings.LastIndex(recorded, "<srw:record>") : strings.LastIndex(recorded, "</srw:record>")+len("</srw:record>")]
+	collector := strings.NewReplacer("cb45840019s", "cb45840020x", `<mxc:datafield tag="200"`,
+		`<mxc:datafield tag="205" ind1=" " ind2=" "><mxc:subfield code="a">Éd. collector</mxc:subfield></mxc:datafield><mxc:datafield tag="200"`).Replace(last)
+	src := connectorstest.NewSources(t)
+	src.BnF = func(query string) []byte {
+		if query != `bib.ens2bib all "45767941"` {
+			return nil
+		}
+		return []byte(strings.Replace(recorded, last, last+collector, 1))
+	}
+	plan, err := src.NovelsConnector(connectorstest.NewCatalog(t)).Preview(context.Background(), model.ExternalImportRequest{Editions: []string{pocketSet}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := nodeByKey(t, plan, "bnf:cb45840020x"); n.Selected || n.Note != model.NoteVariant {
+		t.Errorf("collector: %+v", n)
+	}
+	if got := jsonValue(t, nodeByKey(t, plan, "bnf:cb45767941c").Attributes, "volume_count"); got != float64(3) {
+		t.Errorf("volume_count = %v, want 3", got)
+	}
+}
+
+// Audit Q-053: the ISBN of a volume finds the set it belongs to, with its number in it.
+func TestNovelsSearchEditionsByISBNOfASet(t *testing.T) {
+	src := connectorstest.NewSources(t)
+	src.BnF = func(query string) []byte {
+		switch {
+		case strings.HasPrefix(query, "bib.fuzzyIsbn"):
+			return connectorstest.Recorded(t, "novel_mis_volumes.xml")
+		case query == `bib.recordid any "45767941"`:
+			return connectorstest.Recorded(t, "novel_mis_set.xml")
+		}
+		return nil
+	}
+	hits, err := src.NovelsConnector(connectorstest.NewCatalog(t)).SearchEditions(context.Background(), model.ExternalEditionQuery{ISBN: "9782266296007"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(hits) != 1 || hits[0].BnfArk != pocketSet || hits[0].MatchedVolume == nil || hits[0].MatchedVolume.Number == nil || *hits[0].MatchedVolume.Number != 2 {
+		t.Errorf("hits: %+v", hits)
 	}
 }
 

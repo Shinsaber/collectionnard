@@ -24,7 +24,7 @@ leurs sauvegardes ne se restaurent pas ([exploitation](exploitation.md), § 6).
   protégée du CSRF, rôle `colec_app` du serveur, restauration à côté puis permutation, conteneurs sans capacité, nom
   d'un compte supprimé réservé un an, écritures refusées tant que de nouvelles conditions attendent, export du compte en
   flux.
-- **Audit du 2026-12-28** (lots A à G) :
+- **Audit du 2026-12-28** (lots A à H) :
   - une proposition ne change plus le type d'un item ni les extrémités d'une relation, et l'écran de relecture montre les
     étiquettes et chaque relation ; des étiquettes absentes d'un import sont gardées ;
   - modérer un avis ne change plus sa date, donc une fusion garde bien le dernier avis écrit ;
@@ -60,7 +60,15 @@ leurs sauvegardes ne se restaurent pas ([exploitation](exploitation.md), § 6).
   - un booléen se lit « Oui » ou « Non » au lieu de `true` ou `false` ; les comptes à 1 s'accordent, et l'anglais n'a plus
     d'espace avant les deux-points ;
   - ce qui se saisit pendant l'enregistrement du profil est gardé, la source d'un import ne change plus pendant un
-    aperçu, et quitter l'éditeur d'un type en cours de chargement ne demande plus rien.
+    aperçu, et quitter l'éditeur d'un type en cours de chargement ne demande plus rien ;
+  - une fiche modifiée pendant qu'on accepte une proposition n'est plus écrasée : le conflit s'affiche, et les choix
+    déjà faits restent. Un brouillon sur un doublon fusionné se compare à ce que son auteur avait lu ;
+  - installer un paquet de types dit quel autre ne se met plus à jour, et pourquoi. Un champ retiré par un paquet quitte
+    aussi les propositions en attente, et l'historique nomme l'admin qui l'a installé ;
+  - deux modifications simultanées aux mêmes étiquettes, ou la suppression d'une fiche qu'on ajoute à une collection, ne
+    provoquent plus d'erreur du serveur ;
+  - un roman importé compte ses tomes sans les coffrets ni les variantes ; un champ qui admet `null` n'empêche plus de
+    filtrer et de trier les items de son type.
 - **Corrections** : une notice de film au format « 4/3 » ne fait plus échouer l'aperçu, ni une panne de TVmaze celui
   d'une série ; une société de jeux garde l'identifiant de sa notice BnF ; la session d'un compte supprimé perd son
   cookie au renouvellement ; une liste, un onglet ou un dialogue qui ne se charge pas le dit, avec « Réessayer », au

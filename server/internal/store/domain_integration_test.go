@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"os"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -154,6 +155,34 @@ func TestInstallDomain(t *testing.T) {
 	}
 	if rep.FromVersion == nil || *rep.FromVersion != books.PackageVersion || rep.ToVersion != books.PackageVersion+1 {
 		t.Errorf("versions: %v → %d", rep.FromVersion, rep.ToVersion)
+	}
+}
+
+// Audit Q-047: a package that no longer merges after the install of another one was taken for a success.
+func TestRefreshInstalledDomains_Conflict(t *testing.T) {
+	st := freshStore(t, "colec_test_domains_conflict")
+	if _, err := st.InstallDomains(ctx, "tv"); err != nil {
+		t.Fatal(err)
+	}
+	// common waits for the album to add this relation; the instance has given its name to a type of its own.
+	common, _ := domains.Get("common")
+	i := slices.IndexFunc(common.RelationTypes, func(rt model.ExportRelationType) bool {
+		return rt.ID == uuid.MustParse("c0000000-0000-0000-0000-000000000017")
+	})
+	if _, err := st.CreateRelationType(ctx, model.RelationTypeCreate{Name: common.RelationTypes[i].Name}); err != nil {
+		t.Fatal(err)
+	}
+	music, _ := domains.Get("music")
+	if rep, err := st.InstallDomain(ctx, music, false); err != nil || !rep.Applied {
+		t.Fatalf("music: %v %+v", err, rep)
+	}
+	failed, err := st.RefreshInstalledDomains(ctx, "music")
+	if err != nil || len(failed) != 1 || failed[0].Domain != "common" || failed[0].Applied || len(failed[0].Errors) != 1 {
+		t.Fatalf("refresh: %v %+v", err, failed)
+	}
+	// The command line and the seeds stop on it.
+	if _, err := st.InstallDomains(ctx, "music"); err == nil || !strings.Contains(err.Error(), "domain common: "+failed[0].Errors[0].Message) {
+		t.Errorf("install-domain: %v", err)
 	}
 }
 

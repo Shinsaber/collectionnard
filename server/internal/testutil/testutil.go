@@ -141,7 +141,7 @@ type MockStore struct {
 	SubmitProposalFn             func(ctx context.Context, id uuid.UUID, base *model.ProposalBase) (*model.Proposal, error)
 	WithdrawProposalFn           func(ctx context.Context, id uuid.UUID) (*model.Proposal, error)
 	ReviewProposalFn             func(ctx context.Context, id uuid.UUID, status string, reviewerID uuid.UUID, comment string) (*model.Proposal, error)
-	AcceptCatalogProposalFn      func(ctx context.Context, id, reviewerID uuid.UUID, payload *model.CatalogExport, comment string) (*model.ImportReport, error)
+	AcceptCatalogProposalFn      func(ctx context.Context, id, reviewerID uuid.UUID, payload *model.CatalogExport, seen *model.ProposalBase, comment string) (*model.ImportReport, error)
 	ProposalQuotaUsageFn         func(ctx context.Context, authorID uuid.UUID) (int, int, int, error)
 	CountProposalsToReviewFn     func(ctx context.Context, reviewerID uuid.UUID) (int, error)
 	EntitySnapshotFn             func(ctx context.Context, itemIDs, relationIDs []uuid.UUID) (*model.ProposalBase, error)
@@ -166,7 +166,7 @@ type MockStore struct {
 	GetOfflineSnapshotFn         func(ctx context.Context, userID uuid.UUID) (*model.OfflineSnapshot, error)
 	ListDomainsFn                func(ctx context.Context) ([]model.DomainInfo, error)
 	InstallDomainFn              func(ctx context.Context, pkg *model.DomainPackage, dryRun bool) (*model.DomainInstallReport, error)
-	RefreshInstalledDomainsFn    func(ctx context.Context, except string) error
+	RefreshInstalledDomainsFn    func(ctx context.Context, except string) ([]*model.DomainInstallReport, error)
 	ListItemArticlesFn           func(ctx context.Context, itemID, viewer uuid.UUID, pg model.Pagination) ([]model.Article, int, error)
 	GetArticleFn                 func(ctx context.Context, id uuid.UUID) (*model.Article, error)
 	CreateArticleFn              func(ctx context.Context, itemID, authorID uuid.UUID, in model.ArticleWrite, status string) (*model.Article, error)
@@ -948,11 +948,11 @@ func (m *MockStore) InstallDomain(ctx context.Context, pkg *model.DomainPackage,
 	return nil, store.ErrNotFound
 }
 
-func (m *MockStore) RefreshInstalledDomains(ctx context.Context, except string) error {
+func (m *MockStore) RefreshInstalledDomains(ctx context.Context, except string) ([]*model.DomainInstallReport, error) {
 	if m.RefreshInstalledDomainsFn != nil {
 		return m.RefreshInstalledDomainsFn(ctx, except)
 	}
-	return nil
+	return nil, nil
 }
 
 // --- Test helpers ---

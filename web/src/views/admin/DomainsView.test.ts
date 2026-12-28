@@ -3,6 +3,7 @@ import { createPinia, setActivePinia } from "pinia";
 import ElementPlus from "element-plus";
 import { useAnnounce } from "@/composables/useAnnounce";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { answerConfirm } from "../../../tests/messageBox";
 import { nextTick } from "vue";
 import { useLang } from "@/composables/useLang";
 import type { DomainInfo, DomainInstallReport } from "@/api/types";
@@ -115,6 +116,46 @@ describe("DomainsView", () => {
     expect(w.text()).toContain("Manga");
   });
 
+  // Audit Q-047 : l'installation réussissait en silence quand un autre paquet ne se fusionnait plus.
+  it("dit quel autre paquet ne se fusionne plus, et pourquoi", async () => {
+    const failed = report("common", []);
+    failed.errors = [
+      { entity: "relation_types", index: 0, message: "name already used" },
+    ];
+    api.list.mockResolvedValue([
+      info("music", "Musique"),
+      info("common", "Socle commun"),
+    ]);
+    api.install.mockResolvedValue({
+      ...report("music", ["Album"]),
+      dry_run: false,
+      applied: true,
+      not_refreshed: [failed],
+    });
+    const w = mount(DomainsView, {
+      global: { plugins: [ElementPlus] },
+      attachTo: document.body,
+    });
+    await flushPromises();
+    await w
+      .findAll("button")
+      .find((b) => b.text() === "Installer")!
+      .trigger("click");
+    await answerConfirm(true);
+    await vi.waitFor(() =>
+      expect(w.find('[data-test="not-refreshed"]').exists()).toBe(true),
+    );
+    const text = w.get('[data-test="not-refreshed"]').text();
+    expect(text).toContain(
+      "« Socle commun » ne se met plus à jour : des relations lui manquent",
+    );
+    expect(text).toContain("name already used");
+    expect(useAnnounce().message.value).toBe(
+      "Domaine « Musique » appliqué. « Socle commun » ne se met plus à jour : des relations lui manquent",
+    );
+    w.unmount();
+  });
+
   // Audit U-038 : pendant l'installation d'un paquet, simuler un autre rendait la première relançable.
   it("pendant une installation, aucune autre action de la page", async () => {
     api.list.mockResolvedValue([
@@ -132,11 +173,7 @@ describe("DomainsView", () => {
       w.findAll("button").filter((b) => b.text() === text);
     await buttons("Installer")[0]!.trigger("click");
     await flushPromises();
-    document
-      .querySelector<HTMLButtonElement>(
-        ".el-message-box__btns .el-button--primary",
-      )!
-      .click();
+    await answerConfirm(true);
     await flushPromises();
     expect(api.install).toHaveBeenCalledOnce();
 

@@ -105,7 +105,15 @@ type Sources struct {
 	TVDown atomic.Value
 	// OnTV, when set before the first request, is called by each request to TVmaze.
 	OnTV func()
+	// BnF, when set before the first request, answers a query to the BnF in place of the recorded answer
+	// (nil: the recorded one).
+	BnF func(query string) []byte
+	// NoFilm makes the searches of films on Wikidata find nothing.
+	NoFilm bool
 }
+
+// Recorded returns a recorded answer (testdata/), to be changed by Sources.BnF.
+func Recorded(t testing.TB, name string) []byte { return testdata(t, name) }
 
 func testdata(t testing.TB, name string) []byte {
 	t.Helper()
@@ -157,6 +165,9 @@ func NewSources(t testing.TB) *Sources {
 			switch q.Get("action") {
 			case "query":
 				switch srsearch := q.Get("srsearch"); {
+				case s.NoFilm && strings.Contains(srsearch, "Q11424"):
+					_, _ = w.Write([]byte(`{"query":{"search":[]}}`))
+					return
 				case strings.HasPrefix(srsearch, "freaks squeele"):
 					_, _ = w.Write(searchFreaks)
 					return
@@ -229,6 +240,12 @@ func NewSources(t testing.TB) *Sources {
 			}
 		case "/api/SRU":
 			w.Header().Set("Content-Type", "application/xml")
+			if s.BnF != nil {
+				if body := s.BnF(q.Get("query")); body != nil {
+					_, _ = w.Write(body)
+					return
+				}
+			}
 			if name, ok := sruAnswers[q.Get("query")]; ok {
 				_, _ = w.Write(testdata(t, name))
 				return

@@ -314,8 +314,15 @@ func installDomains(ctx context.Context, databaseURL string, ids []string, dryRu
 	}
 	if !dryRun {
 		// Relations d'autres domaines laissées de côté faute de types : ajoutées maintenant.
-		if err := pg.RefreshInstalledDomains(ctx, ""); err != nil {
+		failed, err := pg.RefreshInstalledDomains(ctx, "")
+		if err != nil {
 			slog.Error("refresh domains", "err", err)
+			return 1
+		}
+		for _, rep := range failed {
+			logDomainReport(rep)
+		}
+		if len(failed) > 0 {
 			return 1
 		}
 	}

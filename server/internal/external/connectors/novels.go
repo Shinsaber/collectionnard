@@ -492,7 +492,16 @@ func (p *planner) addNovelEdition(ctx context.Context, ark, workKey string) erro
 		return nil
 	}
 	p.addVolumes(vols, number, lang, edition)
-	edition.attrs["volume_count"] = len(p.childrenOf(edition.key, model.NodeVolume))
+	// The volumes kept: a variant or an unnumbered record, added unchecked, is not one more (audit Q-046).
+	kept := 0
+	for _, v := range p.childrenOf(edition.key, model.NodeVolume) {
+		if v.selected {
+			kept++
+		}
+	}
+	if kept > 0 {
+		edition.attrs["volume_count"] = kept
+	}
 	return nil
 }
 

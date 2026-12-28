@@ -110,6 +110,34 @@ describe("ProposalDetailView", () => {
     });
   });
 
+  // Audit Q-049 : la fiche change pendant l'acceptation. Le conflit s'affiche, ce qui est déjà tranché ou écrit reste.
+  it("un conflit apparu pendant l'acceptation s'affiche sans rien perdre", async () => {
+    const w = await mountAs("dominique", "contributor");
+    await w.find('[data-test="pick-current-title"] input').setValue(true);
+    api.accept.mockRejectedValueOnce({ code: "proposal_conflict" });
+    api.conflicts.mockResolvedValue([
+      {
+        kind: "item",
+        id: "i1",
+        base: { title: "Départ", year: 2000 },
+        current: { title: "Entre-temps", year: 2002 },
+        proposed: { title: "Proposé", year: 2000 },
+      },
+    ]);
+    await w.find('[data-test="proposal-accept"]').trigger("click");
+    await flushPromises();
+    expect(w.find('[data-test="proposal-conflicts"]').text()).toContain(
+      "Entre-temps",
+    );
+    expect(api.get).toHaveBeenCalledOnce();
+    await w.find('[data-test="proposal-accept"]').trigger("click");
+    await flushPromises();
+    expect(api.accept.mock.lastCall![1].payload.items[0].attributes).toEqual({
+      title: "Entre-temps",
+      year: 2002,
+    });
+  });
+
   it("l'auteur ne modère pas sa proposition ; un membre ne modère pas", async () => {
     let w = await mountAs("camille", "contributor");
     expect(w.find('[data-test="moderation"]').exists()).toBe(false);

@@ -126,13 +126,14 @@ func packageIDs(pkg *model.DomainPackage) []uuid.UUID {
 // the packages it requires that are not installed yet (report.Required): the
 // types the instance changed are merged (domains.PlanInstall), then written
 // through the catalogue import; the reference copies are recorded. Nothing is
-// written on dryRun or when an import reports an error.
+// written on dryRun or when an import reports an error. ctx carries who installs
+// it: a removal writes items and relations, hence their history (audit Q-045).
 func (s *PgStore) InstallDomain(ctx context.Context, pkg *model.DomainPackage, dryRun bool) (*model.DomainInstallReport, error) {
 	reqs, err := domains.Requirements(pkg)
 	if err != nil {
 		return nil, err
 	}
-	tx, err := s.pool.Begin(ctx)
+	tx, err := s.begin(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -350,39 +351,66 @@ func (s *PgStore) InstallDomains(ctx context.Context, ids ...string) ([]*model.D
 			return reports, err
 		}
 		reports = append(reports, rep)
-		if len(rep.Errors) > 0 {
-			msgs := make([]string, len(rep.Errors))
-			for i, e := range rep.Errors {
-				msgs[i] = e.Message
-			}
-			return reports, fmt.Errorf("domain %s: %s", p.ID, strings.Join(msgs, "; "))
+		if err := notApplied(rep); err != nil {
+			return reports, err
 		}
 	}
 	for id := range wanted {
 		return reports, errors.New("unknown domain " + id)
 	}
-	return reports, s.RefreshInstalledDomains(ctx, "")
+	failed, err := s.RefreshInstalledDomains(ctx, "")
+	for _, rep := range failed {
+		err = errors.Join(err, notApplied(rep))
+	}
+	return reports, err
+}
+
+// notApplied is the error of a package whose import, or that of one it
+// requires, reports errors; nil when it was applied.
+func notApplied(rep *model.DomainInstallReport) error {
+	if rep.Applied {
+		return nil
+	}
+	var errs []error
+	for _, r := range rep.Required {
+		errs = append(errs, notApplied(r))
+	}
+	if len(rep.Errors) > 0 {
+		msgs := make([]string, len(rep.Errors))
+		for i, e := range rep.Errors {
+			msgs[i] = e.Message
+		}
+		errs = append(errs, fmt.Errorf("domain %s: %s", rep.Domain, strings.Join(msgs, "; ")))
+	}
+	return errors.Join(errs...)
 }
 
 // RefreshInstalledDomains merges again every installed package but `except`:
 // after an install, the relations of another domain that were left out (ends
-// not installed yet, e.g. adapted_as → Series) are added.
-func (s *PgStore) RefreshInstalledDomains(ctx context.Context, except string) error {
+// not installed yet, e.g. adapted_as → Series) are added. It returns the
+// reports of those that no longer merge (a name taken on the instance): each
+// is left as it was, the others go on (audit Q-047).
+func (s *PgStore) RefreshInstalledDomains(ctx context.Context, except string) ([]*model.DomainInstallReport, error) {
 	list, err := s.ListDomains(ctx)
 	if err != nil {
-		return err
+		return nil, err
 	}
+	var failed []*model.DomainInstallReport
 	for _, d := range list {
 		if d.ID == except || d.InstalledVersion == nil {
 			continue
 		}
 		p, err := domains.Get(d.ID)
 		if err != nil || p == nil {
-			return err
+			return nil, err
 		}
-		if _, err := s.InstallDomain(ctx, p, false); err != nil {
-			return err
+		rep, err := s.InstallDomain(ctx, p, false)
+		if err != nil {
+			return nil, err
+		}
+		if !rep.Applied {
+			failed = append(failed, rep)
 		}
 	}
-	return nil
+	return failed, nil
 }

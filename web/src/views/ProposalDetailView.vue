@@ -183,7 +183,7 @@
 import { computed, onMounted, ref, useId, watch } from "vue";
 import { useRoute } from "vue-router";
 import { useI18n } from "vue-i18n";
-import { proposalApi } from "@/api/client";
+import { extractApiError, proposalApi } from "@/api/client";
 import { formSnapshot } from "@/composables/useDirty";
 import { useLang } from "@/composables/useLang";
 import { useLeaveGuard } from "@/composables/useLeaveGuard";
@@ -296,6 +296,11 @@ async function run(fn: () => Promise<Proposal>, message: string) {
     await load();
   } catch (e) {
     notifyError(e);
+    // Une fiche a changé pendant l'acceptation (audit Q-049) : le conflit s'affiche, les corrections restent.
+    if (extractApiError(e).code === "proposal_conflict")
+      conflicts.value = await proposalApi
+        .conflicts(props.id)
+        .catch(() => conflicts.value);
   } finally {
     busy.value = false;
   }

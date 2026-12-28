@@ -3,7 +3,9 @@ package connectors_test
 import (
 	"context"
 	"errors"
+	"maps"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -135,7 +137,12 @@ func TestFilmsPreview(t *testing.T) {
 	if r := relation(plan, release.Key, pub.Key); r == nil {
 		t.Error("published_by missing")
 	}
+	expectValid(t, plan)
+}
 
+// expectValid checks every node and relation of a plan against the schema of its type.
+func expectValid(t *testing.T, plan *model.ExternalPlan) {
+	t.Helper()
 	its, rts := connectorstest.Domain(t)
 	for _, n := range plan.Nodes {
 		i := slices.IndexFunc(its, func(it model.ItemType) bool { return it.ID == n.ItemTypeID })
@@ -169,6 +176,59 @@ func TestFilmsPreviewReleaseAlone(t *testing.T) {
 	if relation(plan, "wikidata:"+amelie, release.Key) == nil {
 		t.Error("released_as of the film found by P268 missing")
 	}
+}
+
+// Audit Q-053: a film Wikidata does not know is built from the record of its release: the title of the BnF work, and
+// one relation per credited person, the actors in their order.
+func TestFilmsPreviewUnknownToWikidata(t *testing.T) {
+	src := connectorstest.NewSources(t)
+	src.NoFilm = true
+	src.BnF = func(query string) []byte {
+		if query != `bib.recordid all "42284376"` {
+			return nil
+		}
+		// A translated release: the language of the film is the original one (101 $c).
+		return []byte(strings.Replace(string(connectorstest.Recorded(t, "film_dvd.xml")), `<mxc:subfield code="a">fre</mxc:subfield>`,
+			`<mxc:subfield code="a">fre</mxc:subfield><mxc:subfield code="c">eng</mxc:subfield>`, 1))
+	}
+	plan, err := src.FilmsConnector(connectorstest.NewCatalog(t)).Preview(context.Background(), model.ExternalImportRequest{Editions: []string{ameliePDVD}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	const key = "bnf:cb14404106q"
+	film := nodeByKey(t, plan, key)
+	a := attrs(t, film.Attributes)
+	if film.Role != model.NodeWork || film.ItemTypeID != connectorstest.TypeID(t, "Film") || !film.Selected ||
+		jsonPath(a, "title", "en") != "Le fabuleux destin d'Amélie Poulain" || a["original_language"] != "en" ||
+		jsonPath(a, "external_ids", "bnf_ark") != "ark:/12148/cb14404106q" {
+		t.Errorf("film: %+v %v", film, a)
+	}
+	if relation(plan, key, "bnf:cb42284376s") == nil {
+		t.Error("the release is not one of the film")
+	}
+	credits := map[string]string{}
+	for _, n := range plan.Nodes {
+		if r := relation(plan, key, n.Key); n.Role == model.NodePerson && r != nil {
+			p := attrs(t, n.Attributes)
+			name, _ := p["last_name"].(string)
+			credits[name] = string(r.Attributes)
+			if jsonPath(p, "external_ids", "bnf_ark") == nil {
+				t.Errorf("%s without its BnF record", name)
+			}
+		}
+	}
+	want := map[string]string{
+		"Jeunet":    `{"roles":["director","writer"]}`,
+		"Laurant":   `{"roles":["writer"]}`,
+		"Tiersen":   `{"roles":["composer"]}`,
+		"Kassovitz": `{"order":1,"roles":["actor"]}`,
+		"Rufus":     `{"order":2,"roles":["actor"]}`,
+		"Tautou":    `{"order":3,"roles":["actor"]}`,
+	}
+	if !maps.Equal(credits, want) {
+		t.Errorf("credits: %v\nwant     %v", credits, want)
+	}
+	expectValid(t, plan)
 }
 
 func TestFilmsMatchingAndInvalid(t *testing.T) {

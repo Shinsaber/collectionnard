@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"strings"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -156,16 +155,12 @@ func (s *PgStore) UpdateItem(ctx context.Context, id uuid.UUID, in model.ItemUpd
 	}
 	defer func() { _ = tx.Rollback(ctx) }() // sans effet après Commit
 
+	if err := lockItem(ctx, tx, id, "NO KEY UPDATE"); err != nil {
+		return nil, err
+	}
 	if len(in.Attributes) > 0 {
-		ct, err := tx.Exec(ctx,
-			`UPDATE items SET attributes = $2 WHERE id = $1`,
-			id, in.Attributes,
-		)
-		if err != nil {
+		if _, err := tx.Exec(ctx, `UPDATE items SET attributes = $2 WHERE id = $1`, id, in.Attributes); err != nil {
 			return nil, err
-		}
-		if ct.RowsAffected() == 0 {
-			return nil, ErrNotFound
 		}
 	}
 
@@ -177,10 +172,6 @@ func (s *PgStore) UpdateItem(ctx context.Context, id uuid.UUID, in model.ItemUpd
 		}
 		if len(*in.Tags) > 0 {
 			if err := s.upsertItemTags(ctx, tx, id, *in.Tags); err != nil {
-				// Tags alone on an unknown item: item_tags refers to no item.
-				if isForeignKeyViolation(err) {
-					return nil, ErrNotFound
-				}
 				return nil, err
 			}
 		}
@@ -193,12 +184,28 @@ func (s *PgStore) UpdateItem(ctx context.Context, id uuid.UUID, in model.ItemUpd
 	return s.GetItem(ctx, id)
 }
 
+// lockItem locks an item before anything else is written about it, in the given
+// strength ("UPDATE", "NO KEY UPDATE"); ErrNotFound when there is none.
+func lockItem(ctx context.Context, tx pgx.Tx, id uuid.UUID, strength string) error {
+	err := tx.QueryRow(ctx, `SELECT id FROM items WHERE id = $1 FOR `+strength, id).Scan(&id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ErrNotFound
+	}
+	return err
+}
+
 func (s *PgStore) DeleteItem(ctx context.Context, id uuid.UUID) error {
 	tx, err := s.begin(ctx)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = tx.Rollback(ctx) }() // sans effet après Commit
+
+	// First: a lot or a relation being added to the item is finished, then read by the deletions below, and the
+	// next one waits for the item to be gone (audit Q-051).
+	if err := lockItem(ctx, tx, id, "UPDATE"); err != nil {
+		return err
+	}
 
 	// Delete relations
 	_, err = tx.Exec(ctx, `DELETE FROM item_relations WHERE source_item_id = $1 OR target_item_id = $1`, id)
@@ -218,12 +225,8 @@ func (s *PgStore) DeleteItem(ctx context.Context, id uuid.UUID) error {
 		return err
 	}
 
-	ct, err := tx.Exec(ctx, `DELETE FROM items WHERE id = $1`, id)
-	if err != nil {
+	if _, err := tx.Exec(ctx, `DELETE FROM items WHERE id = $1`, id); err != nil {
 		return err
-	}
-	if ct.RowsAffected() == 0 {
-		return ErrNotFound
 	}
 
 	return tx.Commit(ctx)
@@ -251,40 +254,33 @@ func (s *PgStore) getItemTags(ctx context.Context, itemID uuid.UUID) ([]model.Ta
 	return tags, rows.Err()
 }
 
+// upsertItemTags adds tags to an item, creating those that do not exist yet. Two writes naming the same tags in
+// another order never wait for each other: a known tag is not locked, the new ones are created in the order of their
+// names (audit Q-051).
 func (s *PgStore) upsertItemTags(ctx context.Context, tx pgx.Tx, itemID uuid.UUID, tagNames []string) error {
-	for _, name := range tagNames {
-		name = strings.ToLower(strings.TrimSpace(name))
-		if name == "" {
-			continue
-		}
-		var tagID uuid.UUID
-		err := tx.QueryRow(ctx,
-			`INSERT INTO tags (name) VALUES ($1)
-			 ON CONFLICT (name) DO UPDATE SET name = EXCLUDED.name
-			 RETURNING id`, name,
-		).Scan(&tagID)
-		if err != nil {
-			return err
-		}
-		_, err = tx.Exec(ctx,
-			`INSERT INTO item_tags (item_id, tag_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`,
-			itemID, tagID,
-		)
-		if err != nil {
-			return err
-		}
+	names := model.CleanTags(tagNames)
+	if _, err := tx.Exec(ctx, `INSERT INTO tags (name)
+		SELECT n FROM unnest($1::text[]) WITH ORDINALITY AS t(n, i) ORDER BY i
+		ON CONFLICT (name) DO NOTHING`, names); err != nil {
+		return err
 	}
-	return nil
+	_, err := tx.Exec(ctx, `INSERT INTO item_tags (item_id, tag_id)
+		SELECT $1, id FROM tags WHERE name = ANY($2) ON CONFLICT DO NOTHING`, itemID, names)
+	return err
 }
 
 // getItemsTags loads the tags of several items in one query, keyed by item id.
 // Items without tags are absent from the map (nil slice → omitted in JSON).
 func (s *PgStore) getItemsTags(ctx context.Context, itemIDs []uuid.UUID) (map[uuid.UUID][]model.Tag, error) {
+	return itemsTags(ctx, s.pool, itemIDs)
+}
+
+func itemsTags(ctx context.Context, q querier, itemIDs []uuid.UUID) (map[uuid.UUID][]model.Tag, error) {
 	result := make(map[uuid.UUID][]model.Tag, len(itemIDs))
 	if len(itemIDs) == 0 {
 		return result, nil
 	}
-	rows, err := s.pool.Query(ctx,
+	rows, err := q.Query(ctx,
 		`SELECT it.item_id, t.id, t.name
 		 FROM item_tags it
 		 JOIN tags t ON t.id = it.tag_id

@@ -303,7 +303,7 @@ type Store interface {
 	// Domain packages (P3-0): state on the instance, install / update by merge.
 	ListDomains(ctx context.Context) ([]model.DomainInfo, error)
 	InstallDomain(ctx context.Context, pkg *model.DomainPackage, dryRun bool) (*model.DomainInstallReport, error)
-	RefreshInstalledDomains(ctx context.Context, except string) error
+	RefreshInstalledDomains(ctx context.Context, except string) ([]*model.DomainInstallReport, error)
 
 	// Tag
 	ListTags(ctx context.Context, search string) ([]model.Tag, error)
@@ -332,7 +332,7 @@ type Store interface {
 	SubmitProposal(ctx context.Context, id uuid.UUID, base *model.ProposalBase) (*model.Proposal, error)
 	WithdrawProposal(ctx context.Context, id uuid.UUID) (*model.Proposal, error)
 	ReviewProposal(ctx context.Context, id uuid.UUID, status string, reviewerID uuid.UUID, comment string) (*model.Proposal, error)
-	AcceptCatalogProposal(ctx context.Context, id, reviewerID uuid.UUID, payload *model.CatalogExport, comment string) (*model.ImportReport, error)
+	AcceptCatalogProposal(ctx context.Context, id, reviewerID uuid.UUID, payload *model.CatalogExport, seen *model.ProposalBase, comment string) (*model.ImportReport, error)
 	ProposalQuotaUsage(ctx context.Context, authorID uuid.UUID) (waiting, accepted, today int, err error)
 	CountProposalsToReview(ctx context.Context, reviewerID uuid.UUID) (int, error)
 	EntitySnapshot(ctx context.Context, itemIDs, relationIDs []uuid.UUID) (*model.ProposalBase, error)

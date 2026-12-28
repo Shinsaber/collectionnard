@@ -26,6 +26,8 @@ type world struct {
 	applied   *model.CatalogExport
 	actor     store.Actor
 	waiting   int
+	seen      *model.ProposalBase // what an acceptance compared the proposal to
+	meanwhile func()              // a write between this comparison and the acceptance
 }
 
 func newWorld() (*world, *testutil.MockStore) {
@@ -86,7 +88,13 @@ func newWorld() (*world, *testutil.MockStore) {
 			}
 			return b, nil
 		},
-		AcceptCatalogProposalFn: func(ctx context.Context, id, _ uuid.UUID, payload *model.CatalogExport, _ string) (*model.ImportReport, error) {
+		AcceptCatalogProposalFn: func(ctx context.Context, id, _ uuid.UUID, payload *model.CatalogExport, seen *model.ProposalBase, _ string) (*model.ImportReport, error) {
+			wd.seen = seen
+			if wd.meanwhile != nil {
+				wd.meanwhile()
+				wd.meanwhile = nil
+				return nil, store.ErrProposalStale
+			}
 			if _, err := move(id, []string{model.ProposalPending}, model.ProposalAccepted); err != nil {
 				return nil, err
 			}
@@ -410,6 +418,47 @@ func TestProposal_TagsAndLinkedItems(t *testing.T) {
 		return nil, store.ErrNotFound
 	}
 	if status, _, _ := callJSON(t, srv, http.MethodGet, tagged, testutil.ContributorToken(), nil); status != http.StatusNotFound {
+		t.Errorf("store error: %d", status)
+	}
+}
+
+// Audit Q-049: an item changed between the comparison and the write is a conflict, even for a reader who settled the
+// others: they have not seen this one.
+func TestProposal_ChangedWhileAccepted(t *testing.T) {
+	wd, mock := newWorld()
+	srv := testutil.NewTestServer(mock)
+	defer srv.Close()
+	existing := uuid.New()
+	wd.current[existing] = json.RawMessage(`{"titre":"Avant"}`)
+	status, code, p := create(t, srv, testutil.UserToken(), map[string]any{"kind": "catalog", "title": "x", "submit": true,
+		"payload": payloadFor(existing, `{"titre":"Après"}`)})
+	if status != http.StatusCreated {
+		t.Fatalf("submit: %d %s", status, code)
+	}
+	path := "/api/v1/proposals/" + p.ID.String()
+	for _, resolved := range []bool{false, true} {
+		wd.current[existing] = json.RawMessage(`{"titre":"Avant"}`)
+		wd.meanwhile = func() { wd.current[existing] = json.RawMessage(`{"titre":"Entre-temps"}`) }
+		status, code, raw := callJSON(t, srv, http.MethodPost, path+"/accept", testutil.ContributorToken(), map[string]any{"conflicts_resolved": resolved})
+		var body struct {
+			Details struct {
+				Conflicts []model.ProposalConflict `json:"conflicts"`
+			} `json:"details"`
+		}
+		_ = json.Unmarshal(raw, &body)
+		if c := body.Details.Conflicts; status != http.StatusConflict || code != "proposal_conflict" || len(c) != 1 || string(c[0].Current) != `{"titre":"Entre-temps"}` {
+			t.Errorf("resolved %v: %d %s %s", resolved, status, code, raw)
+		}
+		if string(wd.seen.Items[existing]) != `{"titre":"Avant"}` || wd.applied != nil {
+			t.Errorf("compared to %s, applied %+v", wd.seen.Items[existing], wd.applied)
+		}
+	}
+	wd.meanwhile = func() {
+		mock.EntitySnapshotFn = func(context.Context, []uuid.UUID, []uuid.UUID) (*model.ProposalBase, error) {
+			return nil, store.ErrNotFound
+		}
+	}
+	if status, _, _ := callJSON(t, srv, http.MethodPost, path+"/accept", testutil.ContributorToken(), map[string]any{"conflicts_resolved": true}); status != http.StatusNotFound {
 		t.Errorf("store error: %d", status)
 	}
 }
