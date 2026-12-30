@@ -85,7 +85,7 @@
     />
 
     <!-- Actions de l'auteur -->
-    <div v-if="isAuthor && !final" class="btn-row flex flex-wrap gap-2">
+    <div v-if="isAuthor && !final" class="flex flex-wrap gap-2">
       <ElButton
         v-if="authorCanEdit"
         type="primary"
@@ -143,7 +143,7 @@
       <small :id="`${uid}-comment-help`" class="text-xs text-muted">{{
         t("proposals.actions.commentHelp")
       }}</small>
-      <div class="btn-row flex flex-wrap gap-2">
+      <div class="flex flex-wrap gap-2">
         <ElButton
           type="primary"
           :loading="busy"

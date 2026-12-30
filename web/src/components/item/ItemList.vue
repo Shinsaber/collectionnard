@@ -49,7 +49,7 @@
             <span class="sr-only">{{ t("common.actions") }}</span>
           </template>
           <template #default="{ row }">
-            <div class="flex justify-end *:ml-0!">
+            <div class="flex justify-end">
               <ElButton
                 text
                 :title="t('items.list.graph')"

@@ -576,8 +576,11 @@ html:not(.dark) .el-button--danger:not(.is-text, .is-link, .is-plain) {
   }
 }
 
-/* Rangée de boutons en flex : l'espacement vient de `gap`, sans la marge d'Element Plus qui décale les lignes repliées. */
-.btn-row .el-button + .el-button {
+/*
+  Boutons voisins dans une rangée flex : l'espacement vient de `gap`, sans la marge d'Element Plus, qui s'y ajoute et
+  décale les lignes repliées (contrôlé par la règle « décalé » de e2e/mesures.ts).
+*/
+:is(.flex, .inline-flex) > .el-button + .el-button {
   margin-left: 0;
 }
 

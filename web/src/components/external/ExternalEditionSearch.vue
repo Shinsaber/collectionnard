@@ -3,7 +3,7 @@
     <h3 class="text-lg font-semibold text-ink mb-3">
       {{ t(`admin.external.connectors.${connector}.editionTitle`) }}
     </h3>
-    <form class="btn-row flex flex-wrap gap-2 mb-3" @submit.prevent="search">
+    <form class="flex flex-wrap gap-2 mb-3" @submit.prevent="search">
       <ElRadioGroup v-model="mode" size="small" @change="clear">
         <ElRadioButton value="title">{{
           t("admin.external.edition.byTitle")

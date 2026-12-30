@@ -75,6 +75,7 @@ et ne mesurer que lui (`racine`). Trois projets : `mobile` (375 × 812, tactile)
 | focus | Une cible focalisée au clavier n'est pas sous un élément fixe (WCAG 2.4.11) |
 | coupé | Aucune cible ne dépasse d'un ancêtre qui rogne son contenu (`overflow: hidden` ou `clip`) |
 | tronqué | Les textes que la page désigne (`entiers`) se lisent en entier, sans points de suspension |
+| décalé | Dans une rangée flex, deux boutons voisins ne sont séparés que par `gap`, sans la marge d'Element Plus |
 | hauteurs égales | Champs, sélecteurs et boutons d'une même rangée (`rangees`) ont la même hauteur |
 
 S'y ajoutent les règles d'**axe-core** sur la page réelle (`web/e2e/axe.ts`), contrastes rendus compris, sur téléphone

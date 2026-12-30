@@ -4,7 +4,6 @@
   <div v-if="hasParts || canEdit" class="flex flex-wrap justify-end gap-2">
     <ElButton
       v-if="hasParts"
-      class="ml-0!"
       :loading="loading"
       data-test="add-parts"
       @click="open"
@@ -12,7 +11,7 @@
       <i class="pi pi-list-check mr-2" aria-hidden="true"></i>
       {{ t("batch.addParts") }}…
     </ElButton>
-    <ElButton v-if="canEdit" class="ml-0!" @click="emit('create')">
+    <ElButton v-if="canEdit" @click="emit('create')">
       <i class="pi pi-plus mr-2" aria-hidden="true"></i>
       {{ t("items.detail.createRelation") }}
     </ElButton>

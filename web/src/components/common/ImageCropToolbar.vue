@@ -1,7 +1,7 @@
 <template>
   <!-- Commandes du recadrage (ImageCropDialog) : rotation, ajustement, et le cadre agrandi, réduit ou déplacé par
        boutons, pour qui ne peut pas le glisser ou travaille au clavier (WCAG 2.5.7, audit U-024). -->
-  <div class="btn-row mt-3 flex flex-wrap items-center gap-2">
+  <div class="mt-3 flex flex-wrap items-center gap-2">
     <ElButton
       :aria-label="t('schema.gallery.rotateLeft')"
       :disabled="!ready"
@@ -21,7 +21,7 @@
       {{ t("schema.gallery.fitImage") }}
     </ElButton>
     <div
-      class="btn-row flex flex-wrap gap-2"
+      class="flex flex-wrap gap-2"
       role="group"
       :aria-label="t('schema.gallery.frame')"
       data-test="crop-frame"

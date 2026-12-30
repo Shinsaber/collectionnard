@@ -282,6 +282,8 @@ des champs, sans connaître le type. Le serveur valide de nouveau tout ce qu'il 
 - Pagination serveur : `ElPagination` et `pag.goToPage(p)` (garde G11).
 - `ElPopover` transmet `role` et `aria-label`, mais ni `focus-on-show` ni `trapping` : gérer le focus du panneau dans le
   composant, comme `NotificationBell`.
+- Boutons voisins : une rangée `flex` et son `gap`. `main.css` y retire la marge d'Element Plus ; un bouton poussé à
+  droite après un autre bouton prend `ml-auto!`.
 - Pas de nombre à flèches empilées (`controls-position="right"`) : elles font 15 px de haut.
 - Une étiquette à retirer est un `RemovableTag` (vrai bouton nommé, U-062) ; dans un sélecteur multiple, `SelectTags`.
 

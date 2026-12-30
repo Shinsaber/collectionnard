@@ -41,7 +41,6 @@
           <ElButton
             v-if="row.node"
             size="small"
-            class="ml-0!"
             type="primary"
             :disabled="busy"
             data-test="issue-edit"
@@ -54,7 +53,6 @@
             v-for="end in row.excludable"
             :key="end.key"
             size="small"
-            class="ml-0!"
             :disabled="busy"
             data-test="issue-exclude"
             @click="emit('exclude', end.key)"
@@ -65,7 +63,6 @@
           <ElButton
             v-if="row.focus"
             size="small"
-            class="ml-0!"
             text
             :aria-label="
               t('admin.external.issues.showIt', { name: row.focus.name })

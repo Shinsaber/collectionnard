@@ -1,6 +1,6 @@
 <template>
   <!-- Outils du redressement (PerspectiveEditor) : rotation, détection, image entière. -->
-  <div class="btn-row flex flex-wrap items-center gap-2">
+  <div class="flex flex-wrap items-center gap-2">
     <ElButton
       :aria-label="t('schema.gallery.rotateLeft')"
       :disabled="busy || !hasImage"
