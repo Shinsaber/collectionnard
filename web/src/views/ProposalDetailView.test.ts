@@ -250,7 +250,7 @@ describe("ProposalDetailView — refus", () => {
       expect(api.reject).toHaveBeenCalledWith("p1", "Doublon"),
     );
     expect(w.get('[data-test="proposal-reject"]').classes()).toContain(
-      "sm:ml-auto",
+      "sm:ml-auto!",
     );
     w.unmount();
   });

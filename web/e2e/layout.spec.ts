@@ -639,3 +639,41 @@ for (const p of PAGES) {
     });
   });
 }
+
+// Retour du mainteneur, 2026-12-30 : la marge d'Element Plus entre deux boutons décalait les lignes repliées.
+test.describe("boutons du relecteur", () => {
+  test.use({ storageState: session("admin") });
+
+  test("boutons du relecteur : chaque ligne repliée part du bord, « Refuser » à l'écart", async ({
+    page,
+  }, info) => {
+    await connecter(page, "admin");
+    await page.goto(`/proposals/${donnees().proposalId}`);
+    const accepter = page.locator('[data-test="proposal-accept"]');
+    await expect(accepter).toBeVisible({ timeout: 15_000 });
+    const departs = await accepter.evaluate((el) => {
+      const rangee = el.parentElement!;
+      const bord = rangee.getBoundingClientRect().left;
+      const lignes = new Map<number, number>();
+      for (const bouton of rangee.querySelectorAll(".el-button")) {
+        const { top, left } = bouton.getBoundingClientRect();
+        const ligne = Math.round(top);
+        const ecart = Math.round(left - bord);
+        lignes.set(ligne, Math.min(lignes.get(ligne) ?? ecart, ecart));
+      }
+      return [...lignes.values()];
+    });
+    expect(departs).toEqual(departs.map(() => 0));
+    // Écran large : « Refuser » se tient à l'écart, au bord droit.
+    const reste = await page
+      .locator('[data-test="proposal-reject"]')
+      .evaluate((el) =>
+        Math.round(
+          el.parentElement!.getBoundingClientRect().right -
+            el.getBoundingClientRect().right,
+        ),
+      );
+    if (info.project.name === "mobile") expect(reste).toBeGreaterThan(0);
+    else expect(reste).toBe(0);
+  });
+});

@@ -22,7 +22,8 @@ Ce que chaque version a apporté, de la plus récente à la première. Les raiso
   supprime aussi un item depuis sa fiche, menu « Plus » ; la confirmation dit ce qui disparaît avec lui. Sur
   un écran moyen, filtres ouverts, la corbeille du tableau ne sort plus du cadre.
 - **Propositions** : le relecteur voit dans le graphe où se rangent les items proposés, et les fiches du catalogue
-  auxquelles ils se relient. Les liens de cette page se touchent plus facilement sur téléphone.
+  auxquelles ils se relient. Les liens de cette page se touchent plus facilement sur téléphone, et ses
+  boutons y sont alignés ; sur un écran plus large, « Refuser » se tient à l'écart, à droite.
 - **Relations et liste hors ligne** : sur téléphone, le type d'un item ne s'écarte plus de son titre ; toucher le type
   ouvre aussi la fiche.
 - **Menu** : un engrenage à côté du pseudo montre qu'il mène aux réglages du compte. Sur téléphone, les pages de la feuille « Plus »
