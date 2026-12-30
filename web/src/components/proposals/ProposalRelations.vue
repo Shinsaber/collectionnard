@@ -26,7 +26,7 @@
             <RouterLink
               v-if="exists(id)"
               :to="`/items/${id}`"
-              class="font-semibold text-link"
+              class="inline-flex min-h-6 items-center pointer-coarse:min-h-11 font-semibold text-link"
               >{{ name(id) }}</RouterLink
             >
             <span v-else class="font-semibold">{{ name(id) }}</span>

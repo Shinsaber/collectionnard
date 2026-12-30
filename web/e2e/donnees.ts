@@ -26,6 +26,8 @@ export interface Donnees {
   wishlistId: string;
   /** Avis de shinsaber masqué par l'admin : page de la décision et sa contestation (Phase 8, lot 4b). */
   hiddenReviewId: string;
+  /** Proposition de shinsaber à relire : cinq items et leurs relations, dont une fiche du catalogue. */
+  proposalId: string;
   /** Invitation du membre qui s'inscrit dans le parcours de bout en bout (Phase 8, lot 6). */
   invitation: string;
 }

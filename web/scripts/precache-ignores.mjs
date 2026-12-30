@@ -13,7 +13,7 @@ export const uncachedChunks = {
   // Décision du 2026-12-27 : plus de 1 Mo que la consultation hors ligne n'utilise jamais.
   StatTile: "statistiques (ECharts)",
   GraphView: "graphe d'un item",
-  GraphCanvas: "dessin du graphe (fiche, erreurs d'un import)",
+  GraphCanvas: "dessin du graphe (fiche, import, proposition)",
   MarkdownBody: "avis et articles (markdown-it, DOMPurify)",
   ImageCropDialog: "recadrage d'une image (Cropper)",
   ExternalImportView: "import externe",

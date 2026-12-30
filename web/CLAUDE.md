@@ -354,7 +354,8 @@ des champs, sans connaître le type. Le serveur valide de nouveau tout ce qu'il 
 - `ItemHistoryCard` montre les versions et leurs différences (`lib/history.ts`), et permet de revenir à l'une d'elles.
 - L'ancienne adresse d'une fiche fusionnée mène à la fiche gardée (`mergedInto`).
 - `ItemEditDialog` signale les doublons (`x-identifier`) au premier clic, enregistre au second ; en mode `propose`, il
-  envoie une proposition. Fusion et charge des propositions : `lib/proposals.ts`.
+  envoie une proposition. Fusion et charge des propositions : `lib/proposals.ts`. `ProposalGraph`
+  (`lib/proposalGraph.ts`) montre une proposition de plusieurs relations dans `GraphCanvas`.
 
 ### Collections, lots, prêts et cadeaux
 
@@ -527,7 +528,7 @@ npx prettier --write tests/fixtures/seed-schemas.json
 ### Couverture
 
 - Planchers dans `../scripts/coverage-floors.mjs`, en instructions / branches / fonctions / lignes : ensemble
-  88 / 87 / 81 / 89 %, `src/lib/**` 94 / 91 / 96 / 96 %. Ils ne baissent pas sans décision du mainteneur.
+  88 / 87 / 81 / 89 %, `src/lib/**` 96 / 91 / 96 / 96 %. Ils ne baissent pas sans décision du mainteneur.
 - `npm run test:coverage` les vérifie, puis lance le cliquet : une mesure qui dépasse son plancher de 2 points échoue.
   Le relever à l'entier sous la mesure, dans le même commit (Q-027).
 - Le fournisseur est **istanbul** : v8 compte pour zéro les fichiers qu'aucun test ne charge.

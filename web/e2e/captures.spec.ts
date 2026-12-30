@@ -190,6 +190,11 @@ const SCENES: Scene[] = [
     ouvrir: ouvrirOeuvres,
   },
   {
+    nom: "proposition-a-relire",
+    compte: "admin",
+    chemin: (d) => `/proposals/${d.proposalId}`,
+  },
+  {
     nom: "simulation-reussie",
     compte: "admin",
     chemin: () => "/admin/external-import",

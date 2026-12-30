@@ -43,9 +43,13 @@ export function useGraphLabels() {
   const relationName = (type: string) =>
     typeTitle(relationTypes.value.get(type), lang.value) || type;
 
-  /** Le serveur calcule `label` en français : recalculé ici, repli sur le sien. */
+  /**
+   * Le serveur calcule `label` en français : recalculé ici, repli sur le sien. Une fiche dont on n'a que le libellé
+   * (proposition) le garde : un modèle sans valeurs ne rendrait que sa ponctuation.
+   */
   const nodeTitle = (n: GraphNode) =>
-    renderLabel(itemSchema(n.type), n.attributes, lang.value) ||
+    (Object.keys(n.attributes).length > 0 &&
+      renderLabel(itemSchema(n.type), n.attributes, lang.value)) ||
     n.label ||
     n.id.slice(0, 8);
 

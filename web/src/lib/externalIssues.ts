@@ -11,6 +11,7 @@ import type {
   ImportError,
 } from "@/api/types";
 import { effectiveAttributes, type Overrides } from "./externalPlan";
+import { depthReader, widestRoot } from "./graphDepths";
 
 export interface PlanIssue {
   key: string;
@@ -87,28 +88,6 @@ export function writtenRelations(
   );
 }
 
-/** Profondeur des nœuds vus d'un point de départ : ce qu'il contient (> 0), ce qui le contient (< 0). */
-function depthsFrom(
-  relations: ExternalRelation[],
-  root: string,
-): Map<string, number> {
-  const depths = new Map([[root, 0]]);
-  for (const side of [1, -1]) {
-    let front = [root];
-    for (let depth = side; front.length > 0; depth += side) {
-      const next: string[] = [];
-      for (const r of relations) {
-        const [near, far] = side === 1 ? [r.from, r.to] : [r.to, r.from];
-        if (!front.includes(near) || depths.has(far)) continue;
-        depths.set(far, depth);
-        next.push(far);
-      }
-      front = next;
-    }
-  }
-  return depths;
-}
-
 const troubled = (issue: PlanIssue) =>
   [issue.node, issue.from, issue.to].flatMap((n) => (n ? [n.key] : []));
 
@@ -119,10 +98,10 @@ export function issueRoot(
   issues: PlanIssue[],
 ): string | undefined {
   const keys = issues.flatMap(troubled);
-  const relations = writtenRelations(plan, selected);
+  const depthsFrom = depthReader(writtenRelations(plan, selected));
   const work = plan.nodes.find((n) => {
     if (n.role !== "work" || !selected.includes(n.key)) return false;
-    const seen = depthsFrom(relations, n.key);
+    const seen = depthsFrom(n.key);
     return keys.every((k) => seen.has(k));
   });
   return keys.length > 0 ? (work?.key ?? keys[0]) : undefined;
@@ -136,17 +115,12 @@ export function overviewRoot(
   plan: ExternalPlan,
   selected: readonly string[],
 ): string | undefined {
-  const relations = writtenRelations(plan, selected);
-  const linked = new Set(relations.flatMap((r) => [r.from, r.to]));
-  let best: string | undefined;
-  let most = 0;
-  for (const role of OVERVIEW_ROLES)
-    for (const n of plan.nodes) {
-      if (n.role !== role || !linked.has(n.key)) continue;
-      const seen = depthsFrom(relations, n.key).size;
-      if (seen > most) [best, most] = [n.key, seen];
-    }
-  return best;
+  return widestRoot(
+    OVERVIEW_ROLES.flatMap((role) =>
+      plan.nodes.filter((n) => n.role === role).map((n) => n.key),
+    ),
+    writtenRelations(plan, selected),
+  );
 }
 
 export interface GraphMarks {
@@ -166,7 +140,7 @@ export function planGraph(
   typeName: (id: string) => string,
 ): { graph: GraphResponse; marks: GraphMarks } {
   const relations = writtenRelations(plan, selected);
-  const depths = depthsFrom(relations, root);
+  const depths = depthReader(relations)(root);
   const nodes: GraphNode[] = plan.nodes
     .filter((n) => depths.has(n.key))
     .map((n) => ({

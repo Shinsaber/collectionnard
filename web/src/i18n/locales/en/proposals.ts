@@ -39,6 +39,14 @@ const en: typeof fr = {
   relations: "Relations ({n})",
   newRelation: "New relation",
   noChange: "No field changed.",
+  graph: {
+    title: "The proposal in the graph",
+    intro:
+      "An item without a mention is new. Open a card to read its details, or see the one in the catalog.",
+    inCatalog: "Already in the catalog",
+    unseen:
+      "{n} proposed item is not linked to this graph: it is in the list. | {n} proposed items are not linked to this graph: they are in the list.",
+  },
   editEntry: "Correct",
   actions: {
     submit: "Submit",

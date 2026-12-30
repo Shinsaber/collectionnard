@@ -8,6 +8,7 @@ import {
   test as setup,
   type APIRequestContext,
 } from "@playwright/test";
+import { freaksProposal } from "../tests/fixtures/freaks-proposal";
 import { AUTH_DIR, CLIENT, DATA_FILE, session, type Donnees } from "./donnees";
 
 const BREAKING_BAD = "e0000000-0000-0000-0000-000000000001";
@@ -183,6 +184,14 @@ setup(
       ground: "terms",
     });
 
+    // Une proposition de plusieurs items, dont un univers qui contient aussi une fiche du seed : graphe du relecteur.
+    const proposal = (await shinsaber.call("POST", "/proposals", {
+      kind: "catalog",
+      title: "Freaks' Squeele",
+      payload: freaksProposal(BREAKING_BAD),
+      submit: true,
+    })) as { id: string };
+
     // Parcours (Phase 8, lot 6) : des conditions d'utilisation à accepter à l'inscription, et une invitation pour le
     // membre qui s'inscrira. Publiées après les inscriptions de la préparation ; les comptes existants les acceptent
     // aussitôt, pour que les contrôles de mise en page n'arrivent pas sur l'écran d'acceptation.
@@ -206,6 +215,7 @@ setup(
       itemId: BREAKING_BAD,
       wishlistId: wishlist.id,
       hiddenReviewId,
+      proposalId: proposal.id,
       invitation: invitation.token,
     };
     writeFileSync(DATA_FILE, JSON.stringify(data, null, 2));

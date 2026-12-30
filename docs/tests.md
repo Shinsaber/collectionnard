@@ -146,7 +146,7 @@ Fournisseur **istanbul** de Vitest, sur `src/**/*.{ts,vue}` hors `*.test.ts`. Va
 | Périmètre | Instructions | Branches | Fonctions | Lignes |
 | --- | --- | --- | --- | --- |
 | Ensemble | **88 %** | **87 %** | **81 %** | **89 %** |
-| `src/lib/**` (lecture des schémas, règles du front) | **94 %** | **91 %** | **96 %** | **96 %** |
+| `src/lib/**` (lecture des schémas, règles du front) | **96 %** | **91 %** | **96 %** | **96 %** |
 
 **Pourquoi istanbul et pas v8.** Le fournisseur v8 compte pour zéro instruction un fichier qu'aucun test ne charge : une
 vue ajoutée sans test ne ferait pas baisser le taux. Istanbul la compte à 0 %.

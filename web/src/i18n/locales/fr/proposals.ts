@@ -37,6 +37,14 @@ export default {
   relations: "Relations ({n})",
   newRelation: "Nouvelle relation",
   noChange: "Aucun champ changé.",
+  graph: {
+    title: "La proposition dans le graphe",
+    intro:
+      "Un élément sans mention est nouveau. Ouvrez une fiche pour lire son détail, ou voir celle du catalogue.",
+    inCatalog: "Déjà au catalogue",
+    unseen:
+      "{n} item proposé n'est pas relié à ce graphe : il est dans la liste. | {n} items proposés ne sont pas reliés à ce graphe : ils sont dans la liste.",
+  },
   editEntry: "Corriger",
   actions: {
     submit: "Soumettre",
