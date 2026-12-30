@@ -8,6 +8,7 @@ import { connecter, donnees, session, type Donnees } from "./donnees";
 import {
   ouvrirApercu,
   ouvrirErreurs,
+  ouvrirSimulation,
   ouvrirLimite,
   ouvrirOeuvre,
   ouvrirOeuvres,
@@ -187,6 +188,17 @@ const SCENES: Scene[] = [
     compte: "admin",
     chemin: () => "/admin/external-import",
     ouvrir: ouvrirOeuvres,
+  },
+  {
+    nom: "simulation-reussie",
+    compte: "admin",
+    chemin: () => "/admin/external-import",
+    ouvrir: async (page) => {
+      await ouvrirSimulation(page);
+      await page
+        .locator('[data-test="external-overview"]')
+        .evaluate((el) => el.scrollIntoView({ block: "end" }));
+    },
   },
   {
     nom: "erreurs-de-simulation",

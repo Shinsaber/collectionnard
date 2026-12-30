@@ -60,6 +60,7 @@ flowchart TD
 5. **Simulation**, puis **import** (`import`, avec ou sans `dry_run`). La sélection passe par l'import du catalogue, en
    tout ou rien. Une simulation refusée dit, pour chaque erreur, l'item ou la relation en cause et la valeur refusée, et
    les montre dans le graphe des relations : un élément se corrige ou se retire sur place, puis la simulation se refait.
+   Une simulation réussie montre dans le même graphe ce qui sera importé, et ce que le catalogue a déjà.
 6. **Proposition** (`propose`) pour un membre : la même sélection est soumise à la modération.
 
 ### Droits et prérequis

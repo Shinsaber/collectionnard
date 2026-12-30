@@ -45,7 +45,7 @@
             type="primary"
             :disabled="busy"
             data-test="issue-edit"
-            @click="edit(row.node.key)"
+            @click="graph?.edit(row.node.key)"
             >{{
               t("admin.external.edit.button", { name: row.node.name })
             }}</ElButton
@@ -84,23 +84,15 @@
       {{ t("admin.external.issues.more", { n: MAX_ERRORS }) }}
     </p>
 
-    <!-- La clé : un autre point de départ recentre la vue. -->
-    <GraphCanvas
-      v-if="view"
-      :key="root"
-      ref="canvas"
-      :graph="view.graph"
-      :marks="view.marks"
+    <ExternalPlanGraph
+      v-if="root"
+      ref="graph"
+      :plan="plan"
+      :selected="selected"
+      :overrides="overrides"
+      :issues="issues"
+      :root="root"
       :summary="t('admin.external.issues.title')"
-      class="h-[70dvh] max-h-140"
-      @open="(node) => edit(node.id)"
-    />
-
-    <ExternalNodeEditDialog
-      v-model:visible="editOpen"
-      :node="editing"
-      :current="editing ? effectiveAttributes(editing, overrides) : {}"
-      :corrected="!!editing && editing.key in overrides"
       @save="(key, attributes) => emit('save', key, attributes)"
       @restore="(key) => emit('restore', key)"
     />
@@ -112,15 +104,9 @@
 // dans le graphe des relations.
 import { computed, nextTick, ref, useId } from "vue";
 import { useI18n } from "vue-i18n";
-import GraphCanvas from "@/components/graph/GraphCanvas.vue";
 import { useFieldErrors } from "@/composables/useSchemaValidation";
 import { useLang } from "@/composables/useLang";
-import {
-  issueRoot,
-  locateIssues,
-  planGraph,
-  type PlanIssue,
-} from "@/lib/externalIssues";
+import { issueRoot, locateIssues, type PlanIssue } from "@/lib/externalIssues";
 import { effectiveAttributes, type Overrides } from "@/lib/externalPlan";
 import { labelled } from "@/lib/labelled";
 import {
@@ -132,7 +118,7 @@ import {
   type Schema,
 } from "@/lib/schema";
 import { useMetaTypes } from "@/stores/metaTypes";
-import ExternalNodeEditDialog from "./ExternalNodeEditDialog.vue";
+import ExternalPlanGraph from "./ExternalPlanGraph.vue";
 import type {
   ExternalImportReport,
   ExternalNode,
@@ -261,36 +247,16 @@ const rows = computed(() =>
 
 // ── Graphe ──────────────────────────────────────────────────────────
 const chosenRoot = ref<string>();
-const canvas = ref<{ $el: HTMLElement } | null>(null);
+const graph = ref<InstanceType<typeof ExternalPlanGraph> | null>(null);
 /** Graphe recentré sur un item, et amené à l'écran : la liste peut être longue. */
 async function show(key: string) {
   chosenRoot.value = key;
   await nextTick();
-  canvas.value?.$el.scrollIntoView?.({ block: "nearest" });
+  graph.value?.$el.scrollIntoView?.({ block: "nearest" });
 }
 const root = computed(() =>
   chosenRoot.value && rows.value.some((r) => r.focus?.key === chosenRoot.value)
     ? chosenRoot.value
     : issueRoot(props.plan, props.selected, issues.value),
 );
-const view = computed(
-  () =>
-    root.value &&
-    planGraph(
-      props.plan,
-      props.selected,
-      props.overrides,
-      issues.value,
-      root.value,
-      (id) => (itemType(id) ?? relationType(id))?.name ?? id,
-    ),
-);
-
-// ── Correction ──────────────────────────────────────────────────────
-const editing = ref<ExternalNode | null>(null);
-const editOpen = ref(false);
-function edit(key: string) {
-  editing.value = props.plan.nodes.find((n) => n.key === key) ?? null;
-  editOpen.value = true;
-}
 </script>

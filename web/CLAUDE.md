@@ -377,6 +377,8 @@ des champs, sans connaître le type. Le serveur valide de nouveau tout ce qu'il 
 - `lib/externalPlan.ts` lit l'aperçu. Le `role` d'un nœud est le vocabulaire du connecteur, jamais un ItemType.
 - Changer l'œuvre d'une édition ou l'univers refait l'aperçu et garde les choix (`usePlacements`, `keepSelection`).
 - Une correction passe par `DynamicForm` et part dans `overrides`.
+- Simulation réussie : `ExternalOverview` montre l'import depuis l'item d'où l'on en voit le plus (`overviewRoot`).
+  `ExternalPlanGraph`, commun aux deux cas, porte le graphe et la correction d'une fiche.
 - Simulation refusée : `ExternalIssues` dit chaque cause dans la langue du lecteur (`useFieldErrors`, à défaut le message
   du serveur) et la montre dans `GraphCanvas` (`marks`). `lib/externalIssues.ts` rattache les id du rapport aux nœuds ;
   les relations d'un item nouveau refusé ne comptent pas comme des erreurs à part.

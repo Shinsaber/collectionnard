@@ -298,6 +298,8 @@ describe("ExternalImportView", () => {
     expect(w.find('[data-test="import-report"]').text()).toContain(
       "Résultat de la simulation",
     );
+    // Rien ne bloque : le graphe dit ce qui sera importé, jusqu'à l'import.
+    expect(w.find('[data-test="external-overview"]').exists()).toBe(true);
 
     // 3. Import (confirmation acceptée) puis lien vers l'œuvre.
     await button(w, "Importer").trigger("click");
@@ -306,6 +308,7 @@ describe("ExternalImportView", () => {
     expect(w.find('[data-test="import-report"]').text()).toContain(
       "Résultat de l'import",
     );
+    expect(w.find('[data-test="external-overview"]').exists()).toBe(false);
     expect(w.html()).toContain("/items/e0000000-0000-0000-0000-000000000900");
     // Les items écrits s'ajoutent d'un coup à une collection (version 1.0, lot 5).
     await w.get('[data-test="external-collect"]').trigger("click");

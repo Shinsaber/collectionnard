@@ -12,6 +12,7 @@ import {
 import {
   issueRoot,
   locateIssues,
+  overviewRoot,
   planGraph,
   writtenRelations,
 } from "./externalIssues";
@@ -160,5 +161,21 @@ describe("planGraph", () => {
     ]);
     expect([...marks.nodes]).toEqual([ROUGE_EDITION]);
     expect([...marks.edges].map((e) => e.relation_type)).toEqual(["type 11"]);
+  });
+});
+
+describe("overviewRoot", () => {
+  it("part de l'item d'où tout l'import se voit : l'univers de deux œuvres", () => {
+    expect(overviewRoot(freaksPlan, all)).toBe(UNIVERSE_KEY);
+  });
+
+  it("préfère l'œuvre quand elle en montre autant que son univers", () => {
+    const selected = all.filter((k) => k !== ROUGE && k !== ROUGE_EDITION);
+    expect(overviewRoot(freaksPlan, selected)).toBe(FREAKS);
+  });
+
+  it("n'a rien à montrer sans relation à écrire", () => {
+    expect(overviewRoot(freaksPlan, [FREAKS])).toBeUndefined();
+    expect(overviewRoot(freaksPlan, [])).toBeUndefined();
   });
 });

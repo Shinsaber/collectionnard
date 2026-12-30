@@ -91,7 +91,7 @@
             :title="nodeTitle(card.node)"
             :type-name="typeName(card.node.type)"
             :rank="card.edge && edgeRank(card.edge)"
-            :details="card.edge && edgeDetails(card.edge)"
+            :details="detailsOf(card)"
             :problem="problem(card)"
             :root="!card.edge"
             class="absolute transition-opacity"
@@ -195,6 +195,8 @@ const props = defineProps<{
   summary: string;
   /** Items et relations refusés d'un import simulé : signalés, et en tête de leur panneau. */
   marks?: GraphMarks;
+  /** Ce qu'il faut dire d'un item, par son id, avant les attributs de sa relation. */
+  notes?: ReadonlyMap<string, string>;
 }>();
 const emit = defineEmits<{ open: [node: GraphNode] }>();
 const { t } = useI18n();
@@ -228,6 +230,11 @@ function problem(m: { node: GraphNode; edge?: GraphEdge }): string {
   if (props.marks?.nodes.has(m.node.id)) return t("graph.view.refusedItem");
   return refusedEdge(m.edge) ? t("graph.view.refusedRelation") : "";
 }
+
+const detailsOf = (c: { node: GraphNode; edge?: GraphEdge }) =>
+  [props.notes?.get(c.node.id), c.edge && edgeDetails(c.edge)]
+    .filter(Boolean)
+    .join(" · ");
 
 const groups = computed(() =>
   buildGroups(props.graph, {

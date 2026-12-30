@@ -345,6 +345,14 @@ const en: typeof fr = {
       restore: "Restore the proposal",
       corrected: "Corrected",
     },
+    graph: {
+      title: "What will be imported",
+      intro:
+        "An item without a mention is new. Open a card to correct it: the simulation runs again.",
+      inCatalog: "Already in the catalog",
+      unseen:
+        "{n} selected item is not linked to this graph and is not shown; it will be imported too. | {n} selected items are not linked to this graph and are not shown; they will be imported too.",
+    },
     issues: {
       title: "What blocks the import",
       intro:

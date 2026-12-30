@@ -129,6 +129,15 @@
           @restart="restart"
         />
       </div>
+      <!-- Sous les boutons : importer ne demande pas de passer le graphe. -->
+      <ExternalOverview
+        v-if="plan && step === 2 && report.errors.length === 0"
+        :plan="plan"
+        :selected="selected"
+        :overrides="overrides"
+        @save="correct"
+        @restore="(key) => correct(key)"
+      />
     </div>
   </div>
 </template>
@@ -162,6 +171,7 @@ import ExternalWorkSearch from "@/components/external/ExternalWorkSearch.vue";
 import ExternalEditionSearch from "@/components/external/ExternalEditionSearch.vue";
 import ExternalDoneActions from "@/components/external/ExternalDoneActions.vue";
 import ExternalIssues from "@/components/external/ExternalIssues.vue";
+import ExternalOverview from "@/components/external/ExternalOverview.vue";
 import ExternalSteps from "@/components/external/ExternalSteps.vue";
 import ExternalPlanView from "@/components/external/ExternalPlanView.vue";
 import ImportReportView from "@/components/common/ImportReportView.vue";

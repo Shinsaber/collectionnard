@@ -13,6 +13,8 @@ Ce que chaque version a apporté, de la plus récente à la première. Les raiso
 - **Import externe** :
   - une simulation refusée dit ce qui bloque : l'item ou la relation en cause, la valeur refusée, et sa place dans le
     graphe. Un élément se corrige ou se retire sur place, et la simulation se refait ;
+  - une simulation réussie montre dans le graphe ce qui sera importé, et ce que le catalogue a déjà. Une fiche s'y
+    corrige aussi ;
   - « retour » du navigateur ramène à l'étape précédente, sélection gardée, au lieu de quitter la page ;
   - un roman que Wikidata range au rang 0 de son cycle (un préquel) ne bloque plus l'import : il rejoint le cycle sans
     rang.

@@ -128,6 +128,27 @@ export function issueRoot(
   return keys.length > 0 ? (work?.key ?? keys[0]) : undefined;
 }
 
+/** Rôles d'où un import se lit d'ensemble, dans l'ordre de préférence. */
+const OVERVIEW_ROLES = ["work", "universe", "edition", "season", "collection"];
+
+/** Point de départ d'un import sans erreur : l'item d'où l'on en voit le plus, une œuvre de préférence. */
+export function overviewRoot(
+  plan: ExternalPlan,
+  selected: readonly string[],
+): string | undefined {
+  const relations = writtenRelations(plan, selected);
+  const linked = new Set(relations.flatMap((r) => [r.from, r.to]));
+  let best: string | undefined;
+  let most = 0;
+  for (const role of OVERVIEW_ROLES)
+    for (const n of plan.nodes) {
+      if (n.role !== role || !linked.has(n.key)) continue;
+      const seen = depthsFrom(relations, n.key).size;
+      if (seen > most) [best, most] = [n.key, seen];
+    }
+  return best;
+}
+
 export interface GraphMarks {
   /** Items refusés. */
   nodes: ReadonlySet<string>;

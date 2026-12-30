@@ -367,6 +367,14 @@ export default {
       title: "Titre",
       apply: "Appliquer",
     },
+    graph: {
+      title: "Ce qui sera importé",
+      intro:
+        "Un élément sans mention est nouveau. Ouvrez une fiche pour la corriger : la simulation se refait.",
+      inCatalog: "Déjà au catalogue",
+      unseen:
+        "{n} élément coché n'est pas relié à ce graphe et n'y figure pas ; il sera importé aussi. | {n} éléments cochés ne sont pas reliés à ce graphe et n'y figurent pas ; ils seront importés aussi.",
+    },
     issues: {
       title: "Ce qui bloque l'import",
       intro:

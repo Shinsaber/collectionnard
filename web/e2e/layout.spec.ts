@@ -9,6 +9,7 @@ import { axe } from "./axe";
 import {
   ouvrirApercu,
   ouvrirErreurs,
+  ouvrirSimulation,
   ouvrirLimite,
   ouvrirOeuvre,
   ouvrirOeuvres,
@@ -356,6 +357,12 @@ const PAGES: Page[] = [
     chemin: () => "/admin/external-import",
     compte: "admin",
     ouvrir: ouvrirErreurs,
+  },
+  {
+    nom: "simulation réussie",
+    chemin: () => "/admin/external-import",
+    compte: "admin",
+    ouvrir: ouvrirSimulation,
   },
   {
     nom: "œuvres trouvées",
