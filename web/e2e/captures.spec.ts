@@ -99,7 +99,7 @@ const SCENES: Scene[] = [
   {
     // Carte du compte : menu latéral, ou feuille « Plus » sur téléphone.
     nom: "menu-compte",
-    compte: "shinsaber",
+    compte: "admin",
     chemin: () => "/",
     ouvrir: async (page) => {
       const compte = page.locator('header [aria-haspopup="dialog"]').last();
@@ -107,6 +107,21 @@ const SCENES: Scene[] = [
         await compte.click();
         await dialogue(page);
       }
+    },
+  },
+  {
+    // La même feuille, défilée : son titre reste entier.
+    nom: "menu-compte-bas",
+    compte: "admin",
+    chemin: () => "/",
+    ouvrir: async (page) => {
+      const compte = page.locator('header [aria-haspopup="dialog"]').last();
+      if (!(await compte.isVisible())) return;
+      await compte.click();
+      await dialogue(page);
+      await page
+        .locator(".app-sheet .el-drawer__body")
+        .evaluate((corps) => corps.scrollTo(0, 210));
     },
   },
   {

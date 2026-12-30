@@ -443,8 +443,13 @@ html:not(.dark) .el-button--danger:not(.is-text, .is-link, .is-plain) {
   max-height: 85dvh;
   border-radius: 22px 22px 0 0;
 }
+/* L'espace sous le titre est à l'en-tête, pas au corps : le contenu qui défile ne rogne plus le bas des lettres. */
+.el-drawer.app-sheet .el-drawer__body {
+  padding-top: 8px;
+}
 .el-drawer.app-sheet .el-drawer__header {
   margin-bottom: 0;
+  padding-bottom: 12px;
   font-size: 20px;
   font-weight: 800;
   color: var(--c-ink);
