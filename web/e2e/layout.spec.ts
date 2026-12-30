@@ -63,6 +63,8 @@ const PAGES: Page[] = [
     compte: "shinsaber",
     rangees: ['[data-test="items-search-bar"]'],
   },
+  // Cartes du mobile avec leur menu « ⋮ » : seuls un admin et un contributeur l'ont.
+  { nom: "catalogue (admin)", chemin: () => "/items", compte: "admin" },
   { nom: "fiche", chemin: (d) => `/items/${d.itemId}`, compte: "shinsaber" },
   {
     // Un tome possédé du seed, avec son état, son prix et sa date.

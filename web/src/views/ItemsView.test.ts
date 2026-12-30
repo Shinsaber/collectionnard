@@ -5,6 +5,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createMemoryHistory, createRouter, type Router } from "vue-router";
 import type { Item, ItemType } from "@/api/types";
 import { i18n } from "@/i18n";
+import { answerConfirm } from "../../tests/messageBox";
+import ItemList from "@/components/item/ItemList.vue";
 import ItemsView from "./ItemsView.vue";
 
 // Audit Q-005 : la page du catalogue (état dans l'URL, liste, filtres, pagination) n'avait aucun test.
@@ -111,6 +113,17 @@ describe("ItemsView", () => {
     expect(w.text()).toContain(t("items.search.typeChip", { type: "Tome" }));
     // Le champ de recherche reprend la valeur de l'URL ; le tri par pertinence est proposé.
     expect((w.find("input").element as HTMLInputElement).value).toBe("bad");
+  });
+
+  it("supprime un item après confirmation, en disant ce qui part avec lui, puis relit la liste", async () => {
+    api.delete.mockReset().mockResolvedValue(undefined);
+    const { w } = await mountCatalog("/items");
+    w.getComponent(ItemList).vm.$emit("remove", item);
+    const message = await answerConfirm(true);
+    expect(message).toContain("Breaking Bad");
+    expect(message).toContain("collections de tous les membres");
+    await vi.waitFor(() => expect(api.list).toHaveBeenCalledTimes(2));
+    expect(api.delete).toHaveBeenCalledWith("e1");
   });
 
   it("une nouvelle recherche met l'URL à jour et recharge la liste", async () => {

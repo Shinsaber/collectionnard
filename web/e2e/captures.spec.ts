@@ -75,6 +75,28 @@ async function couvertures(page: Page, tomes = 0) {
 
 const SCENES: Scene[] = [
   {
+    // Cartes du catalogue et leur menu « ⋮ » sur téléphone, tableau au-delà.
+    nom: "catalogue-actions",
+    compte: "admin",
+    chemin: () => "/items",
+    ouvrir: async (page) => {
+      const menu = page.locator('[data-test="item-actions"]').first();
+      if (await menu.isVisible()) {
+        await menu.click();
+        await page.getByRole("menuitem").first().waitFor();
+      }
+    },
+  },
+  {
+    nom: "fiche-actions",
+    compte: "admin",
+    chemin: (d) => `/items/${d.itemId}`,
+    ouvrir: async (page) => {
+      await page.locator('[data-test="item-more"]').click();
+      await page.locator('[data-test="more-delete"]').waitFor();
+    },
+  },
+  {
     // Carte du compte : menu latéral, ou feuille « Plus » sur téléphone.
     nom: "menu-compte",
     compte: "shinsaber",

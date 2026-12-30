@@ -1,8 +1,9 @@
-import { describe, expect, it } from "vitest";
-import { mount } from "@vue/test-utils";
+import { afterEach, describe, expect, it } from "vitest";
+import { flushPromises, mount } from "@vue/test-utils";
 import ElementPlus from "element-plus";
 import { createMemoryHistory, createRouter } from "vue-router";
 import { defineComponent } from "vue";
+import { expectAccessible } from "../../../tests/a11y";
 import ItemList from "./ItemList.vue";
 import type { Item } from "@/api/types";
 
@@ -33,6 +34,51 @@ const item: Item = {
 };
 
 describe("ItemList", () => {
+  afterEach(() => {
+    document.body.innerHTML = "";
+  });
+
+  // Retour du 2026-12-30 : les cartes du mobile n'avaient aucune des actions du tableau.
+  it("donne aux cartes du mobile les actions du tableau, selon les droits", async () => {
+    const router = makeRouter();
+    await router.push("/items");
+    const w = mount(ItemList, {
+      props: {
+        items: [item],
+        loading: false,
+        canEdit: true,
+        canDelete: true,
+        emptyText: "-",
+      },
+      global: { plugins: [ElementPlus, router] },
+      attachTo: document.body,
+    });
+    const menu = w.get('ul [data-test="item-actions"]');
+    expect(menu.attributes("aria-label")).toBe("Actions sur « Breaking Bad »");
+    await expectAccessible(w.get("ul"), "Cartes du catalogue");
+    const click = async (test: string) => {
+      await menu.trigger("click");
+      await flushPromises();
+      document.body
+        .querySelector<HTMLElement>(`[data-test="${test}"]`)!
+        .click();
+      await flushPromises();
+    };
+    await click("item-edit");
+    expect(w.emitted("edit")).toEqual([[item]]);
+    await click("item-delete");
+    expect(w.emitted("remove")).toEqual([[item]]);
+    expect(router.currentRoute.value.path).toBe("/items");
+    await click("item-graph");
+    expect(router.currentRoute.value.path).toBe("/items/e1/graph");
+
+    await w.setProps({ canDelete: false });
+    expect(document.body.querySelector('[data-test="item-delete"]')).toBeNull();
+    await w.setProps({ canEdit: false });
+    expect(w.find('[data-test="item-actions"]').exists()).toBe(false);
+    w.unmount();
+  });
+
   it("rend chaque item en carte-lien sur mobile, avec libellé et tags", () => {
     const w = mount(ItemList, {
       props: { items: [item], loading: false, canEdit: false, emptyText: "-" },

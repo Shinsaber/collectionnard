@@ -16,6 +16,9 @@ Ce que chaque version a apporté, de la plus récente à la première. Les raiso
   - « retour » du navigateur ramène à l'étape précédente, sélection gardée, au lieu de quitter la page ;
   - un roman que Wikidata range au rang 0 de son cycle (un préquel) ne bloque plus l'import : il rejoint le cycle sans
     rang.
+- **Catalogue** : sur téléphone, chaque carte a un menu « ⋮ » (graphe, modifier, supprimer) selon les droits. Un admin
+  supprime aussi un item depuis sa fiche, menu « Plus » ; la confirmation dit ce qui disparaît avec lui. Sur
+  un écran moyen, filtres ouverts, la corbeille du tableau ne sort plus du cadre.
 - **Menu** : un engrenage à côté du pseudo montre qu'il mène aux réglages du compte.
 - **API** : dans le rapport d'un import du catalogue, une relation refusée dit son type et les items qu'elle relie
   (`errors[].relation`).
