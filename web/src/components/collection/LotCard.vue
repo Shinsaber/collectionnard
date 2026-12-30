@@ -28,11 +28,16 @@
       :label="label"
       :width="nested ? 36 : 48"
     />
-    <div class="flex min-w-0 flex-1 flex-col justify-center gap-1.5">
+    <!-- Carte : le titre part du haut de l'image, pour que type et détails tiennent dans sa hauteur. -->
+    <div
+      class="flex min-w-0 flex-1 flex-col gap-1.5"
+      :class="{ 'justify-center': nested }"
+    >
       <ItemTitle
+        :class="{ 'justify-start!': !nested }"
         :to="linkItems ? `/items/${lot.item_id}` : undefined"
         :label="label"
-        :type="nested ? typeTitle(lot.item?.item_type, lang) || '?' : undefined"
+        :type="typeTitle(lot.item?.item_type, lang) || '?'"
       />
       <span
         v-if="lot.quantity > 1"

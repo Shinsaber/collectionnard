@@ -74,9 +74,16 @@ setup(
       data: { id: string }[];
     };
     expect(items.data).toHaveLength(25);
-    for (const item of items.data)
+    // Un lot sur trois a des détails : cartes et lignes se contrôlent avec et sans.
+    for (const [n, item] of items.data.entries())
       await shinsaber.call("POST", `/collections/${collection.id}/items`, {
         item_id: item.id,
+        ...(n % 3 === 0 && {
+          attributes: {
+            condition: "very_good",
+            acquisition_date: "2024-05-02",
+          },
+        }),
       });
     await shinsaber.call("PUT", `/collections/${collection.id}`, {
       name: "Bibliothèque de contrôle",

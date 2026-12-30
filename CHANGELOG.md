@@ -25,7 +25,7 @@ Ce que chaque version a apporté, de la plus récente à la première. Les raiso
   auxquelles ils se relient. Les liens de cette page se touchent plus facilement sur téléphone, et ses
   boutons y sont alignés ; sur un écran plus large, « Refuser » se tient à l'écart, à droite.
 - **Titre et type** : le type d'un item se lit toujours sous son titre, y compris sur les cartes du catalogue et dans les
-  derniers ajouts de l'accueil, et ne s'en écarte plus dans les tableaux au toucher.
+  derniers ajouts de l'accueil, et ne s'en écarte plus dans les tableaux au toucher. Les cartes d'une collection, sur téléphone, le montrent aussi.
 - **Boutons** : dans tout le site, une rangée de boutons qui passe à la ligne reste alignée, et l'écart entre deux
   boutons est partout celui prévu.
 - **Relations et liste hors ligne** : sur téléphone, le type d'un item ne s'écarte plus de son titre ; toucher le type
