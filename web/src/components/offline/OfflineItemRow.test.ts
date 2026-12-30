@@ -74,11 +74,14 @@ describe("OfflineItemRow", () => {
     );
     expect(w.find('[data-test="cover"]').exists()).toBe(true);
     const link = w.find("a");
-    expect(link.text()).toBe("1. Romance Dawn");
+    // Titre et type dans un seul lien (RelationTree) : 44 px au toucher, sans vide entre eux.
+    expect(link.findAll(":scope > span").map((s) => s.text())).toEqual([
+      "1. Romance Dawn",
+      "Tome",
+    ]);
     expect(link.attributes("href")).toBe(
       "/items/e0000000-0000-0000-0000-000000000401",
     );
-    expect(w.text()).toContain("Tome");
 
     const lines = w.findAll(".text-xs");
     expect(lines).toHaveLength(2);

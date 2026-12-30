@@ -88,6 +88,18 @@ const SCENES: Scene[] = [
     },
   },
   {
+    // Relations d'une fiche : titre et type d'un item lié restent groupés au toucher.
+    nom: "fiche-relations",
+    compte: "admin",
+    chemin: (d) => `/items/${d.itemId}`,
+    ouvrir: async (page) => {
+      await page
+        .locator('[data-test="relation-group"]')
+        .first()
+        .evaluate((groupe) => groupe.scrollIntoView({ block: "center" }));
+    },
+  },
+  {
     nom: "fiche-actions",
     compte: "admin",
     chemin: (d) => `/items/${d.itemId}`,
