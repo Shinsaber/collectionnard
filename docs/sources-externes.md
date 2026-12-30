@@ -58,7 +58,8 @@ flowchart TD
    type. La correction remplace tous les attributs proposés ; le rang d'un tome ou d'une saison suit son numéro corrigé.
    Pour les livres, l'œuvre de chaque édition et l'univers se changent aussi : l'aperçu est alors refait.
 5. **Simulation**, puis **import** (`import`, avec ou sans `dry_run`). La sélection passe par l'import du catalogue, en
-   tout ou rien.
+   tout ou rien. Une simulation refusée dit, pour chaque erreur, l'item ou la relation en cause et la valeur refusée, et
+   les montre dans le graphe des relations : un élément se corrige ou se retire sur place, puis la simulation se refait.
 6. **Proposition** (`propose`) pour un membre : la même sélection est soumise à la modération.
 
 ### Droits et prérequis
@@ -258,7 +259,8 @@ Un univers est proposé quand Wikidata le donne, ou dès que l'aperçu compte pl
 
 - **Wikidata** : un roman est `P31` œuvre littéraire (`Q7725634`) avec `P7937` forme (`Q8261` roman), ou directement
   `P31` roman ; langue `P407` (code ISO 639-1 par `P218` de la langue).
-- **Cycle** : `P179`, avec l'ordre en qualificatif `P1545`. Il ne devient une Saga que si la série est une série
+- **Cycle** : `P179`, avec l'ordre en qualificatif `P1545`. Un préquel y porte souvent le rang 0, que `contains_work`
+  refuse (il compte à partir de 1) : le roman rejoint alors le cycle sans rang (2026-12-30). Le cycle ne devient une Saga que si la série est une série
   d'œuvres : suite romanesque, série de livres, cycle, trilogie, tétralogie, heptalogie, série d'œuvres. Libellés des
   genres et formes vérifiés un à un (un candidat s'est révélé « équation linéaire »).
 - **Univers** : franchise `P8345`, à défaut `P1434`, l'univers de fiction où se passe le récit (*Métro 2033*,

@@ -54,7 +54,7 @@ info:
 
     Les erreurs de validation (422) retournent le détail des champs invalides
     selon le JSON Schema du type concerné.
-  version: 1.0.0
+  version: 1.1.0
   contact:
     name: Collectionnard
   license:
@@ -4054,6 +4054,16 @@ components:
               message:
                 type: string
                 description: Texte technique en anglais (cause, champ fautif).
+              relation:
+                type: object
+                description: |
+                  Relation refusée (`entity: relations`) d'un import du catalogue : son type et les items qu'elle relie,
+                  par leurs id. Dans un import externe, `item_ids` et l'aperçu rattachent ces id à leurs nœuds.
+                required: [relation_type_id, source_item_id, target_item_id]
+                properties:
+                  relation_type_id: { type: string, format: uuid }
+                  source_item_id: { type: string, format: uuid }
+                  target_item_id: { type: string, format: uuid }
       example:
         dry_run: true
         applied: false

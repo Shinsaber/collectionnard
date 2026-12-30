@@ -7,6 +7,7 @@ import { test, type Page } from "@playwright/test";
 import { connecter, donnees, session, type Donnees } from "./donnees";
 import {
   ouvrirApercu,
+  ouvrirErreurs,
   ouvrirLimite,
   ouvrirOeuvre,
   ouvrirOeuvres,
@@ -24,6 +25,8 @@ interface Scene {
   nom: string;
   compte: "admin" | "shinsaber";
   chemin: (d: Donnees) => string;
+  /** Avant d'ouvrir la page : réponses de l'API à compléter. */
+  preparer?: (page: Page) => Promise<void>;
   /** Ouvre un dialogue : la capture prend alors l'écran, pas la page entière. */
   ouvrir?: (page: Page) => Promise<void>;
 }
@@ -31,7 +34,70 @@ interface Scene {
 const dialogue = (page: Page) =>
   page.getByRole("dialog").filter({ visible: true }).waitFor();
 
+/** Le seed n'a aucune image (droits) : des couvertures dessinées, données à deux nœuds sur trois d'un graphe. */
+async function couvertures(page: Page, tomes = 0) {
+  await page.route("**/api/v1/uploads/controle-*", (route) => {
+    const n = Number(/controle-(\d+)/.exec(route.request().url())![1]);
+    const teinte = (n * 67) % 360;
+    return route.fulfill({
+      contentType: "image/svg+xml",
+      body: `<svg xmlns="http://www.w3.org/2000/svg" width="240" height="360"><rect width="240" height="360" fill="hsl(${teinte} 45% 42%)"/><circle cx="${60 + ((n * 37) % 120)}" cy="140" r="70" fill="hsl(${teinte + 40} 60% 68%)"/><rect y="270" width="240" height="90" fill="hsl(${teinte} 45% 24%)"/></svg>`,
+    });
+  });
+  await page.route("**/api/v1/items/*/graph*", async (route) => {
+    const response = await route.fetch();
+    const graph = await response.json();
+    // Une longue série : des copies d'un tome, rattachées à la même édition.
+    const lien = graph.edges.find(
+      (e: { relation_type: string }) => e.relation_type === "contains_volume",
+    );
+    const tome = graph.nodes.find(
+      (n: { id: string }) => n.id === lien?.target_id,
+    );
+    for (let n = 3; tome && n <= tomes; n++) {
+      const id = `tome-${n}`;
+      graph.nodes.push({
+        ...tome,
+        id,
+        attributes: { number: n, title: { fr: `Titre du tome ${n}` } },
+      });
+      graph.edges.push({ ...lien, target_id: id, attributes: { order: n } });
+    }
+    [graph.root, ...graph.nodes].forEach((node, n) => {
+      if (n % 3 < 2)
+        node.attributes.images = {
+          default_image: `/api/v1/uploads/controle-${n}`,
+        };
+    });
+    await route.fulfill({ response, json: graph });
+  });
+}
+
 const SCENES: Scene[] = [
+  {
+    // Une édition de 42 tomes, dépliée : le panneau en montre huit, puis tout.
+    nom: "graphe-dense",
+    compte: "shinsaber",
+    chemin: () => "/items/e0000000-0000-0000-0000-000000000103/graph",
+    preparer: (page) => couvertures(page, 42),
+    ouvrir: async (page) => {
+      await page.locator('[data-test="graph-more"]').click();
+    },
+  },
+  {
+    // Une série : saisons, épisodes atteints aussi par un coffret.
+    nom: "graphe-serie",
+    compte: "shinsaber",
+    chemin: (d) => `/items/${d.itemId}/graph`,
+    preparer: (page) => couvertures(page),
+  },
+  {
+    // Une œuvre au milieu de son univers : des parents à gauche, des éditions et des tomes à droite.
+    nom: "graphe-manga",
+    compte: "shinsaber",
+    chemin: () => "/items/e0000000-0000-0000-0000-000000000103/graph",
+    preparer: (page) => couvertures(page),
+  },
   { nom: "catalogue", compte: "shinsaber", chemin: () => "/items" },
   { nom: "comptes", compte: "admin", chemin: () => "/admin/users" },
   { nom: "types", compte: "admin", chemin: () => "/admin/item-types" },
@@ -59,6 +125,15 @@ const SCENES: Scene[] = [
     compte: "admin",
     chemin: () => "/admin/external-import",
     ouvrir: ouvrirOeuvres,
+  },
+  {
+    nom: "erreurs-de-simulation",
+    compte: "admin",
+    chemin: () => "/admin/external-import",
+    ouvrir: async (page) => {
+      await ouvrirErreurs(page);
+      await page.locator('[data-test="issue-show"]').click();
+    },
   },
   {
     nom: "editions-limite",
@@ -250,6 +325,7 @@ for (const scene of SCENES)
         );
         const page = await context.newPage();
         await connecter(page, scene.compte);
+        await scene.preparer?.(page);
         await page.goto(scene.chemin(donnees()));
         await page.locator("h1").first().waitFor();
         await page.waitForLoadState("networkidle");

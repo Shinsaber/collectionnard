@@ -22,7 +22,9 @@ describe("GraphNodeList", () => {
     const nodes = [
       node("r", "Dragon Ball", 0),
       node("b", "Tome 2", 2),
+      // Un parent : profondeur négative. Il passait à « Profondeur 1 » quelle que soit sa distance.
       node("a", "Tome 1", 1),
+      node("p", "Univers", -2),
     ];
     const w = mount(GraphNodeList, {
       props: {
@@ -34,7 +36,7 @@ describe("GraphNodeList", () => {
       global: { plugins: [router] },
       attachTo: document.body,
     });
-    expect(w.get("summary").text()).toBe("Liste des nœuds (3)");
+    expect(w.get("summary").text()).toBe("Liste des nœuds (4)");
     expect(
       w.findAll('[data-test="graph-depth"] h3').map((h) => h.text()),
     ).toEqual(["Point de départ", "Profondeur 1", "Profondeur 2"]);
@@ -43,6 +45,7 @@ describe("GraphNodeList", () => {
       "Dragon BallTome",
       "Tome 1Tome",
       "Tome 2Tome",
+      "UniversTome",
     ]);
     await buttons[1]!.trigger("click");
     expect(w.emitted("open")).toEqual([[nodes[2]]]);

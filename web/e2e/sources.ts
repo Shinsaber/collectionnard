@@ -2,6 +2,7 @@
 // l'aperçu est celui des tests de montage (« Rouge », série dérivée de Freaks' Squeele).
 import type { Page } from "@playwright/test";
 import { COMIC, freaksPlan } from "../tests/fixtures/freaks-plan";
+import { prequelError, prequelPlan } from "../tests/fixtures/prequel-plan";
 
 /** Une œuvre trouvée et choisie. */
 export async function ouvrirOeuvres(page: Page): Promise<void> {
@@ -38,6 +39,34 @@ export async function ouvrirApercu(page: Page): Promise<void> {
   await ouvrirOeuvres(page);
   await page.getByRole("button", { name: "Aperçu de l'import" }).click();
   await page.locator('[data-test="external-plan"]').waitFor();
+}
+
+/** Une simulation refusée : la relation d'un préquel à son cycle, montrée dans le graphe. */
+export async function ouvrirErreurs(page: Page): Promise<void> {
+  await page.route("**/api/v1/external/bd-manga/preview", (r) =>
+    r.fulfill({ json: prequelPlan }),
+  );
+  await page.route("**/api/v1/external/bd-manga/import?*", (r) =>
+    r.fulfill({
+      status: 422,
+      json: {
+        dry_run: true,
+        applied: false,
+        counts: {
+          items: { created: 5, updated: 0, unchanged: 0 },
+          relations: { created: 3, updated: 0, unchanged: 0 },
+        },
+        errors: [prequelError],
+        item_ids: Object.fromEntries(
+          prequelPlan.nodes.map((n) => [n.key, n.key]),
+        ),
+      },
+    }),
+  );
+  await ouvrirOeuvres(page);
+  await page.getByRole("button", { name: "Aperçu de l'import" }).click();
+  await page.getByRole("button", { name: "Simuler" }).click();
+  await page.locator('[data-test="external-issues"]').waitFor();
 }
 
 /** Puis l'œuvre de « Rouge », sur le choix d'une nouvelle œuvre. */

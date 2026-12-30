@@ -1,8 +1,10 @@
 package connectors_test
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -282,4 +284,37 @@ func jsonValue(t *testing.T, raw json.RawMessage, key string) any {
 		t.Fatal(err)
 	}
 	return m[key]
+}
+
+// The maintainer's report of 2026-12-30: Wikidata ranks a prequel 0 in its cycle, contains_work counts from 1, and the
+// refused relation blocked the whole import of the novel. Without a rank it accepts, the novel stays in its cycle.
+func TestNovelsPrequelOrder(t *testing.T) {
+	_, rts := connectorstest.Domain(t)
+	for rank, want := range map[string]string{"0": "{}", "0.5": "{}", "2": `{"order":2}`} {
+		src := connectorstest.NewSources(t)
+		src.Entity = func(id string, entity []byte) []byte {
+			if id != etranger {
+				return entity
+			}
+			changed := regexp.MustCompile(`("property":\s*"P1545"[^}]*"value":\s*)"1"`).ReplaceAll(entity, []byte(`${1}"`+rank+`"`))
+			if bytes.Equal(changed, entity) {
+				t.Fatal("no rank (P1545) in the recorded entity")
+			}
+			return changed
+		}
+		plan, err := src.NovelsConnector(connectorstest.NewCatalog(t)).Preview(context.Background(), model.ExternalImportRequest{Work: etranger})
+		if err != nil {
+			t.Fatal(err)
+		}
+		r := relation(plan, "wikidata:"+cycleAbsurd, "wikidata:"+etranger)
+		if r == nil || string(r.Attributes) != want {
+			t.Errorf("rank %s: %+v, want %s", rank, r, want)
+		}
+		for _, r := range plan.Relations {
+			i := slices.IndexFunc(rts, func(rt model.RelationType) bool { return rt.ID == r.RelationTypeID })
+			if err := validator.ValidateAttributes(rts[i].AttributesSchema, r.Attributes); err != nil {
+				t.Errorf("rank %s: relation %s → %s refused: %v", rank, r.From, r.To, err)
+			}
+		}
+	}
 }

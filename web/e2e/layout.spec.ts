@@ -8,6 +8,7 @@ import { mesurer } from "./mesures";
 import { axe } from "./axe";
 import {
   ouvrirApercu,
+  ouvrirErreurs,
   ouvrirLimite,
   ouvrirOeuvre,
   ouvrirOeuvres,
@@ -346,6 +347,13 @@ const PAGES: Page[] = [
     chemin: () => "/admin/external-import",
     compte: "admin",
     ouvrir: ouvrirApercu,
+  },
+  {
+    // Ce qui bloque l'import, dans la liste et dans le graphe (version 1.1).
+    nom: "erreurs d'une simulation",
+    chemin: () => "/admin/external-import",
+    compte: "admin",
+    ouvrir: ouvrirErreurs,
   },
   {
     nom: "œuvres trouvées",

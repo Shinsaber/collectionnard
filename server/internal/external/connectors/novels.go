@@ -110,7 +110,8 @@ func (p *planner) addNovelWork(ctx context.Context, qid string) (string, error) 
 			keys: wikidataKeys(s), selected: true, parent: work.key, sourceURL: wikidata.EntityURL(series),
 		})
 		var attrs map[string]any
-		if n, ok := bnf.FirstNumber(order); ok {
+		// A prequel has the rank 0, which contains_work refuses: it stays in its cycle, unranked.
+		if n, ok := bnf.FirstNumber(order); ok && n > 0 {
 			attrs = map[string]any{"order": n}
 		}
 		p.link(relContainsWork, wikidataKey(series), work.key, attrs)

@@ -22,36 +22,21 @@ function isAbsent(value: unknown): boolean {
   );
 }
 
-export function useSchemaValidation(
-  schema: ComputedRef<Schema>,
-  model: ComputedRef<Record<string, unknown>>,
-) {
+const propOf = (schema: Schema, name: string) =>
+  (schema.properties as Record<string, Schema> | undefined)?.[name];
+
+/** Erreurs des champs d'une instance contre son schéma, dites dans la langue du lecteur. */
+export function useFieldErrors() {
   const { t } = useI18n();
   const { lang } = useLang();
-  const errors = reactive<Record<string, string>>({});
-  const touched = reactive<Record<string, boolean>>({});
-  /** Saisie JSON en cours (champs objet / liste sans widget) : gardée telle quelle si invalide. */
-  const drafts = reactive<Record<string, string>>({});
 
-  function propOf(name: string): Schema | undefined {
-    return (schema.value.properties as Record<string, Schema> | undefined)?.[
-      name
-    ];
-  }
-
-  function isRequired(name: string): boolean {
-    return ((schema.value.required as string[] | undefined) ?? []).includes(
-      name,
-    );
-  }
-
-  function message(name: string, issue: Issue): string {
+  function message(schema: Schema, name: string, issue: Issue): string {
     const params = { ...issue.params };
     // Motif du champ lui-même : son aide (x-help) le dit mieux que l'expression.
     // Une valeur d'une liste aussi (« 2 »), jamais une propriété d'un objet.
     const help = /\D/.test(issue.path)
       ? ""
-      : fieldHelp(propOf(name), lang.value);
+      : fieldHelp(propOf(schema, name), lang.value);
     // Sa première phrase dit le format ; le reste se lit déjà sous le champ.
     if (issue.key === "pattern" && help) params.hint = help.split(". ")[0]!;
     if (issue.key === "type")
@@ -61,6 +46,33 @@ export function useSchemaValidation(
     const text = t(`errors.check.${issue.key}`, params, n);
     return issue.path ? labelled(issue.path, text) : text;
   }
+
+  /** Erreur d'un champ pour une valeur, ou "" s'il est valide. */
+  return function fieldError(
+    schema: Schema,
+    name: string,
+    value: unknown,
+  ): string {
+    if (isAbsent(value)) {
+      const required = (schema.required as string[] | undefined) ?? [];
+      return required.includes(name) ? t("errors.required") : "";
+    }
+    const issue = checkValue(propOf(schema, name), value);
+    return issue ? message(schema, name, issue) : "";
+  };
+}
+
+export function useSchemaValidation(
+  schema: ComputedRef<Schema>,
+  model: ComputedRef<Record<string, unknown>>,
+) {
+  const { t } = useI18n();
+  const { lang } = useLang();
+  const fieldErrorOf = useFieldErrors();
+  const errors = reactive<Record<string, string>>({});
+  const touched = reactive<Record<string, boolean>>({});
+  /** Saisie JSON en cours (champs objet / liste sans widget) : gardée telle quelle si invalide. */
+  const drafts = reactive<Record<string, string>>({});
 
   /** Erreur d'un champ pour une valeur, ou "" s'il est valide. */
   function fieldError(name: string, value: unknown): string {
@@ -73,9 +85,7 @@ export function useSchemaValidation(
         return at ? t("errors.check.jsonAt", at) : t("errors.check.json");
       }
     }
-    if (isAbsent(value)) return isRequired(name) ? t("errors.required") : "";
-    const issue = checkValue(propOf(name), value);
-    return issue ? message(name, issue) : "";
+    return fieldErrorOf(schema.value, name, value);
   }
 
   function check(name: string, value: unknown) {

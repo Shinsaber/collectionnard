@@ -101,6 +101,24 @@ describe("GraphNodeDialog", () => {
     w.unmount();
   });
 
+  it("liste les relations du nœud, sens compris", async () => {
+    const link = { relation: "Contient le tome", title: "Glénat", details: "" };
+    const w = await mountDialog({
+      links: [
+        { ...link, key: "0", outgoing: false, details: "#3" },
+        { ...link, key: "1", outgoing: true, title: "Tome 4" },
+      ],
+    });
+    const lines = [
+      ...body().querySelectorAll('[data-test="graph-node-links"] li'),
+    ].map((li) => li.textContent!.replace(/\s+/g, " ").trim());
+    expect(lines).toEqual([
+      "Lien vers cette fiche : Contient le tome Glénat · #3",
+      "Lien depuis cette fiche : Contient le tome Tome 4",
+    ]);
+    w.unmount();
+  });
+
   it("ouvre la fiche du nœud, ou se ferme", async () => {
     const w = await mountDialog();
     button("Voir la fiche").click();

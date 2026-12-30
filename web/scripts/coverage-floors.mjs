@@ -12,10 +12,11 @@
 // lot 8b (2026-12-25) : branches 85 ; lot 8c (même jour) : fonctions 79. Chargements en échec (2026-12-26) : lignes 89.
 // Lot E de l'audit du 2026-12-28 (même jour) : instructions 88, src/lib 94 / 91 / 94 / 96.
 // Lot G (même jour) : fonctions de src/lib 96.
+// Version 1.1, graphe redessiné (2026-12-30) : branches 87, fonctions 81.
 export const coverageFloors = {
   statements: 88,
-  branches: 85,
-  functions: 79,
+  branches: 87,
+  functions: 81,
   lines: 89,
   "src/lib/**": {
     statements: 94,

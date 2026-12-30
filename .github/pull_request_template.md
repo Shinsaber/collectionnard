@@ -16,5 +16,5 @@ Politique de tests : `docs/tests.md`. Cocher, ou écrire « sans objet » et pou
 - [ ] **Contrat d'abord** si une route change : `api/openapi.yaml`, puis modèle, store, handler, `types.ts`, `client.ts`.
 - [ ] **Migration** : un nouveau fichier, jamais une migration appliquée modifiée ; toute rupture est signalée.
 - [ ] **Documentation** : le document du sujet, `docs/decisions.md` si une décision est prise ou changée,
-      `docs/versions.md`, `docs/conception.md` § 8 et les `CLAUDE.md` concernés.
+      `CHANGELOG.md`, `docs/conception.md` § 8 et les `CLAUDE.md` concernés.
 - [ ] **Audits CVE** des deux côtés avant le dernier commit : `govulncheck ./...` et `npm audit --audit-level=high --include=dev`.

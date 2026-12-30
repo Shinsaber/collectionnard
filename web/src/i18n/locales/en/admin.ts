@@ -345,6 +345,22 @@ const en: typeof fr = {
       restore: "Restore the proposal",
       corrected: "Corrected",
     },
+    issues: {
+      title: "What blocks the import",
+      intro:
+        "In the graph, what is refused is in red: open a card to correct it.",
+      item: "{type}: {name}",
+      other: "Import",
+      sourceType: "This relation does not start from an item of type “{type}”.",
+      targetType: "This relation does not lead to an item of type “{type}”.",
+      technical: "Server message: {message}",
+      dependents:
+        "{n} relation of this item awaits its correction. | {n} relations of this item await its correction.",
+      exclude: "Do not import {name}",
+      show: "Show in the graph",
+      showIt: "Show in the graph: {name}",
+      more: "The server only reports the first {n} errors: others may appear in the next simulation.",
+    },
     selectAll: "Select all",
     selectNone: "Select none",
     placement: {

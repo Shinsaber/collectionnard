@@ -108,6 +108,8 @@ type Sources struct {
 	// BnF, when set before the first request, answers a query to the BnF in place of the recorded answer
 	// (nil: the recorded one).
 	BnF func(query string) []byte
+	// Entity, when set before the first request, changes an entity of Wikidata before it is answered.
+	Entity func(id string, entity []byte) []byte
 	// NoFilm makes the searches of films on Wikidata find nothing.
 	NoFilm bool
 }
@@ -201,6 +203,9 @@ func NewSources(t testing.TB) *Sources {
 							"code": "no-such-entity", "info": "Could not find an entity with the ID " + id,
 						}})
 						return
+					}
+					if s.Entity != nil {
+						e = s.Entity(id, e)
 					}
 					out[id] = e
 				}

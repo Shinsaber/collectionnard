@@ -125,6 +125,15 @@ type ImportError struct {
 	Index   int        `json:"index"`
 	ID      *uuid.UUID `json:"id,omitempty"`
 	Message string     `json:"message"`
+	// Relation: what a refused relation links (EntityRelations of a catalogue import).
+	Relation *RelationEnds `json:"relation,omitempty"`
+}
+
+// RelationEnds is the type and the ends of a relation.
+type RelationEnds struct {
+	RelationTypeID uuid.UUID `json:"relation_type_id"`
+	SourceItemID   uuid.UUID `json:"source_item_id"`
+	TargetItemID   uuid.UUID `json:"target_item_id"`
 }
 
 // MaxImportErrors caps the errors listed in a report.
@@ -158,8 +167,17 @@ func NewCollectionImportReport(dryRun bool) *ImportReport {
 // Fail records an error (beyond MaxImportErrors, errors are no longer listed
 // but the import still fails).
 func (r *ImportReport) Fail(entity string, index int, id *uuid.UUID, message string) {
+	r.fail(ImportError{Entity: entity, Index: index, ID: id, Message: message})
+}
+
+// FailRelation is Fail for a relation of a catalogue import: it also records what the relation links.
+func (r *ImportReport) FailRelation(index int, id *uuid.UUID, ends RelationEnds, message string) {
+	r.fail(ImportError{Entity: EntityRelations, Index: index, ID: id, Message: message, Relation: &ends})
+}
+
+func (r *ImportReport) fail(e ImportError) {
 	if len(r.Errors) < MaxImportErrors {
-		r.Errors = append(r.Errors, ImportError{Entity: entity, Index: index, ID: id, Message: message})
+		r.Errors = append(r.Errors, e)
 	}
 }
 

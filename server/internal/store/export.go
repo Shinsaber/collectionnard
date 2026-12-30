@@ -320,6 +320,12 @@ func (s *PgStore) importCatalog(ctx context.Context, cat *model.CatalogExport, d
 // reported and returns ok=false; a failure of the savepoint itself is fatal.
 func (im *importer) row(ctx context.Context, entity string, index int, id uuid.UUID,
 	fn func(tx pgx.Tx) (outcome, error)) (outcome, bool, error) {
+	return im.savepoint(ctx, func(message string) { im.rep.Fail(entity, index, &id, message) }, fn)
+}
+
+// savepoint is row with its own way to report the error.
+func (im *importer) savepoint(ctx context.Context, fail func(message string),
+	fn func(tx pgx.Tx) (outcome, error)) (outcome, bool, error) {
 	sp, err := im.tx.Begin(ctx)
 	if err != nil {
 		return 0, false, err
@@ -329,7 +335,7 @@ func (im *importer) row(ctx context.Context, entity string, index int, id uuid.U
 		if rbErr := sp.Rollback(ctx); rbErr != nil {
 			return 0, false, rbErr
 		}
-		im.rep.Fail(entity, index, &id, describeDBError(err))
+		fail(describeDBError(err))
 		return 0, false, nil
 	}
 	if err := sp.Commit(ctx); err != nil {
@@ -920,7 +926,9 @@ func (im *importer) relations(ctx context.Context, list []model.ExportRelation) 
 			                  EXCLUDED.target_item_id, EXCLUDED.attributes)
 		RETURNING (xmax = 0)`
 	for i, rel := range list {
-		o, ok, err := im.row(ctx, model.EntityRelations, i, rel.ID, func(tx pgx.Tx) (outcome, error) {
+		id, linked := rel.ID, model.RelationEnds{RelationTypeID: rel.RelationTypeID, SourceItemID: rel.SourceItemID, TargetItemID: rel.TargetItemID}
+		fail := func(message string) { im.rep.FailRelation(i, &id, linked, message) }
+		o, ok, err := im.savepoint(ctx, fail, func(tx pgx.Tx) (outcome, error) {
 			if rel.ID == uuid.Nil {
 				return 0, rowError("id is required")
 			}

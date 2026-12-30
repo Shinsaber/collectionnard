@@ -1,6 +1,6 @@
 <template>
-  <!-- Les nœuds d'un graphe, par profondeur, au clavier comme au lecteur d'écran : chacun ouvre son détail ; le dessin
-       Cytoscape n'en offre aucun accès (audit U-033). -->
+  <!-- Les nœuds d'un graphe, par profondeur, au clavier comme au lecteur d'écran : chacun ouvre son détail , même
+       replié dans le dessin (audit U-033). -->
   <details class="mt-5" data-test="graph-nodes">
     <summary
       class="cursor-pointer font-semibold text-link pointer-coarse:min-h-11"
@@ -64,7 +64,8 @@ const { t } = useI18n();
 const byDepth = computed(() => {
   const groups = new Map<number, GraphNode[]>();
   for (const n of props.nodes) {
-    const d = n.id === props.rootId ? 0 : Math.max(1, n.depth);
+    // Négative vers les parents : la liste dit la distance.
+    const d = n.id === props.rootId ? 0 : Math.max(1, Math.abs(n.depth));
     groups.set(d, [...(groups.get(d) ?? []), n]);
   }
   return [...groups.entries()].sort(([a], [b]) => a - b);

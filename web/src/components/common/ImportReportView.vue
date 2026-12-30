@@ -34,28 +34,31 @@
         class="mb-3"
         :title="t('admin.importExport.hasErrors', report.errors.length)"
       />
-      <ElTable :data="report.errors" size="small" data-test="import-errors">
-        <ElTableColumn :label="t('admin.importExport.entity')" width="170">
-          <template #default="{ row }">
-            {{ entityLabel((row as ImportError).entity) }}
-          </template>
-        </ElTableColumn>
-        <ElTableColumn :label="t('admin.importExport.position')" width="100">
-          <template #default="{ row }">
-            {{ position(row as ImportError) }}
-          </template>
-        </ElTableColumn>
-        <ElTableColumn :label="t('admin.importExport.id')" width="300">
-          <template #default="{ row }">
-            <code class="text-xs">{{ (row as ImportError).id }}</code>
-          </template>
-        </ElTableColumn>
-        <!-- Message technique de l'API, en anglais, affiché tel quel -->
-        <ElTableColumn
-          prop="message"
-          :label="t('admin.importExport.message')"
-        />
-      </ElTable>
+      <!-- Remplacé par ce qui sait situer les erreurs (import externe). -->
+      <slot name="errors">
+        <ElTable :data="report.errors" size="small" data-test="import-errors">
+          <ElTableColumn :label="t('admin.importExport.entity')" width="170">
+            <template #default="{ row }">
+              {{ entityLabel((row as ImportError).entity) }}
+            </template>
+          </ElTableColumn>
+          <ElTableColumn :label="t('admin.importExport.position')" width="100">
+            <template #default="{ row }">
+              {{ position(row as ImportError) }}
+            </template>
+          </ElTableColumn>
+          <ElTableColumn :label="t('admin.importExport.id')" width="300">
+            <template #default="{ row }">
+              <code class="text-xs">{{ (row as ImportError).id }}</code>
+            </template>
+          </ElTableColumn>
+          <!-- Message technique de l'API, en anglais, affiché tel quel -->
+          <ElTableColumn
+            prop="message"
+            :label="t('admin.importExport.message')"
+          />
+        </ElTable>
+      </slot>
     </template>
     <ElAlert
       v-else-if="report.dry_run"
