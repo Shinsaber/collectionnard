@@ -48,7 +48,10 @@ describe("LotCard", () => {
 
   it("en ligne dans un groupe : type de l'item et bouton « Modifier » qui nomme le lot", async () => {
     const w = mountCard({ nested: true });
-    expect(w.text()).toContain("Tome");
+    expect(w.findAll("a > span").map((s) => s.text())).toEqual([
+      "Tome 1",
+      "Tome",
+    ]);
     const edit = w.get('[data-test="lot-edit"]');
     expect(edit.attributes("aria-label")).toContain("Tome 1");
     await edit.trigger("click");

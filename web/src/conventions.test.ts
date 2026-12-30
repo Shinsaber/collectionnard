@@ -820,6 +820,14 @@ describe("détection des gardes", () => {
       '<ElTable @row-click="open"><ElTableColumn><RouterLink to="/x" /></ElTableColumn></ElTable>',
       [],
     ],
+    [
+      '<ElTable @row-click="open"><ElTableColumn><ItemTitle label="A" :to="x" /></ElTableColumn></ElTable>',
+      [],
+    ],
+    [
+      '<ElTable @row-click="open"><ElTableColumn><ItemTitle label="A" /></ElTableColumn></ElTable>',
+      [1],
+    ],
     ["<ElTable highlight-current-row><ElTableColumn /></ElTable>", []],
     [
       '<ElTable :data="r"><ElTableColumn /></ElTable>\n<ElPagination @current-change="go" />',

@@ -348,6 +348,7 @@ des champs, sans connaître le type. Le serveur valide de nouveau tout ce qu'il 
 
 ### Catalogue et fiche d'un item
 
+- Dans une liste, le type d'un item se lit **sous** son titre. `item/ItemTitle` les tient dans un seul lien.
 - L'URL du catalogue reprend les paramètres de `GET /items` (`lib/itemSearch.ts`). `UnlistedToggle` montre les types
   masqués par défaut (`x-unlisted`), dans la seule liste sans recherche ni filtre.
 - Les relations de la fiche sont paginées par l'API (100 par page). L'appartenance (« tome 3 de… ») se lit à part, par

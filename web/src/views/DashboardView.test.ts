@@ -63,6 +63,27 @@ describe("DashboardView — items par type", () => {
   });
 });
 
+describe("DashboardView — derniers items", () => {
+  // Retour du 2026-12-30 : titre, puis type, dans le même ordre que le catalogue.
+  it("montre le titre, puis le type dessous", async () => {
+    const item = {
+      id: "i1",
+      item_type: { id: "b1", name: "Novel", attributes_schema: {} },
+      attributes: { title: "Métro 2033" },
+      created_at: "2026-12-30T00:00:00Z",
+    };
+    api.items.mockResolvedValue({ data: [item], total: 1 });
+    const w = await mountView();
+    const row = w.findAll('[data-test="dashboard-recent"] ul')[1]!;
+    expect(
+      row
+        .findAll("a > div:not([aria-hidden]) > span")
+        .map((s) => s.text())
+        .slice(-2),
+    ).toEqual(["Métro 2033", "Novel"]);
+  });
+});
+
 // Audit U-027 : un échec s'affichait « Aucun item » ou « Aucune collection », sous un message éphémère.
 describe("DashboardView — un bloc qui ne se charge pas", () => {
   const failed = () => Promise.reject(new Error("réseau"));

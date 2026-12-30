@@ -297,7 +297,7 @@ Sauf mention contraire, dans `web/src/conventions.test.ts`, avec des listes dans
 | G5 — vues et composants testés | Tout `.vue` de `views/` et `components/` est importé directement par un `*.test.ts`. Seule exception admise : un composant sans fonctionnel que le test d'un parent rend vraiment, l'entrée nommant ce test ([decisions.md](decisions.md) § 13, décision 6) | `untested.json` |
 | G6 — taille | Aucun `.vue` au-dessus de 400 lignes ; un fichier en exception ne grandit pas | `oversized.json` |
 | G7 — points uniques | `v-html` dans `review/MarkdownBody.vue` seul ; `axios` dans `api/client.ts` seul, hors `isAxiosError` ; clés `x-*` lues dans `lib/schema.ts` et l'éditeur de schéma seuls | `single-points.json` |
-| G9 — sélection par ligne de tableau | Un `ElTable` qui choisit une ligne (`@current-change`, `@row-click`) porte un `RouterLink` : Element Plus ne donne le focus à aucune ligne (U-003) | `row-selection.json` |
+| G9 — sélection par ligne de tableau | Un `ElTable` qui choisit une ligne (`@current-change`, `@row-click`) porte un `RouterLink`, ou un `ItemTitle` avec son adresse : Element Plus ne donne le focus à aucune ligne (U-003) | `row-selection.json` |
 | G10 — contrastes des jetons | Les couples déclarés atteignent 4,5:1 pour un texte, 3:1 pour un graphique ou un contour, dans les deux thèmes ; jetons lus dans `main.css` | `contrast-pairs.json` |
 | G11 — pagination affichée | Un `.vue` qui appelle `usePagination` contient une `ElPagination` (U-001) | `pagination.json` |
 | G12 — aucun texte sous 11 px | Aucun `text-[Npx]` sous 11 px hors d'une icône `<i>` : 12 px pour du contenu, 11 px pour une étiquette en capitales (U-044) | |

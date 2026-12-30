@@ -86,8 +86,13 @@ describe("ItemList", () => {
     });
     const card = w.find("ul a");
     expect(card.attributes("href")).toBe("/items/e1");
-    expect(card.text()).toContain("Breaking Bad");
-    expect(card.text()).toContain("drama, thriller");
+    // Retour du 2026-12-30 : titre, puis type, dans le même ordre que le tableau.
+    expect(card.findAll("div > span").map((s) => s.text())).toEqual([
+      "BB",
+      "Breaking Bad",
+      "Series",
+      "drama, thriller",
+    ]);
     // Pas d'image : initiales décoratives à la place de la jaquette.
     expect(card.find("[aria-hidden='true']").text()).toBe("BB");
   });

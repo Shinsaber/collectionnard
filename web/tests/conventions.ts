@@ -87,7 +87,8 @@ export function rowSelectingTables(src: string): number[] {
     .filter(
       ([, attrs, body]) =>
         /@(?:current-change|row-click)\b/.test(attrs!) &&
-        !/<RouterLink\b/.test(body!),
+        // `ItemTitle` n'est un lien que s'il reçoit une adresse.
+        !/<RouterLink\b|<ItemTitle\b[^>]*\s:?to=/.test(body!),
     )
     .map((m) => lineAt(code, m.index));
 }

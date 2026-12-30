@@ -23,17 +23,13 @@
         </ElTableColumn>
         <ElTableColumn :label="t('items.list.colLabel')" min-width="240">
           <template #default="{ row }">
-            <div class="flex flex-col gap-0.5 py-1">
-              <RouterLink
-                :to="`/items/${(row as Item).id}`"
-                class="flex items-center text-[15px] font-bold text-ink hover:text-link pointer-coarse:min-h-11"
-                @click.stop
-                >{{ labelOf(row as Item) }}</RouterLink
-              >
-              <span class="font-mono text-xs uppercase text-muted">{{
-                typeTitle((row as Item).item_type, lang) || "?"
-              }}</span>
-            </div>
+            <ItemTitle
+              class="py-1"
+              :to="`/items/${(row as Item).id}`"
+              :label="labelOf(row as Item)"
+              :type="typeTitle((row as Item).item_type, lang) || '?'"
+              @click.stop
+            />
           </template>
         </ElTableColumn>
         <ElTableColumn :label="t('items.list.colTags')" min-width="140">
@@ -93,13 +89,13 @@
         >
           <ItemCover :item="item" :label="labelOf(item)" :width="56" />
           <div class="flex min-w-0 flex-1 flex-col justify-center gap-1">
+            <span class="text-base font-bold leading-tight">{{
+              labelOf(item)
+            }}</span>
             <span
               class="font-mono text-[11px] uppercase tracking-wide text-muted"
               >{{ typeTitle(item.item_type, lang) || "?" }}</span
             >
-            <span class="text-base font-bold leading-tight">{{
-              labelOf(item)
-            }}</span>
             <span v-if="item.tags?.length" class="text-[13px] text-muted">{{
               tagNames(item)
             }}</span>
@@ -157,6 +153,7 @@ import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
 import { useLang } from "@/composables/useLang";
 import { itemLabel, typeTitle } from "@/lib/schema";
+import ItemTitle from "./ItemTitle.vue";
 import ItemCover from "@/components/item/ItemCover.vue";
 import NavIcon from "@/components/layout/NavIcon.vue";
 import type { Item } from "@/api/types";

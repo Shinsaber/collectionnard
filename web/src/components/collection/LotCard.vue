@@ -29,18 +29,11 @@
       :width="nested ? 36 : 48"
     />
     <div class="flex min-w-0 flex-1 flex-col justify-center gap-1.5">
-      <RouterLink
-        v-if="linkItems"
-        :to="`/items/${lot.item_id}`"
-        class="flex items-center text-[15px] font-bold leading-tight text-ink pointer-coarse:min-h-11"
-        >{{ label }}</RouterLink
-      >
-      <span v-else class="text-[15px] font-bold leading-tight text-ink">{{
-        label
-      }}</span>
-      <span v-if="nested" class="font-mono text-xs uppercase text-muted">{{
-        typeTitle(lot.item?.item_type, lang) || "?"
-      }}</span>
+      <ItemTitle
+        :to="linkItems ? `/items/${lot.item_id}` : undefined"
+        :label="label"
+        :type="nested ? typeTitle(lot.item?.item_type, lang) || '?' : undefined"
+      />
       <span
         v-if="lot.quantity > 1"
         class="self-start rounded-full bg-tint px-2 py-0.5 font-mono text-[11px] text-tint-ink"
@@ -126,6 +119,7 @@ import {
 import GalleryThumbs from "@/components/common/GalleryThumbs.vue";
 import GivenGiftsBlock from "@/components/gifts/GivenGiftsBlock.vue";
 import ReservationBlock from "@/components/gifts/ReservationBlock.vue";
+import ItemTitle from "@/components/item/ItemTitle.vue";
 import ItemCover from "@/components/item/ItemCover.vue";
 import LoanFlag from "./LoanFlag.vue";
 import LotActionsMenu from "./LotActionsMenu.vue";
