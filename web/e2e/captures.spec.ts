@@ -75,6 +75,19 @@ async function couvertures(page: Page, tomes = 0) {
 
 const SCENES: Scene[] = [
   {
+    // Carte du compte : menu latéral, ou feuille « Plus » sur téléphone.
+    nom: "menu-compte",
+    compte: "shinsaber",
+    chemin: () => "/",
+    ouvrir: async (page) => {
+      const compte = page.locator('header [aria-haspopup="dialog"]').last();
+      if (await compte.isVisible()) {
+        await compte.click();
+        await dialogue(page);
+      }
+    },
+  },
+  {
     // Une édition de 42 tomes, dépliée : le panneau en montre huit, puis tout.
     nom: "graphe-dense",
     compte: "shinsaber",
