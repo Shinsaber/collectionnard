@@ -17,11 +17,11 @@
     <PageHeader :title="proposal.title">
       <template #subtitle>
         <div class="flex flex-wrap items-center gap-2 text-sm text-muted">
-          <span
-            class="rounded-full px-2 py-0.5 font-mono text-[11px] uppercase"
-            :class="statusClass(proposal.status)"
+          <AppBadge
+            caps
+            :tone="statusTone(proposal.status)"
             data-test="proposal-status"
-            >{{ t(`proposals.statuses.${proposal.status}`) }}</span
+            >{{ t(`proposals.statuses.${proposal.status}`) }}</AppBadge
           >
           <span>{{ t(`proposals.kinds.${proposal.kind}`) }}</span>
           <span>{{
@@ -176,6 +176,7 @@
 </template>
 
 <script setup lang="ts">
+import AppBadge from "@/components/common/AppBadge.vue";
 import BackLink from "@/components/common/BackLink.vue";
 import TextLink from "@/components/common/TextLink.vue";
 // Une proposition (P4-3b) : changements, conflits et décision pour les modérateurs (jamais sur les
@@ -196,7 +197,7 @@ import { useMetaTypes } from "@/stores/metaTypes";
 import {
   listQuery,
   resolvePayload,
-  statusClass,
+  statusTone,
   type Side,
 } from "@/lib/proposals";
 import AppSpinner from "@/components/common/AppSpinner.vue";

@@ -23,7 +23,7 @@
       >
         <div class="flex flex-wrap items-baseline justify-between gap-2">
           <h3 class="font-bold">{{ t(`notices.categories.${n.category}`) }}</h3>
-          <span class="font-mono text-xs uppercase tracking-wide text-muted">{{
+          <span class="label-caps text-xs">{{
             t("notices.moderation.received", { date: day(n.created_at) })
           }}</span>
         </div>

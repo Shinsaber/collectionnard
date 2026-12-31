@@ -17,37 +17,39 @@
           {{ t("gifts.untilOn", { date: formatDay(gift.expires_at, lang) }) }}
         </span>
       </span>
-      <span
+      <AppBadge
         v-if="reserved && gift.left_list"
-        class="self-start rounded-full bg-danger/10 px-2 py-0.5 font-mono text-[11px] text-danger"
+        tone="danger"
+        class="self-start"
         :title="t('gifts.leftHelp')"
         data-test="gift-left"
-        >{{ t("gifts.leftList") }}</span
+        >{{ t("gifts.leftList") }}</AppBadge
       >
-      <span
+      <AppBadge
         v-else-if="gift.expired"
-        class="self-start rounded-full bg-danger/10 px-2 py-0.5 font-mono text-[11px] text-danger"
+        tone="danger"
+        class="self-start"
         :title="
           t('gifts.expiredHelp', { date: formatDay(gift.expires_at, lang) })
         "
         data-test="gift-expired"
-        >{{ t("gifts.expired") }}</span
+        >{{ t("gifts.expired") }}</AppBadge
       >
-      <span
+      <AppBadge
         v-else-if="gift.status === 'given'"
-        class="self-start rounded-full bg-tint px-2 py-0.5 font-mono text-[11px] text-tint-ink"
+        class="self-start"
         data-test="gift-given"
-        >{{ t("gifts.given") }}</span
+        >{{ t("gifts.given") }}</AppBadge
       >
-      <span
+      <AppBadge
         v-else-if="gift.status === 'received' && gift.received_at"
-        class="self-start rounded-full bg-tint px-2 py-0.5 font-mono text-[11px] text-tint-ink"
+        class="self-start"
         data-test="gift-received"
         >{{
           t("gifts.received.on", {
             date: new Date(gift.received_at).toLocaleDateString(lang),
           })
-        }}</span
+        }}</AppBadge
       >
       <p v-if="gift.note" class="text-xs text-muted">{{ gift.note }}</p>
     </ItemLine>
@@ -89,6 +91,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
+import AppBadge from "@/components/common/AppBadge.vue";
 import TextLink from "@/components/common/TextLink.vue";
 import { giftApi } from "@/api/client";
 import { useConfirmDialog } from "@/composables/useConfirmDialog";

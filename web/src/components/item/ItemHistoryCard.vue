@@ -56,12 +56,11 @@
             dateTime(e.created_at)
           }}</span>
           <span class="font-semibold">{{ authorName(e) }}</span>
-          <span
-            class="rounded-full bg-soft px-2 py-0.5 font-mono text-[11px] uppercase"
+          <AppBadge tone="soft" caps
             >{{
               e.kind === "relation" ? relationTitle(e) : t("history.item")
             }}
-            · {{ t(`history.kinds.${changeKind(e)}`) }}</span
+            · {{ t(`history.kinds.${changeKind(e)}`) }}</AppBadge
           >
           <span class="text-xs text-muted">{{ originText(e) }}</span>
           <ElButton
@@ -123,6 +122,7 @@
 </template>
 
 <script setup lang="ts">
+import AppBadge from "@/components/common/AppBadge.vue";
 import TextLink from "@/components/common/TextLink.vue";
 // Historique d'un item (P4-3a) : ses versions et celles de ses relations, auteur (selon la
 // visibilité actuelle de son profil, calculée par le serveur), origine, différences champ par

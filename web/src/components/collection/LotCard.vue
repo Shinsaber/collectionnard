@@ -30,11 +30,9 @@
       :width="nested ? 36 : 48"
       :top="!nested"
     >
-      <span
-        v-if="lot.quantity > 1"
-        class="self-start rounded-full bg-tint px-2 py-0.5 font-mono text-[11px] text-tint-ink"
-        >{{ t("collections.lots.copies", lot.quantity) }}</span
-      >
+      <AppBadge v-if="lot.quantity > 1" class="self-start">{{
+        t("collections.lots.copies", lot.quantity)
+      }}</AppBadge>
       <LoanFlag :lot="lot" />
       <GivenGiftsBlock
         v-if="lot.gifts?.length"
@@ -99,6 +97,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
+import AppBadge from "@/components/common/AppBadge.vue";
 import { useLang } from "@/composables/useLang";
 import type { LotSelection } from "@/composables/useLotSelection";
 import type { LotCommand } from "@/lib/lots";

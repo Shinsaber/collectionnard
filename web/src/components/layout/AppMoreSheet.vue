@@ -21,7 +21,7 @@
         <span
           v-if="group.titleId"
           :id="group.titleId"
-          class="px-1 pb-2 font-mono text-[11px] uppercase tracking-wider text-muted"
+          class="label-caps px-1 pb-2"
           >{{ t("layout.adminSection") }}</span
         >
         <div

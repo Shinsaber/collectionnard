@@ -21,11 +21,9 @@
         >
           {{ r.item ? itemLabel(r.item, lang) : "?" }}
         </component>
-        <span
-          v-if="showVisibility"
-          class="rounded-full bg-tint px-2.5 py-0.5 text-xs font-semibold text-tint-ink"
-          >{{ t(`reviews.visibility.${r.visibility}`) }}</span
-        >
+        <AppBadge v-if="showVisibility">{{
+          t(`reviews.visibility.${r.visibility}`)
+        }}</AppBadge>
       </template>
     </ReviewCard>
     <ElPagination
@@ -45,6 +43,7 @@
 import { onMounted, ref } from "vue";
 import { RouterLink } from "vue-router";
 import { useI18n } from "vue-i18n";
+import AppBadge from "@/components/common/AppBadge.vue";
 import { useAuthStore } from "@/stores/auth";
 import { useLang } from "@/composables/useLang";
 import { useLoad } from "@/composables/useLoad";

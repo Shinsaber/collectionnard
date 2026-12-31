@@ -16,7 +16,7 @@
         data-test="decision"
       >
         <p>{{ t("appeals.decision.intro") }}</p>
-        <p class="font-mono text-xs uppercase tracking-wide text-muted">
+        <p class="label-caps text-xs">
           {{
             t("appeals.decision.kind", {
               kind: t(`moderation.kinds.${decision.target_kind}`),

@@ -35,11 +35,9 @@
     >
       <i class="pi pi-sliders-h text-sm" aria-hidden="true"></i>
       {{ t("items.search.filters") }}
-      <span
-        v-if="activeCount > 0"
-        class="rounded-full bg-accent px-1.5 font-mono text-[11px] text-accent-ink"
-        >{{ activeCount }}</span
-      >
+      <AppBadge v-if="activeCount > 0" tone="accent">{{
+        activeCount
+      }}</AppBadge>
       <span
         v-if="isWide"
         aria-hidden="true"
@@ -59,6 +57,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
+import AppBadge from "@/components/common/AppBadge.vue";
 import { useLang } from "@/composables/useLang";
 import { typeTitle } from "@/lib/schema";
 import FilterChip from "@/components/common/FilterChip.vue";

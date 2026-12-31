@@ -16,10 +16,9 @@
     <PageHeader :title="collection.name" :meta="countLabel">
       <template #subtitle>
         <div class="flex flex-wrap items-center gap-2">
-          <span
-            class="rounded-full bg-tint px-2.5 py-0.5 font-mono text-[11px] uppercase text-tint-ink"
-            >{{ typeTitle(collection.collection_type, lang) || "?" }}</span
-          >
+          <AppBadge caps>{{
+            typeTitle(collection.collection_type, lang) || "?"
+          }}</AppBadge>
           <p v-if="collection.description" class="text-[15px] text-muted">
             {{ collection.description }}
           </p>
@@ -175,6 +174,7 @@
 import { ref, computed, defineAsyncComponent, onMounted } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
+import AppBadge from "@/components/common/AppBadge.vue";
 import BackLink from "@/components/common/BackLink.vue";
 import { collectionApi, importExportApi, statsApi } from "@/api/client";
 import { useLang } from "@/composables/useLang";

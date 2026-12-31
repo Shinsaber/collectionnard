@@ -66,10 +66,7 @@
         own-review
       >
         <template #heading>
-          <span
-            class="rounded-full bg-tint px-2.5 py-0.5 text-xs font-semibold text-tint-ink"
-            >{{ t(`reviews.visibility.${mine.visibility}`) }}</span
-          >
+          <AppBadge>{{ t(`reviews.visibility.${mine.visibility}`) }}</AppBadge>
         </template>
         <template #actions>
           <ElButton data-test="review-edit" @click="editing = true">
@@ -172,6 +169,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
+import AppBadge from "@/components/common/AppBadge.vue";
 import { reviewApi } from "@/api/client";
 import { useConfirmDialog } from "@/composables/useConfirmDialog";
 import { useLang } from "@/composables/useLang";

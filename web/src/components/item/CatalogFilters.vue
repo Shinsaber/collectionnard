@@ -2,11 +2,9 @@
   <!-- Contenu du panneau de filtres du catalogue (colonne de droite sur grand écran, feuille sinon). -->
   <div class="flex flex-col gap-5">
     <div class="flex flex-col gap-1.5">
-      <label
-        :for="`${uid}-type`"
-        class="font-mono text-[11px] uppercase tracking-wider text-muted"
-        >{{ t("common.type") }}</label
-      >
+      <label :for="`${uid}-type`" class="label-caps">{{
+        t("common.type")
+      }}</label>
       <ElSelect
         :id="`${uid}-type`"
         :model-value="itemTypeId ?? ''"
@@ -25,11 +23,9 @@
     </div>
 
     <div class="flex flex-col gap-1.5">
-      <label
-        :for="`${uid}-tag`"
-        class="font-mono text-[11px] uppercase tracking-wider text-muted"
-        >{{ t("items.list.tag") }}</label
-      >
+      <label :for="`${uid}-tag`" class="label-caps">{{
+        t("items.list.tag")
+      }}</label>
       <ElInput
         :id="`${uid}-tag`"
         v-model="tagDraft"
@@ -41,9 +37,7 @@
     </div>
 
     <div class="flex flex-col gap-1.5">
-      <span class="font-mono text-[11px] uppercase tracking-wider text-muted">{{
-        t("items.search.filters")
-      }}</span>
+      <span class="label-caps">{{ t("items.search.filters") }}</span>
       <ItemSearchFilters
         v-if="schema"
         :schema="schema"

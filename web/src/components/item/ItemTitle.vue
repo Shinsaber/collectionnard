@@ -11,9 +11,7 @@
       :class="{ 'group-hover/link:text-link': to }"
       >{{ label }}</span
     >
-    <span v-if="type" class="font-mono text-xs uppercase text-muted">{{
-      type
-    }}</span>
+    <span v-if="type" class="label-caps text-xs">{{ type }}</span>
   </component>
 </template>
 

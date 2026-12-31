@@ -75,7 +75,7 @@
             data-test="public-collection"
           >
             <span class="font-bold text-ink">{{ c.name }}</span>
-            <span class="font-mono text-[11px] uppercase text-muted"
+            <span class="label-caps"
               >{{ typeTitle(c.collection_type, lang) }} ·
               {{ t("collections.itemCount", c.item_count) }}</span
             >

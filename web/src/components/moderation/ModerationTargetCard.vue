@@ -107,10 +107,9 @@
           entry.review.author?.username ||
           "?"
         }}</span>
-        <span
-          class="rounded-full bg-tint px-2.5 py-0.5 text-xs font-semibold text-tint-ink"
-          >{{ t(`reviews.visibility.${entry.review.visibility}`) }}</span
-        >
+        <AppBadge>{{
+          t(`reviews.visibility.${entry.review.visibility}`)
+        }}</AppBadge>
       </template>
     </ReviewCard>
     <p v-if="!present" class="text-sm text-muted">
@@ -162,6 +161,7 @@
 </template>
 
 <script setup lang="ts">
+import AppBadge from "@/components/common/AppBadge.vue";
 import TextLink from "@/components/common/TextLink.vue";
 // Une cible de la file de modération (I-1) : avis, commentaire ou article signalé, le contenu de son fil, ses
 // signalements et les décisions. La carte ne décide rien : elle remonte la décision (`act`) et le membre dont

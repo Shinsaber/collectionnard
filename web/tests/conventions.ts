@@ -118,6 +118,27 @@ export function handmadeLinks(src: string): number[] {
     .map((m) => lineAt(code, m.index));
 }
 
+/** Pastilles et petites capitales écrites à la main (ligne de chacune) : `AppBadge` et `label-caps` les remplacent. */
+export function handmadeLabels(src: string): number[] {
+  const code = stripComments(src);
+  return [
+    ...code.matchAll(
+      /(?:<([\w-]+)\b(?:[^<>"']|"[^"]*"|'[^']*')*?\s)?class="([^"]*)"/g,
+    ),
+  ]
+    .filter(([, tag, value]) => {
+      const classes = value!.split(/\s+/);
+      const pill =
+        tag === "span" &&
+        classes.some((c) => /^rounded-(?:full|sm|md)$/.test(c)) &&
+        classes.some((c) => /^px-/.test(c));
+      return (
+        pill || (classes.includes("font-mono") && classes.includes("uppercase"))
+      );
+    })
+    .map((m) => lineAt(code, m.index + m[0].lastIndexOf('class="')));
+}
+
 /** Stockages du navigateur : `window.`, `globalThis.` ou `self.` devant, ou rien (ni membre, ni chaîne, ni clé d'objet). */
 const STORAGE_RE =
   /(?:\b(?:window|globalThis|self)\.|(?<![\w$."'`]))(localStorage|sessionStorage|indexedDB|caches|cookieStore)\b|\bdocument\.(cookie)\b/g;

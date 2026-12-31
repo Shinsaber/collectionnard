@@ -34,7 +34,7 @@
             data-test="graph-panel"
           >
             <h2
-              class="truncate px-3 pt-2.5 font-mono text-[11px] font-medium uppercase tracking-wider text-muted"
+              class="label-caps truncate px-3 pt-2.5"
               :title="relationName(panel.group.relationType)"
             >
               {{ relationName(panel.group.relationType) }} ·

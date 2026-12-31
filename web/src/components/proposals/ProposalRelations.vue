@@ -10,12 +10,11 @@
         class="flex flex-col gap-2 rounded-2xl bg-surface p-4 shadow-card"
         data-test="proposal-relation"
       >
-        <span
-          class="self-start rounded-full bg-soft px-2 py-0.5 font-mono text-[11px] uppercase"
+        <AppBadge tone="soft" caps class="self-start"
           >{{
             before(r) ? t("proposals.updated") : t("proposals.newRelation")
           }}
-          · {{ typeTitle(typeOf(r), lang) || t("history.relation") }}</span
+          · {{ typeTitle(typeOf(r), lang) || t("history.relation") }}</AppBadge
         >
         <p class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
           <template
@@ -58,6 +57,7 @@
 </template>
 
 <script setup lang="ts">
+import AppBadge from "@/components/common/AppBadge.vue";
 import TextLink from "@/components/common/TextLink.vue";
 // Relations d'une proposition : leur type, leurs deux bouts et leurs attributs. Le relecteur accepte ce qu'il lit :
 // un nombre de relations ne suffit pas (audit S-031).

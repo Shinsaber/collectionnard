@@ -294,6 +294,9 @@ des champs, sans connaître le type. Le serveur valide de nouveau tout ce qu'il 
   `html.dark`. Le relief vient des ombres, pas de bordures grises.
 - Polices servies par l'application (`@fontsource`) : `font-sans` (Schibsted Grotesk) et `font-mono` (IBM Plex Mono,
   pour numéros, références et libellés en capitales).
+- Une pastille (état, compte, valeur courte) est un `common/AppBadge` : `tone` pour la couleur, `caps` pour l'état d'un
+  dossier. Une étiquette en petites capitales (libellé de champ, titre de groupe, type) porte la classe `label-caps`, en
+  11 px, ou en 12 avec `text-xs` (garde G22).
 - Logo : `layout/AppLogo`, même tracé que `../public/favicon.svg`.
 - Exception voulue : `common/ImageLightbox`, table lumineuse en `bg-black` et `text-white`.
 
@@ -559,6 +562,7 @@ entrée inutile ou sans raison fait échouer le garde ; en ajouter une est une d
 | G19 | Un formulaire de page avec une zone de texte appelle `useLeaveGuard` | aucune |
 | G20 | Une `ItemCover` va avec `ItemLine` ou `ItemTitle` | `item-lines.json` |
 | G21 | Un lien à la couleur des liens passe par `TextLink` ou `BackLink` | aucune |
+| G22 | Pastilles par `AppBadge`, petites capitales par `label-caps` | `labels.json` |
 | Watch | Plusieurs sources d'un `watch` passent en tableau (C-036) | aucune |
 | Deux-points | « libellé : valeur » vient du catalogue (Q-061) | aucune |
 | Listes entières | `per_page: 100` seulement dans `lib/fetchAll.ts` (Q-058) | aucune |

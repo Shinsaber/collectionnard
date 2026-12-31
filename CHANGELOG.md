@@ -10,6 +10,7 @@ Ce que chaque version a apporté, de la plus récente à la première. Les raiso
   long passe à la ligne au lieu d'être coupé.
 - **Liens** : ils se touchent plus facilement sur téléphone et tablette dans tout le site (modération, historique,
   partage, statistiques, sources et licences…).
+- **Pastilles** : une seule présentation. « En retard », « Reçu » ou « 3 exemplaires » se lisent en 12 px au lieu de 11.
 
 ## 1.1.0 — 2026-12-31
 

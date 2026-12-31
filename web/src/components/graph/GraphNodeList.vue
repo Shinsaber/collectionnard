@@ -13,7 +13,7 @@
         :key="depth"
         data-test="graph-depth"
       >
-        <h3 class="mb-2 font-mono text-xs uppercase tracking-wider text-muted">
+        <h3 class="label-caps mb-2 text-xs">
           {{
             depth === 0
               ? t("graph.view.root")
@@ -29,9 +29,7 @@
               @click="emit('open', n)"
             >
               <span class="text-sm font-semibold">{{ label(n) }}</span>
-              <span class="font-mono text-xs uppercase text-muted">{{
-                typeLabel(n)
-              }}</span>
+              <span class="label-caps text-xs">{{ typeLabel(n) }}</span>
             </button>
           </li>
         </ul>

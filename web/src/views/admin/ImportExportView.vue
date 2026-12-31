@@ -24,11 +24,9 @@
       <p class="mb-4 text-sm text-muted">
         {{ t("admin.importExport.importHelp") }}
       </p>
-      <label
-        :for="fileId"
-        class="mb-1.5 block font-mono text-[11px] uppercase tracking-wider text-muted"
-        >{{ t("admin.importExport.file") }}</label
-      >
+      <label :for="fileId" class="label-caps mb-1.5 block">{{
+        t("admin.importExport.file")
+      }}</label>
       <input
         :id="fileId"
         type="file"

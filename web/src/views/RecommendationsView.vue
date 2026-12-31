@@ -31,11 +31,9 @@
           :to="`/items/${rc.item_id}`"
           :width="64"
         >
-          <span
-            v-if="!rc.read_at"
-            class="self-start rounded-full bg-accent px-2 py-0.5 font-mono text-xs font-bold text-accent-ink"
-            >{{ t("recommendations.new") }}</span
-          >
+          <AppBadge v-if="!rc.read_at" tone="accent" class="self-start">{{
+            t("recommendations.new")
+          }}</AppBadge>
           <p class="flex items-center gap-2 text-[13px] text-muted">
             <UserAvatar :user="rc.sender ?? null" :size="20" />
             {{
@@ -95,6 +93,7 @@
 // Les nouvelles gardent leur pastille le temps de la visite, puis sont marquées lues.
 import { onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
+import AppBadge from "@/components/common/AppBadge.vue";
 import { recommendationApi } from "@/api/client";
 import { useConfirmDialog } from "@/composables/useConfirmDialog";
 import { useLang } from "@/composables/useLang";

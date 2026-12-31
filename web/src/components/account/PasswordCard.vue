@@ -9,7 +9,7 @@
       @submit.prevent="savePassword"
     >
       <div class="flex flex-col gap-1.5">
-        <label :for="`${id}-current`" :class="labelClass">{{
+        <label :for="`${id}-current`" class="label-caps">{{
           t("account.password.current")
         }}</label>
         <ElInput
@@ -47,7 +47,6 @@ const { t } = useI18n();
 const auth = useAuthStore();
 const { notifyError, notifySuccess } = useNotify();
 const id = useId();
-const labelClass = "font-mono text-[11px] uppercase tracking-wider text-muted";
 
 const current = ref("");
 const next = ref("");

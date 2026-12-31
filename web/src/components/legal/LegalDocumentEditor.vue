@@ -5,10 +5,7 @@
     <AppSpinner v-if="loading" />
     <LoadError v-else-if="error" :error="error" @retry="load" />
     <template v-else>
-      <p
-        class="font-mono text-xs uppercase tracking-wide text-muted"
-        data-test="current-version"
-      >
+      <p class="label-caps text-xs" data-test="current-version">
         {{
           current
             ? t("legal.admin.current", {

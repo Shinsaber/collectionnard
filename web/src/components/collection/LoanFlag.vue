@@ -1,23 +1,24 @@
 <template>
   <!-- Drapeau « prêté » d'un lot (P7-3) : vu de son propriétaire seulement (l'API ne joint les prêts qu'à sa liste). -->
-  <span
+  <AppBadge
     v-if="lot.loans?.length"
-    class="self-start rounded-full px-2 py-0.5 font-mono text-[11px]"
-    :class="overdue ? 'bg-danger/10 text-danger' : 'bg-tint text-tint-ink'"
+    class="self-start"
+    :tone="overdue ? 'danger' : 'tint'"
     data-test="loan-flag"
   >
     <i
       v-if="overdue"
-      class="pi pi-exclamation-triangle mr-1 text-[10px]"
+      class="pi pi-exclamation-triangle text-[10px]"
       aria-hidden="true"
     ></i
-    >{{ label }}</span
+    >{{ label }}</AppBadge
   >
 </template>
 
 <script setup lang="ts">
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
+import AppBadge from "@/components/common/AppBadge.vue";
 import { borrowerName, lentCopies } from "@/lib/loans";
 import type { CollectionItem } from "@/api/types";
 

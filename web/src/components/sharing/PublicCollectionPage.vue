@@ -22,10 +22,9 @@
     >
       <template #subtitle>
         <div class="flex flex-wrap items-center gap-2">
-          <span
-            class="rounded-full bg-tint px-2.5 py-0.5 font-mono text-[11px] uppercase text-tint-ink"
-            >{{ typeTitle(collection.collection_type, lang) || "?" }}</span
-          >
+          <AppBadge caps>{{
+            typeTitle(collection.collection_type, lang) || "?"
+          }}</AppBadge>
           <TextLink
             :to="`/u/${collection.owner.username}`"
             class="text-sm font-semibold"
@@ -100,6 +99,7 @@
 </template>
 
 <script setup lang="ts">
+import AppBadge from "@/components/common/AppBadge.vue";
 import TextLink from "@/components/common/TextLink.vue";
 // Collection lue par un autre que son propriétaire (P4-2), en lecture seule : page publique
 // ou lien de partage selon les fonctions de chargement. Les champs cachés sont déjà retirés

@@ -13,7 +13,7 @@
       @submit.prevent="create"
     >
       <div v-if="admin" class="flex flex-col gap-1.5">
-        <label :for="`${id}-role`" :class="labelClass">{{
+        <label :for="`${id}-role`" class="label-caps">{{
           t("account.role")
         }}</label>
         <ElSelect :id="`${id}-role`" v-model="role" class="w-36!">
@@ -27,7 +27,7 @@
         </ElSelect>
       </div>
       <div class="flex flex-col gap-1.5">
-        <label :for="`${id}-days`" :class="labelClass">{{
+        <label :for="`${id}-days`" class="label-caps">{{
           t("account.invitations.days")
         }}</label>
         <ElInputNumber
@@ -39,7 +39,7 @@
         />
       </div>
       <div class="flex min-w-48 flex-1 flex-col gap-1.5">
-        <label :for="`${id}-note`" :class="labelClass">{{
+        <label :for="`${id}-note`" class="label-caps">{{
           t("account.invitations.note")
         }}</label>
         <ElInput
@@ -82,9 +82,7 @@
             }}</span>
           </div>
           <span class="text-sm">{{ t(`account.roles.${i.role}`) }}</span>
-          <span class="rounded-full px-2 py-0.5 text-xs" :class="badge(i)">{{
-            statusText(i)
-          }}</span>
+          <AppBadge :tone="badge(i)">{{ statusText(i) }}</AppBadge>
         </div>
         <ElButton
           v-if="i.status !== 'used'"
@@ -110,6 +108,7 @@
 // Invitations à créer un compte (P4-0) : création (lien montré une fois), liste, retrait.
 import { onMounted, ref, useId } from "vue";
 import { useI18n } from "vue-i18n";
+import AppBadge from "@/components/common/AppBadge.vue";
 import { invitationApi } from "@/api/client";
 import { useLang } from "@/composables/useLang";
 import { useLoad } from "@/composables/useLoad";
@@ -117,6 +116,7 @@ import { useNotify } from "@/composables/useNotify";
 import { useConfirmDialog } from "@/composables/useConfirmDialog";
 import LoadError from "@/components/common/LoadError.vue";
 import OneTimeLinkDialog from "./OneTimeLinkDialog.vue";
+import type { BadgeTone } from "@/lib/badge";
 import type { Invitation, Role } from "@/api/types";
 
 /** admin : choix du rôle, toutes les invitations (avec leur auteur). */
@@ -126,7 +126,6 @@ const { lang } = useLang();
 const { notifyError } = useNotify();
 const { confirm } = useConfirmDialog();
 const id = useId();
-const labelClass = "font-mono text-[11px] uppercase tracking-wider text-muted";
 
 const list = ref<Invitation[]>([]);
 const role = ref<Role>("user");
@@ -152,10 +151,10 @@ function statusText(inv: Invitation): string {
   return t("account.invitations.pending", { date: date(inv.expires_at) });
 }
 
-function badge(inv: Invitation): string {
-  if (inv.status === "used") return "bg-tint text-tint-ink";
-  if (inv.status === "expired") return "bg-soft text-muted";
-  return "bg-accent text-accent-ink";
+function badge(inv: Invitation): BadgeTone {
+  if (inv.status === "used") return "tint";
+  if (inv.status === "expired") return "muted";
+  return "accent";
 }
 
 const { loading, error, load } = useLoad(async () => {

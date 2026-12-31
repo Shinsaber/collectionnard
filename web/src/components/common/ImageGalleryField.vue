@@ -1,7 +1,7 @@
 <template>
   <div class="flex flex-col gap-4">
     <div v-for="cat in categories" :key="cat.name" class="flex flex-col gap-2">
-      <span class="font-mono text-[11px] uppercase tracking-wider text-muted"
+      <span class="label-caps"
         >{{ label(cat) }} · {{ urlsOf(cat.name).length }}</span
       >
       <div class="flex flex-wrap gap-3">

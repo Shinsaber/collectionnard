@@ -25,25 +25,18 @@
           >{{ displayLabel || "—" }}</span
         >
       </span>
-      <span
-        class="hidden shrink-0 rounded-full bg-soft px-2.5 py-0.5 text-xs sm:inline"
-        >{{ typeLabel }}</span
-      >
-      <span
-        v-if="keyError"
-        class="shrink-0 rounded-sm bg-danger/12 px-2 py-0.5 font-mono text-[11px] uppercase text-danger"
-        >{{ t("schema.field.keyToFix") }}</span
-      >
-      <span
-        v-if="field.required"
-        class="shrink-0 rounded-sm bg-danger/12 px-2 py-0.5 font-mono text-[11px] uppercase text-danger"
-        >{{ t("schema.field.requiredShort") }}</span
-      >
-      <span
-        v-if="field.private"
-        class="shrink-0 rounded-sm bg-tint px-2 py-0.5 font-mono text-[11px] uppercase text-tint-ink"
-        >{{ t("schema.field.privateShort") }}</span
-      >
+      <AppBadge tone="soft" class="shrink-0 max-sm:hidden">{{
+        typeLabel
+      }}</AppBadge>
+      <AppBadge v-if="keyError" tone="danger" caps class="shrink-0">{{
+        t("schema.field.keyToFix")
+      }}</AppBadge>
+      <AppBadge v-if="field.required" tone="danger" caps class="shrink-0">{{
+        t("schema.field.requiredShort")
+      }}</AppBadge>
+      <AppBadge v-if="field.private" caps class="shrink-0">{{
+        t("schema.field.privateShort")
+      }}</AppBadge>
       <i
         class="pi shrink-0 text-xs"
         :class="open ? 'pi-chevron-up text-link' : 'pi-chevron-down text-muted'"
@@ -185,6 +178,7 @@
 <script setup lang="ts">
 import { computed, useId } from "vue";
 import { useI18n } from "vue-i18n";
+import AppBadge from "@/components/common/AppBadge.vue";
 import { useLang } from "@/composables/useLang";
 import SchemaFieldConstraints from "./SchemaFieldConstraints.vue";
 import { arrayTypeOption, formatOptions } from "./schemaBuilderTypes";

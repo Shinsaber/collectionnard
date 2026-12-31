@@ -25,7 +25,7 @@
           <h3 class="font-bold">
             {{ t("appeals.moderation.by", { name: nameOf(a.author) }) }}
           </h3>
-          <span class="font-mono text-xs uppercase tracking-wide text-muted">{{
+          <span class="label-caps text-xs">{{
             t(`moderation.kinds.${a.target_kind}`)
           }}</span>
         </div>

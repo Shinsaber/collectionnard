@@ -20,14 +20,13 @@
         data-test="proposal-item"
       >
         <div class="flex flex-wrap items-center gap-2">
-          <span
-            class="rounded-full bg-soft px-2 py-0.5 font-mono text-[11px] uppercase"
+          <AppBadge tone="soft" caps
             >{{
               base?.items?.[it.id]
                 ? t("proposals.updated")
                 : t("proposals.created")
             }}
-            · {{ typeTitle(typeOf(it.item_type_id), lang) }}</span
+            · {{ typeTitle(typeOf(it.item_type_id), lang) }}</AppBadge
           >
           <TextLink
             v-if="base?.items?.[it.id]"
@@ -111,6 +110,7 @@
 </template>
 
 <script setup lang="ts">
+import AppBadge from "@/components/common/AppBadge.vue";
 import TextLink from "@/components/common/TextLink.vue";
 // Changements d'une proposition `catalog` : items créés ou modifiés (différences avec l'instantané de
 // départ, étiquettes comprises), relations ; correction d'un item avant envoi (auteur) ou avant acceptation (modérateur).

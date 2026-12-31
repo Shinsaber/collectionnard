@@ -15,10 +15,7 @@
         <span v-if="loan.quantity > 1" class="font-mono text-xs text-muted">
           · ×{{ loan.quantity }}</span
         >
-        <span
-          v-if="loan.collection_name"
-          class="font-mono text-[11px] uppercase text-muted"
-        >
+        <span v-if="loan.collection_name" class="label-caps">
           · {{ loan.collection_name }}</span
         >
       </span>
@@ -34,11 +31,12 @@
           · {{ t("loans.dueOn", { date: formatDay(loan.due_at, lang) }) }}
         </template>
       </span>
-      <span
+      <AppBadge
         v-if="loan.overdue"
-        class="self-start rounded-full bg-danger/10 px-2 py-0.5 font-mono text-[11px] text-danger"
+        tone="danger"
+        class="self-start"
         data-test="loan-overdue"
-        >{{ t("loans.overdue") }}</span
+        >{{ t("loans.overdue") }}</AppBadge
       >
       <p v-if="loan.note && !borrowerSide" class="text-xs text-muted">
         {{ loan.note }}
@@ -80,6 +78,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
+import AppBadge from "@/components/common/AppBadge.vue";
 import { loanApi } from "@/api/client";
 import { useConfirmDialog } from "@/composables/useConfirmDialog";
 import { useLang } from "@/composables/useLang";

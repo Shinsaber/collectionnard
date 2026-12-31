@@ -74,10 +74,9 @@
             <span class="font-mono text-2xl font-bold leading-none text-ink">{{
               col.item_count
             }}</span>
-            <span
-              class="mt-1 font-mono text-[11px] uppercase tracking-wider text-muted"
-              >{{ t("collections.list.unit", col.item_count) }}</span
-            >
+            <span class="label-caps mt-1">{{
+              t("collections.list.unit", col.item_count)
+            }}</span>
           </div>
         </div>
         <p v-if="col.description" class="line-clamp-2 text-sm text-muted">

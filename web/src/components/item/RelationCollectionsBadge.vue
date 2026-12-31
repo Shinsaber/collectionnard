@@ -25,7 +25,7 @@
         }}</span>
       </button>
     </template>
-    <p class="mb-1.5 font-mono text-[11px] uppercase tracking-wider text-muted">
+    <p class="label-caps mb-1.5">
       {{ t("items.relations.inCollectionsTitle") }}
     </p>
     <ul class="flex flex-col gap-2">

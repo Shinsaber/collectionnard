@@ -2,9 +2,7 @@
   <!-- Ajout (P7-1) : nombre d'exemplaires, et, si l'item est déjà dans la collection, lot qui les reçoit. -->
   <div class="flex flex-col gap-3" data-test="lot-picker">
     <fieldset v-if="lots.length" class="flex flex-col gap-2">
-      <legend
-        class="mb-2 font-mono text-[11px] uppercase tracking-wider text-muted"
-      >
+      <legend class="label-caps mb-2">
         {{ t("collections.lots.alreadyIn", lots.length) }}
       </legend>
       <label

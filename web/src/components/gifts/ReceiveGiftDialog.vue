@@ -27,7 +27,7 @@
           :data-test="`receive-into-${c.id}`"
           >{{ t("common.colon", { label: t("gifts.owner.moveTo") }) }}
           <strong>{{ c.name }}</strong>
-          <span class="font-mono text-[11px] uppercase text-muted">
+          <span class="label-caps">
             · {{ typeTitle(c.collection_type, lang) }}</span
           ></ElRadio
         >

@@ -13,7 +13,7 @@
       <h3
         ref="stepHeading"
         tabindex="-1"
-        class="font-mono text-xs uppercase tracking-wider text-muted outline-none"
+        class="label-caps text-xs outline-none"
         data-test="add-step"
       >
         {{ t("collections.add.step", { n: step, total: stepCount }) }} ·

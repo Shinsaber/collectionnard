@@ -17,7 +17,7 @@
       @submit.prevent="submit"
     >
       <div class="flex flex-col gap-1.5">
-        <label for="reg-username" :class="labelClass">{{
+        <label for="reg-username" class="label-caps">{{
           t("auth.username")
         }}</label>
         <ElInput
@@ -32,7 +32,7 @@
         }}</small>
       </div>
       <div class="flex flex-col gap-1.5">
-        <label for="reg-email" :class="labelClass">{{
+        <label for="reg-email" class="label-caps">{{
           t("account.email")
         }}</label>
         <ElInput
@@ -104,7 +104,6 @@ const { t } = useI18n();
 const route = useRoute();
 const router = useRouter();
 const auth = useAuthStore();
-const labelClass = "font-mono text-[11px] uppercase tracking-wider text-muted";
 
 const token = String(route.query.token ?? "");
 const checking = ref(true);

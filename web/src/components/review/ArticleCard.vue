@@ -13,16 +13,11 @@
         >{{ article.title }}</TextLink
       >
       <span class="font-mono text-[11px] text-muted">{{ host }}</span>
-      <span
+      <AppBadge
         v-if="statusLabel"
-        class="rounded-full px-2.5 py-0.5 text-xs font-semibold"
-        :class="
-          article.status === 'pending'
-            ? 'bg-tint text-tint-ink'
-            : 'bg-danger/12 text-danger'
-        "
+        :tone="article.status === 'pending' ? 'tint' : 'danger'"
         data-test="article-status"
-        >{{ statusLabel }}</span
+        >{{ statusLabel }}</AppBadge
       >
     </header>
     <p
@@ -118,6 +113,7 @@
 </template>
 
 <script setup lang="ts">
+import AppBadge from "@/components/common/AppBadge.vue";
 import TextLink from "@/components/common/TextLink.vue";
 // Un article partagé sur une fiche (I-3) : lien externe marqué comme contenu d'utilisateur, jamais récupéré
 // par le serveur. Son auteur voit son état (en attente, refusé, masqué) et le motif.

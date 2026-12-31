@@ -10,9 +10,7 @@
       data-test="relation-group"
     >
       <div class="flex items-center gap-2 px-1">
-        <h3
-          class="font-mono text-[11px] font-medium uppercase tracking-wider text-muted"
-        >
+        <h3 class="label-caps">
           {{ group.title }} · {{ group.relations.length }}
         </h3>
         <RouterLink
@@ -94,10 +92,10 @@
               v-if="Object.keys(displayAttrs(rel)).length"
               class="order-last flex w-full flex-wrap gap-1.5 pl-7 sm:order-none sm:w-auto sm:justify-end sm:pl-0"
             >
-              <span
+              <AppBadge
                 v-for="(val, key) in displayAttrs(rel)"
                 :key="String(key)"
-                class="rounded-full bg-soft px-2 py-0.5 text-xs"
+                tone="soft"
               >
                 {{
                   t("common.labelled", {
@@ -105,7 +103,7 @@
                     value: attrValue(rel, String(key), val),
                   })
                 }}
-              </span>
+              </AppBadge>
             </div>
 
             <div class="flex shrink-0 gap-0.5">
@@ -212,6 +210,7 @@
 <script setup lang="ts">
 import { ref, computed, watch } from "vue";
 import { useI18n } from "vue-i18n";
+import AppBadge from "@/components/common/AppBadge.vue";
 import TextLink from "@/components/common/TextLink.vue";
 import { itemApi } from "@/api/client";
 import { useLang } from "@/composables/useLang";

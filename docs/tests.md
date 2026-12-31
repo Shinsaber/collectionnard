@@ -11,7 +11,7 @@ Les numéros de section et les noms des gardes ne changent pas : des commentaire
 | [§ 1](#1-niveaux-de-tests) | Quel niveau de test pour quel défaut ; axe-core ; Playwright |
 | [§ 2](#2-planchers-de-couverture) | Planchers de couverture et cliquet ; comment mesurer |
 | [§ 3](#3-tests-de-non-régression) | Ce que laisse un bug corrigé |
-| [§ 4](#4-tests-de-garde) | Les gardes en place, G1 à G21 et les autres |
+| [§ 4](#4-tests-de-garde) | Les gardes en place, G1 à G22 et les autres |
 | [§ 5](#5-ce-quun-changement-apporte) | Les tests attendus, par sorte de changement |
 | [§ 6](#6-écrire-un-test-qui-protège) | Comment écrire un test utile |
 | [§ 7](#7-ce-que-la-ci-vérifie) | Les contrôles de la CI, job par job |
@@ -305,6 +305,7 @@ Sauf mention contraire, dans `web/src/conventions.test.ts`, avec des listes dans
 | G19 — sortie de page confirmée | Un `<form>` hors dialogue qui contient une zone de texte appelle `useLeaveGuard` : sans lui, changer de page ou fermer l'onglet perd le texte sans question | |
 | G20 — un item dans une liste | Un `.vue` qui pose une `ItemCover` compose la ligne par `ItemLine`, ou `ItemTitle` quand la vignette a sa colonne : titre, type et cible de 44 px ne se recopient plus | `item-lines.json` |
 | G21 — un lien d'action | Un lien ou un bouton à la couleur des liens passe par `common/TextLink`, ou `common/BackLink` pour un retour : la zone de 44 px au toucher est comprise | aucune |
+| G22 — pastilles et petites capitales | Une pastille passe par `common/AppBadge`, une étiquette en capitales par la classe `label-caps` : couleur, taille et graisse ne se recopient plus | `labels.json` |
 | Sources d'un `watch` | Plusieurs sources passent en tableau, `watch([() => a, () => b])` : un getter qui rend un tableau en rend un neuf à chaque fois et rappelle pour rien (C-036) | |
 | Deux-points | « libellé : valeur » vient de `common.labelled` ou `common.colon` : l'espace qui précède les deux-points est propre au français (Q-061) | |
 | Listes entières | `lib/fetchAll.ts` est seul à demander 100 lignes à la fois : ailleurs, la liste s'arrêterait là sans le dire (Q-058) | |

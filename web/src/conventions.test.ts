@@ -11,6 +11,7 @@ import {
   lineCount,
   literalStorageNames,
   handmadeItemLine,
+  handmadeLabels,
   handmadeLinks,
   rowSelectingTables,
   sameJson,
@@ -32,6 +33,7 @@ import contrastPairsJson from "../tests/contrast-pairs.json";
 import fixtureJson from "../tests/fixtures/seed-schemas.json";
 import fixturesMissingJson from "../tests/fixtures-missing.json";
 import itemLinesJson from "../tests/item-lines.json";
+import labelsJson from "../tests/labels.json";
 import oversizedJson from "../tests/oversized.json";
 import paginationJson from "../tests/pagination.json";
 import rowSelectionJson from "../tests/row-selection.json";
@@ -69,6 +71,7 @@ const fixture = fixtureJson as SeedSchema[];
 const rowSelection = rowSelectionJson as Exceptions;
 const pagination = paginationJson as Exceptions;
 const itemLines = itemLinesJson as Exceptions;
+const labels = labelsJson as Exceptions;
 const contrastPairs = contrastPairsJson as {
   pairs: { fg: string; bg: string; min: number; role: string }[];
   exceptions: Exceptions;
@@ -584,6 +587,42 @@ describe("G21 — un lien d'action", () => {
     ).toEqual([]);
     expect(
       handmadeLinks('<button class="flex h-13 justify-center text-link" />'),
+    ).toEqual([]);
+  });
+});
+
+describe("G22 — pastilles et petites capitales", () => {
+  // Une quarantaine de pastilles et une cinquantaine d'étiquettes, écrites de trente-quatre façons : l'état d'un prêt
+  // était en 11 px, celui d'un paquet en 12.
+  it("passent par AppBadge et label-caps", () => {
+    const found = [...appCode].flatMap(([path, code]) =>
+      path.endsWith(".vue") &&
+      path !== "src/components/common/AppBadge.vue" &&
+      handmadeLabels(code).length > 0
+        ? [path]
+        : [],
+    );
+    expectKnown(
+      "G22 — pastille par common/AppBadge, étiquette en capitales par la classe label-caps (web/CLAUDE.md, « Mise en page »)",
+      "labels.json",
+      found,
+      labels,
+    );
+  });
+
+  it("reconnaît une pastille et des capitales faites à la main", () => {
+    expect(
+      handmadeLabels(
+        '<span\n  v-if="a > b"\n  class="rounded-full px-2 bg-soft">x</span>',
+      ),
+    ).toEqual([3]);
+    expect(
+      handmadeLabels('<p class="font-mono text-xs uppercase">x</p>'),
+    ).toEqual([1]);
+    expect(
+      handmadeLabels(
+        '<AppBadge class="self-start" /><p class="label-caps">x</p><button class="rounded-full px-3" />',
+      ),
     ).toEqual([]);
   });
 });

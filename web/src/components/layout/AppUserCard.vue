@@ -12,10 +12,9 @@
         <span class="truncate text-sm font-bold">{{
           auth.user?.display_name || auth.user?.username
         }}</span>
-        <span
-          class="font-mono text-[11px] uppercase tracking-wider text-muted"
-          >{{ t(`account.roles.${auth.user?.role ?? "user"}`) }}</span
-        >
+        <span class="label-caps">{{
+          t(`account.roles.${auth.user?.role ?? "user"}`)
+        }}</span>
       </div>
       <i
         class="pi pi-cog shrink-0 text-muted group-hover:text-ink"

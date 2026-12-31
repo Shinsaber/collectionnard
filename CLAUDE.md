@@ -187,7 +187,7 @@ Production : README « Mise en production ».
      il ne se baisse jamais sans décision du mainteneur.
    - **Un bug corrigé laisse un test** de non-régression, écrit avant le correctif et vu en échec, avec un commentaire
      d'origine (`// Audit S-008`).
-   - **Une convention vérifiable a son test de garde** (G1 à G21, § 4). Une liste d'exceptions ne fait que diminuer : y
+   - **Une convention vérifiable a son test de garde** (G1 à G22, § 4). Une liste d'exceptions ne fait que diminuer : y
      ajouter une entrée est une décision du mainteneur, corriger un écart listé retire son entrée. Les listes de
      **déclarations** (stockages du navigateur, cookies, données personnelles) disent ce que le code détient, avec sa
      raison.

@@ -40,7 +40,7 @@
         {{ t("account.myData.emailCurrent", { email: auth.user?.email }) }}
       </p>
       <div class="flex flex-col gap-1.5">
-        <label :for="`${id}-email`" :class="labelClass">{{
+        <label :for="`${id}-email`" class="label-caps">{{
           t("account.myData.emailNew")
         }}</label>
         <ElInput
@@ -52,7 +52,7 @@
         />
       </div>
       <div class="flex flex-col gap-1.5">
-        <label :for="`${id}-email-password`" :class="labelClass">{{
+        <label :for="`${id}-email-password`" class="label-caps">{{
           t("account.myData.password")
         }}</label>
         <ElInput
@@ -108,7 +108,7 @@
           }}</small>
         </div>
         <div class="flex flex-col gap-1.5">
-          <label :for="`${id}-delete-password`" :class="labelClass">{{
+          <label :for="`${id}-delete-password`" class="label-caps">{{
             t("account.myData.password")
           }}</label>
           <ElInput
@@ -158,7 +158,6 @@ const auth = useAuthStore();
 const { confirm } = useConfirmDialog();
 const { notifyError, notifySuccess } = useNotify();
 const id = useId();
-const labelClass = "font-mono text-[11px] uppercase tracking-wider text-muted";
 
 const exporting = ref(false);
 async function exportData() {

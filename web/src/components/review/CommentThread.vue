@@ -41,11 +41,9 @@
                     ? authorLabel
                     : t("reviews.comments.member")
               }}</span>
-              <span
-                v-if="c.target_author && c.author"
-                class="rounded-full bg-tint px-2 py-0.5 text-[11px] font-semibold text-tint-ink"
-                >{{ authorLabel }}</span
-              >
+              <AppBadge v-if="c.target_author && c.author">{{
+                authorLabel
+              }}</AppBadge>
               <time
                 class="font-mono text-[11px] text-muted"
                 :datetime="c.created_at"
@@ -203,6 +201,7 @@
 // l'avis », sans nom (le serveur ne l'envoie pas). L'auteur de l'avis ferme ou rouvre son fil.
 import { computed, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
+import AppBadge from "@/components/common/AppBadge.vue";
 import { commentApi } from "@/api/client";
 import { useCloseGuard } from "@/composables/useCloseGuard";
 import { useConfirmDialog } from "@/composables/useConfirmDialog";

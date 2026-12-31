@@ -79,7 +79,7 @@
         </button>
       </div>
 
-      <p class="mb-2 px-1 font-mono text-[11px] uppercase text-muted">
+      <p class="label-caps mb-2 px-1">
         {{ t("offline.results", results.length) }}
       </p>
       <ul

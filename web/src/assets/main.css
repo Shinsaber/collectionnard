@@ -52,6 +52,15 @@
   --shadow-accent: var(--s-accent);
 }
 
+/* Étiquette en petites capitales (libellé de champ, titre de groupe, type) : 11 px ; `text-xs` à côté pour 12. */
+@utility label-caps {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--c-muted);
+}
+
 :root {
   color-scheme: light;
 

@@ -24,7 +24,7 @@
       class="flex flex-col gap-3 rounded-2xl bg-surface p-5 shadow-card"
       data-test="notice-status"
     >
-      <p class="font-mono text-xs uppercase tracking-wide text-muted">
+      <p class="label-caps text-xs">
         {{ t(`notices.categories.${status.category}`) }}
       </p>
       <p class="text-lg font-bold">

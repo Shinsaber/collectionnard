@@ -56,7 +56,7 @@
         </div>
       </div>
       <div class="flex flex-col gap-1.5">
-        <label :for="`${id}-name`" :class="labelClass">{{
+        <label :for="`${id}-name`" class="label-caps">{{
           t("account.displayName")
         }}</label>
         <ElInput
@@ -67,7 +67,7 @@
         />
       </div>
       <div class="flex flex-col gap-1.5">
-        <label :for="`${id}-bio`" :class="labelClass">{{
+        <label :for="`${id}-bio`" class="label-caps">{{
           t("account.bio")
         }}</label>
         <ElInput
@@ -80,7 +80,7 @@
         />
       </div>
       <div class="flex flex-col gap-1.5" data-test="profile-visibility">
-        <span :class="labelClass">{{ t("sharing.profile.title") }}</span>
+        <span class="label-caps">{{ t("sharing.profile.title") }}</span>
         <p class="text-sm text-muted">{{ t("sharing.profile.help") }}</p>
         <VisibilitySelect
           v-model="form.profile_visibility"
@@ -145,7 +145,6 @@ const { t } = useI18n();
 const auth = useAuthStore();
 const { notifyError, notifySuccess } = useNotify();
 const id = useId();
-const labelClass = "font-mono text-[11px] uppercase tracking-wider text-muted";
 
 /** Champs du profil, tels que le compte les garde. */
 const fieldsOf = (u: User | null) => ({

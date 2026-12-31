@@ -39,7 +39,7 @@
       />
       <div class="flex min-w-0 flex-[1_1_300px] flex-col gap-3.5">
         <div class="flex flex-wrap items-center justify-between gap-3">
-          <span class="font-mono text-xs uppercase tracking-wider text-muted">{{
+          <span class="label-caps text-xs">{{
             typeTitle(item.item_type, lang) || "?"
           }}</span>
           <button
@@ -86,12 +86,9 @@
           </template>
         </p>
         <div v-if="item.tags?.length" class="flex flex-wrap gap-2">
-          <span
-            v-for="tag in item.tags"
-            :key="tag.id"
-            class="rounded-full bg-soft px-2.5 py-0.5 text-[13px]"
-            >{{ tag.name }}</span
-          >
+          <AppBadge v-for="tag in item.tags" :key="tag.id" tone="soft">{{
+            tag.name
+          }}</AppBadge>
         </div>
         <div class="mt-1 flex flex-wrap items-center gap-2.5">
           <ElButton
@@ -248,6 +245,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, reactive, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
+import AppBadge from "@/components/common/AppBadge.vue";
 import TextLink from "@/components/common/TextLink.vue";
 import AppSpinner from "@/components/common/AppSpinner.vue";
 import LoadError from "@/components/common/LoadError.vue";

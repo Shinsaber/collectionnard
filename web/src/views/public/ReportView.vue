@@ -11,7 +11,7 @@
         @submit.prevent="submit"
       >
         <div class="flex flex-col gap-1.5">
-          <label :for="`${id}-url`" :class="labelClass">{{
+          <label :for="`${id}-url`" class="label-caps">{{
             t("notices.url")
           }}</label>
           <ElInput
@@ -26,7 +26,7 @@
           }}</small>
         </div>
         <div class="flex flex-col gap-1.5">
-          <label :for="`${id}-category`" :class="labelClass">{{
+          <label :for="`${id}-category`" class="label-caps">{{
             t("notices.category")
           }}</label>
           <ElSelect
@@ -44,7 +44,7 @@
           </ElSelect>
         </div>
         <div class="flex flex-col gap-1.5">
-          <label :for="`${id}-explanation`" :class="labelClass">{{
+          <label :for="`${id}-explanation`" class="label-caps">{{
             t("notices.explanation")
           }}</label>
           <ElInput
@@ -60,7 +60,7 @@
           }}</small>
         </div>
         <div v-for="f in contactFields" :key="f" class="flex flex-col gap-1.5">
-          <label :for="`${id}-${f}`" :class="labelClass"
+          <label :for="`${id}-${f}`" class="label-caps"
             >{{ t(`notices.${f}`) }}
             <span v-if="anonymous" class="normal-case tracking-normal">
               ({{ t("notices.optional") }})</span
@@ -114,7 +114,7 @@
         {{ t("notices.sent") }}
       </h2>
       <p>{{ t("notices.sentIntro") }}</p>
-      <label :for="`${id}-link`" :class="labelClass">{{
+      <label :for="`${id}-link`" class="label-caps">{{
         t("notices.link")
       }}</label>
       <ElInput :id="`${id}-link`" :model-value="link" readonly size="large" />
@@ -154,7 +154,6 @@ const { t } = useI18n();
 const route = useRoute();
 const { notifyError, notifySuccess } = useNotify();
 const id = useId();
-const labelClass = "font-mono text-[11px] uppercase tracking-wider text-muted";
 
 // Ouvert depuis le pied de page d'une page de l'application : son adresse est déjà là.
 const fromPage = route.query.url;
