@@ -14,35 +14,7 @@
       :dirty="step < 3 && hasSelection"
       :busy="busy"
     />
-    <!-- Import appliqué : active = 4 pour que la dernière étape passe elle aussi au vert. -->
-    <!-- Titre de l'étape (audits U-061 et U-063) : il reçoit le focus à chaque changement d'étape. Seul sur mobile, où
-         les étapes horizontales ne tiennent pas ; ailleurs, elles le montrent déjà. -->
-    <h2
-      ref="stepTitle"
-      tabindex="-1"
-      class="mb-5 font-mono text-xs uppercase tracking-wider text-muted md:sr-only"
-      data-test="step-title"
-    >
-      {{
-        t("admin.external.stepOf", {
-          n: step + 1,
-          total: 4,
-          title: t(`admin.external.steps.${STEP_KEYS[step]}`),
-        })
-      }}
-    </h2>
-    <ElSteps
-      v-if="!isMobile"
-      :active="step === 3 ? 4 : step"
-      finish-status="success"
-      class="mb-6"
-      data-test="steps"
-    >
-      <ElStep :title="t('admin.external.steps.search')" />
-      <ElStep :title="t('admin.external.steps.selection')" />
-      <ElStep :title="t('admin.external.steps.simulation')" />
-      <ElStep :title="t('admin.external.steps.done')" />
-    </ElSteps>
+    <ExternalSteps ref="steps" :step="step" />
 
     <!-- 1. Recherche : masquée (v-show) et non détruite aux étapes suivantes, pour que « Retour » retrouve les
          résultats et la saisie sans relancer Wikidata / la BnF. « Nouvel import » la remonte à neuf (clé). -->
@@ -93,7 +65,7 @@
         @place="changePlace"
       />
       <div class="mt-4 flex flex-wrap gap-2">
-        <ElButton @click="step = 0">{{ t("admin.external.back") }}</ElButton>
+        <ElButton @click="back">{{ t("admin.external.back") }}</ElButton>
         <ElButton
           v-if="auth.canEditCatalog"
           type="primary"
@@ -121,10 +93,23 @@
 
     <!-- 3. Simulation / 4. Terminé -->
     <div v-else-if="step >= 2 && report">
-      <ImportReportView :report="report" :entities="ENTITIES" />
+      <ImportReportView :report="report" :entities="ENTITIES">
+        <template v-if="plan" #errors>
+          <ExternalIssues
+            :plan="plan"
+            :selected="selected"
+            :overrides="overrides"
+            :report="report"
+            :busy="busy"
+            @save="correct"
+            @restore="(key) => correct(key)"
+            @exclude="exclude"
+          />
+        </template>
+      </ImportReportView>
       <div class="mt-4 flex flex-wrap gap-2">
         <template v-if="step === 2">
-          <ElButton @click="step = 1">{{ t("admin.external.back") }}</ElButton>
+          <ElButton @click="back">{{ t("admin.external.back") }}</ElButton>
           <ElButton
             v-if="report.errors.length === 0"
             type="danger"
@@ -135,30 +120,24 @@
             {{ t("admin.external.apply") }}
           </ElButton>
         </template>
-        <template v-else>
-          <!-- Un lien à l'allure d'un bouton, pas un bouton dans un lien (audit U-063). -->
-          <RouterLink
-            v-if="workItemId"
-            :to="`/items/${workItemId}`"
-            class="el-button el-button--primary"
-            >{{ t("admin.external.openWork") }}</RouterLink
-          >
-          <ElButton
-            v-if="imported.length"
-            data-test="external-collect"
-            @click="batchVisible = true"
-            >{{ t("batch.addParts") }}…</ElButton
-          >
-          <ElButton @click="restart">{{
-            t("admin.external.restart")
-          }}</ElButton>
-          <BatchAddDialog
-            v-model:visible="batchVisible"
-            :candidates="imported"
-            :preselect="false"
-          />
-        </template>
+        <ExternalDoneActions
+          v-else-if="plan"
+          :plan="plan"
+          :selected="selected"
+          :overrides="overrides"
+          :item-ids="report.item_ids"
+          @restart="restart"
+        />
       </div>
+      <!-- Sous les boutons : importer ne demande pas de passer le graphe. -->
+      <ExternalOverview
+        v-if="plan && step === 2 && report.errors.length === 0"
+        :plan="plan"
+        :selected="selected"
+        :overrides="overrides"
+        @save="correct"
+        @restore="(key) => correct(key)"
+      />
     </div>
   </div>
 </template>
@@ -168,19 +147,20 @@ import { useRoute, useRouter } from "vue-router";
 import { useAuthStore } from "@/stores/auth";
 // Import depuis les sources externes (admin, un connecteur par sorte de collection) : recherche d'une œuvre
 // (Wikidata, MusicBrainz…) et d'éditions (BnF, MusicBrainz…), aperçu à cocher, simulation, import (tout ou rien).
-import { computed, nextTick, onMounted, ref, watch } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { externalApi } from "@/api/client";
 import { useConnectors } from "@/composables/useConnectors";
-import { useLang } from "@/composables/useLang";
 import { useLeaveGuard } from "@/composables/useLeaveGuard";
 import { useNotify } from "@/composables/useNotify";
-import { importedCandidates } from "@/lib/batch";
 import { useConfirmDialog } from "@/composables/useConfirmDialog";
 import { useMetaTypes } from "@/stores/metaTypes";
 import { usePlacements } from "@/composables/usePlacements";
+import { useAnnounce } from "@/composables/useAnnounce";
+import { useStepHistory } from "@/composables/useStepHistory";
 import {
   defaultSelection,
+  EXTERNAL_STEPS,
   keepSelection,
   selectedOverrides,
   writtenCount,
@@ -189,12 +169,14 @@ import {
 import ExternalConnectorPicker from "@/components/external/ExternalConnectorPicker.vue";
 import ExternalWorkSearch from "@/components/external/ExternalWorkSearch.vue";
 import ExternalEditionSearch from "@/components/external/ExternalEditionSearch.vue";
+import ExternalDoneActions from "@/components/external/ExternalDoneActions.vue";
+import ExternalIssues from "@/components/external/ExternalIssues.vue";
+import ExternalOverview from "@/components/external/ExternalOverview.vue";
+import ExternalSteps from "@/components/external/ExternalSteps.vue";
 import ExternalPlanView from "@/components/external/ExternalPlanView.vue";
-import BatchAddDialog from "@/components/collection/BatchAddDialog.vue";
 import ImportReportView from "@/components/common/ImportReportView.vue";
 import LoadError from "@/components/common/LoadError.vue";
 import PageHeader from "@/components/common/PageHeader.vue";
-import { MOBILE_QUERY, useMediaQuery } from "@/composables/useMediaQuery";
 import type {
   ExternalEditionHit,
   ExternalImportReport,
@@ -209,12 +191,10 @@ import type {
 const ENTITIES: ImportEntity[] = ["items", "relations"];
 
 const { t } = useI18n();
-const { lang } = useLang();
 const { notifyError, notifySuccess } = useNotify();
 const { confirm } = useConfirmDialog();
 const metaTypes = useMetaTypes();
-const isMobile = useMediaQuery(MOBILE_QUERY);
-const STEP_KEYS = ["search", "selection", "simulation", "done"] as const;
+const { announce } = useAnnounce();
 
 const auth = useAuthStore();
 const router = useRouter();
@@ -223,9 +203,7 @@ const route = useRoute();
 const initialCode = ref<string | undefined>(
   typeof route.query.code === "string" ? route.query.code : undefined,
 );
-const step = ref(0);
-const stepTitle = ref<HTMLElement | null>(null);
-watch(step, () => void nextTick(() => stepTitle.value?.focus()));
+const steps = ref<InstanceType<typeof ExternalSteps> | null>(null);
 /** Change à chaque « Nouvel import » : remonte la recherche (résultats et saisie vidés). */
 const searchKey = ref(0);
 const work = ref<ExternalWorkHit | null>(null);
@@ -236,6 +214,21 @@ const overrides = ref<Overrides>({});
 const placements = usePlacements();
 const report = ref<ExternalImportReport | null>(null);
 const busy = ref(false);
+
+// Une étape par entrée de l'historique : « retour » ramène à la précédente, tant que ce qu'elle montre est à jour.
+const { step, next, replace, back } = useStepHistory(EXTERNAL_STEPS, () =>
+  !plan.value ? 0 : !report.value ? 1 : report.value.applied ? 3 : 2,
+);
+watch([work, editions], () => {
+  if (step.value === 0) plan.value = null;
+});
+watch([plan, selected, overrides], () => {
+  if (step.value === 1) report.value = null;
+});
+// Revenir sur un import appliqué : l'aperçu ne dit plus l'état du catalogue.
+watch(step, (now) => {
+  if (now < 3 && report.value?.applied) restart();
+});
 const {
   connectors,
   connector,
@@ -278,7 +271,7 @@ async function loadPreview() {
     selected.value = defaultSelection(plan.value);
     overrides.value = {};
     report.value = null;
-    step.value = 1;
+    await next(1);
   } catch (e) {
     notifyError(e, t("admin.external.previewFailed"));
   } finally {
@@ -338,7 +331,34 @@ async function propose() {
 }
 
 async function simulate() {
-  if (await run(true)) step.value = 2;
+  if (await run(true)) await next(2);
+}
+
+/** Simulation refaite sur place après une correction : son résultat est dit, et le focus revient en haut. */
+async function simulateAgain() {
+  const r = await run(true);
+  if (!r) return;
+  announce(
+    r.errors.length > 0
+      ? t("admin.importExport.hasErrors", r.errors.length)
+      : t("admin.importExport.simulationOk"),
+  );
+  steps.value?.focus();
+}
+
+/** Nœud corrigé depuis les erreurs, et coché ; sans attributs, la proposition des sources est rétablie. */
+function correct(key: string, attributes?: Record<string, unknown>) {
+  const rest = { ...overrides.value };
+  delete rest[key];
+  overrides.value = attributes ? { ...rest, [key]: attributes } : rest;
+  if (!selected.value.includes(key)) selected.value = [...selected.value, key];
+  return simulateAgain();
+}
+
+/** Nœud décoché depuis les erreurs ; le dernier ramène à la sélection. */
+function exclude(key: string) {
+  selected.value = selected.value.filter((k) => k !== key);
+  return selected.value.length > 0 ? simulateAgain() : back();
 }
 
 async function apply() {
@@ -355,37 +375,15 @@ async function apply() {
   const r = await run(false);
   if (r?.applied) {
     notifySuccess(t("admin.external.imported"));
-    step.value = 3;
+    await replace(3);
   }
 }
-
-/** Œuvre importée (ou complétée) : lien vers sa fiche une fois l'import appliqué. */
-const workItemId = computed(() => {
-  const key = plan.value?.nodes.find((n) => n.role === "work")?.key;
-  return key && report.value?.applied ? report.value.item_ids[key] : undefined;
-});
-
-/** Items écrits ou retrouvés par l'import, à ajouter d'un coup à une collection (version 1.0, lot 5). */
-const batchVisible = ref(false);
-const imported = computed(() =>
-  plan.value && report.value?.applied
-    ? importedCandidates(
-        plan.value,
-        selected.value,
-        overrides.value,
-        report.value.item_ids,
-        { items: metaTypes.itemTypes, relations: metaTypes.relationTypes },
-        lang.value,
-      )
-    : [],
-);
 
 function restart() {
   // « Nouvel import » après un import : le code scanné ne se relance pas (un changement de connecteur
   // à la première étape le garde et le cherche dans la nouvelle source).
   if (step.value !== 0) initialCode.value = undefined;
   searchKey.value++;
-  step.value = 0;
   work.value = null;
   editions.value = [];
   plan.value = null;

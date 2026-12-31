@@ -10,6 +10,14 @@ import type {
 import type { Lang } from "@/i18n/langs";
 import { displayValue, renderLabel, type Schema } from "./schema";
 
+/** Étapes de l'import, telles que l'adresse les nomme (`?step=`). */
+export const EXTERNAL_STEPS = [
+  "search",
+  "selection",
+  "simulation",
+  "done",
+] as const;
+
 export interface EditionGroup {
   edition: ExternalNode;
   publishers: ExternalNode[];

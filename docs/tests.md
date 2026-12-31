@@ -75,6 +75,7 @@ et ne mesurer que lui (`racine`). Trois projets : `mobile` (375 × 812, tactile)
 | focus | Une cible focalisée au clavier n'est pas sous un élément fixe (WCAG 2.4.11) |
 | coupé | Aucune cible ne dépasse d'un ancêtre qui rogne son contenu (`overflow: hidden` ou `clip`) |
 | tronqué | Les textes que la page désigne (`entiers`) se lisent en entier, sans points de suspension |
+| décalé | Dans une rangée flex, deux boutons voisins ne sont séparés que par `gap`, sans la marge d'Element Plus |
 | hauteurs égales | Champs, sélecteurs et boutons d'une même rangée (`rangees`) ont la même hauteur |
 
 S'y ajoutent les règles d'**axe-core** sur la page réelle (`web/e2e/axe.ts`), contrastes rendus compris, sur téléphone
@@ -145,8 +146,8 @@ Fournisseur **istanbul** de Vitest, sur `src/**/*.{ts,vue}` hors `*.test.ts`. Va
 
 | Périmètre | Instructions | Branches | Fonctions | Lignes |
 | --- | --- | --- | --- | --- |
-| Ensemble | **88 %** | **85 %** | **79 %** | **89 %** |
-| `src/lib/**` (lecture des schémas, règles du front) | **94 %** | **91 %** | **96 %** | **96 %** |
+| Ensemble | **88 %** | **87 %** | **81 %** | **89 %** |
+| `src/lib/**` (lecture des schémas, règles du front) | **96 %** | **91 %** | **96 %** | **96 %** |
 
 **Pourquoi istanbul et pas v8.** Le fournisseur v8 compte pour zéro instruction un fichier qu'aucun test ne charge : une
 vue ajoutée sans test ne ferait pas baisser le taux. Istanbul la compte à 0 %.
@@ -284,7 +285,7 @@ Dans les tableaux, les chemins Go partent de `server/internal/`, sauf mention co
 | Scripts de sauvegarde et de restauration | Les scripts de `deploy/`, rejoués par bash avec des doubles de restic et de compose. La restauration cherche ses instantanés avant tout, restaure à côté, défait ce qu'elle a restauré sur un échec, ne permute qu'après lecture ; l'essai efface sa copie ; la sauvegarde laisse la purge à une autre machine si on le demande (S-018, S-019) | `server/config/deploy_scripts_test.go` |
 | Notices des modules Go | Tout module compilé dans le serveur a un fichier de licence, que la construction de l'image réunit | `tools/notices` (`TestEveryModuleOfTheServerHasALicence`) |
 | Renvois aux décisions | Un fichier qui cite « décision N » dit de quelle section de [decisions.md](decisions.md) : § 9, 11 et 13 numérotent chacune depuis 1 (C-042) | `server/config/decision_refs_test.go` |
-| Numéro de version | `docs/versions.md` (premier titre), `web/package.json`, `web/package-lock.json` et la spec annoncent la même version ; l'étiquette git donne celle des images | `server/config/version_test.go` |
+| Numéro de version | `CHANGELOG.md` (premier titre), `web/package.json`, `web/package-lock.json` et la spec annoncent la même version ; l'étiquette git donne celle des images | `server/config/version_test.go` |
 | `errors.Is` | Aucune comparaison d'erreur par `==`, aucune assertion de type sur une erreur (Q-023) | `errorlint` dans `server/.golangci.yml` |
 
 ### Front
@@ -296,7 +297,7 @@ Sauf mention contraire, dans `web/src/conventions.test.ts`, avec des listes dans
 | G5 — vues et composants testés | Tout `.vue` de `views/` et `components/` est importé directement par un `*.test.ts`. Seule exception admise : un composant sans fonctionnel que le test d'un parent rend vraiment, l'entrée nommant ce test ([decisions.md](decisions.md) § 13, décision 6) | `untested.json` |
 | G6 — taille | Aucun `.vue` au-dessus de 400 lignes ; un fichier en exception ne grandit pas | `oversized.json` |
 | G7 — points uniques | `v-html` dans `review/MarkdownBody.vue` seul ; `axios` dans `api/client.ts` seul, hors `isAxiosError` ; clés `x-*` lues dans `lib/schema.ts` et l'éditeur de schéma seuls | `single-points.json` |
-| G9 — sélection par ligne de tableau | Un `ElTable` qui choisit une ligne (`@current-change`, `@row-click`) porte un `RouterLink` : Element Plus ne donne le focus à aucune ligne (U-003) | `row-selection.json` |
+| G9 — sélection par ligne de tableau | Un `ElTable` qui choisit une ligne (`@current-change`, `@row-click`) porte un `RouterLink`, ou un `ItemTitle` avec son adresse : Element Plus ne donne le focus à aucune ligne (U-003) | `row-selection.json` |
 | G10 — contrastes des jetons | Les couples déclarés atteignent 4,5:1 pour un texte, 3:1 pour un graphique ou un contour, dans les deux thèmes ; jetons lus dans `main.css` | `contrast-pairs.json` |
 | G11 — pagination affichée | Un `.vue` qui appelle `usePagination` contient une `ElPagination` (U-001) | `pagination.json` |
 | G12 — aucun texte sous 11 px | Aucun `text-[Npx]` sous 11 px hors d'une icône `<i>` : 12 px pour du contenu, 11 px pour une étiquette en capitales (U-044) | |

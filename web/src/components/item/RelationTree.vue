@@ -80,16 +80,19 @@
               :width="30"
             />
 
-            <div class="flex min-w-0 flex-1 flex-col">
-              <RouterLink
-                :to="`/items/${linkedId(rel)}`"
-                class="line-clamp-2 break-words text-[15px] font-semibold text-ink hover:text-link pointer-coarse:min-h-11"
-                >{{ linkedLabel(rel) }}</RouterLink
+            <!-- Le type est dans le lien : seul, un titre d'une ligne laissait un vide pour atteindre 44 px au toucher. -->
+            <RouterLink
+              :to="`/items/${linkedId(rel)}`"
+              class="group/link flex min-w-0 flex-1 flex-col justify-center pointer-coarse:min-h-11"
+            >
+              <span
+                class="line-clamp-2 break-words text-[15px] font-semibold text-ink group-hover/link:text-link"
+                >{{ linkedLabel(rel) }}</span
               >
               <span class="font-mono text-[11px] uppercase text-muted">{{
                 linkedTypeName(rel)
               }}</span>
-            </div>
+            </RouterLink>
 
             <!-- Mobile : sous le titre (comme les attributs) pour ne pas le tronquer. -->
             <div

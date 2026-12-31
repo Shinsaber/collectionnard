@@ -6,14 +6,16 @@ import { createMemoryHistory, createRouter } from "vue-router";
 import { useAuthStore } from "@/stores/auth";
 import type { Role, User } from "@/api/types";
 
+const deleteItem = vi.hoisted(() => vi.fn());
 vi.mock("@/api/client", () => ({
-  itemApi: { get: () => new Promise(() => undefined) },
+  itemApi: { get: () => new Promise(() => undefined), delete: deleteItem },
   proposalApi: { create: vi.fn() },
   memberApi: { list: vi.fn() },
   recommendationApi: { create: vi.fn() },
   extractApiError: () => ({ message: "" }),
 }));
 
+import { answerConfirm } from "../../../tests/messageBox";
 import ItemMoreMenu from "./ItemMoreMenu.vue";
 
 async function mountMenu(role: Role) {
@@ -104,6 +106,39 @@ describe("ItemMoreMenu", () => {
     await flushPromises();
     expect(w.emitted("merged")).toHaveLength(1);
     expect(router.currentRoute.value.path).toBe("/items/i2");
+    w.unmount();
+  });
+
+  // Retour du 2026-12-30 : une fiche ne pouvait se supprimer que depuis le tableau du catalogue, absent sur mobile.
+  it("propose à l'admin seul de supprimer la fiche, puis ramène au catalogue", async () => {
+    const contributor = await mountMenu("contributor");
+    await openMenu(contributor.w);
+    expect(entry("more-delete")).toBeNull();
+    contributor.w.unmount();
+    document.body.innerHTML = "";
+
+    const { w, router } = await mountMenu("admin");
+    await openMenu(w);
+    entry("more-delete")!.click();
+    expect(await answerConfirm(false)).toContain("Tome 3");
+    await flushPromises();
+    expect(deleteItem).not.toHaveBeenCalled();
+
+    // Un refus du serveur laisse sur la fiche.
+    deleteItem.mockRejectedValueOnce(new Error("refus"));
+    entry("more-delete")!.click();
+    await answerConfirm(true);
+    await vi.waitFor(() => expect(deleteItem).toHaveBeenCalledTimes(1));
+    await flushPromises();
+    expect(router.currentRoute.value.path).toBe("/items/i1");
+
+    deleteItem.mockResolvedValueOnce(undefined);
+    entry("more-delete")!.click();
+    await answerConfirm(true);
+    await vi.waitFor(() =>
+      expect(router.currentRoute.value.path).toBe("/items"),
+    );
+    expect(deleteItem).toHaveBeenLastCalledWith("i1");
     w.unmount();
   });
 

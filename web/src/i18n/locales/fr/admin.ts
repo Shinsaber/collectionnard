@@ -367,6 +367,30 @@ export default {
       title: "Titre",
       apply: "Appliquer",
     },
+    graph: {
+      title: "Ce qui sera importé",
+      intro:
+        "Un élément sans mention est nouveau. Ouvrez une fiche pour la corriger : la simulation se refait.",
+      inCatalog: "Déjà au catalogue",
+      unseen:
+        "{n} élément coché n'est pas relié à ce graphe et n'y figure pas ; il sera importé aussi. | {n} éléments cochés ne sont pas reliés à ce graphe et n'y figurent pas ; ils seront importés aussi.",
+    },
+    issues: {
+      title: "Ce qui bloque l'import",
+      intro:
+        "Dans le graphe, ce qui est refusé est en rouge : ouvrez une fiche pour la corriger.",
+      item: "{type} : {name}",
+      other: "Import",
+      sourceType: "Cette relation ne part pas d'un élément de type « {type} ».",
+      targetType: "Cette relation ne mène pas à un élément de type « {type} ».",
+      technical: "Message du serveur : {message}",
+      dependents:
+        "{n} relation de cet élément attend sa correction. | {n} relations de cet élément attendent sa correction.",
+      exclude: "Ne pas importer {name}",
+      show: "Voir dans le graphe",
+      showIt: "Voir dans le graphe : {name}",
+      more: "Le serveur ne rapporte que les {n} premières erreurs : d'autres peuvent apparaître à la simulation suivante.",
+    },
     selectAll: "Tout cocher",
     selectNone: "Tout décocher",
     selectedCount: "Sélection : {n} / {total} (dont {written} à écrire)",

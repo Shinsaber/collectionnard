@@ -10,9 +10,10 @@ export const uncachedChunks = {
   "tesseract.esm.min": "lecture de texte",
   // Page d'admin qui ne fait rien sans l'API, 50 ko pour tous les membres (version 1.0, lot 7).
   TypeEditorView: "éditeur de types",
-  // Décision du 2026-12-27 : 1,2 Mo que la consultation hors ligne n'utilise jamais.
+  // Décision du 2026-12-27 : plus de 1 Mo que la consultation hors ligne n'utilise jamais.
   StatTile: "statistiques (ECharts)",
-  GraphView: "graphe d'un item (Cytoscape)",
+  GraphView: "graphe d'un item",
+  GraphCanvas: "dessin du graphe (fiche, import, proposition)",
   MarkdownBody: "avis et articles (markdown-it, DOMPurify)",
   ImageCropDialog: "recadrage d'une image (Cropper)",
   ExternalImportView: "import externe",

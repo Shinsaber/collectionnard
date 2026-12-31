@@ -10,6 +10,7 @@ import { useAuthStore } from "@/stores/auth";
 import { useOfflineStore } from "@/stores/offline";
 import { getAccessToken, openSession } from "@/api/session";
 import type { OfflineSnapshot, Role } from "@/api/types";
+import { expectAccessible } from "../../../tests/a11y";
 import AppUserCard from "./AppUserCard.vue";
 
 const api = vi.hoisted(() => ({ logout: vi.fn() }));
@@ -74,6 +75,17 @@ describe("AppUserCard", () => {
     expect(profile.attributes("href")).toBe("/profile");
     expect(profile.text()).toContain("Dominique");
     expect(profile.text()).toContain("Modérateur");
+  });
+
+  // Retour d'utilisateurs du 2026-12-30 : rien ne disait que le pseudo mène aux réglages du compte.
+  it("un engrenage et une infobulle disent que le nom mène aux réglages", async () => {
+    const { w } = await mountCard();
+    const profile = w.get('[data-test="user-card-profile"]');
+    expect(profile.attributes("title")).toBe("Compte et réglages");
+    expect(profile.find('[data-test="user-card-settings"]').exists()).toBe(
+      true,
+    );
+    await expectAccessible(w, "Carte du compte");
   });
 
   it("sans nom affiché, montre le nom d'utilisateur ; un membre est dit « Membre »", async () => {

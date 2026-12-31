@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { CLIENT, connecter, donnees, session } from "./donnees";
+import { ouvrirErreurs } from "./sources";
 
 // Parcours de bout en bout (Phase 8, lot 6 ; docs/tests.md § 1) : ce que font un nouveau membre et un visiteur, de
 // l'invitation à la suppression du compte, sur la pile jetable (`stack.sh`). Une fois, au bureau : la mise en page
@@ -226,5 +227,36 @@ test.describe("profil modifié, non enregistré", () => {
     await retour();
     await boite.getByRole("button", { name: "Quitter" }).click();
     await expect(page).toHaveURL(/\/items/);
+  });
+});
+
+test.describe("import externe", () => {
+  test.use({ storageState: session("admin") });
+
+  // Retour du mainteneur du 2026-12-30 : « retour » quittait la page au lieu de revenir d'une étape.
+  test("« retour » du navigateur remonte les étapes d'un import externe, puis quitte la page", async ({
+    page,
+  }) => {
+    await connecter(page, "admin");
+    await page.goto("/items");
+    await page.getByRole("link", { name: "Sources externes" }).click();
+    await ouvrirErreurs(page);
+    await expect(page).toHaveURL(/step=simulation/);
+    const titre = page.locator('[data-test="step-title"]');
+    await page.goBack();
+    await expect(titre).toContainText("Étape 2");
+    await expect(page.locator('[data-test="external-plan"]')).toBeVisible();
+    // Le bouton de la page suit le même historique.
+    await page.goForward();
+    await expect(titre).toContainText("Étape 3");
+    await page.getByRole("button", { name: "Retour", exact: true }).click();
+    await expect(titre).toContainText("Étape 2");
+    await page.goBack();
+    await expect(titre).toContainText("Étape 1");
+    await expect(page.locator('[data-test="work-hits"]')).toBeVisible();
+    // Au début, « retour » quitte la page, après la question sur la sélection en cours.
+    await page.goBack();
+    await page.locator(".el-message-box__btns .el-button--danger").click();
+    await expect(page).toHaveURL(/\/items$/);
   });
 });

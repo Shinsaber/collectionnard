@@ -135,17 +135,19 @@ describe("RelationTree", () => {
       expect.stringContaining("#1"),
       expect.stringContaining("#3"),
     ]);
-    expect(rows[0]!.find("a[href='/items/ep-1']").text()).toBe(
-      "Cat's in the Bag",
-    );
+    // Retour du 2026-12-30 : titre et type forment un seul lien, sinon la cible de 44 px laisse un vide entre eux.
+    const [title, type] = rows[0]!.findAll("a[href='/items/ep-1'] > span");
+    expect(title!.text()).toBe("Cat's in the Bag");
+    expect(type!.text()).toBe("Épisode");
     // Audit U-045 : un titre long passe sur deux lignes au lieu d'être coupé sans recours.
-    expect(rows[0]!.find("a[href='/items/ep-1']").classes()).toEqual(
+    expect(title!.classes()).toEqual(
       expect.arrayContaining(["line-clamp-2", "break-words"]),
     );
-    expect(rows[0]!.text()).toContain("Épisode");
     // Relation entrante : la personne, et son attribut hors `order` en pastille libellée.
     const incoming = groups[1]!.find("li");
-    expect(incoming.find("a[href='/items/p-1']").text()).toBe("Bryan Cranston");
+    expect(incoming.find("a[href='/items/p-1'] > span").text()).toBe(
+      "Bryan Cranston",
+    );
     expect(incoming.text()).toContain("Rôle : actor");
     expect(api.relatedCollections).toHaveBeenCalledWith(ME);
   });
@@ -160,7 +162,7 @@ describe("RelationTree", () => {
     });
     await flushPromises();
     const rows = w.findAll('[data-test="relation-group"] li');
-    expect(rows.map((r) => r.find("a").text())).toEqual([
+    expect(rows.map((r) => r.find("a > span").text())).toEqual([
       "d1t1",
       "d1t2",
       "d2t1",

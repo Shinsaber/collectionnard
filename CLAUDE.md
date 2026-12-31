@@ -12,10 +12,10 @@ domaine.
 
 ## Documents de référence (à lire selon le besoin, ne pas tout charger d'office)
 
-La documentation vit dans `docs/`. À la racine ne restent que le README, `LICENSE` et ce fichier ; `server/CLAUDE.md` et
-`web/CLAUDE.md` sont lus à leur emplacement. Un nouveau document va dans `docs/`, avec une ligne dans le tableau du
-README et ici. Un document dit **l'état actuel** : l'histoire va dans `docs/versions.md`, une décision qui dure dans
-`docs/decisions.md`.
+La documentation vit dans `docs/`. À la racine ne restent que le README, `CHANGELOG.md`, `LICENSE` et ce fichier ;
+`server/CLAUDE.md` et `web/CLAUDE.md` sont lus à leur emplacement. Un nouveau document va dans `docs/`, avec une ligne
+dans le tableau du README et ici. Un document dit **l'état actuel** : l'histoire va dans `CHANGELOG.md`, une décision
+qui dure dans `docs/decisions.md`.
 
 | Fichier | Contenu |
 | --- | --- |
@@ -32,7 +32,7 @@ README et ici. Un document dit **l'état actuel** : l'histoire va dans `docs/ver
 | [docs/cadre-legal.md](docs/cadre-legal.md) | Instance publique : obligations, durées de conservation, ce qui reste avant d'ouvrir |
 | [docs/exploitation.md](docs/exploitation.md) | Exploitation : déploiement, sauvegardes, surveillance, mises à jour, réquisitions, violation de données |
 | [docs/modeles/](docs/modeles/) | Modèles des documents internes de l'exploitant, remplis hors du dépôt (`prive/`, ignoré par git) |
-| [docs/versions.md](docs/versions.md) | Journal des versions : l'histoire du projet s'y écrit, pas ici |
+| [CHANGELOG.md](CHANGELOG.md) | Journal des versions : l'histoire du projet s'y écrit, pas ici |
 | [docs/idées.md](docs/idées.md) | Pistes pour plus tard |
 
 Dans le code :
@@ -84,7 +84,7 @@ ne connaît pas), lue par `lib/schema.ts`, et documentée dans le README et `doc
 ## Stack
 
 Go 1.27 (chi 5.5, pgx 5.12, golang-jwt 5.3, santhosh-tekuri/jsonschema v5) · PostgreSQL 16 · Vue 3.5 + TypeScript 6 ·
-Element Plus 2 (MIT) + Tailwind 4 (plugin Vite, configuration dans `main.css`) · Cytoscape.js · Apache ECharts 6 ·
+Element Plus 2 (MIT) + Tailwind 4 (plugin Vite, configuration dans `main.css`) · Apache ECharts 6 ·
 tesseract.js 7 (lecture de texte) · Vite 8 · Docker Compose.
 
 ## Environnement : Nix
@@ -172,7 +172,7 @@ Production : README « Mise en production ».
      `web/CLAUDE.md` ce qui est accepté.
 
    La CI (`.github/workflows/ci.yml`) rejoue ces étapes.
-5. **Documentation** : une fonctionnalité livrée met à jour `docs/versions.md`, `docs/conception.md` § 8 et le document
+5. **Documentation** : une fonctionnalité livrée met à jour `CHANGELOG.md`, `docs/conception.md` § 8 et le document
    de son sujet, schémas mermaid compris. Une décision du mainteneur va dans `docs/decisions.md`, une fois, avec sa
    raison. Des commentaires du code citent « `docs/…` § N » et « décision N » : **ne renuméroter ni sections ni
    décisions**.
@@ -197,8 +197,9 @@ Production : README « Mise en production ».
 
 ## Où en est le projet
 
-**Version 1.0.0** (2026-12-28) : phases 1 à 8, puis remise à plat du socle. Elle part d'une base vide. Histoire :
-[docs/versions.md](docs/versions.md).
+**Version 1.1.0** (2026-12-31) : graphe redessiné, import externe corrigible, retours d'usage. La 1.0.0 (2026-12-28) a
+remis le socle à plat et part d'une base vide. Histoire :
+[CHANGELOG.md](CHANGELOG.md).
 
 Encore ouverts : [docs/decisions.md](docs/decisions.md) § 12 (vérifications à la main, reports) et
 [docs/cadre-legal.md](docs/cadre-legal.md) § 4 (avant d'ouvrir une instance au public).

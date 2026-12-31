@@ -1,17 +1,48 @@
 # Journal des versions
 
 Ce que chaque version a apporté, de la plus récente à la première. Les raisons des choix sont dans
-[decisions.md](decisions.md) ; le détail du code, dans l'historique git.
+[decisions.md](docs/decisions.md) ; le détail du code, dans l'historique git.
+
+## 1.1.0 — 2026-12-31
+
+- **Graphe d'un item** redessiné : couvertures, parents à gauche et enfants à droite, un panneau par relation, titres
+  lisibles sans tourner la tête. Un long panneau (les tomes d'une édition) se déplie à la demande. Survoler un item fait
+  ressortir ses relations ; son détail les liste toutes. Le graphe se parcourt au clavier, et ses boutons agrandissent,
+  montrent tout ou ramènent au point de départ.
+- **Liste des nœuds** : un parent éloigné n'est plus rangé à la profondeur 1.
+- **Import externe** :
+  - une simulation refusée dit ce qui bloque : l'item ou la relation en cause, la valeur refusée, et sa place dans le
+    graphe. Un élément se corrige ou se retire sur place, et la simulation se refait ;
+  - une simulation réussie montre dans le graphe ce qui sera importé, et ce que le catalogue a déjà. Une fiche s'y
+    corrige aussi ;
+  - « retour » du navigateur ramène à l'étape précédente, sélection gardée, au lieu de quitter la page ;
+  - un roman que Wikidata range au rang 0 de son cycle (un préquel) ne bloque plus l'import : il rejoint le cycle sans
+    rang.
+- **Catalogue** : sur téléphone, chaque carte a un menu « ⋮ » (graphe, modifier, supprimer) selon les droits. Un admin
+  supprime aussi un item depuis sa fiche, menu « Plus » ; la confirmation dit ce qui disparaît avec lui. Sur
+  un écran moyen, filtres ouverts, la corbeille du tableau ne sort plus du cadre.
+- **Propositions** : le relecteur voit dans le graphe où se rangent les items proposés, et les fiches du catalogue
+  auxquelles ils se relient. Les liens de cette page se touchent plus facilement sur téléphone, et ses
+  boutons y sont alignés ; sur un écran plus large, « Refuser » se tient à l'écart, à droite.
+- **Titre et type** : dans les listes, le type d'un item se lit toujours sous son titre, sans s'en écarter au toucher ;
+  le toucher ouvre aussi la fiche. Sur téléphone, les cartes d'une collection le montrent aussi.
+- **Boutons** : dans tout le site, une rangée de boutons qui passe à la ligne reste alignée, et l'écart entre deux
+  boutons est partout celui prévu.
+- **Menu** : un engrenage à côté du pseudo montre qu'il mène aux réglages du compte. Sur téléphone, les pages de la
+  feuille « Plus » tiennent dans une seule carte, comme l'administration, et son titre n'est plus rogné quand on la fait
+  défiler.
+- **API** : dans le rapport d'un import du catalogue, une relation refusée dit son type et les items qu'elle relie
+  (`errors[].relation`).
 
 ## 1.0.0 — 2026-12-28
 
 **Part d'une base vide** : le serveur refuse une base des versions 0.x, et leurs sauvegardes ne se restaurent pas
-([exploitation](exploitation.md), § 6).
+([exploitation](docs/exploitation.md), § 6).
 
 - **Types remis à plat** : vocabulaire commun à tous les domaines ; paquet `common` (univers, sagas, personnes,
   éditeurs, collections d'éditeur) ; toujours un tome pour un livre, même un roman ; numéro d'un épisode sur le lien,
   autres ordres d'épisodes ; formats multiples d'une édition musicale ou vidéo ; un seul type de jeu, avec ses
-  extensions et ses nouvelles versions ([domaines](domaines/commun.md)).
+  extensions et ses nouvelles versions ([domaines](docs/domaines/commun.md)).
 - **Livres** : plusieurs ISBN par tome et plusieurs langues par édition ; un tome et son collector comptent pour une
   place ; à l'import, le choix de l'œuvre de chaque édition et de l'univers.
 - **Collections** : ajout et actions groupés, regroupement par parent avec les manquants à compléter ou à souhaiter.
@@ -34,7 +65,7 @@ Ce que chaque version a apporté, de la plus récente à la première. Les raiso
   - un admin rétrogradé, désactivé ou supprimé perd ses invitations d'admin et ses liens de réinitialisation ; un nouveau
     mot de passe coupe aussi une session en cours de renouvellement ;
   - ce qu'un compte écrit ou demande est borné : taille et nombre des lots, imports, demandes aux sources externes
-    ([seuils](decisions.md#seuils-à-revoir-quand-linstance-grandit)). Une grosse collection s'importe bien plus vite, et
+    ([seuils](docs/decisions.md#seuils-à-revoir-quand-linstance-grandit)). Une grosse collection s'importe bien plus vite, et
     jusqu'à 20 Mio à travers nginx ;
   - la discussion d'une proposition est tracée et se lit par pages ; un texte trop long ou un numéro de page absurde ne
     provoque plus d'erreur du serveur ;
@@ -148,7 +179,7 @@ propositions et notifications. Fiche d'un item refondue pour la lisibilité.
 
 ## 0.2.0 — 2026-10-17
 
-**Sources externes** (Phase 3, [sources](sources-externes.md)) : domaines installables, connecteurs BD / Manga, romans,
+**Sources externes** (Phase 3, [sources](docs/sources-externes.md)) : domaines installables, connecteurs BD / Manga, romans,
 musique, films, séries et jeux vidéo.
 
 ## 0.1.0 — 2026-10-16

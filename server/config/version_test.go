@@ -16,7 +16,7 @@ func TestVersionIsTheSameEverywhere(t *testing.T) {
 		version *regexp.Regexp
 	}{
 		// First heading of the log: the version being prepared, or the last one published.
-		{"../../docs/versions.md", regexp.MustCompile(`(?m)^## (\d+\.\d+\.\d+) — `)},
+		{"../../CHANGELOG.md", regexp.MustCompile(`(?m)^## (\d+\.\d+\.\d+) — `)},
 		{"../../web/package.json", regexp.MustCompile(`(?m)^  "version": "([^"]+)"`)},
 		{"../../web/package-lock.json", regexp.MustCompile(`(?m)^  "version": "([^"]+)"`)},
 		{"../../web/package-lock.json", regexp.MustCompile(`(?m)^      "name": "collectionnard-web",\n      "version": "([^"]+)"`)},
@@ -35,7 +35,7 @@ func TestVersionIsTheSameEverywhere(t *testing.T) {
 			want = string(found[1])
 		}
 		if got := string(found[1]); got != want {
-			t.Errorf("%s: version %s, docs/versions.md says %s", source.path, got, want)
+			t.Errorf("%s: version %s, CHANGELOG.md says %s", source.path, got, want)
 		}
 	}
 }

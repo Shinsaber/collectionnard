@@ -156,6 +156,16 @@ func TestImportCatalog_ValidationErrors(t *testing.T) {
 		model.EntityItems:     "", // two item errors, checked below
 		model.EntityRelations: "source item type is not allowed",
 	}
+	// A refused relation says what it links, for the client to show it: its id alone means nothing before the import.
+	for _, e := range rep.Errors {
+		want := (*model.RelationEnds)(nil)
+		if e.Entity == model.EntityRelations {
+			want = &model.RelationEnds{RelationTypeID: rtEditeEn, SourceItemID: itemPilot, TargetItemID: itemDVD}
+		}
+		if (e.Relation == nil) != (want == nil) || (want != nil && *e.Relation != *want) {
+			t.Errorf("%s: ends %+v, want %+v", e.Entity, e.Relation, want)
+		}
+	}
 	itemErrors := 0
 	for _, e := range rep.Errors {
 		switch e.Entity {

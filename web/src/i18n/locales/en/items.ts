@@ -13,7 +13,9 @@ const en: typeof fr = {
     graph: "Graph",
     viewGraph: "View graph",
     typesUnavailable: "Types unavailable",
-    confirmDelete: "Delete “{label}”?",
+    confirmDelete:
+      "Delete “{label}”? Its relations and reviews are deleted too, and it is removed from every member’s collections. This cannot be undone.",
+    itemActions: "Actions on “{label}”",
     deleted: "Item deleted",
     count: "no results | {n} result | {n} results",
     empty: "No item matches these criteria.",
@@ -84,6 +86,7 @@ const en: typeof fr = {
     more: "More",
     moreActions: "More actions: edit, related items, graph, report",
     editItem: "Edit the record",
+    deleteItem: "Delete the record…",
   },
   gallery: {
     default: "default",

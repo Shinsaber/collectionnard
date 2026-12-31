@@ -50,6 +50,15 @@
           <i class="pi pi-clone mr-2" aria-hidden="true"></i>
           {{ t("merge.action") }}
         </ElDropdownItem>
+        <ElDropdownItem
+          v-if="auth.isAdmin"
+          command="delete"
+          class="text-danger!"
+          data-test="more-delete"
+        >
+          <i class="pi pi-trash mr-2" aria-hidden="true"></i>
+          {{ t("items.detail.deleteItem") }}
+        </ElDropdownItem>
       </ElDropdownMenu>
     </template>
   </ElDropdown>
@@ -75,6 +84,7 @@
 import { ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
+import { useItemDelete } from "@/composables/useItemDelete";
 import { useAuthStore } from "@/stores/auth";
 import NavIcon from "@/components/layout/NavIcon.vue";
 import TextProposalDialog from "@/components/proposals/TextProposalDialog.vue";
@@ -86,6 +96,7 @@ const emit = defineEmits<{ edit: []; merged: [] }>();
 const { t } = useI18n();
 const auth = useAuthStore();
 const router = useRouter();
+const deleteItem = useItemDelete();
 const reportOpen = ref(false);
 const recommendOpen = ref(false);
 const mergeOpen = ref(false);
@@ -96,12 +107,19 @@ function onMerged(keptId: string) {
   else router.replace(`/items/${keptId}`);
 }
 
+/** La fiche n'existe plus : le catalogue la remplace dans l'historique. */
+async function remove() {
+  if (await deleteItem(props.itemId, props.itemLabel)) router.replace("/items");
+}
+
 function onCommand(
-  cmd: "edit" | "related" | "graph" | "recommend" | "report" | "merge",
+  cmd:
+    "edit" | "related" | "graph" | "recommend" | "report" | "merge" | "delete",
 ) {
   if (cmd === "edit") emit("edit");
   else if (cmd === "recommend") recommendOpen.value = true;
   else if (cmd === "merge") mergeOpen.value = true;
+  else if (cmd === "delete") remove();
   else if (cmd === "related")
     router.push({ path: "/items", query: { related_to: props.itemId } });
   else if (cmd === "graph") router.push(`/items/${props.itemId}/graph`);

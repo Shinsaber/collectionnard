@@ -40,6 +40,11 @@ describe("LotCard", () => {
   it("montre l'item, ses exemplaires et les seuls attributs renseignés", () => {
     const w = mountCard();
     expect(w.text()).toContain("Tome 1");
+    // Retour du 2026-12-30 : le type aussi hors d'un groupe, dans le lien du titre, en haut de la carte.
+    expect(w.findAll("a > span").map((s) => s.text())).toEqual([
+      "Tome 1",
+      "Tome",
+    ]);
     expect(w.text()).toContain("2 exemplaires");
     expect(w.text()).toContain("État :");
     expect(w.text()).not.toContain("Prix");
@@ -48,7 +53,10 @@ describe("LotCard", () => {
 
   it("en ligne dans un groupe : type de l'item et bouton « Modifier » qui nomme le lot", async () => {
     const w = mountCard({ nested: true });
-    expect(w.text()).toContain("Tome");
+    expect(w.findAll("a > span").map((s) => s.text())).toEqual([
+      "Tome 1",
+      "Tome",
+    ]);
     const edit = w.get('[data-test="lot-edit"]');
     expect(edit.attributes("aria-label")).toContain("Tome 1");
     await edit.trigger("click");

@@ -8,6 +8,8 @@ import { mesurer } from "./mesures";
 import { axe } from "./axe";
 import {
   ouvrirApercu,
+  ouvrirErreurs,
+  ouvrirSimulation,
   ouvrirLimite,
   ouvrirOeuvre,
   ouvrirOeuvres,
@@ -62,6 +64,8 @@ const PAGES: Page[] = [
     compte: "shinsaber",
     rangees: ['[data-test="items-search-bar"]'],
   },
+  // Cartes du mobile avec leur menu « ⋮ » : seuls un admin et un contributeur l'ont.
+  { nom: "catalogue (admin)", chemin: () => "/items", compte: "admin" },
   { nom: "fiche", chemin: (d) => `/items/${d.itemId}`, compte: "shinsaber" },
   {
     // Un tome possédé du seed, avec son état, son prix et sa date.
@@ -348,6 +352,19 @@ const PAGES: Page[] = [
     ouvrir: ouvrirApercu,
   },
   {
+    // Ce qui bloque l'import, dans la liste et dans le graphe (version 1.1).
+    nom: "erreurs d'une simulation",
+    chemin: () => "/admin/external-import",
+    compte: "admin",
+    ouvrir: ouvrirErreurs,
+  },
+  {
+    nom: "simulation réussie",
+    chemin: () => "/admin/external-import",
+    compte: "admin",
+    ouvrir: ouvrirSimulation,
+  },
+  {
     nom: "œuvres trouvées",
     chemin: () => "/admin/external-import",
     compte: "admin",
@@ -382,6 +399,7 @@ const PAGES: Page[] = [
       ["prêts et cadeaux", "/loans", "shinsaber"],
       ["recommandations", "/recommendations", "shinsaber"],
       ["propositions", "/proposals", "shinsaber"],
+      ["proposition à relire", (d) => `/proposals/${d.proposalId}`, "admin"],
       ["statistiques", "/stats", "shinsaber"],
       ["profil", "/profile", "shinsaber"],
       ["profil, mes avis", "/profile?tab=reviews", "shinsaber"],
@@ -621,3 +639,41 @@ for (const p of PAGES) {
     });
   });
 }
+
+// Retour du mainteneur, 2026-12-30 : la marge d'Element Plus entre deux boutons décalait les lignes repliées.
+test.describe("boutons du relecteur", () => {
+  test.use({ storageState: session("admin") });
+
+  test("boutons du relecteur : chaque ligne repliée part du bord, « Refuser » à l'écart", async ({
+    page,
+  }, info) => {
+    await connecter(page, "admin");
+    await page.goto(`/proposals/${donnees().proposalId}`);
+    const accepter = page.locator('[data-test="proposal-accept"]');
+    await expect(accepter).toBeVisible({ timeout: 15_000 });
+    const departs = await accepter.evaluate((el) => {
+      const rangee = el.parentElement!;
+      const bord = rangee.getBoundingClientRect().left;
+      const lignes = new Map<number, number>();
+      for (const bouton of rangee.querySelectorAll(".el-button")) {
+        const { top, left } = bouton.getBoundingClientRect();
+        const ligne = Math.round(top);
+        const ecart = Math.round(left - bord);
+        lignes.set(ligne, Math.min(lignes.get(ligne) ?? ecart, ecart));
+      }
+      return [...lignes.values()];
+    });
+    expect(departs).toEqual(departs.map(() => 0));
+    // Écran large : « Refuser » se tient à l'écart, au bord droit.
+    const reste = await page
+      .locator('[data-test="proposal-reject"]')
+      .evaluate((el) =>
+        Math.round(
+          el.parentElement!.getBoundingClientRect().right -
+            el.getBoundingClientRect().right,
+        ),
+      );
+    if (info.project.name === "mobile") expect(reste).toBeGreaterThan(0);
+    else expect(reste).toBe(0);
+  });
+});

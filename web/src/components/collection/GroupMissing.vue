@@ -31,7 +31,6 @@
     <div class="flex flex-wrap gap-2">
       <ElButton
         v-if="completable.length"
-        class="ml-0!"
         data-test="group-complete"
         @click="openDialog(false)"
       >
@@ -40,7 +39,6 @@
       </ElButton>
       <ElButton
         v-if="!isReservable(collection.collection_type?.attributes_schema)"
-        class="ml-0!"
         data-test="group-wish"
         @click="openDialog(true)"
       >

@@ -8,6 +8,7 @@ import {
   test as setup,
   type APIRequestContext,
 } from "@playwright/test";
+import { freaksProposal } from "../tests/fixtures/freaks-proposal";
 import { AUTH_DIR, CLIENT, DATA_FILE, session, type Donnees } from "./donnees";
 
 const BREAKING_BAD = "e0000000-0000-0000-0000-000000000001";
@@ -73,9 +74,16 @@ setup(
       data: { id: string }[];
     };
     expect(items.data).toHaveLength(25);
-    for (const item of items.data)
+    // Un lot sur trois a des détails : cartes et lignes se contrôlent avec et sans.
+    for (const [n, item] of items.data.entries())
       await shinsaber.call("POST", `/collections/${collection.id}/items`, {
         item_id: item.id,
+        ...(n % 3 === 0 && {
+          attributes: {
+            condition: "very_good",
+            acquisition_date: "2024-05-02",
+          },
+        }),
       });
     await shinsaber.call("PUT", `/collections/${collection.id}`, {
       name: "Bibliothèque de contrôle",
@@ -183,6 +191,14 @@ setup(
       ground: "terms",
     });
 
+    // Une proposition de plusieurs items, dont un univers qui contient aussi une fiche du seed : graphe du relecteur.
+    const proposal = (await shinsaber.call("POST", "/proposals", {
+      kind: "catalog",
+      title: "Freaks' Squeele",
+      payload: freaksProposal(BREAKING_BAD),
+      submit: true,
+    })) as { id: string };
+
     // Parcours (Phase 8, lot 6) : des conditions d'utilisation à accepter à l'inscription, et une invitation pour le
     // membre qui s'inscrira. Publiées après les inscriptions de la préparation ; les comptes existants les acceptent
     // aussitôt, pour que les contrôles de mise en page n'arrivent pas sur l'écran d'acceptation.
@@ -206,6 +222,7 @@ setup(
       itemId: BREAKING_BAD,
       wishlistId: wishlist.id,
       hiddenReviewId,
+      proposalId: proposal.id,
       invitation: invitation.token,
     };
     writeFileSync(DATA_FILE, JSON.stringify(data, null, 2));

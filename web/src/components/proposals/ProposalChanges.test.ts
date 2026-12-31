@@ -11,6 +11,12 @@ vi.mock("@/api/client", () => ({
   extractApiError: () => ({ message: "" }),
 }));
 
+import { ROUGE } from "../../../tests/fixtures/freaks-plan";
+import {
+  freaksId,
+  freaksProposal,
+} from "../../../tests/fixtures/freaks-proposal";
+import ProposalGraph from "./ProposalGraph.vue";
 import ProposalChanges from "./ProposalChanges.vue";
 
 const volumeFixture = fixtures.find((f) => f.name === "Volume")!;
@@ -193,6 +199,25 @@ describe("ProposalChanges", () => {
     expect(
       document.body.querySelector('.el-dialog [role="alert"]')?.textContent,
     ).toBe("Renseignez au moins un de ces champs : Numéro, Titre");
+    w.unmount();
+  });
+
+  it("à plusieurs relations, le graphe mène au détail d'un item proposé ou à la fiche du catalogue", async () => {
+    expect(mountChanges().find('[data-test="proposal-graph"]').exists()).toBe(
+      false,
+    );
+    document.body.innerHTML = "";
+    const w = mountChanges({
+      payload: freaksProposal("e1"),
+      base: undefined,
+      linked: [{ id: "e1", item_type_id: volume.id, label: "Au catalogue" }],
+    });
+    const graph = w.getComponent(ProposalGraph);
+    graph.vm.$emit("open", freaksId(ROUGE));
+    expect(document.activeElement).toBe(entries(w)[2]!.element);
+    graph.vm.$emit("open", "e1");
+    await flushPromises();
+    expect(w.vm.$router.currentRoute.value.path).toBe("/items/e1");
     w.unmount();
   });
 });

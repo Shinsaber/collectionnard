@@ -1273,6 +1273,12 @@ export interface ImportError {
   index: number;
   id?: string;
   message: string;
+  /** Relation refusée d'un import du catalogue : ce qu'elle relie. */
+  relation?: {
+    relation_type_id: string;
+    source_item_id: string;
+    target_item_id: string;
+  };
 }
 
 /** Rapport de POST /import (200 si appliqué ou simulation sans erreur, 422 sinon). */

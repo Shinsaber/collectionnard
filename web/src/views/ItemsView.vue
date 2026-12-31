@@ -152,7 +152,7 @@ import { importExportApi, itemApi } from "@/api/client";
 import { useMetaTypes } from "@/stores/metaTypes";
 import { useAnnounce } from "@/composables/useAnnounce";
 import { useNotify } from "@/composables/useNotify";
-import { useConfirmDialog } from "@/composables/useConfirmDialog";
+import { useItemDelete } from "@/composables/useItemDelete";
 import { usePagination } from "@/composables/usePagination";
 import {
   MOBILE_QUERY,
@@ -194,9 +194,9 @@ const route = useRoute();
 const router = useRouter();
 const { t } = useI18n();
 const { lang } = useLang();
-const { notifyError, notifySuccess } = useNotify();
+const { notifyError } = useNotify();
 const { announce } = useAnnounce();
-const { confirm } = useConfirmDialog();
+const deleteItem = useItemDelete();
 const isWide = useMediaQuery(WIDE_QUERY);
 const isMobile = useMediaQuery(MOBILE_QUERY);
 
@@ -380,20 +380,6 @@ function openEdit(row: Item) {
 }
 
 async function confirmDelete(row: Item) {
-  const ok = await confirm({
-    message: t("items.list.confirmDelete", {
-      label: renderItemLabel(row, lang.value),
-    }),
-    confirmText: t("common.delete"),
-    danger: true,
-  });
-  if (!ok) return;
-  try {
-    await itemApi.delete(row.id);
-    notifySuccess(t("items.list.deleted"));
-    load();
-  } catch (e) {
-    notifyError(e);
-  }
+  if (await deleteItem(row.id, renderItemLabel(row, lang.value))) load();
 }
 </script>

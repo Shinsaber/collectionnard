@@ -65,7 +65,7 @@
               "
             />
           </div>
-          <div class="btn-row flex flex-wrap gap-2">
+          <div class="flex flex-wrap gap-2">
             <!-- Nommé par son compte, et occupé le temps de la requête : un double clic créait deux liens (audit U-048). -->
             <ElButton
               size="small"

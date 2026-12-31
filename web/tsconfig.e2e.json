@@ -24,6 +24,8 @@
     "e2e/**/*.ts",
     "playwright.config.ts",
     "tests/fixtures/freaks-plan.ts",
+    "tests/fixtures/freaks-proposal.ts",
+    "tests/fixtures/prequel-plan.ts",
     "src/api/types.ts"
   ]
 }

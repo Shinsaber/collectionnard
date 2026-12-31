@@ -1,7 +1,7 @@
 {
   "name": "collectionnard-web",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.1.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -28,7 +28,6 @@
     "axios": "^1.20.0",
     "barcode-detector": "^3.2.3",
     "cropperjs": "^2.3.1",
-    "cytoscape": "^3.34.3",
     "dompurify": "^3.4.17",
     "echarts": "6.1.0",
     "element-plus": "^2.14.7",
@@ -47,7 +46,6 @@
     "@playwright/test": "1.64.1",
     "@redocly/cli": "^2.62.1",
     "@tailwindcss/vite": "^4.3.3",
-    "@types/cytoscape": "^3.21.0",
     "@types/markdown-it": "^14.2.0",
     "@types/node": "^26.6.6",
     "@vitejs/plugin-vue": "^6.0.10",

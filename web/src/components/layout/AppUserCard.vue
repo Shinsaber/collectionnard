@@ -1,14 +1,14 @@
 <template>
   <div class="flex flex-col gap-3 rounded-xl bg-surface p-3 shadow-card">
-    <!-- Avatar et nom : mènent au profil (P4-0). -->
+    <!-- Avatar et nom : mènent au profil (P4-0). L'engrenage le dit : sans lui, personne ne pensait à cliquer. -->
     <RouterLink
       to="/profile"
-      class="flex items-center gap-3 rounded-lg"
-      :title="t('layout.profile')"
+      class="group -m-1.5 flex items-center gap-3 rounded-lg p-1.5 hover:bg-soft"
+      :title="t('layout.account')"
       data-test="user-card-profile"
     >
       <UserAvatar :user="auth.user" :size="36" />
-      <div class="flex min-w-0 flex-col">
+      <div class="flex min-w-0 flex-1 flex-col">
         <span class="truncate text-sm font-bold">{{
           auth.user?.display_name || auth.user?.username
         }}</span>
@@ -17,6 +17,11 @@
           >{{ t(`account.roles.${auth.user?.role ?? "user"}`) }}</span
         >
       </div>
+      <i
+        class="pi pi-cog shrink-0 text-muted group-hover:text-ink"
+        aria-hidden="true"
+        data-test="user-card-settings"
+      ></i>
     </RouterLink>
     <div class="grid grid-cols-2 gap-1.5" data-test="user-settings">
       <!-- Sélecteur de langue : liste extensible issue du registre `langs` -->

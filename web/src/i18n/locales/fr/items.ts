@@ -13,7 +13,9 @@ export default {
     graph: "Graphe",
     viewGraph: "Voir le graphe",
     typesUnavailable: "Types indisponibles",
-    confirmDelete: "Supprimer « {label} » ?",
+    confirmDelete:
+      "Supprimer « {label} » ? Ses relations et ses avis disparaissent aussi, et il est retiré des collections de tous les membres. Cette action est définitive.",
+    itemActions: "Actions sur « {label} »",
     deleted: "Item supprimé",
     count: "aucun résultat | {n} résultat | {n} résultats",
     empty: "Aucun item ne correspond à ces critères.",
@@ -88,6 +90,7 @@ export default {
     more: "Plus",
     moreActions: "Plus d'actions : modifier, items liés, graphe, signaler",
     editItem: "Modifier la fiche",
+    deleteItem: "Supprimer la fiche…",
   },
   // Galerie d'images (ItemGallery) — les noms de catégories restent des clés de schéma
   gallery: {

@@ -1,7 +1,8 @@
 // Import externe sans réseau (version 1.0, lot 8d) : les réponses des sources sont servies par le navigateur du test,
 // l'aperçu est celui des tests de montage (« Rouge », série dérivée de Freaks' Squeele).
 import type { Page } from "@playwright/test";
-import { COMIC, freaksPlan } from "../tests/fixtures/freaks-plan";
+import { COMIC, FREAKS, freaksPlan } from "../tests/fixtures/freaks-plan";
+import { prequelError, prequelPlan } from "../tests/fixtures/prequel-plan";
 
 /** Une œuvre trouvée et choisie. */
 export async function ouvrirOeuvres(page: Page): Promise<void> {
@@ -38,6 +39,64 @@ export async function ouvrirApercu(page: Page): Promise<void> {
   await ouvrirOeuvres(page);
   await page.getByRole("button", { name: "Aperçu de l'import" }).click();
   await page.locator('[data-test="external-plan"]').waitFor();
+}
+
+/** Une simulation refusée : la relation d'un préquel à son cycle, montrée dans le graphe. */
+export async function ouvrirErreurs(page: Page): Promise<void> {
+  await page.route("**/api/v1/external/bd-manga/preview", (r) =>
+    r.fulfill({ json: prequelPlan }),
+  );
+  await page.route("**/api/v1/external/bd-manga/import?*", (r) =>
+    r.fulfill({
+      status: 422,
+      json: {
+        dry_run: true,
+        applied: false,
+        counts: {
+          items: { created: 5, updated: 0, unchanged: 0 },
+          relations: { created: 3, updated: 0, unchanged: 0 },
+        },
+        errors: [prequelError],
+        item_ids: Object.fromEntries(
+          prequelPlan.nodes.map((n) => [n.key, n.key]),
+        ),
+      },
+    }),
+  );
+  await ouvrirOeuvres(page);
+  await page.getByRole("button", { name: "Aperçu de l'import" }).click();
+  await page.getByRole("button", { name: "Simuler" }).click();
+  await page.locator('[data-test="external-issues"]').waitFor();
+}
+
+/** Une simulation réussie : ce qui sera importé, dans le graphe. */
+export async function ouvrirSimulation(page: Page): Promise<void> {
+  const nodes = freaksPlan.nodes.map((n) =>
+    n.key === FREAKS
+      ? { ...n, status: "unchanged", existing_item_id: n.key }
+      : n,
+  );
+  await page.route("**/api/v1/external/bd-manga/preview", (r) =>
+    r.fulfill({ json: { ...freaksPlan, nodes } }),
+  );
+  await page.route("**/api/v1/external/bd-manga/import?*", (r) =>
+    r.fulfill({
+      json: {
+        dry_run: true,
+        applied: false,
+        counts: {
+          items: { created: 4, updated: 0, unchanged: 1 },
+          relations: { created: 4, updated: 0, unchanged: 0 },
+        },
+        errors: [],
+        item_ids: Object.fromEntries(nodes.map((n) => [n.key, n.key])),
+      },
+    }),
+  );
+  await ouvrirOeuvres(page);
+  await page.getByRole("button", { name: "Aperçu de l'import" }).click();
+  await page.getByRole("button", { name: "Simuler" }).click();
+  await page.locator('[data-test="external-overview"]').waitFor();
 }
 
 /** Puis l'œuvre de « Rouge », sur le choix d'une nouvelle œuvre. */

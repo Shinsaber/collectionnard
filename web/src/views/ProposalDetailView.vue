@@ -66,7 +66,7 @@
     <RouterLink
       v-if="proposal.item_id && proposal.kind !== 'catalog'"
       :to="`/items/${proposal.item_id}`"
-      class="font-semibold text-link"
+      class="inline-flex min-h-6 items-center pointer-coarse:min-h-11 self-start font-semibold text-link"
       >{{ t("history.otherItem") }}</RouterLink
     >
 
@@ -160,7 +160,7 @@
         <ElButton
           type="danger"
           plain
-          class="sm:ml-auto"
+          class="sm:ml-auto!"
           :loading="busy"
           data-test="proposal-reject"
           @click="decide('reject')"

@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createMemoryHistory, createRouter } from "vue-router";
 import { useAuthStore } from "@/stores/auth";
 import type { Role } from "@/api/types";
+import { expectAccessible } from "../../../tests/a11y";
 import AppMoreSheet from "./AppMoreSheet.vue";
 
 vi.mock("@/api/client", () => ({
@@ -95,6 +96,18 @@ describe("AppMoreSheet", () => {
       "/admin/images",
       "/admin/legal",
     ]);
+  });
+
+  // Retour du 2026-12-30 : une carte par page prenait trop de place.
+  it("range les pages dans une seule carte, comme l'administration", async () => {
+    await openSheet("admin");
+    const groups = [...sheet().querySelectorAll('[data-test="sheet-group"]')];
+    expect(groups.map((g) => g.querySelectorAll("a").length)).toEqual([7, 8]);
+    for (const g of groups)
+      expect(
+        new Set([...g.querySelectorAll("a")].map((a) => a.parentElement)).size,
+      ).toBe(1);
+    await expectAccessible(sheet(), "Feuille « Plus »");
   });
 
   it("un modérateur n'y trouve que la modération", async () => {

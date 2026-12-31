@@ -12,10 +12,19 @@
 //   - défilement d'un dialogue : quand la mesure se limite à un dialogue (`racine`), son corps ne défile pas en
 //     largeur : un choix radio qui ne passe pas à la ligne (U-011) ;
 //   - tronqué : les textes que la page désigne (`entiers`, sélecteurs) se lisent en entier, sans points de
-//     suspension ni débordement : le nom de l'expéditeur d'une demande d'ami (U-006).
+//     suspension ni débordement : le nom de l'expéditeur d'une demande d'ami (U-006) ;
+//   - décalé : dans une rangée flex, deux boutons voisins ne sont séparés que par `gap` : la marge de 12 px d'Element
+//     Plus s'y ajoutait, et décalait les lignes repliées (retour du mainteneur, 2026-12-30).
 
 export interface Ecart {
-  regle: "défilement" | "cible" | "masqué" | "focus" | "coupé" | "tronqué";
+  regle:
+    | "défilement"
+    | "cible"
+    | "masqué"
+    | "focus"
+    | "coupé"
+    | "tronqué"
+    | "décalé";
   /** Clé stable, celle de `connus.json` : règle et cible (rôle et nom accessible). */
   cle: string;
   detail: string;
@@ -252,6 +261,20 @@ export function mesurer({
       cle: `coupé · ${desc}${fois >= 3 ? " et semblables" : ""}`,
       detail: fois >= 3 ? `${detail}, ${fois} fois` : detail,
     });
+
+  const decales = new Set<Element>();
+  for (const el of racine.querySelectorAll(".el-button + .el-button")) {
+    const rangee = el.parentElement!;
+    if (decales.has(rangee) || !visible(el)) continue;
+    if (!getComputedStyle(rangee).display.endsWith("flex")) continue;
+    if (getComputedStyle(el).marginLeft !== "12px") continue;
+    decales.add(rangee);
+    ecarts.push({
+      regle: "décalé",
+      cle: `décalé · ${decrire(el, el)}`,
+      detail: "marge de 12 px en plus de l'écart de la rangée",
+    });
+  }
 
   for (const sel of entiers)
     for (const el of document.querySelectorAll(sel)) {

@@ -10,7 +10,7 @@ Il répond à la question « pourquoi est-ce ainsi ? ». Pour le reste :
 | Comment le système est-il fait ? | [conception.md](conception.md) |
 | Quels types, quels champs dans un domaine ? | [domaines/](domaines/) |
 | Que demande la loi à une instance publique ? | [cadre-legal.md](cadre-legal.md) |
-| Qu'a apporté chaque version ? | [versions.md](versions.md) |
+| Qu'a apporté chaque version ? | [CHANGELOG.md](../CHANGELOG.md) |
 | Quelles pistes pour plus tard ? | [idées.md](idées.md) |
 
 **Tenir ce document.** Une décision nouvelle s'ajoute à sa section, avec sa date si elle vient du mainteneur. Une
@@ -575,6 +575,11 @@ Citées dans le code comme « décision N de l'audit d'ergonomie ».
 - `ElSelect` et `ElInputNumber` gardent les attributs ARIA sur leur conteneur : `v-control-aria` les pose sur le champ.
 - Les petites variantes restent sous 44 px au toucher : un bloc de `main.css` les agrandit.
 - `ElImageViewer` hérite des couleurs du thème et laisse l'image sortir de l'écran : la visionneuse est maison.
+
+**Le graphe d'un item est dessiné en HTML et SVG, sans bibliothèque** (2026-12-30) : Cytoscape plaçait les nœuds au
+hasard d'une simulation et dessinait sur un canvas, hors de la charte et du clavier. Le sens des relations donne les
+colonnes, le nom d'une relation n'est écrit qu'une fois par panneau, et les fiches sont celles du site, couverture
+comprise. Pas de couleur par type : le type est écrit sur chaque fiche.
 
 **PrimeVue est remplacé par Element Plus** (MIT) : PrimeVue 5 et primeicons 8 sont passés sous une licence incompatible
 avec un projet open source. primeicons reste en 7.

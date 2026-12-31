@@ -5,12 +5,14 @@ import { useAuthStore } from "@/stores/auth";
 import ElementPlus from "element-plus";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { nextTick } from "vue";
+import type { Router } from "vue-router";
 import { useLang } from "@/composables/useLang";
 import type {
   ExternalEditionHit,
   ExternalImportReport,
   ExternalWorkHit,
 } from "@/api/types";
+import { testRouter } from "../../../tests/router";
 import fixtures from "../../../tests/fixtures/seed-schemas.json";
 import { dragonBallPlan, MANGA } from "../../../tests/fixtures/external-plan";
 import {
@@ -18,7 +20,13 @@ import {
   ROUGE,
   ROUGE_EDITION,
 } from "../../../tests/fixtures/freaks-plan";
+import {
+  prequelError,
+  prequelPlan,
+  SAGA,
+} from "../../../tests/fixtures/prequel-plan";
 import ExternalConnectorPicker from "@/components/external/ExternalConnectorPicker.vue";
+import ExternalIssues from "@/components/external/ExternalIssues.vue";
 import ExternalPlanView from "@/components/external/ExternalPlanView.vue";
 import BatchAddDialog from "@/components/collection/BatchAddDialog.vue";
 import ExternalImportView from "./ExternalImportView.vue";
@@ -44,21 +52,13 @@ const page = <T>(data: T[]) => ({
   per_page: 100,
   total_pages: 1,
 });
-// Pas de routeur monté : la page lit `?code=` / `?connector=` (M3) et pousse vers la fiche importée.
-/** Garde de sortie posée par la page (useLeaveGuard). */
-const leave = vi.hoisted(() => ({
-  guard: null as ((to: object, from: object) => Promise<boolean>) | null,
-}));
-vi.mock("vue-router", () => ({
-  useRoute: () => ({ query: {} }),
-  useRouter: () => ({
-    push: vi.fn(),
-    beforeEach: (guard: typeof leave.guard) => {
-      leave.guard = guard;
-      return () => undefined;
-    },
-  }),
-}));
+/** Routeur en mémoire : les étapes sont dans son historique. La page y arrive depuis le catalogue. */
+let router: Router;
+async function openPage() {
+  router = testRouter();
+  await router.push("/items");
+  await router.push("/admin/external-import");
+}
 vi.mock("@/api/client", () => ({
   externalApi: api,
   extractApiError: () => ({ message: "" }),
@@ -142,6 +142,7 @@ describe("ExternalImportView", () => {
       updated_at: "",
     };
     Object.values(api).forEach((m) => m.mockReset());
+    await openPage();
     await useLang().setLang("fr");
     await nextTick();
   });
@@ -157,13 +158,18 @@ describe("ExternalImportView", () => {
     );
     const w = mount(ExternalImportView, {
       global: {
-        plugins: [ElementPlus],
+        plugins: [ElementPlus, router],
         stubs: { RouterLink: true, BatchAddDialog: true },
       },
     });
     await flushPromises();
-    const go = () => leave.guard!({ path: "/items" }, { path: "/import" });
+    /** Quitte la page ; `true` si rien ne l'a retenue. */
+    const go = async () => {
+      await router.push("/items");
+      return router.currentRoute.value.path === "/items";
+    };
     expect(await go()).toBe(true); // rien de choisi : rien à perdre
+    await router.push("/admin/external-import");
 
     await w.findAll("input")[0]!.setValue("dragon ball");
     await w.findAll("form")[0]!.trigger("submit");
@@ -202,7 +208,7 @@ describe("ExternalImportView", () => {
     let answer = (_: object) => {};
     api.preview.mockReturnValue(new Promise((r) => (answer = r)));
     const w = mount(ExternalImportView, {
-      global: { plugins: [ElementPlus], stubs: { RouterLink: true } },
+      global: { plugins: [ElementPlus, router], stubs: { RouterLink: true } },
     });
     await flushPromises();
     const picker = w.getComponent(ExternalConnectorPicker);
@@ -230,7 +236,7 @@ describe("ExternalImportView", () => {
     );
     const w = mount(ExternalImportView, {
       global: {
-        plugins: [ElementPlus],
+        plugins: [ElementPlus, router],
         stubs: { RouterLink: true, BatchAddDialog: true },
       },
     });
@@ -292,6 +298,8 @@ describe("ExternalImportView", () => {
     expect(w.find('[data-test="import-report"]').text()).toContain(
       "Résultat de la simulation",
     );
+    // Rien ne bloque : le graphe dit ce qui sera importé, jusqu'à l'import.
+    expect(w.find('[data-test="external-overview"]').exists()).toBe(true);
 
     // 3. Import (confirmation acceptée) puis lien vers l'œuvre.
     await button(w, "Importer").trigger("click");
@@ -300,6 +308,7 @@ describe("ExternalImportView", () => {
     expect(w.find('[data-test="import-report"]').text()).toContain(
       "Résultat de l'import",
     );
+    expect(w.find('[data-test="external-overview"]').exists()).toBe(false);
     expect(w.html()).toContain("/items/e0000000-0000-0000-0000-000000000900");
     // Les items écrits s'ajoutent d'un coup à une collection (version 1.0, lot 5).
     await w.get('[data-test="external-collect"]').trigger("click");
@@ -326,7 +335,7 @@ describe("ExternalImportView", () => {
     api.searchEditions.mockResolvedValue([edition]);
     api.preview.mockResolvedValue(dragonBallPlan);
     const w = mount(ExternalImportView, {
-      global: { plugins: [ElementPlus], stubs: { RouterLink: true } },
+      global: { plugins: [ElementPlus, router], stubs: { RouterLink: true } },
       attachTo: document.body,
     });
     await flushPromises();
@@ -357,6 +366,94 @@ describe("ExternalImportView", () => {
     w.unmount();
   });
 
+  // Retour du mainteneur du 2026-12-30 : « retour » du navigateur quittait la page au lieu de revenir d'une étape.
+  it("« retour » du navigateur revient à l'étape précédente, sélection gardée", async () => {
+    api.searchWorks.mockResolvedValue([work]);
+    api.searchEditions.mockResolvedValue([edition]);
+    api.preview.mockResolvedValue(dragonBallPlan);
+    api.importSelection.mockImplementation(
+      async (_connector: string, _req: unknown, dryRun: boolean) =>
+        report(dryRun),
+    );
+    confirm.mockClear();
+    const w = mount(ExternalImportView, {
+      global: {
+        plugins: [ElementPlus, router],
+        stubs: { RouterLink: true, BatchAddDialog: true },
+      },
+    });
+    await flushPromises();
+    const step = () =>
+      /Étape \d/.exec(w.get('[data-test="step-title"]').text());
+    const back = async () => {
+      router.back();
+      await flushPromises();
+      return router.currentRoute.value.path;
+    };
+    await w.findAll("input")[0]!.setValue("dragon ball");
+    await w.findAll("form")[0]!.trigger("submit");
+    await flushPromises();
+    await w.get('[data-test="work-hits"] input[type="radio"]').setValue();
+    await flushPromises();
+    await button(w, "Aperçu").trigger("click");
+    await flushPromises();
+    await button(w, "Tout décocher").trigger("click");
+    await button(w, "Simuler").trigger("click");
+    await flushPromises();
+    expect(step()?.[0]).toBe("Étape 3");
+
+    expect(await back()).toBe("/admin/external-import");
+    expect(step()?.[0]).toBe("Étape 2");
+    expect(w.get('[data-test="plan-count"]').text()).toContain("4 / 7");
+    expect(await back()).toBe("/admin/external-import");
+    expect(step()?.[0]).toBe("Étape 1");
+    expect(w.findAll('[data-test="work-hits"] tbody tr')).toHaveLength(1);
+    expect(confirm).not.toHaveBeenCalled(); // rien n'est perdu : rien à demander
+
+    // « Suivant » du navigateur retrouve l'aperçu ; un choix changé depuis rend la simulation caduque.
+    router.forward();
+    await flushPromises();
+    expect(step()?.[0]).toBe("Étape 2");
+    await button(w, "Tout cocher").trigger("click");
+    router.forward();
+    await flushPromises();
+    expect(step()?.[0]).toBe("Étape 2");
+    w.unmount();
+  });
+
+  it("« retour » après l'import repart d'une recherche neuve", async () => {
+    api.searchWorks.mockResolvedValue([work]);
+    api.searchEditions.mockResolvedValue([]);
+    api.preview.mockResolvedValue(dragonBallPlan);
+    api.importSelection.mockImplementation(
+      async (_connector: string, _req: unknown, dryRun: boolean) =>
+        report(dryRun),
+    );
+    const w = mount(ExternalImportView, {
+      global: {
+        plugins: [ElementPlus, router],
+        stubs: { RouterLink: true, BatchAddDialog: true },
+      },
+    });
+    await flushPromises();
+    await w.findAll("input")[0]!.setValue("dragon ball");
+    await w.findAll("form")[0]!.trigger("submit");
+    await flushPromises();
+    await w.get('[data-test="work-hits"] input[type="radio"]').setValue();
+    await flushPromises();
+    for (const name of ["Aperçu", "Simuler", "Importer"]) {
+      await button(w, name).trigger("click");
+      await flushPromises();
+    }
+    expect(w.get('[data-test="step-title"]').text()).toContain("Étape 4");
+    router.back();
+    await flushPromises();
+    expect(router.currentRoute.value.fullPath).toBe("/admin/external-import");
+    expect(w.get('[data-test="step-title"]').text()).toContain("Étape 1");
+    expect(w.find('[data-test="work-hits"]').exists()).toBe(false);
+    w.unmount();
+  });
+
   it("par ISBN : affiche le tome trouvé dans son édition", async () => {
     api.searchEditions.mockResolvedValue([
       {
@@ -370,7 +467,7 @@ describe("ExternalImportView", () => {
       },
     ]);
     const w = mount(ExternalImportView, {
-      global: { plugins: [ElementPlus], stubs: { RouterLink: true } },
+      global: { plugins: [ElementPlus, router], stubs: { RouterLink: true } },
     });
     await flushPromises();
     const form = w.findAll("form")[1]!;
@@ -417,7 +514,7 @@ describe("ExternalImportView", () => {
       },
     ]);
     const w = mount(ExternalImportView, {
-      global: { plugins: [ElementPlus], stubs: { RouterLink: true } },
+      global: { plugins: [ElementPlus, router], stubs: { RouterLink: true } },
     });
     await flushPromises();
     await w.get('input[type="radio"][value="music"]').setValue();
@@ -443,7 +540,7 @@ describe("ExternalImportView", () => {
   it("des sources qui ne se chargent pas : l'échec est dit, « Réessayer » recharge", async () => {
     api.connectors.mockRejectedValueOnce(new Error("réseau"));
     const w = mount(ExternalImportView, {
-      global: { plugins: [ElementPlus] },
+      global: { plugins: [ElementPlus, router] },
       attachTo: document.body,
     });
     await flushPromises();
@@ -470,6 +567,7 @@ describe("ExternalImportView — corrections avant la simulation", () => {
       updated_at: "",
     };
     Object.values(api).forEach((m) => m.mockReset());
+    await openPage();
     await useLang().setLang("fr");
     await nextTick();
   });
@@ -481,7 +579,7 @@ describe("ExternalImportView — corrections avant la simulation", () => {
     api.importSelection.mockResolvedValue(report(true));
     const w = mount(ExternalImportView, {
       global: {
-        plugins: [ElementPlus],
+        plugins: [ElementPlus, router],
         stubs: {
           RouterLink: true,
           // ElDialog se téléporte dans <body> : rendu en place pour le test.
@@ -542,7 +640,7 @@ describe("ExternalImportView — corrections avant la simulation", () => {
     api.preview.mockResolvedValue(without);
     const w = mount(ExternalImportView, {
       global: {
-        plugins: [ElementPlus],
+        plugins: [ElementPlus, router],
         stubs: { RouterLink: true, BatchAddDialog: true },
       },
     });
@@ -586,5 +684,68 @@ describe("ExternalImportView — corrections avant la simulation", () => {
     expect(api.importSelection.mock.calls[0]![1]).not.toHaveProperty(
       "universe",
     );
+  });
+
+  // Retour du mainteneur du 2026-12-30 : une relation refusée se lève sans repartir de la recherche.
+  it("une simulation refusée se corrige sur place, et se refait", async () => {
+    api.searchWorks.mockResolvedValue([work]);
+    api.searchEditions.mockResolvedValue([]);
+    api.preview.mockResolvedValue(prequelPlan);
+    const ids = Object.fromEntries(
+      prequelPlan.nodes.map((n) => [n.key, n.key]),
+    );
+    const failed = {
+      ...report(true),
+      errors: [prequelError],
+      item_ids: ids,
+    };
+    api.importSelection.mockResolvedValue(failed);
+    const w = mount(ExternalImportView, {
+      global: { plugins: [ElementPlus, router], stubs: { RouterLink: true } },
+      attachTo: document.body,
+    });
+    await flushPromises();
+    await w.findAll("input")[0]!.setValue("préquel");
+    await w.findAll("form")[0]!.trigger("submit");
+    await flushPromises();
+    await w.get('[data-test="work-hits"] input[type="radio"]').setValue();
+    await flushPromises();
+    for (const name of ["Aperçu", "Simuler"]) {
+      await button(w, name).trigger("click");
+      await flushPromises();
+    }
+    const step = () => w.get('[data-test="step-title"]').text();
+    const sent = () => api.importSelection.mock.calls.slice(-1)[0]![1];
+    expect(w.findAll("button").some((b) => b.text() === "Importer")).toBe(
+      false,
+    );
+    expect(w.find('[data-test="import-errors"]').exists()).toBe(false);
+
+    // Corrigé : la simulation repart avec la correction, sans quitter l'étape.
+    const issues = () => w.getComponent(ExternalIssues);
+    issues().vm.$emit("save", SAGA, { title: { fr: "Cycle" } });
+    await flushPromises();
+    expect(sent().overrides).toEqual({ [SAGA]: { title: { fr: "Cycle" } } });
+    issues().vm.$emit("restore", SAGA);
+    await flushPromises();
+    expect(sent().overrides).toEqual({});
+    expect(step()).toContain("Étape 3");
+
+    // Saga laissée de côté : plus d'erreur, l'import s'ouvre.
+    api.importSelection.mockResolvedValue({ ...report(true), item_ids: ids });
+    await w.findAll('[data-test="issue-exclude"]')[0]!.trigger("click");
+    await flushPromises();
+    expect(sent().selected).not.toContain(SAGA);
+    expect(step()).toContain("Étape 3");
+    expect(document.activeElement?.tagName).toBe("H2");
+    expect(w.findComponent(ExternalIssues).exists()).toBe(false);
+    expect(button(w, "Importer").exists()).toBe(true);
+
+    // Le bouton « Retour » et celui du navigateur mènent au même endroit, choix compris.
+    await button(w, "Retour").trigger("click");
+    await flushPromises();
+    expect(step()).toContain("Étape 2");
+    expect(w.get('[data-test="plan-count"]').text()).toContain("4 / 5");
+    w.unmount();
   });
 });

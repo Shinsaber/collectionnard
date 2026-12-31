@@ -88,7 +88,7 @@ des champs, sans connaître le type. Le serveur valide de nouveau tout ce qu'il 
 | `components/collection/` | Collections et lots : ajout, actions groupées, regroupement par parent |
 | `components/external/` | Import depuis les sources externes |
 | `components/admin/` | Listes et éditeur de méta-types, rapport d'un paquet de domaine (`DomainReport`) |
-| `components/graph/` | Graphe d'un item : dialogue d'un nœud, liste des nœuds (`GraphNodeList`) |
+| `components/graph/` | Graphe d'un item : dessin (`GraphCanvas`, `GraphCard`), détail d'un nœud, liste des nœuds (`GraphNodeList`) |
 | `components/review/`, `moderation/`, `proposals/` | Avis, commentaires, articles ; modération ; propositions des membres |
 | `components/account/`, `sharing/`, `loans/`, `gifts/` | Compte et amis ; partage ; prêts ; cadeaux réservés |
 | `components/legal/`, `stats/`, `offline/` | Textes légaux ; statistiques ; consultation hors ligne |
@@ -121,6 +121,8 @@ des champs, sans connaître le type. Le serveur valide de nouveau tout ce qu'il 
 | Relations d'une fiche | `useItemRelations`, `useRelationActions`, `useSubRelations`, `useParts` |
 | Chargement d'un bloc (attente, échec) | `useLoad`, avec `common/LoadError` |
 | Demandes concurrentes, seule la dernière compte | compris dans `useLoad` et `usePagination` ; sinon `useLatest` |
+| Étapes d'une page dans l'historique du navigateur | `useStepHistory` |
+| Graphe d'un item : textes, zoom et déplacement | `useGraphLabels`, `useZoomCanvas` |
 | Lots d'une collection | `useCollectionLots`, `useGrouping`, `useLotSelection` |
 
 ## 4. Données, API et session
@@ -242,6 +244,9 @@ des champs, sans connaître le type. Le serveur valide de nouveau tout ce qu'il 
   (`lib/overlayBack.ts`, installé avant `createWebHistory`). Rien à faire pour `ElDialog`, `ElMessageBox` et
   `ElDrawer` ; une fenêtre maison marque son bouton de `data-overlay-close`. Pendant la question de `useLeaveGuard`, une
   navigation attend déjà : un retour ferme la question, et aucune entrée d'historique ne s'ajoute (Q-039).
+- **Étapes d'une page** : `useStepHistory` donne à chacune son entrée d'historique (`?step=`), pour que « retour »
+  ramène à la précédente. L'adresse ne porte que le nom de l'étape ; ce qu'elle montre doit encore être à jour
+  (`reachable`), sinon la page s'arrête avant.
 - Un `watch` sur plusieurs valeurs prend un **tableau de sources** : `watch([() => a, () => b])`. `watch(() => [a, b])`
   rend un tableau neuf à chaque rendu du parent et relit pour rien.
 
@@ -277,6 +282,8 @@ des champs, sans connaître le type. Le serveur valide de nouveau tout ce qu'il 
 - Pagination serveur : `ElPagination` et `pag.goToPage(p)` (garde G11).
 - `ElPopover` transmet `role` et `aria-label`, mais ni `focus-on-show` ni `trapping` : gérer le focus du panneau dans le
   composant, comme `NotificationBell`.
+- Boutons voisins : une rangée `flex` et son `gap`. `main.css` y retire la marge d'Element Plus ; un bouton poussé à
+  droite après un autre bouton prend `ml-auto!`.
 - Pas de nombre à flèches empilées (`controls-position="right"`) : elles font 15 px de haut.
 - Une étiquette à retirer est un `RemovableTag` (vrai bouton nommé, U-062) ; dans un sélecteur multiple, `SelectTags`.
 
@@ -320,8 +327,8 @@ des champs, sans connaître le type. Le serveur valide de nouveau tout ce qu'il 
   (U-046).
 - **Mouvement** : `main.css` coupe transitions (0 s, jamais 0,01 ms, U-076) et animations sous `prefers-reduced-motion`.
   En JavaScript (défilement, graphiques, graphe), interroger `prefersReducedMotion()` (U-057).
-- **Dessins** : un graphique a son résumé et ses valeurs dans un tableau replié (U-037) ; le graphe Cytoscape a sa liste
-  de nœuds `GraphNodeList`, seule accessible au clavier et au lecteur d'écran (U-033).
+- **Dessins** : un graphique a son résumé et ses valeurs dans un tableau replié (U-037) ; les fiches du graphe
+  sont des boutons, et la liste `GraphNodeList` donne tous les nœuds, repliés compris (U-033).
 
 ## 10. Langues
 
@@ -341,6 +348,7 @@ des champs, sans connaître le type. Le serveur valide de nouveau tout ce qu'il 
 
 ### Catalogue et fiche d'un item
 
+- Dans une liste, le type d'un item se lit **sous** son titre. `item/ItemTitle` les tient dans un seul lien.
 - L'URL du catalogue reprend les paramètres de `GET /items` (`lib/itemSearch.ts`). `UnlistedToggle` montre les types
   masqués par défaut (`x-unlisted`), dans la seule liste sans recherche ni filtre.
 - Les relations de la fiche sont paginées par l'API (100 par page). L'appartenance (« tome 3 de… ») se lit à part, par
@@ -349,7 +357,8 @@ des champs, sans connaître le type. Le serveur valide de nouveau tout ce qu'il 
 - `ItemHistoryCard` montre les versions et leurs différences (`lib/history.ts`), et permet de revenir à l'une d'elles.
 - L'ancienne adresse d'une fiche fusionnée mène à la fiche gardée (`mergedInto`).
 - `ItemEditDialog` signale les doublons (`x-identifier`) au premier clic, enregistre au second ; en mode `propose`, il
-  envoie une proposition. Fusion et charge des propositions : `lib/proposals.ts`.
+  envoie une proposition. Fusion et charge des propositions : `lib/proposals.ts`. `ProposalGraph`
+  (`lib/proposalGraph.ts`) montre une proposition de plusieurs relations dans `GraphCanvas`.
 
 ### Collections, lots, prêts et cadeaux
 
@@ -372,6 +381,11 @@ des champs, sans connaître le type. Le serveur valide de nouveau tout ce qu'il 
 - `lib/externalPlan.ts` lit l'aperçu. Le `role` d'un nœud est le vocabulaire du connecteur, jamais un ItemType.
 - Changer l'œuvre d'une édition ou l'univers refait l'aperçu et garde les choix (`usePlacements`, `keepSelection`).
 - Une correction passe par `DynamicForm` et part dans `overrides`.
+- Simulation réussie : `ExternalOverview` montre l'import depuis l'item d'où l'on en voit le plus (`overviewRoot`).
+  `ExternalPlanGraph`, commun aux deux cas, porte le graphe et la correction d'une fiche.
+- Simulation refusée : `ExternalIssues` dit chaque cause dans la langue du lecteur (`useFieldErrors`, à défaut le message
+  du serveur) et la montre dans `GraphCanvas` (`marks`). `lib/externalIssues.ts` rattache les id du rapport aux nœuds ;
+  les relations d'un item nouveau refusé ne comptent pas comme des erreurs à part.
 - Textes propres à un connecteur : `admin.external.connectors.<id>.*`.
 - Changer de source demande confirmation si un travail serait perdu (U-060).
 
@@ -411,6 +425,15 @@ des champs, sans connaître le type. Le serveur valide de nouveau tout ce qu'il 
 
 - `StatsChart` dessine par ECharts, en SVG, avec les jetons `--c-*`. Ne **jamais** l'importer de façon statique depuis
   une vue chargée au démarrage : ECharts pèse environ 190 ko compressé. Passer par `defineAsyncComponent`.
+
+### Graphe d'un item
+
+- `lib/graphLayout.ts` place tout, sans DOM : une colonne par profondeur (parents à gauche, enfants à droite), un
+  panneau par relation et par item de rattachement. Les tailles des fiches y sont fixées : changer celle de
+  `GraphCard` se fait là.
+- Un item n'a qu'une fiche, rangée de préférence par une relation `x-completeness` ; ses autres relations sont en
+  pointillés, et le détail du nœud les dit toutes en mots.
+- Le déplacement est le défilement du navigateur (`useZoomCanvas`) : le focus amène une fiche dans la vue sans code.
 
 ## 12. Images, scanner et lecture de texte
 
@@ -508,7 +531,7 @@ npx prettier --write tests/fixtures/seed-schemas.json
 ### Couverture
 
 - Planchers dans `../scripts/coverage-floors.mjs`, en instructions / branches / fonctions / lignes : ensemble
-  88 / 85 / 79 / 89 %, `src/lib/**` 94 / 91 / 96 / 96 %. Ils ne baissent pas sans décision du mainteneur.
+  88 / 87 / 81 / 89 %, `src/lib/**` 96 / 91 / 96 / 96 %. Ils ne baissent pas sans décision du mainteneur.
 - `npm run test:coverage` les vérifie, puis lance le cliquet : une mesure qui dépasse son plancher de 2 points échoue.
   Le relever à l'entier sous la mesure, dans le même commit (Q-027).
 - Le fournisseur est **istanbul** : v8 compte pour zéro les fichiers qu'aucun test ne charge.

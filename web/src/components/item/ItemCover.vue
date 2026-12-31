@@ -34,7 +34,10 @@ import type { Item } from "@/api/types";
 
 const props = withDefaults(
   defineProps<{
-    item: Item;
+    /** Item, ou nœud d'un graphe complété du schéma de son type. */
+    item: Pick<Item, "attributes"> & {
+      item_type?: { attributes_schema?: unknown } | null;
+    };
     label: string;
     width?: number;
     ratio?: string;

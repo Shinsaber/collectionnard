@@ -16,7 +16,7 @@ La documentation est dans [docs/](docs/) ; la section [Documentation](#documenta
 | **Base de données** | PostgreSQL | 16 |
 | **Frontend** | Vue 3 + TypeScript | 3.5 / 6.0 |
 | **UI** | Element Plus (MIT) + Tailwind CSS (plugin Vite), du mobile au bureau | 2.14 / 4.3 |
-| **Graphes** | Cytoscape.js | 3.35 |
+| **Graphes** | HTML et SVG, sans bibliothèque | — |
 | **Statistiques** | Apache ECharts (Apache 2.0, chargé à la demande) | 6.1 |
 | **Build** | Vite (Rolldown) + vue-tsc 3, Pinia 4, vue-router 5 | 8.3 |
 | **Déploiement** | Docker Compose | 4 services |
@@ -310,7 +310,7 @@ mettre à jour. Cette mise à jour **fusionne** : les types modifiés sur l'inst
 | [docs/exploitation.md](docs/exploitation.md) | Exploitation d'une instance publique : TLS, sauvegardes, surveillance, mises à jour, réquisitions, violation de données |
 | [docs/modeles/](docs/modeles/) | Modèles des documents internes de l'exploitant (registres, réponses, notifications), à remplir hors du dépôt |
 | [docs/tests.md](docs/tests.md) | Politique de tests : niveaux, planchers de couverture, tests de non-régression, tests de garde |
-| [docs/versions.md](docs/versions.md) | Journal des versions : ce que chaque version a apporté |
+| [CHANGELOG.md](CHANGELOG.md) | Journal des versions : ce que chaque version a apporté |
 | [docs/idées.md](docs/idées.md) | Pistes pour plus tard |
 | [api/openapi.yaml](api/openapi.yaml) | Spécification OpenAPI 3.1, **source de vérité de l'API** |
 | [db/migrations/001_init.sql](db/migrations/001_init.sql) | Schéma de la base de données, commenté |
@@ -323,6 +323,7 @@ mettre à jour. Cette mise à jour **fusionne** : les types modifiés sur l'inst
 ```
 collectionnard/
 ├── README.md               # Ce fichier
+├── CHANGELOG.md            # Journal des versions
 ├── LICENSE                 # MIT
 ├── CLAUDE.md               # Contexte et règles de travail pour Claude Code
 ├── docs/
@@ -340,7 +341,6 @@ collectionnard/
 │   ├── exploitation.md     # Exploitation d'une instance publique
 │   ├── modeles/            # Modèles des documents internes de l'exploitant
 │   ├── tests.md            # Politique de tests
-│   ├── versions.md         # Journal des versions
 │   └── idées.md            # Pistes pour plus tard
 ├── docker-compose.yml      # Développement : images construites sur place, données de démonstration
 ├── docker-compose.prod.yml # Production : images de ghcr.io, sans seed

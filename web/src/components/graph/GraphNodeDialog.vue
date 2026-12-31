@@ -29,6 +29,36 @@
           <dd>{{ attr.text }}</dd>
         </div>
       </dl>
+
+      <section v-if="links?.length" data-test="graph-node-links">
+        <h3
+          class="mb-2 font-mono text-[11px] font-medium uppercase tracking-wider text-muted"
+        >
+          {{ t("graph.nodeDialog.relations") }}
+        </h3>
+        <ul class="flex flex-col gap-1.5 text-sm">
+          <li v-for="link in links" :key="link.key" class="flex gap-2">
+            <i
+              class="pi mt-1 text-xs text-muted"
+              :class="link.outgoing ? 'pi-arrow-right' : 'pi-arrow-left'"
+              aria-hidden="true"
+            ></i>
+            <span class="sr-only">{{
+              link.outgoing
+                ? t("items.relations.fromHere")
+                : t("items.relations.toHere")
+            }}</span>
+            {{ " " }}
+            <span class="min-w-0">
+              <span class="text-muted">{{ link.relation }}</span>
+              {{ " " }}<span class="font-semibold">{{ link.title }}</span>
+              <span v-if="link.details" class="text-muted">
+                · {{ link.details }}</span
+              >
+            </span>
+          </li>
+        </ul>
+      </section>
     </div>
 
     <template #footer>
@@ -55,6 +85,7 @@ import {
   orderedKeys,
   type Schema,
 } from "@/lib/schema";
+import type { NodeLink } from "@/composables/useGraphLabels";
 import type { GraphNode } from "@/api/types";
 
 // Détail d'un nœud du graphe : image par défaut et attributs (hors galeries),
@@ -65,6 +96,8 @@ const props = defineProps<{
   schema: Schema | undefined;
   title: string;
   typeLabel?: string;
+  /** Relations du nœud avec les autres nœuds du graphe, toutes, même celles que le dessin ne nomme pas. */
+  links?: NodeLink[];
 }>();
 
 defineEmits<{

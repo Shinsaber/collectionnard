@@ -3,11 +3,20 @@
     <h2 class="text-lg font-extrabold tracking-tight">
       {{ t("proposals.changes") }}
     </h2>
-    <ul class="flex flex-col gap-2.5">
+    <!-- Une seule relation se lit aussi bien dans la liste. -->
+    <ProposalGraph
+      v-if="(payload.relations?.length ?? 0) > 1"
+      :payload="payload"
+      :base="base"
+      :linked="linked"
+      @open="open"
+    />
+    <ul ref="entries" class="flex flex-col gap-2.5">
       <li
         v-for="(it, idx) in payload.items ?? []"
         :key="it.id"
-        class="flex flex-col gap-2 rounded-2xl bg-surface p-4 shadow-card"
+        tabindex="-1"
+        class="flex scroll-mt-20 flex-col gap-2 rounded-2xl bg-surface p-4 shadow-card"
         data-test="proposal-item"
       >
         <div class="flex flex-wrap items-center gap-2">
@@ -23,7 +32,7 @@
           <RouterLink
             v-if="base?.items?.[it.id]"
             :to="`/items/${it.id}`"
-            class="font-bold text-link"
+            class="inline-flex min-h-6 items-center pointer-coarse:min-h-11 font-bold text-link"
             >{{ label(it) }}</RouterLink
           >
           <span v-else class="font-bold">{{ label(it) }}</span>
@@ -106,9 +115,11 @@
 // départ, étiquettes comprises), relations ; correction d'un item avant envoi (auteur) ou avant acceptation (modérateur).
 import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
+import { useRouter } from "vue-router";
 import { useLang } from "@/composables/useLang";
 import { useCloseGuard } from "@/composables/useCloseGuard";
 import { useDirty } from "@/composables/useDirty";
+import { prefersReducedMotion } from "@/composables/useMediaQuery";
 import { useMetaTypes } from "@/stores/metaTypes";
 import {
   fieldLabel,
@@ -120,6 +131,7 @@ import {
 import { changedFields } from "@/lib/history";
 import { tagsChange } from "@/lib/proposals";
 import DynamicForm from "@/components/common/DynamicForm.vue";
+import ProposalGraph from "./ProposalGraph.vue";
 import ProposalRelations from "./ProposalRelations.vue";
 import type {
   PayloadItem,
@@ -138,6 +150,7 @@ const emit = defineEmits<{ "update:payload": [value: ProposalPayload] }>();
 const { t } = useI18n();
 const { lang } = useLang();
 const metaTypes = useMetaTypes();
+const router = useRouter();
 
 function typeOf(id: string) {
   return metaTypes.itemTypes.find((it) => it.id === id);
@@ -160,6 +173,19 @@ function list(names: string[]): string {
 function show(it: PayloadItem, key: string, v: unknown): string {
   if (v === undefined || v === null) return "—";
   return fieldValue(schemaOf(it), key, v, lang.value) || "—";
+}
+
+// ── Fiche du graphe : le détail de l'item proposé, plus bas ; sinon sa page au catalogue ──
+const entries = ref<HTMLElement | null>(null);
+function open(id: string) {
+  const idx = (props.payload.items ?? []).findIndex((it) => it.id === id);
+  if (idx < 0) return void router.push(`/items/${id}`);
+  const entry = entries.value!.children[idx] as HTMLElement;
+  entry.focus({ preventScroll: true });
+  entry.scrollIntoView?.({
+    behavior: prefersReducedMotion() ? "auto" : "smooth",
+    block: "start",
+  });
 }
 
 const dialog = ref(false);

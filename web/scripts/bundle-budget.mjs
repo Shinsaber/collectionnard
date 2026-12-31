@@ -14,7 +14,7 @@ import { uncachedChunks } from "./precache-ignores.mjs";
 const KIB = 1024;
 /**
  * Plafonds : une mesure plus une marge. Précache abaissé de 4 100 à 3 000 KiB le 2026-12-27 (2 855 KiB mesurés, sans
- * les gros morceaux inutiles hors ligne) : ECharts ou Cytoscape revenus le dépasseraient. Chargement initial resserré
+ * les gros morceaux inutiles hors ligne) : ECharts revenu le dépasserait. Chargement initial resserré
  * le 2026-12-22 (252 KiB, catalogues des langues autres que le français chargés à la demande, audit Q-032) : le
  * catalogue anglais (≈ 21 KiB) revenu au démarrage le dépasserait.
  */

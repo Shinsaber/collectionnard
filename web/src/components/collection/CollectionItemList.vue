@@ -56,18 +56,18 @@
         <ElTableColumn :label="t('collections.detail.item')" min-width="240">
           <template #default="{ row }">
             <div class="flex flex-col gap-0.5 py-1">
-              <RouterLink
-                v-if="linkItems"
-                :to="`/items/${(row as CollectionItem).item_id}`"
-                class="flex items-center text-[15px] font-bold text-ink hover:text-link pointer-coarse:min-h-11"
-                >{{ labelOf(row as CollectionItem) }}</RouterLink
-              >
-              <span v-else class="text-[15px] font-bold text-ink">{{
-                labelOf(row as CollectionItem)
-              }}</span>
-              <span class="font-mono text-xs uppercase text-muted">{{
-                typeTitle((row as CollectionItem).item?.item_type, lang) || "?"
-              }}</span>
+              <ItemTitle
+                :to="
+                  linkItems
+                    ? `/items/${(row as CollectionItem).item_id}`
+                    : undefined
+                "
+                :label="labelOf(row as CollectionItem)"
+                :type="
+                  typeTitle((row as CollectionItem).item?.item_type, lang) ||
+                  '?'
+                "
+              />
               <LoanFlag :lot="row as CollectionItem" />
               <GivenGiftsBlock
                 v-if="(row as CollectionItem).gifts?.length"
@@ -213,6 +213,7 @@ import {
   typeTitle,
   type Schema,
 } from "@/lib/schema";
+import ItemTitle from "@/components/item/ItemTitle.vue";
 import ItemCover from "@/components/item/ItemCover.vue";
 import GalleryThumbs from "@/components/common/GalleryThumbs.vue";
 import LoanFlag from "./LoanFlag.vue";

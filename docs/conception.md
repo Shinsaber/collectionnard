@@ -305,7 +305,7 @@ d'exemplaires comprises. Piste si nécessaire : servir les photos des exemplaire
   texte.
 - **Le graphe se parcourt en largeur**, borné par `GRAPH_MAX_NODES`, une profondeur maximale et un délai.
 - Un `statement_timeout` protège le pool de connexions.
-- **Côté navigateur**, les bibliothèques lourdes (graphe, graphiques, scanner, lecture de texte) se chargent à la
+- **Côté navigateur**, les bibliothèques lourdes (graphiques, scanner, lecture de texte) se chargent à la
   demande, sous un budget contrôlé par la CI.
 - _Piste_ : des vues matérialisées par ItemType, si des requêtes fréquentes l'exigent.
 
@@ -318,7 +318,7 @@ d'exemplaires comprises. Piste si nécessaire : servir les photos des exemplaire
 | **Catalogue** | Recherche plein texte sans accents, filtres et tris déduits du schéma, graphe des relations, étiquettes, historique et retour à une version, fusion de doublons |
 | **Collections** | Lots avec quantité, ajout et actions groupés, regroupement par parent avec les manquants, statistiques et complétude |
 | **Import et export** | Catalogue en JSON (tout ou rien, avec simulation), collection en JSON ou CSV, items d'un type en CSV. L'import CSV n'existe pas |
-| **Sources externes** | Six connecteurs : BD et manga, romans, films, séries, musique, jeux vidéo |
+| **Sources externes** | Six connecteurs : BD et manga, romans, films, séries, musique, jeux vidéo ; ce qui bloque un import se voit et se corrige dans le graphe des relations |
 | **Contributions** | Propositions modérées, signalement d'une fiche, notifications |
 | **Partage** | Profils et collections visibles par niveau, liens de partage révocables, champs sensibles retirés |
 | **Avis** | Note globale ou par critère, texte en Markdown restreint, commentaires, réactions, articles |
@@ -331,7 +331,7 @@ d'exemplaires comprises. Piste si nécessaire : servir les photos des exemplaire
 
 ## 8. Phases de développement
 
-Le projet avance par lots. L'apport de chaque version est dans [versions.md](versions.md).
+Le projet avance par lots. L'apport de chaque version est dans [CHANGELOG.md](../CHANGELOG.md).
 
 | Phase | Version | État |
 | --- | --- | --- |
@@ -344,6 +344,7 @@ Le projet avance par lots. L'apport de chaque version est dans [versions.md](ver
 | 7 — Exemplaires, amis, prêts, cadeaux | 0.7.0 | livrée |
 | 8 — Ouverture au public | 0.9.0 | livrée |
 | Version 1.0 — Remise à plat du socle | 1.0.0 | livrée |
+| Version 1.1 — Graphe redessiné, import externe corrigible, retours d'usage | 1.1.0 | livrée |
 
 ### Ensuite
 
@@ -365,7 +366,8 @@ Les versions exactes sont dans `server/go.mod`, `web/package.json` et `flake.nix
 | Base de données | PostgreSQL 16, migrations tern | |
 | Frontend | Vue 3, TypeScript, Pinia, vue-router, vue-i18n | |
 | Interface | Element Plus (MIT), Tailwind CSS 4 | Identité « Étiquette » : Schibsted Grotesk, IBM Plex Mono |
-| Graphe, graphiques | Cytoscape.js, Apache ECharts | Chargés à la demande |
+| Graphe | HTML et SVG | Mise en page maison, aux couleurs du site |
+| Graphiques | Apache ECharts | Chargé à la demande |
 | Mobile | vite-plugin-pwa, cropperjs, barcode-detector et zxing-wasm, tesseract.js | Servis par l'application |
 | Build | Vite, vue-tsc | |
 | Déploiement | Docker Compose : postgres, migrate, server, web | Exemple à adapter ([exploitation.md](exploitation.md)) |
