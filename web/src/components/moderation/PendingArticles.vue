@@ -18,20 +18,17 @@
       class="flex flex-col gap-2 rounded-2xl bg-bar p-4 outline-none"
       data-test="pending-article"
     >
-      <RouterLink
-        v-if="a.item"
-        :to="`/items/${a.item_id}`"
-        class="font-bold text-link"
-        >{{ itemLabel(a.item, lang) }}</RouterLink
-      >
+      <TextLink v-if="a.item" :to="`/items/${a.item_id}`" class="font-bold">{{
+        itemLabel(a.item, lang)
+      }}</TextLink>
       <div class="flex flex-col gap-1 rounded-2xl bg-surface p-4 shadow-card">
         <span class="font-bold">{{ a.title }}</span>
-        <a
+        <TextLink
           :href="a.url"
           target="_blank"
           rel="nofollow ugc noopener noreferrer"
-          class="break-all font-mono text-xs text-link"
-          >{{ a.url }}</a
+          class="break-all font-mono text-xs"
+          >{{ a.url }}</TextLink
         >
         <p v-if="a.message" class="whitespace-pre-line text-sm">
           {{ a.message }}
@@ -70,6 +67,7 @@
 </template>
 
 <script setup lang="ts">
+import TextLink from "@/components/common/TextLink.vue";
 // Articles en attente de validation (I-3), contenu de l'onglet « Articles à valider » de la page Modération :
 // publier se confirme, refuser demande un motif montré à l'auteur. La liste est paginée (audit Q-020) ; `total`
 // remonte à la vue, qui l'affiche dans le libellé de l'onglet.

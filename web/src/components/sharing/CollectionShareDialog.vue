@@ -13,16 +13,16 @@
         <p class="text-xs text-muted">
           {{ t("sharing.share.visibilityHelp") }}
         </p>
-        <RouterLink
+        <TextLink
           v-if="collection.visibility !== 'private'"
           :to="`/c/${collection.id}`"
           target="_blank"
-          class="text-sm font-semibold text-link"
+          class="text-sm font-semibold"
           data-test="public-page"
         >
-          <i class="pi pi-external-link mr-1 text-xs" aria-hidden="true"></i>
+          <i class="pi pi-external-link text-xs" aria-hidden="true"></i>
           {{ t("sharing.share.openPublic") }}
-        </RouterLink>
+        </TextLink>
       </section>
 
       <section class="flex flex-col gap-2" data-test="hidden-fields">
@@ -80,6 +80,7 @@
 </template>
 
 <script setup lang="ts">
+import TextLink from "@/components/common/TextLink.vue";
 // Partage d'une de mes collections (P4-2) : visibilité, champs cachés aux autres lecteurs
 // (défaut du type `x-private`, ou choix propre à la collection), liens de partage.
 import { computed, ref, watch } from "vue";

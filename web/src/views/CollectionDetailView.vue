@@ -7,13 +7,11 @@
     class="max-md:pb-[calc(2.5rem+env(safe-area-inset-bottom))]"
     data-test="collection-page"
   >
-    <RouterLink
+    <BackLink
       to="/collections"
-      class="mb-4 inline-flex items-center gap-1.5 text-sm font-semibold text-link pointer-coarse:min-h-11"
-    >
-      <i class="pi pi-arrow-left text-xs" aria-hidden="true"></i>
-      {{ t("layout.nav.collections") }}
-    </RouterLink>
+      :label="t('layout.nav.collections')"
+      class="mb-4"
+    />
 
     <PageHeader :title="collection.name" :meta="countLabel">
       <template #subtitle>
@@ -177,6 +175,7 @@
 import { ref, computed, defineAsyncComponent, onMounted } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
+import BackLink from "@/components/common/BackLink.vue";
 import { collectionApi, importExportApi, statsApi } from "@/api/client";
 import { useLang } from "@/composables/useLang";
 import { usePageTitle } from "@/composables/usePageTitle";

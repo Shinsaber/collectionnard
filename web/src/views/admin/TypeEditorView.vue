@@ -9,13 +9,7 @@
     @retry="load"
   />
   <div v-else>
-    <RouterLink
-      :to="back"
-      class="mb-4 inline-flex items-center gap-1.5 text-sm font-semibold text-link pointer-coarse:min-h-11"
-    >
-      <i class="pi pi-arrow-left text-xs" aria-hidden="true"></i>
-      {{ t(cfg.listTitleKey) }}
-    </RouterLink>
+    <BackLink :to="back" :label="t(cfg.listTitleKey)" class="mb-4" />
 
     <PageHeader :eyebrow="eyebrow" :title="title">
       <template #actions>
@@ -92,6 +86,7 @@
 import { computed, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
+import BackLink from "@/components/common/BackLink.vue";
 import { useLoad } from "@/composables/useLoad";
 import { useNotify } from "@/composables/useNotify";
 import { useLeaveGuard } from "@/composables/useLeaveGuard";

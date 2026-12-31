@@ -6,12 +6,9 @@
   >
     <ItemLine :item="gift.item" :to="`/items/${gift.item_id}`">
       <span class="text-sm">
-        <RouterLink
-          v-if="gift.owner"
-          :to="`/u/${gift.owner.username}`"
-          class="text-link"
-          >{{ t("gifts.for", { name: personName(gift.owner) }) }}</RouterLink
-        >
+        <TextLink v-if="gift.owner" :to="`/u/${gift.owner.username}`">{{
+          t("gifts.for", { name: personName(gift.owner) })
+        }}</TextLink>
         <span v-if="gift.quantity > 1" class="font-mono text-xs text-muted">
           · ×{{ gift.quantity }}</span
         >
@@ -92,6 +89,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
+import TextLink from "@/components/common/TextLink.vue";
 import { giftApi } from "@/api/client";
 import { useConfirmDialog } from "@/composables/useConfirmDialog";
 import { useLang } from "@/composables/useLang";

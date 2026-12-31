@@ -76,11 +76,11 @@
             {{ t("history.revert") }}
           </ElButton>
         </div>
-        <RouterLink
+        <TextLink
           v-if="e.relation"
           :to="`/items/${otherEnd(e)}`"
-          class="text-sm text-link"
-          >{{ t("history.otherItem") }}</RouterLink
+          class="text-sm"
+          >{{ t("history.otherItem") }}</TextLink
         >
         <p v-if="e.type_change" class="text-sm" data-test="type-change">
           <span class="text-muted">{{ t("history.type") }}</span>
@@ -123,6 +123,7 @@
 </template>
 
 <script setup lang="ts">
+import TextLink from "@/components/common/TextLink.vue";
 // Historique d'un item (P4-3a) : ses versions et celles de ses relations, auteur (selon la
 // visibilité actuelle de son profil, calculée par le serveur), origine, différences champ par
 // champ ; retour à une version pour les admins et contributeurs.

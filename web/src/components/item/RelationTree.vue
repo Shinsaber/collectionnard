@@ -198,9 +198,9 @@
               class="py-1 text-xs"
               data-test="sub-relations-more"
             >
-              <RouterLink :to="`/items/${linkedId(rel)}`" class="text-link">{{
+              <TextLink :to="`/items/${linkedId(rel)}`">{{
                 t("items.relations.more", { n: more[rel.id] })
-              }}</RouterLink>
+              }}</TextLink>
             </p>
           </div>
         </li>
@@ -212,6 +212,7 @@
 <script setup lang="ts">
 import { ref, computed, watch } from "vue";
 import { useI18n } from "vue-i18n";
+import TextLink from "@/components/common/TextLink.vue";
 import { itemApi } from "@/api/client";
 import { useLang } from "@/composables/useLang";
 import { useLatest } from "@/composables/useLatest";

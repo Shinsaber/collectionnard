@@ -4,13 +4,13 @@
     data-test="article-card"
   >
     <header class="flex flex-wrap items-center gap-x-3 gap-y-1">
-      <a
+      <TextLink
         :href="article.url"
         target="_blank"
         rel="nofollow ugc noopener noreferrer"
-        class="text-[17px] font-bold text-link hover:underline"
+        class="text-[17px] font-bold hover:underline"
         data-test="article-link"
-        >{{ article.title }}</a
+        >{{ article.title }}</TextLink
       >
       <span class="font-mono text-[11px] text-muted">{{ host }}</span>
       <span
@@ -118,6 +118,7 @@
 </template>
 
 <script setup lang="ts">
+import TextLink from "@/components/common/TextLink.vue";
 // Un article partagé sur une fiche (I-3) : lien externe marqué comme contenu d'utilisateur, jamais récupéré
 // par le serveur. Son auteur voit son état (en attente, refusé, masqué) et le motif.
 import { computed, ref } from "vue";

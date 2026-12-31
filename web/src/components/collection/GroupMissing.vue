@@ -15,11 +15,9 @@
         :key="m!.id"
         class="min-w-0"
       >
-        <RouterLink
-          :to="`/items/${m!.id}`"
-          class="inline-flex min-h-6 items-center break-words text-link pointer-coarse:min-h-11"
-          >{{ m!.label }}</RouterLink
-        >
+        <TextLink :to="`/items/${m!.id}`" class="[overflow-wrap:anywhere]">{{
+          m!.label
+        }}</TextLink>
         <span v-if="others.length" class="text-muted">
           {{ t("groups.versions", others.length + 1) }}</span
         >
@@ -64,6 +62,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
+import TextLink from "@/components/common/TextLink.vue";
 import { ownedAmong, useParts } from "@/composables/useParts";
 import { missingPlaces, type BatchCandidate } from "@/lib/batch";
 import { acceptsType } from "@/lib/collections";

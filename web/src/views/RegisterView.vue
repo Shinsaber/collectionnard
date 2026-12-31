@@ -46,11 +46,9 @@
       <PasswordFields v-model="password" />
       <ElCheckbox v-if="terms" v-model="accepted" data-test="accept-terms">
         {{ acceptParts[0]
-        }}<RouterLink
-          :to="legalPath('terms')"
-          target="_blank"
-          class="text-link underline"
-          >{{ t("legal.register.link") }}</RouterLink
+        }}<TextLink :to="legalPath('terms')" target="_blank" underline inline>{{
+          t("legal.register.link")
+        }}</TextLink
         >{{ acceptParts[1] }}
       </ElCheckbox>
       <!-- Audit C-029 : la copie hors ligne se demande ; la case n'est jamais cochée d'avance. -->
@@ -87,6 +85,7 @@
 </template>
 
 <script setup lang="ts">
+import TextLink from "@/components/common/TextLink.vue";
 // Création d'un compte depuis un lien d'invitation (/register?token=…), puis connexion (P4-0).
 import { computed, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";

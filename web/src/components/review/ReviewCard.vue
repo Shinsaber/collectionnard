@@ -47,10 +47,11 @@
       data-test="review-context"
     >
       {{ t("reviews.contextOf", { label: contextLabelText }) }}
-      <RouterLink
+      <TextLink
         :to="`/items/${review.context_item.id}`"
-        class="font-semibold text-link"
-        >{{ itemLabel(review.context_item, lang) }}</RouterLink
+        inline
+        class="font-semibold"
+        >{{ itemLabel(review.context_item, lang) }}</TextLink
       >
     </p>
 
@@ -163,6 +164,7 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
+import TextLink from "@/components/common/TextLink.vue";
 import { useLang } from "@/composables/useLang";
 import { LANG_FLAGS, LANG_NAMES, isLang, DEFAULT_LANG } from "@/i18n/langs";
 import { fieldLabel, itemLabel, type Schema } from "@/lib/schema";

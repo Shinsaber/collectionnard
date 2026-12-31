@@ -78,12 +78,12 @@
           t("notices.goodFaith")
         }}</ElCheckbox>
         <p class="text-sm text-muted">
-          <a
+          <TextLink
             href="https://www.internet-signalement.gouv.fr"
             target="_blank"
             rel="noopener noreferrer"
-            class="inline-flex min-h-6 items-center text-link underline pointer-coarse:min-h-11"
-            >{{ t("notices.pharos") }}</a
+            underline
+            >{{ t("notices.pharos") }}</TextLink
           >
         </p>
         <ElAlert
@@ -129,6 +129,7 @@
 import { computed, nextTick, reactive, ref, useId } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute } from "vue-router";
+import TextLink from "@/components/common/TextLink.vue";
 import { extractApiError, noticeApi } from "@/api/client";
 import type { NoticeCategory } from "@/api/types";
 import { useDirty } from "@/composables/useDirty";

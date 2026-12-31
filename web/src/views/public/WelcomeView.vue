@@ -40,17 +40,16 @@
 
     <p class="text-sm text-muted" data-test="welcome-privacy">
       {{ t("welcome.privacy") }}
-      <RouterLink
-        to="/legal/privacy"
-        class="inline-flex min-h-6 items-center text-link underline pointer-coarse:min-h-11"
-        >{{ t("welcome.privacyLink") }}</RouterLink
-      >
+      <TextLink to="/legal/privacy" underline>{{
+        t("welcome.privacyLink")
+      }}</TextLink>
     </p>
   </article>
 </template>
 
 <script setup lang="ts">
 import { useI18n } from "vue-i18n";
+import TextLink from "@/components/common/TextLink.vue";
 import AppLogo from "@/components/layout/AppLogo.vue";
 
 const FEATURES = ["catalogue", "copies", "friends", "reviews"] as const;

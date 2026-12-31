@@ -59,17 +59,17 @@
     >
       <LoadError v-if="loadError" :error="loadError" @retry="load" />
       <template v-else>
-        <RouterLink
+        <TextLink
           v-if="parent && linkItems"
           :to="`/items/${parent.id}`"
           :aria-label="
             t('common.labelled', { label: t('groups.open'), value: label })
           "
-          class="inline-flex items-center gap-1.5 self-start text-sm font-semibold text-link pointer-coarse:min-h-11"
+          class="self-start text-sm font-semibold"
         >
           {{ t("groups.open") }}
           <i class="pi pi-arrow-right text-xs" aria-hidden="true"></i>
-        </RouterLink>
+        </TextLink>
         <CollectionItemList
           v-bind="$attrs"
           nested
@@ -103,6 +103,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, useId, watch } from "vue";
 import { useI18n } from "vue-i18n";
+import TextLink from "@/components/common/TextLink.vue";
 import { useLang } from "@/composables/useLang";
 import { usePagination } from "@/composables/usePagination";
 import { itemLabel, type Schema } from "@/lib/schema";

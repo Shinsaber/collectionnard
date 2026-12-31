@@ -10,11 +10,11 @@
       <p class="text-sm text-muted">{{ t("proposals.conflicts.help") }}</p>
     </div>
     <div v-for="c in conflicts" :key="c.id" class="flex flex-col gap-2">
-      <RouterLink
+      <TextLink
         v-if="c.kind === 'item'"
         :to="`/items/${c.id}`"
-        class="font-bold text-link"
-        >{{ labelOf(c) }}</RouterLink
+        class="font-bold"
+        >{{ labelOf(c) }}</TextLink
       >
       <span v-if="!c.current" class="text-sm text-danger">{{
         t("proposals.conflicts.deleted")
@@ -69,6 +69,7 @@
 </template>
 
 <script setup lang="ts">
+import TextLink from "@/components/common/TextLink.vue";
 // Conflits à trois volets d'une proposition (P4-3b) : pour chaque champ changé des deux côtés depuis la
 // soumission, le modérateur garde la valeur actuelle ou la proposée (fusion : lib/proposals.ts).
 import { useId } from "vue";

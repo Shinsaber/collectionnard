@@ -11,6 +11,7 @@ import {
   lineCount,
   literalStorageNames,
   handmadeItemLine,
+  handmadeLinks,
   rowSelectingTables,
   sameJson,
   storageAccesses,
@@ -552,6 +553,38 @@ describe("G20 — un item dans une liste", () => {
     expect(handmadeItemLine("<ItemCover /><ItemTitle />")).toBe(false);
     expect(handmadeItemLine("<ItemCover /><ItemLine />")).toBe(false);
     expect(handmadeItemLine("<!-- <ItemCover /> -->")).toBe(false);
+  });
+});
+
+describe("G21 — un lien d'action", () => {
+  // Chaque page écrivait sa zone de toucher, ou l'oubliait : 24 px au lieu de 44 dans la modération, l'historique…
+  it("passe par TextLink, ou BackLink pour un retour", () => {
+    const found = [...appCode].flatMap(([path, code]) =>
+      path.endsWith(".vue") && path !== "src/components/common/TextLink.vue"
+        ? handmadeLinks(code).map((line) => `${path}:${line}`)
+        : [],
+    );
+    expect(
+      found,
+      "G21 — un lien à la couleur des liens se compose par common/TextLink (web/CLAUDE.md, « Accessibilité »)",
+    ).toEqual([]);
+  });
+
+  it("reconnaît un lien fait à la main", () => {
+    expect(handmadeLinks('<a href="/x" class="text-link">x</a>')).toEqual([1]);
+    expect(
+      handmadeLinks(
+        '\n<button :a="b > c" class="font-bold text-link">x</button>',
+      ),
+    ).toEqual([2]);
+    expect(
+      handmadeLinks(
+        '<TextLink to="/x" /><a class="hover:text-link" /><summary class="text-link" />',
+      ),
+    ).toEqual([]);
+    expect(
+      handmadeLinks('<button class="flex h-13 justify-center text-link" />'),
+    ).toEqual([]);
   });
 });
 

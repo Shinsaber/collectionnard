@@ -29,11 +29,11 @@
             }}
             · {{ typeTitle(typeOf(it.item_type_id), lang) }}</span
           >
-          <RouterLink
+          <TextLink
             v-if="base?.items?.[it.id]"
             :to="`/items/${it.id}`"
-            class="inline-flex min-h-6 items-center pointer-coarse:min-h-11 font-bold text-link"
-            >{{ label(it) }}</RouterLink
+            class="font-bold"
+            >{{ label(it) }}</TextLink
           >
           <span v-else class="font-bold">{{ label(it) }}</span>
           <ElButton
@@ -111,6 +111,7 @@
 </template>
 
 <script setup lang="ts">
+import TextLink from "@/components/common/TextLink.vue";
 // Changements d'une proposition `catalog` : items créés ou modifiés (différences avec l'instantané de
 // départ, étiquettes comprises), relations ; correction d'un item avant envoi (auteur) ou avant acceptation (modérateur).
 import { computed, ref } from "vue";

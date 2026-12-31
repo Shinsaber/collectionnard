@@ -45,10 +45,10 @@
               class="flex flex-col gap-1"
             >
               <div class="flex items-baseline justify-between gap-3">
-                <RouterLink
+                <TextLink
                   :to="`/collections/${c.id}`"
-                  class="min-w-0 truncate font-semibold text-link pointer-coarse:py-2.5"
-                  >{{ c.name }}</RouterLink
+                  class="min-w-0 font-semibold"
+                  ><span class="truncate">{{ c.name }}</span></TextLink
                 >
                 <span class="shrink-0 font-mono text-xs text-muted"
                   >{{ collectionTypeTitle(c.collection_type_id) }} ·
@@ -86,6 +86,7 @@
 </template>
 
 <script setup lang="ts">
+import TextLink from "@/components/common/TextLink.vue";
 // Statistiques de toutes mes collections (P4-1) ; le détail est dans l'onglet de chaque collection.
 import { computed, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";

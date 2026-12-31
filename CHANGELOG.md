@@ -8,6 +8,8 @@ Ce que chaque version a apporté, de la plus récente à la première. Les raiso
 - **Listes d'items** : une seule présentation partout (vignette, titre, type dessous). Les prêts, les cadeaux reçus et
   les recommandations montrent maintenant le type, et leurs titres se touchent plus facilement sur téléphone. Un titre
   long passe à la ligne au lieu d'être coupé.
+- **Liens** : ils se touchent plus facilement sur téléphone et tablette dans tout le site (modération, historique,
+  partage, statistiques, sources et licences…).
 
 ## 1.1.0 — 2026-12-31
 

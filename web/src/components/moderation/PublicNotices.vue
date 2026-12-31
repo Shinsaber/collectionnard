@@ -27,17 +27,18 @@
             t("notices.moderation.received", { date: day(n.created_at) })
           }}</span>
         </div>
-        <a
+        <TextLink
           :href="n.url"
           target="_blank"
           rel="noopener noreferrer"
-          class="text-link underline [overflow-wrap:anywhere]"
+          underline
+          class="[overflow-wrap:anywhere]"
           >{{
             t("common.labelled", {
               label: t("notices.moderation.openPage"),
               value: n.url,
             })
-          }}</a
+          }}</TextLink
         >
         <p class="whitespace-pre-line">{{ n.explanation }}</p>
         <p class="text-sm text-muted">
@@ -105,6 +106,7 @@
 <script setup lang="ts">
 import { onMounted, reactive, ref, useId, watch } from "vue";
 import { useI18n } from "vue-i18n";
+import TextLink from "@/components/common/TextLink.vue";
 import { noticeApi } from "@/api/client";
 import type { Notice, NoticeDecision } from "@/api/types";
 import { useAnnounce } from "@/composables/useAnnounce";

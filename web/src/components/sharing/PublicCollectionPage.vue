@@ -26,9 +26,9 @@
             class="rounded-full bg-tint px-2.5 py-0.5 font-mono text-[11px] uppercase text-tint-ink"
             >{{ typeTitle(collection.collection_type, lang) || "?" }}</span
           >
-          <RouterLink
+          <TextLink
             :to="`/u/${collection.owner.username}`"
-            class="flex items-center gap-1.5 text-sm font-semibold text-link pointer-coarse:min-h-11"
+            class="text-sm font-semibold"
             data-test="public-owner"
           >
             <UserAvatar :user="collection.owner" :size="22" />
@@ -38,7 +38,7 @@
                   collection.owner.display_name || collection.owner.username,
               })
             }}
-          </RouterLink>
+          </TextLink>
           <p v-if="collection.description" class="text-[15px] text-muted">
             {{ collection.description }}
           </p>
@@ -100,6 +100,7 @@
 </template>
 
 <script setup lang="ts">
+import TextLink from "@/components/common/TextLink.vue";
 // Collection lue par un autre que son propriétaire (P4-2), en lecture seule : page publique
 // ou lien de partage selon les fonctions de chargement. Les champs cachés sont déjà retirés
 // par le serveur (schéma et attributs) : rien n'est filtré ici.

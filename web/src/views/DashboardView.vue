@@ -59,10 +59,8 @@
             <h2 class="text-lg font-extrabold tracking-tight lg:text-xl">
               {{ t("dashboard.recent") }}
             </h2>
-            <RouterLink
-              to="/items"
-              class="inline-flex items-center text-sm font-semibold text-link pointer-coarse:min-h-11"
-              >{{ t("dashboard.seeCatalog") }} →</RouterLink
+            <TextLink to="/items" class="text-sm font-semibold"
+              >{{ t("dashboard.seeCatalog") }} →</TextLink
             >
           </div>
           <AppSpinner v-if="recent.loading" />
@@ -120,10 +118,8 @@
             <h2 class="text-lg font-extrabold tracking-tight lg:text-xl">
               {{ t("dashboard.myCollections") }}
             </h2>
-            <RouterLink
-              to="/collections"
-              class="inline-flex items-center text-sm font-semibold text-link pointer-coarse:min-h-11 pointer-coarse:min-w-11"
-              >{{ t("dashboard.seeCollections") }} →</RouterLink
+            <TextLink to="/collections" class="text-sm font-semibold"
+              >{{ t("dashboard.seeCollections") }} →</TextLink
             >
           </div>
           <AppSpinner v-if="collections.loading" />
@@ -215,6 +211,7 @@
 import { computed, onMounted, ref, shallowReactive } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
+import TextLink from "@/components/common/TextLink.vue";
 import { collectionApi, itemApi, statsApi } from "@/api/client";
 import { useAuthStore } from "@/stores/auth";
 import { useLang } from "@/composables/useLang";

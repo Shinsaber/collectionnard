@@ -317,6 +317,8 @@ des champs, sans connaître le type. Le serveur valide de nouveau tout ce qu'il 
   `label for` relié à chaque champ (`useId()`).
 - Un nom accessible commence par le texte visible et nomme l'objet d'un bouton répété (« Simuler : Livres », U-048).
 - **Cibles** : 44 px au toucher, 24 px à la souris. Le bloc `@media (pointer: coarse)` de `main.css` règle Element Plus.
+  Un lien d'action est un `common/TextLink` (page, adresse ou bouton), un retour en haut de page un `common/BackLink` :
+  la zone est comprise ; `inline` pour un lien au milieu d'une phrase (garde G21).
   Une cible maison prend `pointer-coarse:size-11` ou `pointer-coarse:min-h-11`, jamais un agrandissement sous `md`
   seul : une tablette en paysage est tactile. Champ, sélecteur et bouton d'une même rangée ont la même hauteur.
 - **Contrastes** : un couple de jetons ajouté se déclare dans `../tests/contrast-pairs.json` (garde G10).
@@ -556,6 +558,7 @@ entrée inutile ou sans raison fait échouer le garde ; en ajouter une est une d
 | G18 | Un dialogue de saisie porte `:before-close` | aucune |
 | G19 | Un formulaire de page avec une zone de texte appelle `useLeaveGuard` | aucune |
 | G20 | Une `ItemCover` va avec `ItemLine` ou `ItemTitle` | `item-lines.json` |
+| G21 | Un lien à la couleur des liens passe par `TextLink` ou `BackLink` | aucune |
 | Watch | Plusieurs sources d'un `watch` passent en tableau (C-036) | aucune |
 | Deux-points | « libellé : valeur » vient du catalogue (Q-061) | aucune |
 | Listes entières | `per_page: 100` seulement dans `lib/fetchAll.ts` (Q-058) | aucune |

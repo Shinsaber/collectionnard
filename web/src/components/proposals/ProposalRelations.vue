@@ -23,11 +23,11 @@
             :key="id"
           >
             <span v-if="idx" aria-hidden="true">→</span>
-            <RouterLink
+            <TextLink
               v-if="exists(id)"
               :to="`/items/${id}`"
-              class="inline-flex min-h-6 items-center pointer-coarse:min-h-11 font-semibold text-link"
-              >{{ name(id) }}</RouterLink
+              class="font-semibold"
+              >{{ name(id) }}</TextLink
             >
             <span v-else class="font-semibold">{{ name(id) }}</span>
           </template>
@@ -58,6 +58,7 @@
 </template>
 
 <script setup lang="ts">
+import TextLink from "@/components/common/TextLink.vue";
 // Relations d'une proposition : leur type, leurs deux bouts et leurs attributs. Le relecteur accepte ce qu'il lit :
 // un nombre de relations ne suffit pas (audit S-031).
 import { useI18n } from "vue-i18n";

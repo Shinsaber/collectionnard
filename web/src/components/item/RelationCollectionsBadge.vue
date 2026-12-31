@@ -30,13 +30,15 @@
     </p>
     <ul class="flex flex-col gap-2">
       <li v-for="c in collections" :key="c.lot_id" class="flex flex-col">
-        <RouterLink
+        <TextLink
           :to="`/collections/${c.id}`"
-          class="truncate rounded-md px-1.5 py-1 text-sm font-semibold text-link hover:bg-soft"
-          >{{ c.name
-          }}<template v-if="c.quantity > 1">
-            · {{ t("collections.lots.copies", c.quantity) }}</template
-          ></RouterLink
+          class="rounded-md px-1.5 py-1 text-sm font-semibold hover:bg-soft"
+          ><span class="truncate"
+            >{{ c.name
+            }}<template v-if="c.quantity > 1">
+              · {{ t("collections.lots.copies", c.quantity) }}</template
+            ></span
+          ></TextLink
         >
         <dl v-if="keysOf(c).length" class="flex flex-col gap-0.5 px-1.5">
           <div
@@ -58,6 +60,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
+import TextLink from "@/components/common/TextLink.vue";
 import { useLang } from "@/composables/useLang";
 import { useNotify } from "@/composables/useNotify";
 import { useMetaTypes } from "@/stores/metaTypes";

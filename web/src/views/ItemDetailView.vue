@@ -77,11 +77,9 @@
           {{ t("items.detail.partOf") }}
           <template v-for="(p, i) in partOf" :key="p.id">
             <template v-if="i > 0"> · </template>
-            <RouterLink
-              :to="`/items/${p.id}`"
-              class="font-semibold text-link"
-              >{{ p.label }}</RouterLink
-            >
+            <TextLink :to="`/items/${p.id}`" inline class="font-semibold">{{
+              p.label
+            }}</TextLink>
             <span v-if="p.rank" class="font-mono text-xs">
               {{ t("items.detail.partOfRank", { rank: p.rank }) }}</span
             >
@@ -250,6 +248,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, reactive, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
+import TextLink from "@/components/common/TextLink.vue";
 import AppSpinner from "@/components/common/AppSpinner.vue";
 import LoadError from "@/components/common/LoadError.vue";
 import ItemBreadcrumb from "@/components/item/ItemBreadcrumb.vue";

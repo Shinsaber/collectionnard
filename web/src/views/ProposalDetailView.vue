@@ -8,14 +8,12 @@
     @retry="load"
   />
   <div v-else-if="proposal" class="flex max-w-4xl flex-col gap-6">
-    <RouterLink
+    <BackLink
       :to="back"
       data-test="proposals-back"
-      class="-mb-2 inline-flex items-center gap-1.5 text-sm font-semibold text-link pointer-coarse:min-h-11"
-    >
-      <i class="pi pi-arrow-left text-xs" aria-hidden="true"></i>
-      {{ t("proposals.title") }}
-    </RouterLink>
+      :label="t('proposals.title')"
+      class="-mb-2"
+    />
     <PageHeader :title="proposal.title">
       <template #subtitle>
         <div class="flex flex-wrap items-center gap-2 text-sm text-muted">
@@ -63,11 +61,11 @@
     >
       {{ proposal.description }}
     </p>
-    <RouterLink
+    <TextLink
       v-if="proposal.item_id && proposal.kind !== 'catalog'"
       :to="`/items/${proposal.item_id}`"
-      class="inline-flex min-h-6 items-center pointer-coarse:min-h-11 self-start font-semibold text-link"
-      >{{ t("history.otherItem") }}</RouterLink
+      class="self-start font-semibold"
+      >{{ t("history.otherItem") }}</TextLink
     >
 
     <ProposalChanges
@@ -178,6 +176,8 @@
 </template>
 
 <script setup lang="ts">
+import BackLink from "@/components/common/BackLink.vue";
+import TextLink from "@/components/common/TextLink.vue";
 // Une proposition (P4-3b) : changements, conflits et décision pour les modérateurs (jamais sur les
 // siennes), soumission et retrait pour l'auteur, discussion.
 import { computed, onMounted, ref, useId, watch } from "vue";

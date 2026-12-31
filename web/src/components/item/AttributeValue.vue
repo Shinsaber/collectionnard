@@ -5,12 +5,12 @@
     data-test="attribute-links"
   >
     <li v-for="l in view.links" :key="l.url">
-      <a
+      <TextLink
         :href="l.url"
         target="_blank"
         rel="noopener noreferrer"
-        class="font-semibold break-words text-link underline-offset-2 hover:underline"
-        >{{ linkText(l) }}</a
+        class="font-semibold [overflow-wrap:anywhere] underline-offset-2 hover:underline"
+        >{{ linkText(l) }}</TextLink
       >
     </li>
   </ul>
@@ -43,6 +43,7 @@
 </template>
 
 <script setup lang="ts">
+import TextLink from "@/components/common/TextLink.vue";
 // Valeur d'un attribut (bloc « Informations ») : texte, liens par leur libellé, objet en
 // sous-liste clé : valeur (récursif), liste. Tout passe à la ligne, rien ne déborde.
 import { linkText } from "@/lib/schema";

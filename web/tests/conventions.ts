@@ -99,6 +99,25 @@ export function handmadeItemLine(src: string): boolean {
   return /<ItemCover\b/.test(code) && !/<Item(?:Line|Title)\b/.test(code);
 }
 
+/**
+ * Liens d'action écrits à la main (ligne de chacun) : balise de lien ou de bouton à la couleur des liens. Un bouton
+ * dessiné, au contenu centré dans sa propre forme, n'en est pas un ; un `hover:text-link` non plus.
+ */
+export function handmadeLinks(src: string): number[] {
+  const code = stripComments(src);
+  return [
+    ...code.matchAll(/<(RouterLink|a|button)\b((?:[^>"']|"[^"]*"|'[^']*')*)>/g),
+  ]
+    .filter(([, tag, attrs]) => {
+      const classes = /\sclass="([^"]*)"/.exec(attrs!)?.[1]?.split(/\s+/) ?? [];
+      return (
+        classes.includes("text-link") &&
+        !(tag === "button" && classes.includes("justify-center"))
+      );
+    })
+    .map((m) => lineAt(code, m.index));
+}
+
 /** Stockages du navigateur : `window.`, `globalThis.` ou `self.` devant, ou rien (ni membre, ni chaîne, ni clé d'objet). */
 const STORAGE_RE =
   /(?:\b(?:window|globalThis|self)\.|(?<![\w$."'`]))(localStorage|sessionStorage|indexedDB|caches|cookieStore)\b|\bdocument\.(cookie)\b/g;

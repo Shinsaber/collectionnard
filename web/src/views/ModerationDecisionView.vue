@@ -50,11 +50,12 @@
               : t("appeals.decision.restored")
           }}
         </p>
-        <RouterLink
+        <TextLink
           v-if="decision.item_id"
           :to="`/items/${decision.item_id}`"
-          class="inline-flex min-h-6 items-center self-start text-link underline pointer-coarse:min-h-11"
-          >{{ t("appeals.decision.openItem") }}</RouterLink
+          underline
+          class="self-start"
+          >{{ t("appeals.decision.openItem") }}</TextLink
         >
         <p class="text-sm">{{ t("appeals.decision.redress") }}</p>
       </section>
@@ -128,6 +129,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, useId, watch } from "vue";
 import { useI18n } from "vue-i18n";
+import TextLink from "@/components/common/TextLink.vue";
 import { appealApi } from "@/api/client";
 import type { ModeratedKind, ModerationDecision } from "@/api/types";
 import { useAnnounce } from "@/composables/useAnnounce";

@@ -36,11 +36,11 @@
           </li>
         </ul>
       </section>
-      <RouterLink
+      <TextLink
         :to="`/items/${rootId}`"
-        class="self-start font-semibold text-link pointer-coarse:min-h-11"
+        class="self-start font-semibold"
         data-test="graph-relations-link"
-        >{{ t("graph.view.relationsLink") }}</RouterLink
+        >{{ t("graph.view.relationsLink") }}</TextLink
       >
     </div>
   </details>
@@ -49,6 +49,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
+import TextLink from "@/components/common/TextLink.vue";
 import type { GraphNode } from "@/api/types";
 
 const props = defineProps<{

@@ -4,16 +4,14 @@
     :aria-label="t('items.detail.breadcrumb')"
     class="-mb-2 flex flex-wrap items-center gap-2 text-sm text-muted"
   >
-    <RouterLink
-      to="/items"
-      class="inline-flex items-center justify-center font-semibold text-link pointer-coarse:min-h-11 pointer-coarse:min-w-11"
-      >{{ t("items.list.title") }}</RouterLink
-    >
+    <TextLink to="/items" class="font-semibold">{{
+      t("items.list.title")
+    }}</TextLink>
     <span aria-hidden="true">›</span>
-    <RouterLink
+    <TextLink
       :to="{ path: '/items', query: { item_type_id: item.item_type_id } }"
-      class="inline-flex items-center justify-center font-semibold text-link pointer-coarse:min-h-11 pointer-coarse:min-w-11"
-      >{{ typeTitle(item.item_type, lang) || "?" }}</RouterLink
+      class="font-semibold"
+      >{{ typeTitle(item.item_type, lang) || "?" }}</TextLink
     >
     <span aria-hidden="true">›</span>
     <span aria-current="page" class="truncate">{{ title }}</span>
@@ -22,6 +20,7 @@
 
 <script setup lang="ts">
 import { useI18n } from "vue-i18n";
+import TextLink from "@/components/common/TextLink.vue";
 import { useLang } from "@/composables/useLang";
 import { typeTitle } from "@/lib/schema";
 import type { Item } from "@/api/types";
