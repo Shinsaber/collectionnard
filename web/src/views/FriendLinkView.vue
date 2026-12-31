@@ -3,16 +3,12 @@
     <PageHeader :title="t('friends.link.title')" />
     <AppSpinner v-if="loading" />
     <LoadError v-else-if="loadError" :error="loadError" @retry="open" />
-    <p
-      v-else-if="!link"
-      class="rounded-2xl bg-surface p-5 text-muted shadow-card"
-      data-test="friend-link-invalid"
-    >
+    <p v-else-if="!link" class="empty-note" data-test="friend-link-invalid">
       {{ t("friends.link.invalid") }}
     </p>
     <section
       v-else
-      class="flex flex-col items-center gap-4 rounded-2xl bg-surface p-6 text-center shadow-card"
+      class="card flex flex-col items-center gap-4 p-6 text-center"
     >
       <UserAvatar :user="link.user ?? null" :size="64" />
       <p class="text-lg font-bold" data-test="friend-link-invites">

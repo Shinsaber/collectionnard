@@ -1,7 +1,7 @@
 <template>
   <section
     v-if="quota && !quota.unlimited"
-    class="flex flex-col gap-2 rounded-2xl bg-surface p-4 shadow-card"
+    class="card flex flex-col gap-2 p-4"
     data-test="proposal-quota"
   >
     <h2 class="font-bold">{{ t("proposals.quota.title") }}</h2>

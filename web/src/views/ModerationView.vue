@@ -18,7 +18,7 @@
           v-else-if="queue.length === 0"
           ref="queueEmpty"
           tabindex="-1"
-          class="rounded-2xl bg-surface p-5 text-sm text-muted shadow-card outline-none"
+          class="empty-note outline-none"
           data-test="moderation-empty"
         >
           {{ t("moderation.empty") }}

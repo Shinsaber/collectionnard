@@ -3,7 +3,7 @@
     <PageHeader :title="t('admin.importExport.title')" />
 
     <!-- Export -->
-    <section class="mb-5 rounded-2xl bg-surface p-5 shadow-card sm:p-6">
+    <section class="card mb-5 p-5 sm:p-6">
       <h2 class="mb-1.5 text-lg font-extrabold tracking-tight">
         {{ t("admin.importExport.exportTitle") }}
       </h2>
@@ -17,18 +17,16 @@
     </section>
 
     <!-- Import -->
-    <section class="rounded-2xl bg-surface p-5 shadow-card sm:p-6">
+    <section class="card p-5 sm:p-6">
       <h2 class="mb-1.5 text-lg font-extrabold tracking-tight">
         {{ t("admin.importExport.importTitle") }}
       </h2>
       <p class="mb-4 text-sm text-muted">
         {{ t("admin.importExport.importHelp") }}
       </p>
-      <label
-        :for="fileId"
-        class="mb-1.5 block font-mono text-[11px] uppercase tracking-wider text-muted"
-        >{{ t("admin.importExport.file") }}</label
-      >
+      <label :for="fileId" class="label-caps mb-1.5 block">{{
+        t("admin.importExport.file")
+      }}</label>
       <input
         :id="fileId"
         type="file"

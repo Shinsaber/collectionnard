@@ -1,4 +1,5 @@
 // Propositions (P4-3b) : charge au format de l'import, résolution des conflits champ par champ.
+import type { BadgeTone } from "@/lib/badge";
 import type { LocationQuery, LocationQueryRaw } from "vue-router";
 import type {
   PayloadItem,
@@ -143,17 +144,17 @@ export function resolvePayload(
   };
 }
 
-/** Classes du badge d'état (utilitaires sémantiques). */
-export function statusClass(s: ProposalStatus): string {
+/** Couleur de la pastille d'état. */
+export function statusTone(s: ProposalStatus): BadgeTone {
   switch (s) {
     case "pending":
-      return "bg-accent text-accent-ink";
+      return "accent";
     case "accepted":
-      return "bg-tint text-tint-ink";
+      return "tint";
     case "changes_requested":
-      return "bg-primary text-primary-ink";
+      return "primary";
     default:
-      return "bg-soft text-muted";
+      return "muted";
   }
 }
 

@@ -31,21 +31,16 @@
       </template>
     </PageHeader>
 
-    <p
-      v-if="!entries.length"
-      class="rounded-2xl bg-surface px-6 py-10 text-center text-muted shadow-card"
-    >
+    <p v-if="!entries.length" class="empty-note">
       {{ t("scan.empty") }}
     </p>
 
     <ul v-else class="flex flex-col gap-3" data-test="scan-entries">
-      <li
-        v-for="entry in entries"
-        :key="entry.code"
-        class="rounded-2xl bg-surface p-4 shadow-card"
-      >
+      <li v-for="entry in entries" :key="entry.code" class="card p-4">
         <div class="flex items-center justify-between gap-3">
-          <span class="font-mono text-sm text-ink">{{ entry.code }}</span>
+          <span class="font-mono text-sm text-ink" data-test="scan-code">{{
+            entry.code
+          }}</span>
           <ElTag :type="tagType(entry.status)" size="small">{{
             statusLabel(entry.status)
           }}</ElTag>
@@ -56,24 +51,11 @@
           :key="hit.item.id"
           class="mt-3 flex items-center gap-3"
         >
-          <ItemCover
-            :item="hit.item"
-            :label="itemLabel(hit.item, lang)"
-            :width="44"
-          />
-          <div class="min-w-0 flex-1">
-            <RouterLink
-              :to="`/items/${hit.item.id}`"
-              class="font-semibold text-link"
-              >{{ itemLabel(hit.item, lang) }}</RouterLink
-            >
-            <div class="text-xs text-muted">
-              {{ typeTitle(hit.item.item_type, lang) }}
-              <template v-if="hit.collections">
-                · {{ membershipLabel(collectionCount(hit.collections)) }}
-              </template>
-            </div>
-          </div>
+          <ItemLine :item="hit.item" :to="`/items/${hit.item.id}`" :width="44">
+            <span v-if="hit.collections" class="text-xs text-muted">{{
+              membershipLabel(collectionCount(hit.collections))
+            }}</span>
+          </ItemLine>
           <ElButton
             size="small"
             :aria-label="t('scan.add')"
@@ -160,10 +142,10 @@ import { useAuthStore } from "@/stores/auth";
 import { useMetaTypes } from "@/stores/metaTypes";
 import { useLang } from "@/composables/useLang";
 import { useNotify } from "@/composables/useNotify";
-import { itemLabel, typeTitle } from "@/lib/schema";
+import { itemLabel } from "@/lib/schema";
 import PageHeader from "@/components/common/PageHeader.vue";
 import BarcodeScannerDialog from "@/components/common/BarcodeScannerDialog.vue";
-import ItemCover from "@/components/item/ItemCover.vue";
+import ItemLine from "@/components/item/ItemLine.vue";
 import AddToCollectionDialog from "@/components/item/AddToCollectionDialog.vue";
 import BatchAddDialog from "@/components/collection/BatchAddDialog.vue";
 import { candidatesOf } from "@/lib/batch";

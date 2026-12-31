@@ -1,5 +1,5 @@
 <template>
-  <section class="flex flex-col gap-4 rounded-2xl bg-surface p-5 shadow-card">
+  <section class="card flex flex-col gap-4 p-5">
     <div class="flex flex-col gap-1">
       <h2 class="text-lg font-extrabold tracking-tight">
         {{ t("account.reserved.title") }}
@@ -13,7 +13,7 @@
       @submit.prevent="release"
     >
       <div class="flex min-w-48 flex-col gap-1.5">
-        <label :for="`${id}-name`" :class="labelClass">{{
+        <label :for="`${id}-name`" class="label-caps">{{
           t("account.reserved.username")
         }}</label>
         <ElInput
@@ -61,7 +61,6 @@ const { t } = useI18n();
 const { notifyError, notifySuccess } = useNotify();
 const { confirm } = useConfirmDialog();
 const id = useId();
-const labelClass = "font-mono text-[11px] uppercase tracking-wider text-muted";
 
 const name = ref("");
 const busy = ref(false);

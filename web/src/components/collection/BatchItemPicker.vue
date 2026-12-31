@@ -58,9 +58,7 @@
     </div>
 
     <fieldset v-for="g in groups" :key="g.typeId">
-      <legend
-        class="mb-1 w-full font-mono text-[11px] uppercase tracking-wider text-muted"
-      >
+      <legend class="label-caps mb-1 w-full">
         <label
           v-if="groups.length > 1"
           class="flex cursor-pointer items-center gap-3 px-3.5 pointer-coarse:min-h-11"
@@ -77,7 +75,7 @@
         </label>
         <template v-else>{{ g.title }} · {{ g.items.length }}</template>
       </legend>
-      <ul class="overflow-hidden rounded-2xl bg-surface shadow-card">
+      <ul class="card overflow-hidden">
         <li
           v-for="c in g.items"
           :key="c.id"

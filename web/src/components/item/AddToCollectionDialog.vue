@@ -37,10 +37,9 @@
           "
           class="flex flex-col gap-3"
         >
-          <span
-            class="font-mono text-[11px] uppercase tracking-wider text-muted"
-            >{{ t("items.addToCollection.contextAttributes") }}</span
-          >
+          <span class="label-caps">{{
+            t("items.addToCollection.contextAttributes")
+          }}</span>
           <DynamicForm
             :key="selectedType?.id"
             ref="formRef"

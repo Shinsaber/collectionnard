@@ -124,7 +124,7 @@ describe("ScanView", () => {
     await scan(w, "1111111111116");
     expect(api.list).toHaveBeenCalledTimes(2);
     const codes = w
-      .findAll('[data-test="scan-entries"] li .font-mono')
+      .findAll('[data-test="scan-entries"] [data-test="scan-code"]')
       .map((n) => n.text());
     expect(codes).toEqual(["1111111111116", "2222222222222"]);
     expect(w.text()).toContain("2 codes");
@@ -158,7 +158,9 @@ describe("ScanView — ajout groupé", () => {
 // Audit U-030 : en boutique, ouvrir une fiche ou les sources externes pour un code inconnu vidait la liste.
 describe("ScanView — liste gardée", () => {
   const codes = (w: Awaited<ReturnType<typeof mountView>>) =>
-    w.findAll('[data-test="scan-entries"] li .font-mono').map((n) => n.text());
+    w
+      .findAll('[data-test="scan-entries"] [data-test="scan-code"]')
+      .map((n) => n.text());
 
   it("retrouve les codes lus en revenant sur la page, et « Vider la liste » les efface", async () => {
     api.list.mockResolvedValue({ data: [volume], total: 1 });

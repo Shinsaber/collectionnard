@@ -7,13 +7,11 @@
     :class="{ 'pointer-coarse:min-h-11': to }"
   >
     <span
-      class="text-[15px] font-bold leading-tight text-ink"
+      class="break-words text-[15px] font-bold leading-tight text-ink"
       :class="{ 'group-hover/link:text-link': to }"
       >{{ label }}</span
     >
-    <span v-if="type" class="font-mono text-xs uppercase text-muted">{{
-      type
-    }}</span>
+    <span v-if="type" class="label-caps text-xs">{{ type }}</span>
   </component>
 </template>
 

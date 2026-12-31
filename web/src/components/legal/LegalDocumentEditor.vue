@@ -5,10 +5,7 @@
     <AppSpinner v-if="loading" />
     <LoadError v-else-if="error" :error="error" @retry="load" />
     <template v-else>
-      <p
-        class="font-mono text-xs uppercase tracking-wide text-muted"
-        data-test="current-version"
-      >
+      <p class="label-caps text-xs" data-test="current-version">
         {{
           current
             ? t("legal.admin.current", {
@@ -54,11 +51,7 @@
           data-test="text"
         />
       </template>
-      <div
-        v-else
-        class="rounded-2xl bg-surface p-5 shadow-card"
-        data-test="preview"
-      >
+      <div v-else class="card p-5" data-test="preview">
         <MarkdownBody
           v-if="texts[lang].trim()"
           :source="texts[lang]"

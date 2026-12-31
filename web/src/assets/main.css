@@ -52,6 +52,24 @@
   --shadow-accent: var(--s-accent);
 }
 
+/* Carte : fond, coins et ombre. La marge intérieure vient de la page ; `rounded-xl` à côté pour une petite carte. */
+@utility card {
+  @apply rounded-2xl bg-surface shadow-card;
+}
+/* « Rien à afficher », à la place d'une liste vide. */
+@utility empty-note {
+  @apply rounded-2xl bg-surface p-5 text-sm text-muted shadow-card;
+}
+
+/* Étiquette en petites capitales (libellé de champ, titre de groupe, type) : 11 px ; `text-xs` à côté pour 12. */
+@utility label-caps {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--c-muted);
+}
+
 :root {
   color-scheme: light;
 

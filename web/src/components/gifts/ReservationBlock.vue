@@ -2,14 +2,9 @@
   <!-- Réservations d'un lot de la liste de souhaits d'un ami (P7-4) : qui a réservé, combien, et mon bouton.
        L'API ne les donne qu'aux amis du propriétaire, jamais à lui. -->
   <div class="flex flex-wrap items-center gap-2" data-test="reservations">
-    <span
-      v-if="names"
-      class="rounded-full bg-tint px-2 py-0.5 font-mono text-[11px] text-tint-ink"
-      data-test="reservation-flag"
-      >{{
-        t("gifts.flag", { names, n: reservedCopies(lot), total: lot.quantity })
-      }}</span
-    >
+    <AppBadge v-if="names" data-test="reservation-flag">{{
+      t("gifts.flag", { names, n: reservedCopies(lot), total: lot.quantity })
+    }}</AppBadge>
     <span
       v-if="mine && mine.status !== 'reserved'"
       class="text-xs text-muted"
@@ -31,6 +26,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
+import AppBadge from "@/components/common/AppBadge.vue";
 import {
   myReservation,
   personName,

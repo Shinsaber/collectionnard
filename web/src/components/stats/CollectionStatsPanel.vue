@@ -3,7 +3,7 @@
   <LoadError v-else-if="loadError" :error="loadError" @retry="refresh" />
   <p
     v-else-if="stats && stats.total_items === 0"
-    class="rounded-2xl bg-surface p-5 text-muted shadow-card"
+    class="empty-note"
     data-test="stats-empty"
   >
     {{ t("stats.empty") }}

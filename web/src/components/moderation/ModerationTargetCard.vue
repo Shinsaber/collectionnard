@@ -4,11 +4,11 @@
     data-test="moderation-item"
   >
     <div class="flex flex-wrap items-center justify-between gap-2">
-      <RouterLink
+      <TextLink
         v-if="entry.item"
         :to="`/items/${entry.item.id}`"
-        class="font-bold text-link"
-        >{{ itemLabel(entry.item, lang) }}</RouterLink
+        class="font-bold"
+        >{{ itemLabel(entry.item, lang) }}</TextLink
       >
       <button
         v-if="entry.author_id"
@@ -32,17 +32,15 @@
     <!-- Profil signalé (Phase 8, lot 4c) : ce que ses lecteurs en voient ; le masquer met ces champs à l'écart. -->
     <div
       v-if="entry.profile"
-      class="flex items-start gap-3 rounded-2xl bg-surface p-4 shadow-card"
+      class="card flex items-start gap-3 p-4"
       data-test="moderation-profile"
     >
       <UserAvatar :user="entry.profile" :size="48" />
       <div class="flex min-w-0 flex-col gap-1">
-        <RouterLink
+        <TextLink
           :to="`/u/${entry.profile.username}`"
-          class="font-bold text-link [overflow-wrap:anywhere]"
-          >{{
-            entry.profile.display_name || entry.profile.username
-          }}</RouterLink
+          class="font-bold [overflow-wrap:anywhere]"
+          >{{ entry.profile.display_name || entry.profile.username }}</TextLink
         >
         <span class="font-mono text-xs text-muted"
           >@{{ entry.profile.username }}</span
@@ -54,7 +52,7 @@
     </div>
     <div
       v-if="entry.comment"
-      class="flex flex-col gap-1 rounded-2xl bg-surface p-4 shadow-card"
+      class="card flex flex-col gap-1 p-4"
       data-test="moderation-comment"
     >
       <span class="text-[13px] text-muted">
@@ -80,16 +78,16 @@
     </p>
     <div
       v-if="entry.article"
-      class="flex flex-col gap-1 rounded-2xl bg-surface p-4 shadow-card"
+      class="card flex flex-col gap-1 p-4"
       data-test="moderation-article"
     >
       <span class="font-bold">{{ entry.article.title }}</span>
-      <a
+      <TextLink
         :href="entry.article.url"
         target="_blank"
         rel="nofollow ugc noopener noreferrer"
-        class="break-all font-mono text-xs text-link"
-        >{{ entry.article.url }}</a
+        class="break-all font-mono text-xs"
+        >{{ entry.article.url }}</TextLink
       >
       <p v-if="entry.article.message" class="whitespace-pre-line text-sm">
         {{ entry.article.message }}
@@ -109,10 +107,9 @@
           entry.review.author?.username ||
           "?"
         }}</span>
-        <span
-          class="rounded-full bg-tint px-2.5 py-0.5 text-xs font-semibold text-tint-ink"
-          >{{ t(`reviews.visibility.${entry.review.visibility}`) }}</span
-        >
+        <AppBadge>{{
+          t(`reviews.visibility.${entry.review.visibility}`)
+        }}</AppBadge>
       </template>
     </ReviewCard>
     <p v-if="!present" class="text-sm text-muted">
@@ -129,9 +126,7 @@
           <strong>{{ t(`reviews.report.reasons.${r.reason}`) }}</strong>
           ·
           <!-- Le nom du signaleur, et ce que fait le bouton : ouvrir son historique (audit U-048). -->
-          <button
-            type="button"
-            class="text-link"
+          <TextLink
             :aria-label="
               t('moderation.openHistory', {
                 name: r.reporter?.display_name || r.reporter?.username,
@@ -140,7 +135,7 @@
             @click="emit('history', r.reporter_id)"
           >
             {{ r.reporter?.display_name || r.reporter?.username }}
-          </button>
+          </TextLink>
           <span
             v-if="r.reporter_dismissed > 0"
             class="ml-1 text-xs text-muted"
@@ -166,6 +161,8 @@
 </template>
 
 <script setup lang="ts">
+import AppBadge from "@/components/common/AppBadge.vue";
+import TextLink from "@/components/common/TextLink.vue";
 // Une cible de la file de modération (I-1) : avis, commentaire ou article signalé, le contenu de son fil, ses
 // signalements et les décisions. La carte ne décide rien : elle remonte la décision (`act`) et le membre dont
 // l'historique est demandé (`history`) à la vue, qui confirme ou demande le motif.

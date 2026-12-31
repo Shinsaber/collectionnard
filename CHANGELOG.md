@@ -3,6 +3,16 @@
 Ce que chaque version a apporté, de la plus récente à la première. Les raisons des choix sont dans
 [decisions.md](docs/decisions.md) ; le détail du code, dans l'historique git.
 
+## 1.1.1 — 2026-12-31
+
+- **Listes d'items** : une seule présentation partout (vignette, titre, type dessous). Les prêts, les cadeaux reçus et
+  les recommandations montrent maintenant le type, et leurs titres se touchent plus facilement sur téléphone. Un titre
+  long passe à la ligne au lieu d'être coupé.
+- **Liens** : ils se touchent plus facilement sur téléphone et tablette dans tout le site (modération, historique,
+  partage, statistiques, sources et licences…).
+- **Pastilles** : une seule présentation. « En retard », « Reçu » ou « 3 exemplaires » se lisent en 12 px au lieu de 11.
+- **Listes vides** : le message a partout la même taille et la même place.
+
 ## 1.1.0 — 2026-12-31
 
 - **Graphe d'un item** redessiné : couvertures, parents à gauche et enfants à droite, un panneau par relation, titres

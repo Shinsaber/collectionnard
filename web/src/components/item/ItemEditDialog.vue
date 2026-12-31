@@ -70,11 +70,11 @@
         <p>{{ t("proposals.duplicates.help") }}</p>
         <ul class="mt-1 list-disc pl-5">
           <li v-for="d in duplicates" :key="d.item.id">
-            <RouterLink
+            <TextLink
               :to="`/items/${d.item.id}`"
               target="_blank"
-              class="font-semibold text-link"
-              >{{ itemLabel(d.item, lang) }}</RouterLink
+              class="font-semibold"
+              >{{ itemLabel(d.item, lang) }}</TextLink
             >
             <span class="font-mono text-xs">
               · {{ d.field }} {{ d.value }}</span
@@ -121,6 +121,7 @@
 <script setup lang="ts">
 import { reactive, computed, watch, ref } from "vue";
 import { useI18n } from "vue-i18n";
+import TextLink from "@/components/common/TextLink.vue";
 import { itemApi, proposalApi, extractApiError } from "@/api/client";
 import { useLang } from "@/composables/useLang";
 import { useCloseGuard } from "@/composables/useCloseGuard";

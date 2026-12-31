@@ -13,7 +13,7 @@
       <h3
         ref="stepHeading"
         tabindex="-1"
-        class="font-mono text-xs uppercase tracking-wider text-muted outline-none"
+        class="label-caps text-xs outline-none"
         data-test="add-step"
       >
         {{ t("collections.add.step", { n: step, total: stepCount }) }} ·
@@ -34,19 +34,7 @@
           class="flex items-center gap-3 rounded-[14px] bg-bar p-3"
           data-test="chosen-item"
         >
-          <ItemCover
-            :item="selectedItem"
-            :label="itemLabel(selectedItem, lang)"
-            :width="40"
-          />
-          <span class="flex min-w-0 flex-1 flex-col">
-            <span class="text-[15px] font-bold break-words">{{
-              itemLabel(selectedItem, lang)
-            }}</span>
-            <span class="font-mono text-xs uppercase text-muted">{{
-              typeTitle(selectedItem.item_type, lang) || "?"
-            }}</span>
-          </span>
+          <ItemLine :item="selectedItem" />
           <ElButton text data-test="change-item" @click="goTo(1)">{{
             t("collections.add.change")
           }}</ElButton>
@@ -94,12 +82,11 @@ import { computed, nextTick, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { itemApi } from "@/api/client";
 import { useCloseGuard } from "@/composables/useCloseGuard";
-import { useLang } from "@/composables/useLang";
 import { useNotify } from "@/composables/useNotify";
-import { itemLabel, typeTitle, type Schema } from "@/lib/schema";
+import { type Schema } from "@/lib/schema";
 import { addCopies, lotsIn, type LotTarget } from "@/lib/lots";
 import DynamicForm from "@/components/common/DynamicForm.vue";
-import ItemCover from "@/components/item/ItemCover.vue";
+import ItemLine from "@/components/item/ItemLine.vue";
 import ItemSearchPicker from "./ItemSearchPicker.vue";
 import LotTargetPicker from "./LotTargetPicker.vue";
 import type { Item, ItemCollectionMembership } from "@/api/types";
@@ -117,7 +104,6 @@ const emit = defineEmits<{ added: [] }>();
 const visible = defineModel<boolean>("visible", { required: true });
 
 const { t } = useI18n();
-const { lang } = useLang();
 const { notifyError, notifySuccess } = useNotify();
 // Un choix fait se perdrait à la fermeture : elle est alors confirmée.
 const guard = useCloseGuard(

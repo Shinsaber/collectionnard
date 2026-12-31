@@ -4,9 +4,7 @@
     <ItemBreadcrumb :item="item" :title="title" />
 
     <!-- En-tête : couverture, type et collections, titre, appartenance, tags, actions -->
-    <section
-      class="flex flex-wrap gap-5 rounded-2xl bg-surface p-4.5 shadow-card sm:gap-8 sm:p-7"
-    >
+    <section class="card flex flex-wrap gap-5 p-4.5 sm:gap-8 sm:p-7">
       <!-- La couverture s'agrandit (visionneuse sur toutes les images de la fiche). -->
       <button
         v-if="defaultImageUrl"
@@ -39,7 +37,7 @@
       />
       <div class="flex min-w-0 flex-[1_1_300px] flex-col gap-3.5">
         <div class="flex flex-wrap items-center justify-between gap-3">
-          <span class="font-mono text-xs uppercase tracking-wider text-muted">{{
+          <span class="label-caps text-xs">{{
             typeTitle(item.item_type, lang) || "?"
           }}</span>
           <button
@@ -77,23 +75,18 @@
           {{ t("items.detail.partOf") }}
           <template v-for="(p, i) in partOf" :key="p.id">
             <template v-if="i > 0"> · </template>
-            <RouterLink
-              :to="`/items/${p.id}`"
-              class="font-semibold text-link"
-              >{{ p.label }}</RouterLink
-            >
+            <TextLink :to="`/items/${p.id}`" inline class="font-semibold">{{
+              p.label
+            }}</TextLink>
             <span v-if="p.rank" class="font-mono text-xs">
               {{ t("items.detail.partOfRank", { rank: p.rank }) }}</span
             >
           </template>
         </p>
         <div v-if="item.tags?.length" class="flex flex-wrap gap-2">
-          <span
-            v-for="tag in item.tags"
-            :key="tag.id"
-            class="rounded-full bg-soft px-2.5 py-0.5 text-[13px]"
-            >{{ tag.name }}</span
-          >
+          <AppBadge v-for="tag in item.tags" :key="tag.id" tone="soft">{{
+            tag.name
+          }}</AppBadge>
         </div>
         <div class="mt-1 flex flex-wrap items-center gap-2.5">
           <ElButton
@@ -134,10 +127,7 @@
               @create="relationActions.createVisible = true"
               @added="relationActions.onPage(relationsPage)"
             />
-            <p
-              v-if="relations.length === 0"
-              class="rounded-2xl bg-surface p-5 text-sm text-muted shadow-card"
-            >
+            <p v-if="relations.length === 0" class="empty-note">
               {{ t("items.detail.noRelations") }}
             </p>
             <RelationTree
@@ -250,6 +240,8 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, reactive, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
+import AppBadge from "@/components/common/AppBadge.vue";
+import TextLink from "@/components/common/TextLink.vue";
 import AppSpinner from "@/components/common/AppSpinner.vue";
 import LoadError from "@/components/common/LoadError.vue";
 import ItemBreadcrumb from "@/components/item/ItemBreadcrumb.vue";

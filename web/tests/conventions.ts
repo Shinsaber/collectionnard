@@ -93,6 +93,63 @@ export function rowSelectingTables(src: string): number[] {
     .map((m) => lineAt(code, m.index));
 }
 
+/** Vignette d'un item posée sans `ItemLine` ni `ItemTitle` : son titre et son type sont alors écrits à la main. */
+export function handmadeItemLine(src: string): boolean {
+  const code = stripComments(src);
+  return /<ItemCover\b/.test(code) && !/<Item(?:Line|Title)\b/.test(code);
+}
+
+/**
+ * Liens d'action écrits à la main (ligne de chacun) : balise de lien ou de bouton à la couleur des liens. Un bouton
+ * dessiné, au contenu centré dans sa propre forme, n'en est pas un ; un `hover:text-link` non plus.
+ */
+export function handmadeLinks(src: string): number[] {
+  const code = stripComments(src);
+  return [
+    ...code.matchAll(/<(RouterLink|a|button)\b((?:[^>"']|"[^"]*"|'[^']*')*)>/g),
+  ]
+    .filter(([, tag, attrs]) => {
+      const classes = /\sclass="([^"]*)"/.exec(attrs!)?.[1]?.split(/\s+/) ?? [];
+      return (
+        classes.includes("text-link") &&
+        !(tag === "button" && classes.includes("justify-center"))
+      );
+    })
+    .map((m) => lineAt(code, m.index));
+}
+
+/** Pastilles et petites capitales écrites à la main (ligne de chacune) : `AppBadge` et `label-caps` les remplacent. */
+export function handmadeLabels(src: string): number[] {
+  const code = stripComments(src);
+  return [
+    ...code.matchAll(
+      /(?:<([\w-]+)\b(?:[^<>"']|"[^"]*"|'[^']*')*?\s)?class="([^"]*)"/g,
+    ),
+  ]
+    .filter(([, tag, value]) => {
+      const classes = value!.split(/\s+/);
+      const pill =
+        tag === "span" &&
+        classes.some((c) => /^rounded-(?:full|sm|md)$/.test(c)) &&
+        classes.some((c) => /^px-/.test(c));
+      return (
+        pill || (classes.includes("font-mono") && classes.includes("uppercase"))
+      );
+    })
+    .map((m) => lineAt(code, m.index + m[0].lastIndexOf('class="')));
+}
+
+/** Cartes écrites à la main (ligne de chacune) : fond et ombre posés à part, que la classe `card` tient ensemble. */
+export function handmadeCards(src: string): number[] {
+  const code = stripComments(src);
+  return [...code.matchAll(/(["'])([\w\s:./[\]()%-]*)\1/g)]
+    .filter(([, , value]) => {
+      const classes = value!.split(/\s+/);
+      return classes.includes("bg-surface") && classes.includes("shadow-card");
+    })
+    .map((m) => lineAt(code, m.index));
+}
+
 /** Stockages du navigateur : `window.`, `globalThis.` ou `self.` devant, ou rien (ni membre, ni chaîne, ni clé d'objet). */
 const STORAGE_RE =
   /(?:\b(?:window|globalThis|self)\.|(?<![\w$."'`]))(localStorage|sessionStorage|indexedDB|caches|cookieStore)\b|\bdocument\.(cookie)\b/g;

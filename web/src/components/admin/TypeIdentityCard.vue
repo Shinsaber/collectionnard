@@ -2,7 +2,7 @@
   <!-- Identité d'un méta-type (page TypeEditorView) : identifiant technique, description, et selon la sorte ordre
        d'affichage et type d'avis (items), relations de contexte (avis), types d'item permis (collections),
        extrémités (relations). Le nom en erreur est signalé sous le champ (audit U-042). -->
-  <div class="flex flex-col gap-4 rounded-2xl bg-surface p-4.5 shadow-card">
+  <div class="card flex flex-col gap-4 p-4.5">
     <h2 class="text-base font-extrabold">
       {{ t("admin.shared.identity") }}
     </h2>

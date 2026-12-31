@@ -31,9 +31,7 @@
       </dl>
 
       <section v-if="links?.length" data-test="graph-node-links">
-        <h3
-          class="mb-2 font-mono text-[11px] font-medium uppercase tracking-wider text-muted"
-        >
+        <h3 class="label-caps mb-2">
           {{ t("graph.nodeDialog.relations") }}
         </h3>
         <ul class="flex flex-col gap-1.5 text-sm">

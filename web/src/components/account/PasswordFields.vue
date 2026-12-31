@@ -2,7 +2,7 @@
   <!-- Consigne et erreurs reliées à leur champ ; « trop court » est dit en toutes lettres, pas par la seule couleur
        (audit U-022). -->
   <div class="flex flex-col gap-1.5">
-    <label :for="`${id}-new`" :class="labelClass">{{ label }}</label>
+    <label :for="`${id}-new`" class="label-caps">{{ label }}</label>
     <ElInput
       :id="`${id}-new`"
       v-model="first"
@@ -28,7 +28,7 @@
     }}</small>
   </div>
   <div class="flex flex-col gap-1.5">
-    <label :for="`${id}-confirm`" :class="labelClass">{{
+    <label :for="`${id}-confirm`" class="label-caps">{{
       t("account.password.confirm")
     }}</label>
     <ElInput
@@ -65,7 +65,6 @@ const props = defineProps<{ modelValue: string; label?: string }>();
 const emit = defineEmits<{ "update:modelValue": [value: string] }>();
 const { t } = useI18n();
 const id = useId();
-const labelClass = "font-mono text-[11px] uppercase tracking-wider text-muted";
 const label = computed(() => props.label ?? t("account.password.new"));
 
 const first = ref("");

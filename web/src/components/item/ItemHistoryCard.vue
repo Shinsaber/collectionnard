@@ -35,16 +35,10 @@
     </div>
 
     <LoadError v-if="error" :error="error" @retry="load" />
-    <p
-      v-else-if="history && history.entries.length === 0"
-      class="rounded-2xl bg-surface p-5 text-sm text-muted shadow-card"
-    >
+    <p v-else-if="history && history.entries.length === 0" class="empty-note">
       {{ t("history.none") }}
     </p>
-    <ol
-      v-else-if="history"
-      class="flex flex-col overflow-hidden rounded-2xl bg-surface shadow-card"
-    >
+    <ol v-else-if="history" class="card flex flex-col overflow-hidden">
       <li
         v-for="e in shown"
         :key="`${e.kind}-${e.entity_id}-${e.version}`"
@@ -56,12 +50,11 @@
             dateTime(e.created_at)
           }}</span>
           <span class="font-semibold">{{ authorName(e) }}</span>
-          <span
-            class="rounded-full bg-soft px-2 py-0.5 font-mono text-[11px] uppercase"
+          <AppBadge tone="soft" caps
             >{{
               e.kind === "relation" ? relationTitle(e) : t("history.item")
             }}
-            · {{ t(`history.kinds.${changeKind(e)}`) }}</span
+            · {{ t(`history.kinds.${changeKind(e)}`) }}</AppBadge
           >
           <span class="text-xs text-muted">{{ originText(e) }}</span>
           <ElButton
@@ -76,11 +69,11 @@
             {{ t("history.revert") }}
           </ElButton>
         </div>
-        <RouterLink
+        <TextLink
           v-if="e.relation"
           :to="`/items/${otherEnd(e)}`"
-          class="text-sm text-link"
-          >{{ t("history.otherItem") }}</RouterLink
+          class="text-sm"
+          >{{ t("history.otherItem") }}</TextLink
         >
         <p v-if="e.type_change" class="text-sm" data-test="type-change">
           <span class="text-muted">{{ t("history.type") }}</span>
@@ -123,6 +116,8 @@
 </template>
 
 <script setup lang="ts">
+import AppBadge from "@/components/common/AppBadge.vue";
+import TextLink from "@/components/common/TextLink.vue";
 // Historique d'un item (P4-3a) : ses versions et celles de ses relations, auteur (selon la
 // visibilité actuelle de son profil, calculée par le serveur), origine, différences champ par
 // champ ; retour à une version pour les admins et contributeurs.

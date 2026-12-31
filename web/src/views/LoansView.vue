@@ -20,17 +20,10 @@
       }}</ElCheckbox>
       <LoadError v-if="loadError" :error="loadError" @retry="reload" />
       <AppSpinner v-else-if="current.loading.value && empty" />
-      <p
-        v-else-if="empty"
-        class="rounded-2xl bg-surface p-5 text-muted shadow-card"
-        data-test="loans-none"
-      >
+      <p v-else-if="empty" class="empty-note" data-test="loans-none">
         {{ tab === "gifts" ? t("gifts.none") : t(`loans.none.${tab}`) }}
       </p>
-      <ul
-        v-else
-        class="flex flex-col gap-2 rounded-2xl bg-surface p-3 shadow-card"
-      >
+      <ul v-else class="card flex flex-col gap-2 p-3">
         <template v-if="tab === 'gifts'">
           <GiftCard
             v-for="g in gifts.data.value"

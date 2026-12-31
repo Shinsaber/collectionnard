@@ -64,15 +64,7 @@
           @change="selected = item"
           @keydown.enter.prevent="emit('confirm')"
         />
-        <ItemCover :item="item" :label="itemLabel(item, lang)" :width="32" />
-        <span class="flex min-w-0 flex-col">
-          <span class="text-[15px] font-bold break-words">{{
-            itemLabel(item, lang)
-          }}</span>
-          <span class="font-mono text-xs uppercase text-muted">{{
-            typeTitle(item.item_type, lang) || "?"
-          }}</span>
-        </span>
+        <ItemLine :item="item" :width="32" />
       </label>
     </fieldset>
   </div>
@@ -86,9 +78,9 @@ import { useLang } from "@/composables/useLang";
 import { useLatest } from "@/composables/useLatest";
 import { useNotify } from "@/composables/useNotify";
 import { useMetaTypes } from "@/stores/metaTypes";
-import { itemLabel, typeTitle } from "@/lib/schema";
+import { typeTitle } from "@/lib/schema";
 import ScanButton from "@/components/common/ScanButton.vue";
-import ItemCover from "@/components/item/ItemCover.vue";
+import ItemLine from "@/components/item/ItemLine.vue";
 import type { Item } from "@/api/types";
 
 const PER_PAGE = 10;

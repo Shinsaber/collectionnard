@@ -1,6 +1,6 @@
 <template>
   <!-- Réglages des couvertures hors ligne (propres à l'appareil) et espace utilisé. -->
-  <section class="mt-6 rounded-2xl bg-surface p-5 shadow-card">
+  <section class="card mt-6 p-5">
     <h2 class="mb-1.5 text-lg font-extrabold tracking-tight">
       {{ t("offline.coversTitle") }}
     </h2>

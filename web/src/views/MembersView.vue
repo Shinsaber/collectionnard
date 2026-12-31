@@ -14,17 +14,14 @@
         <AppSpinner
           v-else-if="members.loading.value && members.data.value.length === 0"
         />
-        <p
-          v-else-if="members.data.value.length === 0"
-          class="rounded-2xl bg-surface p-5 text-muted shadow-card"
-        >
+        <p v-else-if="members.data.value.length === 0" class="empty-note">
           {{ t("sharing.members.none") }}
         </p>
         <ul v-else class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <li v-for="m in members.data.value" :key="m.username">
             <RouterLink
               :to="`/u/${m.username}`"
-              class="flex h-full items-center gap-3 rounded-2xl bg-surface p-4 shadow-card hover:shadow-raised"
+              class="card flex h-full items-center gap-3 p-4 hover:shadow-raised"
               data-test="member"
             >
               <UserAvatar :user="m" :size="48" />

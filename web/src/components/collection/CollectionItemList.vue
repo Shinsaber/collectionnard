@@ -1,10 +1,7 @@
 <template>
   <div>
     <!-- Bureau / tablette : une colonne par attribut contextuel du type de collection. -->
-    <div
-      v-if="!nested"
-      class="hidden overflow-hidden rounded-2xl bg-surface shadow-card md:block"
-    >
+    <div v-if="!nested" class="card hidden overflow-hidden md:block">
       <ElTable
         v-loading="loading"
         :data="items"
@@ -191,7 +188,7 @@
       <li
         v-if="!loading && items.length === 0"
         class="p-6 text-center text-sm text-muted"
-        :class="{ 'rounded-2xl bg-surface shadow-card': !nested }"
+        :class="{ card: !nested }"
       >
         {{ emptyText || t("collections.detail.empty") }}
       </li>

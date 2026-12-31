@@ -10,7 +10,7 @@
     <LoadError v-else-if="loadError" :error="loadError" @retry="load" />
     <p
       v-else-if="stats && stats.total_collections === 0"
-      class="rounded-2xl bg-surface p-5 text-muted shadow-card"
+      class="empty-note"
       data-test="stats-empty"
     >
       {{ t("stats.emptyAll") }}
@@ -32,9 +32,7 @@
       </div>
 
       <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <section
-          class="flex flex-col gap-3 rounded-2xl bg-surface p-5 shadow-card"
-        >
+        <section class="card flex flex-col gap-3 p-5">
           <h2 class="text-base font-extrabold">
             {{ t("stats.byCollection") }}
           </h2>
@@ -45,10 +43,10 @@
               class="flex flex-col gap-1"
             >
               <div class="flex items-baseline justify-between gap-3">
-                <RouterLink
+                <TextLink
                   :to="`/collections/${c.id}`"
-                  class="min-w-0 truncate font-semibold text-link pointer-coarse:py-2.5"
-                  >{{ c.name }}</RouterLink
+                  class="min-w-0 font-semibold"
+                  ><span class="truncate">{{ c.name }}</span></TextLink
                 >
                 <span class="shrink-0 font-mono text-xs text-muted"
                   >{{ collectionTypeTitle(c.collection_type_id) }} ·
@@ -86,6 +84,7 @@
 </template>
 
 <script setup lang="ts">
+import TextLink from "@/components/common/TextLink.vue";
 // Statistiques de toutes mes collections (P4-1) ; le détail est dans l'onglet de chaque collection.
 import { computed, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";

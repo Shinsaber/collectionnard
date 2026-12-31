@@ -1,28 +1,20 @@
 <template>
-  <article
-    class="flex flex-col gap-2 rounded-2xl bg-surface p-4 shadow-card"
-    data-test="article-card"
-  >
+  <article class="card flex flex-col gap-2 p-4" data-test="article-card">
     <header class="flex flex-wrap items-center gap-x-3 gap-y-1">
-      <a
+      <TextLink
         :href="article.url"
         target="_blank"
         rel="nofollow ugc noopener noreferrer"
-        class="text-[17px] font-bold text-link hover:underline"
+        class="text-[17px] font-bold hover:underline"
         data-test="article-link"
-        >{{ article.title }}</a
+        >{{ article.title }}</TextLink
       >
       <span class="font-mono text-[11px] text-muted">{{ host }}</span>
-      <span
+      <AppBadge
         v-if="statusLabel"
-        class="rounded-full px-2.5 py-0.5 text-xs font-semibold"
-        :class="
-          article.status === 'pending'
-            ? 'bg-tint text-tint-ink'
-            : 'bg-danger/12 text-danger'
-        "
+        :tone="article.status === 'pending' ? 'tint' : 'danger'"
         data-test="article-status"
-        >{{ statusLabel }}</span
+        >{{ statusLabel }}</AppBadge
       >
     </header>
     <p
@@ -118,6 +110,8 @@
 </template>
 
 <script setup lang="ts">
+import AppBadge from "@/components/common/AppBadge.vue";
+import TextLink from "@/components/common/TextLink.vue";
 // Un article partagé sur une fiche (I-3) : lien externe marqué comme contenu d'utilisateur, jamais récupéré
 // par le serveur. Son auteur voit son état (en attente, refusé, masqué) et le motif.
 import { computed, ref } from "vue";

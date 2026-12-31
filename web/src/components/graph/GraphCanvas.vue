@@ -1,6 +1,6 @@
 <template>
   <!-- Dessin du graphe : panneaux et fiches en HTML, liens en SVG entre les deux (lib/graphLayout). -->
-  <div class="flex flex-col rounded-2xl bg-surface shadow-card">
+  <div class="card flex flex-col">
     <div
       ref="viewport"
       role="group"
@@ -34,7 +34,7 @@
             data-test="graph-panel"
           >
             <h2
-              class="truncate px-3 pt-2.5 font-mono text-[11px] font-medium uppercase tracking-wider text-muted"
+              class="label-caps truncate px-3 pt-2.5"
               :title="relationName(panel.group.relationType)"
             >
               {{ relationName(panel.group.relationType) }} ·

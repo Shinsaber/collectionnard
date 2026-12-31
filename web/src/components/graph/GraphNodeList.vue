@@ -13,7 +13,7 @@
         :key="depth"
         data-test="graph-depth"
       >
-        <h3 class="mb-2 font-mono text-xs uppercase tracking-wider text-muted">
+        <h3 class="label-caps mb-2 text-xs">
           {{
             depth === 0
               ? t("graph.view.root")
@@ -24,23 +24,21 @@
           <li v-for="n in group" :key="n.id">
             <button
               type="button"
-              class="flex min-h-9 flex-col items-start rounded-xl bg-surface px-3 py-1.5 text-left shadow-card pointer-coarse:min-h-11"
+              class="card flex min-h-9 flex-col items-start rounded-xl px-3 py-1.5 text-left pointer-coarse:min-h-11"
               data-test="graph-node"
               @click="emit('open', n)"
             >
               <span class="text-sm font-semibold">{{ label(n) }}</span>
-              <span class="font-mono text-xs uppercase text-muted">{{
-                typeLabel(n)
-              }}</span>
+              <span class="label-caps text-xs">{{ typeLabel(n) }}</span>
             </button>
           </li>
         </ul>
       </section>
-      <RouterLink
+      <TextLink
         :to="`/items/${rootId}`"
-        class="self-start font-semibold text-link pointer-coarse:min-h-11"
+        class="self-start font-semibold"
         data-test="graph-relations-link"
-        >{{ t("graph.view.relationsLink") }}</RouterLink
+        >{{ t("graph.view.relationsLink") }}</TextLink
       >
     </div>
   </details>
@@ -49,6 +47,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
+import TextLink from "@/components/common/TextLink.vue";
 import type { GraphNode } from "@/api/types";
 
 const props = defineProps<{

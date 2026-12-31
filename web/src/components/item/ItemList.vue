@@ -1,9 +1,7 @@
 <template>
   <div>
     <!-- Bureau / tablette : tableau posé sur une fiche (ligne cliquable, navigation clavier). -->
-    <div
-      class="hidden overflow-hidden rounded-2xl bg-surface shadow-card md:block"
-    >
+    <div class="card hidden overflow-hidden md:block">
       <ElTable
         v-loading="loading"
         :data="items"
@@ -78,28 +76,16 @@
 
     <!-- Mobile : cartes (jaquette, type, libellé, tags) ; la carte est un lien, ses actions dans un menu « ⋮ ». -->
     <ul v-loading="loading" class="flex flex-col gap-2.5 md:hidden">
-      <li
-        v-for="item in items"
-        :key="item.id"
-        class="flex items-center rounded-2xl bg-surface shadow-card"
-      >
+      <li v-for="item in items" :key="item.id" class="card flex items-center">
         <RouterLink
           :to="`/items/${item.id}`"
           class="flex min-w-0 flex-1 gap-3.5 rounded-2xl p-2.5 text-ink"
         >
-          <ItemCover :item="item" :label="labelOf(item)" :width="56" />
-          <div class="flex min-w-0 flex-1 flex-col justify-center gap-1">
-            <span class="text-base font-bold leading-tight">{{
-              labelOf(item)
-            }}</span>
-            <span
-              class="font-mono text-[11px] uppercase tracking-wide text-muted"
-              >{{ typeTitle(item.item_type, lang) || "?" }}</span
-            >
+          <ItemLine :item="item" :width="56">
             <span v-if="item.tags?.length" class="text-[13px] text-muted">{{
               tagNames(item)
             }}</span>
-          </div>
+          </ItemLine>
         </RouterLink>
         <ElDropdown
           v-if="canEdit"
@@ -138,10 +124,7 @@
           </template>
         </ElDropdown>
       </li>
-      <li
-        v-if="!loading && items.length === 0"
-        class="rounded-2xl bg-surface p-6 text-center text-sm text-muted shadow-card"
-      >
+      <li v-if="!loading && items.length === 0" class="empty-note">
         {{ emptyText }}
       </li>
     </ul>
@@ -154,6 +137,7 @@ import { useRouter } from "vue-router";
 import { useLang } from "@/composables/useLang";
 import { itemLabel, typeTitle } from "@/lib/schema";
 import ItemTitle from "./ItemTitle.vue";
+import ItemLine from "./ItemLine.vue";
 import ItemCover from "@/components/item/ItemCover.vue";
 import NavIcon from "@/components/layout/NavIcon.vue";
 import type { Item } from "@/api/types";

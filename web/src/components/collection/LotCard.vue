@@ -3,9 +3,7 @@
   <li
     class="flex gap-3"
     :class="
-      nested
-        ? 'border-b border-line py-2.5 last:border-b-0'
-        : 'rounded-2xl bg-surface p-2.5 shadow-card'
+      nested ? 'border-b border-line py-2.5 last:border-b-0' : 'card p-2.5'
     "
     data-test="lot-card"
   >
@@ -22,28 +20,17 @@
         @change="selection.toggle(lot)"
       />
     </label>
-    <ItemCover
-      v-if="lot.item"
+    <!-- Carte : le titre part du haut de l'image, pour que type et détails tiennent dans sa hauteur. -->
+    <ItemLine
       :item="lot.item"
       :label="label"
+      :to="linkItems ? `/items/${lot.item_id}` : undefined"
       :width="nested ? 36 : 48"
-    />
-    <!-- Carte : le titre part du haut de l'image, pour que type et détails tiennent dans sa hauteur. -->
-    <div
-      class="flex min-w-0 flex-1 flex-col gap-1.5"
-      :class="{ 'justify-center': nested }"
+      :top="!nested"
     >
-      <ItemTitle
-        :class="{ 'justify-start!': !nested }"
-        :to="linkItems ? `/items/${lot.item_id}` : undefined"
-        :label="label"
-        :type="typeTitle(lot.item?.item_type, lang) || '?'"
-      />
-      <span
-        v-if="lot.quantity > 1"
-        class="self-start rounded-full bg-tint px-2 py-0.5 font-mono text-[11px] text-tint-ink"
-        >{{ t("collections.lots.copies", lot.quantity) }}</span
-      >
+      <AppBadge v-if="lot.quantity > 1" class="self-start">{{
+        t("collections.lots.copies", lot.quantity)
+      }}</AppBadge>
       <LoanFlag :lot="lot" />
       <GivenGiftsBlock
         v-if="lot.gifts?.length"
@@ -78,7 +65,7 @@
         :label="fieldLabel(schema, key, lang)"
         :size="48"
       />
-    </div>
+    </ItemLine>
     <button
       v-if="nested && !readonly && !selection?.active"
       type="button"
@@ -108,6 +95,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
+import AppBadge from "@/components/common/AppBadge.vue";
 import { useLang } from "@/composables/useLang";
 import type { LotSelection } from "@/composables/useLotSelection";
 import type { LotCommand } from "@/lib/lots";
@@ -118,14 +106,12 @@ import {
   isImageGallery,
   itemLabel,
   orderedKeys,
-  typeTitle,
   type Schema,
 } from "@/lib/schema";
 import GalleryThumbs from "@/components/common/GalleryThumbs.vue";
 import GivenGiftsBlock from "@/components/gifts/GivenGiftsBlock.vue";
 import ReservationBlock from "@/components/gifts/ReservationBlock.vue";
-import ItemTitle from "@/components/item/ItemTitle.vue";
-import ItemCover from "@/components/item/ItemCover.vue";
+import ItemLine from "@/components/item/ItemLine.vue";
 import LoanFlag from "./LoanFlag.vue";
 import LotActionsMenu from "./LotActionsMenu.vue";
 import type { CollectionItem, GiftReservation } from "@/api/types";

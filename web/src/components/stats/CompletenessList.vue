@@ -1,8 +1,5 @@
 <template>
-  <section
-    class="flex flex-col gap-3 rounded-2xl bg-surface p-5 shadow-card"
-    data-test="completeness"
-  >
+  <section class="card flex flex-col gap-3 p-5" data-test="completeness">
     <div class="flex flex-col gap-1">
       <h2 class="text-base font-extrabold">
         {{ t("stats.completeness.title") }}
@@ -17,11 +14,11 @@
         data-test="completeness-row"
       >
         <div class="flex items-baseline justify-between gap-3">
-          <RouterLink
+          <TextLink
             v-if="linkItems"
             :to="`/items/${c.item.id}`"
-            class="min-w-0 truncate font-semibold text-link"
-            >{{ label(c) }}</RouterLink
+            class="min-w-0 font-semibold"
+            ><span class="truncate">{{ label(c) }}</span></TextLink
           >
           <span v-else class="min-w-0 truncate font-semibold">{{
             label(c)
@@ -65,6 +62,7 @@
 </template>
 
 <script setup lang="ts">
+import TextLink from "@/components/common/TextLink.vue";
 // Complétude par le graphe : « Dragon Ball (Glénat) — 30 sur 42 », barre de progression.
 import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";

@@ -1,7 +1,7 @@
 <template>
   <div class="flex flex-col gap-4">
     <!-- Une version publiée d'un texte légal, dans la langue du lecteur ou, à défaut, une autre. -->
-    <p class="font-mono text-xs uppercase tracking-wide text-muted">
+    <p class="label-caps text-xs">
       {{
         t("legal.version", {
           version: doc.version,

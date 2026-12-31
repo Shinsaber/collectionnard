@@ -8,11 +8,7 @@
       {{ t("proposals.discussion.empty") }}
     </p>
     <ol v-else class="flex flex-col gap-2">
-      <li
-        v-for="c in comments"
-        :key="c.id"
-        class="flex gap-3 rounded-2xl bg-surface p-3 shadow-card"
-      >
+      <li v-for="c in comments" :key="c.id" class="card flex gap-3 p-3">
         <UserAvatar :user="c.author" :size="32" />
         <div class="flex min-w-0 flex-col">
           <span class="text-sm"

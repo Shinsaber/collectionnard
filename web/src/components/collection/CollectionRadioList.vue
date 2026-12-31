@@ -1,9 +1,7 @@
 <template>
   <!-- Choix d'une de mes collections : cartes radio (cible tactile pleine largeur). -->
   <fieldset class="flex flex-col gap-2">
-    <legend
-      class="mb-2 font-mono text-[11px] uppercase tracking-wider text-muted"
-    >
+    <legend class="label-caps mb-2">
       {{ t("items.addToCollection.collection") }}
     </legend>
     <label

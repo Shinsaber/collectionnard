@@ -9,7 +9,7 @@
     <AppSpinner v-else-if="loading && notices.length === 0" />
     <p
       v-else-if="notices.length === 0"
-      class="rounded-2xl bg-surface p-5 text-sm text-muted shadow-card"
+      class="empty-note"
       data-test="notices-none"
     >
       {{ t("notices.moderation.empty") }}
@@ -18,26 +18,27 @@
       <section
         v-for="n in notices"
         :key="n.id"
-        class="flex flex-col gap-2 rounded-2xl bg-surface p-4 shadow-card"
+        class="card flex flex-col gap-2 p-4"
         data-test="notice"
       >
         <div class="flex flex-wrap items-baseline justify-between gap-2">
           <h3 class="font-bold">{{ t(`notices.categories.${n.category}`) }}</h3>
-          <span class="font-mono text-xs uppercase tracking-wide text-muted">{{
+          <span class="label-caps text-xs">{{
             t("notices.moderation.received", { date: day(n.created_at) })
           }}</span>
         </div>
-        <a
+        <TextLink
           :href="n.url"
           target="_blank"
           rel="noopener noreferrer"
-          class="text-link underline [overflow-wrap:anywhere]"
+          underline
+          class="[overflow-wrap:anywhere]"
           >{{
             t("common.labelled", {
               label: t("notices.moderation.openPage"),
               value: n.url,
             })
-          }}</a
+          }}</TextLink
         >
         <p class="whitespace-pre-line">{{ n.explanation }}</p>
         <p class="text-sm text-muted">
@@ -105,6 +106,7 @@
 <script setup lang="ts">
 import { onMounted, reactive, ref, useId, watch } from "vue";
 import { useI18n } from "vue-i18n";
+import TextLink from "@/components/common/TextLink.vue";
 import { noticeApi } from "@/api/client";
 import type { Notice, NoticeDecision } from "@/api/types";
 import { useAnnounce } from "@/composables/useAnnounce";

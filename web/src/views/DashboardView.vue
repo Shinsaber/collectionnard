@@ -35,12 +35,9 @@
           <div
             v-for="s in statTiles"
             :key="s.label"
-            class="flex flex-col gap-1.5 rounded-2xl bg-surface px-4 py-3.5 shadow-card lg:px-5 lg:py-4.5"
+            class="card flex flex-col gap-1.5 px-4 py-3.5 lg:px-5 lg:py-4.5"
           >
-            <span
-              class="font-mono text-[11px] uppercase tracking-wider text-muted"
-              >{{ s.label }}</span
-            >
+            <span class="label-caps">{{ s.label }}</span>
             <span
               class="text-[28px] font-extrabold leading-none tracking-tight lg:text-4xl"
               >{{ s.value.toLocaleString(lang) }}</span
@@ -59,10 +56,8 @@
             <h2 class="text-lg font-extrabold tracking-tight lg:text-xl">
               {{ t("dashboard.recent") }}
             </h2>
-            <RouterLink
-              to="/items"
-              class="inline-flex items-center text-sm font-semibold text-link pointer-coarse:min-h-11"
-              >{{ t("dashboard.seeCatalog") }} →</RouterLink
+            <TextLink to="/items" class="text-sm font-semibold"
+              >{{ t("dashboard.seeCatalog") }} →</TextLink
             >
           </div>
           <AppSpinner v-if="recent.loading" />
@@ -71,10 +66,7 @@
             :error="recent.error"
             @retry="recent.load"
           />
-          <p
-            v-else-if="recent.data.length === 0"
-            class="rounded-2xl bg-surface p-5 text-sm text-muted shadow-card"
-          >
+          <p v-else-if="recent.data.length === 0" class="empty-note">
             {{ t("dashboard.noItems") }}
           </p>
           <!-- Mobile : rangée de jaquettes qui défile ; plus large : liste. -->
@@ -100,18 +92,9 @@
             <li v-for="item in recent.data" :key="item.id">
               <RouterLink
                 :to="`/items/${item.id}`"
-                class="flex items-center gap-3.5 rounded-2xl bg-surface py-2.5 pr-4 pl-2.5 text-ink shadow-card"
+                class="card flex items-center gap-3.5 py-2.5 pr-4 pl-2.5 text-ink"
               >
-                <ItemCover :item="item" :label="labelOf(item)" />
-                <div class="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <span class="truncate text-base font-bold">{{
-                    labelOf(item)
-                  }}</span>
-                  <span
-                    class="font-mono text-[11px] uppercase tracking-wide text-muted"
-                    >{{ typeTitle(item.item_type, lang) || "?" }}</span
-                  >
-                </div>
+                <ItemLine :item="item" />
                 <span class="shrink-0 text-[13px] text-muted">{{
                   shortDate(item.created_at)
                 }}</span>
@@ -129,10 +112,8 @@
             <h2 class="text-lg font-extrabold tracking-tight lg:text-xl">
               {{ t("dashboard.myCollections") }}
             </h2>
-            <RouterLink
-              to="/collections"
-              class="inline-flex items-center text-sm font-semibold text-link pointer-coarse:min-h-11 pointer-coarse:min-w-11"
-              >{{ t("dashboard.seeCollections") }} →</RouterLink
+            <TextLink to="/collections" class="text-sm font-semibold"
+              >{{ t("dashboard.seeCollections") }} →</TextLink
             >
           </div>
           <AppSpinner v-if="collections.loading" />
@@ -141,17 +122,14 @@
             :error="collections.error"
             @retry="collections.load"
           />
-          <p
-            v-else-if="collections.data.length === 0"
-            class="rounded-2xl bg-surface p-5 text-sm text-muted shadow-card"
-          >
+          <p v-else-if="collections.data.length === 0" class="empty-note">
             {{ t("dashboard.noCollections") }}
           </p>
           <ul class="flex flex-col gap-2.5">
             <li v-for="c in collections.data" :key="c.id">
               <RouterLink
                 :to="`/collections/${c.id}`"
-                class="flex items-center gap-3.5 rounded-2xl bg-surface px-4 py-3 text-ink shadow-card"
+                class="card flex items-center gap-3.5 px-4 py-3 text-ink"
               >
                 <span
                   class="flex size-10 shrink-0 items-center justify-center rounded-[10px] bg-tint text-tint-ink"
@@ -172,11 +150,9 @@
           <!-- Items par type -->
           <div
             v-if="byType.length"
-            class="mt-2 flex flex-col gap-3 rounded-2xl bg-surface px-5 py-4.5 shadow-card"
+            class="card mt-2 flex flex-col gap-3 px-5 py-4.5"
           >
-            <h2
-              class="font-mono text-[11px] font-medium uppercase tracking-wider text-muted"
-            >
+            <h2 class="label-caps">
               {{ t("dashboard.itemsByType") }}
             </h2>
             <RouterLink
@@ -224,6 +200,7 @@
 import { computed, onMounted, ref, shallowReactive } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
+import TextLink from "@/components/common/TextLink.vue";
 import { collectionApi, itemApi, statsApi } from "@/api/client";
 import { useAuthStore } from "@/stores/auth";
 import { useLang } from "@/composables/useLang";
@@ -234,6 +211,7 @@ import AppSpinner from "@/components/common/AppSpinner.vue";
 import LoadError from "@/components/common/LoadError.vue";
 import PageHeader from "@/components/common/PageHeader.vue";
 import ItemCover from "@/components/item/ItemCover.vue";
+import ItemLine from "@/components/item/ItemLine.vue";
 import NavIcon from "@/components/layout/NavIcon.vue";
 import type { Collection, Item, Stats } from "@/api/types";
 

@@ -2,7 +2,7 @@
   <div class="flex flex-col gap-4" data-test="review-section">
     <!-- Panneau d'onglet de la fiche : un h2 pour les lecteurs d'écran (audit U-046). -->
     <h2 class="sr-only">{{ t("reviews.tab") }}</h2>
-    <div class="flex flex-col gap-3 rounded-2xl bg-surface p-4 shadow-card">
+    <div class="card flex flex-col gap-3 p-4">
       <div class="flex flex-wrap items-center gap-3">
         <template v-if="summary.rating != null">
           <ReviewStars
@@ -66,10 +66,7 @@
         own-review
       >
         <template #heading>
-          <span
-            class="rounded-full bg-tint px-2.5 py-0.5 text-xs font-semibold text-tint-ink"
-            >{{ t(`reviews.visibility.${mine.visibility}`) }}</span
-          >
+          <AppBadge>{{ t(`reviews.visibility.${mine.visibility}`) }}</AppBadge>
         </template>
         <template #actions>
           <ElButton data-test="review-edit" @click="editing = true">
@@ -131,10 +128,7 @@
     <AppSpinner v-if="loading" />
     <LoadError v-else-if="error" :error="error" @retry="loadList" />
     <template v-else>
-      <p
-        v-if="reviews.length === 0"
-        class="rounded-2xl bg-surface p-5 text-sm text-muted shadow-card"
-      >
+      <p v-if="reviews.length === 0" class="empty-note">
         {{ t("reviews.none") }}
       </p>
       <ReviewCard
@@ -172,6 +166,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
+import AppBadge from "@/components/common/AppBadge.vue";
 import { reviewApi } from "@/api/client";
 import { useConfirmDialog } from "@/composables/useConfirmDialog";
 import { useLang } from "@/composables/useLang";

@@ -1,12 +1,6 @@
 <template>
   <div>
-    <RouterLink
-      :to="`/items/${id}`"
-      class="mb-4 inline-flex items-center gap-1.5 text-sm font-semibold text-link pointer-coarse:min-h-11"
-    >
-      <i class="pi pi-arrow-left text-xs" aria-hidden="true"></i>
-      {{ t("common.back") }}
-    </RouterLink>
+    <BackLink :to="`/items/${id}`" :label="t('common.back')" class="mb-4" />
 
     <PageHeader :title="t('graph.view.title')">
       <template #actions>
@@ -76,6 +70,7 @@
 import { computed, onMounted, ref, shallowRef } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
+import BackLink from "@/components/common/BackLink.vue";
 import { itemApi } from "@/api/client";
 import AppSpinner from "@/components/common/AppSpinner.vue";
 import LoadError from "@/components/common/LoadError.vue";

@@ -16,24 +16,23 @@
         v-for="(it, idx) in payload.items ?? []"
         :key="it.id"
         tabindex="-1"
-        class="flex scroll-mt-20 flex-col gap-2 rounded-2xl bg-surface p-4 shadow-card"
+        class="card flex scroll-mt-20 flex-col gap-2 p-4"
         data-test="proposal-item"
       >
         <div class="flex flex-wrap items-center gap-2">
-          <span
-            class="rounded-full bg-soft px-2 py-0.5 font-mono text-[11px] uppercase"
+          <AppBadge tone="soft" caps
             >{{
               base?.items?.[it.id]
                 ? t("proposals.updated")
                 : t("proposals.created")
             }}
-            · {{ typeTitle(typeOf(it.item_type_id), lang) }}</span
+            · {{ typeTitle(typeOf(it.item_type_id), lang) }}</AppBadge
           >
-          <RouterLink
+          <TextLink
             v-if="base?.items?.[it.id]"
             :to="`/items/${it.id}`"
-            class="inline-flex min-h-6 items-center pointer-coarse:min-h-11 font-bold text-link"
-            >{{ label(it) }}</RouterLink
+            class="font-bold"
+            >{{ label(it) }}</TextLink
           >
           <span v-else class="font-bold">{{ label(it) }}</span>
           <ElButton
@@ -111,6 +110,8 @@
 </template>
 
 <script setup lang="ts">
+import AppBadge from "@/components/common/AppBadge.vue";
+import TextLink from "@/components/common/TextLink.vue";
 // Changements d'une proposition `catalog` : items créés ou modifiés (différences avec l'instantané de
 // départ, étiquettes comprises), relations ; correction d'un item avant envoi (auteur) ou avant acceptation (modérateur).
 import { computed, ref } from "vue";

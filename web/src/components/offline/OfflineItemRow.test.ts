@@ -83,7 +83,7 @@ describe("OfflineItemRow", () => {
       "/items/e0000000-0000-0000-0000-000000000401",
     );
 
-    const lines = w.findAll(".text-xs");
+    const lines = w.findAll("div.text-xs");
     expect(lines).toHaveLength(2);
     const chips = lines[0]!
       .findAll("span.rounded-full")

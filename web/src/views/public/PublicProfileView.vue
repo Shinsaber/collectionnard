@@ -1,17 +1,11 @@
 <template>
   <AppSpinner v-if="loading" />
   <LoadError v-else-if="loadError" :error="loadError" @retry="load" />
-  <h1
-    v-else-if="!profile"
-    class="rounded-2xl bg-surface p-6 text-muted shadow-card"
-    data-test="public-not-found"
-  >
+  <h1 v-else-if="!profile" class="empty-note" data-test="public-not-found">
     {{ t("sharing.public.notFound") }}
   </h1>
   <div v-else class="flex flex-col gap-6">
-    <section
-      class="flex flex-col gap-4 rounded-2xl bg-surface p-5 shadow-card sm:flex-row sm:items-center"
-    >
+    <section class="card flex flex-col gap-4 p-5 sm:flex-row sm:items-center">
       <UserAvatar :user="profile" :size="88" />
       <div class="flex min-w-0 flex-col gap-1">
         <h1 class="text-2xl font-extrabold tracking-tight">
@@ -61,21 +55,18 @@
       <h2 class="text-lg font-extrabold tracking-tight">
         {{ t("sharing.public.collections") }}
       </h2>
-      <p
-        v-if="collections.length === 0"
-        class="rounded-2xl bg-surface p-5 text-muted shadow-card"
-      >
+      <p v-if="collections.length === 0" class="empty-note">
         {{ t("sharing.public.noCollections") }}
       </p>
       <ul v-else class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <li v-for="c in collections" :key="c.id">
           <RouterLink
             :to="`/c/${c.id}`"
-            class="flex h-full flex-col gap-1.5 rounded-2xl bg-surface p-4 shadow-card hover:shadow-raised"
+            class="card flex h-full flex-col gap-1.5 p-4 hover:shadow-raised"
             data-test="public-collection"
           >
             <span class="font-bold text-ink">{{ c.name }}</span>
-            <span class="font-mono text-[11px] uppercase text-muted"
+            <span class="label-caps"
               >{{ typeTitle(c.collection_type, lang) }} ·
               {{ t("collections.itemCount", c.item_count) }}</span
             >

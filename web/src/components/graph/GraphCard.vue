@@ -32,7 +32,7 @@
         :title="title"
         >{{ title }}</span
       >
-      <span class="mt-0.5 truncate font-mono text-[11px] uppercase text-muted"
+      <span class="label-caps mt-0.5 truncate"
         ><span v-if="rank" class="text-xs font-medium text-link">{{
           rank
         }}</span

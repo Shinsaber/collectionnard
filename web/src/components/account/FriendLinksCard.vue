@@ -1,8 +1,5 @@
 <template>
-  <section
-    class="flex flex-col gap-3 rounded-2xl bg-surface p-5 shadow-card"
-    data-test="friend-links"
-  >
+  <section class="card flex flex-col gap-3 p-5" data-test="friend-links">
     <div class="flex flex-wrap items-center gap-2">
       <h2 class="text-lg font-extrabold tracking-tight">
         {{ t("friends.links.title") }}

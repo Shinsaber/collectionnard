@@ -9,11 +9,7 @@
     <AppSpinner v-if="loading" />
     <LoadError v-else-if="loadError" :error="loadError" @retry="retry" />
     <div v-else class="flex flex-col gap-4">
-      <section
-        v-for="d in list"
-        :key="d.id"
-        class="rounded-2xl bg-surface p-5 shadow-card"
-      >
+      <section v-for="d in list" :key="d.id" class="card p-5">
         <div class="flex flex-wrap items-start justify-between gap-3">
           <div class="flex min-w-0 flex-col gap-1">
             <h2 class="text-lg font-extrabold tracking-tight">
@@ -31,7 +27,7 @@
                 })
               }}
             </p>
-            <p class="font-mono text-xs uppercase text-muted">
+            <p class="label-caps text-xs">
               {{ t("admin.domains.version", { v: d.package_version }) }}
               <template v-if="d.installed_version">
                 ·
@@ -53,22 +49,19 @@
             </p>
           </div>
           <div class="flex flex-wrap gap-2">
-            <span
-              class="rounded-full px-2.5 py-0.5 text-xs font-semibold"
-              :class="
+            <AppBadge
+              :tone="
                 d.status === 'up_to_date'
-                  ? 'bg-tint text-tint-ink'
+                  ? 'tint'
                   : d.status === 'update_available'
-                    ? 'bg-accent text-accent-ink'
-                    : 'bg-soft text-muted'
+                    ? 'accent'
+                    : 'muted'
               "
-              >{{ t(`admin.domains.status.${d.status}`) }}</span
+              >{{ t(`admin.domains.status.${d.status}`) }}</AppBadge
             >
-            <span
-              v-if="d.modified_locally"
-              class="rounded-full bg-soft px-2.5 py-0.5 text-xs font-semibold text-muted"
-              >{{ t("admin.domains.modifiedLocally") }}</span
-            >
+            <AppBadge v-if="d.modified_locally" tone="muted">{{
+              t("admin.domains.modifiedLocally")
+            }}</AppBadge>
           </div>
         </div>
         <!-- Une action à la fois sur toute la page (audit U-038). -->
@@ -118,6 +111,7 @@
 // à jour par fusion (les modifications locales sont gardées) ; simulation, puis application confirmée.
 import { onMounted, reactive, ref } from "vue";
 import { useI18n } from "vue-i18n";
+import AppBadge from "@/components/common/AppBadge.vue";
 import { domainApi } from "@/api/client";
 import { useLang } from "@/composables/useLang";
 import { useAnnounce } from "@/composables/useAnnounce";

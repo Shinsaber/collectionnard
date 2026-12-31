@@ -4,7 +4,7 @@
   <div
     role="alert"
     class="flex flex-col items-center gap-3 text-center"
-    :class="inset ? 'py-2' : 'rounded-2xl bg-surface px-6 py-10 shadow-card'"
+    :class="inset ? 'py-2' : 'card px-6 py-10'"
     data-test="load-error"
   >
     <i

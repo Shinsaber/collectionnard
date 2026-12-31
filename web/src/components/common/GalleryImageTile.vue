@@ -23,10 +23,12 @@
         :style="{ aspectRatio: ratio || '1/1' }"
       />
     </button>
-    <span
+    <AppBadge
       v-if="isDefault"
-      class="pointer-events-none absolute top-1.5 left-1.5 rounded-sm bg-primary px-1 font-mono text-[11px] uppercase text-primary-ink"
-      >{{ t("items.gallery.default") }}</span
+      tone="primary"
+      caps
+      class="pointer-events-none absolute top-1.5 left-1.5"
+      >{{ t("items.gallery.default") }}</AppBadge
     >
     <button
       type="button"
@@ -56,6 +58,7 @@
 
 <script setup lang="ts">
 import { useI18n } from "vue-i18n";
+import AppBadge from "@/components/common/AppBadge.vue";
 import { isUpload, thumbUrl } from "@/lib/uploads";
 
 defineProps<{

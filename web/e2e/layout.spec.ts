@@ -397,6 +397,7 @@ const PAGES: Page[] = [
       ["scanner", "/scan", "shinsaber"],
       ["hors ligne", "/offline", "shinsaber"],
       ["prêts et cadeaux", "/loans", "shinsaber"],
+      ["cadeaux reçus", "/loans?tab=received", "shinsaber"],
       ["recommandations", "/recommendations", "shinsaber"],
       ["propositions", "/proposals", "shinsaber"],
       ["proposition à relire", (d) => `/proposals/${d.proposalId}`, "admin"],
@@ -409,7 +410,10 @@ const PAGES: Page[] = [
       ["profil public", "/u/shinsaber", null],
       ["connexion", "/login", null],
       ["textes légaux", "/legal/privacy", null],
+      ["sources et licences", "/legal/sources", null],
       ["modération", "/moderation", "admin"],
+      ["modération, journal", "/moderation?tab=log", "admin"],
+      ["fiche, historique", (d) => `/items/${d.itemId}?tab=history`, "admin"],
       ["types", "/admin/item-types", "admin"],
       [
         "éditeur d'un type",

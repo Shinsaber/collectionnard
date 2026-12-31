@@ -11,7 +11,7 @@
         @submit.prevent="submit"
       >
         <div class="flex flex-col gap-1.5">
-          <label :for="`${id}-url`" :class="labelClass">{{
+          <label :for="`${id}-url`" class="label-caps">{{
             t("notices.url")
           }}</label>
           <ElInput
@@ -26,7 +26,7 @@
           }}</small>
         </div>
         <div class="flex flex-col gap-1.5">
-          <label :for="`${id}-category`" :class="labelClass">{{
+          <label :for="`${id}-category`" class="label-caps">{{
             t("notices.category")
           }}</label>
           <ElSelect
@@ -44,7 +44,7 @@
           </ElSelect>
         </div>
         <div class="flex flex-col gap-1.5">
-          <label :for="`${id}-explanation`" :class="labelClass">{{
+          <label :for="`${id}-explanation`" class="label-caps">{{
             t("notices.explanation")
           }}</label>
           <ElInput
@@ -60,7 +60,7 @@
           }}</small>
         </div>
         <div v-for="f in contactFields" :key="f" class="flex flex-col gap-1.5">
-          <label :for="`${id}-${f}`" :class="labelClass"
+          <label :for="`${id}-${f}`" class="label-caps"
             >{{ t(`notices.${f}`) }}
             <span v-if="anonymous" class="normal-case tracking-normal">
               ({{ t("notices.optional") }})</span
@@ -78,12 +78,12 @@
           t("notices.goodFaith")
         }}</ElCheckbox>
         <p class="text-sm text-muted">
-          <a
+          <TextLink
             href="https://www.internet-signalement.gouv.fr"
             target="_blank"
             rel="noopener noreferrer"
-            class="inline-flex min-h-6 items-center text-link underline pointer-coarse:min-h-11"
-            >{{ t("notices.pharos") }}</a
+            underline
+            >{{ t("notices.pharos") }}</TextLink
           >
         </p>
         <ElAlert
@@ -107,14 +107,14 @@
     </template>
     <section
       v-else
-      class="flex flex-col gap-3 rounded-2xl bg-surface p-5 shadow-card"
+      class="card flex flex-col gap-3 p-5"
       data-test="notice-sent"
     >
       <h2 ref="sentTitle" tabindex="-1" class="text-lg font-bold outline-none">
         {{ t("notices.sent") }}
       </h2>
       <p>{{ t("notices.sentIntro") }}</p>
-      <label :for="`${id}-link`" :class="labelClass">{{
+      <label :for="`${id}-link`" class="label-caps">{{
         t("notices.link")
       }}</label>
       <ElInput :id="`${id}-link`" :model-value="link" readonly size="large" />
@@ -129,6 +129,7 @@
 import { computed, nextTick, reactive, ref, useId } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute } from "vue-router";
+import TextLink from "@/components/common/TextLink.vue";
 import { extractApiError, noticeApi } from "@/api/client";
 import type { NoticeCategory } from "@/api/types";
 import { useDirty } from "@/composables/useDirty";
@@ -153,7 +154,6 @@ const { t } = useI18n();
 const route = useRoute();
 const { notifyError, notifySuccess } = useNotify();
 const id = useId();
-const labelClass = "font-mono text-[11px] uppercase tracking-wider text-muted";
 
 // Ouvert depuis le pied de page d'une page de l'application : son adresse est déjà là.
 const fromPage = route.query.url;

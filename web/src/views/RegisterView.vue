@@ -17,7 +17,7 @@
       @submit.prevent="submit"
     >
       <div class="flex flex-col gap-1.5">
-        <label for="reg-username" :class="labelClass">{{
+        <label for="reg-username" class="label-caps">{{
           t("auth.username")
         }}</label>
         <ElInput
@@ -32,7 +32,7 @@
         }}</small>
       </div>
       <div class="flex flex-col gap-1.5">
-        <label for="reg-email" :class="labelClass">{{
+        <label for="reg-email" class="label-caps">{{
           t("account.email")
         }}</label>
         <ElInput
@@ -46,11 +46,9 @@
       <PasswordFields v-model="password" />
       <ElCheckbox v-if="terms" v-model="accepted" data-test="accept-terms">
         {{ acceptParts[0]
-        }}<RouterLink
-          :to="legalPath('terms')"
-          target="_blank"
-          class="text-link underline"
-          >{{ t("legal.register.link") }}</RouterLink
+        }}<TextLink :to="legalPath('terms')" target="_blank" underline inline>{{
+          t("legal.register.link")
+        }}</TextLink
         >{{ acceptParts[1] }}
       </ElCheckbox>
       <!-- Audit C-029 : la copie hors ligne se demande ; la case n'est jamais cochée d'avance. -->
@@ -87,6 +85,7 @@
 </template>
 
 <script setup lang="ts">
+import TextLink from "@/components/common/TextLink.vue";
 // Création d'un compte depuis un lien d'invitation (/register?token=…), puis connexion (P4-0).
 import { computed, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
@@ -105,7 +104,6 @@ const { t } = useI18n();
 const route = useRoute();
 const router = useRouter();
 const auth = useAuthStore();
-const labelClass = "font-mono text-[11px] uppercase tracking-wider text-muted";
 
 const token = String(route.query.token ?? "");
 const checking = ref(true);

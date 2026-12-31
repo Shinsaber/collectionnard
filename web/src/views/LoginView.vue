@@ -2,11 +2,9 @@
   <AuthShell :subtitle="t('auth.tagline')">
     <form class="flex flex-col gap-4" @submit.prevent="handleLogin">
       <div class="flex flex-col gap-1.5">
-        <label
-          for="username"
-          class="font-mono text-[11px] uppercase tracking-wider text-muted"
-          >{{ t("auth.username") }}</label
-        >
+        <label for="username" class="label-caps">{{
+          t("auth.username")
+        }}</label>
         <ElInput
           id="username"
           v-model="username"
@@ -18,11 +16,9 @@
       </div>
 
       <div class="flex flex-col gap-1.5">
-        <label
-          for="password"
-          class="font-mono text-[11px] uppercase tracking-wider text-muted"
-          >{{ t("auth.password") }}</label
-        >
+        <label for="password" class="label-caps">{{
+          t("auth.password")
+        }}</label>
         <ElInput
           id="password"
           v-model="password"

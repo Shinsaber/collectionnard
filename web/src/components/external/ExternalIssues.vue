@@ -15,7 +15,7 @@
       <li
         v-for="row in rows"
         :key="row.key"
-        class="rounded-xl bg-surface p-4 shadow-card"
+        class="card rounded-xl p-4"
         data-test="external-issue"
       >
         <p class="wrap-anywhere text-sm font-semibold text-ink">

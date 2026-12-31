@@ -13,10 +13,7 @@
         <h2 class="text-lg font-extrabold tracking-tight">
           {{ t("gifts.received.toConfirm") }}
         </h2>
-        <ul
-          class="flex flex-col gap-2 rounded-2xl bg-surface p-3 shadow-card"
-          data-test="gifts-to-confirm"
-        >
+        <ul class="card flex flex-col gap-2 p-3" data-test="gifts-to-confirm">
           <ReceivedGiftCard
             v-for="g in toConfirm"
             :key="g.id"
@@ -28,14 +25,14 @@
       </section>
       <p
         v-if="received.data.value.length === 0"
-        class="rounded-2xl bg-surface p-5 text-muted shadow-card"
+        class="empty-note"
         data-test="received-none"
       >
         {{ t("gifts.received.none") }}
       </p>
       <ul
         v-else
-        class="flex flex-col gap-2 rounded-2xl bg-surface p-3 shadow-card"
+        class="card flex flex-col gap-2 p-3"
         data-test="gifts-received"
       >
         <ReceivedGiftCard

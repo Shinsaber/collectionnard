@@ -5,11 +5,9 @@
       <span class="font-medium text-ink" data-test="placement-name">{{
         nodeLabel(node, metaTypes.itemTypes, lang)
       }}</span>
-      <span
-        v-if="node.role === 'work'"
-        class="font-mono text-xs uppercase text-muted"
-        >{{ typeName }}</span
-      >
+      <span v-if="node.role === 'work'" class="label-caps text-xs">{{
+        typeName
+      }}</span>
       <ElTag v-if="node.status === 'new'" size="small" type="success">{{
         t("admin.external.statuses.new")
       }}</ElTag>

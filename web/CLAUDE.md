@@ -294,6 +294,11 @@ des champs, sans connaître le type. Le serveur valide de nouveau tout ce qu'il 
   `html.dark`. Le relief vient des ombres, pas de bordures grises.
 - Polices servies par l'application (`@fontsource`) : `font-sans` (Schibsted Grotesk) et `font-mono` (IBM Plex Mono,
   pour numéros, références et libellés en capitales).
+- Une pastille (état, compte, valeur courte) est un `common/AppBadge` : `tone` pour la couleur, `caps` pour l'état d'un
+  dossier. Une étiquette en petites capitales (libellé de champ, titre de groupe, type) porte la classe `label-caps`, en
+  11 px, ou en 12 avec `text-xs` (garde G22).
+- Une carte porte la classe `card` et sa marge (`card p-5`) ; un message à la place d'une liste vide, `empty-note`
+  (garde G23). Un échec de chargement reste `LoadError`.
 - Logo : `layout/AppLogo`, même tracé que `../public/favicon.svg`.
 - Exception voulue : `common/ImageLightbox`, table lumineuse en `bg-black` et `text-white`.
 
@@ -317,6 +322,8 @@ des champs, sans connaître le type. Le serveur valide de nouveau tout ce qu'il 
   `label for` relié à chaque champ (`useId()`).
 - Un nom accessible commence par le texte visible et nomme l'objet d'un bouton répété (« Simuler : Livres », U-048).
 - **Cibles** : 44 px au toucher, 24 px à la souris. Le bloc `@media (pointer: coarse)` de `main.css` règle Element Plus.
+  Un lien d'action est un `common/TextLink` (page, adresse ou bouton), un retour en haut de page un `common/BackLink` :
+  la zone est comprise ; `inline` pour un lien au milieu d'une phrase (garde G21).
   Une cible maison prend `pointer-coarse:size-11` ou `pointer-coarse:min-h-11`, jamais un agrandissement sous `md`
   seul : une tablette en paysage est tactile. Champ, sélecteur et bouton d'une même rangée ont la même hauteur.
 - **Contrastes** : un couple de jetons ajouté se déclare dans `../tests/contrast-pairs.json` (garde G10).
@@ -348,7 +355,8 @@ des champs, sans connaître le type. Le serveur valide de nouveau tout ce qu'il 
 
 ### Catalogue et fiche d'un item
 
-- Dans une liste, le type d'un item se lit **sous** son titre. `item/ItemTitle` les tient dans un seul lien.
+- Un item dans une liste est un `item/ItemLine` : vignette, titre, type **dessous**, puis les détails de la page en slot
+  (garde G20). Dans un tableau, où la vignette a sa colonne, `item/ItemTitle` tient titre et type dans un seul lien.
 - L'URL du catalogue reprend les paramètres de `GET /items` (`lib/itemSearch.ts`). `UnlistedToggle` montre les types
   masqués par défaut (`x-unlisted`), dans la seule liste sans recherche ni filtre.
 - Les relations de la fiche sont paginées par l'API (100 par page). L'appartenance (« tome 3 de… ») se lit à part, par
@@ -554,6 +562,10 @@ entrée inutile ou sans raison fait échouer le garde ; en ajouter une est une d
 | G13 | Tout stockage passe par le registre ; `offlineDb.ts` et `offlineCovers.ts` y prennent leurs noms | aucune |
 | G18 | Un dialogue de saisie porte `:before-close` | aucune |
 | G19 | Un formulaire de page avec une zone de texte appelle `useLeaveGuard` | aucune |
+| G20 | Une `ItemCover` va avec `ItemLine` ou `ItemTitle` | `item-lines.json` |
+| G21 | Un lien à la couleur des liens passe par `TextLink` ou `BackLink` | aucune |
+| G22 | Pastilles par `AppBadge`, petites capitales par `label-caps` | `labels.json` |
+| G23 | Cartes par `card`, listes vides par `empty-note` | aucune |
 | Watch | Plusieurs sources d'un `watch` passent en tableau (C-036) | aucune |
 | Deux-points | « libellé : valeur » vient du catalogue (Q-061) | aucune |
 | Listes entières | `per_page: 100` seulement dans `lib/fetchAll.ts` (Q-058) | aucune |
@@ -623,18 +635,19 @@ Pièges :
 ### Avis acceptés
 
 La CI lance `npm audit --audit-level=high`. Un avis sous ce seuil, sans correctif publié, est accepté quand il ne touche
-que l'outillage. **Aucun avis ouvert au 2026-12-26.**
+que l'outillage. **Aucun avis ouvert au 2026-12-31.**
 
 - Quand un paquet garde une dépendance vulnérable dont le correctif existe, `overrides` (`package.json`) impose la
   version corrigée. Une entrée se retire dès que le paquet qui la demande a suivi :
 
   | Imposé | Avis corrigés | Demandé par |
   | --- | --- | --- |
-  | `glob` ≥ 14.0.6 | GHSA-3g3m-2fjr-6pw4, GHSA-qxr8-q827-836c | js-beautify (de @vue/test-utils), workbox-build (de vite-plugin-pwa) |
+  | `glob` ≥ 15.0.14 | GHSA-3g3m-2fjr-6pw4, GHSA-qxr8-q827-836c, GHSA-ph72-6qx5-m2gq, GHSA-w4g8-mp59-hhc3 | js-beautify (de @vue/test-utils), workbox-build (de vite-plugin-pwa) |
   | `minimatch` ≥ 11.0.8, pour editorconfig seul | GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4 | editorconfig (de js-beautify) |
 
 - Jamais `minimatch` pour tous les paquets : `filelist` a besoin de la 5, dont l'interface diffère.
 - Sous `NODE_ENV=production`, `npm audit` ne regarde pas l'outillage et répond « 0 » : ajouter `--include=dev`.
+  `npm install` et `npm ci` retirent alors l'outillage de `node_modules` : même option.
 - Avis retirés par GitHub : deepmerge ≤ 4.3.1 (faible, GHSA-gcqx-w48m-w2h4) et picomatch ≤ 4.0.7 (élevé,
   GHSA-fc5q-39xc-vjpf, ReDoS, hors du bundle). Le mainteneur a accepté le risque du second le 2026-11-18 : republié, il
   reste accepté. Mettre picomatch à jour dès qu'une version corrigée paraît.

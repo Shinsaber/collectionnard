@@ -14,7 +14,7 @@
     </ElButton>
     <form
       v-else
-      class="flex flex-col gap-3 rounded-2xl bg-surface p-4 shadow-card"
+      class="card flex flex-col gap-3 p-4"
       data-test="article-form"
       @submit.prevent="save"
     >
@@ -83,10 +83,7 @@
     <AppSpinner v-if="loading" />
     <LoadError v-else-if="error" :error="error" @retry="load" />
     <template v-else>
-      <p
-        v-if="articles.length === 0"
-        class="rounded-2xl bg-surface p-5 text-sm text-muted shadow-card"
-      >
+      <p v-if="articles.length === 0" class="empty-note">
         {{ t("articles.none") }}
       </p>
       <ArticleCard

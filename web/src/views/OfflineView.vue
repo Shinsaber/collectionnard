@@ -29,10 +29,7 @@
 
     <!-- Copie pas encore demandée : le réglage du compte prend la place de la copie (audit C-029). -->
     <OfflineCopyCard v-if="auth.user && !asked" />
-    <p
-      v-else-if="!snapshot"
-      class="rounded-2xl bg-surface px-6 py-10 text-center text-muted shadow-card"
-    >
+    <p v-else-if="!snapshot" class="empty-note">
       {{ t("offline.noCopy") }}
     </p>
 
@@ -67,7 +64,7 @@
           :class="
             collectionId === c.id
               ? 'bg-primary text-primary-ink'
-              : 'bg-surface text-ink shadow-card'
+              : 'card text-ink'
           "
           :aria-pressed="collectionId === c.id"
           @click="collectionId = c.id"
@@ -79,12 +76,12 @@
         </button>
       </div>
 
-      <p class="mb-2 px-1 font-mono text-[11px] uppercase text-muted">
+      <p class="label-caps mb-2 px-1">
         {{ t("offline.results", results.length) }}
       </p>
       <ul
         v-if="results.length"
-        class="divide-y divide-line overflow-hidden rounded-2xl bg-surface shadow-card"
+        class="card divide-y divide-line overflow-hidden"
       >
         <OfflineItemRow
           v-for="row in shown"

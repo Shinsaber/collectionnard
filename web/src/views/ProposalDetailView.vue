@@ -8,22 +8,20 @@
     @retry="load"
   />
   <div v-else-if="proposal" class="flex max-w-4xl flex-col gap-6">
-    <RouterLink
+    <BackLink
       :to="back"
       data-test="proposals-back"
-      class="-mb-2 inline-flex items-center gap-1.5 text-sm font-semibold text-link pointer-coarse:min-h-11"
-    >
-      <i class="pi pi-arrow-left text-xs" aria-hidden="true"></i>
-      {{ t("proposals.title") }}
-    </RouterLink>
+      :label="t('proposals.title')"
+      class="-mb-2"
+    />
     <PageHeader :title="proposal.title">
       <template #subtitle>
         <div class="flex flex-wrap items-center gap-2 text-sm text-muted">
-          <span
-            class="rounded-full px-2 py-0.5 font-mono text-[11px] uppercase"
-            :class="statusClass(proposal.status)"
+          <AppBadge
+            caps
+            :tone="statusTone(proposal.status)"
             data-test="proposal-status"
-            >{{ t(`proposals.statuses.${proposal.status}`) }}</span
+            >{{ t(`proposals.statuses.${proposal.status}`) }}</AppBadge
           >
           <span>{{ t(`proposals.kinds.${proposal.kind}`) }}</span>
           <span>{{
@@ -57,17 +55,14 @@
       :description="proposal.review_comment"
     />
 
-    <p
-      v-if="proposal.description"
-      class="whitespace-pre-line rounded-2xl bg-surface p-4 shadow-card"
-    >
+    <p v-if="proposal.description" class="card whitespace-pre-line p-4">
       {{ proposal.description }}
     </p>
-    <RouterLink
+    <TextLink
       v-if="proposal.item_id && proposal.kind !== 'catalog'"
       :to="`/items/${proposal.item_id}`"
-      class="inline-flex min-h-6 items-center pointer-coarse:min-h-11 self-start font-semibold text-link"
-      >{{ t("history.otherItem") }}</RouterLink
+      class="self-start font-semibold"
+      >{{ t("history.otherItem") }}</TextLink
     >
 
     <ProposalChanges
@@ -110,7 +105,7 @@
     <!-- Modération -->
     <section
       v-if="canModerate"
-      class="flex flex-col gap-3 rounded-2xl bg-surface p-5 shadow-card"
+      class="card flex flex-col gap-3 p-5"
       data-test="moderation"
     >
       <label :for="`${uid}-comment`" class="text-sm font-bold">{{
@@ -178,6 +173,9 @@
 </template>
 
 <script setup lang="ts">
+import AppBadge from "@/components/common/AppBadge.vue";
+import BackLink from "@/components/common/BackLink.vue";
+import TextLink from "@/components/common/TextLink.vue";
 // Une proposition (P4-3b) : changements, conflits et décision pour les modérateurs (jamais sur les
 // siennes), soumission et retrait pour l'auteur, discussion.
 import { computed, onMounted, ref, useId, watch } from "vue";
@@ -196,7 +194,7 @@ import { useMetaTypes } from "@/stores/metaTypes";
 import {
   listQuery,
   resolvePayload,
-  statusClass,
+  statusTone,
   type Side,
 } from "@/lib/proposals";
 import AppSpinner from "@/components/common/AppSpinner.vue";

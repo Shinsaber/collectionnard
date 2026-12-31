@@ -27,11 +27,12 @@
       <ElTabPane v-if="auth.canEditCatalog" name="review">
         <template #label>
           {{ t("proposals.review") }}
-          <span
+          <AppBadge
             v-if="toReview > 0"
-            class="ml-1.5 rounded-full bg-accent px-1.5 font-mono text-[11px] text-accent-ink"
+            tone="accent"
+            class="ml-1.5"
             data-test="review-count"
-            >{{ toReview }}</span
+            >{{ toReview }}</AppBadge
           >
         </template>
       </ElTabPane>
@@ -43,10 +44,7 @@
     <AppSpinner
       v-else-if="list.loading.value && list.data.value.length === 0"
     />
-    <p
-      v-else-if="list.data.value.length === 0"
-      class="rounded-2xl bg-surface p-5 text-muted shadow-card"
-    >
+    <p v-else-if="list.data.value.length === 0" class="empty-note">
       {{
         scope === "review" ? t("proposals.noneToReview") : t("proposals.none")
       }}
@@ -55,13 +53,11 @@
       <li v-for="p in list.data.value" :key="p.id">
         <RouterLink
           :to="{ path: `/proposals/${p.id}`, query: listQuery(route.query) }"
-          class="flex flex-wrap items-center gap-3 rounded-2xl bg-surface p-4 shadow-card hover:shadow-raised"
+          class="card flex flex-wrap items-center gap-3 p-4 hover:shadow-raised"
         >
-          <span
-            class="rounded-full px-2 py-0.5 font-mono text-[11px] uppercase"
-            :class="statusClass(p.status)"
-            >{{ t(`proposals.statuses.${p.status}`) }}</span
-          >
+          <AppBadge caps :tone="statusTone(p.status)">{{
+            t(`proposals.statuses.${p.status}`)
+          }}</AppBadge>
           <span class="min-w-0 flex-1 truncate font-bold text-ink">{{
             p.title
           }}</span>
@@ -98,12 +94,13 @@
 import { computed, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute } from "vue-router";
+import AppBadge from "@/components/common/AppBadge.vue";
 import { proposalApi } from "@/api/client";
 import { useLang } from "@/composables/useLang";
 import { usePagination } from "@/composables/usePagination";
 import { useQueryState } from "@/composables/useQueryState";
 import { useAuthStore } from "@/stores/auth";
-import { listQuery, statusClass } from "@/lib/proposals";
+import { listQuery, statusTone } from "@/lib/proposals";
 import AppSpinner from "@/components/common/AppSpinner.vue";
 import LoadError from "@/components/common/LoadError.vue";
 import PageHeader from "@/components/common/PageHeader.vue";

@@ -6,14 +6,14 @@
     <AppSpinner v-else-if="!groups" />
     <p
       v-else-if="!groups.total && !groups.without_parent"
-      class="rounded-2xl bg-surface p-6 text-muted shadow-card"
+      class="empty-note"
       data-test="groups-empty"
     >
       {{ t("groups.empty") }}
     </p>
     <div v-else class="flex flex-col gap-3" :aria-busy="loading">
       <!-- `clip`, pas `hidden` : l'en-tête d'un groupe déplié colle au haut de l'écran. -->
-      <ul class="overflow-clip rounded-2xl bg-surface shadow-card">
+      <ul class="card overflow-clip">
         <CollectionGroupCard
           v-for="g in groups.data"
           :key="g.item.id"

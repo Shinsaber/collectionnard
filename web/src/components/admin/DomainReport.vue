@@ -60,11 +60,9 @@
         class="flex flex-col gap-0.5 px-3 py-2 text-sm"
       >
         <div class="flex items-center gap-2">
-          <span
-            class="rounded-full px-2 py-0.5 font-mono text-xs uppercase"
-            :class="badgeClass(e.outcome)"
-            >{{ t(`admin.domains.outcome.${e.outcome}`) }}</span
-          >
+          <AppBadge caps :tone="badgeTone(e.outcome)">{{
+            t(`admin.domains.outcome.${e.outcome}`)
+          }}</AppBadge>
           <span class="font-mono text-[13px]">{{ e.name }}</span>
         </div>
         <span v-if="e.conflicts?.length" class="text-xs text-muted">{{
@@ -93,6 +91,8 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
+import AppBadge from "@/components/common/AppBadge.vue";
+import type { BadgeTone } from "@/lib/badge";
 import type { DomainInstallReport, DomainOutcome } from "@/api/types";
 
 defineOptions({ name: "DomainReport" });
@@ -124,15 +124,15 @@ const shown = computed(() =>
   ),
 );
 
-function badgeClass(outcome: DomainOutcome): string {
+function badgeTone(outcome: DomainOutcome): BadgeTone {
   switch (outcome) {
     case "created":
     case "updated":
-      return "bg-tint text-tint-ink";
+      return "tint";
     case "merged":
-      return "bg-accent text-accent-ink";
+      return "accent";
     default:
-      return "bg-surface text-muted";
+      return "muted";
   }
 }
 </script>

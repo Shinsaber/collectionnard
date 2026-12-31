@@ -7,15 +7,14 @@
       <li
         v-for="r in relations"
         :key="r.id"
-        class="flex flex-col gap-2 rounded-2xl bg-surface p-4 shadow-card"
+        class="card flex flex-col gap-2 p-4"
         data-test="proposal-relation"
       >
-        <span
-          class="self-start rounded-full bg-soft px-2 py-0.5 font-mono text-[11px] uppercase"
+        <AppBadge tone="soft" caps class="self-start"
           >{{
             before(r) ? t("proposals.updated") : t("proposals.newRelation")
           }}
-          · {{ typeTitle(typeOf(r), lang) || t("history.relation") }}</span
+          · {{ typeTitle(typeOf(r), lang) || t("history.relation") }}</AppBadge
         >
         <p class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
           <template
@@ -23,11 +22,11 @@
             :key="id"
           >
             <span v-if="idx" aria-hidden="true">→</span>
-            <RouterLink
+            <TextLink
               v-if="exists(id)"
               :to="`/items/${id}`"
-              class="inline-flex min-h-6 items-center pointer-coarse:min-h-11 font-semibold text-link"
-              >{{ name(id) }}</RouterLink
+              class="font-semibold"
+              >{{ name(id) }}</TextLink
             >
             <span v-else class="font-semibold">{{ name(id) }}</span>
           </template>
@@ -58,6 +57,8 @@
 </template>
 
 <script setup lang="ts">
+import AppBadge from "@/components/common/AppBadge.vue";
+import TextLink from "@/components/common/TextLink.vue";
 // Relations d'une proposition : leur type, leurs deux bouts et leurs attributs. Le relecteur accepte ce qu'il lit :
 // un nombre de relations ne suffit pas (audit S-031).
 import { useI18n } from "vue-i18n";

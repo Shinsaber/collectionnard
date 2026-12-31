@@ -92,7 +92,7 @@
         v-if="isWide && panelOpen"
         id="panneau-filtres"
         :aria-label="t('items.search.filters')"
-        class="sticky top-6 w-75 shrink-0 rounded-2xl bg-surface p-4.5 shadow-card"
+        class="card sticky top-6 w-75 shrink-0 p-4.5"
       >
         <div class="mb-4 flex items-center justify-between">
           <h2 class="text-base font-extrabold">

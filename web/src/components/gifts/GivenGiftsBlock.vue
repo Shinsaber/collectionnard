@@ -8,16 +8,13 @@
       class="flex flex-wrap items-center gap-2"
       data-test="given-gift"
     >
-      <span
-        class="rounded-full bg-tint px-2 py-0.5 font-mono text-[11px] text-tint-ink"
-        >{{
-          t(
-            "gifts.owner.flag",
-            { n: g.quantity, names: personName(g.giver) },
-            g.quantity,
-          )
-        }}</span
-      >
+      <AppBadge>{{
+        t(
+          "gifts.owner.flag",
+          { n: g.quantity, names: personName(g.giver) },
+          g.quantity,
+        )
+      }}</AppBadge>
       <ElButton
         size="small"
         type="primary"
@@ -38,6 +35,7 @@
 
 <script setup lang="ts">
 import { useI18n } from "vue-i18n";
+import AppBadge from "@/components/common/AppBadge.vue";
 import { personName } from "@/lib/gifts";
 import type { CollectionItem, GiftReservation } from "@/api/types";
 

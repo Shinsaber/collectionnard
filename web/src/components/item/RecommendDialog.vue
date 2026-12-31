@@ -15,7 +15,7 @@
     >
       <p class="text-sm text-muted">{{ t("recommendations.send.help") }}</p>
       <div class="flex flex-col gap-1.5">
-        <label :for="`${id}-to`" :class="labelClass">{{
+        <label :for="`${id}-to`" class="label-caps">{{
           t("recommendations.send.to")
         }}</label>
         <ElAutocomplete
@@ -38,7 +38,7 @@
         </ElAutocomplete>
       </div>
       <div class="flex flex-col gap-1.5">
-        <label :for="`${id}-message`" :class="labelClass">{{
+        <label :for="`${id}-message`" class="label-caps">{{
           t("recommendations.send.message")
         }}</label>
         <ElInput
@@ -84,7 +84,6 @@ const { t } = useI18n();
 const auth = useAuthStore();
 const { notifyError, notifySuccess } = useNotify();
 const id = useId();
-const labelClass = "font-mono text-[11px] uppercase tracking-wider text-muted";
 
 const to = ref("");
 const message = ref("");

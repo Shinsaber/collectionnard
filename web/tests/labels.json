@@ -1,0 +1,8 @@
+{
+  "src/components/common/I18nTextField.vue": "Boutons de langue : des onglets, pas une étiquette",
+  "src/components/common/ImageLightbox.vue": "Légende de la visionneuse, table lumineuse en noir et blanc",
+  "src/components/item/ItemCover.vue": "Initiales d'une couverture absente : taille selon la largeur",
+  "src/components/layout/NotificationBell.vue": "Compteur posé sur la cloche",
+  "src/components/offline/OfflineCover.vue": "Initiales d'une couverture absente",
+  "src/components/review/ReviewReactions.vue": "Réaction en lecture seule, à la forme du bouton voisin"
+}

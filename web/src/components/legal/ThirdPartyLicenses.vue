@@ -16,12 +16,12 @@
     </p>
     <LoadError v-else-if="error" :error="error" @retry="load" />
     <template v-else>
-      <a
+      <TextLink
         href="/third-party-licenses.txt"
         target="_blank"
-        class="text-link underline"
+        underline
         data-test="third-party-texts"
-        >{{ t("legal.thirdParty.fullTexts") }}</a
+        >{{ t("legal.thirdParty.fullTexts") }}</TextLink
       >
       <ul
         class="grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2"
@@ -32,13 +32,13 @@
           :key="`${p.name}@${p.version}`"
           class="flex flex-wrap gap-x-2 [overflow-wrap:anywhere]"
         >
-          <a
+          <TextLink
             v-if="p.homepage"
             :href="p.homepage"
             target="_blank"
             rel="noopener noreferrer"
-            class="text-link underline"
-            >{{ p.name }}</a
+            underline
+            >{{ p.name }}</TextLink
           >
           <span v-else>{{ p.name }}</span>
           <span class="font-mono text-xs text-muted"
@@ -54,6 +54,7 @@
 import { onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { isAxiosError } from "axios";
+import TextLink from "@/components/common/TextLink.vue";
 import { legalApi } from "@/api/client";
 import type { ThirdPartyLicense } from "@/api/types";
 import AppSpinner from "@/components/common/AppSpinner.vue";

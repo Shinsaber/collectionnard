@@ -42,11 +42,7 @@
           />
           <span class="flex min-w-0 flex-col">
             <span class="text-[15px] font-bold break-words">{{ o.label }}</span>
-            <span
-              v-if="o.type"
-              class="font-mono text-xs uppercase text-muted"
-              >{{ o.type }}</span
-            >
+            <span v-if="o.type" class="label-caps text-xs">{{ o.type }}</span>
           </span>
         </label>
       </fieldset>

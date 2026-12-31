@@ -3,7 +3,7 @@
   <!-- Journal vide (instance neuve) : dit, comme la file et les articles (audit U-055). -->
   <p
     v-else-if="entries.length === 0"
-    class="rounded-2xl bg-surface p-5 text-sm text-muted shadow-card"
+    class="empty-note"
     data-test="moderation-log-empty"
   >
     {{ t("moderation.logEmpty") }}
@@ -12,7 +12,7 @@
     <li
       v-for="e in entries"
       :key="e.id"
-      class="flex flex-col gap-1 rounded-2xl bg-surface p-3 text-sm shadow-card"
+      class="card flex flex-col gap-1 p-3 text-sm"
     >
       <div class="flex flex-wrap items-center gap-2">
         <span class="font-bold">{{ t(`moderation.actions.${e.action}`) }}</span>
@@ -23,17 +23,15 @@
           t("moderation.by", { name: e.moderator?.username ?? "?" })
         }}</span>
         <span class="text-muted">·</span>
-        <button
+        <TextLink
           v-if="e.author_id"
-          type="button"
-          class="text-link"
           :aria-label="
             t('moderation.openHistory', { name: e.target_author?.username })
           "
           @click="emit('history', e.author_id)"
         >
           {{ e.target_author?.username }}
-        </button>
+        </TextLink>
         <span class="ml-auto font-mono text-xs text-muted">{{
           new Date(e.created_at).toLocaleString(lang, {
             dateStyle: "short",
@@ -75,6 +73,7 @@
 </template>
 
 <script setup lang="ts">
+import TextLink from "@/components/common/TextLink.vue";
 // Onglet « Journal » de la page Modération (I-1) : toutes les décisions, de tous les modérateurs, page par page.
 // La vue charge les pages, parce qu'un rétablissement recharge aussi la file ; le journal remonte la page demandée,
 // le rétablissement d'un contenu encore masqué (`act`) et le membre dont l'historique est demandé (`history`).

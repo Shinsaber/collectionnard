@@ -1,5 +1,5 @@
 <template>
-  <div class="flex flex-col gap-3 rounded-xl bg-surface p-3 shadow-card">
+  <div class="card flex flex-col gap-3 rounded-xl p-3">
     <!-- Avatar et nom : mènent au profil (P4-0). L'engrenage le dit : sans lui, personne ne pensait à cliquer. -->
     <RouterLink
       to="/profile"
@@ -12,10 +12,9 @@
         <span class="truncate text-sm font-bold">{{
           auth.user?.display_name || auth.user?.username
         }}</span>
-        <span
-          class="font-mono text-[11px] uppercase tracking-wider text-muted"
-          >{{ t(`account.roles.${auth.user?.role ?? "user"}`) }}</span
-        >
+        <span class="label-caps">{{
+          t(`account.roles.${auth.user?.role ?? "user"}`)
+        }}</span>
       </div>
       <i
         class="pi pi-cog shrink-0 text-muted group-hover:text-ink"

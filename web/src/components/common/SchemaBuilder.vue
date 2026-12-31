@@ -9,11 +9,7 @@
         >
       </h2>
 
-      <ul
-        v-if="fields.length"
-        ref="list"
-        class="overflow-hidden rounded-2xl bg-surface shadow-card"
-      >
+      <ul v-if="fields.length" ref="list" class="card overflow-hidden">
         <SchemaFieldCard
           v-for="(field, idx) in fields"
           :key="ids[idx]"
@@ -31,10 +27,7 @@
           @add-after="addField(idx + 1)"
         />
       </ul>
-      <p
-        v-else
-        class="rounded-2xl bg-surface px-5 py-6 text-center text-sm italic text-muted shadow-card"
-      >
+      <p v-else class="empty-note">
         {{ t("schema.builder.empty") }}
       </p>
 
@@ -75,7 +68,7 @@
       />
 
       <!-- JSON Schema généré (lecture seule) -->
-      <div class="flex flex-col gap-2 rounded-2xl bg-surface p-4 shadow-card">
+      <div class="card flex flex-col gap-2 p-4">
         <ElButton
           text
           class="self-start"

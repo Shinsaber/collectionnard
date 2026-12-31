@@ -28,11 +28,9 @@
       :aria-labelledby="adminTitleId"
       class="flex flex-col gap-1"
     >
-      <span
-        :id="adminTitleId"
-        class="px-3 pb-1.5 font-mono text-[11px] uppercase tracking-wider text-muted"
-        >{{ t("layout.adminSection") }}</span
-      >
+      <span :id="adminTitleId" class="label-caps px-3 pb-1.5">{{
+        t("layout.adminSection")
+      }}</span>
       <RouterLink
         v-for="link in adminLinks"
         :key="link.to"

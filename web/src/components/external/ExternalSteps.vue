@@ -5,7 +5,7 @@
     <h2
       ref="title"
       tabindex="-1"
-      class="mb-5 font-mono text-xs uppercase tracking-wider text-muted md:sr-only"
+      class="label-caps mb-5 text-xs md:sr-only"
       data-test="step-title"
     >
       {{

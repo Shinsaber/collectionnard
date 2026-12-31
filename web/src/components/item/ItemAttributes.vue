@@ -1,7 +1,7 @@
 <template>
   <section
     v-if="rows.length"
-    class="flex flex-col gap-3 rounded-2xl bg-surface px-4.5 py-4 shadow-card sm:px-7 sm:py-6"
+    class="card flex flex-col gap-3 px-4.5 py-4 sm:px-7 sm:py-6"
     data-test="item-attributes"
   >
     <h2 class="text-lg font-extrabold tracking-tight">

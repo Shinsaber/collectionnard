@@ -1,5 +1,5 @@
 <template>
-  <section class="flex flex-col gap-4 rounded-2xl bg-surface p-5 shadow-card">
+  <section class="card flex flex-col gap-4 p-5">
     <h2 class="text-lg font-extrabold tracking-tight">
       {{ t("account.profile.section") }}
     </h2>
@@ -16,11 +16,9 @@
       "
       data-test="profile-hidden"
     >
-      <RouterLink
-        :to="`/decision/profile/${auth.user.id}`"
-        class="inline-flex min-h-6 items-center text-link underline pointer-coarse:min-h-11"
-        >{{ t("account.profile.hiddenDecision") }}</RouterLink
-      >
+      <TextLink :to="`/decision/profile/${auth.user.id}`" underline>{{
+        t("account.profile.hiddenDecision")
+      }}</TextLink>
     </ElAlert>
     <form
       class="flex flex-col gap-4"
@@ -58,7 +56,7 @@
         </div>
       </div>
       <div class="flex flex-col gap-1.5">
-        <label :for="`${id}-name`" :class="labelClass">{{
+        <label :for="`${id}-name`" class="label-caps">{{
           t("account.displayName")
         }}</label>
         <ElInput
@@ -69,7 +67,7 @@
         />
       </div>
       <div class="flex flex-col gap-1.5">
-        <label :for="`${id}-bio`" :class="labelClass">{{
+        <label :for="`${id}-bio`" class="label-caps">{{
           t("account.bio")
         }}</label>
         <ElInput
@@ -82,20 +80,20 @@
         />
       </div>
       <div class="flex flex-col gap-1.5" data-test="profile-visibility">
-        <span :class="labelClass">{{ t("sharing.profile.title") }}</span>
+        <span class="label-caps">{{ t("sharing.profile.title") }}</span>
         <p class="text-sm text-muted">{{ t("sharing.profile.help") }}</p>
         <VisibilitySelect
           v-model="form.profile_visibility"
           :label="t('sharing.profile.title')"
         />
-        <RouterLink
+        <TextLink
           v-if="auth.user && auth.user.profile_visibility !== 'private'"
           :to="`/u/${auth.user.username}`"
-          class="inline-flex items-center self-start text-sm font-semibold text-link pointer-coarse:min-h-11"
+          class="self-start text-sm font-semibold"
         >
-          <i class="pi pi-external-link mr-1 text-xs" aria-hidden="true"></i>
+          <i class="pi pi-external-link text-xs" aria-hidden="true"></i>
           {{ t("sharing.profile.view") }}
-        </RouterLink>
+        </TextLink>
       </div>
       <div class="flex flex-col gap-1.5" data-test="profile-recommendations">
         <span class="flex items-center gap-3">
@@ -129,6 +127,7 @@
 </template>
 
 <script setup lang="ts">
+import TextLink from "@/components/common/TextLink.vue";
 // Mon profil (P4-0) : nom affiché, présentation, avatar, visibilité, recommandations. Une seule écriture, au bouton :
 // la page se garde tant qu'il reste quelque chose à enregistrer.
 import { computed, reactive, ref, useId, watch } from "vue";
@@ -146,7 +145,6 @@ const { t } = useI18n();
 const auth = useAuthStore();
 const { notifyError, notifySuccess } = useNotify();
 const id = useId();
-const labelClass = "font-mono text-[11px] uppercase tracking-wider text-muted";
 
 /** Champs du profil, tels que le compte les garde. */
 const fieldsOf = (u: User | null) => ({

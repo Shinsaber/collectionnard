@@ -10,6 +10,10 @@ import {
   lineAt,
   lineCount,
   literalStorageNames,
+  handmadeCards,
+  handmadeItemLine,
+  handmadeLabels,
+  handmadeLinks,
   rowSelectingTables,
   sameJson,
   storageAccesses,
@@ -29,6 +33,8 @@ import mainCss from "./assets/main.css?raw";
 import contrastPairsJson from "../tests/contrast-pairs.json";
 import fixtureJson from "../tests/fixtures/seed-schemas.json";
 import fixturesMissingJson from "../tests/fixtures-missing.json";
+import itemLinesJson from "../tests/item-lines.json";
+import labelsJson from "../tests/labels.json";
 import oversizedJson from "../tests/oversized.json";
 import paginationJson from "../tests/pagination.json";
 import rowSelectionJson from "../tests/row-selection.json";
@@ -65,6 +71,8 @@ const fixturesMissing = fixturesMissingJson as Exceptions;
 const fixture = fixtureJson as SeedSchema[];
 const rowSelection = rowSelectionJson as Exceptions;
 const pagination = paginationJson as Exceptions;
+const itemLines = itemLinesJson as Exceptions;
+const labels = labelsJson as Exceptions;
 const contrastPairs = contrastPairsJson as {
   pairs: { fg: string; bg: string; min: number; role: string }[];
   exceptions: Exceptions;
@@ -526,6 +534,124 @@ describe("G19 — rédaction dans une page gardée", () => {
     // Dans un dialogue, c'est G18 ; sans formulaire, le champ est celui d'un parent.
     expect(unguardedPageForm(`<ElDialog>${form}</ElDialog>`)).toBe(false);
     expect(unguardedPageForm('<ElInput type="textarea" />')).toBe(false);
+  });
+});
+
+describe("G20 — un item dans une liste", () => {
+  // Retours du 2026-12-30 : type au-dessus du titre, vide entre les deux, lien de 24 px au toucher. Le même défaut se
+  // corrigeait page par page, chacune ayant sa copie de la vignette, du titre et du type.
+  it("une vignette va avec ItemLine, ou ItemTitle quand elle a sa propre colonne", () => {
+    const found = [...appCode].flatMap(([path, code]) =>
+      path.endsWith(".vue") && handmadeItemLine(code) ? [path] : [],
+    );
+    expectKnown(
+      "G20 — ItemCover sans ItemLine ni ItemTitle : la ligne d'un item se compose par item/ItemLine (web/CLAUDE.md, « Catalogue »)",
+      "item-lines.json",
+      found,
+      itemLines,
+    );
+  });
+
+  it("reconnaît une ligne faite à la main", () => {
+    expect(handmadeItemLine("<ItemCover /><span>Titre</span>")).toBe(true);
+    expect(handmadeItemLine("<ItemCover /><ItemTitle />")).toBe(false);
+    expect(handmadeItemLine("<ItemCover /><ItemLine />")).toBe(false);
+    expect(handmadeItemLine("<!-- <ItemCover /> -->")).toBe(false);
+  });
+});
+
+describe("G21 — un lien d'action", () => {
+  // Chaque page écrivait sa zone de toucher, ou l'oubliait : 24 px au lieu de 44 dans la modération, l'historique…
+  it("passe par TextLink, ou BackLink pour un retour", () => {
+    const found = [...appCode].flatMap(([path, code]) =>
+      path.endsWith(".vue") && path !== "src/components/common/TextLink.vue"
+        ? handmadeLinks(code).map((line) => `${path}:${line}`)
+        : [],
+    );
+    expect(
+      found,
+      "G21 — un lien à la couleur des liens se compose par common/TextLink (web/CLAUDE.md, « Accessibilité »)",
+    ).toEqual([]);
+  });
+
+  it("reconnaît un lien fait à la main", () => {
+    expect(handmadeLinks('<a href="/x" class="text-link">x</a>')).toEqual([1]);
+    expect(
+      handmadeLinks(
+        '\n<button :a="b > c" class="font-bold text-link">x</button>',
+      ),
+    ).toEqual([2]);
+    expect(
+      handmadeLinks(
+        '<TextLink to="/x" /><a class="hover:text-link" /><summary class="text-link" />',
+      ),
+    ).toEqual([]);
+    expect(
+      handmadeLinks('<button class="flex h-13 justify-center text-link" />'),
+    ).toEqual([]);
+  });
+});
+
+describe("G22 — pastilles et petites capitales", () => {
+  // Une quarantaine de pastilles et une cinquantaine d'étiquettes, écrites de trente-quatre façons : l'état d'un prêt
+  // était en 11 px, celui d'un paquet en 12.
+  it("passent par AppBadge et label-caps", () => {
+    const found = [...appCode].flatMap(([path, code]) =>
+      path.endsWith(".vue") &&
+      path !== "src/components/common/AppBadge.vue" &&
+      handmadeLabels(code).length > 0
+        ? [path]
+        : [],
+    );
+    expectKnown(
+      "G22 — pastille par common/AppBadge, étiquette en capitales par la classe label-caps (web/CLAUDE.md, « Mise en page »)",
+      "labels.json",
+      found,
+      labels,
+    );
+  });
+
+  it("reconnaît une pastille et des capitales faites à la main", () => {
+    expect(
+      handmadeLabels(
+        '<span\n  v-if="a > b"\n  class="rounded-full px-2 bg-soft">x</span>',
+      ),
+    ).toEqual([3]);
+    expect(
+      handmadeLabels('<p class="font-mono text-xs uppercase">x</p>'),
+    ).toEqual([1]);
+    expect(
+      handmadeLabels(
+        '<AppBadge class="self-start" /><p class="label-caps">x</p><button class="rounded-full px-3" />',
+      ),
+    ).toEqual([]);
+  });
+});
+
+describe("G23 — cartes", () => {
+  // Plus de cent cartes écrites de soixante façons ; « rien à afficher » avait trois tailles et trois marges.
+  it("passent par la classe card, ou empty-note quand il n'y a rien à montrer", () => {
+    const found = [...appCode].flatMap(([path, code]) =>
+      path.endsWith(".vue")
+        ? handmadeCards(code).map((line) => `${path}:${line}`)
+        : [],
+    );
+    expect(
+      found,
+      "G23 — carte par la classe card, message vide par empty-note (web/CLAUDE.md, « Mise en page »)",
+    ).toEqual([]);
+  });
+
+  it("reconnaît une carte faite à la main, dans un :class aussi", () => {
+    expect(
+      handmadeCards('<p class="rounded-2xl bg-surface p-4 shadow-card">x</p>'),
+    ).toEqual([1]);
+    expect(
+      handmadeCards("<p\n :class=\"a ? '' : 'bg-surface shadow-card'\" />"),
+    ).toEqual([2]);
+    expect(
+      handmadeCards('<p class="card p-4" /><b class="bg-surface" />'),
+    ).toEqual([]);
   });
 });
 

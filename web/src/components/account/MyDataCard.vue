@@ -1,8 +1,5 @@
 <template>
-  <section
-    class="flex flex-col gap-6 rounded-2xl bg-surface p-5 shadow-card"
-    aria-labelledby="my-data-title"
-  >
+  <section class="card flex flex-col gap-6 p-5" aria-labelledby="my-data-title">
     <!-- Phase 8, lot 2 (RGPD) : export, rectification de l'adresse e-mail, suppression du compte. `leaving` : la
        carte de qui refuse une nouvelle version des conditions (audit S-026), qui peut partir et emporter ses données,
        mais plus rien écrire d'autre. -->
@@ -40,7 +37,7 @@
         {{ t("account.myData.emailCurrent", { email: auth.user?.email }) }}
       </p>
       <div class="flex flex-col gap-1.5">
-        <label :for="`${id}-email`" :class="labelClass">{{
+        <label :for="`${id}-email`" class="label-caps">{{
           t("account.myData.emailNew")
         }}</label>
         <ElInput
@@ -52,7 +49,7 @@
         />
       </div>
       <div class="flex flex-col gap-1.5">
-        <label :for="`${id}-email-password`" :class="labelClass">{{
+        <label :for="`${id}-email-password`" class="label-caps">{{
           t("account.myData.password")
         }}</label>
         <ElInput
@@ -108,7 +105,7 @@
           }}</small>
         </div>
         <div class="flex flex-col gap-1.5">
-          <label :for="`${id}-delete-password`" :class="labelClass">{{
+          <label :for="`${id}-delete-password`" class="label-caps">{{
             t("account.myData.password")
           }}</label>
           <ElInput
@@ -158,7 +155,6 @@ const auth = useAuthStore();
 const { confirm } = useConfirmDialog();
 const { notifyError, notifySuccess } = useNotify();
 const id = useId();
-const labelClass = "font-mono text-[11px] uppercase tracking-wider text-muted";
 
 const exporting = ref(false);
 async function exportData() {
