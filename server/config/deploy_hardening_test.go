@@ -219,3 +219,25 @@ func TestSupplyChainPinsAndScripts(t *testing.T) {
 		}
 	}
 }
+
+// Retour du 2026-12-31 : construite depuis une machine en `umask 0077`, l'image gardait des fichiers lisibles par root
+// seul, et ni le serveur ni nginx ne démarraient. Les donner à leur utilisateur (`--chown`) lui permettrait de les
+// réécrire : ils restent à root, lisibles par tous.
+func TestImageFilesReadableNotOwned(t *testing.T) {
+	const chmod = "--chmod=u=rwX,go=rX"
+	for _, file := range []string{"../Dockerfile", "../../web/Dockerfile"} {
+		_, final, found := strings.Cut(readFile(t, file), " AS final\n")
+		if !found {
+			t.Fatalf("%s : étape « final » introuvable", file)
+		}
+		copies := regexp.MustCompile(`(?m)^(?:COPY|ADD) .*$`).FindAllString(final, -1)
+		if len(copies) == 0 {
+			t.Errorf("%s : aucune copie lue dans l'étape « final »", file)
+		}
+		for _, line := range copies {
+			if !strings.Contains(line, chmod+" ") || strings.Contains(line, "--chown") {
+				t.Errorf("%s : %q, attendu %s et aucun --chown", file, line, chmod)
+			}
+		}
+	}
+}

@@ -3,6 +3,11 @@
 Ce que chaque version a apporté, de la plus récente à la première. Les raisons des choix sont dans
 [decisions.md](docs/decisions.md) ; le détail du code, dans l'historique git.
 
+## 1.1.2 — en préparation
+
+- **Images Docker** : elles démarrent aussi quand elles sont construites depuis une machine aux droits stricts
+  (`umask 0077`). Leurs fichiers restent à root, et l'application ne peut pas les réécrire.
+
 ## 1.1.1 — 2026-12-31
 
 - **Listes d'items** : une seule présentation partout (vignette, titre, type dessous). Les prêts, les cadeaux reçus et

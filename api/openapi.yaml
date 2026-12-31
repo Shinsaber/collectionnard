@@ -54,7 +54,7 @@ info:
 
     Les erreurs de validation (422) retournent le détail des champs invalides
     selon le JSON Schema du type concerné.
-  version: 1.1.1
+  version: 1.1.2
   contact:
     name: Collectionnard
   license:

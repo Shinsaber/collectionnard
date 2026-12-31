@@ -29,11 +29,11 @@ RUN apk upgrade --no-cache \
     && mkdir -p /var/log/colec \
     && chgrp colec-logs /var/log/colec \
     && chmod 2770 /var/log/colec
-COPY --from=builder /colec-server /usr/local/bin/colec-server
-COPY --from=builder /THIRD_PARTY_NOTICES.txt /usr/share/licenses/colec-server/THIRD_PARTY_NOTICES.txt
-COPY LICENSE /usr/share/licenses/colec-server/LICENSE
-COPY db/migrations /app/db/migrations
-COPY db/seed.sql db/seed_bd_manga.sql db/seed_music.sql db/seed_video.sql db/seed_games.sql /app/db/
+COPY --chmod=u=rwX,go=rX --from=builder /colec-server /usr/local/bin/colec-server
+COPY --chmod=u=rwX,go=rX --from=builder /THIRD_PARTY_NOTICES.txt /usr/share/licenses/colec-server/THIRD_PARTY_NOTICES.txt
+COPY --chmod=u=rwX,go=rX LICENSE /usr/share/licenses/colec-server/LICENSE
+COPY --chmod=u=rwX,go=rX db/migrations /app/db/migrations
+COPY --chmod=u=rwX,go=rX db/seed.sql db/seed_bd_manga.sql db/seed_music.sql db/seed_video.sql db/seed_games.sql /app/db/
 ENV MIGRATIONS_DIR=/app/db/migrations \
     SEED_FILE=/app/db/seed.sql,/app/db/seed_bd_manga.sql,/app/db/seed_music.sql,/app/db/seed_video.sql,/app/db/seed_games.sql \
     UPLOAD_DIR=/data/uploads \
