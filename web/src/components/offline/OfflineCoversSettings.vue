@@ -14,19 +14,18 @@
       />
       <label class="flex items-center gap-2 text-sm">
         {{ t("offline.coversLimit") }}
-        <ElSelect
+        <ChoiceSelect
           v-model="settings.limitMb"
           :disabled="!settings.enabled"
           class="w-28!"
+          :options="
+            COVER_LIMITS_MB.map((mb) => ({
+              value: mb,
+              label: formatBytes(mb * MB, lang),
+            }))
+          "
           @change="apply"
-        >
-          <ElOption
-            v-for="mb in COVER_LIMITS_MB"
-            :key="mb"
-            :label="formatBytes(mb * MB, lang)"
-            :value="mb"
-          />
-        </ElSelect>
+        />
       </label>
     </div>
     <p class="mt-4 text-[13px] text-muted" role="status">
@@ -55,6 +54,7 @@
 <script setup lang="ts">
 import { onMounted, reactive, ref } from "vue";
 import { useI18n } from "vue-i18n";
+import ChoiceSelect from "@/components/common/ChoiceSelect.vue";
 import { useLang } from "@/composables/useLang";
 import { useNotify } from "@/composables/useNotify";
 import { useConfirmDialog } from "@/composables/useConfirmDialog";

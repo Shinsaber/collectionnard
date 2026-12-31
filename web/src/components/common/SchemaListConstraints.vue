@@ -4,18 +4,12 @@
     <label :for="`${uid}-items`" class="text-xs text-muted">{{
       t("schema.constraints.itemsType")
     }}</label>
-    <ElSelect
+    <ChoiceSelect
       :id="`${uid}-items`"
       :model-value="itemsType"
+      :options="options.map((o) => ({ value: o.value, label: t(o.labelKey) }))"
       @update:model-value="setItemsType"
-    >
-      <ElOption
-        v-for="o in options"
-        :key="o.value"
-        :label="t(o.labelKey)"
-        :value="o.value"
-      />
-    </ElSelect>
+    />
   </div>
   <div
     v-if="features.pattern && itemsType === 'string'"
@@ -66,6 +60,7 @@
 <script setup lang="ts">
 import { computed, useId } from "vue";
 import { useI18n } from "vue-i18n";
+import ChoiceSelect from "@/components/common/ChoiceSelect.vue";
 import {
   arrayItemTypeOptions,
   type SchemaBuilderFeatures,

@@ -53,14 +53,12 @@
         <label :for="`${uid}-lang`" class="text-[13px] font-bold">{{
           t("reviews.form.lang")
         }}</label>
-        <ElSelect :id="`${uid}-lang`" v-model="form.lang" class="w-36!">
-          <ElOption
-            v-for="l in LANGS"
-            :key="l"
-            :value="l"
-            :label="`${LANG_FLAGS[l]} ${LANG_NAMES[l]}`"
-          />
-        </ElSelect>
+        <ChoiceSelect
+          :id="`${uid}-lang`"
+          v-model="form.lang"
+          class="w-36!"
+          :options="LANG_CHOICES"
+        />
       </div>
       <p v-if="!auth.canModerate" class="text-xs text-muted">
         {{ t("articles.form.moderated") }}
@@ -113,6 +111,8 @@
 // attend la validation d'un modérateur avant de paraître.
 import { onMounted, reactive, ref, useId, watch } from "vue";
 import { useI18n } from "vue-i18n";
+import ChoiceSelect from "@/components/common/ChoiceSelect.vue";
+import { LANG_CHOICES } from "@/lib/choices";
 import { articleApi } from "@/api/client";
 import { useAuthStore } from "@/stores/auth";
 import { useCloseGuard } from "@/composables/useCloseGuard";
@@ -122,7 +122,6 @@ import { useLang } from "@/composables/useLang";
 import { useLeaveGuard } from "@/composables/useLeaveGuard";
 import { useLoad } from "@/composables/useLoad";
 import { useNotify } from "@/composables/useNotify";
-import { LANGS, LANG_FLAGS, LANG_NAMES } from "@/i18n/langs";
 import AppSpinner from "@/components/common/AppSpinner.vue";
 import LoadError from "@/components/common/LoadError.vue";
 import ArticleCard from "./ArticleCard.vue";

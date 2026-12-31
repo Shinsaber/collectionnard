@@ -260,3 +260,36 @@ test.describe("import externe", () => {
     await expect(page).toHaveURL(/\/items$/);
   });
 });
+
+// 1.1.2 : 25 types à parcourir à la main pour créer un item. La frappe et l'ouverture de la liste ne se voient pas
+// dans jsdom.
+for (const [ecran, viewport] of [
+  ["bureau", { width: 1280, height: 800 }],
+  ["téléphone", { width: 375, height: 740 }],
+] as const)
+  test.describe(`liste filtrée (${ecran})`, () => {
+    test.use({ storageState: session("admin"), viewport });
+    test(`le type d'un nouvel item se trouve en tapant, sans accents (${ecran})`, async ({
+      page,
+    }) => {
+      await connecter(page, "admin");
+      await page.goto("/items");
+      await page
+        .getByRole("button", { name: "Nouvel item" })
+        .filter({ visible: true })
+        .first()
+        .click();
+      const type = page.locator("#item-type");
+      const choix = page.getByRole("option").filter({ visible: true });
+      await type.click();
+      await expect(choix.nth(9)).toBeAttached();
+      await type.pressSequentially("serie");
+      await expect(choix.filter({ hasNotText: /série/i })).toHaveCount(0);
+      await expect(choix.first()).toBeVisible();
+      const premier = (await choix.first().textContent())!.trim();
+      await type.press("Enter");
+      await expect(
+        page.locator(".el-select", { has: type }).getByText(premier),
+      ).toBeVisible();
+    });
+  });

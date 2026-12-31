@@ -34,21 +34,19 @@
           @retry="loadFriends"
         />
         <template v-else-if="mode === 'friend'">
-          <ElSelect
+          <ChoiceSelect
             v-model="friend"
-            filterable
             :placeholder="t('loans.friendPlaceholder')"
             :aria-label="t('loans.friend')"
             :loading="loadingFriends"
             data-test="loan-friend"
-          >
-            <ElOption
-              v-for="f in friends"
-              :key="f.user.username"
-              :label="f.user.display_name || f.user.username"
-              :value="f.user.username"
-            />
-          </ElSelect>
+            :options="
+              friends.map((f) => ({
+                value: f.user.username,
+                label: f.user.display_name || f.user.username,
+              }))
+            "
+          />
           <p class="text-xs text-muted">
             {{
               !loadingFriends && friends.length === 0
@@ -142,6 +140,7 @@
 <script setup lang="ts">
 import { computed, ref, useId } from "vue";
 import { useI18n } from "vue-i18n";
+import ChoiceSelect from "@/components/common/ChoiceSelect.vue";
 import { friendApi, loanApi } from "@/api/client";
 import { fetchAll } from "@/lib/fetchAll";
 import { useCloseGuard } from "@/composables/useCloseGuard";

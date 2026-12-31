@@ -5,21 +5,15 @@
       <label :for="`${uid}-types`" class="text-sm font-medium">{{
         t("collections.settings.itemTypes")
       }}</label>
-      <ElSelect
+      <ChoiceSelect
         :id="`${uid}-types`"
         v-model="itemTypeIds"
         multiple
         clearable
         :placeholder="t('collections.settings.allTypes')"
         data-test="settings-types"
-      >
-        <ElOption
-          v-for="it in typeOptions"
-          :key="it.id"
-          :label="typeTitle(it, lang)"
-          :value="it.id"
-        />
-      </ElSelect>
+        :options="typeChoices(typeOptions, lang)"
+      />
       <p class="text-xs text-muted">
         {{
           specialized
@@ -32,36 +26,23 @@
       <label :for="`${uid}-sort`" class="text-sm font-medium">{{
         t("collections.settings.defaultSort")
       }}</label>
-      <ElSelect
+      <ChoiceSelect
         :id="`${uid}-sort`"
         v-model="sortValue"
         data-test="settings-sort"
-      >
-        <ElOption
-          v-for="o in sortOptions"
-          :key="o.value"
-          :label="o.label"
-          :value="o.value"
-        />
-      </ElSelect>
+        :options="sortOptions"
+      />
     </div>
     <div v-if="groupOptions.length" class="flex flex-col gap-1">
       <label :for="`${uid}-group`" class="text-sm font-medium">{{
         t("groups.defaultLabel")
       }}</label>
-      <ElSelect
+      <ChoiceSelect
         :id="`${uid}-group`"
         v-model="groupValue"
         data-test="settings-group"
-      >
-        <ElOption :label="t('groups.none')" :value="NO_GROUP" />
-        <ElOption
-          v-for="it in groupOptions"
-          :key="it.id"
-          :label="t('groups.byType', { type: typeTitle(it, lang) })"
-          :value="it.id"
-        />
-      </ElSelect>
+        :options="groupChoices(groupOptions, t, lang)"
+      />
       <p class="text-xs text-muted">{{ t("groups.defaultHelp") }}</p>
     </div>
   </div>
@@ -70,6 +51,8 @@
 <script setup lang="ts">
 import { computed, onMounted, useId, watch } from "vue";
 import { useI18n } from "vue-i18n";
+import ChoiceSelect from "@/components/common/ChoiceSelect.vue";
+import { typeChoices } from "@/lib/choices";
 import { useLang } from "@/composables/useLang";
 import { useNotify } from "@/composables/useNotify";
 import { useMetaTypes } from "@/stores/metaTypes";
@@ -78,9 +61,9 @@ import {
   lotSortOptions,
   specializedTypeId,
 } from "@/lib/collections";
-import { NO_GROUP, parentTypes } from "@/lib/grouping";
+import { groupChoices, NO_GROUP, parentTypes } from "@/lib/grouping";
 import { DEFAULT_LOT_SORT } from "@/lib/lots";
-import { typeTitle, type Schema } from "@/lib/schema";
+import { type Schema } from "@/lib/schema";
 import type { CollectionType } from "@/api/types";
 
 const props = defineProps<{

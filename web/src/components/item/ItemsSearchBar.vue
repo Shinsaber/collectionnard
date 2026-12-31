@@ -21,25 +21,20 @@
     </ElInput>
     <!-- Code-barres (lot M2) : les identifiants sont indexés par la recherche plein texte. -->
     <ScanButton size="large" @detected="emit('scanned', $event)" />
-    <ElSelect
+    <ChoiceSelect
       :model-value="sort"
       size="large"
       class="w-full! sm:w-64!"
       :aria-label="t('items.search.sortBy')"
+      :options="sortOptions"
       @update:model-value="emit('update:sort', $event || undefined)"
-    >
-      <ElOption
-        v-for="o in sortOptions"
-        :key="o.value"
-        :label="o.label"
-        :value="o.value"
-      />
-    </ElSelect>
+    />
   </div>
 </template>
 
 <script setup lang="ts">
 import { useI18n } from "vue-i18n";
+import ChoiceSelect from "@/components/common/ChoiceSelect.vue";
 import ScanButton from "@/components/common/ScanButton.vue";
 
 defineProps<{

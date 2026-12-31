@@ -52,14 +52,11 @@
           <label :for="`${uid}-type`" class="text-sm font-medium">{{
             t("common.type")
           }}</label>
-          <ElSelect :id="`${uid}-type`" v-model="typeId">
-            <ElOption
-              v-for="it in workTypes"
-              :key="it.id"
-              :label="typeTitle(it, lang)"
-              :value="it.id"
-            />
-          </ElSelect>
+          <ChoiceSelect
+            :id="`${uid}-type`"
+            v-model="typeId"
+            :options="typeChoices(workTypes, lang)"
+          />
         </div>
         <div class="flex flex-col gap-1">
           <label :for="`${uid}-title`" class="text-sm font-medium">{{
@@ -94,6 +91,8 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, useId, watch } from "vue";
 import { useI18n } from "vue-i18n";
+import ChoiceSelect from "@/components/common/ChoiceSelect.vue";
+import { typeChoices } from "@/lib/choices";
 import { useCloseGuard } from "@/composables/useCloseGuard";
 import { useDirty } from "@/composables/useDirty";
 import { useLang } from "@/composables/useLang";

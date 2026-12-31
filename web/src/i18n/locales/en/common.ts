@@ -36,6 +36,7 @@ const en: typeof fr = {
   name: "Name",
   no: "No",
   none: "None",
+  noChoice: "No matching choice",
   save: "Save",
   search: "Search",
   type: "Type",

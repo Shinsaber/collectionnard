@@ -85,20 +85,16 @@
           @update:model-value="set('key', $event)"
         />
 
-        <ElSelect
+        <ChoiceSelect
           v-if="!features.criteria"
           :model-value="field.type"
           :aria-label="t('schema.field.type')"
           class="w-full! sm:w-48!"
+          :options="
+            typeOptions.map((o) => ({ value: o.value, label: t(o.labelKey) }))
+          "
           @update:model-value="set('type', $event)"
-        >
-          <ElOption
-            v-for="o in typeOptions"
-            :key="o.value"
-            :label="t(o.labelKey)"
-            :value="o.value"
-          />
-        </ElSelect>
+        />
 
         <ElCheckbox
           v-if="!features.criteria"
@@ -178,6 +174,7 @@
 <script setup lang="ts">
 import { computed, useId } from "vue";
 import { useI18n } from "vue-i18n";
+import ChoiceSelect from "@/components/common/ChoiceSelect.vue";
 import AppBadge from "@/components/common/AppBadge.vue";
 import { useLang } from "@/composables/useLang";
 import SchemaFieldConstraints from "./SchemaFieldConstraints.vue";

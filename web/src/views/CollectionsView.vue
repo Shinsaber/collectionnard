@@ -20,21 +20,15 @@
       </template>
     </PageHeader>
 
-    <ElSelect
+    <ChoiceSelect
       v-model="filterTypeId"
       :placeholder="t('collections.list.allTypes')"
       clearable
       size="large"
       class="mb-5 w-full! sm:w-64!"
       :aria-label="t('collections.list.filterByType')"
-    >
-      <ElOption
-        v-for="ct in collectionTypes"
-        :key="ct.id"
-        :label="typeTitle(ct, lang)"
-        :value="ct.id"
-      />
-    </ElSelect>
+      :options="typeChoices(collectionTypes, lang)"
+    />
 
     <AppSpinner v-if="pag.loading.value" />
     <LoadError v-else-if="loadError" :error="loadError" @retry="load" />
@@ -122,18 +116,12 @@
           <label for="col-type" class="text-sm font-medium">{{
             t("collections.list.collectionType")
           }}</label>
-          <ElSelect
+          <ChoiceSelect
             id="col-type"
             v-model="form.collection_type_id"
             :placeholder="t('collections.list.choose')"
-          >
-            <ElOption
-              v-for="ct in collectionTypes"
-              :key="ct.id"
-              :label="typeTitle(ct, lang)"
-              :value="ct.id"
-            />
-          </ElSelect>
+            :options="typeChoices(collectionTypes, lang)"
+          />
         </div>
         <div class="flex flex-col gap-1">
           <label for="col-name" class="text-sm font-medium">{{
@@ -187,6 +175,8 @@
 import { computed, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
+import ChoiceSelect from "@/components/common/ChoiceSelect.vue";
+import { typeChoices } from "@/lib/choices";
 import { collectionApi } from "@/api/client";
 import { usePagination } from "@/composables/usePagination";
 import { useQueryState } from "@/composables/useQueryState";

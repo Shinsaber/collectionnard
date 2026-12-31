@@ -150,6 +150,15 @@ export function handmadeCards(src: string): number[] {
     .map((m) => lineAt(code, m.index));
 }
 
+/** Lignes des `ElSelect` qui déroulent une liste (`v-for`) sans passer par `ChoiceSelect` ; `remote` cherche au serveur. */
+export function handmadeSelects(src: string): number[] {
+  const code = stripComments(src);
+  return [...code.matchAll(/<ElSelect\b[\s\S]*?<\/ElSelect>/g)]
+    .filter(([tag]) => /<ElOption\b[^>]*\sv-for=/.test(tag))
+    .filter(([tag]) => !/\sremote\s/.test(tag))
+    .map((m) => lineAt(code, m.index));
+}
+
 /** Stockages du navigateur : `window.`, `globalThis.` ou `self.` devant, ou rien (ni membre, ni chaîne, ni clé d'objet). */
 const STORAGE_RE =
   /(?:\b(?:window|globalThis|self)\.|(?<![\w$."'`]))(localStorage|sessionStorage|indexedDB|caches|cookieStore)\b|\bdocument\.(cookie)\b/g;

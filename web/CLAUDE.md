@@ -285,6 +285,9 @@ des champs, sans connaître le type. Le serveur valide de nouveau tout ce qu'il 
   composant, comme `NotificationBell`.
 - Boutons voisins : une rangée `flex` et son `gap`. `main.css` y retire la marge d'Element Plus ; un bouton poussé à
   droite après un autre bouton prend `ml-auto!`.
+- Une liste déroulante est un `common/ChoiceSelect` (`options` : valeur, libellé, précision) : au-delà de 8 choix, elle se
+  filtre en tapant, sans accents ni casse. Choix tirés de types : `typeChoices` (`lib/choices.ts`). Restent en `ElSelect`
+  deux ou trois choix écrits un à un, et une recherche au serveur (`remote`) (garde G24).
 - Pas de nombre à flèches empilées (`controls-position="right"`) : elles font 15 px de haut.
 - Une étiquette à retirer est un `RemovableTag` (vrai bouton nommé, U-062) ; dans un sélecteur multiple, `SelectTags`.
 
@@ -567,6 +570,7 @@ entrée inutile ou sans raison fait échouer le garde ; en ajouter une est une d
 | G21 | Un lien à la couleur des liens passe par `TextLink` ou `BackLink` | aucune |
 | G22 | Pastilles par `AppBadge`, petites capitales par `label-caps` | `labels.json` |
 | G23 | Cartes par `card`, listes vides par `empty-note` | aucune |
+| G24 | Une liste déroulante (`v-for`) passe par `ChoiceSelect` | aucune |
 | Watch | Plusieurs sources d'un `watch` passent en tableau (C-036) | aucune |
 | Deux-points | « libellé : valeur » vient du catalogue (Q-061) | aucune |
 | Listes entières | `per_page: 100` seulement dans `lib/fetchAll.ts` (Q-058) | aucune |

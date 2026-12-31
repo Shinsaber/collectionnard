@@ -6,14 +6,12 @@
       <label :for="`${uid}-type`" class="text-sm font-medium">{{
         t("common.type")
       }}</label>
-      <ElSelect :id="`${uid}-type`" v-model="typeFilter" @change="search">
-        <ElOption
-          v-for="it in allowedTypes"
-          :key="it.id"
-          :label="typeTitle(it, lang)"
-          :value="it.id"
-        />
-      </ElSelect>
+      <ChoiceSelect
+        :id="`${uid}-type`"
+        v-model="typeFilter"
+        :options="typeChoices(allowedTypes, lang)"
+        @change="search"
+      />
     </div>
     <div class="flex flex-col gap-1">
       <label :for="`${uid}-search`" class="text-sm font-medium">{{
@@ -73,12 +71,13 @@
 <script setup lang="ts">
 import { computed, ref, useId } from "vue";
 import { useI18n } from "vue-i18n";
+import ChoiceSelect from "@/components/common/ChoiceSelect.vue";
+import { typeChoices } from "@/lib/choices";
 import { itemApi } from "@/api/client";
 import { useLang } from "@/composables/useLang";
 import { useLatest } from "@/composables/useLatest";
 import { useNotify } from "@/composables/useNotify";
 import { useMetaTypes } from "@/stores/metaTypes";
-import { typeTitle } from "@/lib/schema";
 import ScanButton from "@/components/common/ScanButton.vue";
 import ItemLine from "@/components/item/ItemLine.vue";
 import type { Item } from "@/api/types";
