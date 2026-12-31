@@ -3,7 +3,7 @@
 Ce que chaque version a apporté, de la plus récente à la première. Les raisons des choix sont dans
 [decisions.md](docs/decisions.md) ; le détail du code, dans l'historique git.
 
-## 1.1.1 — en préparation
+## 1.1.1 — 2026-12-31
 
 - **Listes d'items** : une seule présentation partout (vignette, titre, type dessous). Les prêts, les cadeaux reçus et
   les recommandations montrent maintenant le type, et leurs titres se touchent plus facilement sur téléphone. Un titre

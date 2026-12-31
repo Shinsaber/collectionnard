@@ -197,7 +197,8 @@ Production : README « Mise en production ».
 
 ## Où en est le projet
 
-**Version 1.1.0** (2026-12-31) : graphe redessiné, import externe corrigible, retours d'usage. La 1.0.0 (2026-12-28) a
+**Version 1.1.1** (2026-12-31) : composants génériques, retouches d'affichage. La 1.1.0 (même jour) a redessiné le graphe et
+rendu l'import externe corrigible. La 1.0.0 (2026-12-28) a
 remis le socle à plat et part d'une base vide. Histoire :
 [CHANGELOG.md](CHANGELOG.md).
 
