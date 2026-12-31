@@ -24,26 +24,7 @@
           class="label-caps px-1 pb-2"
           >{{ t("layout.adminSection") }}</span
         >
-        <div class="card flex flex-col overflow-hidden rounded-xl">
-          <RouterLink
-            v-for="link in group.links"
-            :key="link.to"
-            :to="link.to"
-            class="flex min-h-13 items-center gap-3 border-b border-line px-4 text-[15px] last:border-b-0"
-            :class="
-              isNavActive(link.to, route.path)
-                ? 'bg-tint font-bold text-tint-ink'
-                : 'font-medium text-ink'
-            "
-            :aria-current="
-              isNavActive(link.to, route.path) ? 'page' : undefined
-            "
-          >
-            <NavIcon :name="link.icon" />
-            <span class="flex-1">{{ link.label }}</span>
-            <i class="pi pi-angle-right text-muted" aria-hidden="true"></i>
-          </RouterLink>
-        </div>
+        <NavCard :links="group.links" />
       </component>
     </div>
   </ElDrawer>
@@ -54,8 +35,8 @@ import { computed, useId, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute } from "vue-router";
 import AppUserCard from "./AppUserCard.vue";
-import NavIcon from "./NavIcon.vue";
-import { isNavActive, useNavigation } from "./navigation";
+import NavCard from "./NavCard.vue";
+import { useNavigation } from "./navigation";
 
 const open = defineModel<boolean>({ required: true });
 const { t } = useI18n();

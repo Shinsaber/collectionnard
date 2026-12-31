@@ -7,6 +7,7 @@ Ce que chaque version a apporté, de la plus récente à la première. Les raiso
 
 - **Images Docker** : elles démarrent aussi quand elles sont construites depuis une machine aux droits stricts
   (`umask 0077`). Leurs fichiers restent à root, et l'application ne peut pas les réécrire.
+- **Menu latéral** : ses pages sont rangées dans des cartes, comme sur téléphone.
 
 ## 1.1.1 — 2026-12-31
 
