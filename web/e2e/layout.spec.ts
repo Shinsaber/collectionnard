@@ -397,6 +397,7 @@ const PAGES: Page[] = [
       ["scanner", "/scan", "shinsaber"],
       ["hors ligne", "/offline", "shinsaber"],
       ["prêts et cadeaux", "/loans", "shinsaber"],
+      ["cadeaux reçus", "/loans?tab=received", "shinsaber"],
       ["recommandations", "/recommendations", "shinsaber"],
       ["propositions", "/proposals", "shinsaber"],
       ["proposition à relire", (d) => `/proposals/${d.proposalId}`, "admin"],

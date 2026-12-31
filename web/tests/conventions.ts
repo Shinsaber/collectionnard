@@ -93,6 +93,12 @@ export function rowSelectingTables(src: string): number[] {
     .map((m) => lineAt(code, m.index));
 }
 
+/** Vignette d'un item posée sans `ItemLine` ni `ItemTitle` : son titre et son type sont alors écrits à la main. */
+export function handmadeItemLine(src: string): boolean {
+  const code = stripComments(src);
+  return /<ItemCover\b/.test(code) && !/<Item(?:Line|Title)\b/.test(code);
+}
+
 /** Stockages du navigateur : `window.`, `globalThis.` ou `self.` devant, ou rien (ni membre, ni chaîne, ni clé d'objet). */
 const STORAGE_RE =
   /(?:\b(?:window|globalThis|self)\.|(?<![\w$."'`]))(localStorage|sessionStorage|indexedDB|caches|cookieStore)\b|\bdocument\.(cookie)\b/g;

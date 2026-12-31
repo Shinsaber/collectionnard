@@ -126,7 +126,8 @@ const labels = (w: W) =>
   w.findAll("ul li").map((li) => {
     const title = li.find(".text-\\[15px\\]");
     // Audit U-045 : hors ligne, la fiche n'est pas joignable : le titre passe à la ligne au lieu d'être coupé.
-    expect(title.classes()).toContain("line-clamp-2");
+    expect(title.classes()).toContain("break-words");
+    expect(title.classes()).not.toContain("truncate");
     return title.text();
   });
 const chips = (w: W) =>

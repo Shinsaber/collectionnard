@@ -102,16 +102,7 @@
                 :to="`/items/${item.id}`"
                 class="flex items-center gap-3.5 rounded-2xl bg-surface py-2.5 pr-4 pl-2.5 text-ink shadow-card"
               >
-                <ItemCover :item="item" :label="labelOf(item)" />
-                <div class="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <span class="truncate text-base font-bold">{{
-                    labelOf(item)
-                  }}</span>
-                  <span
-                    class="font-mono text-[11px] uppercase tracking-wide text-muted"
-                    >{{ typeTitle(item.item_type, lang) || "?" }}</span
-                  >
-                </div>
+                <ItemLine :item="item" />
                 <span class="shrink-0 text-[13px] text-muted">{{
                   shortDate(item.created_at)
                 }}</span>
@@ -234,6 +225,7 @@ import AppSpinner from "@/components/common/AppSpinner.vue";
 import LoadError from "@/components/common/LoadError.vue";
 import PageHeader from "@/components/common/PageHeader.vue";
 import ItemCover from "@/components/item/ItemCover.vue";
+import ItemLine from "@/components/item/ItemLine.vue";
 import NavIcon from "@/components/layout/NavIcon.vue";
 import type { Collection, Item, Stats } from "@/api/types";
 

@@ -100,10 +100,12 @@ describe("RecommendationsView", () => {
     const cards = w.findAll('[data-test="recommendation"]');
     expect(cards).toHaveLength(2);
     const first = cards[0]!;
-    const link = first.find('[data-test="recommendation-item"]');
-    expect(link.text()).toBe("Blacksad");
+    const link = first.get("a");
+    expect(link.findAll("span").map((s) => s.text())).toEqual([
+      "Blacksad",
+      "BD",
+    ]);
     expect(link.attributes("href")).toBe("/items/i1");
-    expect(first.text()).toContain("BD");
     expect(first.text()).toContain("Recommandé par Camille");
     expect(first.text()).toContain("Nouveau");
     // Message privé : pas de Markdown, le texte est rendu tel quel.

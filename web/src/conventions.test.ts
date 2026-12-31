@@ -10,6 +10,7 @@ import {
   lineAt,
   lineCount,
   literalStorageNames,
+  handmadeItemLine,
   rowSelectingTables,
   sameJson,
   storageAccesses,
@@ -29,6 +30,7 @@ import mainCss from "./assets/main.css?raw";
 import contrastPairsJson from "../tests/contrast-pairs.json";
 import fixtureJson from "../tests/fixtures/seed-schemas.json";
 import fixturesMissingJson from "../tests/fixtures-missing.json";
+import itemLinesJson from "../tests/item-lines.json";
 import oversizedJson from "../tests/oversized.json";
 import paginationJson from "../tests/pagination.json";
 import rowSelectionJson from "../tests/row-selection.json";
@@ -65,6 +67,7 @@ const fixturesMissing = fixturesMissingJson as Exceptions;
 const fixture = fixtureJson as SeedSchema[];
 const rowSelection = rowSelectionJson as Exceptions;
 const pagination = paginationJson as Exceptions;
+const itemLines = itemLinesJson as Exceptions;
 const contrastPairs = contrastPairsJson as {
   pairs: { fg: string; bg: string; min: number; role: string }[];
   exceptions: Exceptions;
@@ -526,6 +529,29 @@ describe("G19 — rédaction dans une page gardée", () => {
     // Dans un dialogue, c'est G18 ; sans formulaire, le champ est celui d'un parent.
     expect(unguardedPageForm(`<ElDialog>${form}</ElDialog>`)).toBe(false);
     expect(unguardedPageForm('<ElInput type="textarea" />')).toBe(false);
+  });
+});
+
+describe("G20 — un item dans une liste", () => {
+  // Retours du 2026-12-30 : type au-dessus du titre, vide entre les deux, lien de 24 px au toucher. Le même défaut se
+  // corrigeait page par page, chacune ayant sa copie de la vignette, du titre et du type.
+  it("une vignette va avec ItemLine, ou ItemTitle quand elle a sa propre colonne", () => {
+    const found = [...appCode].flatMap(([path, code]) =>
+      path.endsWith(".vue") && handmadeItemLine(code) ? [path] : [],
+    );
+    expectKnown(
+      "G20 — ItemCover sans ItemLine ni ItemTitle : la ligne d'un item se compose par item/ItemLine (web/CLAUDE.md, « Catalogue »)",
+      "item-lines.json",
+      found,
+      itemLines,
+    );
+  });
+
+  it("reconnaît une ligne faite à la main", () => {
+    expect(handmadeItemLine("<ItemCover /><span>Titre</span>")).toBe(true);
+    expect(handmadeItemLine("<ItemCover /><ItemTitle />")).toBe(false);
+    expect(handmadeItemLine("<ItemCover /><ItemLine />")).toBe(false);
+    expect(handmadeItemLine("<!-- <ItemCover /> -->")).toBe(false);
   });
 });
 

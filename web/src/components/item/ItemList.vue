@@ -87,19 +87,11 @@
           :to="`/items/${item.id}`"
           class="flex min-w-0 flex-1 gap-3.5 rounded-2xl p-2.5 text-ink"
         >
-          <ItemCover :item="item" :label="labelOf(item)" :width="56" />
-          <div class="flex min-w-0 flex-1 flex-col justify-center gap-1">
-            <span class="text-base font-bold leading-tight">{{
-              labelOf(item)
-            }}</span>
-            <span
-              class="font-mono text-[11px] uppercase tracking-wide text-muted"
-              >{{ typeTitle(item.item_type, lang) || "?" }}</span
-            >
+          <ItemLine :item="item" :width="56">
             <span v-if="item.tags?.length" class="text-[13px] text-muted">{{
               tagNames(item)
             }}</span>
-          </div>
+          </ItemLine>
         </RouterLink>
         <ElDropdown
           v-if="canEdit"
@@ -154,6 +146,7 @@ import { useRouter } from "vue-router";
 import { useLang } from "@/composables/useLang";
 import { itemLabel, typeTitle } from "@/lib/schema";
 import ItemTitle from "./ItemTitle.vue";
+import ItemLine from "./ItemLine.vue";
 import ItemCover from "@/components/item/ItemCover.vue";
 import NavIcon from "@/components/layout/NavIcon.vue";
 import type { Item } from "@/api/types";

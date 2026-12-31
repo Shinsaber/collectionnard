@@ -3,22 +3,11 @@
   <li class="flex gap-3 px-3.5 py-3">
     <slot name="cover" />
     <div class="flex min-w-0 flex-1 flex-col gap-1.5">
-      <!-- Le type est dans le lien, comme dans RelationTree : 44 px au toucher, sans vide sous le titre. -->
-      <component
-        :is="linkable ? RouterLink : 'div'"
+      <ItemTitle
+        :label="row.label"
+        :type="row.type"
         :to="linkable ? `/items/${row.item.id}` : undefined"
-        class="group/link flex min-w-0 flex-col justify-center"
-        :class="{ 'pointer-coarse:min-h-11': linkable }"
-      >
-        <span
-          class="line-clamp-2 break-words text-[15px] font-semibold text-ink"
-          :class="{ 'group-hover/link:text-link': linkable }"
-          >{{ row.label }}</span
-        >
-        <span class="font-mono text-[11px] uppercase text-muted">{{
-          row.type
-        }}</span>
-      </component>
+      />
       <div
         v-for="e in row.entries"
         :key="e.entry.id ?? e.collection.id"
@@ -52,10 +41,10 @@
 </template>
 
 <script setup lang="ts">
-import { RouterLink } from "vue-router";
 import { useLang } from "@/composables/useLang";
 import { labelled } from "@/lib/labelled";
 import { fieldLabel, fieldValue, orderedKeys, type Schema } from "@/lib/schema";
+import ItemTitle from "@/components/item/ItemTitle.vue";
 import NavIcon from "@/components/layout/NavIcon.vue";
 import type { OfflineRow } from "@/lib/offlineSearch";
 

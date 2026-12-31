@@ -348,7 +348,8 @@ des champs, sans connaître le type. Le serveur valide de nouveau tout ce qu'il 
 
 ### Catalogue et fiche d'un item
 
-- Dans une liste, le type d'un item se lit **sous** son titre. `item/ItemTitle` les tient dans un seul lien.
+- Un item dans une liste est un `item/ItemLine` : vignette, titre, type **dessous**, puis les détails de la page en slot
+  (garde G20). Dans un tableau, où la vignette a sa colonne, `item/ItemTitle` tient titre et type dans un seul lien.
 - L'URL du catalogue reprend les paramètres de `GET /items` (`lib/itemSearch.ts`). `UnlistedToggle` montre les types
   masqués par défaut (`x-unlisted`), dans la seule liste sans recherche ni filtre.
 - Les relations de la fiche sont paginées par l'API (100 par page). L'appartenance (« tome 3 de… ») se lit à part, par
@@ -554,6 +555,7 @@ entrée inutile ou sans raison fait échouer le garde ; en ajouter une est une d
 | G13 | Tout stockage passe par le registre ; `offlineDb.ts` et `offlineCovers.ts` y prennent leurs noms | aucune |
 | G18 | Un dialogue de saisie porte `:before-close` | aucune |
 | G19 | Un formulaire de page avec une zone de texte appelle `useLeaveGuard` | aucune |
+| G20 | Une `ItemCover` va avec `ItemLine` ou `ItemTitle` | `item-lines.json` |
 | Watch | Plusieurs sources d'un `watch` passent en tableau (C-036) | aucune |
 | Deux-points | « libellé : valeur » vient du catalogue (Q-061) | aucune |
 | Listes entières | `per_page: 100` seulement dans `lib/fetchAll.ts` (Q-058) | aucune |

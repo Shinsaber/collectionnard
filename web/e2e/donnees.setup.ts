@@ -75,16 +75,37 @@ setup(
     };
     expect(items.data).toHaveLength(25);
     // Un lot sur trois a des détails : cartes et lignes se contrôlent avec et sans.
-    for (const [n, item] of items.data.entries())
-      await shinsaber.call("POST", `/collections/${collection.id}/items`, {
-        item_id: item.id,
-        ...(n % 3 === 0 && {
-          attributes: {
-            condition: "very_good",
-            acquisition_date: "2024-05-02",
-          },
-        }),
-      });
+    let pret = "";
+    for (const [n, item] of items.data.entries()) {
+      const lot = (await shinsaber.call(
+        "POST",
+        `/collections/${collection.id}/items`,
+        {
+          item_id: item.id,
+          ...(n % 3 === 0 && {
+            attributes: {
+              condition: "very_good",
+              acquisition_date: "2024-05-02",
+            },
+          }),
+        },
+      )) as { id: string };
+      if (n === 0) pret = lot.id;
+    }
+    // Un prêt en retard et une recommandation : sans eux, les cartes de ces pages ne se contrôlaient pas.
+    await shinsaber.call(
+      "POST",
+      `/collections/${collection.id}/lots/${pret}/loans`,
+      {
+        borrower_name: "Voisin de contrôle",
+        lent_at: "2024-05-02",
+        due_at: "2024-06-02",
+      },
+    );
+    await admin.call("POST", `/items/${BREAKING_BAD}/recommendations`, {
+      to: "shinsaber",
+      message: "À voir absolument.",
+    });
     await shinsaber.call("PUT", `/collections/${collection.id}`, {
       name: "Bibliothèque de contrôle",
       description: "Créée par les contrôles de mise en page (web/e2e).",

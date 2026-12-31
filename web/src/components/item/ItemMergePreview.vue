@@ -23,20 +23,12 @@
           :value="c.item.id"
           class="size-5 shrink-0 accent-primary"
         />
-        <ItemCover
-          :item="c.item"
-          :label="itemLabel(c.item, lang)"
-          :width="32"
-        />
-        <span class="flex min-w-0 flex-col">
-          <span class="text-[15px] font-bold break-words">{{
-            itemLabel(c.item, lang)
-          }}</span>
+        <ItemLine :item="c.item" :width="32" untyped>
           <span class="text-xs text-muted"
             >{{ c.name }} ·
             {{ t("merge.createdOn", { date: day(c.item.created_at) }) }}</span
           >
-        </span>
+        </ItemLine>
       </label>
     </fieldset>
 
@@ -101,8 +93,8 @@ import { computed, useId } from "vue";
 import { useI18n } from "vue-i18n";
 import { useLang } from "@/composables/useLang";
 import { conflictText, MERGE_COUNTS } from "@/lib/merge";
-import { fieldLabel, itemLabel, type Schema } from "@/lib/schema";
-import ItemCover from "@/components/item/ItemCover.vue";
+import { fieldLabel, type Schema } from "@/lib/schema";
+import ItemLine from "@/components/item/ItemLine.vue";
 import type { Item, ItemMergeReport } from "@/api/types";
 
 const props = defineProps<{

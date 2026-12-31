@@ -170,6 +170,18 @@ const SCENES: Scene[] = [
     compte: "admin",
     chemin: () => "/admin/external-import",
   },
+  { nom: "accueil", compte: "shinsaber", chemin: () => "/" },
+  { nom: "prets", compte: "shinsaber", chemin: () => "/loans" },
+  {
+    nom: "cadeaux-recus",
+    compte: "shinsaber",
+    chemin: () => "/loans?tab=received",
+  },
+  {
+    nom: "recommandations",
+    compte: "shinsaber",
+    chemin: () => "/recommendations",
+  },
   {
     nom: "collection",
     compte: "shinsaber",

@@ -24,33 +24,18 @@
         class="flex gap-4 rounded-2xl bg-surface p-4 shadow-card"
         data-test="recommendation"
       >
-        <RouterLink
-          v-if="rc.item"
+        <ItemLine
+          top
+          :item="rc.item"
+          :label="label(rc)"
           :to="`/items/${rc.item_id}`"
-          class="shrink-0"
-          :aria-label="t('recommendations.open')"
+          :width="64"
         >
-          <ItemCover :item="rc.item" :label="label(rc)" :width="64" />
-        </RouterLink>
-        <div class="flex min-w-0 flex-1 flex-col gap-1.5">
-          <div class="flex flex-wrap items-center gap-2">
-            <RouterLink
-              :to="`/items/${rc.item_id}`"
-              class="font-bold text-ink"
-              data-test="recommendation-item"
-              >{{ label(rc) }}</RouterLink
-            >
-            <span
-              v-if="rc.item?.item_type"
-              class="font-mono text-[11px] uppercase text-muted"
-              >{{ typeTitle(rc.item.item_type, lang) }}</span
-            >
-            <span
-              v-if="!rc.read_at"
-              class="rounded-full bg-accent px-2 py-0.5 font-mono text-xs font-bold text-accent-ink"
-              >{{ t("recommendations.new") }}</span
-            >
-          </div>
+          <span
+            v-if="!rc.read_at"
+            class="self-start rounded-full bg-accent px-2 py-0.5 font-mono text-xs font-bold text-accent-ink"
+            >{{ t("recommendations.new") }}</span
+          >
           <p class="flex items-center gap-2 text-[13px] text-muted">
             <UserAvatar :user="rc.sender ?? null" :size="20" />
             {{
@@ -90,7 +75,7 @@
               @blocked="reload"
             />
           </div>
-        </div>
+        </ItemLine>
       </li>
     </ul>
     <ElPagination
@@ -116,12 +101,12 @@ import { useLang } from "@/composables/useLang";
 import { useNotify } from "@/composables/useNotify";
 import { usePagination } from "@/composables/usePagination";
 import { useQueryState } from "@/composables/useQueryState";
-import { itemLabel, typeTitle } from "@/lib/schema";
+import { itemLabel } from "@/lib/schema";
 import AppSpinner from "@/components/common/AppSpinner.vue";
 import LoadError from "@/components/common/LoadError.vue";
 import PageHeader from "@/components/common/PageHeader.vue";
 import UserAvatar from "@/components/account/UserAvatar.vue";
-import ItemCover from "@/components/item/ItemCover.vue";
+import ItemLine from "@/components/item/ItemLine.vue";
 import BlockButton from "@/components/review/BlockButton.vue";
 import type { Recommendation } from "@/api/types";
 

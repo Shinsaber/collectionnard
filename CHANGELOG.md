@@ -3,6 +3,12 @@
 Ce que chaque version a apporté, de la plus récente à la première. Les raisons des choix sont dans
 [decisions.md](docs/decisions.md) ; le détail du code, dans l'historique git.
 
+## 1.2.0 — en préparation
+
+- **Listes d'items** : une seule présentation partout (vignette, titre, type dessous). Les prêts, les cadeaux reçus et
+  les recommandations montrent maintenant le type, et leurs titres se touchent plus facilement sur téléphone. Un titre
+  long passe à la ligne au lieu d'être coupé.
+
 ## 1.1.0 — 2026-12-31
 
 - **Graphe d'un item** redessiné : couvertures, parents à gauche et enfants à droite, un panneau par relation, titres

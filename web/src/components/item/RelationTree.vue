@@ -72,27 +72,13 @@
               >#{{ rankOf(rel) }}</span
             >
 
-            <!-- Vignette de l'item lié (retours v0.4.0) : image par défaut, sinon initiales. -->
-            <ItemCover
-              v-if="linkedItem(rel)"
-              :item="linkedItem(rel)!"
+            <!-- Item lié (retours v0.4.0) : image par défaut, sinon initiales. -->
+            <ItemLine
+              :item="linkedItem(rel)"
               :label="linkedLabel(rel)"
+              :to="`/items/${linkedId(rel)}`"
               :width="30"
             />
-
-            <!-- Le type est dans le lien : seul, un titre d'une ligne laissait un vide pour atteindre 44 px au toucher. -->
-            <RouterLink
-              :to="`/items/${linkedId(rel)}`"
-              class="group/link flex min-w-0 flex-1 flex-col justify-center pointer-coarse:min-h-11"
-            >
-              <span
-                class="line-clamp-2 break-words text-[15px] font-semibold text-ink group-hover/link:text-link"
-                >{{ linkedLabel(rel) }}</span
-              >
-              <span class="font-mono text-[11px] uppercase text-muted">{{
-                linkedTypeName(rel)
-              }}</span>
-            </RouterLink>
 
             <!-- Mobile : sous le titre (comme les attributs) pour ne pas le tronquer. -->
             <div
@@ -243,7 +229,7 @@ import {
   type Schema,
 } from "@/lib/schema";
 import LoadError from "@/components/common/LoadError.vue";
-import ItemCover from "./ItemCover.vue";
+import ItemLine from "./ItemLine.vue";
 import RelationCollectionsBadge from "./RelationCollectionsBadge.vue";
 import type { RelatedCollection, Item, ItemRelation } from "@/api/types";
 
@@ -309,11 +295,6 @@ function linkedId(rel: ItemRelation): string {
 
 function linkedItem(rel: ItemRelation): Item | undefined {
   return isOutgoing(rel) ? rel.target_item : rel.source_item;
-}
-
-function linkedTypeName(rel: ItemRelation): string {
-  const linked = isOutgoing(rel) ? rel.target_item : rel.source_item;
-  return typeTitle(linked?.item_type, lang.value) || "?";
 }
 
 function linkedLabel(rel: ItemRelation): string {

@@ -4,60 +4,46 @@
     class="flex flex-col gap-2 rounded-xl bg-soft px-3 py-2.5 sm:flex-row sm:items-center"
     data-test="loan"
   >
-    <div class="flex min-w-0 flex-1 items-center gap-3">
-      <ItemCover
-        v-if="loan.item"
-        :item="loan.item"
-        :label="itemLabel(loan.item, lang)"
-        :width="40"
-      />
-      <div class="flex min-w-0 flex-1 flex-col gap-0.5">
-        <RouterLink
-          v-if="loan.item"
-          :to="`/items/${loan.item.id}`"
-          class="truncate font-bold text-ink hover:text-link"
-          >{{ itemLabel(loan.item, lang) }}</RouterLink
+    <ItemLine :item="loan.item" :to="`/items/${loan.item?.id}`">
+      <span class="text-sm">
+        <template v-if="borrowerSide">{{
+          t("loans.by", { name: ownerName })
+        }}</template>
+        <template v-else>{{
+          t("loans.to", { name: borrowerName(loan) })
+        }}</template>
+        <span v-if="loan.quantity > 1" class="font-mono text-xs text-muted">
+          · ×{{ loan.quantity }}</span
         >
-        <span class="text-sm">
-          <template v-if="borrowerSide">{{
-            t("loans.by", { name: ownerName })
-          }}</template>
-          <template v-else>{{
-            t("loans.to", { name: borrowerName(loan) })
-          }}</template>
-          <span v-if="loan.quantity > 1" class="font-mono text-xs text-muted">
-            · ×{{ loan.quantity }}</span
-          >
-          <span
-            v-if="loan.collection_name"
-            class="font-mono text-[11px] uppercase text-muted"
-          >
-            · {{ loan.collection_name }}</span
-          >
-        </span>
-        <span class="font-mono text-[11px] text-muted">
-          {{ t("loans.lentOn", { date: formatDay(loan.lent_at, lang) }) }}
-          <template v-if="loan.returned_at">
-            ·
-            {{
-              t("loans.returnedOn", { date: formatDay(loan.returned_at, lang) })
-            }}
-          </template>
-          <template v-else-if="loan.due_at">
-            · {{ t("loans.dueOn", { date: formatDay(loan.due_at, lang) }) }}
-          </template>
-        </span>
         <span
-          v-if="loan.overdue"
-          class="self-start rounded-full bg-danger/10 px-2 py-0.5 font-mono text-[11px] text-danger"
-          data-test="loan-overdue"
-          >{{ t("loans.overdue") }}</span
+          v-if="loan.collection_name"
+          class="font-mono text-[11px] uppercase text-muted"
         >
-        <p v-if="loan.note && !borrowerSide" class="text-xs text-muted">
-          {{ loan.note }}
-        </p>
-      </div>
-    </div>
+          · {{ loan.collection_name }}</span
+        >
+      </span>
+      <span class="font-mono text-[11px] text-muted">
+        {{ t("loans.lentOn", { date: formatDay(loan.lent_at, lang) }) }}
+        <template v-if="loan.returned_at">
+          ·
+          {{
+            t("loans.returnedOn", { date: formatDay(loan.returned_at, lang) })
+          }}
+        </template>
+        <template v-else-if="loan.due_at">
+          · {{ t("loans.dueOn", { date: formatDay(loan.due_at, lang) }) }}
+        </template>
+      </span>
+      <span
+        v-if="loan.overdue"
+        class="self-start rounded-full bg-danger/10 px-2 py-0.5 font-mono text-[11px] text-danger"
+        data-test="loan-overdue"
+        >{{ t("loans.overdue") }}</span
+      >
+      <p v-if="loan.note && !borrowerSide" class="text-xs text-muted">
+        {{ loan.note }}
+      </p>
+    </ItemLine>
     <div
       v-if="!borrowerSide"
       class="flex flex-wrap items-center gap-2 sm:justify-end"
@@ -99,9 +85,8 @@ import { useConfirmDialog } from "@/composables/useConfirmDialog";
 import { useLang } from "@/composables/useLang";
 import { useNotify } from "@/composables/useNotify";
 import { borrowerName, formatDay, today } from "@/lib/loans";
-import { itemLabel } from "@/lib/schema";
 import DateField from "@/components/common/DateField.vue";
-import ItemCover from "@/components/item/ItemCover.vue";
+import ItemLine from "@/components/item/ItemLine.vue";
 import type { Loan, LoanUpdate } from "@/api/types";
 
 const props = defineProps<{

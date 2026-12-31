@@ -76,10 +76,7 @@ describe("DashboardView — derniers items", () => {
     const w = await mountView();
     const row = w.findAll('[data-test="dashboard-recent"] ul')[1]!;
     expect(
-      row
-        .findAll("a > div:not([aria-hidden]) > span")
-        .map((s) => s.text())
-        .slice(-2),
+      row.findAll("a > div > div:last-child span").map((s) => s.text()),
     ).toEqual(["Métro 2033", "Novel"]);
   });
 });

@@ -1,0 +1,5 @@
+{
+  "src/components/collection/CollectionGroupCard.vue": "En-tête d'un groupe : un bouton qui replie, avec compte et barre de progression à la place du type",
+  "src/components/graph/GraphCard.vue": "Fiche du graphe : tailles fixées par lib/graphLayout.ts",
+  "src/views/ItemDetailView.vue": "En-tête de la fiche : grande couverture et titre h1"
+}

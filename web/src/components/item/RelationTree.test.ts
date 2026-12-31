@@ -139,10 +139,9 @@ describe("RelationTree", () => {
     const [title, type] = rows[0]!.findAll("a[href='/items/ep-1'] > span");
     expect(title!.text()).toBe("Cat's in the Bag");
     expect(type!.text()).toBe("Épisode");
-    // Audit U-045 : un titre long passe sur deux lignes au lieu d'être coupé sans recours.
-    expect(title!.classes()).toEqual(
-      expect.arrayContaining(["line-clamp-2", "break-words"]),
-    );
+    // Audit U-045 : un titre long passe à la ligne au lieu d'être coupé sans recours.
+    expect(title!.classes()).toContain("break-words");
+    expect(title!.classes()).not.toContain("truncate");
     // Relation entrante : la personne, et son attribut hors `order` en pastille libellée.
     const incoming = groups[1]!.find("li");
     expect(incoming.find("a[href='/items/p-1'] > span").text()).toBe(
