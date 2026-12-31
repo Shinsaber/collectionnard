@@ -75,7 +75,7 @@
         </label>
         <template v-else>{{ g.title }} · {{ g.items.length }}</template>
       </legend>
-      <ul class="overflow-hidden rounded-2xl bg-surface shadow-card">
+      <ul class="card overflow-hidden">
         <li
           v-for="c in g.items"
           :key="c.id"

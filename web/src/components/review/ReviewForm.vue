@@ -1,6 +1,6 @@
 <template>
   <form
-    class="flex flex-col gap-4 rounded-2xl bg-surface p-4 shadow-card"
+    class="card flex flex-col gap-4 p-4"
     data-test="review-form"
     @submit.prevent="save"
   >

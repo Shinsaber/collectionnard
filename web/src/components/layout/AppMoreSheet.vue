@@ -24,9 +24,7 @@
           class="label-caps px-1 pb-2"
           >{{ t("layout.adminSection") }}</span
         >
-        <div
-          class="flex flex-col overflow-hidden rounded-xl bg-surface shadow-card"
-        >
+        <div class="card flex flex-col overflow-hidden rounded-xl">
           <RouterLink
             v-for="link in group.links"
             :key="link.to"

@@ -44,10 +44,7 @@
     <AppSpinner
       v-else-if="list.loading.value && list.data.value.length === 0"
     />
-    <p
-      v-else-if="list.data.value.length === 0"
-      class="rounded-2xl bg-surface p-5 text-muted shadow-card"
-    >
+    <p v-else-if="list.data.value.length === 0" class="empty-note">
       {{
         scope === "review" ? t("proposals.noneToReview") : t("proposals.none")
       }}
@@ -56,7 +53,7 @@
       <li v-for="p in list.data.value" :key="p.id">
         <RouterLink
           :to="{ path: `/proposals/${p.id}`, query: listQuery(route.query) }"
-          class="flex flex-wrap items-center gap-3 rounded-2xl bg-surface p-4 shadow-card hover:shadow-raised"
+          class="card flex flex-wrap items-center gap-3 p-4 hover:shadow-raised"
         >
           <AppBadge caps :tone="statusTone(p.status)">{{
             t(`proposals.statuses.${p.status}`)

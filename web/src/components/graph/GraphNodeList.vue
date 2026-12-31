@@ -24,7 +24,7 @@
           <li v-for="n in group" :key="n.id">
             <button
               type="button"
-              class="flex min-h-9 flex-col items-start rounded-xl bg-surface px-3 py-1.5 text-left shadow-card pointer-coarse:min-h-11"
+              class="card flex min-h-9 flex-col items-start rounded-xl px-3 py-1.5 text-left pointer-coarse:min-h-11"
               data-test="graph-node"
               @click="emit('open', n)"
             >

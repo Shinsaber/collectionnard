@@ -35,16 +35,10 @@
     </div>
 
     <LoadError v-if="error" :error="error" @retry="load" />
-    <p
-      v-else-if="history && history.entries.length === 0"
-      class="rounded-2xl bg-surface p-5 text-sm text-muted shadow-card"
-    >
+    <p v-else-if="history && history.entries.length === 0" class="empty-note">
       {{ t("history.none") }}
     </p>
-    <ol
-      v-else-if="history"
-      class="flex flex-col overflow-hidden rounded-2xl bg-surface shadow-card"
-    >
+    <ol v-else-if="history" class="card flex flex-col overflow-hidden">
       <li
         v-for="e in shown"
         :key="`${e.kind}-${e.entity_id}-${e.version}`"

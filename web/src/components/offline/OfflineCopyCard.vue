@@ -1,9 +1,6 @@
 <template>
   <!-- Copie hors ligne demandée ou non : réglage du compte (audit C-029), dans « Mes données » et sur `/offline`. -->
-  <section
-    class="flex flex-col gap-3 rounded-2xl bg-surface p-5 shadow-card"
-    data-test="offline-copy"
-  >
+  <section class="card flex flex-col gap-3 p-5" data-test="offline-copy">
     <h2 class="text-lg font-extrabold tracking-tight">
       {{ t("offline.copyTitle") }}
     </h2>

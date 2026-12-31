@@ -1,8 +1,5 @@
 <template>
-  <section
-    class="flex flex-col gap-6 rounded-2xl bg-surface p-5 shadow-card"
-    aria-labelledby="my-data-title"
-  >
+  <section class="card flex flex-col gap-6 p-5" aria-labelledby="my-data-title">
     <!-- Phase 8, lot 2 (RGPD) : export, rectification de l'adresse e-mail, suppression du compte. `leaving` : la
        carte de qui refuse une nouvelle version des conditions (audit S-026), qui peut partir et emporter ses données,
        mais plus rien écrire d'autre. -->

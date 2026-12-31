@@ -11,17 +11,14 @@
     <AppSpinner
       v-else-if="list.loading.value && list.data.value.length === 0"
     />
-    <p
-      v-else-if="list.data.value.length === 0"
-      class="rounded-2xl bg-surface p-5 text-muted shadow-card"
-    >
+    <p v-else-if="list.data.value.length === 0" class="empty-note">
       {{ t("recommendations.none") }}
     </p>
     <ul v-else class="flex flex-col gap-3">
       <li
         v-for="rc in list.data.value"
         :key="rc.id"
-        class="flex gap-4 rounded-2xl bg-surface p-4 shadow-card"
+        class="card flex gap-4 p-4"
         data-test="recommendation"
       >
         <ItemLine

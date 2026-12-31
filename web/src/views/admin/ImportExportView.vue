@@ -3,7 +3,7 @@
     <PageHeader :title="t('admin.importExport.title')" />
 
     <!-- Export -->
-    <section class="mb-5 rounded-2xl bg-surface p-5 shadow-card sm:p-6">
+    <section class="card mb-5 p-5 sm:p-6">
       <h2 class="mb-1.5 text-lg font-extrabold tracking-tight">
         {{ t("admin.importExport.exportTitle") }}
       </h2>
@@ -17,7 +17,7 @@
     </section>
 
     <!-- Import -->
-    <section class="rounded-2xl bg-surface p-5 shadow-card sm:p-6">
+    <section class="card p-5 sm:p-6">
       <h2 class="mb-1.5 text-lg font-extrabold tracking-tight">
         {{ t("admin.importExport.importTitle") }}
       </h2>

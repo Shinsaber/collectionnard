@@ -9,11 +9,7 @@
     <AppSpinner v-if="loading" />
     <LoadError v-else-if="loadError" :error="loadError" @retry="retry" />
     <div v-else class="flex flex-col gap-4">
-      <section
-        v-for="d in list"
-        :key="d.id"
-        class="rounded-2xl bg-surface p-5 shadow-card"
-      >
+      <section v-for="d in list" :key="d.id" class="card p-5">
         <div class="flex flex-wrap items-start justify-between gap-3">
           <div class="flex min-w-0 flex-col gap-1">
             <h2 class="text-lg font-extrabold tracking-tight">

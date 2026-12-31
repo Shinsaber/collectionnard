@@ -16,7 +16,7 @@
         v-for="(it, idx) in payload.items ?? []"
         :key="it.id"
         tabindex="-1"
-        class="flex scroll-mt-20 flex-col gap-2 rounded-2xl bg-surface p-4 shadow-card"
+        class="card flex scroll-mt-20 flex-col gap-2 p-4"
         data-test="proposal-item"
       >
         <div class="flex flex-wrap items-center gap-2">

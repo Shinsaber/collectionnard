@@ -107,7 +107,7 @@
     </template>
     <section
       v-else
-      class="flex flex-col gap-3 rounded-2xl bg-surface p-5 shadow-card"
+      class="card flex flex-col gap-3 p-5"
       data-test="notice-sent"
     >
       <h2 ref="sentTitle" tabindex="-1" class="text-lg font-bold outline-none">

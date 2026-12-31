@@ -1,8 +1,5 @@
 <template>
-  <section
-    class="flex flex-col gap-4 rounded-2xl bg-surface p-5 shadow-card"
-    data-test="blocks"
-  >
+  <section class="card flex flex-col gap-4 p-5" data-test="blocks">
     <h2 class="text-lg font-extrabold tracking-tight">
       {{ t("recommendations.blocks.title") }}
     </h2>

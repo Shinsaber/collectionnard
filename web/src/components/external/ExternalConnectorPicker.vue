@@ -11,9 +11,7 @@
       :key="c.id"
       class="flex min-h-8 cursor-pointer in-disabled:cursor-default items-center rounded-full px-3.5 py-1.5 text-sm font-semibold has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-primary pointer-coarse:min-h-11"
       :class="
-        modelValue === c.id
-          ? 'bg-primary text-primary-ink'
-          : 'bg-surface text-ink shadow-card'
+        modelValue === c.id ? 'bg-primary text-primary-ink' : 'card text-ink'
       "
     >
       <input

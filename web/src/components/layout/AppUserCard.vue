@@ -1,5 +1,5 @@
 <template>
-  <div class="flex flex-col gap-3 rounded-xl bg-surface p-3 shadow-card">
+  <div class="card flex flex-col gap-3 rounded-xl p-3">
     <!-- Avatar et nom : mènent au profil (P4-0). L'engrenage le dit : sans lui, personne ne pensait à cliquer. -->
     <RouterLink
       to="/profile"

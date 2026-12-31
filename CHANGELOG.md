@@ -11,6 +11,7 @@ Ce que chaque version a apporté, de la plus récente à la première. Les raiso
 - **Liens** : ils se touchent plus facilement sur téléphone et tablette dans tout le site (modération, historique,
   partage, statistiques, sources et licences…).
 - **Pastilles** : une seule présentation. « En retard », « Reçu » ou « 3 exemplaires » se lisent en 12 px au lieu de 11.
+- **Listes vides** : le message a partout la même taille et la même place.
 
 ## 1.1.0 — 2026-12-31
 

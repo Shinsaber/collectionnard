@@ -51,11 +51,7 @@
           data-test="text"
         />
       </template>
-      <div
-        v-else
-        class="rounded-2xl bg-surface p-5 shadow-card"
-        data-test="preview"
-      >
+      <div v-else class="card p-5" data-test="preview">
         <MarkdownBody
           v-if="texts[lang].trim()"
           :source="texts[lang]"

@@ -1,7 +1,5 @@
 <template>
-  <div
-    class="@container flex flex-col gap-4 rounded-2xl bg-surface p-4.5 shadow-card"
-  >
+  <div class="card @container flex flex-col gap-4 p-4.5">
     <h2 class="text-base font-extrabold">{{ t("schema.root.heading") }}</h2>
     <!-- Nom et description affichés du méta-type (x-title / x-description) -->
     <div v-if="labels" class="grid grid-cols-1 gap-3 @md:grid-cols-2">

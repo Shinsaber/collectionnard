@@ -3,7 +3,7 @@
   <!-- Journal vide (instance neuve) : dit, comme la file et les articles (audit U-055). -->
   <p
     v-else-if="entries.length === 0"
-    class="rounded-2xl bg-surface p-5 text-sm text-muted shadow-card"
+    class="empty-note"
     data-test="moderation-log-empty"
   >
     {{ t("moderation.logEmpty") }}
@@ -12,7 +12,7 @@
     <li
       v-for="e in entries"
       :key="e.id"
-      class="flex flex-col gap-1 rounded-2xl bg-surface p-3 text-sm shadow-card"
+      class="card flex flex-col gap-1 p-3 text-sm"
     >
       <div class="flex flex-wrap items-center gap-2">
         <span class="font-bold">{{ t(`moderation.actions.${e.action}`) }}</span>

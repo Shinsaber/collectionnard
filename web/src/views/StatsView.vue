@@ -10,7 +10,7 @@
     <LoadError v-else-if="loadError" :error="loadError" @retry="load" />
     <p
       v-else-if="stats && stats.total_collections === 0"
-      class="rounded-2xl bg-surface p-5 text-muted shadow-card"
+      class="empty-note"
       data-test="stats-empty"
     >
       {{ t("stats.emptyAll") }}
@@ -32,9 +32,7 @@
       </div>
 
       <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <section
-          class="flex flex-col gap-3 rounded-2xl bg-surface p-5 shadow-card"
-        >
+        <section class="card flex flex-col gap-3 p-5">
           <h2 class="text-base font-extrabold">
             {{ t("stats.byCollection") }}
           </h2>

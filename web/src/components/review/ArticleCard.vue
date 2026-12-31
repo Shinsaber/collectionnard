@@ -1,8 +1,5 @@
 <template>
-  <article
-    class="flex flex-col gap-2 rounded-2xl bg-surface p-4 shadow-card"
-    data-test="article-card"
-  >
+  <article class="card flex flex-col gap-2 p-4" data-test="article-card">
     <header class="flex flex-wrap items-center gap-x-3 gap-y-1">
       <TextLink
         :href="article.url"

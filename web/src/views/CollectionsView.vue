@@ -48,7 +48,7 @@
       <li
         v-for="col in pag.data.value"
         :key="col.id"
-        class="relative flex flex-col gap-3 rounded-2xl bg-surface p-4.5 shadow-card transition-shadow hover:shadow-raised"
+        class="card relative flex flex-col gap-3 p-4.5 transition-shadow hover:shadow-raised"
       >
         <div class="flex items-start gap-3.5">
           <span
@@ -87,7 +87,7 @@
 
     <div
       v-else
-      class="flex flex-col items-center gap-3 rounded-2xl bg-surface px-6 py-12 text-center text-muted shadow-card"
+      class="card flex flex-col items-center gap-3 px-6 py-12 text-center text-muted"
     >
       <NavIcon name="collections" :size="32" />
       <p>{{ t("collections.list.empty") }}</p>

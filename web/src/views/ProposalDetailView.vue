@@ -55,10 +55,7 @@
       :description="proposal.review_comment"
     />
 
-    <p
-      v-if="proposal.description"
-      class="whitespace-pre-line rounded-2xl bg-surface p-4 shadow-card"
-    >
+    <p v-if="proposal.description" class="card whitespace-pre-line p-4">
       {{ proposal.description }}
     </p>
     <TextLink
@@ -108,7 +105,7 @@
     <!-- Modération -->
     <section
       v-if="canModerate"
-      class="flex flex-col gap-3 rounded-2xl bg-surface p-5 shadow-card"
+      class="card flex flex-col gap-3 p-5"
       data-test="moderation"
     >
       <label :for="`${uid}-comment`" class="text-sm font-bold">{{

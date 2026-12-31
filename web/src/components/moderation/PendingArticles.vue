@@ -5,7 +5,7 @@
     v-else-if="articles.length === 0"
     ref="empty"
     tabindex="-1"
-    class="rounded-2xl bg-surface p-5 text-sm text-muted shadow-card outline-none"
+    class="empty-note outline-none"
     data-test="pending-articles-none"
   >
     {{ t("moderation.noPendingArticles") }}
@@ -21,7 +21,7 @@
       <TextLink v-if="a.item" :to="`/items/${a.item_id}`" class="font-bold">{{
         itemLabel(a.item, lang)
       }}</TextLink>
-      <div class="flex flex-col gap-1 rounded-2xl bg-surface p-4 shadow-card">
+      <div class="card flex flex-col gap-1 p-4">
         <span class="font-bold">{{ a.title }}</span>
         <TextLink
           :href="a.url"

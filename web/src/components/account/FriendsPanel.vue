@@ -2,7 +2,7 @@
   <div class="flex flex-col gap-6">
     <p class="text-sm text-muted">{{ t("friends.help") }}</p>
 
-    <section class="flex flex-col gap-3 rounded-2xl bg-surface p-5 shadow-card">
+    <section class="card flex flex-col gap-3 p-5">
       <label :for="`${uid}-user`" class="font-bold">{{
         t("friends.invite.label")
       }}</label>
@@ -31,7 +31,7 @@
     <section
       v-for="group in requestGroups"
       :key="group.key"
-      class="flex flex-col gap-3 rounded-2xl bg-surface p-5 shadow-card"
+      class="card flex flex-col gap-3 p-5"
       :data-test="`friend-requests-${group.key}`"
     >
       <h2 class="text-lg font-extrabold tracking-tight">{{ group.title }}</h2>
@@ -103,7 +103,7 @@
       <LoadError v-else-if="error" :error="error" @retry="reload" />
       <p
         v-else-if="friends.data.value.length === 0"
-        class="rounded-2xl bg-surface p-5 text-muted shadow-card"
+        class="empty-note"
         data-test="friends-none"
       >
         {{ t("friends.none") }}
@@ -112,7 +112,7 @@
         <li
           v-for="f in friends.data.value"
           :key="f.id"
-          class="flex items-center gap-3 rounded-2xl bg-surface p-4 shadow-card"
+          class="card flex items-center gap-3 p-4"
           data-test="friend"
         >
           <UserAvatar :user="f.user" :size="48" />

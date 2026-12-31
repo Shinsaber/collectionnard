@@ -139,6 +139,17 @@ export function handmadeLabels(src: string): number[] {
     .map((m) => lineAt(code, m.index + m[0].lastIndexOf('class="')));
 }
 
+/** Cartes écrites à la main (ligne de chacune) : fond et ombre posés à part, que la classe `card` tient ensemble. */
+export function handmadeCards(src: string): number[] {
+  const code = stripComments(src);
+  return [...code.matchAll(/(["'])([\w\s:./[\]()%-]*)\1/g)]
+    .filter(([, , value]) => {
+      const classes = value!.split(/\s+/);
+      return classes.includes("bg-surface") && classes.includes("shadow-card");
+    })
+    .map((m) => lineAt(code, m.index));
+}
+
 /** Stockages du navigateur : `window.`, `globalThis.` ou `self.` devant, ou rien (ni membre, ni chaîne, ni clé d'objet). */
 const STORAGE_RE =
   /(?:\b(?:window|globalThis|self)\.|(?<![\w$."'`]))(localStorage|sessionStorage|indexedDB|caches|cookieStore)\b|\bdocument\.(cookie)\b/g;

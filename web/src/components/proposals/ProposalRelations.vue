@@ -7,7 +7,7 @@
       <li
         v-for="r in relations"
         :key="r.id"
-        class="flex flex-col gap-2 rounded-2xl bg-surface p-4 shadow-card"
+        class="card flex flex-col gap-2 p-4"
         data-test="proposal-relation"
       >
         <AppBadge tone="soft" caps class="self-start"

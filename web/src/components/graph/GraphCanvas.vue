@@ -1,6 +1,6 @@
 <template>
   <!-- Dessin du graphe : panneaux et fiches en HTML, liens en SVG entre les deux (lib/graphLayout). -->
-  <div class="flex flex-col rounded-2xl bg-surface shadow-card">
+  <div class="card flex flex-col">
     <div
       ref="viewport"
       role="group"

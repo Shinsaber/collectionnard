@@ -32,7 +32,7 @@
     <!-- Profil signalé (Phase 8, lot 4c) : ce que ses lecteurs en voient ; le masquer met ces champs à l'écart. -->
     <div
       v-if="entry.profile"
-      class="flex items-start gap-3 rounded-2xl bg-surface p-4 shadow-card"
+      class="card flex items-start gap-3 p-4"
       data-test="moderation-profile"
     >
       <UserAvatar :user="entry.profile" :size="48" />
@@ -52,7 +52,7 @@
     </div>
     <div
       v-if="entry.comment"
-      class="flex flex-col gap-1 rounded-2xl bg-surface p-4 shadow-card"
+      class="card flex flex-col gap-1 p-4"
       data-test="moderation-comment"
     >
       <span class="text-[13px] text-muted">
@@ -78,7 +78,7 @@
     </p>
     <div
       v-if="entry.article"
-      class="flex flex-col gap-1 rounded-2xl bg-surface p-4 shadow-card"
+      class="card flex flex-col gap-1 p-4"
       data-test="moderation-article"
     >
       <span class="font-bold">{{ entry.article.title }}</span>

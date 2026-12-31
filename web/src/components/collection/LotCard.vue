@@ -3,9 +3,7 @@
   <li
     class="flex gap-3"
     :class="
-      nested
-        ? 'border-b border-line py-2.5 last:border-b-0'
-        : 'rounded-2xl bg-surface p-2.5 shadow-card'
+      nested ? 'border-b border-line py-2.5 last:border-b-0' : 'card p-2.5'
     "
     data-test="lot-card"
   >

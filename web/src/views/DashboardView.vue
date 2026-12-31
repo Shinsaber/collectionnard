@@ -35,7 +35,7 @@
           <div
             v-for="s in statTiles"
             :key="s.label"
-            class="flex flex-col gap-1.5 rounded-2xl bg-surface px-4 py-3.5 shadow-card lg:px-5 lg:py-4.5"
+            class="card flex flex-col gap-1.5 px-4 py-3.5 lg:px-5 lg:py-4.5"
           >
             <span class="label-caps">{{ s.label }}</span>
             <span
@@ -66,10 +66,7 @@
             :error="recent.error"
             @retry="recent.load"
           />
-          <p
-            v-else-if="recent.data.length === 0"
-            class="rounded-2xl bg-surface p-5 text-sm text-muted shadow-card"
-          >
+          <p v-else-if="recent.data.length === 0" class="empty-note">
             {{ t("dashboard.noItems") }}
           </p>
           <!-- Mobile : rangée de jaquettes qui défile ; plus large : liste. -->
@@ -95,7 +92,7 @@
             <li v-for="item in recent.data" :key="item.id">
               <RouterLink
                 :to="`/items/${item.id}`"
-                class="flex items-center gap-3.5 rounded-2xl bg-surface py-2.5 pr-4 pl-2.5 text-ink shadow-card"
+                class="card flex items-center gap-3.5 py-2.5 pr-4 pl-2.5 text-ink"
               >
                 <ItemLine :item="item" />
                 <span class="shrink-0 text-[13px] text-muted">{{
@@ -125,17 +122,14 @@
             :error="collections.error"
             @retry="collections.load"
           />
-          <p
-            v-else-if="collections.data.length === 0"
-            class="rounded-2xl bg-surface p-5 text-sm text-muted shadow-card"
-          >
+          <p v-else-if="collections.data.length === 0" class="empty-note">
             {{ t("dashboard.noCollections") }}
           </p>
           <ul class="flex flex-col gap-2.5">
             <li v-for="c in collections.data" :key="c.id">
               <RouterLink
                 :to="`/collections/${c.id}`"
-                class="flex items-center gap-3.5 rounded-2xl bg-surface px-4 py-3 text-ink shadow-card"
+                class="card flex items-center gap-3.5 px-4 py-3 text-ink"
               >
                 <span
                   class="flex size-10 shrink-0 items-center justify-center rounded-[10px] bg-tint text-tint-ink"
@@ -156,7 +150,7 @@
           <!-- Items par type -->
           <div
             v-if="byType.length"
-            class="mt-2 flex flex-col gap-3 rounded-2xl bg-surface px-5 py-4.5 shadow-card"
+            class="card mt-2 flex flex-col gap-3 px-5 py-4.5"
           >
             <h2 class="label-caps">
               {{ t("dashboard.itemsByType") }}

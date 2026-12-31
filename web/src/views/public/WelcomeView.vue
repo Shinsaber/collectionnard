@@ -12,20 +12,13 @@
 
     <section class="grid gap-3 sm:grid-cols-2" data-test="welcome-features">
       <h2 class="sr-only">{{ t("welcome.featuresTitle") }}</h2>
-      <div
-        v-for="f in FEATURES"
-        :key="f"
-        class="flex flex-col gap-1 rounded-2xl bg-surface p-4 shadow-card"
-      >
+      <div v-for="f in FEATURES" :key="f" class="card flex flex-col gap-1 p-4">
         <h3 class="font-bold">{{ t(`welcome.features.${f}.title`) }}</h3>
         <p class="text-sm text-muted">{{ t(`welcome.features.${f}.text`) }}</p>
       </div>
     </section>
 
-    <section
-      class="flex flex-col gap-3 rounded-2xl bg-surface p-5 shadow-card"
-      data-test="welcome-join"
-    >
+    <section class="card flex flex-col gap-3 p-5" data-test="welcome-join">
       <h2 class="text-lg font-bold">{{ t("welcome.join.title") }}</h2>
       <p>{{ t("welcome.join.text") }}</p>
       <div class="flex flex-wrap gap-3">

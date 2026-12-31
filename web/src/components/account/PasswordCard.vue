@@ -1,5 +1,5 @@
 <template>
-  <section class="flex flex-col gap-4 rounded-2xl bg-surface p-5 shadow-card">
+  <section class="card flex flex-col gap-4 p-5">
     <h2 class="text-lg font-extrabold tracking-tight">
       {{ t("account.password.title") }}
     </h2>

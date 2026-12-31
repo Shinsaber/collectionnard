@@ -1,11 +1,7 @@
 <template>
   <AppSpinner v-if="loading" />
   <LoadError v-else-if="loadError" :error="loadError" @retry="load" />
-  <h1
-    v-else-if="!collection"
-    class="rounded-2xl bg-surface p-6 text-muted shadow-card"
-    data-test="public-not-found"
-  >
+  <h1 v-else-if="!collection" class="empty-note" data-test="public-not-found">
     {{ t("sharing.public.notFound") }}
   </h1>
   <div v-else class="flex flex-col gap-4">

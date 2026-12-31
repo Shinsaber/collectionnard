@@ -1,9 +1,7 @@
 <template>
   <div>
     <!-- Bureau / tablette : tableau ; un clic sur la ligne ouvre l'éditeur. -->
-    <div
-      class="hidden overflow-hidden rounded-2xl bg-surface shadow-card md:block"
-    >
+    <div class="card hidden overflow-hidden md:block">
       <ElTable
         v-loading="loading"
         :data="rows"
@@ -98,7 +96,7 @@
       <li v-for="row in rows" :key="row.id">
         <RouterLink
           :to="editorOf(row.id)"
-          class="flex min-h-16 items-center gap-3 rounded-2xl bg-surface px-3.5 py-3 text-ink shadow-card"
+          class="card flex min-h-16 items-center gap-3 px-3.5 py-3 text-ink"
         >
           <div class="flex min-w-0 flex-1 flex-col gap-0.5">
             <div class="flex items-baseline gap-2">

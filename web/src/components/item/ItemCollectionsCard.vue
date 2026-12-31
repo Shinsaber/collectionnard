@@ -8,7 +8,7 @@
     <article
       v-for="m in memberships"
       :key="m.lot_id"
-      class="flex flex-col gap-1.5 rounded-2xl bg-surface px-4.5 py-3 shadow-card"
+      class="card flex flex-col gap-1.5 px-4.5 py-3"
     >
       <!-- Au doigt, le lien fait 44 px de haut : la marge négative reprend l'espace, la carte reste compacte. -->
       <div class="flex flex-wrap items-baseline gap-x-2">

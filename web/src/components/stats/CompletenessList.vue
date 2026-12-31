@@ -1,8 +1,5 @@
 <template>
-  <section
-    class="flex flex-col gap-3 rounded-2xl bg-surface p-5 shadow-card"
-    data-test="completeness"
-  >
+  <section class="card flex flex-col gap-3 p-5" data-test="completeness">
     <div class="flex flex-col gap-1">
       <h2 class="text-base font-extrabold">
         {{ t("stats.completeness.title") }}

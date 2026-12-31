@@ -10,6 +10,7 @@ import {
   lineAt,
   lineCount,
   literalStorageNames,
+  handmadeCards,
   handmadeItemLine,
   handmadeLabels,
   handmadeLinks,
@@ -623,6 +624,33 @@ describe("G22 — pastilles et petites capitales", () => {
       handmadeLabels(
         '<AppBadge class="self-start" /><p class="label-caps">x</p><button class="rounded-full px-3" />',
       ),
+    ).toEqual([]);
+  });
+});
+
+describe("G23 — cartes", () => {
+  // Plus de cent cartes écrites de soixante façons ; « rien à afficher » avait trois tailles et trois marges.
+  it("passent par la classe card, ou empty-note quand il n'y a rien à montrer", () => {
+    const found = [...appCode].flatMap(([path, code]) =>
+      path.endsWith(".vue")
+        ? handmadeCards(code).map((line) => `${path}:${line}`)
+        : [],
+    );
+    expect(
+      found,
+      "G23 — carte par la classe card, message vide par empty-note (web/CLAUDE.md, « Mise en page »)",
+    ).toEqual([]);
+  });
+
+  it("reconnaît une carte faite à la main, dans un :class aussi", () => {
+    expect(
+      handmadeCards('<p class="rounded-2xl bg-surface p-4 shadow-card">x</p>'),
+    ).toEqual([1]);
+    expect(
+      handmadeCards("<p\n :class=\"a ? '' : 'bg-surface shadow-card'\" />"),
+    ).toEqual([2]);
+    expect(
+      handmadeCards('<p class="card p-4" /><b class="bg-surface" />'),
     ).toEqual([]);
   });
 });

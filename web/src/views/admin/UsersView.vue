@@ -6,7 +6,7 @@
       </template>
     </PageHeader>
 
-    <section class="rounded-2xl bg-surface p-5 shadow-card">
+    <section class="card p-5">
       <!-- Une ligne par compte, qui passe à la ligne sur un écran étroit : un tableau y laissait ses actions hors de
            vue (version 1.0, lot 8). -->
       <LoadError v-if="loadError" :error="loadError" @retry="load" />

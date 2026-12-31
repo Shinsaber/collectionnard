@@ -1,8 +1,5 @@
 <template>
-  <article
-    class="flex flex-col gap-2.5 rounded-2xl bg-surface p-4 shadow-card"
-    data-test="review-card"
-  >
+  <article class="card flex flex-col gap-2.5 p-4" data-test="review-card">
     <header class="flex flex-wrap items-center gap-x-3 gap-y-1.5">
       <slot name="heading">
         <RouterLink

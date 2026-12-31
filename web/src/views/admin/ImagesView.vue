@@ -3,7 +3,7 @@
     <PageHeader :title="t('admin.images.title')" />
 
     <!-- Purge des images inutilisées : simulation, puis suppression confirmée -->
-    <section class="rounded-2xl bg-surface p-5 shadow-card sm:p-6">
+    <section class="card p-5 sm:p-6">
       <h2 class="mb-1.5 text-lg font-extrabold tracking-tight">
         {{ t("admin.images.unusedTitle") }}
       </h2>

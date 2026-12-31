@@ -31,19 +31,12 @@
       </template>
     </PageHeader>
 
-    <p
-      v-if="!entries.length"
-      class="rounded-2xl bg-surface px-6 py-10 text-center text-muted shadow-card"
-    >
+    <p v-if="!entries.length" class="empty-note">
       {{ t("scan.empty") }}
     </p>
 
     <ul v-else class="flex flex-col gap-3" data-test="scan-entries">
-      <li
-        v-for="entry in entries"
-        :key="entry.code"
-        class="rounded-2xl bg-surface p-4 shadow-card"
-      >
+      <li v-for="entry in entries" :key="entry.code" class="card p-4">
         <div class="flex items-center justify-between gap-3">
           <span class="font-mono text-sm text-ink" data-test="scan-code">{{
             entry.code

@@ -9,7 +9,7 @@
     <AppSpinner v-else-if="loading && appeals.length === 0" />
     <p
       v-else-if="appeals.length === 0"
-      class="rounded-2xl bg-surface p-5 text-sm text-muted shadow-card"
+      class="empty-note"
       data-test="appeals-none"
     >
       {{ t("appeals.moderation.empty") }}
@@ -18,7 +18,7 @@
       <section
         v-for="a in appeals"
         :key="a.id"
-        class="flex flex-col gap-2 rounded-2xl bg-surface p-4 shadow-card"
+        class="card flex flex-col gap-2 p-4"
         data-test="appeal"
       >
         <div class="flex flex-wrap items-baseline justify-between gap-2">

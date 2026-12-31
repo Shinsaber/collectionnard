@@ -59,8 +59,7 @@ describe("LoadError", () => {
 
   it("dans une carte ou un dialogue (« inset »), n'ajoute ni fond ni ombre", () => {
     const w = mountError({ error: {}, inset: true });
-    expect(w.classes()).not.toContain("bg-surface");
-    expect(w.classes()).not.toContain("shadow-card");
+    expect(w.classes()).not.toContain("card");
     w.unmount();
   });
 });

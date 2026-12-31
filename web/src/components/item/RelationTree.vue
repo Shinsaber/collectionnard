@@ -28,11 +28,7 @@
         ></RouterLink>
       </div>
 
-      <ul
-        :class="
-          nested ? '' : 'overflow-hidden rounded-2xl bg-surface shadow-card'
-        "
-      >
+      <ul :class="nested ? '' : 'card overflow-hidden'">
         <li
           v-for="rel in group.relations"
           :key="rel.id"

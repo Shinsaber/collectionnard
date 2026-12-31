@@ -4,9 +4,7 @@
     <ItemBreadcrumb :item="item" :title="title" />
 
     <!-- En-tête : couverture, type et collections, titre, appartenance, tags, actions -->
-    <section
-      class="flex flex-wrap gap-5 rounded-2xl bg-surface p-4.5 shadow-card sm:gap-8 sm:p-7"
-    >
+    <section class="card flex flex-wrap gap-5 p-4.5 sm:gap-8 sm:p-7">
       <!-- La couverture s'agrandit (visionneuse sur toutes les images de la fiche). -->
       <button
         v-if="defaultImageUrl"
@@ -129,10 +127,7 @@
               @create="relationActions.createVisible = true"
               @added="relationActions.onPage(relationsPage)"
             />
-            <p
-              v-if="relations.length === 0"
-              class="rounded-2xl bg-surface p-5 text-sm text-muted shadow-card"
-            >
+            <p v-if="relations.length === 0" class="empty-note">
               {{ t("items.detail.noRelations") }}
             </p>
             <RelationTree

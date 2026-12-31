@@ -11,10 +11,7 @@
       @retry="load"
     />
     <template v-else-if="decision">
-      <section
-        class="flex flex-col gap-3 rounded-2xl bg-surface p-5 shadow-card"
-        data-test="decision"
-      >
+      <section class="card flex flex-col gap-3 p-5" data-test="decision">
         <p>{{ t("appeals.decision.intro") }}</p>
         <p class="label-caps text-xs">
           {{
@@ -62,7 +59,7 @@
 
       <section
         v-if="decision.appeal || canAppeal"
-        class="flex flex-col gap-3 rounded-2xl bg-surface p-5 shadow-card"
+        class="card flex flex-col gap-3 p-5"
         data-test="appeal"
       >
         <h2

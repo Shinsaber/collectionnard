@@ -1,9 +1,7 @@
 <template>
   <div>
     <!-- Bureau / tablette : tableau posé sur une fiche (ligne cliquable, navigation clavier). -->
-    <div
-      class="hidden overflow-hidden rounded-2xl bg-surface shadow-card md:block"
-    >
+    <div class="card hidden overflow-hidden md:block">
       <ElTable
         v-loading="loading"
         :data="items"
@@ -78,11 +76,7 @@
 
     <!-- Mobile : cartes (jaquette, type, libellé, tags) ; la carte est un lien, ses actions dans un menu « ⋮ ». -->
     <ul v-loading="loading" class="flex flex-col gap-2.5 md:hidden">
-      <li
-        v-for="item in items"
-        :key="item.id"
-        class="flex items-center rounded-2xl bg-surface shadow-card"
-      >
+      <li v-for="item in items" :key="item.id" class="card flex items-center">
         <RouterLink
           :to="`/items/${item.id}`"
           class="flex min-w-0 flex-1 gap-3.5 rounded-2xl p-2.5 text-ink"
@@ -130,10 +124,7 @@
           </template>
         </ElDropdown>
       </li>
-      <li
-        v-if="!loading && items.length === 0"
-        class="rounded-2xl bg-surface p-6 text-center text-sm text-muted shadow-card"
-      >
+      <li v-if="!loading && items.length === 0" class="empty-note">
         {{ emptyText }}
       </li>
     </ul>

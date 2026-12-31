@@ -15,7 +15,7 @@
     <AppSpinner v-if="loading" />
     <LoadError v-else-if="error" :error="error" @retry="load" />
     <template v-else-if="doc">
-      <LegalArticle :doc="doc" class="rounded-2xl bg-surface p-5 shadow-card" />
+      <LegalArticle :doc="doc" class="card p-5" />
       <div class="flex flex-wrap items-center gap-3">
         <ElButton
           type="primary"

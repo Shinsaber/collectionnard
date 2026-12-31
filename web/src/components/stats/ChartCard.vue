@@ -1,7 +1,5 @@
 <template>
-  <section
-    class="flex min-w-0 flex-col gap-3 rounded-2xl bg-surface p-5 shadow-card"
-  >
+  <section class="card flex min-w-0 flex-col gap-3 p-5">
     <h2 class="text-base font-extrabold">{{ title }}</h2>
     <StatsChart
       :kind="kind"

@@ -10,7 +10,7 @@
       <li
         v-for="[id, entry] in entries"
         :key="id"
-        class="flex flex-col gap-2 rounded-2xl bg-surface p-4 shadow-card"
+        class="card flex flex-col gap-2 p-4"
       >
         <p class="font-bold">{{ t(`legal.storage.purposes.${id}`) }}</p>
         <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">

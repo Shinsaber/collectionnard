@@ -10,9 +10,7 @@
     >
       {{ fieldLabel(schema, gallery.key, lang) }}
     </h2>
-    <div
-      class="rounded-2xl bg-surface px-4.5 pb-4.5 shadow-card sm:px-6 sm:pb-6"
-    >
+    <div class="card px-4.5 pb-4.5 sm:px-6 sm:pb-6">
       <ElTabs v-model="activeTab">
         <ElTabPane
           v-for="cat in gallery.categories"
