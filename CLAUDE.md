@@ -197,7 +197,8 @@ Production : README « Mise en production ».
 
 ## Où en est le projet
 
-**Version 1.0.0** (2026-12-28) : phases 1 à 8, puis remise à plat du socle. Elle part d'une base vide. Histoire :
+**Version 1.1.0** (2026-12-31) : graphe redessiné, import externe corrigible, retours d'usage. La 1.0.0 (2026-12-28) a
+remis le socle à plat et part d'une base vide. Histoire :
 [CHANGELOG.md](CHANGELOG.md).
 
 Encore ouverts : [docs/decisions.md](docs/decisions.md) § 12 (vérifications à la main, reports) et

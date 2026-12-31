@@ -3,7 +3,7 @@
 Ce que chaque version a apporté, de la plus récente à la première. Les raisons des choix sont dans
 [decisions.md](docs/decisions.md) ; le détail du code, dans l'historique git.
 
-## 1.1.0 — en préparation
+## 1.1.0 — 2026-12-31
 
 - **Graphe d'un item** redessiné : couvertures, parents à gauche et enfants à droite, un panneau par relation, titres
   lisibles sans tourner la tête. Un long panneau (les tomes d'une édition) se déplie à la demande. Survoler un item fait
@@ -24,14 +24,13 @@ Ce que chaque version a apporté, de la plus récente à la première. Les raiso
 - **Propositions** : le relecteur voit dans le graphe où se rangent les items proposés, et les fiches du catalogue
   auxquelles ils se relient. Les liens de cette page se touchent plus facilement sur téléphone, et ses
   boutons y sont alignés ; sur un écran plus large, « Refuser » se tient à l'écart, à droite.
-- **Titre et type** : le type d'un item se lit toujours sous son titre, y compris sur les cartes du catalogue et dans les
-  derniers ajouts de l'accueil, et ne s'en écarte plus dans les tableaux au toucher. Les cartes d'une collection, sur téléphone, le montrent aussi.
+- **Titre et type** : dans les listes, le type d'un item se lit toujours sous son titre, sans s'en écarter au toucher ;
+  le toucher ouvre aussi la fiche. Sur téléphone, les cartes d'une collection le montrent aussi.
 - **Boutons** : dans tout le site, une rangée de boutons qui passe à la ligne reste alignée, et l'écart entre deux
   boutons est partout celui prévu.
-- **Relations et liste hors ligne** : sur téléphone, le type d'un item ne s'écarte plus de son titre ; toucher le type
-  ouvre aussi la fiche.
-- **Menu** : un engrenage à côté du pseudo montre qu'il mène aux réglages du compte. Sur téléphone, les pages de la feuille « Plus »
-  tiennent dans une seule carte, comme l'administration, et son titre n'est plus rogné quand on la fait défiler.
+- **Menu** : un engrenage à côté du pseudo montre qu'il mène aux réglages du compte. Sur téléphone, les pages de la
+  feuille « Plus » tiennent dans une seule carte, comme l'administration, et son titre n'est plus rogné quand on la fait
+  défiler.
 - **API** : dans le rapport d'un import du catalogue, une relation refusée dit son type et les items qu'elle relie
   (`errors[].relation`).
 
