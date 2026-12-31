@@ -625,18 +625,19 @@ Pièges :
 ### Avis acceptés
 
 La CI lance `npm audit --audit-level=high`. Un avis sous ce seuil, sans correctif publié, est accepté quand il ne touche
-que l'outillage. **Aucun avis ouvert au 2026-12-26.**
+que l'outillage. **Aucun avis ouvert au 2026-12-31.**
 
 - Quand un paquet garde une dépendance vulnérable dont le correctif existe, `overrides` (`package.json`) impose la
   version corrigée. Une entrée se retire dès que le paquet qui la demande a suivi :
 
   | Imposé | Avis corrigés | Demandé par |
   | --- | --- | --- |
-  | `glob` ≥ 14.0.6 | GHSA-3g3m-2fjr-6pw4, GHSA-qxr8-q827-836c | js-beautify (de @vue/test-utils), workbox-build (de vite-plugin-pwa) |
+  | `glob` ≥ 15.0.14 | GHSA-3g3m-2fjr-6pw4, GHSA-qxr8-q827-836c, GHSA-ph72-6qx5-m2gq, GHSA-w4g8-mp59-hhc3 | js-beautify (de @vue/test-utils), workbox-build (de vite-plugin-pwa) |
   | `minimatch` ≥ 11.0.8, pour editorconfig seul | GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4 | editorconfig (de js-beautify) |
 
 - Jamais `minimatch` pour tous les paquets : `filelist` a besoin de la 5, dont l'interface diffère.
 - Sous `NODE_ENV=production`, `npm audit` ne regarde pas l'outillage et répond « 0 » : ajouter `--include=dev`.
+  `npm install` et `npm ci` retirent alors l'outillage de `node_modules` : même option.
 - Avis retirés par GitHub : deepmerge ≤ 4.3.1 (faible, GHSA-gcqx-w48m-w2h4) et picomatch ≤ 4.0.7 (élevé,
   GHSA-fc5q-39xc-vjpf, ReDoS, hors du bundle). Le mainteneur a accepté le risque du second le 2026-11-18 : republié, il
   reste accepté. Mettre picomatch à jour dès qu'une version corrigée paraît.
