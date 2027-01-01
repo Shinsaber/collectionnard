@@ -15,7 +15,7 @@ RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags=
 RUN go run ./internal/tools/notices > /THIRD_PARTY_NOTICES.txt
 
 # « final » : l'étape que la CI reconstruit sans cache à chaque publication (audit S-037).
-FROM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf AS final
+FROM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e AS final
 # Dossier des journaux, partagé avec nginx (volume logs) : réservé à leur groupe commun colec-logs (gid 10002, le même
 # dans web/Dockerfile), setgid pour que chaque fichier en hérite (audit S-028) ; le serveur y purge aussi ceux de nginx.
 # apk upgrade : les correctifs de sécurité d'Alpine parus depuis le digest épinglé (Trivy en CI, audit S-030).
