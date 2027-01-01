@@ -238,7 +238,8 @@ des champs, sans connaître le type. Le serveur valide de nouveau tout ce qu'il 
   porterait une clé par carte.
 - Une route nommée a son titre dans `layout.titles.<nom>` (le test du routeur l'exige). Une page au titre propre appelle
   `usePageTitle` (U-026).
-- Les liens d'un menu, barre latérale (`dense`) ou feuille « Plus », passent par `layout/NavCard` : une carte par groupe.
+- Barre latérale : l'administration est un sous-menu replié (`AppSidebar`), ouvert sur ses pages ; replié sur l'une
+  d'elles, son bouton en porte la marque. Un rôle qui n'a qu'un lien d'administration le voit directement.
 - La navigation pose `aria-current` par `isNavActive` (`components/layout/navigation.ts`), sous-pages comprises, jamais
   par le seul `RouterLink` (U-047).
 - **« Retour » du navigateur** ferme la fenêtre du dessus en cliquant son bouton de fermeture, donc avec sa confirmation

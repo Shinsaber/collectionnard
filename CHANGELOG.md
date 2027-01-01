@@ -7,7 +7,7 @@ Ce que chaque version a apporté, de la plus récente à la première. Les raiso
 
 - **Images Docker** : elles démarrent aussi quand elles sont construites depuis une machine aux droits stricts
   (`umask 0077`). Leurs fichiers restent à root, et l'application ne peut pas les réécrire.
-- **Menu latéral** : ses pages sont rangées dans des cartes, comme sur téléphone.
+- **Menu latéral** : plus étroit et plus court. L'administration tient dans un sous-menu, ouvert d'office sur ses pages.
 - **Listes déroulantes** : au-delà de huit choix, elles se filtrent en tapant, sans se soucier des accents (type d'un
   nouvel item, type de relation, genres, filtres du catalogue…).
 

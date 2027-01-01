@@ -239,6 +239,7 @@ test.describe("import externe", () => {
   }) => {
     await connecter(page, "admin");
     await page.goto("/items");
+    await page.getByRole("button", { name: "Administration" }).click();
     await page.getByRole("link", { name: "Sources externes" }).click();
     await ouvrirErreurs(page);
     await expect(page).toHaveURL(/step=simulation/);
