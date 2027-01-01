@@ -344,7 +344,7 @@ Le projet avance par lots. L'apport de chaque version est dans [CHANGELOG.md](..
 | 7 — Exemplaires, amis, prêts, cadeaux | 0.7.0 | livrée |
 | 8 — Ouverture au public | 0.9.0 | livrée |
 | Version 1.0 — Remise à plat du socle | 1.0.0 | livrée |
-| Version 1.1 — Graphe redessiné, import externe corrigible, retours d'usage | 1.1.0, 1.1.1 | livrée |
+| Version 1.1 — Graphe redessiné, import externe corrigible, retours d'usage | 1.1.0, 1.1.1, 1.1.2 | livrée |
 
 ### Ensuite
 

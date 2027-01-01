@@ -3,7 +3,7 @@
 Ce que chaque version a apporté, de la plus récente à la première. Les raisons des choix sont dans
 [decisions.md](docs/decisions.md) ; le détail du code, dans l'historique git.
 
-## 1.1.2 — en préparation
+## 1.1.2 — 2027-01-01
 
 - **Images Docker** : elles démarrent aussi quand elles sont construites depuis une machine aux droits stricts
   (`umask 0077`). Leurs fichiers restent à root, et l'application ne peut pas les réécrire.
