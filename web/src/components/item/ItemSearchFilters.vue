@@ -15,7 +15,7 @@
         >
 
         <!-- Valeurs d'enum : plusieurs = OU -->
-        <ElSelect
+        <ChoiceSelect
           v-if="f.control === 'enum'"
           :id="`${uid}-${f.key}`"
           :model-value="draft[attrParam(f.key)] ?? []"
@@ -23,15 +23,14 @@
           collapse-tags
           clearable
           :placeholder="t('items.search.any')"
+          :options="
+            (f.options ?? []).map((opt) => ({
+              value: opt,
+              label: enumLabel(schema, f.key, opt, lang),
+            }))
+          "
           @update:model-value="commit(attrParam(f.key), $event)"
-        >
-          <ElOption
-            v-for="opt in f.options"
-            :key="opt"
-            :label="enumLabel(schema, f.key, opt, lang)"
-            :value="opt"
-          />
-        </ElSelect>
+        />
 
         <LanguageField
           v-else-if="f.control === 'language'"
@@ -120,6 +119,7 @@
 <script setup lang="ts">
 import { computed, ref, useId, watch } from "vue";
 import { useI18n } from "vue-i18n";
+import ChoiceSelect from "@/components/common/ChoiceSelect.vue";
 import { useLang } from "@/composables/useLang";
 import LanguageField from "@/components/common/LanguageField.vue";
 import { attrParam, filterFields } from "@/lib/itemSearch";

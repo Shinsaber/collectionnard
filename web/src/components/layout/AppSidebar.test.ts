@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createMemoryHistory, createRouter } from "vue-router";
 import { useAuthStore } from "@/stores/auth";
 import type { Role } from "@/api/types";
+import { expectAccessible } from "../../../tests/a11y";
 import AppSidebar from "./AppSidebar.vue";
 
 const api = vi.hoisted(() => ({
@@ -57,14 +58,17 @@ async function mountSidebar(role: Role, path = "/") {
     routes: [{ path: "/:any(.*)*", component: { render: () => null } }],
   });
   await router.push(path);
-  const w = mount(AppSidebar, { global: { plugins: [ElementPlus, router] } });
+  const w = mount(AppSidebar, {
+    attachTo: document.body,
+    global: { plugins: [ElementPlus, router] },
+  });
   await flushPromises();
   return { w, router };
 }
 
 const hrefs = (w: Awaited<ReturnType<typeof mountSidebar>>["w"], sel: string) =>
   w.findAll(`${sel} a`).map((a) => a.attributes("href"));
-const adminNav = "nav[aria-labelledby]";
+const adminNav = 'nav[aria-label="Administration"]';
 
 enableAutoUnmount(afterEach);
 
@@ -101,15 +105,46 @@ describe("AppSidebar", () => {
     expect(api.moderationCount).not.toHaveBeenCalled();
   });
 
-  it("un administrateur a toute la section Administration", async () => {
-    const { w } = await mountSidebar("admin");
-    expect(w.find(adminNav).text()).toContain("Administration");
+  it("un administrateur a toute l'administration dans un sous-menu, replié hors de ses pages", async () => {
+    const { w, router } = await mountSidebar("admin");
+    const toggle = w.get('[data-test="admin-toggle"]');
+    const links = w.get(`#${toggle.attributes("aria-controls")}`);
+    const open = () => [
+      toggle.attributes("aria-expanded"),
+      (links.element as HTMLElement).style.display !== "none",
+    ];
+    expect(toggle.text()).toBe("Administration");
     expect(hrefs(w, adminNav)).toEqual(ADMIN);
+    expect(open()).toEqual(["false", false]);
+
+    await toggle.trigger("click");
+    expect(open()).toEqual(["true", true]);
+
+    // Ouvert, il le reste d'une page d'administration à l'autre, et se replie en les quittant.
+    await router.push("/admin/users");
+    await router.push("/moderation");
+    await flushPromises();
+    expect(open()).toEqual(["true", true]);
+    await router.push("/items");
+    await flushPromises();
+    expect(open()).toEqual(["false", false]);
+    await expectAccessible(w, "Barre latérale (AppSidebar)");
   });
 
-  it("un modérateur n'a que la modération, un contributeur que les sources externes", async () => {
+  it("le sous-menu s'ouvre sur une page d'administration ; replié là, son bouton en porte la marque", async () => {
+    const { w } = await mountSidebar("admin", "/admin/relation-types");
+    const toggle = w.get('[data-test="admin-toggle"]');
+    expect(toggle.attributes("aria-expanded")).toBe("true");
+    expect(toggle.classes()).not.toContain("bg-tint");
+    await toggle.trigger("click");
+    expect(toggle.attributes("aria-expanded")).toBe("false");
+    expect(toggle.classes()).toContain("bg-tint");
+  });
+
+  it("un modérateur n'a que la modération, un contributeur que les sources externes, sans sous-menu", async () => {
     const moderator = await mountSidebar("moderator");
     expect(hrefs(moderator.w, adminNav)).toEqual(["/moderation"]);
+    expect(moderator.w.find('[data-test="admin-toggle"]').exists()).toBe(false);
 
     setActivePinia(createPinia());
     const contributor = await mountSidebar("contributor");

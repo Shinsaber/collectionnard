@@ -187,7 +187,7 @@ Production : README « Mise en production ».
      il ne se baisse jamais sans décision du mainteneur.
    - **Un bug corrigé laisse un test** de non-régression, écrit avant le correctif et vu en échec, avec un commentaire
      d'origine (`// Audit S-008`).
-   - **Une convention vérifiable a son test de garde** (G1 à G23, § 4). Une liste d'exceptions ne fait que diminuer : y
+   - **Une convention vérifiable a son test de garde** (G1 à G24, § 4). Une liste d'exceptions ne fait que diminuer : y
      ajouter une entrée est une décision du mainteneur, corriger un écart listé retire son entrée. Les listes de
      **déclarations** (stockages du navigateur, cookies, données personnelles) disent ce que le code détient, avec sa
      raison.
@@ -197,9 +197,9 @@ Production : README « Mise en production ».
 
 ## Où en est le projet
 
-**Version 1.1.1** (2026-12-31) : composants génériques, retouches d'affichage. La 1.1.0 (même jour) a redessiné le graphe et
-rendu l'import externe corrigible. La 1.0.0 (2026-12-28) a
-remis le socle à plat et part d'une base vide. Histoire :
+**Version 1.1.2** (2027-01-01) : menu latéral compact, listes déroulantes filtrables. La 1.1.1 (2026-12-31) a réuni les
+composants génériques. La 1.1.0 (même jour) a redessiné le graphe et rendu l'import externe corrigible. La 1.0.0
+(2026-12-28) a remis le socle à plat et part d'une base vide. Histoire :
 [CHANGELOG.md](CHANGELOG.md).
 
 Encore ouverts : [docs/decisions.md](docs/decisions.md) § 12 (vérifications à la main, reports) et

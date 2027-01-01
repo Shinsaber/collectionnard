@@ -66,7 +66,7 @@
       <label :for="`${uid}-review`" class="text-[13px] font-bold">{{
         t("admin.itemTypes.reviewType")
       }}</label>
-      <ElSelect
+      <ChoiceSelect
         :id="`${uid}-review`"
         v-model="form.review_type_id"
         clearable
@@ -74,14 +74,8 @@
         :placeholder="t('admin.itemTypes.reviewsClosed')"
         :aria-describedby="`${uid}-review-help`"
         data-test="review-type-select"
-      >
-        <ElOption
-          v-for="rt in metaTypes.reviewTypes"
-          :key="rt.id"
-          :label="typeTitle(rt, lang)"
-          :value="rt.id"
-        />
-      </ElSelect>
+        :options="typeChoices(metaTypes.reviewTypes, lang)"
+      />
       <small :id="`${uid}-review-help`" class="text-xs text-muted">{{
         t("admin.itemTypes.reviewTypeHelp")
       }}</small>
@@ -91,23 +85,20 @@
         <label :for="`${uid}-context`" class="text-[13px] font-bold">{{
           t("admin.reviewTypes.contextRelations")
         }}</label>
-        <ElSelect
+        <ChoiceSelect
           :id="`${uid}-context`"
           v-model="form.context_relation_type_ids"
           multiple
           collapse-tags
-          collapse-tags-tooltip
-          filterable
           :aria-describedby="`${uid}-context-help`"
           data-test="context-relations"
-        >
-          <ElOption
-            v-for="rt in metaTypes.relationTypes"
-            :key="rt.id"
-            :label="`${typeTitle(rt, lang)} (${rt.name})`"
-            :value="rt.id"
-          />
-        </ElSelect>
+          :options="
+            metaTypes.relationTypes.map((rt) => ({
+              value: rt.id,
+              label: `${typeTitle(rt, lang)} (${rt.name})`,
+            }))
+          "
+        />
         <small :id="`${uid}-context-help`" class="text-xs text-muted">{{
           t("admin.reviewTypes.contextRelationsHelp")
         }}</small>
@@ -133,23 +124,15 @@
       <label :for="`${uid}-allowed`" class="text-[13px] font-bold">{{
         t("admin.collectionTypes.allowedItemTypes")
       }}</label>
-      <ElSelect
+      <ChoiceSelect
         :id="`${uid}-allowed`"
         v-model="form.item_type_ids"
         multiple
         collapse-tags
-        collapse-tags-tooltip
-        filterable
         :placeholder="t('admin.collectionTypes.allowedItemTypesPlaceholder')"
         :aria-describedby="`${uid}-allowed-help`"
-      >
-        <ElOption
-          v-for="it in metaTypes.itemTypes"
-          :key="it.id"
-          :label="typeTitle(it, lang)"
-          :value="it.id"
-        />
-      </ElSelect>
+        :options="typeChoices(metaTypes.itemTypes, lang)"
+      />
       <small :id="`${uid}-allowed-help`" class="text-xs text-muted">{{
         t("admin.collectionTypes.allowedItemTypesHelp")
       }}</small>
@@ -163,29 +146,14 @@
         <label :for="`${uid}-${side.field}`" class="text-[13px] font-bold">{{
           side.label
         }}</label>
-        <ElSelect
+        <ChoiceSelect
           :id="`${uid}-${side.field}`"
           v-model="form[side.field]"
           multiple
           collapse-tags
-          collapse-tags-tooltip
-          filterable
           :placeholder="t('admin.relationTypes.choose')"
-        >
-          <ElOption
-            v-for="it in metaTypes.itemTypes"
-            :key="it.id"
-            :label="typeTitle(it, lang)"
-            :value="it.id"
-          >
-            {{ typeTitle(it, lang) }}
-            <span
-              v-if="typeTitle(it, lang) !== it.name"
-              class="ml-1 font-mono text-xs text-muted"
-              >{{ it.name }}</span
-            >
-          </ElOption>
-        </ElSelect>
+          :options="typeChoices(metaTypes.itemTypes, lang, true)"
+        />
       </div>
     </template>
   </div>
@@ -194,6 +162,8 @@
 <script setup lang="ts">
 import { computed, ref, useId } from "vue";
 import { useI18n } from "vue-i18n";
+import ChoiceSelect from "@/components/common/ChoiceSelect.vue";
+import { typeChoices } from "@/lib/choices";
 import type { InputInstance } from "element-plus";
 import { useLang } from "@/composables/useLang";
 import { useMetaTypes } from "@/stores/metaTypes";

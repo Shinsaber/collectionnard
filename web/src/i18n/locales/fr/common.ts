@@ -35,6 +35,7 @@ export default {
   name: "Nom",
   no: "Non",
   none: "Aucun",
+  noChoice: "Aucun choix ne correspond",
   save: "Enregistrer",
   search: "Rechercher",
   type: "Type",

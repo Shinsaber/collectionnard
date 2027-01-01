@@ -77,20 +77,16 @@
         <label :for="`${uid}-format`" class="text-xs text-muted">{{
           t("schema.constraints.format")
         }}</label>
-        <ElSelect
+        <ChoiceSelect
           :id="`${uid}-format`"
           :model-value="field.format ?? undefined"
           :placeholder="t('common.none')"
           clearable
+          :options="
+            formatOptions.map((o) => ({ value: o.value, label: t(o.labelKey) }))
+          "
           @update:model-value="set('format', $event || null)"
-        >
-          <ElOption
-            v-for="o in formatOptions"
-            :key="o.value"
-            :label="t(o.labelKey)"
-            :value="o.value"
-          />
-        </ElSelect>
+        />
       </div>
       <div v-if="features.default" class="flex flex-col gap-1">
         <label :for="`${uid}-default`" class="text-xs text-muted">{{
@@ -199,24 +195,23 @@
         <label :for="`${uid}-bdefault`" class="text-xs text-muted">{{
           t("schema.constraints.default")
         }}</label>
-        <ElSelect
+        <ChoiceSelect
           :id="`${uid}-bdefault`"
           :model-value="
             (field.defaultValue as boolean | undefined) ?? undefined
           "
           :placeholder="t('common.none')"
           clearable
+          :options="
+            boolDefaultOptions.map((o) => ({
+              value: o.value,
+              label: t(o.labelKey),
+            }))
+          "
           @update:model-value="
             set('defaultValue', $event === '' ? null : $event)
           "
-        >
-          <ElOption
-            v-for="o in boolDefaultOptions"
-            :key="String(o.value)"
-            :label="t(o.labelKey)"
-            :value="o.value"
-          />
-        </ElSelect>
+        />
       </div>
     </template>
 
@@ -269,6 +264,7 @@
 <script setup lang="ts">
 import { computed, useId } from "vue";
 import { useI18n } from "vue-i18n";
+import ChoiceSelect from "@/components/common/ChoiceSelect.vue";
 import { LANGS } from "@/i18n/langs";
 import SchemaEnumLabels from "./SchemaEnumLabels.vue";
 import SchemaImageCategories from "./SchemaImageCategories.vue";

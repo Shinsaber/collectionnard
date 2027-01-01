@@ -32,19 +32,13 @@
         <label for="item-type" class="text-sm font-medium">{{
           t("common.type")
         }}</label>
-        <ElSelect
+        <ChoiceSelect
           id="item-type"
           v-model="form.item_type_id"
           :placeholder="t('items.editDialog.chooseType')"
+          :options="typeChoices(itemTypes, lang)"
           @change="onTypeChange"
-        >
-          <ElOption
-            v-for="type in itemTypes"
-            :key="type.id"
-            :label="typeTitle(type, lang)"
-            :value="type.id"
-          />
-        </ElSelect>
+        />
       </div>
       <div v-else class="text-sm text-muted">
         {{ t("items.editDialog.typeLabel") }}
@@ -121,6 +115,8 @@
 <script setup lang="ts">
 import { reactive, computed, watch, ref } from "vue";
 import { useI18n } from "vue-i18n";
+import ChoiceSelect from "@/components/common/ChoiceSelect.vue";
+import { typeChoices } from "@/lib/choices";
 import TextLink from "@/components/common/TextLink.vue";
 import { itemApi, proposalApi, extractApiError } from "@/api/client";
 import { useLang } from "@/composables/useLang";

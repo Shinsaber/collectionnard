@@ -24,7 +24,7 @@
         <i class="pi pi-search text-xs" aria-hidden="true"></i>
       </template>
     </ElInput>
-    <ElSelect
+    <ChoiceSelect
       v-if="types.length > 1"
       v-model="model.item_type_id"
       class="w-44!"
@@ -32,36 +32,24 @@
       :placeholder="t('collections.toolbar.allTypes')"
       :aria-label="t('common.type')"
       data-test="toolbar-type"
+      :options="typeChoices(types, lang)"
       @change="onTypeChange"
-    >
-      <ElOption
-        v-for="it in types"
-        :key="it.id"
-        :label="typeTitle(it, lang)"
-        :value="it.id"
-      />
-    </ElSelect>
+    />
     <GroupBySelect
       v-model="groupBy"
       :options="groupings"
       @update:model-value="emitChange"
     />
     <!-- Regroupés, les lots suivent leur rang chez le parent (tome 1, tome 2…). -->
-    <ElSelect
+    <ChoiceSelect
       v-if="groupBy === NO_GROUP"
       v-model="model.sort"
       class="w-52!"
       :aria-label="t('collections.toolbar.sort')"
       data-test="toolbar-sort"
+      :options="sortOptions"
       @change="emitChange"
-    >
-      <ElOption
-        v-for="o in sortOptions"
-        :key="o.value"
-        :label="o.label"
-        :value="o.value"
-      />
-    </ElSelect>
+    />
     <ElCheckbox
       v-model="model.multiple"
       data-test="toolbar-multiple"
@@ -83,10 +71,12 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, useId } from "vue";
 import { useI18n } from "vue-i18n";
+import ChoiceSelect from "@/components/common/ChoiceSelect.vue";
+import { typeChoices } from "@/lib/choices";
 import { useLang } from "@/composables/useLang";
 import { ATTR_PREFIX } from "@/lib/itemSearch";
 import { lotSortOptions } from "@/lib/collections";
-import { typeTitle, type Schema } from "@/lib/schema";
+import { type Schema } from "@/lib/schema";
 import { DEFAULT_LOT_SORT, type LotQuery } from "@/lib/lots";
 import { NO_GROUP } from "@/lib/grouping";
 import GroupBySelect from "./GroupBySelect.vue";

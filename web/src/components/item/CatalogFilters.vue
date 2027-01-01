@@ -5,21 +5,14 @@
       <label :for="`${uid}-type`" class="label-caps">{{
         t("common.type")
       }}</label>
-      <ElSelect
+      <ChoiceSelect
         :id="`${uid}-type`"
         :model-value="itemTypeId ?? ''"
         :placeholder="t('items.list.allTypes')"
         clearable
-        filterable
+        :options="typeChoices(itemTypes, lang)"
         @update:model-value="emit('update:type', $event || undefined)"
-      >
-        <ElOption
-          v-for="type in itemTypes"
-          :key="type.id"
-          :label="typeTitle(type, lang)"
-          :value="type.id"
-        />
-      </ElSelect>
+      />
     </div>
 
     <div class="flex flex-col gap-1.5">
@@ -54,8 +47,10 @@
 <script setup lang="ts">
 import { ref, useId, watch } from "vue";
 import { useI18n } from "vue-i18n";
+import ChoiceSelect from "@/components/common/ChoiceSelect.vue";
+import { typeChoices } from "@/lib/choices";
 import { useLang } from "@/composables/useLang";
-import { typeTitle, type Schema } from "@/lib/schema";
+import { type Schema } from "@/lib/schema";
 import ItemSearchFilters from "@/components/item/ItemSearchFilters.vue";
 import type { ItemType } from "@/api/types";
 

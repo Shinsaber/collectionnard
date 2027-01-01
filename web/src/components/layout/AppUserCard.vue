@@ -1,5 +1,5 @@
 <template>
-  <div class="card flex flex-col gap-3 rounded-xl p-3">
+  <div class="card flex flex-col gap-2.5 rounded-xl p-3">
     <!-- Avatar et nom : mènent au profil (P4-0). L'engrenage le dit : sans lui, personne ne pensait à cliquer. -->
     <RouterLink
       to="/profile"
@@ -27,7 +27,7 @@
       <ElDropdown trigger="click" class="block!" @command="setLang">
         <button
           type="button"
-          class="flex h-11 w-full items-center justify-center gap-1 rounded-lg bg-soft font-mono text-xs font-medium text-ink"
+          class="flex h-9 pointer-coarse:h-11 w-full items-center justify-center gap-1 rounded-lg bg-soft font-mono text-xs font-medium text-ink"
           :title="t('layout.language')"
           :aria-label="`${lang.toUpperCase()}, ${t('common.labelled', { label: t('layout.language'), value: langNames[lang] })}`"
         >
@@ -56,7 +56,7 @@
       </ElDropdown>
       <button
         type="button"
-        class="flex h-11 items-center justify-center rounded-lg bg-soft text-ink"
+        class="flex h-9 pointer-coarse:h-11 items-center justify-center rounded-lg bg-soft text-ink"
         :title="themeLabel"
         :aria-label="themeLabel"
         @click="toggleTheme"
@@ -67,11 +67,11 @@
         ></i>
       </button>
     </div>
-    <!-- Déconnexion libellée, à part des réglages : un toucher qui visait le thème ne déconnecte plus (audit U-015). -->
-    <hr class="-mx-3 border-line" />
+    <!-- Déconnexion libellée, à part des réglages : un toucher qui visait le thème ne déconnecte plus (audit U-015).
+         Il remplit le bas de la carte, bord à bord. -->
     <button
       type="button"
-      class="flex h-11 items-center justify-center gap-2 rounded-lg text-sm font-semibold text-muted hover:bg-soft hover:text-ink"
+      class="-mx-3 -mb-3 flex h-10 items-center justify-center gap-2 rounded-b-xl border-t border-line text-sm font-semibold text-muted -outline-offset-2 hover:bg-soft hover:text-ink pointer-coarse:h-12"
       data-test="logout"
       @click="handleLogout"
     >

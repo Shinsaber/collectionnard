@@ -51,7 +51,7 @@
         </ElInput>
 
         <!-- Enum (tableau d'enum : choix multiples, ex. rôles) -->
-        <ElSelect
+        <ChoiceSelect
           v-else-if="field.enum"
           :id="`${uid}-${field.name}`"
           v-control-aria="aria(field)"
@@ -60,17 +60,15 @@
           :placeholder="t('schema.form.choose')"
           clearable
           :class="{ 'is-error': !!errors[field.name] }"
+          :options="
+            field.enum.map((opt) => ({
+              value: opt,
+              label: enumLabel(schema, field.name, opt, lang),
+            }))
+          "
           @update:model-value="updateEnum(field, $event)"
           @blur="touch(field.name)"
-        >
-          <template #tag="tags"><SelectTags v-bind="tags" /></template>
-          <ElOption
-            v-for="opt in field.enum"
-            :key="opt"
-            :label="enumLabel(schema, field.name, opt, lang)"
-            :value="opt"
-          />
-        </ElSelect>
+        />
 
         <!-- Liste de valeurs libres : une étiquette par valeur (version 1.0, lot 8b) -->
         <ValueListField
@@ -202,6 +200,7 @@
 import { computed, nextTick, ref, useId, watch } from "vue";
 import { useSchemaValidation } from "@/composables/useSchemaValidation";
 import { useI18n } from "vue-i18n";
+import ChoiceSelect from "@/components/common/ChoiceSelect.vue";
 import { useLang } from "@/composables/useLang";
 import { useNotify } from "@/composables/useNotify";
 import { enumLabel } from "@/lib/schema";
@@ -219,7 +218,6 @@ import LanguageField from "./LanguageField.vue";
 import LinksField from "./LinksField.vue";
 import I18nTextField from "./I18nTextField.vue";
 import ScanButton from "./ScanButton.vue";
-import SelectTags from "./SelectTags.vue";
 import SliderField from "./SliderField.vue";
 import ValueListField from "./ValueListField.vue";
 

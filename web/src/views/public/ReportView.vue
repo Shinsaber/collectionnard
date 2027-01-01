@@ -29,19 +29,18 @@
           <label :for="`${id}-category`" class="label-caps">{{
             t("notices.category")
           }}</label>
-          <ElSelect
+          <ChoiceSelect
             :id="`${id}-category`"
             v-model="form.category"
             size="large"
             data-test="notice-category"
-          >
-            <ElOption
-              v-for="c in CATEGORIES"
-              :key="c"
-              :value="c"
-              :label="t(`notices.categories.${c}`)"
-            />
-          </ElSelect>
+            :options="
+              CATEGORIES.map((c) => ({
+                value: c,
+                label: t(`notices.categories.${c}`),
+              }))
+            "
+          />
         </div>
         <div class="flex flex-col gap-1.5">
           <label :for="`${id}-explanation`" class="label-caps">{{
@@ -129,6 +128,7 @@
 import { computed, nextTick, reactive, ref, useId } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute } from "vue-router";
+import ChoiceSelect from "@/components/common/ChoiceSelect.vue";
 import TextLink from "@/components/common/TextLink.vue";
 import { extractApiError, noticeApi } from "@/api/client";
 import type { NoticeCategory } from "@/api/types";

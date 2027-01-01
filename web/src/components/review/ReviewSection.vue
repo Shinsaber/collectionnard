@@ -100,7 +100,7 @@
         <ElOption value="rating" :label="t('reviews.sort.rating')" />
         <ElOption value="interesting" :label="t('reviews.sort.interesting')" />
       </ElSelect>
-      <ElSelect
+      <ChoiceSelect
         v-if="summary.context_items.length > 0"
         v-model="contextFilter"
         clearable
@@ -109,15 +109,14 @@
         :placeholder="t('reviews.allContexts')"
         :aria-label="contextLabelText"
         data-test="review-context-filter"
+        :options="
+          summary.context_items.map((ci) => ({
+            value: ci.id,
+            label: itemLabel(ci, lang),
+          }))
+        "
         @change="reload"
-      >
-        <ElOption
-          v-for="ci in summary.context_items"
-          :key="ci.id"
-          :value="ci.id"
-          :label="itemLabel(ci, lang)"
-        />
-      </ElSelect>
+      />
       <ElCheckbox
         v-model="myLangOnly"
         data-test="review-my-lang"
@@ -166,6 +165,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
+import ChoiceSelect from "@/components/common/ChoiceSelect.vue";
 import AppBadge from "@/components/common/AppBadge.vue";
 import { reviewApi } from "@/api/client";
 import { useConfirmDialog } from "@/composables/useConfirmDialog";

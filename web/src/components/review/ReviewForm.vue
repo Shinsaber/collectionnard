@@ -56,24 +56,22 @@
       <label :for="`${uid}-context`" class="text-[13px] font-bold">{{
         contextLabelText
       }}</label>
-      <ElSelect
+      <ChoiceSelect
         :id="`${uid}-context`"
         v-model="contextItemId"
         clearable
-        filterable
         :value-on-clear="null"
         :placeholder="t('reviews.form.contextNone')"
         class="max-w-xl"
         :aria-describedby="`${uid}-context-help`"
         data-test="review-context"
-      >
-        <ElOption
-          v-for="ci in contextItems"
-          :key="ci.id"
-          :value="ci.id"
-          :label="itemLabel(ci, lang)"
-        />
-      </ElSelect>
+        :options="
+          contextItems.map((ci) => ({
+            value: ci.id,
+            label: itemLabel(ci, lang),
+          }))
+        "
+      />
       <small
         :id="`${uid}-context-help`"
         class="text-xs"
@@ -118,14 +116,12 @@
         <label :for="`${uid}-lang`" class="text-[13px] font-bold">{{
           t("reviews.form.lang")
         }}</label>
-        <ElSelect :id="`${uid}-lang`" v-model="reviewLang" class="w-36!">
-          <ElOption
-            v-for="l in LANGS"
-            :key="l"
-            :value="l"
-            :label="`${LANG_FLAGS[l]} ${LANG_NAMES[l]}`"
-          />
-        </ElSelect>
+        <ChoiceSelect
+          :id="`${uid}-lang`"
+          v-model="reviewLang"
+          class="w-36!"
+          :options="LANG_CHOICES"
+        />
       </div>
     </div>
 
@@ -168,6 +164,8 @@
 <script setup lang="ts">
 import { computed, ref, useId } from "vue";
 import { useI18n } from "vue-i18n";
+import ChoiceSelect from "@/components/common/ChoiceSelect.vue";
+import { LANG_CHOICES } from "@/lib/choices";
 import { reviewApi } from "@/api/client";
 import { useAuthStore } from "@/stores/auth";
 import { useCloseGuard } from "@/composables/useCloseGuard";
@@ -175,7 +173,7 @@ import { useDirty } from "@/composables/useDirty";
 import { useLang } from "@/composables/useLang";
 import { useLeaveGuard } from "@/composables/useLeaveGuard";
 import { useNotify } from "@/composables/useNotify";
-import { LANGS, LANG_FLAGS, LANG_NAMES, isLang } from "@/i18n/langs";
+import { isLang } from "@/i18n/langs";
 import {
   REVIEW_VISIBILITIES,
   criteriaAverage,

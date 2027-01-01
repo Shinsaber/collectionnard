@@ -20,19 +20,13 @@
           class="text-sm font-medium text-ink"
           >{{ t("items.relationCreate.relationType") }}</label
         >
-        <ElSelect
+        <ChoiceSelect
           id="relation-type-select"
           v-model="relationTypeId"
           :placeholder="t('items.relationCreate.chooseType')"
+          :options="typeChoices(availableRelationTypes, lang)"
           @change="onRelationTypeChange"
-        >
-          <ElOption
-            v-for="rt in availableRelationTypes"
-            :key="rt.id"
-            :label="typeTitle(rt, lang)"
-            :value="rt.id"
-          />
-        </ElSelect>
+        />
       </div>
 
       <div v-if="relationTypeId" class="flex flex-col gap-1">
@@ -41,18 +35,12 @@
           class="text-sm font-medium text-ink"
           >{{ t("items.relationCreate.direction") }}</label
         >
-        <ElSelect
+        <ChoiceSelect
           id="relation-direction-select"
           v-model="direction"
+          :options="directionOptions"
           @change="loadCandidates('')"
-        >
-          <ElOption
-            v-for="o in directionOptions"
-            :key="o.value"
-            :label="o.label"
-            :value="o.value"
-          />
-        </ElSelect>
+        />
       </div>
 
       <div v-if="relationTypeId" class="flex flex-col gap-1">
@@ -117,6 +105,8 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
+import ChoiceSelect from "@/components/common/ChoiceSelect.vue";
+import { typeChoices } from "@/lib/choices";
 import { itemApi, relationApi } from "@/api/client";
 import { useLang } from "@/composables/useLang";
 import { useLatest } from "@/composables/useLatest";

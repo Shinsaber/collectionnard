@@ -14,6 +14,7 @@ import {
   handmadeItemLine,
   handmadeLabels,
   handmadeLinks,
+  handmadeSelects,
   rowSelectingTables,
   sameJson,
   storageAccesses,
@@ -651,6 +652,40 @@ describe("G23 — cartes", () => {
     ).toEqual([2]);
     expect(
       handmadeCards('<p class="card p-4" /><b class="bg-surface" />'),
+    ).toEqual([]);
+  });
+});
+
+describe("G24 — listes déroulantes", () => {
+  // Neuf listes sur une quarantaine se filtraient en tapant, et une liste de 25 types se parcourait à la main.
+  /** La brique, et la liste des langues, rendue à l'ouverture seulement et cherchée aussi par code. */
+  const OWNERS = [
+    "src/components/common/ChoiceSelect.vue",
+    "src/components/common/LanguageField.vue",
+  ];
+
+  it("passent par ChoiceSelect, qui se filtre en tapant quand elle est longue", () => {
+    const found = [...appCode].flatMap(([path, code]) =>
+      path.endsWith(".vue") && !OWNERS.includes(path)
+        ? handmadeSelects(code).map((line) => `${path}:${line}`)
+        : [],
+    );
+    expect(
+      found,
+      "G24 — liste déroulante par common/ChoiceSelect (web/CLAUDE.md, « Element Plus »)",
+    ).toEqual([]);
+  });
+
+  it("reconnaît une liste faite à la main, pas des choix écrits un à un ni une recherche au serveur", () => {
+    const option = '<ElOption v-for="o in list" :key="o" />';
+    expect(handmadeSelects(`<p />\n<ElSelect>${option}</ElSelect>`)).toEqual([
+      2,
+    ]);
+    expect(
+      handmadeSelects('<ElSelect><ElOption value="a" /></ElSelect>'),
+    ).toEqual([]);
+    expect(
+      handmadeSelects(`<ElSelect filterable remote >${option}</ElSelect>`),
     ).toEqual([]);
   });
 });

@@ -11,7 +11,7 @@ Les numéros de section et les noms des gardes ne changent pas : des commentaire
 | [§ 1](#1-niveaux-de-tests) | Quel niveau de test pour quel défaut ; axe-core ; Playwright |
 | [§ 2](#2-planchers-de-couverture) | Planchers de couverture et cliquet ; comment mesurer |
 | [§ 3](#3-tests-de-non-régression) | Ce que laisse un bug corrigé |
-| [§ 4](#4-tests-de-garde) | Les gardes en place, G1 à G23 et les autres |
+| [§ 4](#4-tests-de-garde) | Les gardes en place, G1 à G24 et les autres |
 | [§ 5](#5-ce-quun-changement-apporte) | Les tests attendus, par sorte de changement |
 | [§ 6](#6-écrire-un-test-qui-protège) | Comment écrire un test utile |
 | [§ 7](#7-ce-que-la-ci-vérifie) | Les contrôles de la CI, job par job |
@@ -281,7 +281,7 @@ Dans les tableaux, les chemins Go partent de `server/internal/`, sauf mention co
 | Lectures publiques limitées par adresse | Les chemins publics (`/public`, `/share`, `/legal`, `/notices`) passent par la zone `public_reads` de nginx, les autres non ; une IPv6 y compte pour son /64 | `handler/guards_test.go` (`TestNginxLimitsPublicReads`) |
 | Variables d'environnement | Toute variable lue par le serveur ou ses sous-commandes est posée par les deux fichiers compose, ou par l'image, et nommée dans le README. `.env.example` et compose nomment les mêmes | `server/config/deploy_test.go` |
 | Secrets publiés | Tout `JWT_SECRET` écrit dans le dépôt est dans `PublicJWTSecrets`, que le serveur refuse derrière un proxy, et l'inverse (S-029) | `server/config/config_test.go` (`TestPublicSecretsListTheRepository`) |
-| Déploiement d'exemple durci | `web` publié sur `127.0.0.1` seulement (S-020) ; serveur connecté avec `colec_app` (S-021) ; journaux bornés, leur dossier en `2770` (S-028) ; conteneurs sans capacité, une seule empreinte par action de la CI, `npm ci --ignore-scripts` (S-030) | `server/config/deploy_hardening_test.go` |
+| Déploiement d'exemple durci | `web` publié sur `127.0.0.1` seulement (S-020) ; serveur connecté avec `colec_app` (S-021) ; journaux bornés, leur dossier en `2770` (S-028) ; conteneurs sans capacité, une seule empreinte par action de la CI, `npm ci --ignore-scripts` (S-030) ; fichiers des images à root, lisibles par tous, sans `--chown` | `server/config/deploy_hardening_test.go` |
 | Scripts de sauvegarde et de restauration | Les scripts de `deploy/`, rejoués par bash avec des doubles de restic et de compose. La restauration cherche ses instantanés avant tout, restaure à côté, défait ce qu'elle a restauré sur un échec, ne permute qu'après lecture ; l'essai efface sa copie ; la sauvegarde laisse la purge à une autre machine si on le demande (S-018, S-019) | `server/config/deploy_scripts_test.go` |
 | Notices des modules Go | Tout module compilé dans le serveur a un fichier de licence, que la construction de l'image réunit | `tools/notices` (`TestEveryModuleOfTheServerHasALicence`) |
 | Renvois aux décisions | Un fichier qui cite « décision N » dit de quelle section de [decisions.md](decisions.md) : § 9, 11 et 13 numérotent chacune depuis 1 (C-042) | `server/config/decision_refs_test.go` |
@@ -307,6 +307,7 @@ Sauf mention contraire, dans `web/src/conventions.test.ts`, avec des listes dans
 | G21 — un lien d'action | Un lien ou un bouton à la couleur des liens passe par `common/TextLink`, ou `common/BackLink` pour un retour : la zone de 44 px au toucher est comprise | aucune |
 | G22 — pastilles et petites capitales | Une pastille passe par `common/AppBadge`, une étiquette en capitales par la classe `label-caps` : couleur, taille et graisse ne se recopient plus | `labels.json` |
 | G23 — cartes | Fond de carte et ombre passent par la classe `card`, un message à la place d'une liste vide par `empty-note` | aucune |
+| G24 — listes déroulantes | Un `ElSelect` qui déroule une liste (`v-for`) passe par `common/ChoiceSelect`, sauf une recherche au serveur (`remote`) et `LanguageField` : une longue liste se filtre en tapant, partout de la même façon | aucune |
 | Sources d'un `watch` | Plusieurs sources passent en tableau, `watch([() => a, () => b])` : un getter qui rend un tableau en rend un neuf à chaque fois et rappelle pour rien (C-036) | |
 | Deux-points | « libellé : valeur » vient de `common.labelled` ou `common.colon` : l'espace qui précède les deux-points est propre au français (Q-061) | |
 | Listes entières | `lib/fetchAll.ts` est seul à demander 100 lignes à la fois : ailleurs, la liste s'arrêterait là sans le dire (Q-058) | |

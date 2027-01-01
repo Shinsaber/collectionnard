@@ -67,21 +67,15 @@
       <label :for="`${uid}-sort`" class="text-[13px] font-bold text-ink"
         >{{ t("schema.root.sort") }} (<code>x-sort</code>)</label
       >
-      <ElSelect
+      <ChoiceSelect
         :id="`${uid}-sort`"
         :model-value="sort ?? []"
         multiple
         :multiple-limit="MAX_SORT_KEYS"
         :placeholder="t('schema.root.sortPlaceholder')"
+        :options="sortOptions ?? []"
         @update:model-value="emit('update:sort', $event as string[])"
-      >
-        <ElOption
-          v-for="o in sortOptions ?? []"
-          :key="o.value"
-          :label="o.label"
-          :value="o.value"
-        />
-      </ElSelect>
+      />
       <span class="text-xs text-muted">{{ t("schema.root.sortHelp") }}</span>
     </div>
 
@@ -133,6 +127,7 @@
 <script setup lang="ts">
 import { useId } from "vue";
 import { useI18n } from "vue-i18n";
+import ChoiceSelect from "@/components/common/ChoiceSelect.vue";
 import { LANGS } from "@/i18n/langs";
 import { MAX_SORT_KEYS } from "@/lib/schema";
 
