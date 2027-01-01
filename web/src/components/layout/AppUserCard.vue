@@ -67,11 +67,11 @@
         ></i>
       </button>
     </div>
-    <!-- Déconnexion libellée, à part des réglages : un toucher qui visait le thème ne déconnecte plus (audit U-015). -->
-    <hr class="-mx-3 border-line" />
+    <!-- Déconnexion libellée, à part des réglages : un toucher qui visait le thème ne déconnecte plus (audit U-015).
+         Il remplit le bas de la carte, bord à bord. -->
     <button
       type="button"
-      class="flex h-9 pointer-coarse:h-11 items-center justify-center gap-2 rounded-lg text-sm font-semibold text-muted hover:bg-soft hover:text-ink"
+      class="-mx-3 -mb-3 flex h-10 items-center justify-center gap-2 rounded-b-xl border-t border-line text-sm font-semibold text-muted -outline-offset-2 hover:bg-soft hover:text-ink pointer-coarse:h-12"
       data-test="logout"
       @click="handleLogout"
     >

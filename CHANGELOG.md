@@ -8,6 +8,7 @@ Ce que chaque version a apporté, de la plus récente à la première. Les raiso
 - **Images Docker** : elles démarrent aussi quand elles sont construites depuis une machine aux droits stricts
   (`umask 0077`). Leurs fichiers restent à root, et l'application ne peut pas les réécrire.
 - **Menu latéral** : plus étroit et plus court. L'administration tient dans un sous-menu, ouvert d'office sur ses pages.
+- **Carte du compte** : « Se déconnecter » en occupe tout le bas, bord à bord.
 - **Listes déroulantes** : au-delà de huit choix, elles se filtrent en tapant, sans se soucier des accents (type d'un
   nouvel item, type de relation, genres, filtres du catalogue…).
 
